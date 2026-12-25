@@ -111,16 +111,18 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
   an empty one, aligns right.
 - **Table `index` column:** an `index` typed cell shows the row number (`1`, `2`, `3`), counted over the
   rows as shown, so a filtered, sorted or folded table renumbers its visible rows from 1.
-- **Table total (`tableTotal`):** money cells (`R$ 1.000`, `$1,000.50`, `1.000,50 €`) are summed and
-  the total keeps the column's currency symbol, prefix/suffix spacing, thousands/decimal separators
-  and fraction digits. A column with text, a percentage, mixed currencies or formats, or any cell it
+- **Table total (`tableTotal`):** money cells (`R$ 1.000`, `$1,000.50`, `1.000,50 €`, `USD 10`,
+  `BRL 1.000,50`, `(R$ 10)`, `$1.2M`, `1 000,50 €`) are summed and
+  the total keeps the column's currency symbol or ISO 4217 code, prefix/suffix spacing,
+  thousands/decimal separators and fraction digits. A column with text, a percentage, mixed currencies or formats, or any cell it
   cannot read has an empty total, never 0; plain numbers and computed cells sum as before, empty
   cells are ignored. A single `.` or `,` followed by exactly three digits is a thousands separator
   (`1.000` = 1000) unless the whole part is zero or has a leading zero (`$0.125` = 0.125); otherwise
-  a single separator is decimal. A cell without separators has an open format: the column takes the
-  format of the cells that have separators and guesses it only when none has. A total that rounds to
-  zero carries no minus sign. Plain strings without a currency symbol keep `numericCell`'s rules
-  (comma stripped, dot decimal).
+  a single separator is decimal. Spaces group thousands (`1 000,50`). Parentheses around the cell
+  make it negative; a `k`/`M`/`B` suffix scales the value. A cell without separators has an open
+  format: the column takes the format of the cells that have separators and guesses it only when
+  none has. A total that rounds to zero carries no minus sign. Plain strings without a currency
+  symbol or ISO code keep `numericCell`'s rules (comma stripped, dot decimal).
 - **Sanitizers:** links go through `safeHref`, media through `safeMediaSrc`; rejected values render
   the localized failure line.
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped

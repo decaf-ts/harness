@@ -1617,8 +1617,8 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   /**
    * @description Sum a numeric table column, rounded to two decimals
    * @summary Money cells are summed in the format of the column (prefix/suffix, separators,
-   * fraction digits). A cell without separators has an open format: it takes the format from the
-   * cells that have separators, guessed only when none has. A column with text, percentage, mixed
+   * fraction digits). A separator absent from a cell is open: the column takes it from the cells
+   * that carry it and guesses it only when none does. A column with text, percentage, mixed
    * currencies/formats or any cell that cannot be read has an empty total, never 0. Plain numbers
    * and computed cells sum as before; empty cells and group header rows are ignored.
    * @param {GenuiNode} node The table node.
@@ -1636,9 +1636,18 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
       if (money.some((entry) => entry === undefined)) return '';
       const first = money[0]!;
       if (money.some((entry) => entry!.currency !== first.currency)) return '';
-      const known = money.find((entry) => entry!.group !== '');
-      const format = known === undefined ? guessMoneySeparators(first.currency) : { group: known.group, decimal: known.decimal };
-      if (money.some((entry) => entry!.group !== '' && (entry!.group !== format.group || entry!.decimal !== format.decimal))) return '';
+      const guessed = guessMoneySeparators(first.currency);
+      const explicitGroup = money.find((entry) => entry!.group !== '')?.group;
+      const explicitDecimal = money.find((entry) => entry!.decimal !== '')?.decimal;
+      if (money.some((entry) => entry!.group !== '' && entry!.group !== explicitGroup)) return '';
+      if (money.some((entry) => entry!.decimal !== '' && entry!.decimal !== explicitDecimal)) return '';
+      let group = explicitGroup ?? guessed.group;
+      let decimal = explicitDecimal ?? guessed.decimal;
+      if (group === decimal) {
+        if (explicitGroup !== undefined) decimal = group === '.' ? ',' : '.';
+        else group = group === '.' ? ',' : '.';
+      }
+      const format = { group, decimal };
       const fractionDigits = Math.max(...money.map((entry) => entry!.fractionDigits));
       return formatMoneyCell(
         money.reduce((total, entry) => total + entry!.value, 0),

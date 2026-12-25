@@ -474,6 +474,16 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(root.querySelectorAll('tbody td')[1]!.classList.contains('text-error-700')).toBe(true);
     const fill = root.querySelectorAll('tbody td')[2]!.querySelectorAll('span')[1] as HTMLElement;
     expect(fill.style.width).toBe('50%');
+
+    const codes = {
+      type: 'table',
+      columns: ['Item', 'Amount'],
+      rows: [['A', 'USD 10'], ['B', 'BRL 1.000,50']],
+    } as unknown as GenuiNode;
+    const coded = [...el(mountNode(codes)).querySelectorAll('thead th')].map((head) =>
+      head.classList.contains('text-right') ? 'right' : 'left'
+    );
+    expect(coded).toEqual(['left', 'right']);
   });
 
   it('ignores empty cells when deciding whether an untyped column is numeric', () => {
@@ -534,9 +544,16 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     ['yen', [['A', '¥1,000'], ['B', '¥200']], '¥1,200'],
     ['rupee', [['A', '₹1,000'], ['B', '₹200']], '₹1,200'],
     ['R$ with a dot group', [['A', 'R$ 1,000.50'], ['B', 'R$ 200']], 'R$ 1,200.50'],
+    ['R$ with a decimal dot only', [['A', 'R$ 0.125'], ['B', 'R$ 0.250']], 'R$ 0.375'],
+    ['space group with a plain decimal cell', [['A', '1 000,50 €'], ['B', '200,25 €']], '1 200,75 €'],
     ['cancelled to zero without a minus sign', [['A', 'R$ 0,30'], ['B', '-R$ 0,20'], ['C', '-R$ 0,10']], 'R$ 0,00'],
     ['a negative sum with its minus sign before the symbol', [['A', 'R$ 100,00'], ['B', '-R$ 200,00']], '-R$ 100,00'],
     ['signed cells with the sign before the symbol', [['A', 'R$ 1.000,00'], ['B', 'R$ -200,00']], 'R$ 800,00'],
+    ['ISO dollar prefix', [['A', 'USD 10'], ['B', 'USD 20']], 'USD 30'],
+    ['ISO real with a dot group', [['A', 'BRL 1.000,50'], ['B', 'BRL 200']], 'BRL 1.200,50'],
+    ['ISO franc prefix', [['A', 'CHF 10'], ['B', 'CHF 20']], 'CHF 30'],
+    ['parenthesized negative', [['A', '(R$ 10)'], ['B', 'R$ 5']], '-R$ 5'],
+    ['suffix multiplier', [['A', '$1.2M'], ['B', '$300k']], '$1,500,000'],
     ['plain numbers', [['A', 10], ['B', 20]], '30'],
     ['plain numeric text', [['A', '10'], ['B', '20']], '30'],
   ])('sums %s in the same format', (_name, rows, expected) => {
@@ -554,6 +571,8 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(total([['A', 'R$ 10'], ['B', 'n/a']])).toBe('');
     expect(total([['A', '10%'], ['B', '20%']])).toBe('');
     expect(total([['A', 'R$ 10'], ['B', '$20']])).toBe('');
+    expect(total([['A', 'USD 10'], ['B', 'BRL 20']])).toBe('');
+    expect(total([['A', 'USD 10'], ['B', 'ISO 8601']])).toBe('');
     expect(total([['A', 'R$ 1,000.50'], ['B', '€10']])).toBe('');
     expect(total([['A', 'R$ 1.000,50'], ['B', 'R$ 1,000.50']])).toBe('');
     expect(total([['A', 'R$ 1.00,50'], ['B', 'R$ 200,00']])).toBe('');

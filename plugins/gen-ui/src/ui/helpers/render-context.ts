@@ -77,10 +77,11 @@ export interface GenuiOpenLinkEvent {
 /**
  * @description Currency-formatted table cell read as a number
  * @summary Carries the value and the format used to render a same-format total. `group` and
- * `decimal` are empty when the cell has no separator, which leaves its format open: a column
- * takes the format of the cells that have separators and guesses it only when none has.
+ * `decimal` are empty when the cell does not carry that separator, which leaves that part of the
+ * format open: a column takes the format of the cells that have separators and guesses it only
+ * when none has.
  * @property {number} value Parsed amount.
- * @property {string} currency Currency symbol found in the cell.
+ * @property {string} currency Currency symbol or ISO 4217 code found in the cell.
  * @property {string} prefix Text before the number, including its spacing.
  * @property {string} suffix Text after the number, including its spacing.
  * @property {string} group Thousands separator, or `""` when the cell has no separator.
@@ -100,19 +101,35 @@ export interface GenuiMoneyCell {
 }
 
 const MONEY_SYMBOL = '(?:R\\$|US\\$|\\$|€|£|¥|₹)';
+const MONEY_ISO = '[A-Z]{3}';
+const MONEY_MULTIPLIER = '[kKmMbB]';
+const MONEY_SYMBOLS = new Set(['R$', 'US$', '$', '€', '£', '¥', '₹']);
+/** Active ISO 4217 currency codes the runtime knows. */
+const MONEY_ISO_CODES = new Set(Intl.supportedValuesOf('currency'));
+/** ISO codes whose usual format groups with `.` and writes decimals with `,`. */
+const COMMA_DECIMAL_CODES = new Set([
+  'ARS', 'BGN', 'BRL', 'CLP', 'COP', 'CZK', 'DKK', 'EUR', 'HUF', 'IDR', 'ISK',
+  'NOK', 'PLN', 'RON', 'RUB', 'SEK', 'TRY', 'UAH', 'VND',
+]);
 const MONEY_TEXT = new RegExp(
-  `^(?:(?<signA>[+-])\\s*)?(?:(?<prefix>${MONEY_SYMBOL})(?<prefixSpace>\\s*))?(?:(?<signB>[+-])\\s*)?(?<digits>\\d[\\d.,]*\\d|\\d)(?<suffixSpace>\\s*)(?<suffix>${MONEY_SYMBOL})?$`,
+  `^(?:(?<signA>[+-])\\s*)?(?:(?<prefix>${MONEY_SYMBOL}|${MONEY_ISO})(?<prefixSpace>\\s*))?(?:(?<signB>[+-])\\s*)?(?<digits>\\d(?:[\\d.,\\s]*\\d)?)(?<suffixSpace>\\s*)(?:(?<multiplier>${MONEY_MULTIPLIER})|(?<suffix>${MONEY_SYMBOL}|${MONEY_ISO}))?$`,
   'u'
 );
 
 function parseMoneyAmount(
   raw: string
 ): { value: number; group: string; decimal: string; fractionDigits: number } | undefined {
+  const space = /\s/u.exec(raw)?.[0] ?? '';
   const dots = (raw.match(/\./g) ?? []).length;
   const commas = (raw.match(/,/g) ?? []).length;
   let group = '';
   let decimal = '';
-  if (dots && commas) {
+  if (space !== '') {
+    // Spaces group thousands; a single `.` or `,` may be the decimal separator.
+    if (dots && commas) return undefined;
+    group = space;
+    decimal = dots ? '.' : commas ? ',' : '';
+  } else if (dots && commas) {
     decimal = raw.lastIndexOf('.') > raw.lastIndexOf(',') ? '.' : ',';
     group = decimal === '.' ? ',' : '.';
   } else if (dots || commas) {
@@ -124,10 +141,10 @@ function parseMoneyAmount(
     const zeroWhole = /^0/.test(whole);
     if (count > 1 || (trailing === 3 && !zeroWhole)) {
       group = separator;
-      decimal = separator === '.' ? ',' : '.';
+      decimal = '';
     } else {
       decimal = separator;
-      group = separator === '.' ? ',' : '.';
+      group = '';
     }
   }
   let integer = raw;
@@ -138,7 +155,7 @@ function parseMoneyAmount(
     fraction = raw.slice(index + 1);
   }
   if (fraction !== '' && !/^\d+$/.test(fraction)) return undefined;
-  const groups = group === '' ? [integer] : integer.split(group);
+  const groups = group === '' ? [integer] : space !== '' ? integer.split(/\s+/u) : integer.split(group);
   if (groups.length > 1) {
     if (!/^\d{1,3}$/.test(groups[0]!) || !groups.slice(1).every((part) => /^\d{3}$/.test(part))) return undefined;
   } else if (!/^\d+$/.test(integer)) {
@@ -152,15 +169,17 @@ function parseMoneyAmount(
  * @description Separators assumed for a currency amount that has no separator at all
  * @summary Used only when no cell of the column carries a separator; a cell that has one sets the
  * format of the whole column.
- * @param {string} currency Currency symbol found in the cell.
+ * @param {string} currency Currency symbol or ISO 4217 code found in the cell.
  * @return {{ group: string; decimal: string }} The assumed thousands and decimal separators.
  * @function guessMoneySeparators
  * @memberOf module:gen-ui
  */
 export function guessMoneySeparators(currency: string): { group: string; decimal: string } {
-  return currency === '$' || currency === 'US$' || currency === '£'
-    ? { group: ',', decimal: '.' }
-    : { group: '.', decimal: ',' };
+  if (currency === '$' || currency === 'US$' || currency === '£') return { group: ',', decimal: '.' };
+  if (MONEY_ISO_CODES.has(currency)) {
+    return COMMA_DECIMAL_CODES.has(currency) ? { group: '.', decimal: ',' } : { group: ',', decimal: '.' };
+  }
+  return { group: '.', decimal: ',' };
 }
 
 /**
@@ -489,34 +508,45 @@ export class GenuiBlockState {
 
   /**
    * @description Read a currency-formatted table cell
-   * @summary Accepts a number with a common currency symbol before (`R$ 1.000`, `$1,000.50`) or
-   * after (`1.000,50 €`). With both separators the rightmost is decimal. A single separator is a
-   * thousands separator only when it is followed by exactly three digits and the whole part is not
-   * zero nor has a leading zero (`1.000` = 1000, `$0.125` = 0.125); any other single separator is
-   * decimal. A cell with no separator carries an open format (`group` and `decimal` empty). Plain
-   * numbers without a currency symbol are not money cells.
+   * @summary Accepts a number with a currency symbol or ISO 4217 code before (`R$ 1.000`,
+   * `$1,000.50`, `USD 10`) or after (`1.000,50 €`, `10 USD`). Parentheses around the whole cell
+   * make it negative (`(R$ 10)`); a suffix multiplier scales the value (`$1.2M`, `$300k`). Spaces
+   * group thousands (`1 000,50`). With both a group and a decimal separator the rightmost
+   * separator is decimal. A single `.` or `,` is a thousands separator only when it is followed by
+   * exactly three digits and the whole part is not zero nor has a leading zero (`1.000` = 1000,
+   * `$0.125` = 0.125); any other single separator is decimal. A separator absent from the cell is
+   * empty in the result (`group` and/or `decimal`), leaving that part of the format open. Plain
+   * numbers without a currency symbol or code are not money cells.
    * @param {unknown} cell The cell value.
    * @returns {GenuiMoneyCell|undefined} The parsed amount and its format, or `undefined`.
    */
   moneyCell(cell: unknown): GenuiMoneyCell | undefined {
     if (typeof cell !== 'string') return undefined;
-    const match = MONEY_TEXT.exec(cell.trim());
+    let text = cell.trim();
+    let parenthesized = false;
+    if (text.startsWith('(') && text.endsWith(')')) {
+      text = text.slice(1, -1).trim();
+      parenthesized = true;
+    }
+    const match = MONEY_TEXT.exec(text);
     const groups = match?.groups;
     if (!groups) return undefined;
-    const { signA, signB, prefix, prefixSpace, digits, suffixSpace, suffix } = groups;
+    const { signA, signB, prefix, prefixSpace, digits, suffixSpace, suffix, multiplier } = groups;
     if ((!prefix && !suffix) || (prefix && suffix) || (signA && signB)) return undefined;
     const currency = prefix ?? suffix!;
+    if (!MONEY_SYMBOLS.has(currency) && !MONEY_ISO_CODES.has(currency)) return undefined;
     const parsed = parseMoneyAmount(digits!);
     if (!parsed) return undefined;
-    const sign = signA === '-' || signB === '-' ? -1 : 1;
+    const factor = multiplier === undefined ? 1 : multiplier.toLowerCase() === 'k' ? 1e3 : multiplier.toLowerCase() === 'm' ? 1e6 : 1e9;
+    const sign = parenthesized || signA === '-' || signB === '-' ? -1 : 1;
     return {
-      value: sign * parsed.value,
+      value: sign * parsed.value * factor,
       currency,
       prefix: prefix ? `${prefix}${prefixSpace ?? ''}` : '',
       suffix: suffix ? `${suffixSpace ?? ''}${suffix}` : '',
       group: parsed.group,
       decimal: parsed.decimal,
-      fractionDigits: parsed.fractionDigits,
+      fractionDigits: Math.max(0, parsed.fractionDigits - Math.round(Math.log10(factor))),
     };
   }
 }

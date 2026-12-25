@@ -48,6 +48,12 @@ describe('table cell sorting', () => {
     expect(parseSortableNumber('1，234.5', state)).toBe(1234.5);
     expect(parseSortableNumber('10 000 €', state)).toBe(10000);
     expect(parseSortableNumber('R$ 1 000,50', state)).toBe(1000.5);
+    expect(parseSortableNumber('USD 10', state)).toBe(10);
+    expect(parseSortableNumber('BRL 1.000,50', state)).toBe(1000.5);
+    expect(parseSortableNumber('CHF 10', state)).toBe(10);
+    expect(parseSortableNumber('(R$ 10)', state)).toBe(-10);
+    expect(parseSortableNumber('$1.2M', state)).toBe(1_200_000);
+    expect(parseSortableNumber('ISO 8601', state)).toBeNaN();
     expect(parseSortableNumber('12.5 %', state)).toBe(12.5);
     expect(parseSortableNumber('1.2 k', state)).toBe(1200);
     expect(parseSortableNumber({ $computed: 'total' }, state)).toBe(5);
@@ -79,6 +85,14 @@ describe('table cell sorting', () => {
     expect(parseSortableNumber('-R$ 10', state)).toBe(-10);
     expect(parseSortableNumber('R$ -10', state)).toBe(-10);
     expect(state.moneyCell('€200')).toMatchObject({ value: 200, group: '', decimal: '', fractionDigits: 0 });
+    expect(state.moneyCell('USD 10')).toMatchObject({ value: 10, currency: 'USD', prefix: 'USD ', suffix: '', group: '', decimal: '' });
+    expect(state.moneyCell('BRL 1.000,50')).toMatchObject({ value: 1000.5, currency: 'BRL', group: '.', decimal: ',' });
+    expect(state.moneyCell('CHF 10')).toMatchObject({ value: 10, currency: 'CHF' });
+    expect(state.moneyCell('(R$ 10)')).toMatchObject({ value: -10, prefix: 'R$ ', suffix: '' });
+    expect(state.moneyCell('$1.2M')).toMatchObject({ value: 1_200_000, prefix: '$', suffix: '', fractionDigits: 0 });
+    expect(state.moneyCell('1 000,50 €')).toMatchObject({ value: 1000.5, group: ' ', decimal: ',', suffix: ' €' });
+    expect(state.moneyCell('ISO 8601')).toBeUndefined();
+    expect(state.moneyCell('ABC 10')).toBeUndefined();
     expect(state.numericCell('-R$ 10')).toBe(-10);
     expect(state.numericCell('$0.125')).toBe(0.125);
     expect(state.numericCell('R$ 1.00,50')).toBeUndefined();
@@ -96,6 +110,10 @@ describe('table cell sorting', () => {
     expect(order(['€1,000.50', '€200'])).toEqual(['€200', '€1,000.50']);
     expect(order(['10 000', '2 000', '900'])).toEqual(['900', '2 000', '10 000']);
     expect(order(['1，200', '900', '10，000'])).toEqual(['900', '1，200', '10，000']);
+    expect(order(['USD 20', 'USD 3'])).toEqual(['USD 3', 'USD 20']);
+    expect(order(['BRL 1.000,50', 'BRL 200'])).toEqual(['BRL 200', 'BRL 1.000,50']);
+    expect(order(['$1.2M', '$300k', '$1,000'])).toEqual(['$1,000', '$300k', '$1.2M']);
+    expect(order(['(R$ 10)', 'R$ 5'])).toEqual(['(R$ 10)', 'R$ 5']);
   });
 
   it('keeps numbers before text, compares text by the locale, and puts empty cells last both ways', () => {
