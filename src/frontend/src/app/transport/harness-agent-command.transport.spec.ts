@@ -5,7 +5,8 @@
  * download with the bearer token, and catalogue stream subscription.
  */
 import { TestBed } from '@angular/core/testing';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HarnessError } from '@decaf-ts/harness/shared';
 import { WorkspaceService } from '@harness/ui';
 import type { CommandDescriptor } from '@decaf-ts/harness/shared';
@@ -22,6 +23,32 @@ const COMPACT: CommandDescriptor = {
   enabled: true,
   available: true,
 };
+
+describe('HarnessAgentCommandTransport creating a session', () => {
+  it.each([
+    ['a command', (transport: HarnessAgentCommandTransport) => transport.execute('fresh', { line: '/plan' })],
+    ['a feedback', (transport: HarnessAgentCommandTransport) => transport.recordFeedback('fresh', { category: 'task-result', description: 'x' })],
+    ['an archive', (transport: HarnessAgentCommandTransport) => transport.downloadExport('fresh')],
+    ['a custom command', (transport: HarnessAgentCommandTransport) => transport.expand('fresh', '/mine')],
+  ])('%s asks for it in the workspace of the conversation, not in the one on screen', async (_name, run) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: WorkspaceService,
+          useValue: { activeWorkspaceId: () => 'on-screen', workspaceOf: (id: string) => (id === 'fresh' ? 'repo' : undefined) },
+        },
+        { provide: DcfHarnessNoticesService, useValue: {} },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    void run(TestBed.inject(HarnessAgentCommandTransport)).catch(() => undefined);
+    http.expectOne((request) => request.method === 'GET' && request.url.endsWith('/sessions/fresh')).flush({}, { status: 404, statusText: 'Not Found' });
+    const create = await vi.waitFor(() => http.expectOne((request) => request.method === 'POST' && request.url.endsWith('/sessions')));
+    expect(create.request.body).toMatchObject({ sessionId: 'fresh', workspaceId: 'repo' });
+  });
+});
 
 describe('HarnessAgentCommandTransport', () => {
   const api = {
@@ -66,7 +93,7 @@ describe('HarnessAgentCommandTransport', () => {
       providers: [
         { provide: HarnessApiClient, useValue: api },
         // the catalogue of a conversation without a session is the active workspace's
-        { provide: WorkspaceService, useValue: { activeWorkspaceId: () => 'w1' } },
+        { provide: WorkspaceService, useValue: { activeWorkspaceId: () => 'w1', workspaceOf: () => undefined } },
         { provide: DcfHarnessNoticesService, useValue: notices },
       ],
     });
@@ -83,7 +110,7 @@ describe('HarnessAgentCommandTransport', () => {
     expect(rows.map((row) => row.name)).toEqual(['compact', 'dummy-echo']);
 
     await transport.execute('fresh-session', { line: '/goal ship it' });
-    expect(api.ensureSession).toHaveBeenCalledWith('fresh-session');
+    expect(api.ensureSession).toHaveBeenCalledWith('fresh-session', undefined, 'w1');
     expect(api.dispatchSessionCommand).toHaveBeenCalledWith('fresh-session', { line: '/goal ship it' });
   });
 
@@ -108,7 +135,7 @@ describe('HarnessAgentCommandTransport', () => {
       attachments: [{ id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5, file }],
     });
 
-    expect(api.ensureSession).toHaveBeenCalledWith('session-1');
+    expect(api.ensureSession).toHaveBeenCalledWith('session-1', undefined, 'w1');
     expect(api.uploadAttachment).toHaveBeenCalledWith(file);
     expect(api.dispatchSessionCommand).toHaveBeenCalledWith('session-1', {
       line: '/goal review',
@@ -120,7 +147,7 @@ describe('HarnessAgentCommandTransport', () => {
     await expect(
       transport.recordFeedback('session-1', { category: 'task-result', description: 'good' })
     ).resolves.toEqual({ seq: 7 });
-    expect(api.ensureSession).toHaveBeenCalledWith('session-1');
+    expect(api.ensureSession).toHaveBeenCalledWith('session-1', undefined, 'w1');
     expect(api.recordSessionFeedback).toHaveBeenCalledWith('session-1', {
       category: 'task-result',
       description: 'good',
@@ -137,7 +164,7 @@ describe('HarnessAgentCommandTransport', () => {
 
     await transport.downloadExport('session-1');
 
-    expect(api.ensureSession).toHaveBeenCalledWith('session-1');
+    expect(api.ensureSession).toHaveBeenCalledWith('session-1', undefined, 'w1');
     expect(createObjectURL).toHaveBeenCalledWith(blob);
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();

@@ -1063,6 +1063,60 @@ describe('WorkspaceService fork and rewind', () => {
       }
     });
 
+    it('opens an unsent conversation by its tab in the workspace where it began, with its text and choice', async () => {
+      const provider = provided({ inspect: vi.fn(async () => ({ available: true, defaultEnabled: false })) });
+      const { sent, dispose } = setup(provider);
+      try {
+        api.history.mockResolvedValue([]);
+        await service.selectWorkspace('ws-3');
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        service.setNewSessionIsolate(true);
+        const id = service.activeSessionId()!;
+        const unregister = service.registerComposer(composer('fix the bug in three'));
+        await service.selectWorkspace('ws-1');
+        unregister();
+        await service.openSession(id, undefined);
+        expect(service.activeWorkspaceId()).toBe('ws-3');
+        expect(service.takeComposerDraft()?.text).toBe('fix the bug in three');
+        TestBed.tick();
+        await ready();
+        expect(service.newSessionIsolate()).toBe(true);
+        await vi.waitFor(() => expect(service.transcriptLoading()).toBe(false));
+        await service.sendMessage('fix the bug in three');
+        expect(provider.isolate).toHaveBeenCalledWith('ws-3');
+        // The list of sessions does not have it yet: its tab still goes to its worktree.
+        await service.selectWorkspace('ws-1');
+        await service.openSession(id, undefined);
+        expect(service.activeWorkspaceId()).toBe('ws-2');
+        expect(sent).toEqual([['fix the bug in three', 'ws-2', id]]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it.each(['adopts', 'fails to move'])('knows the workspace of a conversation that %s', async (how) => {
+      const { dispose } = setup(provided());
+      try {
+        await service.selectWorkspace('ws-3');
+        TestBed.tick();
+        await ready();
+        const id = service.draftSessionId()!;
+        expect(service.workspaceOf(id)).toBe('ws-3');
+        if (how === 'adopts') {
+          await service.adoptSession();
+        } else {
+          navigate.mockRejectedValueOnce(new Error('no route'));
+          await expect(service.sendMessage('first')).rejects.toThrow('no route');
+        }
+        expect(service.workspaceOf(id)).toBe('ws-3');
+        expect(service.workspaceOf('unknown')).toBeUndefined();
+      } finally {
+        dispose();
+      }
+    });
+
     it('keeps what is written when + opens another conversation', async () => {
       const { dispose } = setup(provided());
       try {

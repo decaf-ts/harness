@@ -26,7 +26,8 @@ import {
 /**
  * @description Harness implementation of the client command transport
  * @summary Bound to `AGENT_COMMAND_TRANSPORT` by the application shell
- * (`app.config.ts`). Every write ensures the durable session exists first; a
+ * (`app.config.ts`). Every write ensures the durable session exists first, in the
+ * workspace of its conversation; a
  * new conversation therefore creates its session on the first dispatch and
  * never on a catalogue read.
  * @class HarnessAgentCommandTransport
@@ -54,7 +55,7 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     sessionId: string,
     request: AgentCommandExecuteRequest
   ): Promise<Awaited<ReturnType<HarnessApiClient["dispatchSessionCommand"]>>> {
-    await this.api.ensureSession(sessionId);
+    await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
     const attachments: Array<{ id: string }> = [];
     for (const attachment of request.attachments ?? []) {
       if (!attachment.file) continue;
@@ -67,14 +68,13 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     });
   }
 
-  /** Create the session in the active workspace when missing, then expand a custom command. */
+  /** Create the session when missing, then expand a custom command. */
   async expand(
     sessionId: string,
     line: string,
     commandId?: string
   ): Promise<{ prompt: string }> {
-    const workspaceId = this.activeWorkspaceId();
-    await this.api.ensureSession(sessionId, line.slice(0, 48), workspaceId);
+    await this.api.ensureSession(sessionId, line.slice(0, 48), this.workspaceOf(sessionId));
     return new CustomCommandsClient(
       this.api.baseUrl,
       resolveHarnessApiToken()
@@ -86,13 +86,13 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     sessionId: string,
     feedback: AgentCommandFeedbackInput
   ): Promise<{ seq: number }> {
-    await this.api.ensureSession(sessionId);
+    await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
     return this.api.recordSessionFeedback(sessionId, feedback);
   }
 
   /** Fetch the archive with the client's token and save it as a blob. */
   async downloadExport(sessionId: string): Promise<void> {
-    await this.api.ensureSession(sessionId);
+    await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
     const { filename, blob } = await this.api.downloadSessionExport(sessionId);
     saveBlob(filename, blob);
   }
@@ -107,6 +107,14 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     return this.notices.onNotice((notice) => {
       if (notice.type === "plugins") listener();
     });
+  }
+
+  /** Workspace a missing session is created in: the one of its conversation, else the active one. */
+  private workspaceOf(sessionId: string): string | undefined {
+    return (
+      this.injector.get(WorkspaceService, null)?.workspaceOf(sessionId) ??
+      this.activeWorkspaceId()
+    );
   }
 
   private activeWorkspaceId(): string | undefined {

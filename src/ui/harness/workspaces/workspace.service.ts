@@ -325,6 +325,8 @@ export class WorkspaceService {
   private isolationLoad: Promise<void> | null = null;
   /** Conversations without a message, so that coming back to one still offers its worktree choice. */
   private readonly unstarted = new Set<string>();
+  /** Workspace of each conversation begun in this page: its tab may be opened from another one. */
+  private readonly homes = new Map<string, string>();
   /** First message being prepared, or `null`; leaving its conversation ends it. */
   private firstMessage: FirstMessage | null = null;
   /** Sends on their way before the chat counts itself as running, by conversation. */
@@ -1301,6 +1303,16 @@ export class WorkspaceService {
     return { text, attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })) };
   }
 
+  /**
+   * Workspace of a conversation, also of one that is not in the list of sessions yet.
+   * @param {string} sessionId - the conversation.
+   * @returns {string | undefined} its workspace, or `undefined` when this page does not know it.
+   */
+  workspaceOf(sessionId: string): string | undefined {
+    const known = this.sessions().find((session) => session.sessionId === sessionId);
+    return known?.workspaceId ?? this.homes.get(sessionId);
+  }
+
   /** Keeps what is written and not sent with its conversation, before another one takes the composer. */
   private keepComposerDraft(): WorkspaceComposerDraft | null {
     const key = this.sendKey();
@@ -1352,6 +1364,7 @@ export class WorkspaceService {
     const sessionId = freshSessionId();
     this.keepComposerDraft();
     this.untouched.add(sessionId);
+    this.homes.set(sessionId, workspaceId);
     this.activeSessionId.set(sessionId);
     this.markFreshConversation(sessionId);
     this.addTab({ sessionId, title: '' });
@@ -1530,10 +1543,11 @@ export class WorkspaceService {
     this.undoMove(attempt);
   }
 
-  /** Gives the draft of a worktree move back to the workspace it came from. */
+  /** Gives the conversation of a worktree move back to the workspace it came from. */
   private undoMove(attempt: FirstMessage): void {
     const move = attempt.move;
     attempt.move = undefined;
+    if (move) this.homes.set(attempt.conversation, move.from);
     if (!move?.draft) return;
     this.drafts.delete(move.to);
     this.drafts.set(move.from, attempt.conversation);
@@ -1672,6 +1686,7 @@ export class WorkspaceService {
     // A conversation with a tab of its own is not the draft of the workspace, which stays there.
     const draft = this.activeSessionId() === null;
     attempt.move = { from: previousWorkspaceId, to: workspaceId, draft };
+    this.homes.set(conversationId, workspaceId);
     // The navigation rebuilds the page, so whether the user works elsewhere is only known now.
     const mayFocus = this.composer?.mayFocus() ?? true;
     this.keepComposerDraft();
@@ -1833,7 +1848,7 @@ export class WorkspaceService {
   ): Promise<void> {
     const known = this.sessions().find((session) => session.sessionId === sessionId);
     const resolvedTitle = title ?? known?.title ?? '';
-    const resolvedWorkspace = workspaceId ?? known?.workspaceId ?? this.activeWorkspaceId();
+    const resolvedWorkspace = workspaceId ?? this.workspaceOf(sessionId) ?? this.activeWorkspaceId();
     const current = this.activeWorkspaceId();
     if (current && resolvedWorkspace && resolvedWorkspace !== current) {
       if (!(await mayLeaveRightPanelWorkspace())) return;
@@ -2117,6 +2132,7 @@ export class WorkspaceService {
     const sessionId = this.drafts.get(workspaceId) ?? freshSessionId();
     if (!this.drafts.has(workspaceId)) this.untouched.add(sessionId);
     this.drafts.set(workspaceId, sessionId);
+    this.homes.set(sessionId, workspaceId);
     this.draftSessionId.set(sessionId);
     this.markFreshConversation(sessionId);
     // The composer files what is written for the unstarted conversation under the same id.

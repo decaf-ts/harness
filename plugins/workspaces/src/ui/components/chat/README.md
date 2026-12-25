@@ -92,6 +92,8 @@ registered as not reading images, the chat says so below the composer and still 
   components can be alive: only the one whose address is the open workspace lends its composer to
   `WorkspaceService`, answers a focus request, takes an inserted or dictated text and shows a kept draft. The
   composer of the others is closed, so a text never goes to the conversation being opened over them.
+- A conversation begun here remembers its workspace (`WorkspaceService.workspaceOf`), also before its first
+  message and in a worktree: its tab opens it there, and a command creates its session there.
 - The library empties every form field when a navigation starts. The component puts the draft back in
   the text area when the navigation ends, is cancelled or fails.
 - The workspace chat reads branding through `HarnessPreferencesService` provided by the host app
