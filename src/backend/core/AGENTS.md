@@ -187,6 +187,13 @@ values only.
   (`stopped`), or limit passed (`timed_out`). A row alive in another server is
   left to it, also past its limit. A row nobody can judge (no waiter record,
   another host, boot or pid namespace) stays stored and unlisted until its limit.
+- A new row is listed, and its session waits, from the moment its pending event is in the log
+  (`openCreated`): the log publishes the event right after storing it, so the row can be answered
+  before a page reads the list, whatever the listeners of the event take. While the event cannot be
+  stored, it is tried again for 5 s. A log that cannot be read is read again, never appended to: the
+  event is never stored twice. The end of the 5 s (`cancelled`, and the agent is told that nobody
+  answered), a cancel or a stop ends the opening at once, also with an append running; an event that is
+  or may be in the log is then closed there with `interaction/cancelled`, which nobody waits for.
 - `submit` and `cancel` of a row without a waiter here fail with `409` before any
   secret is captured. The first one to claim a row ends it; when the waiter left
   during `capture`, the answer is refused and `release` drops its variables.
