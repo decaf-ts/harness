@@ -227,7 +227,7 @@ export class GithubWebhookController {
    */
   readonly handle = async (request: any, response: any): Promise<void> => {
     let deliveryId = "";
-    let status = 503;
+    let status: number;
     try {
       const settings = this.deps.getSettings();
       const segment =
