@@ -194,9 +194,10 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
 - **`ngx-decaf-button` aria inputs:** `ariaExpanded`/`ariaPressed` land on the
   inner button; `data-path`, `data-testid`, `title` and `aria-current`
   intentionally sit on the host to identify the row. The host also carries
-  `theme.rowHost` (`flex min-w-0 flex-1 overflow-hidden`): without a
-  shrinkable host the button keeps its long label width and the tree gains a
-  horizontal scrollbar.
+  `theme.rowHost` (`flex min-w-0 flex-1 overflow-hidden`, with
+  `[&>div]:flex [&>div]:min-w-0 [&>div]:w-full` for the button wrapper): without a
+  shrinkable host and wrapper the button keeps its long label width and the
+  tree gains a horizontal scrollbar.
 - **jsdom has no layout and no `ResizeObserver`:** stub `ResizeObserver` in
   specs and leave geometry to the live walk. In the app the host must fill the
   right-panel tabpanel (`:host { width: 100%; height: 100%; min-height: 0 }`),
