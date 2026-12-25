@@ -30,6 +30,7 @@ class Page {
 
 class Stream implements TerminalStreamSink {
   readonly events: TerminalStreamEvent[] = [];
+  stalled = false;
   private readonly closes: Array<() => void> = [];
   onPageGone?: (listener: () => void) => void;
   constructor(page?: Page) {
@@ -37,7 +38,7 @@ class Stream implements TerminalStreamSink {
   }
   send(event: TerminalStreamEvent): boolean {
     this.events.push(event);
-    return true;
+    return !this.stalled;
   }
   onDrain(): () => void {
     return () => undefined;
@@ -183,5 +184,55 @@ describe("terminals of a page that is still here", () => {
     stream.destroy();
     await delay(GRACE * 3);
     expect(killed).toEqual([true]);
+  });
+
+  it("lets a paused program run when its page is dropped but its socket is still open", async () => {
+    const ptys: Array<{ paused: boolean; pauses: number; resumes: number; data: (text: string) => void }> = [];
+    const module = {
+      spawn: () => {
+        const listeners: Array<(text: string) => void> = [];
+        const pty = {
+          paused: false,
+          pauses: 0,
+          resumes: 0,
+          data: (text: string) => listeners.forEach((listener) => listener(text)),
+        };
+        ptys.push(pty);
+        return {
+          pid: 2000 + ptys.length,
+          onData: (listener: (text: string) => void) => (listeners.push(listener), { dispose: () => undefined }),
+          onExit: () => ({ dispose: () => undefined }),
+          write: () => undefined,
+          resize: () => undefined,
+          kill: () => undefined,
+          pause: () => {
+            pty.paused = true;
+            pty.pauses += 1;
+          },
+          resume: () => {
+            pty.paused = false;
+            pty.resumes += 1;
+          },
+        };
+      },
+    };
+    live.configure({
+      backend: new NodePtyBackend({ loader: async () => ({ ok: true, module: module as any }) }),
+      workspaceRoot: root,
+      graceMs: GRACE,
+      stallMs: 60_000,
+    });
+    const page = new Page();
+    const stream = new Stream(page);
+    stream.stalled = true;
+    live.connect("a", stream);
+    await live.attach("a", { id: "one", sessionId: "s" });
+    ptys[0].data("burst");
+    expect(ptys[0].paused).toBe(true);
+    // The stream of the page is dropped; the socket of the page is still there.
+    stream.destroy();
+    expect(ptys[0].paused).toBe(false);
+    expect(ptys[0].pauses).toBe(1);
+    expect(ptys[0].resumes).toBe(1);
   });
 });
