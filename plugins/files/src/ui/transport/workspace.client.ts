@@ -366,7 +366,7 @@ export class DcfHarnessWorkspaceFilesService
   }
 
   /**
-   * @description List the applications discovered by open-with
+   * @description List the applications discovered by open-in-app
    * @param {AbortSignal} [signal] - cancels the request.
    * @returns {Promise<WorkspaceFilesAppsResult>} discovered apps in menu order.
    * @method

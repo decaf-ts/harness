@@ -198,7 +198,7 @@ export interface WorkspaceFilesOpenWithApp {
 }
 
 /**
- * Result of listing the applications discovered by open-with
+ * Result of listing the applications discovered by open-in-app
  * @summary Wire shape of `GET /open-in-app/apps`.
  * @interface WorkspaceFilesAppsResult
  * @memberOf module:harness-files
