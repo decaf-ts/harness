@@ -114,3 +114,11 @@ open"). Moving the terminal stream is tracked apart:
   pull-based/notices-driven and decide where the per-terminal snapshot replay moves off the stream;
 - keep closing the stream when the tab hides, returning to the tab reading once, and when the plugin turns off;
 - prove the connection count with the terminal plugin on and real tab switching.
+
+## Update 2026-12-26: updates entry, step 1
+
+- Closed here: the Git branch selector follows its workspace through the updates entry (`GitWorkspace`, one poll per workspace), and
+  its old `/git/events` stream, relay and `git.changes` live class are gone; a hidden SSE page lets go of the shared stream 250 ms
+  after it is hidden and takes it back when seen.
+- Still open: notices in step 2 (files extras in the same step), conversation in step 3, runs and recovery in step 4, and the terminal
+  and live image in step 5 (WebSocket, own connection, outside the six).

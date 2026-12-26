@@ -4,9 +4,9 @@
  * @summary Draws a trigger with the current branch and opens a searchable panel above it (the
  * markup and classes of the model selector, panel variant) with the uncommitted count, the local
  * branches and the four actions: create branch, Git graph, start a session in a worktree and
- * manage worktrees. With no repository, or while loading, it draws nothing. It follows the server
- * change stream and window focus (at most once per 5 s), so a branch switched in a shell shows up
- * without a reload. The dialog panels use `DcfHarnessModalComponent`; the graph and the worktree
+ * manage worktrees. With no repository, or while loading, it draws nothing. It follows the
+ * workspace through the updates entry (`GitWorkspace`) and window focus (at most once per 5 s), so
+ * a branch switched in a shell shows up without a reload. The dialog panels use `DcfHarnessModalComponent`; the graph and the worktree
  * manager ignore Escape, by design. A change of workspace closes every panel and drops the late
  * answers of the one left.
  */

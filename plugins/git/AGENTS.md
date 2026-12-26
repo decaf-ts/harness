@@ -12,13 +12,15 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 - `src/backend/` holds the git runner, parsers, repository, branch, commit
   message and preview services, the `/workspaces/:workspaceId/git` and `/git/settings` controllers (the second
   one, with its model, stays after a disable: `registerAlways`),
-  the `/git-preview/*` route and the `git_worktree` tool.
+  the `/git-preview/*` route, the `git_worktree` tool and the `GitWorkspace` update source
+  (`updates/GitWorkspaceSource.ts`): a page follows a workspace through the updates entry
+  (`HARNESS_UPDATES.observe(GIT_WORKSPACE_UPDATES, workspaceId, ...)`), whose item is the workspace id;
+  one poll loop per workspace tells every page that follows it.
 - `src/ui/` holds the Angular screens (branch selector with its dialogs,
-  worktree toggle for a new conversation, Changes tab with its Git and Session sides, diff preview) and the transport,
-  whose change stream is one per browser and connects again after it closes. A
-  late answer of a workspace or checkout left behind is dropped, and a
+  worktree toggle for a new conversation, Changes tab with its Git and Session sides, diff preview) and the transport.
+  A late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
-  `../shared`, the harness UI entries, the `ui/shell` of the core, files and providers plugins, `@decaf-ts/harness-plugin-sdk/sse` and `/utils`, never `../backend`.
+  `../shared`, the harness UI entries, the `ui/shell` of the core, files and providers plugins and `@decaf-ts/harness-plugin-sdk/utils`, never `../backend`.
 - The plugin registers its own UI. `src/ui/plugin.ts` (`GitPlugin`, in the light `ui/shell` entry, which never
   imports a component) lists the panels of `src/ui/panels.ts`, the texts, the settings model and the providers.
   `src/ui/helpers/host.service.ts` lives in the plugin's injector and is never imported by a component: the screens

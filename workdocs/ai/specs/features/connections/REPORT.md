@@ -192,3 +192,99 @@ Read as a newcomer, `updates.md` only:
 
 - planner: not available
 - implementer: not available
+
+## Step 1: implementation
+
+### What was built
+
+- Hidden SSE page: `ConnectionAdapter.rest(hidden)` lets every observed item leave decaf's adapter (the stream closes) and keeps it
+  with its filter; seen again, all are observed again and the server says each item once. By WebSocket `rest` does nothing.
+  `DcfHarnessConnectionService` listens to `visibilitychange` on the injected `DOCUMENT`: `rest(true)` once `UPDATES_LIMITS.hiddenMs`
+  (250 ms) after the page is hidden, `rest(false)` at once when it is seen, nothing for a hide shorter than the wait; an adapter made
+  while hidden starts at rest.
+- Git through the entry: `GIT_WORKSPACE_UPDATES = "GitWorkspace"` (item: workspace id); `GitWorkspaceSource` (`check` resolves the
+  workspace, `open` is `GitBranchService.watchEvents(id, changed)`), registered in the bundle inside `ctx.effect`.
+  `GitBranchService.watchEvents` listener is `() => void`; the poll, its interval and its key are unchanged and its first run still
+  tells. `DcfHarnessGitBranchComponent` injects `HARNESS_UPDATES`, observes the new workspace before leaving the old one, keeps the
+  immediate `refetch()` and window focus.
+- Removed: `shared-events.ts` and its spec, `stream.ts` (`DcfHarnessGitChangesStream`), `GitChangesStream` and `registerLive` from the
+  bundle context, `subscribeChanges` from `IGitTransport`/`GitClient` and `seams` from `IGitClientOptions` and the fake transport,
+  `GET /workspaces/:workspaceId/git/events`, the `/git/events` case of the stories mock server, `GitChangePayload`.
+- Tests: `updates.test.ts` C33 (both types), `connection.test.ts` C03, `git-branches.test.ts` C17 cases (C8 to C11, real
+  `ConnectionAdapter`, poll 60 ms, profile `web` through a new `bootGitServer` option), `live-phase2.test.ts` Git parts out and the
+  plugin-off case on files extras, `persistent-connections.test.ts` lists shorter, `branch.component.spec.ts` C12.
+
+Data shape, in memory only: item `<name>.*.<workspaceId>.*` with `name = "GitWorkspace"`; nothing stored.
+
+### Changed files and deleted files
+
+Added: `plugins/git/src/backend/updates/GitWorkspaceSource.ts`.
+Deleted: `plugins/git/src/backend/live/GitChangesStream.ts`, `plugins/git/src/ui/transport/shared-events.ts`,
+`plugins/git/src/ui/transport/shared-events.spec.ts`, `plugins/git/src/ui/transport/stream.ts`.
+Changed: `src/shared/updates.ts`; `plugins/core/src/ui/connection/{ConnectionAdapter.ts,connection.service.ts}`;
+`plugins/git/src/shared/contracts.ts`, `plugins/git/src/backend/{bundle.ts,http/GitController.ts,services/GitBranchService.ts}`,
+`plugins/git/src/ui/{public-api.ts,testing/fake-transport.ts}`, `plugins/git/src/ui/transport/{git.client.ts,git.transport.ts}`,
+`plugins/git/src/ui/components/branch/{branch.component.ts,branch.component.spec.ts,README.md}`;
+`src/ui/stories/pages/mock-server.ts`; `tests/unit/plugins/core/connection.test.ts`;
+`tests/unit/structure/persistent-connections.test.ts`; `tests/integration/server/{updates.test.ts,git-branches.test.ts,git-server-support.ts}`;
+`tests/integration/frontend/live-phase2.test.ts`; `plugins/git/AGENTS.md`, `plugins/core/AGENTS.md`, `src/backend/core/AGENTS.md`,
+`workdocs/ai/skills/harness-plugin/references/updates.md`, `PARITY.md`, `workdocs/ai/specs/STATE.md` (AD-102, AD-103),
+`workdocs/ai/artifacts/BUG-23-12-2026-11-open-tabs-use-every-browser-connection-a.md`.
+
+### Documented symbols
+
+`ConnectionAdapter.rest` and the class summary; `DcfHarnessConnectionService` and its `visibility`/`restAll` (private); `UPDATES_LIMITS.hiddenMs`;
+`GIT_WORKSPACE_UPDATES`; `GitWorkspaceSource` with `check` and `open`; `GitBranchService.watchEvents`; `GitStatusResult` unchanged;
+branch component head comment and README; `updates.md`, `plugins/git/AGENTS.md`, `plugins/core/AGENTS.md`, `src/backend/core/AGENTS.md`, `PARITY.md`.
+
+### Proofs at the final head
+
+Build (`npx tsc -p tsconfig.json --noEmit`; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`; eslint line of `checks.md`): all exit 0.
+C7: exit 0.
+
+C13/C14 (`Run entry`, C33 both types; C4/C15/C19/C04/C05/C03/C06 in the same run; C03 of `connection.test.ts` in `Run zero`):
+
+```
+✓ |main| tests/integration/server/updates.test.ts > sse > C33 a hidden page lets go of its SSE stream and comes back; by WebSocket nothing changes
+✓ |main| tests/integration/server/updates.test.ts > websocket > C33 a hidden page lets go of its SSE stream and comes back; by WebSocket nothing changes
+ Test Files  1 passed (1)
+      Tests  30 passed | 1 skipped (31)
+```
+
+```
+✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C03 hidden and seen: rest(true) once after the wait, rest(false) once; a short hide calls nothing
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+```
+
+C8-C11/C16 (`Run git`):
+
+```
+✓ |main| tests/integration/server/git-branches.test.ts > ... > sse > C17 outside changes reach the page
+✓ |main| tests/integration/server/git-branches.test.ts > ... > websocket > C17 outside changes reach the page
+✓ |main| tests/integration/server/git-branches.test.ts > ... > C17 two pages share one poll
+✓ |main| tests/integration/server/git-branches.test.ts > ... > C17 an unknown workspace is refused
+✓ |main| tests/integration/server/git-branches.test.ts > ... > C17 the old stream is gone
+✓ |main| tests/integration/frontend/live-phase2.test.ts > ... > lists the six phase 2 streams with descriptions, read from the server catalogue
+✓ |main| tests/integration/frontend/live-phase2.test.ts > ... > a plugin turned off ends its streams with 404, and on again reopens on the same socket
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+```
+
+Run zero (`connection.test.ts` + `tests/unit/structure`): `Test Files  34 passed (34)`, `Tests  426 passed (426)`.
+
+C12 (`test:frontend` on `branch.component.spec.ts`):
+
+```
+✓ harness-client  ../../plugins/git/src/ui/components/branch/branch.component.spec.ts > DcfHarnessGitBranchComponent > C12 observes the new workspace before leaving the old one, reads again when told, and stops when destroyed
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+```
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: `live-phase2.test.ts` also dropped `GIT_PLUGIN` from `enabledPlugins` and the now unused `workspaceId` variable vs keeping the git plugin enabled in a file with no git test left — only the Git parts leave that file; the workspace is still registered for the other cases.
+- DECISION FLAGGED FOR REVIEW: `GitWorkspaceSource` receives `GitBranchService` in its constructor vs resolving it from `Service.get` inside — `FolderUpdateSource` takes its watcher the same way and the bundle already holds the service.
+- DECISION FLAGGED FOR REVIEW: `DcfHarnessConnectionService` adds one `visibilitychange` listener on the injected `DOCUMENT` for the life of the root injector (no `DestroyRef` removal) vs a cleanup — the root service is the page's lifetime.
+- DECISION FLAGGED FOR REVIEW: `DcfHarnessConnectionService.adapter` calls `rest(true)` right after creating an adapter while `document.hidden` vs waiting for the next `visibilitychange` — an adapter made while hidden must start at rest.
+- DECISION FLAGGED FOR REVIEW: the `C17` prefix of the git-branches test titles is kept (the proofs of `checks.md` name them so) vs renaming to C8-C11 — the checks are fixed.

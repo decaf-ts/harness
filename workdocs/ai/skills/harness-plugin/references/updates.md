@@ -50,6 +50,9 @@ const stop = this.updates.observe(name, id, () => this.read(id));
 
 - `changed` also comes once when the item starts and after each drop: the screen reads the item there and has no code of
   reconnection.
+- By SSE a hidden page lets go of its stream 250 ms after it is hidden (`UPDATES_LIMITS.hiddenMs`) and opens it again when it is
+  seen; the server then says each item once, which the screen handles as any start. By WebSocket a hidden page changes nothing.
+  This holds also for an SSE connection of its own: a flow that cannot stop while the page is hidden declares WebSocket.
 - To change item, observe the new one before leaving the old one.
 - Call `stop()` when the screen is destroyed. The connection opens with the first item and closes with the last.
 
@@ -66,7 +69,9 @@ ctx.effect(updates.register(new FolderUpdateSource(watch, ctx.context)));
 - `check` refuses what the caller may not see.
 - `open` is called once for all the pages that listen to one item, and returns how to stop.
 
-Example: `plugins/files/src/backend/updates/FolderUpdateSource.ts`.
+Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smallest, a state of a workspace
+(`check` resolves the workspace, `open` starts the poll shared by every page, the item is the workspace id);
+`plugins/files/src/backend/updates/FolderUpdateSource.ts` is one with a text item.
 
 ## Never
 
