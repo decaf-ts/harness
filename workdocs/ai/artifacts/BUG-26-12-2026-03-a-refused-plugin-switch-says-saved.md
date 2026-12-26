@@ -21,6 +21,16 @@ Settings shows the "turned on" notice, and the switch goes back to off.
 The server refuses with the reason (disabled by the configuration, or not trusted). The screen already shows the
 reason of a refusal (`main.pluginToggleError`).
 
+## Expected behaviour (owner, 2026-12-26)
+
+Holds for every plugin, turning on and turning off:
+
+1. A click locks the settings screen and shows a loading state.
+2. It is released only with the result, and the switch shows the `enabled` of the answer, never the position asked for.
+3. When the plugin did not change, the screen shows the reason, so the server must send it. "Turned on" is never announced then.
+4. With no answer within the existing limit (`SETTINGS_REQUEST_LIMIT_MS`), the screen reads the real status before it is
+   released; when the server does not answer that either, it shows an error and is released.
+
 ## Reproduce
 
 Start a server with the variable above, open `/settings/browser`, and turn the switch on.
