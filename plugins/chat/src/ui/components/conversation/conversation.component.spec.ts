@@ -332,11 +332,41 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Scroll to the newest message');
 
+    // Reduced motion lands at once.
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     button.click();
     fixture.detectChanges();
 
     expect(metrics.top).toBe(1000);
     expect(element(fixture).querySelector('[data-slot="scroll"]')).toBeNull();
+  });
+
+  it('glides to the end from one screen away, and the wheel stops it', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    const { fixture, transcript, layout } = mountAtEnd();
+    const conversation = fixture.componentInstance;
+    layout.content = 5000;
+    layout.top = 0;
+
+    conversation.glideToBottom();
+    expect(layout.top).toBe(4600);
+    frames.shift()!(0);
+    layout.content = 5200;
+    frames.shift()!(150);
+    expect(layout.top).toBeGreaterThan(4900);
+    frames.shift()!(300);
+    expect(layout.top).toBe(5000);
+    expect(conversation.scrolledUp()).toBe(false);
+
+    layout.top = 0;
+    conversation.glideToBottom();
+    transcript.dispatchEvent(new Event('wheel'));
+    expect(frames).toHaveLength(0);
+    expect(conversation.scrolledUp()).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it('emits a markdown transcript with the configured filename and title', () => {
@@ -810,6 +840,8 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(button().getAttribute('aria-label')).toBe('New messages, jump to latest');
     expect(element(fixture).querySelector('[data-slot="unread"]')).not.toBeNull();
 
+    // Reduced motion lands at once.
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     button().click();
     fixture.detectChanges();
     expect(metrics.top).toBe(500);

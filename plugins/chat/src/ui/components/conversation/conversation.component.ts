@@ -36,6 +36,9 @@ import type { IChatConversationTheme } from './theme';
 /** Difference in pixels above which a scrollTop change is a reader move. */
 const READER_MOVE_EPSILON = 0.5;
 
+/** Length in milliseconds of the glide of the jump button. */
+const GLIDE_MS = 300;
+
 /** Scrollable transcript container: renders the message list, empty state, configurable scroll-to-bottom affordance, and optional transcript download (markdown export). */
 @Dynamic()
 @Component({
@@ -129,6 +132,8 @@ export class DcfHarnessChatConversationComponent
   private knownTop = 0;
   /** `scrollTop` that the scroll range is kept wide enough for; 0 while not following. */
   private heldTop = 0;
+  /** Frame of the running glide; `null` when none. */
+  private glide: number | null = null;
 
   constructor() {
     effect(() => {
@@ -165,6 +170,7 @@ export class DcfHarnessChatConversationComponent
 
   /** Stops watching the transcript content. */
   ngOnDestroy(): void {
+    this.cancelGlide();
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
   }
@@ -188,6 +194,7 @@ export class DcfHarnessChatConversationComponent
    * @return {void}
    */
   handleKeydown(event: KeyboardEvent): void {
+    this.stopGlide();
     if (event.key !== 'End' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const target = event.target as { tagName?: string; isContentEditable?: boolean } | null;
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
@@ -195,10 +202,67 @@ export class DcfHarnessChatConversationComponent
     this.scrollToBottom();
   }
 
+  /**
+   * @description Glides to the newest message: the jump button
+   * @summary A way longer than one screen jumps near first, so the glide always lasts about 300ms;
+   * the end is read on every frame, so a growing answer is followed. With reduced motion it is direct.
+   * @return {void}
+   */
+  glideToBottom(): void {
+    const element = this.transcript()?.nativeElement;
+    if (!element) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== false) {
+      this.scrollToBottom();
+      return;
+    }
+    this.cancelGlide();
+    this.holdRange(0);
+    this.scrolledUp.set(false);
+    this.unread.set(false);
+    // The theme may scroll smoothly by CSS, which would animate every frame.
+    element.style.scrollBehavior = 'auto';
+    const from = Math.max(element.scrollTop, this.floorOf(element) - element.clientHeight);
+    let start: number | undefined;
+    const frame = (now: number): void => {
+      start ??= now;
+      const done = Math.min(1, (now - start) / GLIDE_MS);
+      if (done === 1) {
+        this.scrollToBottom();
+        return;
+      }
+      element.scrollTop = from + (this.floorOf(element) - from) * (1 - (1 - done) ** 3);
+      this.glide = requestAnimationFrame(frame);
+    };
+    element.scrollTop = from;
+    this.glide = requestAnimationFrame(frame);
+  }
+
+  /**
+   * The reader's wheel, pointer (mouse or touch) or key stops a glide where it is.
+   * @return {void}
+   */
+  stopGlide(): void {
+    const element = this.transcript()?.nativeElement;
+    if (this.glide === null || !element) return;
+    this.cancelGlide();
+    this.knownTop = element.scrollTop;
+    if (this.floorOf(element) - element.scrollTop <= this.scrollThreshold()) this.resumeFollowing(element);
+    else this.stopFollowing();
+  }
+
+  private cancelGlide(): void {
+    if (this.glide === null) return;
+    cancelAnimationFrame(this.glide);
+    this.glide = null;
+    const element = this.transcript()?.nativeElement;
+    if (element) element.style.scrollBehavior = '';
+  }
+
   /** Scrolls the transcript to the newest message and resumes following. */
   scrollToBottom(): void {
     const element = this.transcript()?.nativeElement;
     if (!element) return;
+    this.cancelGlide();
     // A range no wider than the held one may be the box and not the content: measure without it.
     if (this.floorOf(element) <= this.heldTop) this.holdRange(0);
     element.scrollTop = element.scrollHeight;
@@ -228,6 +292,7 @@ export class DcfHarnessChatConversationComponent
   scrollToPosition(top: number, behavior: ScrollBehavior): void {
     const element = this.transcript()?.nativeElement;
     if (!element) return;
+    this.cancelGlide();
     const floor = this.floorOf(element);
     const target = Math.min(Math.max(0, top), floor);
     const follows = floor - target <= this.scrollThreshold();
@@ -301,6 +366,8 @@ export class DcfHarnessChatConversationComponent
    * @return {void}
    */
   private observePosition(element: HTMLElement): void {
+    // The frames of a glide are not moves of the reader.
+    if (this.glide !== null) return;
     const floor = this.floorOf(element);
     const top = element.scrollTop;
     const moved = Math.min(top, floor) - Math.min(this.knownTop, floor);
@@ -348,7 +415,7 @@ export class DcfHarnessChatConversationComponent
    */
   private pinToBottom(): void {
     const transcript = this.transcript()?.nativeElement;
-    if (!transcript) return;
+    if (!transcript || this.glide !== null) return;
     if (this.following()) this.observePosition(transcript);
     if (this.following()) this.scrollToBottom();
   }

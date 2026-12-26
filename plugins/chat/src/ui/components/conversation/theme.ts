@@ -21,6 +21,7 @@
  * @property {string} scroll - Scroll-to-bottom button classes applied through the button
  * `className` input.
  * @property {string} scrollHost - Classes applied to the scroll button host element (layout/placement).
+ * @property {string} scrollLeave - Classes added to the host while the button leaves (fade out).
  * @property {string} scrollIcon - Icon stack wrapper inside the scroll button.
  * @property {string} scrollArrow - Arrow glyph classes (faded out while the assistant is answering).
  * @property {string} scrollDots - Working-dots glyph classes (accent colour, soft pulse, faded in while running).
@@ -39,6 +40,7 @@ export interface IChatConversationTheme {
   readonly emptyMessage: string;
   readonly scroll: string;
   readonly scrollHost: string;
+  readonly scrollLeave: string;
   readonly scrollIcon: string;
   readonly scrollArrow: string;
   readonly scrollDots: string;
@@ -64,13 +66,15 @@ export const chatConversationTheme = {
   emptyMessage: 'm-0 max-w-xl text-sm text-[var(--dcf-harness-fg-muted)]',
   scroll:
     'dcf-touch-target relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-theme-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
-  scrollHost: 'flex w-full justify-end px-3 py-2',
-  scrollIcon: 'relative inline-flex size-5 items-center justify-center',
+  scrollHost:
+    'flex w-full justify-end px-3 py-2 transition-opacity duration-150 starting:opacity-0 motion-reduce:transition-none',
+  scrollLeave: 'opacity-0',
+  scrollIcon: 'relative inline-flex size-3.5 items-center justify-center',
   scrollArrow: 'absolute inset-0 transition-opacity duration-150 ease-out motion-reduce:transition-none',
   scrollDots:
     'absolute inset-0 text-[var(--dcf-harness-color-brand-primary)] transition-opacity duration-150 ease-out motion-reduce:transition-none',
   unreadDot:
-    'absolute right-1 top-1 size-3 rounded-[var(--dcf-harness-radius)] bg-[var(--dcf-harness-color-brand-primary)]',
+    'absolute right-0 top-0 size-2 rounded-[var(--dcf-harness-radius)] bg-[var(--dcf-harness-color-brand-primary)]',
   toolbar:
     'flex justify-end border-t border-dashed border-[var(--dcf-harness-color-border)] px-3 py-2',
   download:

@@ -213,9 +213,10 @@ export const harnessWorkspaceConversationTheme: Partial<IChatConversationTheme> 
   root: 'dcf-chat-conversation relative flex h-full min-h-0 min-w-0 flex-col bg-transparent text-[var(--dcf-harness-fg)]',
   transcript:
     'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
-  scrollHost: 'mx-auto flex w-full max-w-[var(--dcf-chat-width,48rem)] justify-end px-4 pb-2',
+  scrollHost:
+    'mx-auto flex w-full max-w-[var(--dcf-chat-width,48rem)] justify-end px-4 transition-opacity duration-150 starting:opacity-0 motion-reduce:transition-none',
   scroll:
-    'dcf-touch-target relative z-10 flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:focus-visible:outline-[Highlight]',
+    'dcf-touch-target-hit relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:focus-visible:outline-[Highlight]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
 };
 
