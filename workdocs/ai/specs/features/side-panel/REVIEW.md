@@ -293,3 +293,48 @@ Closed at the cause: `showGuests` decides once, after the new tabs of every entr
 Gates: the three type checks and `npx eslint plugins/side-panel` exit 0; the 56 tests of the delivery in Run screen pass. No refusing finding is left in slices 1 and 2. C10 and C14 to C21 come with the switch. Tokens: not available.
 
 APPROVED
+
+---
+
+# Step B
+
+Commits: `65ad27fa` (the switch) and `0b28a2a1` (the record), parent `1e84a649`. Slices 1 and 2 are approved above. Sensitive data: none found (the only token-like literal is the made-up test bearer `tests/integration/server/side-panel-plugin.test.ts:16`). Every run was made in a clean copy of `0b28a2a1` outside the repository, with its own `node_modules` and build artifacts; a second copy of `1e84a649` held the pin. The repository tree was not changed, built, tested or committed in. The full evidence is in `workdocs/ai/reports/REVIEW-side-panel-b.md`.
+
+## Findings that refuse
+
+None.
+
+## What was verified
+
+- Pin at the base (`1e84a649`): old `right-panel` + `workspaces` specs 25 files, 469 passed, as the baseline. Pin at the head: the 38 old titles are all in the plugin specs (`old: 38, new: 56`), and every C21 test passes with unchanged expectations; the user specs differ only in imports, names and the page.
+- Shape: one owner for "whose tab is it" (`belongsTo`, open and closed tabs); the three settings only in the state service, defaults from the model, no old constant; the switch is one commit and `src/ui/harness/right-panel` is gone in it; the Workspace page is registered in `WorkspacesPlugin.start()` on its `DestroyRef`, with `WorkspaceService` built by the first reading under `untracked`; `src/ui` takes only `@decaf-ts/harness-side-panel/ui/registry`; no structure rule loosened beyond the three the plan names; no pending-work row; no document still puts the panel in `src/ui` or calls the plugin a reference; the ticket stays open for Open with; no secret, private name, outside path, AI line, `environment.ts` or other session's work in either commit.
+- Criteria 1 to 3 and every setting named in the review prompt, by my own probes in the copy (10 plugin specs and 1 shell spec): all pass, including two sessions of one page with different folders, a guest of another workspace with the panel closed, a rename across two pages with no workspace, an existing conversation, a conversation closed by the person, late settings, a narrow window, a guest-only panel, Close all in two panes, a hidden session and a smaller number of closed tabs.
+
+## Notes
+
+- `src/frontend/src/app/components/shell-menu-actions/menu-actions.registry.ts:4`: the new summary points at `src/ui/harness/plugins` for "the shared registries", but that folder has lazy loading and active plugins; the shared signal registries live in `src/ui/harness/workspaces/`. A one-line doc inaccuracy left as a note because this dispatch may write only `REVIEW.md` and the review report. DECISION FLAGGED FOR REVIEW: leave it as a note vs fix the comment here.
+- `src/frontend/src/app/plugins/plugin-panels.spec.ts:185`: the assertion on `harness-right-panel-stub` is vacuous after the stub component was deleted; line 183 still checks that the terminal mounts.
+- `tests/integration/server/side-panel-plugin.test.ts:16`: the code-reviewer scripts' BLOCK (75/100) is their secret heuristic firing on the test's made-up bearer; not sensitive data.
+- In the clean copy the three failures recorded by the implementer behave as follows: `ng-serve.test.ts` passed on rerun (random port), `chart-presets.test.ts` GU32 fails the same way (reads the library bundle under `node_modules`, unrelated), `main.component.spec.ts` passed 111/111 (did not reproduce off the shared tree).
+- `graphify update .` was not run; `graphify-out` is gitignored and stale until the owner refreshes it.
+
+## Gates
+
+| Gate | Result |
+| --- | --- |
+| Type checks: root, plugin, frontend | exit 0 each |
+| `npm run lint` | exit 0, 44 warnings |
+| `npm run build`; `npm --prefix plugins/side-panel run build` | exit 0 each; `environment.ts` restored in the copy |
+| Run screen / general / shell / users / settings | 56, 431, 86, 869, 15 passed |
+| Run structure | 77 files, 837 passed (with git metadata in the copy for the git-based tests) |
+| Run server | 4 files, 12 passed |
+| C13, C14, C15, C19, C22 | exit 0 each; C15 `old: 38, new: 56` |
+| Pin at `1e84a649` | 25 files, 469 passed |
+| Reviewer probes | 11 passed |
+| `code-reviewer` scripts | 75/100 BLOCK from the test-token heuristic; quality scores 94/A and 96.4/A |
+
+What the owner must look at is listed in `workdocs/ai/reports/REVIEW-side-panel-b.md`: the panel on a restarted server (tabs, split, menu, Ctrl+P, unsaved, new conversation, archive, terminal, detached window, bottom, narrow window), the three settings in "Painel lateral", the Sites and Side conversation empty states (no longer centred by the old wrapper) and the shared tab menu's width.
+
+Tokens: not available.
+
+APPROVED
