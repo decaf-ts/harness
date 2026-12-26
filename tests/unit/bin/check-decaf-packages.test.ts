@@ -62,15 +62,15 @@ describe("check-decaf-packages.cjs", () => {
   it("lets the start go on with the link of a workspace that is gone", () => {
     const dir = prepareProject();
     symlinkSync(
-      "../../plugins/open-with",
-      join(dir, "node_modules", "@decaf-ts", "harness-open-with"),
+      "../../plugins/open-in-app",
+      join(dir, "node_modules", "@decaf-ts", "harness-open-in-app"),
       "dir",
     );
 
     const result = runCheck(dir);
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("@decaf-ts/harness-open-with");
+    expect(result.stdout).toContain("@decaf-ts/harness-open-in-app");
     expect(result.stdout).toContain("npm install");
   });
 
@@ -91,15 +91,15 @@ describe("check-decaf-packages.cjs", () => {
   it("refuses it in strict mode", () => {
     const dir = prepareProject();
     symlinkSync(
-      "../../plugins/open-with",
-      join(dir, "node_modules", "@decaf-ts", "harness-open-with"),
+      "../../plugins/open-in-app",
+      join(dir, "node_modules", "@decaf-ts", "harness-open-in-app"),
       "dir",
     );
 
     const result = runCheck(dir, ["--strict"]);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("@decaf-ts/harness-open-with");
+    expect(result.stderr).toContain("@decaf-ts/harness-open-in-app");
   });
 });
 

@@ -1,0 +1,95 @@
+{
+  "name": "@decaf-ts/harness-open-in-app",
+  "version": "0.1.0",
+  "description": "Open-in-app plugin: machine application discovery, the workspace split button and the Default editor setting",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./package.json": "./package.json",
+    "./ui": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "open-in-app",
+      "capabilities": [
+        "controllers"
+      ],
+      "entry": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "test": "vitest run --root ../.. plugins/open-in-app/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/open-in-app/tests/unit --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "plugin",
+    "open-in-app"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/integrations": "^1.8.0",
+    "@decaf-ts/ui-decorators": "^1.8.0",
+    "@nestjs/common": "^12.5.1",
+    "reflect-metadata": "^0.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/harness-core": "^0.1.0",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
+  }
+}

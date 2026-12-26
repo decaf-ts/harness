@@ -101,7 +101,7 @@
     "@decaf-ts/harness-chat": "^0.1.0",
     "@decaf-ts/harness-core": "^0.1.0",
     "@decaf-ts/harness-files": "^0.1.0",
-    "@decaf-ts/harness-open-with": "^0.1.0",
+    "@decaf-ts/harness-open-in-app": "^0.1.0",
     "@nestjs/common": "^12.5.1"
   },
   "peerDependenciesMeta": {
@@ -123,7 +123,7 @@
     "@decaf-ts/harness-files": {
       "optional": true
     },
-    "@decaf-ts/harness-open-with": {
+    "@decaf-ts/harness-open-in-app": {
       "optional": true
     },
     "@nestjs/common": {

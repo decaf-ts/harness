@@ -184,7 +184,7 @@ package is retired; this single package replaces both profiles.
 - **Enable:** add the package name to `plugins.enabled` (`PLUGINS__ENABLED__N`)
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
-  `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
+  `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
   `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage` and `@decaf-ts/harness-chat` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
@@ -219,7 +219,7 @@ src/
     core/        framework-free runtime of the server, CLI, SDK and plugin back ends
       events/    EventBus (five dispatch modes), live observables
       registry/  HarnessRegistry capability locator
-      updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages
+      updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages; an update says changed or carries one piece (`changed(data)`)
       live/      the live streams offered to the WebSocket, by name (`harness-live`); while `LIVE_TRANSPORT` is `"sse"`,
                  screens open their own event streams (`readSseStream`; files, git and terminal, for example)
       session/   append-only SessionLogService, State Map (stateMap.ts),
@@ -233,8 +233,8 @@ src/
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-    server/      for-nest module, controllers, SSE bridge (session streams and the one notice stream), the updates entry
-                 (`updates/`, `/updates`: a screen is told when an item it asked for changed, by SSE or WebSocket as the
+    server/      for-nest module, controllers, SSE bridge (session streams and the notices of the updates entry), the updates entry
+                 (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
                  `plugins/core/src/ui/connection`), the old live channel, which takes nothing new
                  (`live/`, one WebSocket per browser tab at `/live`, unused while `LIVE_TRANSPORT` is `"sse"`), command dispatcher,
@@ -275,7 +275,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
-  open-with/   open-with backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-with`)
+  open-in-app/   open-in-app backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-in-app`)
   projects/    projects page and settings contributions
   providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source

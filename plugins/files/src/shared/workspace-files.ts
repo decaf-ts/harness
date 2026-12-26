@@ -165,7 +165,7 @@ export interface WorkspaceFilesRevealResult {
 
 /**
  * Result of launching an application on a workspace path
- * @summary Wire shape of `POST /open-with/launch-path`.
+ * @summary Wire shape of `POST /open-in-app/launch-path`.
  * @interface WorkspaceFilesLaunchResult
  * @memberOf module:harness-files
  */
@@ -179,8 +179,8 @@ export interface WorkspaceFilesLaunchResult {
 }
 
 /**
- * One application discovered by the open-with plugin
- * @summary Subset of `GET /open-with/apps` the files menu needs to offer
+ * One application discovered by the open-in-app plugin
+ * @summary Subset of `GET /open-in-app/apps` the files menu needs to offer
  * `Open in <app>` (AC 19, AC 20). `kind` classifies the row: file manager,
  * terminal or editor.
  * @interface WorkspaceFilesOpenWithApp
@@ -199,7 +199,7 @@ export interface WorkspaceFilesOpenWithApp {
 
 /**
  * Result of listing the applications discovered by open-with
- * @summary Wire shape of `GET /open-with/apps`.
+ * @summary Wire shape of `GET /open-in-app/apps`.
  * @interface WorkspaceFilesAppsResult
  * @memberOf module:harness-files
  */
@@ -448,7 +448,7 @@ export interface IWorkspaceFilesTransport {
   ): Promise<WorkspaceFilesLaunchResult>;
 
   /**
-   * List the applications discovered by the open-with plugin.
+   * List the applications discovered by the open-in-app plugin.
    * @summary Optional so a transport that does not offer external
    * applications still satisfies the contract; the component omits
    * `Open in <app>` when the method is absent or fails.

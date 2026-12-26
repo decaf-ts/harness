@@ -5,8 +5,8 @@
  * {@link IWorkspaceFilesTransport} over the harness REST routes: the core
  * `files/list`, `files/read` and `files/raw` routes through `HarnessUiApi`,
  * and the files plugin routes `files/search`,
- * `files/download`, `files/open` plus `open-with/apps` and
- * `open-with/launch-path` through `HttpClient`. Every
+ * `files/download`, `files/open` plus `open-in-app/apps` and
+ * `open-in-app/launch-path` through `HttpClient`. Every
  * request sends the bearer token when one is configured (AC 37, approved
  * doors 1 to 4).
  */
@@ -357,7 +357,7 @@ export class DcfHarnessWorkspaceFilesService
   ): Promise<WorkspaceFilesLaunchResult> {
     return filesRequest(
       this.http.post<WorkspaceFilesLaunchResult>(
-        this.url("/open-with/launch-path"),
+        this.url("/open-in-app/launch-path"),
         { workspaceId, appId, path },
         { headers: this.jsonHeaders() }
       ),
@@ -373,7 +373,7 @@ export class DcfHarnessWorkspaceFilesService
    */
   apps(signal?: AbortSignal): Promise<WorkspaceFilesAppsResult> {
     return filesRequest(
-      this.http.get<WorkspaceFilesAppsResult>(this.url("/open-with/apps"), {
+      this.http.get<WorkspaceFilesAppsResult>(this.url("/open-in-app/apps"), {
         headers: this.authHeaders(),
       }),
       signal

@@ -33,7 +33,7 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `PERSISTENCE__ADAPTER=ram`, `PLUGINS__ROOTS__0=./fixtures`,
  * `PLUGINS__ENABLED__0=my-harness-plugin`. `plugins.enabled` is the boot
  * allowlist; `plugins.disabled` is the kill-switch and wins over it.
- * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
+ * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
  * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
  * `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
  * and `PLUGINS__DISABLED__N` is the only way to turn a default off. An explicit
@@ -272,7 +272,7 @@ export function envStringArray(value: unknown): string[] {
 
 /**
  * @description Plugin packages enabled on every boot unless disabled
- * @summary Ships `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
+ * @summary Ships `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
  * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
  * `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage` and
  * `@decaf-ts/harness-chat`.
@@ -286,7 +286,7 @@ export function envStringArray(value: unknown): string[] {
  */
 export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
   "@decaf-ts/harness-genui",
-  "@decaf-ts/harness-open-with",
+  "@decaf-ts/harness-open-in-app",
   "@decaf-ts/harness-files",
   "@decaf-ts/harness-git",
   "@decaf-ts/harness-core",
@@ -307,6 +307,7 @@ export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
  */
 const RENAMED_PLUGINS: ReadonlyMap<string, string> = new Map([
   ["@decaf-ts/harness-settings", "@decaf-ts/harness-core"],
+  ["@decaf-ts/harness-open-with", "@decaf-ts/harness-open-in-app"],
 ]);
 
 /**

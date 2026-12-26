@@ -14,11 +14,11 @@ import { removeDir } from "../../unit/core/tools/support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
 import { FILES_PLUGIN } from "./files-server-support";
-import { MemoryFs, desktopEntry } from "../../unit/plugins/open-with/support";
+import { MemoryFs, desktopEntry } from "../../unit/plugins/open-in-app/support";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "files-workspace-open-token";
-const OPEN_WITH_PLUGIN = "@decaf-ts/harness-open-with";
+const OPEN_IN_APP_PLUGIN = "@decaf-ts/harness-open-in-app";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ws-open-"));
 const outsideRoot = mkdtempSync(join(tmpdir(), "harness-ws-open-outside-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-ws-open-home-"));
@@ -50,7 +50,7 @@ describe("harness server integration: per-file open routes", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
   let baseUrl = "";
   let workspaceId = "";
-  let openWith: any;
+  let openInApp: any;
   let filesOpen: any;
   const launches: Array<{
     command: string;
@@ -74,10 +74,10 @@ describe("harness server integration: per-file open routes", () => {
     return fs;
   }
 
-  function configureOpenWith(
+  function configureOpenInApp(
     launch: (command: string, args: readonly string[], cwd: string) => Promise<void>
   ): void {
-    openWith.configure({
+    openInApp.configure({
       platform: "linux",
       env: ENV,
       homeDir: HOME,
@@ -95,12 +95,12 @@ describe("harness server integration: per-file open routes", () => {
       profile: "base",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
-      enabledPlugins: [FILES_PLUGIN, OPEN_WITH_PLUGIN],
+      enabledPlugins: [FILES_PLUGIN, OPEN_IN_APP_PLUGIN],
     });
     baseUrl = serverUrl(server);
-    openWith = await libService<any>("harness-open-with");
+    openInApp = await libService<any>("harness-open-in-app");
     filesOpen = await libService<any>("harness-files-open");
-    configureOpenWith(async (command, args, cwd) => {
+    configureOpenInApp(async (command, args, cwd) => {
       launches.push({ command, args, cwd });
     });
     const created = await request<Record<string, any>>(`${baseUrl}/workspaces`, {
@@ -114,7 +114,7 @@ describe("harness server integration: per-file open routes", () => {
   });
 
   afterAll(async () => {
-    openWith?.reset();
+    openInApp?.reset();
     filesOpen?.reset();
     await server?.close();
     await removeDir(workspaceRoot);
@@ -144,7 +144,7 @@ describe("harness server integration: per-file open routes", () => {
 
     launches.length = 0;
     const launched = await postJson<Record<string, any>>(
-      `${baseUrl}/open-with/launch-path`,
+      `${baseUrl}/open-in-app/launch-path`,
       { workspaceId, appId: "code.desktop", path: "src/a.ts" },
       bearer
     );
@@ -180,7 +180,7 @@ describe("harness server integration: per-file open routes", () => {
       );
       expect(openRejected.status).toBe(400);
       const launchRejected = await postJson(
-        `${baseUrl}/open-with/launch-path`,
+        `${baseUrl}/open-in-app/launch-path`,
         { workspaceId, appId: "code.desktop", path },
         bearer
       );
@@ -198,7 +198,7 @@ describe("harness server integration: per-file open routes", () => {
     expect(
       (
         await postJson(
-          `${baseUrl}/open-with/launch-path`,
+          `${baseUrl}/open-in-app/launch-path`,
           { workspaceId, appId: "code.desktop", path: "src/a.ts", command: "rm" },
           bearer
         )
@@ -216,12 +216,12 @@ describe("harness server integration: per-file open routes", () => {
     for (const [url, body] of [
       [`${baseUrl}/files/open`, { workspaceId, path: "missing.ts" }],
       [
-        `${baseUrl}/open-with/launch-path`,
+        `${baseUrl}/open-in-app/launch-path`,
         { workspaceId, appId: "code.desktop", path: "missing.ts" },
       ],
       [`${baseUrl}/files/open`, { workspaceId: "missing-ws", path: "src/a.ts" }],
       [
-        `${baseUrl}/open-with/launch-path`,
+        `${baseUrl}/open-in-app/launch-path`,
         { workspaceId: "missing-ws", appId: "code.desktop", path: "src/a.ts" },
       ],
     ] as Array<[string, Record<string, unknown>]>) {
@@ -235,13 +235,13 @@ describe("harness server integration: per-file open routes", () => {
     });
     expect(openUnauthorized.status).toBe(401);
     const launchUnauthorized = await postJson(
-      `${baseUrl}/open-with/launch-path`,
+      `${baseUrl}/open-in-app/launch-path`,
       { workspaceId, appId: "code.desktop", path: "src/a.ts" }
     );
     expect(launchUnauthorized.status).toBe(401);
 
     await expect(
-      openWith.launchPath(
+      openInApp.launchPath(
         { workspaceId: "missing-ws", appId: "code.desktop", path: "src/a.ts" },
         "10.0.0.5",
         context
@@ -255,11 +255,11 @@ describe("harness server integration: per-file open routes", () => {
       )
     ).rejects.toMatchObject({ code: 403 });
 
-    configureOpenWith(async () => {
+    configureOpenInApp(async () => {
       throw new Error("spawn acme-editor ENOENT");
     });
     const launchFailed = await postJson<Record<string, any>>(
-      `${baseUrl}/open-with/launch-path`,
+      `${baseUrl}/open-in-app/launch-path`,
       { workspaceId, appId: "code.desktop", path: "src/a.ts" },
       bearer
     );
@@ -279,12 +279,12 @@ describe("harness server integration: per-file open routes", () => {
     );
     expect(openFailed.status).toBe(502);
     filesOpen.reset();
-    configureOpenWith(async (command, args, cwd) => {
+    configureOpenInApp(async (command, args, cwd) => {
       launches.push({ command, args, cwd });
     });
   });
 
-  test("C34 existing file routes and open-with launch keep their contracts", async () => {
+  test("C34 existing file routes and open-in-app launch keep their contracts", async () => {
     const list = await request<Record<string, any>>(
       `${baseUrl}/workspaces/${workspaceId}/files/list?path=.`,
       { headers: bearer }
@@ -333,7 +333,7 @@ describe("harness server integration: per-file open routes", () => {
     });
 
     const legacyLaunch = await postJson(
-      `${baseUrl}/open-with/launch`,
+      `${baseUrl}/open-in-app/launch`,
       { workspaceId, appId: "code.desktop", path: "src/a.ts" },
       bearer
     );
@@ -356,7 +356,7 @@ async function parseAndCheck(
   );
   results.push(
     await postJson(
-      `${baseUrl}/open-with/launch-path`,
+      `${baseUrl}/open-in-app/launch-path`,
       { workspaceId, appId: "code.desktop", path: "escape-link.ts" },
       bearer
     )

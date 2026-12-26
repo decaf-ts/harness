@@ -50,7 +50,7 @@ import {
   type GitPreviewAddress,
   type GitWorktreeList,
 } from '@decaf-ts/harness-git/shared';
-import { type OpenWithAppsResponse, type OpenWithLaunchResponse } from '@decaf-ts/harness-open-with/shared';
+import { type OpenInAppsResponse, type OpenInAppLaunchResponse } from '@decaf-ts/harness-open-in-app/shared';
 import {
   DEFAULT_TERMINAL_SETTINGS,
   type TerminalInfo,
@@ -387,7 +387,7 @@ export class WorkspaceMockServer extends MockServer {
       ...this.browserRoutes(),
       ...this.voiceRoutes(),
       ...this.terminalRoutes(),
-      ...this.openWithRoutes(),
+      ...this.openInAppRoutes(),
       ...this.budgetRoutes(),
       ...this.interactionRoutes(),
       ...this.genuiRoutes(),
@@ -1656,12 +1656,12 @@ export class WorkspaceMockServer extends MockServer {
     ];
   }
 
-  private openWithRoutes(): MockRoute[] {
+  private openInAppRoutes(): MockRoute[] {
     return [
       {
         method: 'GET',
-        pattern: /^\/open-with\/apps$/,
-        handler: (): OpenWithAppsResponse => ({
+        pattern: /^\/open-in-app\/apps$/,
+        handler: (): OpenInAppsResponse => ({
           apps: [
             { id: 'code', name: 'Visual Studio Code', kind: 'editor', icon: null },
             { id: 'terminal', name: 'Terminal', kind: 'terminal', icon: null },
@@ -1671,18 +1671,18 @@ export class WorkspaceMockServer extends MockServer {
       },
       {
         method: 'POST',
-        pattern: /^\/open-with\/launch$/,
+        pattern: /^\/open-in-app\/launch$/,
         handler: (_match, context) => this.launchResponse(context),
       },
       {
         method: 'POST',
-        pattern: /^\/open-with\/launch-path$/,
+        pattern: /^\/open-in-app\/launch-path$/,
         handler: (_match, context) => this.launchResponse(context),
       },
     ];
   }
 
-  private launchResponse(context: MockRouteContext): OpenWithLaunchResponse {
+  private launchResponse(context: MockRouteContext): OpenInAppLaunchResponse {
     const appId = textOf(recordOf(context.body)['appId'], 'code');
     const name = appId === 'terminal' ? 'Terminal' : appId === 'files' ? 'Files' : 'Visual Studio Code';
     return { opened: true, appId, appName: name };

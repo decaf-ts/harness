@@ -46,7 +46,7 @@ const JEST_FILE_EXCEPTIONS: ReadonlyArray<{ file: string; reason: string }> = [
     reason: "historical upstream reference heading, not a test or coverage instruction",
   },
   {
-    file: "plugins/open-with/src/backend/discovery.ts",
+    file: "plugins/open-in-app/src/backend/discovery.ts",
     reason: "plugin source comment; plugin code is not changed by this task",
   },
   {

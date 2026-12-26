@@ -334,7 +334,7 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       createOfficeSandboxRunner: ["plugins/office/src/backend/bundle.ts"],
     },
   },
-  "plugins/open-with/src/backend/discovery.ts": {
+  "plugins/open-in-app/src/backend/discovery.ts": {
     calls: {
       'defaultListAppPaths: execFile("reg") env not given':
         "reg, to find the installed applications",
@@ -343,19 +343,19 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
     },
     usedBy: {
       resolveDiscoveryProbes: [
-        "plugins/open-with/src/backend/icons.ts",
-        "plugins/open-with/src/backend/services/OpenWithService.ts",
+        "plugins/open-in-app/src/backend/icons.ts",
+        "plugins/open-in-app/src/backend/services/OpenInAppService.ts",
       ],
-      discoverApps: ["plugins/open-with/src/backend/services/OpenWithService.ts"],
+      discoverApps: ["plugins/open-in-app/src/backend/services/OpenInAppService.ts"],
     },
   },
-  "plugins/open-with/src/backend/launcher.ts": {
+  "plugins/open-in-app/src/backend/launcher.ts": {
     calls: {
       "nodeSpawn: spawn(command) env not given":
         "the editor, terminal or file manager the user picked",
     },
     usedBy: {
-      launchDetached: ["plugins/open-with/src/backend/services/OpenWithService.ts"],
+      launchDetached: ["plugins/open-in-app/src/backend/services/OpenInAppService.ts"],
     },
   },
   "plugins/providers/src/cli/backend/processes.ts": {

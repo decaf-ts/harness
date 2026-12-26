@@ -111,7 +111,7 @@ describe("DcfHarnessWorkspaceFilesService", () => {
     await revealPromise;
 
     const launchPromise = service.launch("w1", "code", "src/a.ts");
-    const launchReq = httpMock.expectOne(`${BASE}/open-with/launch-path`);
+    const launchReq = httpMock.expectOne(`${BASE}/open-in-app/launch-path`);
     expect(launchReq.request.body).toEqual({
       workspaceId: "w1",
       appId: "code",
@@ -124,7 +124,7 @@ describe("DcfHarnessWorkspaceFilesService", () => {
     await launchPromise;
 
     const appsPromise = service.apps();
-    const appsReq = httpMock.expectOne(`${BASE}/open-with/apps`);
+    const appsReq = httpMock.expectOne(`${BASE}/open-in-app/apps`);
     expect(appsReq.request.headers.get("Authorization")).toBe(
       "Bearer secret-token"
     );

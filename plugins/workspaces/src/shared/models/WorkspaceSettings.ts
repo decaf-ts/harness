@@ -30,7 +30,7 @@ let providerModelOptions: ProviderModelOption[] = [];
 let editorOptions: ProviderModelOption[] = [];
 
 /** Minimal discovered application row used to build the editor select options. */
-export interface OpenWithAppRow {
+export interface OpenInAppRow {
   readonly id: string;
   readonly name: string;
   readonly kind: string;
@@ -60,12 +60,12 @@ export function getEditorOptions(): ProviderModelOption[] {
  * @summary Keeps only applications of kind `editor` (never the file manager or
  * terminals), in discovery order, using each app's own name as the option
  * text and its id as the option value.
- * @param {readonly OpenWithAppRow[]} apps - discovered application rows.
+ * @param {readonly OpenInAppRow[]} apps - discovered application rows.
  * @return {ProviderModelOption[]} the editor select options.
  * @function editorOptionsFromApps
  */
 export function editorOptionsFromApps(
-  apps: readonly OpenWithAppRow[]
+  apps: readonly OpenInAppRow[]
 ): ProviderModelOption[] {
   return apps
     .filter((app) => app.kind === "editor")
@@ -74,12 +74,12 @@ export function editorOptionsFromApps(
 
 /**
  * @description Replace the Default editor options from a discovery response
- * @param {readonly OpenWithAppRow[]} apps - discovered application rows.
+ * @param {readonly OpenInAppRow[]} apps - discovered application rows.
  * @return {void}
  * @function setEditorOptionsFromApps
  */
 export function setEditorOptionsFromApps(
-  apps: readonly OpenWithAppRow[]
+  apps: readonly OpenInAppRow[]
 ): void {
   setEditorOptions(editorOptionsFromApps(apps));
 }

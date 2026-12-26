@@ -65,11 +65,15 @@ allowlist.
   directories and 64 streams per workspace), `.../download` (up to
   `files.download.maxBytes`, 32 MiB), `GET/PUT .../content`,
   `GET .../content/page`, `POST .../create`, `.../rename`, `.../delete` and
-  `.../upload`. Extras live under `/files/extras*` and quote chips under
+  `.../upload`. Extras live under `/files/extras*` (`GET /files/extras/job`
+  answers the present install job) and quote chips under
   `/files/sessions/:sessionId/quotes`; `PUT/GET /files/settings` stays always
   mounted; `POST /files/open` also accepts `workspaceId`; the preview ticket
   route is `/files-preview/:ticket/<path>` (`POST .../files/preview` issues it);
-  `POST /open-with/launch-path` belongs to the open-with plugin.
+  `POST /open-in-app/launch-path` belongs to the open-in-app plugin. The install
+  job is the `FilesExtra` update item `all` (`updates/FilesExtraSource.ts`): each
+  change travels as a piece of the updates entry, and the screen reads the job
+  by its route.
 - The Files settings section renders the existing `FilesSettings` model through
   the shared renderer and shows `DcfHarnessFilesExtrasComponent` below the form.
   `openInPlace` defaults to off (one right-panel tab per file); on, a file opens

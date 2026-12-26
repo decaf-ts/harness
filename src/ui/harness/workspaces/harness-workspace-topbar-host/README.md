@@ -18,5 +18,5 @@ Host of the Workspace page `top` slot (`WorkspacePageModel`). It renders
   `workspacePath`, `defaultEditor`, `apiBaseUrl`, `apiToken`).
 - The root wrapper is `display: contents` so the projected actions stay direct children of the
   topbar action row.
-- The open-with plugin gives its button to the slot `workspace.topbar.action` (`plugins/open-with/src/ui/panels.ts`),
+- The open-in-app plugin gives its button to the slot `workspace.topbar.action` (`plugins/open-in-app/src/ui/panels.ts`),
   and `plugins/workspaces/src/ui/slots.ts` hands the panel to this registry.

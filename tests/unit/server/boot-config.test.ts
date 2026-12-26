@@ -487,7 +487,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
       report.assertToEqual(
         [
           "@decaf-ts/harness-genui",
-          "@decaf-ts/harness-open-with",
+          "@decaf-ts/harness-open-in-app",
           "@decaf-ts/harness-files",
           "@decaf-ts/harness-git",
           "@decaf-ts/harness-core",
@@ -549,7 +549,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         report.assertToEqual(
           [
             "@decaf-ts/harness-genui",
-            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-open-in-app",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
             "@decaf-ts/harness-core",
@@ -567,9 +567,9 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         report.assertToBe(
           true,
           configModule.DEFAULT_ENABLED_PLUGINS.includes(
-            "@decaf-ts/harness-open-with"
+            "@decaf-ts/harness-open-in-app"
           ),
-          "DEFAULT_ENABLED_PLUGINS contains the open-with plugin"
+          "DEFAULT_ENABLED_PLUGINS contains the open-in-app plugin"
         );
         report.assertToEqual(
           ["@decaf-ts/harness-core", "@decaf-ts/harness-workspaces", "@decaf-ts/harness-chat"],
@@ -579,7 +579,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         report.assertToEqual(
           [
             "@decaf-ts/harness-genui",
-            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-open-in-app",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
             "@decaf-ts/harness-core",
@@ -599,7 +599,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         report.assertToEqual(
           [
             "@decaf-ts/harness-genui",
-            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-open-in-app",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
             "@decaf-ts/harness-core",
@@ -620,7 +620,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         report.assertToEqual(
           [
             "@decaf-ts/harness-genui",
-            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-open-in-app",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
             "@decaf-ts/harness-core",
@@ -654,7 +654,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
       report.assertToEqual(
         [
           "@decaf-ts/harness-genui",
-          "@decaf-ts/harness-open-with",
+          "@decaf-ts/harness-open-in-app",
           "@decaf-ts/harness-files",
           "@decaf-ts/harness-git",
           "@decaf-ts/harness-core",

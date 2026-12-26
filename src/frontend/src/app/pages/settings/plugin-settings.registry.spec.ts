@@ -100,7 +100,7 @@ describe('workspace settings block', () => {
       'GET http://x/ai/providers': '[{"id":"p","label":"P","models":["m"]}]',
       'GET http://x/providers/default': '{"provider":"p","model":"m","updatedAt":1}',
       'PUT http://x/providers/default': '{"provider":"p","model":"m","updatedAt":2}',
-      'GET http://x/open-with/apps': '{"apps":[]}',
+      'GET http://x/open-in-app/apps': '{"apps":[]}',
     };
     const send = vi.fn(async (url: string, init: RequestInit) => new Response(answers[`${init.method} ${url}`]));
     vi.stubGlobal('fetch', send);
@@ -121,7 +121,7 @@ describe('workspace settings block', () => {
     (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'] = 'tok';
     const block = findPluginSettings('general')!.tabs![0].blocks![0];
     const send = vi.fn(async (url: string, _init: RequestInit) => {
-      if (url.endsWith('/open-with/apps')) {
+      if (url.endsWith('/open-in-app/apps')) {
         return new Response(JSON.stringify({
           apps: [
             { id: 'code.desktop', name: 'Visual Studio Code', kind: 'editor', icon: null },
@@ -139,8 +139,8 @@ describe('workspace settings block', () => {
     } as unknown as HarnessApiClient;
     await block.load!(api);
     expect(getEditorOptions()).toEqual([{ value: 'code.desktop', text: 'Visual Studio Code' }]);
-    const call = send.mock.calls.find(([url]) => String(url).endsWith('/open-with/apps'))!;
-    expect(call[0]).toBe('http://x/open-with/apps');
+    const call = send.mock.calls.find(([url]) => String(url).endsWith('/open-in-app/apps'))!;
+    expect(call[0]).toBe('http://x/open-in-app/apps');
     expect((call[1].headers as Record<string, string>)['authorization']).toBe('Bearer tok');
     delete (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'];
   });
@@ -149,7 +149,7 @@ describe('workspace settings block', () => {
     setEditorOptions([{ value: 'gone.desktop', text: 'Gone' }]);
     const block = findPluginSettings('general')!.tabs![0].blocks![0];
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-      new Response('{}', { status: String(url).endsWith('/open-with/apps') ? 404 : 200 })));
+      new Response('{}', { status: String(url).endsWith('/open-in-app/apps') ? 404 : 200 })));
     const api = {
       baseUrl: 'http://x',
       workspaceSettings: async () => workspaceSettingsValues(),

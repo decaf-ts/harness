@@ -5,7 +5,7 @@
  * `0:0:0:0:0:0:0:1`, `::ffff:127.0.0.1`) and denies every other or absent address. The socket
  * peer address is the only input; proxy headers are never consulted. Opening the microphone
  * of the machine is a machine action: start, stop and cancel answer it only from the machine
- * itself, with the same rule as `plugins/open-with/src/backend/loopback.ts`.
+ * itself, with the same rule as `plugins/open-in-app/src/backend/loopback.ts`.
  */
 
 /** Outcome of the local-only access decision. */

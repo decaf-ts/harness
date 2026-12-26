@@ -820,7 +820,7 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
     ].map((mark) => html.indexOf(mark));
     expect(order.every((index) => index > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(rootOf(fixture).querySelector("ngx-decaf-harness-open-with-button")).toBeNull();
+    expect(rootOf(fixture).querySelector("ngx-decaf-harness-open-in-app-button")).toBeNull();
     expect(byTestId(fixture, "workspace-files-opener")).toBeNull();
     fixture.destroy();
   });

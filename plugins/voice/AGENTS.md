@@ -13,7 +13,7 @@ skill `harness-settings`.
 - `src/backend/`: `bundle.ts` registers the model, the controllers and the service, and `registerAlways`
   keeps `VoiceSettings` and `VoiceSettingsController` (`GET`/`PUT /voice/settings`) answering while the
   plugin is off; `loopback.ts`
-  holds the machine-only decision (same rule as `plugins/open-with/src/backend/loopback.ts`);
+  holds the machine-only decision (same rule as `plugins/open-in-app/src/backend/loopback.ts`);
   `engines/` holds the for-os transcription, the resolver, the
   child process of Whisper and Parakeet and the remote request; `install/` the plans; `services/`
   holds `VoiceSettingsService` (`harness-voice-settings`, encrypted-store credential handling),

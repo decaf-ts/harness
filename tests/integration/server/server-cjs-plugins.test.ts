@@ -1,7 +1,7 @@
 /**
  * @module harness/tests/integration/server/server-cjs-plugins.test
  * @summary `bin/server.cjs` boots the ESM server and activates the ESM-only
- * plugins (`git`, `open-with`, `browser`) with the server's persistence adapter.
+ * plugins (`git`, `open-in-app`, `browser`) with the server's persistence adapter.
  * Runs `bin/server.cjs`, so it needs the built `lib` and plugin `dist`.
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -42,7 +42,7 @@ describe("bin/server.cjs with ESM-only plugins", () => {
     await removeDir(directory);
   });
 
-  it("activates git, open-with and browser from the ESM tree", async () => {
+  it("activates git, open-in-app and browser from the ESM tree", async () => {
     const port = await freePort();
     const { NODE_OPTIONS: _options, ...env } = process.env;
     child = spawn(process.execPath, [join(ROOT, "bin/server.cjs")], {
@@ -78,7 +78,7 @@ describe("bin/server.cjs with ESM-only plugins", () => {
     }>;
     for (const name of [
       "@decaf-ts/harness-git",
-      "@decaf-ts/harness-open-with",
+      "@decaf-ts/harness-open-in-app",
       "@decaf-ts/harness-browser",
     ]) {
       const entry = statuses.find((status) => status.name === name);

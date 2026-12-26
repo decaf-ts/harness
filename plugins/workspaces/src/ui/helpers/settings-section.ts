@@ -3,7 +3,7 @@
  * @description The Workspace group of the settings page: load and save of {@link WorkspaceSettings}.
  */
 import { providerModelOptions } from "@decaf-ts/harness-plugin-sdk/utils";
-import { OpenWithClient } from "@decaf-ts/harness-open-with/ui/shell";
+import { OpenInAppClient } from "@decaf-ts/harness-open-in-app/ui/shell";
 import {
   decodeProviderModel,
   encodeProviderModel,
@@ -41,7 +41,7 @@ async function load(api: WorkspaceSettingsApi): Promise<Record<string, unknown>>
       stored: selected && { value: defaultModel, text: `${selected.provider} / ${selected.model}` },
     })
   );
-  const apps = await new OpenWithClient(api.baseUrl, { token: api.token }).apps().catch(() => undefined);
+  const apps = await new OpenInAppClient(api.baseUrl, { token: api.token }).apps().catch(() => undefined);
   setEditorOptionsFromApps(Array.isArray(apps) ? apps : []);
   return { ...values, defaultModel, defaultEditor: values.defaultEditor ?? "" };
 }

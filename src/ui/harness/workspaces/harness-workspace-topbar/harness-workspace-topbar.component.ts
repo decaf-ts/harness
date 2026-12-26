@@ -3,7 +3,7 @@
  * @description Top part of the Workspace page.
  * @summary Tab bar of the open sessions built on the library `ngx-decaf-tab`, a `+` action
  * that starts a new session and a content projection hole after the `+` where the page host
- * projects plugin actions (for example the open-with split button).
+ * projects plugin actions (for example the open-in-app split button).
  * @class HarnessWorkspaceTopbarComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-topbar/harness-workspace-topbar.component
  */

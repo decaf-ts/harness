@@ -54,7 +54,7 @@ into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
 session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
 `sandbox-bwrap`, `voice`), the `chat`, `core`, `git`, `commands`, `skills`,
-`hooks`, `webhook` and `open-with` plugins, and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
+`hooks`, `webhook` and `open-in-app` plugins, and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
 point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
 build to `entry: "./dist/index.js"`. For what each package adds and how to
 enable it, see the [plugin catalog](./plugin-catalog.md).

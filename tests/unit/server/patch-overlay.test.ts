@@ -59,6 +59,31 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     });
   });
 
+  it("keeps Open with off under its new name", async () => {
+    const { patchSetPluginEnabled, readHarnessPatch, writeHarnessPatch } = await import(
+      "../../../src/backend/server/patch"
+    );
+    const old = "@decaf-ts/harness-open-with";
+    const current = "@decaf-ts/harness-open-in-app";
+
+    await writeFile(patchPath, JSON.stringify({ plugins: { disable: [old] } }));
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({ disable: [current] });
+
+    await writeFile(patchPath, JSON.stringify({ plugins: { enable: [old] } }));
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({ enable: [current] });
+
+    await writeFile(patchPath, JSON.stringify({ plugins: { uninstalled: [old] } }));
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({ uninstalled: [current] });
+
+    // Turned on again in Settings: the file holds only the new name.
+    await writeFile(patchPath, JSON.stringify({ plugins: { disable: [old] } }));
+    const stored = (await readHarnessPatch(patchPath, log))!;
+    await writeHarnessPatch(patchPath, patchSetPluginEnabled(stored, current, true));
+    const raw = await readFile(patchPath, "utf8");
+    expect(raw).not.toContain(old);
+    expect(JSON.parse(raw).plugins).toEqual({ enable: [current] });
+  });
+
   void itReportsOnFailure(
     "STEP 1 - writeHarnessPatch -> readHarnessPatch deep-equals the normalized overlay and writes stable JSON",
     async () => {
