@@ -88,6 +88,56 @@ describe("POST /plugins/:id/enable refused", () => {
     expect(refused.message).not.toContain("HarnessError");
   });
 
+  it.each([
+    [
+      "a quoted path with a space",
+      "Failed to register plugin \"x\": Cannot find module '/home/some one/My Plugins/broken/bundle.mjs' imported from file:///opt/app/y.js",
+      "Failed to register plugin \"x\": Cannot find module '<path>' imported from <path>",
+      /some one|My Plugins|Plugins\/|\/opt\//,
+    ],
+    [
+      "an unquoted path with a space",
+      "Failed to register plugin \"x\": Cannot find module /home/My Plugins/broken/bundle.mjs imported from /opt/app/y.js",
+      "Failed to register plugin \"x\": Cannot find module <path> imported from <path>",
+      /My Plugins|Plugins\/|\/opt\//,
+    ],
+    [
+      "a quoted Windows path",
+      "Failed to register plugin \"x\": Cannot find module 'C:\\Users\\some one\\My Plugins\\bundle.mjs'",
+      "Failed to register plugin \"x\": Cannot find module '<path>'",
+      /C:\\|Users|My Plugins/,
+    ],
+    [
+      "an unquoted Windows path",
+      "Failed to register plugin \"x\": Cannot find module C:\\Users\\someone\\Plugins\\bundle.mjs",
+      "Failed to register plugin \"x\": Cannot find module <path>",
+      /C:\\|Users|Plugins/,
+    ],
+    [
+      "a file URL",
+      "Failed to register plugin \"x\": Cannot find module 'file:///opt/app/My%20Plugins/bundle.mjs'",
+      "Failed to register plugin \"x\": Cannot find module '<path>'",
+      /file:|opt|My%20Plugins/,
+    ],
+    [
+      "an unquoted file URL with a space",
+      "Failed to register plugin \"x\": Cannot find module file:///opt/app/My Plugins/bundle.mjs imported from /opt/y.js",
+      "Failed to register plugin \"x\": Cannot find module <path> imported from <path>",
+      /file:|opt|My Plugins/,
+    ],
+  ])("gives no part of %s", async (_why, message, expected, leaks) => {
+    const controller = new PluginsController(
+      {} as never,
+      { setEnabled: () => Promise.reject(new PluginLoadError(message)) } as never,
+      {} as never
+    );
+
+    const refused = (await controller.enable("x").catch((error: unknown) => error)) as Error;
+
+    expect(refused.message).toContain(expected);
+    expect(refused.message).not.toMatch(leaks);
+  });
+
   it("keeps the status code of a plugin that is not installed", async () => {
     const failure = new PluginLoadError('No installed harness plugin named "x"', { code: 404 });
     const controller = new PluginsController(
