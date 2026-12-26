@@ -6,17 +6,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test, expect } from "vitest";
 
-function readLocale(locale: "en" | "pt"): Record<string, any> {
-  return JSON.parse(
-    readFileSync(
-      join(
-        process.cwd(),
-        "src/frontend/src/assets/i18n",
-        `${locale}.json`
-      ),
-      "utf8"
-    )
-  ) as Record<string, any>;
+function readJson(path: string): Record<string, any> {
+  return JSON.parse(readFileSync(join(process.cwd(), path), "utf8")) as Record<string, any>;
+}
+
+function readPluginLocale(locale: "en" | "pt"): Record<string, any> {
+  return readJson(`plugins/open-with/src/ui/i18n/${locale}.json`);
+}
+
+function readAppLocale(locale: "en" | "pt"): Record<string, any> {
+  return readJson(`src/frontend/src/assets/i18n/${locale}.json`);
 }
 
 function valueAt(catalog: Record<string, any>, dotted: string): unknown {
@@ -56,19 +55,21 @@ const KEYS = [
 
 describe("open-with locale catalogues", () => {
   test("C16 every new open-with key exists in both locales", () => {
-    const en = readLocale("en");
-    const pt = readLocale("pt");
+    const en = readPluginLocale("en");
+    const pt = readPluginLocale("pt");
+    const appEn = readAppLocale("en");
+    const appPt = readAppLocale("pt");
     for (const key of KEYS) {
-      const english = valueAt(en, key);
-      const portuguese = valueAt(pt, key);
+      const english = key.startsWith("harness.openWith.") ? valueAt(en, key) : valueAt(appEn, key);
+      const portuguese = key.startsWith("harness.openWith.") ? valueAt(pt, key) : valueAt(appPt, key);
       expect(typeof english).toBe("string");
       expect(String(english).trim().length).toBeGreaterThan(0);
       expect(typeof portuguese).toBe("string");
       expect(String(portuguese).trim().length).toBeGreaterThan(0);
     }
     expect(leafKeys(en, "harness.openWith")).toEqual(leafKeys(pt, "harness.openWith"));
-    expect(leafKeys(en, "settings.workspace.defaultEditor")).toEqual(
-      leafKeys(pt, "settings.workspace.defaultEditor")
+    expect(leafKeys(appEn, "settings.workspace.defaultEditor")).toEqual(
+      leafKeys(appPt, "settings.workspace.defaultEditor")
     );
   });
 });

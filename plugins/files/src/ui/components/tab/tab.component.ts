@@ -133,7 +133,7 @@ import {
 import type { DocumentCodeFile, DocumentViewer } from "../../helpers/document-frame";
 import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
-import { kindFallbackIcon } from "@harness/ui";
+import { kindFallbackIcon } from "@decaf-ts/harness-open-with/ui";
 import { DcfHarnessFileEditorComponent } from "../editor/editor.component";
 import type { FileEditorContent } from "../editor/editor.component";
 import { DcfHarnessFileFrameComponent } from "../frame/frame.component";

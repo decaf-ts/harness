@@ -1226,7 +1226,6 @@ describe('settings form save', () => {
     beforeEach(() => {
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
       api['workspaceSettings'].mockResolvedValue(workspaceSettingsValues({ workFolder: 'notes' }));
-      api['openWithApps'] = vi.fn().mockResolvedValue({ apps: [] });
     });
 
     it.each([

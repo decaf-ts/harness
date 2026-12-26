@@ -117,8 +117,8 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
   load: (api) => {
     const providers = providersOf(api);
     return WORKSPACE_SECTION.load({
+      ...apiTarget(api),
       workspaceSettings: () => api.workspaceSettings(),
-      openWithApps: (options) => api.openWithApps(options),
       aiProviders: providers.aiProviders,
       providerDefault: providers.providerDefault,
     });

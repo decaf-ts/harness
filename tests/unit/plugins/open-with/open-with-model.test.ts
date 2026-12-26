@@ -7,7 +7,7 @@ import {
   kindFallbackIcon,
   orderMenuApps,
   resolveMainTarget,
-} from "../../../../src/ui/harness/open-with/open-with-model";
+} from "../../../../plugins/open-with/src/ui/helpers/apps";
 import type { OpenWithApp } from "../../../../plugins/open-with/src/shared/contracts.js";
 import { describe, test, expect } from "vitest";
 

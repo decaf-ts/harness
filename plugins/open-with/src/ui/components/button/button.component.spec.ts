@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { OpenWithButtonComponent } from './open-with-button.component';
+import { DcfHarnessOpenWithButtonComponent } from './button.component';
 
 interface FakeResponseInit {
   status?: number;
@@ -107,7 +107,7 @@ async function create(options: {
     },
   });
   translate.use('en');
-  const fixture = TestBed.createComponent(OpenWithButtonComponent);
+  const fixture = TestBed.createComponent(DcfHarnessOpenWithButtonComponent);
   fixture.componentRef.setInput('workspaceId', options.workspaceId === undefined ? 'ws-1' : options.workspaceId);
   fixture.componentRef.setInput('workspacePath', options.workspacePath ?? '/tmp/ws');
   fixture.componentRef.setInput(
@@ -136,7 +136,7 @@ function menuItems(el: HTMLElement): HTMLButtonElement[] {
   return Array.from(el.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'));
 }
 
-describe('OpenWithButtonComponent split button', () => {
+describe('DcfHarnessOpenWithButtonComponent split button', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
   });
@@ -268,7 +268,7 @@ describe('OpenWithButtonComponent split button', () => {
     TestBed.resetTestingModule();
     const { fetchMock } = installApi({ appsStatus: 404 });
     TestBed.configureTestingModule({ providers: [provideTranslateService(), provideRouter([])] });
-    const missing = TestBed.createComponent(OpenWithButtonComponent);
+    const missing = TestBed.createComponent(DcfHarnessOpenWithButtonComponent);
     missing.componentRef.setInput('workspaceId', 'ws-1');
     missing.componentRef.setInput('workspacePath', '/tmp/ws');
     missing.componentRef.setInput('defaultEditor', null);

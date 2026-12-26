@@ -82,3 +82,13 @@ export interface OpenWithIcon {
 
 /** Application kinds that identify an installed editor. */
 export const OPEN_WITH_EDITOR_KIND: OpenWithKind = "editor";
+
+/** What the screens ask the plugin. */
+export interface OpenWithTransport {
+  /** The applications of this computer, or nothing when the plugin does not answer. */
+  apps(): Promise<OpenWithApp[] | undefined>;
+  /** The icon as a data URL, or nothing when it cannot be read. */
+  icon(app: OpenWithApp): Promise<string | undefined>;
+  /** Opens the workspace folder; gives the reason when the server refuses, nothing when it opened. */
+  launch(workspaceId: string, appId: string): Promise<string | undefined>;
+}

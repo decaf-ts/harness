@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/open-with/open-with-model
+ * @module harness-open-with/ui/helpers/apps
  * @description Pure client model rules of the open-with split button.
  * @summary Resolves the main action target (the discovered default editor, or
  * the discovered file manager when the default editor is unset or no longer
@@ -10,8 +10,8 @@
 import type {
   OpenWithApp,
   OpenWithKind,
-} from "../../../../plugins/open-with/src/shared/contracts";
-import { OPEN_WITH_KIND_ORDER } from "../../../../plugins/open-with/src/shared/contracts";
+} from "../../shared/contracts";
+import { OPEN_WITH_KIND_ORDER } from "../../shared/contracts";
 
 /** Tabler icon name (without the `tabler-` prefix) shown when an app has no icon. */
 export const OPEN_WITH_KIND_ICONS: Readonly<Record<OpenWithKind, string>> = {

@@ -1,0 +1,17 @@
+{
+  "harness": {
+    "openWith": {
+      "open": "Open",
+      "main": {
+        "aria": "Open workspace folder"
+      },
+      "menu": {
+        "aria": "Choose an application to open the workspace folder",
+        "copyPath": "Copy path"
+      },
+      "copied": "Workspace path copied",
+      "copyFailed": "Could not copy the workspace path",
+      "launchFailed": "Failed to launch {app}: {reason}"
+    }
+  }
+}

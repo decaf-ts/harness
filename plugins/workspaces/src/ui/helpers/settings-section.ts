@@ -3,13 +3,13 @@
  * @description The Workspace group of the settings page: load and save of {@link WorkspaceSettings}.
  */
 import { providerModelOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import { OpenWithClient } from "@decaf-ts/harness-open-with/ui/shell";
 import {
   decodeProviderModel,
   encodeProviderModel,
   setEditorOptionsFromApps,
   setProviderModelOptions,
   WorkspaceSettings,
-  type OpenWithAppRow,
 } from "../../shared/models/WorkspaceSettings";
 import { WORKSPACE_SETTINGS_FIELDS, type WorkspaceSettingsValues } from "../../shared/settings";
 
@@ -18,7 +18,10 @@ export interface WorkspaceSettingsApi {
   workspaceSettings(): Promise<WorkspaceSettingsValues>;
   aiProviders(): Promise<{ readonly id: string; readonly label?: string; readonly models?: readonly string[] }[]>;
   providerDefault(): Promise<{ provider: string; model: string } | null>;
-  openWithApps(options?: { quiet?: boolean }): Promise<{ readonly apps: readonly OpenWithAppRow[] }>;
+  /** Address of the harness server that serves the editors of this computer. */
+  baseUrl: string;
+  /** Bearer token of the application, when there is one. */
+  token?: string;
 }
 
 /** Store of the application that saves the group and updates every open screen. */
@@ -38,8 +41,8 @@ async function load(api: WorkspaceSettingsApi): Promise<Record<string, unknown>>
       stored: selected && { value: defaultModel, text: `${selected.provider} / ${selected.model}` },
     })
   );
-  const openWith = await api.openWithApps({ quiet: true }).catch(() => undefined);
-  setEditorOptionsFromApps(Array.isArray(openWith?.apps) ? openWith.apps : []);
+  const apps = await new OpenWithClient(api.baseUrl, { token: api.token }).apps().catch(() => undefined);
+  setEditorOptionsFromApps(Array.isArray(apps) ? apps : []);
   return { ...values, defaultModel, defaultEditor: values.defaultEditor ?? "" };
 }
 

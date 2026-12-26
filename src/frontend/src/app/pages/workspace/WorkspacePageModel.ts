@@ -8,14 +8,13 @@
  * registration modules exposes the files and browser entries it lists as launcher
  * cards and tabs. The panels of the plugins of `HARNESS_PLUGINS` come with `provideHarnessPlugins`.
  * The `top` slot mounts `HarnessWorkspaceTopbarHostComponent`, which projects the registered topbar
- * actions (the open-with split button) after the new-session button. The `actions` region, between the two
+ * actions (`workspace.topbar.action`) after the new-session button. The `actions` region, between the two
  * buttons at the end of the top bar, holds the session info icon. The `footer` slot is the bottom part, hidden until
  * its button in the top bar shows it; the terminal plugin fills it (slot `workspace.dock.bottom`). The parts share state
  * through `WorkspaceService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
-import "../../plugins/open-with.registration";
 import "../../plugins/panel-stubs.registration";
 import {
   DcfHarnessWorkspacesBottomComponent,

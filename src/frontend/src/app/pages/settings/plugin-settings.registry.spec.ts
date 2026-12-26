@@ -7,6 +7,7 @@ import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import type { HarnessApiClient, HarnessSettingsSection } from '../../services/harness-api.client';
 import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
+import { getEditorOptions, setEditorOptions } from '../../../../../../plugins/workspaces/src/shared/models/WorkspaceSettings';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 
 /** What the server publishes for the terminal plugin, with texts that are not those of the compiled model. */
@@ -99,6 +100,7 @@ describe('workspace settings block', () => {
       'GET http://x/ai/providers': '[{"id":"p","label":"P","models":["m"]}]',
       'GET http://x/providers/default': '{"provider":"p","model":"m","updatedAt":1}',
       'PUT http://x/providers/default': '{"provider":"p","model":"m","updatedAt":2}',
+      'GET http://x/open-with/apps': '{"apps":[]}',
     };
     const send = vi.fn(async (url: string, init: RequestInit) => new Response(answers[`${init.method} ${url}`]));
     vi.stubGlobal('fetch', send);
@@ -106,13 +108,55 @@ describe('workspace settings block', () => {
       baseUrl: 'http://x',
       workspaceSettings: async () => workspaceSettingsValues(),
       saveWorkspaceSettings: vi.fn(async () => workspaceSettingsValues()),
-      openWithApps: async () => ({ apps: [] }),
     } as unknown as HarnessApiClient;
     const values = await block.load!(api);
     expect(values['defaultModel']).toBeTruthy();
     await block.save!(api, values);
     const [url, init] = send.mock.calls.at(-1)!;
     expect([init.method, url, init.body]).toEqual(['PUT', 'http://x/providers/default', '{"provider":"p","model":"m"}']);
+  });
+
+  it('offers the editors of this computer', async () => {
+    setEditorOptions([]);
+    (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'] = 'tok';
+    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const send = vi.fn(async (url: string, _init: RequestInit) => {
+      if (url.endsWith('/open-with/apps')) {
+        return new Response(JSON.stringify({
+          apps: [
+            { id: 'code.desktop', name: 'Visual Studio Code', kind: 'editor', icon: null },
+            { id: 'files.desktop', name: 'Files', kind: 'file-manager', icon: null },
+          ],
+        }));
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', send);
+    const api = {
+      baseUrl: 'http://x',
+      workspaceSettings: async () => workspaceSettingsValues(),
+      saveWorkspaceSettings: vi.fn(async () => workspaceSettingsValues()),
+    } as unknown as HarnessApiClient;
+    await block.load!(api);
+    expect(getEditorOptions()).toEqual([{ value: 'code.desktop', text: 'Visual Studio Code' }]);
+    const call = send.mock.calls.find(([url]) => String(url).endsWith('/open-with/apps'))!;
+    expect(call[0]).toBe('http://x/open-with/apps');
+    expect((call[1].headers as Record<string, string>)['authorization']).toBe('Bearer tok');
+    delete (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'];
+  });
+
+  it('offers no editor while the plugin is off', async () => {
+    setEditorOptions([{ value: 'gone.desktop', text: 'Gone' }]);
+    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      new Response('{}', { status: String(url).endsWith('/open-with/apps') ? 404 : 200 })));
+    const api = {
+      baseUrl: 'http://x',
+      workspaceSettings: async () => workspaceSettingsValues(),
+      saveWorkspaceSettings: vi.fn(async () => workspaceSettingsValues()),
+    } as unknown as HarnessApiClient;
+    await expect(block.load!(api)).resolves.toMatchObject({ defaultEditor: '' });
+    expect(getEditorOptions()).toEqual([]);
   });
 });
 

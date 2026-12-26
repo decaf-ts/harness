@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/open-with/theme
+ * @module harness-open-with/ui/components/button/theme
  * @description Tailwind class map of the open-with split button.
  */
 export interface IOpenWithButtonTheme {
