@@ -274,3 +274,4 @@ tests/resources/credentials.json
 /.harness-creator-*/
 /harness/.harness/data/harness-permissions
 /harness/.harness
+/.creator-*/
