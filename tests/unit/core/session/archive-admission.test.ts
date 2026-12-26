@@ -92,6 +92,327 @@ describe("running delegated descendants in session archive admission", () => {
     }
   });
 
+  it("finds running descendants from running turns without listing sessions", async () => {
+    const parent = await sessions.createSession({
+      title: "Parent",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "workflow",
+      title: "Workflow child",
+      model: "mock-model",
+    });
+    const controller = new AbortController();
+    const release = sessions.beginTurn(child.sessionId, controller);
+    const listSpy = vi.spyOn(sessions, "listSessions");
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const activity = await bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([
+        {
+          kind: "subagent",
+          items: [{ id: child.sessionId, label: "Workflow child" }],
+        },
+      ]);
+      await bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      expect(controller.signal.aborted).toBe(true);
+      expect(listSpy).not.toHaveBeenCalled();
+    } finally {
+      release();
+      dispose();
+    }
+  });
+
+  it("does not report a delegated child whose turn has ended", async () => {
+    const parent = await sessions.createSession({
+      title: "Parent with a finished child",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "workflow",
+      title: "Finished child",
+      model: "mock-model",
+    });
+    const controller = new AbortController();
+    const release = sessions.beginTurn(child.sessionId, controller);
+    sessions.cancelRunningTurns(child.sessionId, "finished");
+    release();
+    expect(sessions.isTurnRunning(child.sessionId)).toBe(false);
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const activity = await bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([]);
+      await bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      expect(sessions.isTurnRunning(child.sessionId)).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("terminates on a cycle and a missing parent without reporting or stopping them", async () => {
+    const parent = await sessions.createSession({
+      title: "Parent of unrelated trees",
+      model: "mock-model",
+    });
+    const cycleAId = `cycle-a-${randomUUID()}`;
+    const cycleBId = `cycle-b-${randomUUID()}`;
+    const cycleA = await sessions.createSession({
+      sessionId: cycleAId,
+      parentSessionId: cycleBId,
+      origin: "workflow",
+      title: "Cycle A",
+      model: "mock-model",
+    });
+    const cycleB = await sessions.createSession({
+      sessionId: cycleBId,
+      parentSessionId: cycleAId,
+      origin: "workflow",
+      title: "Cycle B",
+      model: "mock-model",
+    });
+    const orphan = await sessions.createSession({
+      sessionId: `orphan-${randomUUID()}`,
+      parentSessionId: `ghost-${randomUUID()}`,
+      origin: "workflow",
+      title: "Orphan",
+      model: "mock-model",
+    });
+    const orphanGrandchild = await sessions.createSession({
+      sessionId: `orphan-child-${randomUUID()}`,
+      parentSessionId: orphan.sessionId,
+      origin: "workflow",
+      title: "Orphan grandchild",
+      model: "mock-model",
+    });
+    const controllers = [
+      new AbortController(),
+      new AbortController(),
+      new AbortController(),
+      new AbortController(),
+    ];
+    const releases = [
+      sessions.beginTurn(cycleA.sessionId, controllers[0]),
+      sessions.beginTurn(cycleB.sessionId, controllers[1]),
+      sessions.beginTurn(orphan.sessionId, controllers[2]),
+      sessions.beginTurn(orphanGrandchild.sessionId, controllers[3]),
+    ];
+    const originalGet = sessions.getSession.bind(sessions);
+    let reads = 0;
+    sessions.getSession = (async (sessionId: string, ...args: unknown[]) => {
+      reads += 1;
+      if (reads > 100) throw new Error("cycle guard missing");
+      return originalGet(sessionId, ...(args as never[]));
+    }) as typeof sessions.getSession;
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const activity = await bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([]);
+      await bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      expect(controllers.every((controller) => !controller.signal.aborted)).toBe(true);
+      expect(sessions.isTurnRunning(cycleA.sessionId)).toBe(true);
+      expect(sessions.isTurnRunning(cycleB.sessionId)).toBe(true);
+      expect(sessions.isTurnRunning(orphan.sessionId)).toBe(true);
+      expect(sessions.isTurnRunning(orphanGrandchild.sessionId)).toBe(true);
+    } finally {
+      sessions.getSession = originalGet;
+      for (const release of releases) release();
+      dispose();
+    }
+  });
+
+  it("does not report or stop a running descendant of another session", async () => {
+    const parent = await sessions.createSession({
+      title: "Target parent",
+      model: "mock-model",
+    });
+    const otherParent = await sessions.createSession({
+      title: "Other parent",
+      model: "mock-model",
+    });
+    const otherChild = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: otherParent.sessionId,
+      origin: "workflow",
+      title: "Other child",
+      model: "mock-model",
+    });
+    const controller = new AbortController();
+    const release = sessions.beginTurn(otherChild.sessionId, controller);
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const activity = await bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([]);
+      await bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      expect(controller.signal.aborted).toBe(false);
+      expect(sessions.isTurnRunning(otherChild.sessionId)).toBe(true);
+    } finally {
+      release();
+      dispose();
+    }
+  });
+
+  it("does not report or stop a delegation below a non-delegated parent", async () => {
+    const parent = await sessions.createSession({
+      title: "Root parent",
+      model: "mock-model",
+    });
+    const fork = await sessions.createSession({
+      sessionId: `fork-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "fork",
+      title: "Fork",
+      model: "mock-model",
+    });
+    const childOfFork = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: fork.sessionId,
+      origin: "workflow",
+      title: "Child below a fork",
+      model: "mock-model",
+    });
+    const controller = new AbortController();
+    const release = sessions.beginTurn(childOfFork.sessionId, controller);
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const activity = await bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([]);
+      await bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      expect(controller.signal.aborted).toBe(false);
+      expect(sessions.isTurnRunning(childOfFork.sessionId)).toBe(true);
+    } finally {
+      release();
+      dispose();
+    }
+  });
+
+  it("does not report or stop a running fork or a normal child", async () => {
+    const parent = await sessions.createSession({
+      title: "Parent with independent children",
+      model: "mock-model",
+    });
+    const fork = await sessions.createSession({
+      sessionId: `fork-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "fork",
+      title: "Fork",
+      model: "mock-model",
+    });
+    const normal = await sessions.createSession({
+      sessionId: `normal-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      title: "Normal child",
+      model: "mock-model",
+    });
+    const forkController = new AbortController();
+    const normalController = new AbortController();
+    const releaseFork = sessions.beginTurn(fork.sessionId, forkController);
+    const releaseNormal = sessions.beginTurn(normal.sessionId, normalController);
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const activity = await bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([]);
+      await bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      expect(forkController.signal.aborted).toBe(false);
+      expect(normalController.signal.aborted).toBe(false);
+      expect(sessions.isTurnRunning(fork.sessionId)).toBe(true);
+      expect(sessions.isTurnRunning(normal.sessionId)).toBe(true);
+    } finally {
+      releaseFork();
+      releaseNormal();
+      dispose();
+    }
+  });
+
+  it("adds no empty subagent family when no descendant is running", async () => {
+    const localBus = new EventBus();
+    localBus.clear();
+    const fake = {
+      runningSessionIds: vi.fn(() => []),
+      getSession: vi.fn(),
+      cancelRunningTurns: vi.fn(() => 0),
+    };
+    const dispose = registerSessionArchiveAdmission(localBus, fake);
+    try {
+      const activity = await localBus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: "parent",
+        activity: [{ kind: "turn" }],
+      });
+      expect(activity.activity).toEqual([{ kind: "turn" }]);
+    } finally {
+      dispose();
+      localBus.clear();
+    }
+  });
+
+  it("does not read or cancel sessions when stop has no session id", async () => {
+    const localBus = new EventBus();
+    localBus.clear();
+    const fake = {
+      runningSessionIds: vi.fn(() => []),
+      getSession: vi.fn(),
+      cancelRunningTurns: vi.fn(() => 0),
+    };
+    const dispose = registerSessionArchiveAdmission(localBus, fake);
+    try {
+      await localBus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {});
+      await localBus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, { sessionId: "" });
+      expect(fake.runningSessionIds).not.toHaveBeenCalled();
+      expect(fake.getSession).not.toHaveBeenCalled();
+      expect(fake.cancelRunningTurns).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+      localBus.clear();
+    }
+  });
+
   it("keeps stopping the other descendants when one cancel fails and logs it", async () => {
     const localBus = new EventBus();
     localBus.clear();
@@ -109,9 +430,10 @@ describe("running delegated descendants in session archive admission", () => {
         title: "Second",
       },
     ];
+    const byId = new Map(rows.map((row) => [row.sessionId, row]));
     const fake = {
-      listSessions: vi.fn(async () => rows),
-      isTurnRunning: vi.fn(() => true),
+      runningSessionIds: vi.fn(() => ["child-1", "child-2"]),
+      getSession: vi.fn(async (id: string) => byId.get(id)),
       cancelRunningTurns: vi.fn((id: string) => {
         if (id === "child-1") throw new Error("cancel refused");
         return 1;

@@ -1,4 +1,5 @@
 import { Logging } from "@decaf-ts/logging";
+import { SessionNotFoundError } from "../../../shared/errors";
 import {
   DELEGATED_SESSION_ORIGINS,
   type Session,
@@ -16,17 +17,17 @@ const log = Logging.for("HarnessSessionArchive");
 /**
  * @description Session-log seam used to find and stop running delegated descendants
  * @summary A session header names its parent and origin, so every producer of
- * sub-agent sessions is covered without registering itself. `cancelRunningTurns`
- * aborts the turns of a descendant through the same controllers the session log
- * already releases when a turn ends.
+ * sub-agent sessions is covered without registering itself. The search starts
+ * from the turns that run now and walks their parents, so its cost follows
+ * running work instead of every session that exists.
  * @interface SessionArchiveAdmission
  * @category Session
  */
 export interface SessionArchiveAdmission {
-  /** Lists every session header known to the log. */
-  listSessions(): Promise<Session[]>;
-  /** Whether a session has a running turn. */
-  isTurnRunning(sessionId: string): boolean;
+  /** Ids of the sessions that currently have a running turn. */
+  runningSessionIds(): string[];
+  /** Reads the header of one session; rejects with SessionNotFoundError when it does not exist. */
+  getSession(sessionId: string): Promise<Session>;
   /** Aborts the running turns of a session with the given reason. */
   cancelRunningTurns(
     sessionId: string,
@@ -41,11 +42,23 @@ function sessionTime(session: Session): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-function delegatedDepth(
+async function readSession(
+  sessions: SessionArchiveAdmission,
+  sessionId: string
+): Promise<Session | undefined> {
+  try {
+    return await sessions.getSession(sessionId);
+  } catch (error: unknown) {
+    if (error instanceof SessionNotFoundError) return undefined;
+    throw error;
+  }
+}
+
+async function delegatedDepth(
+  sessions: SessionArchiveAdmission,
   row: Session,
-  parentSessionId: string,
-  byId: Map<string, Session>
-): number {
+  parentSessionId: string
+): Promise<number> {
   let current: Session | undefined = row;
   let depth = 0;
   const seen = new Set<string>();
@@ -56,7 +69,7 @@ function delegatedDepth(
     if (!parentId) return 0;
     depth += 1;
     if (parentId === parentSessionId) return depth;
-    current = byId.get(parentId);
+    current = await readSession(sessions, parentId);
   }
   return 0;
 }
@@ -65,19 +78,13 @@ async function runningDelegatedDescendants(
   sessions: SessionArchiveAdmission,
   parentSessionId: string
 ): Promise<{ id: string; label: string }[]> {
-  const rows = await sessions.listSessions();
-  const byId = new Map(rows.map((row) => [row.sessionId, row]));
-  const running = rows
-    .map((row) => ({
-      row,
-      depth: delegatedDepth(row, parentSessionId, byId),
-    }))
-    .filter(
-      ({ row, depth }) =>
-        depth > 0 &&
-        DELEGATED_SESSION_ORIGINS.has(row.origin ?? "") &&
-        sessions.isTurnRunning(row.sessionId)
-    );
+  const running: Array<{ row: Session; depth: number }> = [];
+  for (const sessionId of sessions.runningSessionIds()) {
+    const row = await readSession(sessions, sessionId);
+    if (!row) continue;
+    const depth = await delegatedDepth(sessions, row, parentSessionId);
+    if (depth > 0) running.push({ row, depth });
+  }
   running.sort(
     (a, b) =>
       a.depth - b.depth ||
@@ -99,7 +106,7 @@ async function runningDelegatedDescendants(
  * aborts each descendant's running turns. Both listeners live until the
  * returned disposer runs.
  * @param {EventBus} bus - event bus carrying the workspace session channels.
- * @param {SessionArchiveAdmission} sessions - session log seam that lists running descendants and cancels their turns.
+ * @param {SessionArchiveAdmission} sessions - session log seam that lists running ids, reads headers and cancels turns.
  * @return {function(): void} disposer that removes both registrations.
  * @function registerSessionArchiveAdmission
  * @category Session

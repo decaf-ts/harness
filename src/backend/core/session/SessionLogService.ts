@@ -1535,6 +1535,18 @@ export class SessionLogService extends Service {
   }
 
   /**
+   * @description Ids of the sessions that have a running turn in this process
+   * @summary Snapshot of the turn registry in registration order; it follows
+   * running work instead of scanning the session table.
+   * @return {string[]} session ids with at least one turn controller registered.
+   * @method
+   * @memberOf SessionLogService
+   */
+  runningSessionIds(): string[] {
+    return [...this.turnControllers.keys()];
+  }
+
+  /**
    * @description Whether a session currently has a running turn
    * @param {string} sessionId - the session to inspect.
    * @return {boolean} true when at least one turn controller is registered.
