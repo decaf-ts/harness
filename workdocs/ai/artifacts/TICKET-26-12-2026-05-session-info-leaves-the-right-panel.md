@@ -28,7 +28,14 @@ Requested by the owner on 2026-12-26. "Session info" is information of the conve
 | Memory, on or off | the settings route of the memory plugin |
 | Connectors (MCP) | `src/backend/core/tools/McpToolBridge.ts`; no route that lists them |
 
-Proposed to the owner, who has not answered this part: first what the server already has, then instructions, memory and connectors. Left out for now: create a pull request, remote control (neither exists).
+Settled with the owner: everything of the table comes in this delivery. What the server lacks and this delivery adds:
+
+1. Instructions: the files that entered the conversation, each one opens in Files.
+2. Connectors: name and state (connected, failed with the reason, off). Today a failure at start is swallowed in `src/backend/plugins/builtin/base.bundle.ts`.
+3. Subagents among the background tasks: name, time running, stop, as far as the server keeps them.
+4. Memory: whether the plugin is on, with a way to its settings.
+
+A pull request has its own ticket (`TICKET-26-12-2026-06`). Remote control is out.
 
 Meets `TICKET-26-12-2026-01` and the side panel spec (the entry disappears) and `TICKET-26-12-2026-02` (the component goes to the workspaces plugin).
 
