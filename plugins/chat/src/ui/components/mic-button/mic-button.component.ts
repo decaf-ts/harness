@@ -14,7 +14,7 @@ import {
   model,
   output,
 } from '@angular/core';
-import { DcfButtonComponent, DcfIconComponent, DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
+import { DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatMicButtonTheme } from './theme';
 import type { IChatMicButtonTheme } from './theme';
@@ -24,7 +24,7 @@ import type { IChatMicButtonTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-harness-chat-mic-button',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, DcfTranslatePipe],
   templateUrl: './mic-button.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

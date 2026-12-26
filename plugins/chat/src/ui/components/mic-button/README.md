@@ -17,6 +17,7 @@ microphone control. It ships disabled until an audio capture API exists.
 - 28x28 ghost circle (library button) with an 18 px microphone icon; disabled renders at 50%
   opacity with `cursor-not-allowed`.
 - The accessible name and tooltip are the translated
-  `harness.workspace.composer.micDisabled` string ("Voice input (coming soon)").
+  `harness.workspace.composer.micDisabled` string ("Voice input (coming soon)") or `label`; the tooltip is the
+  library's (`ngx-decaf-tooltip`), above the button, and is not announced a second time.
 
 Spec: `mic-button.component.spec.ts`, run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`.

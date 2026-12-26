@@ -1,5 +1,15 @@
 @if (window() > 0) {
-  <div [class]="resolvedTheme().root" [attr.data-uid]="uid()">
+  <!-- `announce: false`: the ring already says both texts, as its name and value. -->
+  <div
+    [class]="resolvedTheme().root"
+    [attr.data-uid]="uid()"
+    [ngx-decaf-tooltip]="{
+      text: ('harness.workspace.composer.contextWindow' | translate) + ' · ' + ('harness.workspace.composer.contextTokens' | translate: textParams()),
+      limit: 0,
+      position: 'top',
+      announce: false,
+    }"
+  >
     <div
       [class]="resolvedTheme().box + ' ' + severityClass()"
       [style.color]="ringColor()"
@@ -35,14 +45,6 @@
           [attr.stroke-dasharray]="dash() + ' 100'"
         />
       </svg>
-    </div>
-    <div [class]="resolvedTheme().tooltip" role="tooltip">
-      <p [class]="resolvedTheme().tooltipTitle">
-        {{ 'harness.workspace.composer.contextWindow' | translate }}
-      </p>
-      <p [class]="resolvedTheme().tooltipValue">
-        {{ 'harness.workspace.composer.contextTokens' | translate: textParams() }}
-      </p>
     </div>
   </div>
 }

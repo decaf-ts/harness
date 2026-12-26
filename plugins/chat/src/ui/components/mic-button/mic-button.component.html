@@ -1,4 +1,9 @@
-<span [class]="resolvedTheme().root" [attr.data-uid]="uid()">
+<!-- `announce: false`: the button already has this text as its name. -->
+<span
+  [class]="resolvedTheme().root"
+  [attr.data-uid]="uid()"
+  [ngx-decaf-tooltip]="{ text: label() || ('harness.workspace.composer.micDisabled' | translate), limit: 0, position: 'top', announce: false }"
+>
   <ngx-decaf-button
     type="button"
     fill="clear"
@@ -12,7 +17,4 @@
   >
     <ngx-decaf-icon name="microphone" [size]="18" />
   </ngx-decaf-button>
-  <span [class]="resolvedTheme().tooltip" role="tooltip">
-    {{ label() || ('harness.workspace.composer.micDisabled' | translate) }}
-  </span>
 </span>

@@ -19,5 +19,5 @@ context-window occupancy ring with a two-line tooltip.
 - The ring exposes `role="progressbar"`, `aria-valuenow` (rounded percent) and
   `aria-valuetext` ("<used> / <window> tokens (<n>%)" with K/M compact units).
 - Colour bands: below 0.7 the brand-primary token or the `color` input, from 0.7 warning, from 0.9 danger.
-- Hover or focus shows the component-owned tooltip ("Context window" and the
-  compact token line).
+- Hover or focus shows the library tooltip (`ngx-decaf-tooltip`), above the ring: "Context window" and the
+  compact token line, hidden from assistive technology, which reads them on the ring.

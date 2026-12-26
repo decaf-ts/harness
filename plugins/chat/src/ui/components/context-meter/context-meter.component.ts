@@ -4,7 +4,7 @@
  */
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import { DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
+import { DcfTooltipDirective, DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatContextMeterTheme } from './theme';
 import type { IChatContextMeterTheme } from './theme';
@@ -32,7 +32,7 @@ function trimDecimal(value: number): string {
 @Component({
   selector: 'ngx-decaf-harness-chat-context-meter',
   standalone: true,
-  imports: [CommonModule, DcfTranslatePipe],
+  imports: [CommonModule, DcfTooltipDirective, DcfTranslatePipe],
   templateUrl: './context-meter.component.html',
   styleUrl: './context-meter.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -53,7 +53,7 @@ const tick = async (ms = 0) => {
 const find = <T extends Element = HTMLElement>(selector: string) =>
   fixture.nativeElement.querySelector(selector) as T | null;
 const mic = () => find<HTMLButtonElement>('[data-testid="chat-mic-button"] button')!;
-const tooltip = () => find('[role="tooltip"]')!.textContent!.trim();
+const tooltip = () => find('.dcf-tooltip')!.textContent!.trim();
 const live = () => find('[role="status"]')!.textContent!.trim();
 const bar = () => find('[data-testid="voice-capture-bar"]');
 const busy = () => find('[data-testid="voice-mic-busy"]');
