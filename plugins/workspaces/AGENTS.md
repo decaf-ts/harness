@@ -17,8 +17,8 @@
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;
   `info.registry.ts` keeps what it draws and imports no component. `info-entries/` draws one place of it,
-  `environment/` and `conversation/` are its own groups (`src/ui/panels.ts`), and the shared group is
-  `ngx-decaf-harness-info-group` of `plugins/core`.
+  `environment/`, `connectors/`, `tasks/` and `conversation/` are its own groups (`src/ui/panels.ts`), and the shared group is
+  `ngx-decaf-harness-info-group` of `plugins/core`. `src/ui/transport/` reads the session info routes.
 - `src/ui/components/chat/`: `ngx-decaf-harness-workspaces-chat` places the chat of `plugins/chat` and binds it to the
   workspace (see its README). `components/approval-pin/` holds the PIN rows.
 - `src/ui/helpers/settings-section.ts` (`WORKSPACE_SECTION`): the group under the general settings. The plugin class has

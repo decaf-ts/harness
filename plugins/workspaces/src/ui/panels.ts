@@ -22,6 +22,39 @@ export class EnvironmentPanel {
   };
 }
 
+/** Connectors of the setting. */
+@panel({
+  id: "workspaces.info.connectors",
+  pluginId: "workspaces",
+  slot: "workspace.info.group",
+  title: "harness.workspace.info.connectors.title",
+  order: 20,
+  component: "ConnectorsComponent",
+  props: { hostInputs: ["sessionId", "provider", "apiBaseUrl", "apiToken"] },
+})
+export class ConnectorsPanel {
+  static readonly components = {
+    ConnectorsComponent: () =>
+      import("./components/connectors/connectors.component").then((m) => m.DcfHarnessWorkspacesConnectorsComponent),
+  };
+}
+
+/** What runs in the background. */
+@panel({
+  id: "workspaces.info.tasks",
+  pluginId: "workspaces",
+  slot: "workspace.info.group",
+  title: "harness.workspace.info.tasks.title",
+  order: 40,
+  component: "TasksComponent",
+  props: { hostInputs: ["sessionId", "apiBaseUrl", "apiToken"] },
+})
+export class TasksPanel {
+  static readonly components = {
+    TasksComponent: () => import("./components/tasks/tasks.component").then((m) => m.DcfHarnessWorkspacesTasksComponent),
+  };
+}
+
 /** Conversation and cost. */
 @panel({
   id: "workspaces.info.conversation",

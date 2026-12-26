@@ -12,6 +12,27 @@
     } @else if (workspaceId()) {
       <span [class]="rows.mono">{{ workspaceId() }}</span>
     }
+    @if (!isCli()) {
+      @if (failed()) {
+        <div [class]="rows.row" role="alert">
+          <span [class]="rows.label">{{ 'harness.workspace.info.instructionsFailed' | translate }}</span>
+          <button type="button" [class]="rows.link + ' ' + theme.plain" (click)="load()">{{ 'harness.workspace.rightPanel.retry' | translate }}</button>
+        </div>
+      } @else if (instructions().length) {
+        <div [class]="rows.label">{{ 'harness.workspace.info.instructions' | translate }}</div>
+        <ul [class]="theme.files">
+          @for (file of instructions(); track $index) {
+            <li [class]="rows.row">
+              @if (file.path && canOpen()) {
+                <button type="button" [class]="rows.link + ' ' + theme.plain" [attr.title]="file.path" (click)="handleOpen(file.path)">{{ file.name }}</button>
+              } @else {
+                <span [class]="rows.mono" [attr.title]="file.path ?? file.name">{{ file.name }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
     <ngx-decaf-harness-workspaces-info-entries place="environment" [values]="values()" />
   </div>
 </ngx-decaf-harness-info-group>

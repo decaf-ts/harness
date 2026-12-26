@@ -1,0 +1,34 @@
+@if (!isCli()) {
+  <ngx-decaf-harness-info-group
+    title="harness.workspace.info.connectors.title"
+    data-testid="info-connectors"
+    [failed]="failed()"
+    [loading]="!answer()"
+    [empty]="answer() ? empty() : null"
+    (retryEvent)="load()"
+  >
+    <ul [class]="theme.list">
+      @for (connector of visible(); track connector.name) {
+        <li>
+          <div [class]="rows.row">
+            <span [class]="rows.value" [attr.title]="connector.name">{{ connector.name }}</span>
+            <span [class]="connector.state === 'failed' ? theme.failed : rows.label">{{ stateKey(connector) | translate }}</span>
+          </div>
+          @if (connector.state === 'failed') {
+            <div [class]="rows.muted">
+              {{ reasonKey(connector) | translate }}
+              @if (connector.status) {
+                ({{ connector.status }})
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (hidden() > 0) {
+      <button type="button" [class]="rows.link + ' ' + theme.more" (click)="all.set(true)">
+        {{ 'harness.workspace.info.connectors.more' | translate: { count: hidden() } }}
+      </button>
+    }
+  </ngx-decaf-harness-info-group>
+}

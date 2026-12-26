@@ -40,7 +40,40 @@
         "budgetSpent": "{spent} de {limit} gastos",
         "noBudget": "Nenhum limite de orçamento configurado.",
         "folder": "Nome",
-        "path": "Caminho"
+        "path": "Caminho",
+        "instructions": "Instruções",
+        "instructionsFailed": "Não foi possível carregar os arquivos de instruções.",
+        "connectors": {
+          "title": "Conectores",
+          "none": "Nenhum conector configurado.",
+          "configuration": "Não foi possível ler a configuração dos conectores.",
+          "more": "Mostrar mais {count}",
+          "state": {
+            "connecting": "Conectando",
+            "connected": "Conectado",
+            "failed": "Falhou",
+            "off": "Desativado"
+          },
+          "reason": {
+            "timeout": "Demorou demais para responder.",
+            "connection": "Não foi possível alcançá-lo.",
+            "protocol": "Respondeu de um jeito que não entendemos.",
+            "refused": "Recusou o acesso.",
+            "unavailable": "Conectores não estão disponíveis nesta instalação.",
+            "unknown": "Não iniciou."
+          }
+        },
+        "tasks": {
+          "title": "Tarefas em segundo plano",
+          "command": "Comando",
+          "agent": "Agente",
+          "stop": "Parar",
+          "stopping": "Parando",
+          "stopName": "Parar {name}",
+          "stoppingName": "Parando {name}",
+          "refused": "Não foi possível parar. Tente novamente.",
+          "ended": "{count} encerradas"
+        }
       }
     }
   }

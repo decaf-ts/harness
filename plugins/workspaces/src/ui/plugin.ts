@@ -6,7 +6,7 @@ import { DestroyRef, inject } from "@angular/core";
 import { HarnessPlugin, registerPanelSlots } from "@decaf-ts/harness-core/ui/shell";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
-import { ConversationPanel, EnvironmentPanel } from "./panels";
+import { ConnectorsPanel, ConversationPanel, EnvironmentPanel, TasksPanel } from "./panels";
 import { WORKSPACE_SLOTS } from "./slots";
 
 /**
@@ -17,7 +17,7 @@ import { WORKSPACE_SLOTS } from "./slots";
  */
 export class WorkspacesPlugin extends HarnessPlugin {
   readonly id = "workspaces";
-  override readonly panels = [EnvironmentPanel, ConversationPanel];
+  override readonly panels = [EnvironmentPanel, ConnectorsPanel, TasksPanel, ConversationPanel];
   override readonly texts = { en, pt };
 
   override start(): void {

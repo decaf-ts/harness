@@ -40,7 +40,40 @@
         "budgetSpent": "{spent} of {limit} spent",
         "noBudget": "No budget limit configured.",
         "folder": "Name",
-        "path": "Path"
+        "path": "Path",
+        "instructions": "Instructions",
+        "instructionsFailed": "The instruction files could not be loaded.",
+        "connectors": {
+          "title": "Connectors",
+          "none": "No connectors configured.",
+          "configuration": "The connector settings cannot be read.",
+          "more": "Show {count} more",
+          "state": {
+            "connecting": "Connecting",
+            "connected": "Connected",
+            "failed": "Failed",
+            "off": "Off"
+          },
+          "reason": {
+            "timeout": "It took too long to answer.",
+            "connection": "It could not be reached.",
+            "protocol": "It answered in a way we do not understand.",
+            "refused": "It refused the access.",
+            "unavailable": "Connectors are not available in this installation.",
+            "unknown": "It did not start."
+          }
+        },
+        "tasks": {
+          "title": "Background tasks",
+          "command": "Command",
+          "agent": "Agent",
+          "stop": "Stop",
+          "stopping": "Stopping",
+          "stopName": "Stop {name}",
+          "stoppingName": "Stopping {name}",
+          "refused": "It could not be stopped. Try again.",
+          "ended": "{count} ended"
+        }
       }
     }
   }
