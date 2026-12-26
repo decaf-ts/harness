@@ -2749,11 +2749,12 @@ export class PluginLoaderService extends Service {
   private async activateWithHandle(
     name: string,
     handle: LifecycleLockHandle | undefined,
-    args: MaybeContextualArg<any>[]
+    args: MaybeContextualArg<any>[],
+    mode: "explicit" | "boot" | "toggle" = "explicit"
   ): Promise<PluginStatus> {
     const status = await this.activateInternalWithHandle(
       name,
-      "explicit",
+      mode,
       handle,
       args
     );
@@ -2773,7 +2774,7 @@ export class PluginLoaderService extends Service {
 
   private async activateInternalWithHandle(
     name: string,
-    mode: "explicit" | "boot",
+    mode: "explicit" | "boot" | "toggle",
     handle: LifecycleLockHandle | undefined,
     args: MaybeContextualArg<any>[]
   ): Promise<PluginStatus> {
@@ -2795,7 +2796,7 @@ export class PluginLoaderService extends Service {
         return this.toStatus(entry);
       }
       entry.trusted = true;
-      if (mode === "explicit" && !this.isDisabled(name)) {
+      if (mode !== "boot" && !this.isDisabled(name)) {
         this.ensureAllowlisted(name);
       }
       const factory = this.contextFactory;
@@ -3602,8 +3603,10 @@ export class PluginLoaderService extends Service {
    * @param {boolean} enabled - the desired state.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus>} the updated status, always with the asked `enabled`.
-   * @throws {HarnessError} (409) when the plugin would not end as asked: turned off by the
-   * configuration of the server, not trusted, or waiting for a dependency. Nothing is kept then.
+   * @throws {PluginDisabledByConfigError | PluginNotTrustedError | PluginNotInstalledError | PluginMissingDependencyError | PluginToggleRefusedError}
+   * (409) when the plugin would not end as asked: turned off by the configuration of the
+   * server, not trusted, not installed, or waiting for a dependency. Nothing is kept then:
+   * the entry returns to the state it held before the request.
    * @method
    */
   async setEnabled(
@@ -3623,7 +3626,14 @@ export class PluginLoaderService extends Service {
         throw refusal(plugin, "it is turned off by the configuration of the server", PluginDisabledByConfigError);
       }
       const held = this.installed.get(plugin);
-      const heldState = held && { desired: held.desired, state: held.state };
+      const heldState = held && {
+        desired: held.desired,
+        state: held.state,
+        error: held.error,
+        missingDependencies: held.missingDependencies ? [...held.missingDependencies] : undefined,
+        missingServices: held.missingServices ? [...held.missingServices] : undefined,
+        trusted: held.trusted,
+      };
       const beforeEnabled = normalizePluginNameList(
         this.config.enabled ?? []
       );
@@ -3654,7 +3664,7 @@ export class PluginLoaderService extends Service {
       let status: PluginStatus;
       try {
         status = enabled
-          ? await this.activateWithHandle(plugin, lock, args)
+          ? await this.activateWithHandle(plugin, lock, args, "toggle")
           : await this.disableWithHandle(plugin, lock, args);
         if (status.enabled !== enabled) {
           // A pending activation must not happen later, behind a refused request.
@@ -5319,11 +5329,11 @@ export class PluginLoaderService extends Service {
 
   private isTrustedForActivation(
     entry: LoadedPlugin,
-    mode: "explicit" | "boot"
+    mode: "explicit" | "boot" | "toggle"
   ): boolean {
     const name = entry.plugin.name;
     if (this.isDisabled(name) || this.isUninstalled(name)) return false;
-    if (mode === "explicit") return true;
+    if (mode !== "boot") return true;
     return entry.trusted || this.isAllowlisted(name);
   }
 

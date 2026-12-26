@@ -12,6 +12,7 @@ import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderSe
 import {
   PluginDisabledByConfigError,
   PluginMissingDependencyError,
+  PluginNotInstalledError,
 } from "../../../src/shared/errors";
 import {
   installReporter,
@@ -41,7 +42,7 @@ async function captureAsync(
 async function writePlugin(
   directory: string,
   name: string,
-  options: { throws?: boolean; inject?: string[] } = {}
+  options: { throws?: boolean; inject?: string[]; dependsOn?: Record<string, string> } = {}
 ): Promise<string> {
   await mkdir(directory, { recursive: true });
   await writeFile(
@@ -52,7 +53,13 @@ async function writePlugin(
         version: "1.0.0",
         private: true,
         type: "module",
-        decaf: { plugin: { bundles: ["./bundle.mjs"], inject: options.inject } },
+        decaf: {
+          plugin: {
+            bundles: ["./bundle.mjs"],
+            inject: options.inject,
+            dependsOn: options.dependsOn,
+          },
+        },
       },
       null,
       2
@@ -426,11 +433,12 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
   );
 
   it.each([
-    ["the configuration of the server", { disabled: ["held-plugin"] }, undefined, "turned off by the configuration of the server", PluginDisabledByConfigError],
-    ["a missing service", {}, ["not-there"], "waits for: not-there", PluginMissingDependencyError],
-  ])("setEnabled refuses with the reason when %s keeps the plugin off, and keeps nothing", async (_why, config, inject, reason, Failure) => {
+    ["the configuration of the server", { disabled: ["held-plugin"] }, {}, "turned off by the configuration of the server", PluginDisabledByConfigError],
+    ["a missing service", {}, { inject: ["not-there"] }, "waits for: not-there", PluginMissingDependencyError],
+    ["an unmet plugin dependency", {}, { dependsOn: { "missing-plugin": "^1.0.0" } }, "waits for: missing-plugin", PluginMissingDependencyError],
+  ])("setEnabled refuses with the reason when %s keeps the plugin off, and keeps nothing", async (_why, config, options, reason, Failure) => {
     const persisted: string[] = [];
-    await writePlugin(join(installRoot, "held-plugin"), "held-plugin", { inject });
+    await writePlugin(join(installRoot, "held-plugin"), "held-plugin", options);
     const loader = new PluginLoaderService();
     loader.initialize(
       {
@@ -455,7 +463,35 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
 
     const after = (await loader.status()).find((status) => status.name === "held-plugin");
     expect([after?.enabled, after?.state]).toEqual([false, before?.state]);
+    expect([after?.error, after?.missingDependencies, after?.missingServices]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect(loader.isAllowlisted("held-plugin")).toBe(false);
     expect(persisted).toEqual([]);
+  });
+
+  it("refuses an uninstalled plugin as not installed, not as not trusted", async () => {
+    await writePlugin(join(installRoot, "gone-plugin"), "gone-plugin");
+    const loader = new PluginLoaderService();
+    const config = {
+      roots: [installRoot],
+      installRoot,
+      enabled: [],
+      disabled: [],
+    };
+    loader.initialize(config, factory);
+    await loader.status();
+    loader.initialize({ ...config, uninstalled: ["gone-plugin"] }, factory);
+
+    const failure = (await loader.setEnabled("gone-plugin", true).catch((error: unknown) => error)) as Error & {
+      code?: number;
+    };
+
+    expect(failure).toBeInstanceOf(PluginNotInstalledError);
+    expect(failure.code).toBe(409);
+    expect(failure.message).toContain("it is not installed");
+    expect(failure.message).not.toContain("does not trust");
   });
 });
