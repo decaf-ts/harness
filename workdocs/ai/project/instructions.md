@@ -42,7 +42,12 @@ subject is `DECAF-895 <summary>`.
   - It is an adapter over decaf: `HttpAdapter` of for-http in the browser, the events module of for-nest in the server; only the WebSocket side is ours. No Angular inside.
     The names of types and routes are constants in `shared`. Read the newest code of the decaf repositories before writing anything new.
   - What is stored announces its own change; what is not (terminal, folders) is published by the adapter. After a drop the page receives the present state, not what it missed.
-  - Order: Files first, in both types; then the conversation; the terminal maybe only by WebSocket. The rest does not change until asked.
+  - A small notice shares the connection; a continuous heavy flow has its own, so that it does not hold the queue of the others. Shared (the default): files, git,
+    notices, files extras, conversation, workflow and agentic runs, recovery. Own: terminal and the live image of the browser.
+  - A plugin says its type and whether it wants a connection of its own by the constructor of the base class: `super({ connection: { type, own: true } })`, both optional.
+    It replaces the `override` above when step 0 of `workdocs/ai/specs/features/connections/` lands. The skills must let whoever makes a plugin decide this alone.
+  - Order, one step at a time and each one tested by the owner: Files (done), Git, notices and files extras, conversation, workflow with agentic runs and recovery,
+    terminal and live image; then the old WebSocket goes away.
   - Refused: one stream class per kind, the type chosen by the front end, names with "Live", repeated code, the design of AD-088 to AD-090.
 - Workspace sidebar (2026-12-26, owner). The harness wraps the shell of for-angular (`menuMain` in the menu, `main` in the page), never copies or extends it, and keeps
   only its panels (top, right, bottom, footer, absolute). The copied template, the collapse button made by hand, our code that remembers open or collapsed and most of
