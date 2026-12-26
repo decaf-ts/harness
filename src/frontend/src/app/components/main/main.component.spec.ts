@@ -563,6 +563,28 @@ describe('settings form save', () => {
       expect(root().querySelector('[data-testid="settings-error"]')).toBeNull();
     });
 
+    it('says so when the settings of a plugin just turned on never answer, and reads them again on the next click', async () => {
+      await mount('browser');
+      vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
+      api['setPluginEnabled'].mockResolvedValue(status('browser', true));
+      api['pluginStatuses'].mockResolvedValue([status('browser', true)]);
+      vi.useFakeTimers();
+      active()!.click();
+      await vi.advanceTimersByTimeAsync(29_000);
+      fixture.detectChanges();
+      expect([active()!.checked, active()!.disabled]).toEqual([true, true]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      vi.useRealTimers();
+      await until(() => expect(root().querySelector('[data-testid="settings-error"]')?.textContent).toContain('settings.failure.offline'));
+      // Not the switch of a plugin that is off: it is on.
+      expect(active()).toBeNull();
+      const again = vi.fn(async () => new Response('{}'));
+      vi.stubGlobal('fetch', again);
+      root().querySelector<HTMLElement>('[data-testid="settings-retry"] button, button[data-testid="settings-retry"]')!.click();
+      await until(() => expect([active()?.checked, active()?.disabled]).toEqual([true, false]));
+      expect(again).toHaveBeenCalledTimes(1);
+    });
+
     it('is disabled in place when it is turned off, keeps what was typed and does not save it', async () => {
       api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
       await open('workflow', 'budget', '100');

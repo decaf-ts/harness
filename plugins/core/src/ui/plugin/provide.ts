@@ -33,7 +33,7 @@ export function provideHarnessPlugins(plugins: readonly HarnessPlugin[]): Enviro
     const parent = inject(EnvironmentInjector);
     for (const plugin of plugins) {
       addPluginTexts(plugin.texts);
-      // The list of active plugins is set again on every read: only a change of this one counts.
+      // The list changes when any plugin is turned on or off: only a change of this one counts.
       const on = computed(() => isPluginActive(plugin.id));
       effect((onCleanup) => {
         const active = on();

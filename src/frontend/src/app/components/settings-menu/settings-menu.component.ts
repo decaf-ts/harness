@@ -317,16 +317,25 @@ export class SettingsMenuService {
 
   /**
    * Reads the values of a form drawn while its plugin was off. The toggle and the new list of active plugins
-   * both ask for it: they share one read, so the switch stays locked until that read ends.
+   * both ask for it: they share one read, so the switch stays locked until that read ends. One that does not
+   * end within {@link SETTINGS_REQUEST_LIMIT_MS} fails like any other: what it answers later is left out.
    */
   private loadUnread(entry: PluginSettingsEntry, page: string): Promise<void> {
     const running = this.unreadLoads.get(page);
     if (running && running.seq === this.mainSeq && running.load === this.loads.get(page)) return running.done;
     const seq = this.mainSeq;
-    const done = this.loadSection(entry, page, seq, true).finally(() => {
-      if (this.unreadLoads.get(page)?.done === done) this.unreadLoads.delete(page);
-    });
-    this.unreadLoads.set(page, { load: this.loads.get(page)!, seq, done });
+    const reading = this.loadSection(entry, page, seq, true);
+    const load = this.loads.get(page)!;
+    const done = withinLimit(reading)
+      .catch((error: unknown) => {
+        if (seq !== this.mainSeq || load !== this.loads.get(page)) return;
+        this.loads.set(page, load + 1);
+        this.failSection(entry, page, seq, true, error);
+      })
+      .finally(() => {
+        if (this.unreadLoads.get(page)?.done === done) this.unreadLoads.delete(page);
+      });
+    this.unreadLoads.set(page, { load, seq, done });
     return done;
   }
 
@@ -413,13 +422,18 @@ export class SettingsMenuService {
       });
     } catch (error) {
       if (stale()) return;
-      if (quiet) this.pageService.clear(page, 'model', 'unread', 'switchable');
-      this.pageService.set(page, {
-        state: 'error',
-        error: settingsFailureReason(error),
-        retry: () => this.loadSection(entry, page, seq),
-      });
+      this.failSection(entry, page, seq, quiet, error);
     }
+  }
+
+  /** Shows why a section could not be read, with how to read it again, in the place of the form of a `quiet` load. */
+  private failSection(entry: PluginSettingsEntry, page: string, seq: number, quiet: boolean, error: unknown): void {
+    if (quiet) this.pageService.clear(page, 'model', 'unread', 'switchable');
+    this.pageService.set(page, {
+      state: 'error',
+      error: settingsFailureReason(error),
+      retry: () => this.loadSection(entry, page, seq),
+    });
   }
 
   /**
