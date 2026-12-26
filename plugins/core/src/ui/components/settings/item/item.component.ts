@@ -4,6 +4,7 @@
  * @summary Label and helper on the left, the control on the right. A model declares it in
  * `@uielement` and it draws the decaf input of the field; a template may project a control instead.
  * The control gets no label and no helper of its own: the row draws both and names the control with them.
+ * While the plugin of the page is off the whole row looks disabled, unless it is `usableWhileOff`.
  */
 import {
   ChangeDetectionStrategy,
@@ -80,6 +81,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly helperText = input<string | undefined>();
   /** Shows label and helper as given, never as translation keys: for the name and text of a user's item. */
   readonly literal = input(false);
+  /** Keeps the row as it is while the plugin of the page is off: the row of the switch of the plugin. */
+  readonly usableWhileOff = input(false);
   /** Whether the label carries the required mark. */
   readonly required = input(false);
   /** Caller-provided classes joined to the row. */
@@ -179,6 +182,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
 
   /** Whether the plugin of the page is off: its fields are shown and cannot be changed. */
   private readonly off = computed(() => this.page?.on() === false);
+  /** Whether the whole row looks disabled. */
+  protected readonly faded = computed(() => this.off() && !this.usableWhileOff());
   /** What the control was last told. */
   private offNow = false;
 

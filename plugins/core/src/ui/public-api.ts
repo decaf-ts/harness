@@ -52,6 +52,8 @@ export type { IHarnessSettingsPageTheme } from "./components/settings/page/theme
 export { HarnessThemeSettingsComponent } from "./components/settings/palette/palette.component";
 export { DcfHarnessSettingsSectionComponent } from "./components/settings/section/section.component";
 export type { IHarnessSettingsSectionTheme } from "./components/settings/section/theme";
+export { DcfHarnessSettingsSwitchComponent } from "./components/settings/switch/switch.component";
+export type { IHarnessSettingsSwitchTheme } from "./components/settings/switch/theme";
 export { DcfHarnessSettingsTabsComponent } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTab } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTabsTheme } from "./components/settings/tabs/theme";

@@ -44,10 +44,10 @@ import { HarnessPreferencesService } from "@harness/ui";
 import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsFormComponent,
-  DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPageComponent,
   DcfHarnessSettingsSaveQueueService,
   DcfHarnessSettingsStateService,
+  DcfHarnessSettingsSwitchComponent,
   settingsFailureReason,
   withinLimit,
 } from "@decaf-ts/harness-core/ui";
@@ -127,10 +127,9 @@ interface UiMetadata {
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfCheckboxComponent,
     DcfHarnessSettingsCardComponent,
-    DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPageComponent,
+    DcfHarnessSettingsSwitchComponent,
     DcfRendererComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
@@ -458,6 +457,12 @@ export class MainComponent {
     );
   });
 
+  /** Whether a toggle of the plugin of the section is on its way. */
+  protected readonly toggling = computed(() => {
+    const plugin = this.resolvedPlugin();
+    return !!plugin && !!this.pageService.select<boolean>(TOGGLING, plugin.name)();
+  });
+
   /** Whether the section may be changed: off only with the plugin it belongs to, not with one its form switches. */
   private readonly pluginOn = computed(() => !this.published<boolean>("switchable") || this.resolvedPlugin()?.enabled !== false);
 
@@ -468,7 +473,7 @@ export class MainComponent {
       const plugin = this.resolvedPlugin();
       const drawn = !!this.resolvedModel() || (this.ownCard() && !!this.published<boolean>("switchable"));
       const row = plugin && !plugin.locked && drawn && this.published<boolean>("switchable");
-      const busy = !!plugin && !!this.pageService.select<boolean>(TOGGLING, plugin.name)();
+      const busy = this.toggling();
       this.state.switch.set(row ? { busy, toggle: (on) => this.toggle(on) } : null);
     });
     effect(() => {
@@ -504,19 +509,8 @@ export class MainComponent {
     });
   }
 
-  /**
-   * Switches on the plugin of an `off` section, from its switch. The section is loaded again with
-   * the resulting status.
-   * @param {unknown} event - Change event of the switch.
-   * @returns {void}
-   */
-  protected handleOffToggle(event: unknown): void {
-    const value = (event as { value?: unknown } | null)?.value;
-    if (value === true || String(value) === "true") this.toggle(true);
-  }
-
   /** Turns the plugin of the section on or off, one change at a time. */
-  private toggle(on: boolean): void {
+  protected toggle(on: boolean): void {
     const plugin = this.resolvedPlugin();
     if (plugin && !this.pageService.select<boolean>(TOGGLING, plugin.name)()) void this.applyPluginEnabled(plugin, on);
   }

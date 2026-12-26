@@ -17,16 +17,12 @@
   >
     <div [class]="resolvedTheme().body" data-testid="settings-card-body">
       @if (row(); as plugin) {
-        <ngx-decaf-harness-settings-item label="settings.active.label" data-testid="settings-active">
-          <p itemText role="status" [class]="resolvedTheme().notice">{{ state?.on() ? "" : ("settings.active.off" | translate) }}</p>
-          <ngx-decaf-checkbox
-            name="enabled"
-            [switcher]="true"
-            [(checked)]="shown"
-            [disabled]="plugin.busy"
-            (changeEvent)="handleToggle($event)"
-          />
-        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-switch
+          data-testid="settings-active"
+          [on]="!!state?.on()"
+          [busy]="plugin.busy"
+          (toggleEvent)="plugin.toggle($event)"
+        />
       }
       @if (loading()) {
         <div [class]="resolvedTheme().state" data-testid="settings-card-loading">

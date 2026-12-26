@@ -13,6 +13,9 @@
  * @property {string} required - Mark of a required control.
  * @property {string} helper - Helper text, right under the label.
  * @property {string} control - Right column: the control.
+ * @property {string} offText - Added to the text while the plugin of the page is off.
+ * @property {string} offControl - Added to the control then. The library already fades a disabled control, so this fades only
+ * a column with nothing disabled in it.
  * @memberOf module:harness-core/ui/components/settings/item/theme
  */
 export interface IHarnessSettingsItemTheme {
@@ -22,6 +25,8 @@ export interface IHarnessSettingsItemTheme {
   readonly required: string;
   readonly helper: string;
   readonly control: string;
+  readonly offText: string;
+  readonly offControl: string;
 }
 
 /**
@@ -37,6 +42,8 @@ export const harnessSettingsItemTheme = {
   required: "ml-0.5 text-error-600 dark:text-error-400",
   helper: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   control: "flex min-w-0 flex-col justify-center [&>*]:w-full",
+  offText: "opacity-50",
+  offControl: "[&:not(:has(:disabled,[aria-disabled=true]))]:opacity-50",
 } as const satisfies IHarnessSettingsItemTheme;
 
 /**

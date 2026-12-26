@@ -2106,7 +2106,8 @@
   "settings": {
     "active": {
       "label": "Active",
-      "off": "This plugin is off, so changes here are not saved. What was saved comes back when it is turned on."
+      "off": "This plugin is off. Turn it on to use it.",
+      "on": "This plugin is on and ready to use."
     },
     "failure": {
       "save": "Could not save.",
@@ -2137,8 +2138,6 @@
     "notFound": "Plugin not found",
     "notFoundHint": "No installed plugin matches this id.",
     "off": {
-      "hint": "This plugin is off. Turn it on to use it and to change its settings.",
-      "switch": "Turn on",
       "about": {
         "providers": "Registers the AI providers and runs the messages on them."
       }

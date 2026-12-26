@@ -9,8 +9,7 @@ adds its own card only when it brings its title too (a layout with `static ownCa
 - `loading` draws a wait in the place of the content. `error` (the reason, text or key) and `errorTitle` (key of what failed) say that
   the content could not be read, with Retry: `(retryEvent)`. Only for a card with nothing else to draw: a save that failed shows over
   the page (`../failure`).
-- The first card of the page of a plugin starts with the row that turns it on and off (`settings.active.*`), which also says, while
-  it is off, that nothing is saved. It comes from `DcfHarnessSettingsStateService`, written by the application: a plugin never draws
+- The first card of the page of a plugin starts with the row that turns it on and off (`../switch`), which also says whether the plugin is on. It comes from `DcfHarnessSettingsStateService`, written by the application: a plugin never draws
   it, and one that is always on has none.
 - Composes `ngx-decaf-card`.
 - **Do not regress:** the content area has no inset, so rows and dividers reach both edges. Content

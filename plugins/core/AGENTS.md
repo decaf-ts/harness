@@ -16,7 +16,7 @@
   and applies the command environment filter there and on save, with no repository observer, so another
   server's settings change never crashes this one. `GeneralSettingsController` serves `/general-settings`.
   The bundle closes the generated routes.
-- `src/ui/components/settings/`: the page, its card, group, item, rows, empty state, delete question, failure over the page, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
+- `src/ui/components/settings/`: the page, its card, group, item, switch row of a plugin, rows, empty state, delete question, failure over the page, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
 - `src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or

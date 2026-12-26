@@ -17,7 +17,7 @@ describe.each(["en", "pt"])("texts of the settings parts of the core: %s", (lang
   const catalogue = JSON.parse(readFileSync(`src/frontend/src/assets/i18n/${language}.json`, "utf8"));
 
   it("finds the keys, the ones of the row of the plugin and of a failure among them", () => {
-    expect(keys).toEqual(expect.arrayContaining(["settings.active.label", "settings.active.off", "settings.failure.save", "settings.failure.offline", "settings.retry"]));
+    expect(keys).toEqual(expect.arrayContaining(["settings.active.label", "settings.active.off", "settings.active.on", "settings.failure.save", "settings.failure.offline", "settings.retry"]));
   });
 
   it.each(keys)("has %s", (key) => {

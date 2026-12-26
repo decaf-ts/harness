@@ -490,7 +490,7 @@ describe('settings form save', () => {
       await until(() => expect(field('budget')?.value).toBe('100'));
       await until(() => expect(disabled(field('budget')!)).toBe(false));
       expect(active()!.checked).toBe(true);
-      expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe('');
+      expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe('settings.active.on');
       expect(root().querySelector('[data-testid="settings-card-body"]')).toBe(card);
       expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-workflow', true);
       type(field('budget')!, '250');
@@ -1779,7 +1779,7 @@ describe('settings form save', () => {
       api['pluginStatuses'].mockResolvedValue([status(true)]);
       active()!.click();
       await until(() => expect(success).toHaveBeenCalledTimes(1));
-      await until(() => expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe(''));
+      await until(() => expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe('settings.active.on'));
       expect([active()!.checked, root().querySelector('ngx-decaf-harness-skills-list') === list]).toEqual([true, true]);
     } finally {
       delete layout.drawnWhileOff;

@@ -11,7 +11,6 @@
  * @property {string} title - Small muted title over the card, aligned with its edge.
  * @property {string} body - Content area. It has no inset: rows reach both card edges.
  * @property {string} state - The wait and the failure, which are not rows and bring the inset of one.
- * @property {string} notice - What the row of the plugin says while the plugin is off.
  * @memberOf module:harness-core/ui/components/settings/card/theme
  */
 export interface IHarnessSettingsCardTheme {
@@ -20,7 +19,6 @@ export interface IHarnessSettingsCardTheme {
   readonly title: string;
   readonly body: string;
   readonly state: string;
-  readonly notice: string;
 }
 
 /**
@@ -35,7 +33,6 @@ export const harnessSettingsCardTheme = {
   title: "m-0 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
   body: "flex w-full flex-col text-sm text-[var(--dcf-harness-fg)]",
   state: "px-6 py-4",
-  notice: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies IHarnessSettingsCardTheme;
 
 /**

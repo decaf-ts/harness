@@ -2011,7 +2011,8 @@
   "settings": {
     "active": {
       "label": "Ativo",
-      "off": "Este plugin está desativado: as alterações não são salvas. O que já estava salvo volta quando ele for ativado."
+      "off": "Este plugin está desligado. Ligue-o para usar.",
+      "on": "Este plugin está ligado e pronto para usar."
     },
     "failure": {
       "save": "Não foi possível salvar.",
@@ -2042,8 +2043,6 @@
     "notFound": "Plugin não encontrado",
     "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
     "off": {
-      "hint": "Este plugin está desligado. Ligue-o para usá-lo e alterar suas configurações.",
-      "switch": "Ligar",
       "about": {
         "providers": "Cadastra os provedores de IA e envia as mensagens por eles."
       }

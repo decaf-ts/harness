@@ -13,12 +13,15 @@
   `@decaf-ts/harness-plugin-sdk/utils`: no option without a text, none repeated, a blank value is `default`.
 - In a template, it draws the control projected in it.
 - Inputs: `label`, `helperText` (text or translation key), `literal` (show both as given: a user's own names),
-  `required` (mark only), `theme`, `className`. `[itemText]` projects more lines under the helper.
+  `required` (mark only), `usableWhileOff`, `theme`, `className`. `[itemText]` projects more lines under the helper.
 - A row of a list (Hooks, Skills, Commands): `[theme]="harnessSettingsRowTheme"`, inside a list with
   `harnessSettingsRowsClass`.
 - A field with a button beside it (add one more to a list): `[theme]="harnessSettingsFieldActionTheme"`, the field first.
 - While the plugin of the page is off, the control of a declared field is disabled in place, by its form control and the `disabled`
   input of the library: what was typed stays. A projected control is of the caller (`handler.on()`).
+- While it is off the whole row also looks disabled (theme slots `offText` and `offControl`, the latter only where nothing
+  is disabled, so that the library's own fade is not doubled). `usableWhileOff` keeps a row as it is: today only the switch
+  of the plugin (`../switch`).
 - Accessible name: after each render the row sets `aria-labelledby` and adds its helper to
   `aria-describedby` on the first control inside it, and points the label `for` at that control.
   A control with several focusable parts (the theme menus) names its own parts.

@@ -35,7 +35,7 @@ frame (`static ownCard`) draws all of it itself: title above, frame below.
 A prop of a model field reaches the input only when the settings item declares it as an input: add the missing one in the item.
 
 ```html
-<ngx-decaf-harness-settings-item label="settings.off.switch" helperText="settings.off.hint">
-  <ngx-decaf-checkbox name="enabled" ... />
+<ngx-decaf-harness-settings-item label="my.label" helperText="my.hint">
+  <ngx-decaf-checkbox name="my-field" ... />
 </ngx-decaf-harness-settings-item>
 ```

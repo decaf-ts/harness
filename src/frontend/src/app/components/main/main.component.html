@@ -91,18 +91,11 @@
           @if (resolvedAbout(); as about) {
             <p [class]="theme.offText">{{ about | translate }}</p>
           }
-          <ngx-decaf-harness-settings-item
-            label="settings.off.switch"
-            helperText="settings.off.hint"
+          <ngx-decaf-harness-settings-switch
+            [busy]="toggling()"
             [className]="theme.offRow"
-          >
-            <ngx-decaf-checkbox
-              name="enabled"
-              [switcher]="true"
-              [checked]="false"
-              (changeEvent)="handleOffToggle($event)"
-            />
-          </ngx-decaf-harness-settings-item>
+            (toggleEvent)="toggle($event)"
+          />
         </div>
       } @else if (resolvedState() === "notFound") {
         <div [class]="theme.state" data-testid="settings-not-found">

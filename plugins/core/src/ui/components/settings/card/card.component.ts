@@ -3,7 +3,7 @@
  * @description Card of one group of settings.
  * @summary Owns the card layout of the settings: the title of the group above the card and a content
  * area without inset, so the rows and their dividers reach both card edges. Select panels and
- * menus open past the card. The first card of the page of a plugin starts with the row that turns it on and off. It also draws the wait and the failure of its content. The rows are `ngx-decaf-harness-settings-item`.
+ * menus open past the card. The first card of the page of a plugin starts with the row that turns it on and off (`ngx-decaf-harness-settings-switch`). It also draws the wait and the failure of its content. The rows are `ngx-decaf-harness-settings-item`.
  */
 import {
   ChangeDetectionStrategy,
@@ -15,7 +15,6 @@ import {
   effect,
   inject,
   input,
-  linkedSignal,
   model,
   output,
   untracked,
@@ -25,7 +24,6 @@ import {
   DcfAlertComponent,
   DcfButtonComponent,
   DcfCardComponent,
-  DcfCheckboxComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -35,7 +33,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsStateService } from "../../../services/settings-state.service";
-import { DcfHarnessSettingsItemComponent } from "../item/item.component";
+import { DcfHarnessSettingsSwitchComponent } from "../switch/switch.component";
 import type { IHarnessSettingsCardTheme } from "./theme";
 import { harnessSettingsCardTheme } from "./theme";
 
@@ -48,7 +46,7 @@ import { harnessSettingsCardTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-settings-card",
   standalone: true,
-  imports: [DcfAlertComponent, DcfButtonComponent, DcfCardComponent, DcfCheckboxComponent, DcfHarnessSettingsItemComponent, DcfSpinnerComponent, DcfTranslatePipe],
+  imports: [DcfAlertComponent, DcfButtonComponent, DcfCardComponent, DcfHarnessSettingsSwitchComponent, DcfSpinnerComponent, DcfTranslatePipe],
   templateUrl: "./card.component.html",
   styleUrl: "./card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,12 +91,6 @@ export class DcfHarnessSettingsCardComponent implements IDecafComponent {
   protected readonly row = computed(() =>
     this.state?.firstCard() === this.host.nativeElement ? this.state.switch() : null
   );
-  /** Position of the switch: the one the user chose while the change is on its way, then what became of it. */
-  protected readonly shown = linkedSignal<{ on: boolean; busy: boolean }, boolean>({
-    source: () => ({ on: !!this.state?.on(), busy: !!this.state?.switch()?.busy }),
-    computation: ({ on, busy }, previous) => (busy && previous ? previous.value : on),
-  });
-
   protected readonly titleId = computed(() => `${this.uid()}-title`);
 
   constructor() {
@@ -119,10 +111,5 @@ export class DcfHarnessSettingsCardComponent implements IDecafComponent {
         )
       );
     });
-  }
-
-  protected handleToggle(event: unknown): void {
-    const value = (event as { value?: unknown } | null)?.value;
-    this.state?.switch()?.toggle(value === true || String(value) === "true");
   }
 }

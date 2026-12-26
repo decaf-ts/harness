@@ -171,7 +171,9 @@ describe("DcfHarnessSettingsItemComponent", () => {
       [...root.querySelectorAll("*")].some((element) =>
         classes.split(/\s+/).filter(Boolean).every((name) => element.classList.contains(name))
       );
-    for (const [slot, classes] of Object.entries(harnessSettingsItemTheme)) expect(rendered(classes), slot).toBe(true);
+    // The slots of a plugin that is off are not drawn here.
+    for (const [slot, classes] of Object.entries(harnessSettingsItemTheme))
+      if (!slot.startsWith("off")) expect(rendered(classes), slot).toBe(true);
     fixture.componentInstance.theme.set({ helper: "text-lg" });
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="settings-item-helper"]')!.className).toBe("text-lg");
