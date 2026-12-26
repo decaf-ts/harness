@@ -14,24 +14,40 @@
       </p>
     } @else if (created(); as pull) {
       <div [class]="theme.result" role="status" data-testid="git-pr-created">
-        <p [class]="theme.notice">{{ 'harness.git.pullRequest.result.created' | translate: { number: pull.number } }}</p>
-        <a
-          [class]="theme.link"
-          [href]="pull.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="git-pr-result-link"
-        >{{ 'harness.git.pullRequest.open' | translate: { number: pull.number } }}</a>
+        <p [class]="theme.notice">
+          {{
+            (pull.created
+              ? 'harness.git.pullRequest.result.created'
+              : 'harness.git.pullRequest.result.existing'
+            ) | translate: { number: pull.number }
+          }}
+        </p>
+        @if (createdOrigin(); as origin) {
+          <p [class]="theme.hint" data-testid="git-pr-created-origin">{{ origin }}</p>
+        }
+        @if (pull.url; as url) {
+          <a
+            [class]="theme.link"
+            [href]="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="git-pr-result-link"
+          >{{ 'harness.git.pullRequest.open' | translate: { number: pull.number } }}</a>
+        } @else {
+          <span [class]="theme.value" data-testid="git-pr-result-link">
+            {{ 'harness.git.pullRequest.open' | translate: { number: pull.number } }}
+          </span>
+        }
       </div>
     } @else if (form(); as view) {
       <div [class]="theme.summary" data-testid="git-pr-summary">
         <div [class]="theme.row">
           <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.host' | translate }}</span>
-          <span data-testid="git-pr-host">{{ view.host }}</span>
+          <span [class]="theme.value" data-testid="git-pr-host">{{ view.host }}</span>
         </div>
         <div [class]="theme.row">
           <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.repository' | translate }}</span>
-          <span data-testid="git-pr-repository">{{ view.baseRepository ?? view.repository }}</span>
+          <span [class]="theme.value" data-testid="git-pr-repository">{{ view.baseRepository ?? view.repository }}</span>
         </div>
         <div [class]="theme.row">
           <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.branch' | translate }}</span>
@@ -39,7 +55,7 @@
         </div>
         <div [class]="theme.row">
           <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.uncommitted' | translate }}</span>
-          <span data-testid="git-pr-uncommitted">{{ view.uncommitted }}</span>
+          <span [class]="theme.value" data-testid="git-pr-uncommitted">{{ view.uncommitted }}</span>
         </div>
       </div>
       <div [class]="theme.field">

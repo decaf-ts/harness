@@ -169,14 +169,16 @@ export class DcfHarnessGitPullRequestStore {
   }
 
   /**
-   * Tells by a notice that a pull request was created after the dialog was gone (another workspace or
-   * conversation came on screen while the creation was on its way).
-   * @param {number} number - number of the created pull request.
+   * Tells by a notice that a pull request was created (or already existed) after the dialog was gone
+   * (another workspace or conversation came on screen while the creation was on its way).
+   * @param {number} number - number of the pull request.
+   * @param {boolean} [created] - `false` when it already existed before this confirmation.
    */
-  noticeCreated(number: number): void {
-    const key = "harness.git.pullRequest.notice.created";
+  noticeCreated(number: number, created = true): void {
+    const key = created ? "harness.git.pullRequest.notice.created" : "harness.git.pullRequest.notice.existing";
     const text = this.translate?.instant(key, { number });
-    void getNgxToast().success(text && text !== key ? text : `Pull request #${number} created.`);
+    const fallback = created ? `Pull request #${number} created.` : `Pull request #${number} already exists.`;
+    void getNgxToast().success(text && text !== key ? text : fallback);
   }
 
   /**

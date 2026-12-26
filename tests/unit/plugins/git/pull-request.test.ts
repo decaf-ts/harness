@@ -5,6 +5,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { vi } from "vitest";
 import {
+  isPullRequestUrl,
   parseRemoteAddress,
   splitPullRequestSuggestion,
   suggestPullRequestTexts,
@@ -882,6 +883,29 @@ describe("pull-request view against GitHub (unit)", () => {
       const otherFork = await pullRequestService().view(repo.workspaceId);
       expect(otherFork.existing).toBeUndefined();
       expect(otherFork.blocked).toBeUndefined();
+
+      await ctx.gh.setAnswers([
+        graphAnswer({
+          defaultBranchRef: { name: "main", target: { oid: repo.main } },
+          headRef: { target: { oid: null } },
+          pullRequests: {
+            nodes: [
+              {
+                number: 14,
+                url: "https://evil.example/o/r/pull/14",
+                headRefName: "feature/x",
+                headRepository: { nameWithOwner: "o/r" },
+              },
+            ],
+          },
+        }),
+      ]);
+      const otherHost = await pullRequestService().view(repo.workspaceId);
+      expect(otherHost.existing).toBeUndefined();
+      expect(otherHost.blocked).toBeUndefined();
+      expect(isPullRequestUrl("https://github.com/o/r/pull/12", "github.com")).toBe(true);
+      expect(isPullRequestUrl("https://evil.example/o/r/pull/12", "github.com")).toBe(false);
+      expect(isPullRequestUrl("http://github.com/o/r/pull/12", "github.com")).toBe(false);
     } finally {
       await teardown(ctx);
     }

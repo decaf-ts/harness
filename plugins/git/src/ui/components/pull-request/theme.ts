@@ -24,6 +24,7 @@ export interface IHarnessGitPullRequestTheme {
   readonly commandText: string;
   readonly summary: string;
   readonly row: string;
+  readonly value: string;
   readonly mono: string;
   readonly commits: string;
   readonly commitRow: string;
@@ -39,7 +40,7 @@ export interface IHarnessGitPullRequestTheme {
 export const harnessGitPullRequestTheme = {
   body: "flex flex-col gap-3",
   field: "flex flex-col gap-1.5",
-  label: "text-xs font-medium text-[var(--dcf-harness-fg)]",
+  label: "shrink-0 text-xs font-medium text-[var(--dcf-harness-fg)]",
   hint: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 text-sm text-[var(--dcf-harness-color-text-danger)]",
   notice:
@@ -52,6 +53,7 @@ export const harnessGitPullRequestTheme = {
   summary:
     "flex flex-col gap-1 rounded-md border border-[var(--dcf-harness-color-border)] p-3 text-sm text-[var(--dcf-harness-fg)]",
   row: "flex min-w-0 items-baseline justify-between gap-3",
+  value: "min-w-0 truncate text-right text-[var(--dcf-harness-fg)]",
   mono: "min-w-0 truncate font-mono text-xs text-[var(--dcf-harness-fg)]",
   commits: "m-0 flex max-h-40 flex-col gap-1 overflow-y-auto p-0",
   commitRow: "flex min-w-0 list-none items-baseline gap-2 text-xs",

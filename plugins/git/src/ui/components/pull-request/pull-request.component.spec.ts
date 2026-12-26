@@ -340,6 +340,7 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     await until(() => expect(one("git-pr-command")).not.toBeNull());
     press("git-pr-check-again");
     await until(() => expect(one("git-pr-title")).not.toBeNull());
+    await until(() => expect(document.activeElement).toBe(control("git-pr-base")));
     expect(transport.pullRequest).toHaveBeenCalledTimes(2);
   });
 
@@ -495,6 +496,30 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     expect(transport.pullRequest).toHaveBeenCalledTimes(3);
   });
 
+  it("PR27 a failed base read is not an invalid base and keeps the confirm off", async () => {
+    transport = fakeTransport();
+    await open(READY);
+    await until(() => expect(control("git-pr-title").value).toBe("Initial title"));
+    typeInto("git-pr-title", "Keep title");
+    typeInto("git-pr-description", "Keep description");
+    transport.pullRequest.mockRejectedValue(new Error("500"));
+    typeInto("git-pr-base", "develop");
+    leave("git-pr-base");
+    await until(() => expect(one("git-pr-form-error")).not.toBeNull());
+    expect(text(one("git-pr-form-error"))).toBe("The state could not be read. Try again.");
+    expect(one("git-pr-base-error")).toBeNull();
+    expect(buttonDisabled("git-pr-confirm")).toBe(true);
+    expect(control("git-pr-title").value).toBe("Keep title");
+    expect(control("git-pr-description").value).toBe("Keep description");
+
+    transport.pullRequest.mockClear();
+    typeInto("git-pr-base", "bad name");
+    leave("git-pr-base");
+    await until(() => expect(text(one("git-pr-base-error"))).toBe("The base branch is not valid. Enter a branch name that exists on GitHub."));
+    expect(transport.pullRequest).not.toHaveBeenCalled();
+    expect(buttonDisabled("git-pr-confirm")).toBe(true);
+  });
+
   it("PR28 tells the result and drops late answers", async () => {
     transport = fakeTransport();
     const toast = vi.spyOn(getNgxToast(), "success").mockResolvedValue(undefined);
@@ -514,7 +539,27 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     expect(text(one("git-pr-result-link"))).toBe("Open PR #12");
     expect(one("git-pr-result-link")!.getAttribute("target")).toBe("_blank");
     expect(one("git-pr-result-link")!.getAttribute("rel")).toBe("noopener noreferrer");
+    await until(() => expect(document.activeElement).toBe(one("git-pr-result-link")));
     await until(() => expect(store.view()?.existing?.number).toBe(12));
+    close();
+
+    // Already there (created: false): the dialog says it exists; a link on another host is not a link.
+    transport.pullRequest.mockResolvedValue(READY);
+    store.enter("w1");
+    await store.open();
+    await until(() => expect(control("git-pr-title").value).toBe("Initial title"));
+    transport.createPullRequest.mockResolvedValue({
+      ok: true,
+      number: 12,
+      url: "https://evil.example/o/r/pull/12",
+      created: false,
+    });
+    press("git-pr-confirm");
+    await until(() => expect(one("git-pr-created")).not.toBeNull());
+    expect(text(one("git-pr-created"))).toContain("Pull request #12 already exists.");
+    expect(text(one("git-pr-created"))).not.toContain("created.");
+    expect(one("git-pr-result-link")!.tagName).toBe("SPAN");
+    expect(one("git-pr-result-link")!.getAttribute("href")).toBeNull();
     close();
 
     // A refusal with pushed says why and that the commits already left, and keeps the texts.

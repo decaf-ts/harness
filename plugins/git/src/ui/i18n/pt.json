@@ -295,25 +295,28 @@
         },
         "result": {
           "created": "Pull request #{number} criado.",
+          "existing": "Pull request #{number} já existe.",
           "changed": "O ramo mudou enquanto você confirmava. Reveja o novo estado e confirme novamente.",
           "pushed": "Os commits já foram enviados."
         },
         "notice": {
-          "created": "Pull request #{number} criado."
+          "created": "Pull request #{number} criado.",
+          "existing": "Pull request #{number} já existe."
         },
         "errors": {
           "titleRequired": "Informe um título para o pull request.",
           "titleLong": "O título pode ter no máximo 256 caracteres.",
           "descriptionLong": "A descrição pode ter no máximo 65.536 caracteres.",
           "baseInvalid": "O ramo base não é válido. Informe um ramo que exista no GitHub.",
+          "readFailed": "Não foi possível ler o estado. Tente novamente.",
           "generateFailed": "Não foi possível gerar os textos. Tente novamente."
         },
         "code": {
           "detached": "Nenhum ramo está em checkout. Crie um ramo com o seletor abaixo do chat e tente novamente.",
           "no-remote": "Esta pasta não tem repositório remoto. Adicione um com o comando abaixo e tente novamente.",
-          "remote-not-github": "O remoto não é um repositório do GitHub que o gh conhece. Para um host GitHub Enterprise, faça login do gh nesse host com o comando abaixo.",
+          "remote-not-github": "O remoto não é um repositório do GitHub que o gh conhece. Para um host GitHub Enterprise, faça login do gh nesse host e tente novamente.",
           "gh-missing": "O GitHub CLI (gh) não está instalado. Instale-o em https://cli.github.com e verifique novamente.",
-          "gh-signed-out": "O gh não está conectado a este host. Faça login com o comando abaixo e tente novamente.",
+          "gh-signed-out": "O gh não está conectado a este host. Faça login e tente novamente.",
           "github-unreachable": "O GitHub não respondeu. Verifique sua conexão e tente novamente.",
           "repository-not-found": "A conta conectada não vê este repositório. Veja qual conta o gh usa com o comando abaixo.",
           "base-not-found": "O ramo base não foi encontrado no GitHub. Em um repositório vazio ainda não há ramo padrão: envie o primeiro ramo manualmente.",

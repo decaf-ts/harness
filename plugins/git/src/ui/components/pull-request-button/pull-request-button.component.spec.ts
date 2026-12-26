@@ -99,6 +99,7 @@ describe("DcfHarnessGitPullRequestButtonComponent", () => {
     transport.status.mockResolvedValue({ ...FAKE_STATUS, entries: [] });
     changed();
     await until(() => expect(one("info-clean")).not.toBeNull());
+    expect(root().textContent).not.toContain("Files changed");
     expect(one("git-pull-request-create")).not.toBeNull();
 
     const existing: GitPullRequestView = {
@@ -116,6 +117,17 @@ describe("DcfHarnessGitPullRequestButtonComponent", () => {
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     expect(link.textContent!.trim()).toBe("Open PR #12");
     expect(one("git-pull-request-create")).toBeNull();
+
+    // A link on another host than the confirmed one is not a link.
+    transport.pullRequest.mockResolvedValue({
+      ...FAKE_PULL_REQUEST,
+      existing: { number: 13, url: "https://evil.example/o/r/pull/13" },
+    });
+    transport.status.mockResolvedValue({ ...FAKE_STATUS, branch: "feature/y", entries: [] });
+    changed();
+    await until(() => expect(one("git-pull-request-open")?.textContent?.trim()).toBe("Open PR #13"));
+    expect(one("git-pull-request-open")!.tagName).toBe("SPAN");
+    expect(one("git-pull-request-open")!.getAttribute("href")).toBeNull();
 
     // Refused (403) off this computer: no button.
     release();

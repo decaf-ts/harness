@@ -7,7 +7,18 @@
  * not committed, title, description and draft. Confirming sends exactly what was shown and typed; a refusal
  * keeps what was typed, and `changed` reads the state again and asks again.
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+} from "@angular/core";
 import {
   DcfButtonComponent,
   DcfCheckboxComponent,
@@ -22,11 +33,13 @@ import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   GIT_PR_DESCRIPTION_MAX,
   GIT_PR_TITLE_MAX,
+  validateBranchName,
   type GitPullRequestCreateResult,
   type GitPullRequestRequest,
   type GitPullRequestView,
   type GitSuggestInfo,
 } from "../../../shared/index";
+import { pullRequestLink } from "../../helpers/pull-request-link";
 import { DcfHarnessGitPullRequestStore } from "../../helpers/pull-request.service";
 import { harnessGitPullRequestTheme } from "./theme";
 
@@ -59,6 +72,8 @@ export class DcfHarnessGitPullRequestComponent {
   protected readonly store = inject(DcfHarnessGitPullRequestStore);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly theme = harnessGitPullRequestTheme;
 
   /** Whether the modal is open; the modal writes `false` when the person closes it. */
@@ -80,7 +95,12 @@ export class DcfHarnessGitPullRequestComponent {
   protected readonly formError = signal<string | null>(null);
   protected readonly changed = signal(false);
   protected readonly refusal = signal<{ readonly code: string; readonly pushed: boolean } | null>(null);
-  protected readonly created = signal<{ readonly number: number; readonly url: string } | null>(null);
+  protected readonly created = signal<{
+    readonly number: number;
+    /** `null` when the address is not on the confirmed host. */
+    readonly url: string | null;
+    readonly created: boolean;
+  } | null>(null);
   protected readonly copied = signal(false);
 
   private readonly uid = generateRandomValue();
@@ -139,6 +159,23 @@ export class DcfHarnessGitPullRequestComponent {
     return this.formSeen() ? view : null;
   });
 
+  /** Host and repository of the created pull request, when the re-read view still has them. */
+  protected readonly createdOrigin = computed<string | null>(() => {
+    const view = this.form();
+    if (!view?.host) return null;
+    const repository = view.baseRepository ?? view.repository;
+    return repository ? `${view.host} / ${repository}` : view.host;
+  });
+
+  /** Whether the base typed differs from the base of the view shown: the confirm is off until read. */
+  protected readonly staleBase = computed(() => {
+    const view = this.form();
+    if (!view) return false;
+    const typed = this.base().trim();
+    if (typed === "") return false;
+    return typed !== (view.base ?? "");
+  });
+
   /** Blocking code to say in words; once the form was open, any blocking code is said at the base field. */
   protected readonly blockedCode = computed<string | null>(() => {
     const view = this.store.view();
@@ -179,7 +216,15 @@ export class DcfHarnessGitPullRequestComponent {
   /** Whether the confirm button is off. */
   protected readonly confirmDisabled = computed(() => {
     const view = this.form();
-    if (!view || view.blocked || this.loading() || this.readingBase() || this.pendingBase() !== null || this.sending()) {
+    if (
+      !view ||
+      view.blocked ||
+      this.loading() ||
+      this.readingBase() ||
+      this.pendingBase() !== null ||
+      this.staleBase() ||
+      this.sending()
+    ) {
       return true;
     }
     if (this.title().trim() === "") return true;
@@ -257,6 +302,11 @@ export class DcfHarnessGitPullRequestComponent {
     await this.store.read(workspaceId, this.base().trim() || undefined);
     if (this.destroyed) return;
     this.loading.set(false);
+    this.focusAfterRender(
+      '[data-testid="git-pr-base"] input',
+      '[data-testid="git-pr-check-again"] button',
+      '[data-testid="modal-dialog"]'
+    );
   }
 
   /** Copies the command of the blocking code. */
@@ -293,15 +343,37 @@ export class DcfHarnessGitPullRequestComponent {
     const text = this.pendingBase();
     if (text === null) return;
     this.pendingBase.set(null);
-    const base = text.trim() || undefined;
+    const typed = text.trim();
+    if (typed !== "" && validateBranchName(typed) !== null) {
+      this.base.set(text);
+      this.baseError.set(this.translate.instant("harness.git.pullRequest.errors.baseInvalid"));
+      return;
+    }
+    const base = typed || undefined;
     if (base === this.lastBaseRequest) return;
     this.lastBaseRequest = base;
+    this.formError.set(null);
     void this.loadBase(text);
   }
 
   private clearBaseTimer(): void {
     if (this.baseTimer !== undefined) clearTimeout(this.baseTimer);
     this.baseTimer = undefined;
+  }
+
+  /** Moves the focus to the first selector that exists once the next render is done. */
+  private focusAfterRender(...selectors: string[]): void {
+    afterNextRender(
+      () => {
+        for (const selector of selectors) {
+          const target = this.host.nativeElement.querySelector<HTMLElement>(selector);
+          if (!target) continue;
+          target.focus();
+          if (this.host.nativeElement.ownerDocument.activeElement === target) return;
+        }
+      },
+      { injector: this.injector }
+    );
   }
 
   /** Updates the title and marks it as touched, to show the required text. */
@@ -387,12 +459,21 @@ export class DcfHarnessGitPullRequestComponent {
       return;
     }
     if (this.destroyed || generation !== this.generation) {
-      if (result.ok) this.store.noticeCreated(result.number);
+      if (result.ok) this.store.noticeCreated(result.number, result.created);
       return;
     }
     this.sending.set(false);
     if (result.ok) {
-      this.created.set({ number: result.number, url: result.url });
+      this.created.set({
+        number: result.number,
+        url: pullRequestLink(result.url, view.host),
+        created: result.created,
+      });
+      this.focusAfterRender(
+        'a[data-testid="git-pr-result-link"]',
+        '[data-testid="git-pr-close"] button',
+        '[data-testid="modal-dialog"]'
+      );
       void this.store.read(workspaceId, base || undefined);
       return;
     }
@@ -428,7 +509,13 @@ export class DcfHarnessGitPullRequestComponent {
     const result = await this.store.read(workspaceId, text.trim() || undefined);
     if (reading !== this.baseRead || this.destroyed) return;
     this.readingBase.set(false);
-    if (result === null) this.baseError.set(this.translate.instant("harness.git.pullRequest.errors.baseInvalid"));
+    if (result === null) {
+      this.baseError.set(null);
+      this.formError.set(this.translate.instant("harness.git.pullRequest.errors.readFailed"));
+    } else {
+      this.baseError.set(null);
+      this.formError.set(null);
+    }
   }
 
   /** Translation key of the command for a blocking code, when the table of the plan has one. */

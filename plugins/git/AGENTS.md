@@ -34,7 +34,8 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   the providers of `GitPlugin`) holds the view of the workspace, reads it again on demand and attaches the dialog
   (`components/pull-request/`) to `document.body` outside the box, one at a time and loaded only when it opens;
   it closes when `activeWorkspaceId` or `activeSessionId` of `WorkspaceService` changes, is destroyed when the plugin
-  is turned off, and gives the focus back to the control whose `aria-controls` names the session info box. Never
+  is turned off, and gives the focus back to the control whose `aria-controls` names the session info box. A pull
+  request link is drawn only for an `https://` address on the confirmed host (`helpers/pull-request-link.ts`). Never
   import `host.service.ts` from either, and never place the dialog inside the box or the branch selector.
 - The plugin registers its own UI. `src/ui/plugin.ts` (`GitPlugin`, in the light `ui/shell` entry, which never
   imports a component) lists the panels of `src/ui/panels.ts`, the texts, the settings model and the providers.

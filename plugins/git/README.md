@@ -39,7 +39,8 @@ one of `host`, `remote`, `repository`, `baseRepository`, `branch`, `base`,
 `head` or `remoteHead` differs, reads the push address once more right before
 the push (refusing `changed` when it is another), pushes the confirmed commit
 by the name of the remote without force, tags or submodules, sets an upstream
-only when both `branch.<name>.remote` and `branch.<name>.merge` are absent, and creates the pull
+when `branch.<name>.remote` or `branch.<name>.merge` is missing (one missing
+counts as none), and creates the pull
 request through `gh api repos/<owner>/<name>/pulls` with the texts on standard
 input. Errors of git and `gh` never leave as text: only stable codes do, and
 the log holds codes only. Nothing about a pull request is stored.
@@ -49,8 +50,9 @@ model and switch as the commit message (`commitAiEnabled`, `commitModel`), and
 splits the answer into a title of one line and a description.
 
 The Changes group of the session info box carries the pull-request button beside
-the lines added and removed: "Open PR #n" as a link when the branch has an open
-pull request, "Create PR" otherwise, also with a clean tree. `Create PR` opens
+the lines added and removed: "Open PR #n" as a link on the confirmed host when
+the branch has an open pull request (plain text on any other host), "Create PR"
+otherwise, also with a clean tree (one row: "No changes" or the files and lines). `Create PR` opens
 one dialog outside the box (`DcfHarnessGitPullRequestStore` attaches it to the
 document): a blocking code is said in words with the command to copy and "Check
 again"; a ready state shows the host, the repository, the base, the branch, the

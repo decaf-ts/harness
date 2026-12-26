@@ -546,7 +546,7 @@ export class GitPullRequestService extends Service {
         node.headRefName === branchName &&
         node.headRepository?.nameWithOwner === repositoryName &&
         typeof node.number === "number" &&
-        isPullRequestUrl(node.url)
+        isPullRequestUrl(node.url, host)
     );
     if (existingNode !== undefined) {
       view.existing = {
@@ -713,7 +713,8 @@ export class GitPullRequestService extends Service {
    * eight confirmed fields (`host`, `remote`, `repository`, `baseRepository`,
    * `branch`, `base`, `head`, `remoteHead`) differs from what is there now, pushes only when
    * the branch head on GitHub is not the confirmed commit (never forced, no
-   * tag, no submodule), sets an upstream only when there was none, and
+   * tag, no submodule), sets an upstream when `branch.<name>.remote` or
+   * `branch.<name>.merge` is missing (one missing counts as none), and
    * creates the pull request with its texts on standard input. A late answer
    * or "already exists" reads the state again before answering. The push goes
    * by the name of the remote after its push address is read again right before
@@ -978,7 +979,7 @@ export class GitPullRequestService extends Service {
     if (
       created !== undefined &&
       typeof created.number === "number" &&
-      isPullRequestUrl(created.html_url)
+      isPullRequestUrl(created.html_url, request.host)
     ) {
       log.info("Created a pull request", { number: created.number });
       return {

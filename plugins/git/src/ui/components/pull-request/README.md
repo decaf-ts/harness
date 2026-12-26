@@ -24,9 +24,15 @@ application and appends it to `document.body` when the button opens it.
   so; a second use sends nothing.
 - `Generate` asks `POST pull-request/suggest` with `from`, `head` and the present description and
   fills both fields; it is drawn only while `commitAiEnabled` is on (`GET suggest` `enabled`).
-- Created: the link "Open PR #n" and the box reads the state again. Refused: the code in words, the
+- Created: "Pull request #n created.", or "already exists" when `created` is false, with the link
+  "Open PR #n" only when its address is `https://` on the confirmed host (`helpers/pull-request-link.ts`;
+  another host renders plain text), and the box reads the state again. Refused: the code in words, the
   note that the commits were already pushed when `pushed` is true, and the texts stay; `changed`
-  reads the state again and asks again.
+  reads the state again and asks again. A failed state read says "The state could not be read. Try
+  again." (never an invalid base), keeps the confirm off while the typed base differs from the view
+  shown, and an invalid branch name is refused locally before any read.
+- After the confirm button or "Check again" is taken away, the focus moves to the result link / close
+  button or to the form's base field, never to `BODY`.
 - Escape and Cancel close the dialog through the store; the focus goes to the control whose
   `aria-controls` names the session info box.
 

@@ -12,6 +12,7 @@ import { harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
 import { DcfButtonComponent, Dynamic } from "@decaf-ts/for-angular";
 import type { GitStatusResult } from "../../../shared/index";
 import { DcfHarnessGitInfoService } from "../../helpers/info.service";
+import { pullRequestLink } from "../../helpers/pull-request-link";
 import { DcfHarnessGitPullRequestStore } from "../../helpers/pull-request.service";
 import { harnessGitPullRequestButtonTheme } from "./theme";
 
@@ -43,8 +44,12 @@ export class DcfHarnessGitPullRequestButtonComponent {
   private lastKey = "";
   private lastWorkspace: string | null = null;
 
-  /** Open pull request of the branch, when there is one. */
-  protected readonly existing = computed(() => this.store?.view()?.existing ?? null);
+  /** Open pull request of the branch, when there is one; `url` is `null` off the confirmed host. */
+  protected readonly existing = computed(() => {
+    const view = this.store?.view();
+    if (!view?.existing) return null;
+    return { number: view.existing.number, url: pullRequestLink(view.existing.url, view.host) };
+  });
   /** Whether the branch has a view to act on. */
   protected readonly shown = computed(() => this.store?.view() !== null && this.store?.view() !== undefined);
 

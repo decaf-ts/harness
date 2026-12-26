@@ -378,11 +378,18 @@ export function saysAlreadyExists(output: string): boolean {
 /**
  * @description Tell whether an address of a pull request may be offered
  * @param {unknown} url - address GitHub answered.
- * @return {url is string} true only for an `https://` address.
+ * @param {string} [host] - host the address must belong to; absent accepts any `https://` address.
+ * @return {url is string} true only for an `https://` address, on `host` when given.
  * @function isPullRequestUrl
  */
-export function isPullRequestUrl(url: unknown): url is string {
-  return typeof url === "string" && /^https:\/\/[^\s]+$/.test(url);
+export function isPullRequestUrl(url: unknown, host?: string): url is string {
+  if (typeof url !== "string" || !/^https:\/\/[^\s]+$/.test(url)) return false;
+  if (host === undefined) return true;
+  try {
+    return new URL(url).hostname.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 /**

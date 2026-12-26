@@ -295,25 +295,28 @@
         },
         "result": {
           "created": "Pull request #{number} created.",
+          "existing": "Pull request #{number} already exists.",
           "changed": "The branch changed while you were confirming. Review the new state and confirm again.",
           "pushed": "The commits were already pushed."
         },
         "notice": {
-          "created": "Pull request #{number} created."
+          "created": "Pull request #{number} created.",
+          "existing": "Pull request #{number} already exists."
         },
         "errors": {
           "titleRequired": "Enter a title for the pull request.",
           "titleLong": "The title can have at most 256 characters.",
           "descriptionLong": "The description can have at most 65,536 characters.",
           "baseInvalid": "The base branch is not valid. Enter a branch name that exists on GitHub.",
+          "readFailed": "The state could not be read. Try again.",
           "generateFailed": "Could not generate the texts. Try again."
         },
         "code": {
           "detached": "No branch is checked out. Create a branch with the selector below the chat, then try again.",
           "no-remote": "This folder has no remote repository. Add one with the command below, then try again.",
-          "remote-not-github": "The remote is not a GitHub repository that gh knows. For a GitHub Enterprise host, sign gh in to that host with the command below.",
+          "remote-not-github": "The remote is not a GitHub repository that gh knows. For a GitHub Enterprise host, sign gh in to that host, then try again.",
           "gh-missing": "GitHub CLI (gh) is not installed. Install it from https://cli.github.com, then check again.",
-          "gh-signed-out": "gh is not signed in to this host. Sign in with the command below, then try again.",
+          "gh-signed-out": "gh is not signed in to this host. Sign in, then try again.",
           "github-unreachable": "GitHub did not answer. Check your connection, then check again.",
           "repository-not-found": "The signed-in account cannot see this repository. Check which account gh uses with the command below.",
           "base-not-found": "The base branch was not found on GitHub. With an empty repository there is no default branch yet: push the first branch by hand.",
