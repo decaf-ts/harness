@@ -39,6 +39,7 @@ export const UPDATE_EVENT = "update";
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.
+ * `hiddenMs` is how long a hidden SSE page waits before it closes its stream.
  * @const UPDATES_LIMITS
  * @category Shared
  */
@@ -50,6 +51,7 @@ export const UPDATES_LIMITS = {
   behindBytes: 1024 * 1024,
   retryMinMs: 1_000,
   retryMaxMs: 10_000,
+  hiddenMs: 250,
 } as const;
 
 /** Close codes of the updates WebSocket. */

@@ -3,6 +3,7 @@
  * @summary The connection classes of the page run without Angular, and the choice of the type is one rule.
  */
 import "@angular/compiler";
+import { DOCUMENT } from "@angular/common";
 import { createEnvironmentInjector, ɵINJECTOR_SCOPE as INJECTOR_SCOPE } from "@angular/core";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +18,8 @@ import { CONNECTION_TYPE, connectionType } from "../../../../src/shared/updates"
 
 /** The type of each adapter the service made. */
 const made = vi.hoisted(() => [] as string[]);
+/** Each `rest` call the service made on an adapter. */
+const rests = vi.hoisted(() => [] as boolean[]);
 
 vi.mock("../../../../plugins/core/src/ui/connection/ConnectionAdapter", () => ({
   ConnectionAdapter: class {
@@ -24,15 +27,44 @@ vi.mock("../../../../plugins/core/src/ui/connection/ConnectionAdapter", () => ({
       made.push(type);
     }
     item = () => () => undefined;
+    rest = (hidden: boolean) => {
+      rests.push(hidden);
+    };
   },
 }));
 
-/** The service of one page whose stored setting is `stored`. */
-function connections(stored: string): DcfHarnessConnectionService {
+/** A page that can be hidden and seen. */
+interface Tab {
+  hidden: boolean;
+  addEventListener(type: string, listener: () => void): void;
+  removeEventListener(type: string, listener: () => void): void;
+  toggle(hidden: boolean): void;
+}
+
+function tab(hidden = false): Tab {
+  const listeners = new Set<() => void>();
+  const doc: Tab = {
+    hidden,
+    addEventListener: (type, listener) => {
+      if (type === "visibilitychange") listeners.add(listener);
+    },
+    removeEventListener: (_type, listener) => void listeners.delete(listener),
+    toggle: (value) => {
+      doc.hidden = value;
+      for (const listener of listeners) listener();
+    },
+  };
+  return doc;
+}
+
+/** The service of one page whose stored setting is `stored`, shown in `doc`. */
+function connections(stored: string, doc: Tab = tab()): DcfHarnessConnectionService {
   made.length = 0;
+  rests.length = 0;
   return createEnvironmentInjector(
     [
       { provide: INJECTOR_SCOPE, useValue: "root" },
+      { provide: DOCUMENT, useValue: doc },
       { provide: HARNESS_UI_API_BASE, useValue: "" },
       { provide: HarnessPreferencesService, useValue: { loaded: Promise.resolve(), general: () => ({ connection: stored }) } },
     ],
@@ -91,5 +123,24 @@ describe("connection of the page", () => {
     for (const unreadable of [undefined, null, "", "carrier-pigeon"]) {
       expect(connectionType(undefined, unreadable)).toBe(SSE);
     }
+  });
+
+  it("C03 hidden and seen: rest(true) once after the wait, rest(false) once; a short hide calls nothing", async () => {
+    const doc = tab();
+    const service = connections(SSE, doc);
+    await observe(service.for({}, "one"));
+    doc.toggle(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(rests).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(rests).toEqual([true]);
+    doc.toggle(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(rests).toEqual([true, false]);
+    doc.toggle(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    doc.toggle(false);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(rests).toEqual([true, false]);
   });
 });

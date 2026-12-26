@@ -52,6 +52,8 @@ export interface ObservedItem extends Observer {
  * @description One connection of a page to the updates entry
  * @summary Observing an item asks for it; the first one opens the connection and the last one to
  * leave closes it. A lost connection is opened again, and the server then says each item once.
+ * By SSE the connection may rest while the page is hidden: every item leaves decaf's adapter,
+ * which closes the stream, and stays in this list to be observed again when the page is seen.
  * @class ConnectionAdapter
  * @extends AxiosHttpAdapter
  */
@@ -60,7 +62,10 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   readonly type: ConnectionType;
   /** Bearer token, for the dispatcher that sends it in a message. */
   readonly token?: () => string | undefined;
-  private readonly asked = new Set<Observer>();
+  /** Items asked for, with their filters, whether observed through decaf now or resting. */
+  private readonly asked = new Map<Observer, ObserverFilter | undefined>();
+  /** Whether decaf's adapter has none of {@link asked} while the page is hidden. */
+  private atRest = false;
 
   constructor(type: ConnectionType, options: ConnectionOptions) {
     const alias = `harness-updates-${type}-${++created}`;
@@ -80,13 +85,29 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   }
 
   override observe(observer: Observer, filter?: ObserverFilter) {
-    this.asked.add(observer);
-    return super.observe(observer, filter);
+    this.asked.set(observer, filter);
+    return this.atRest ? () => this.unObserve(observer) : super.observe(observer, filter);
   }
 
   override unObserve(observer: Observer): void {
     this.asked.delete(observer);
-    super.unObserve(observer);
+    if (!this.atRest) super.unObserve(observer);
+  }
+
+  /**
+   * @description Lets go of the connection, or takes it back, while the page is hidden
+   * @summary By SSE a hidden page closes its stream and keeps its items; seen again, every
+   * item is observed again and the server says each one once. By WebSocket it does nothing.
+   * @param {boolean} hidden - whether the page is hidden.
+   */
+  rest(hidden: boolean): void {
+    if (this.type !== CONNECTION_TYPE.SSE || this.atRest === hidden) return;
+    this.atRest = hidden;
+    if (hidden) {
+      for (const observer of [...this.asked.keys()]) super.unObserve(observer);
+    } else {
+      for (const [observer, filter] of this.asked) super.observe(observer, filter);
+    }
   }
 
   /**
@@ -111,6 +132,6 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
 
   /** The topics of every observed item, as decaf's dispatcher writes them. */
   topics(): string[] {
-    return [...new Set([...this.asked].map((observer) => `${(observer as ObservedItem).class}.*`))].sort();
+    return [...new Set([...this.asked.keys()].map((observer) => `${(observer as ObservedItem).class}.*`))].sort();
   }
 }

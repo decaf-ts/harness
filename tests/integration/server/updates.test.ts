@@ -396,6 +396,40 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     write(paths.w1);
     await heard.until(3, 15_000);
   });
+
+  it("C33 a hidden page lets go of its SSE stream and comes back; by WebSocket nothing changes", async () => {
+    const adapter = page(type);
+    const before = opened();
+    const heard = listen(adapter, ids.w1, ".");
+    await heard.until(1);
+    if (type === WEBSOCKET) {
+      adapter.rest(true);
+      write(paths.w1);
+      await heard.until(2);
+      adapter.rest(false);
+      write(paths.w1);
+      await heard.until(3);
+      expect(opened() - before).toBe(1);
+      return;
+    }
+    expect(watches()).toBe(1);
+    adapter.rest(true);
+    await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 5_000, 10);
+    write(paths.w1);
+    const resting = listen(adapter, ids.w1, "src.d");
+    await wait(300);
+    expect([watches(), opened() - before]).toEqual([0, 1]);
+    adapter.rest(false);
+    await waitFor(async () => watches(), (count) => count === 2, 5_000, 10);
+    await heard.until(2);
+    await resting.until(1);
+    expect(opened() - before).toBe(2);
+    write(paths.w1);
+    await heard.until(3);
+    write(paths.w1, "src.d");
+    await resting.until(2);
+    expect(heard.times()).toBe(3);
+  });
 });
 
 describe("access, both types and the plugin", () => {

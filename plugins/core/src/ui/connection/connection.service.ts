@@ -2,8 +2,9 @@
  * @module harness-core/ui/connection/connection.service
  * @description The one place of the page that chooses what carries the updates.
  */
+import { DOCUMENT } from "@angular/common";
 import { Injectable, InjectionToken, inject } from "@angular/core";
-import { connectionKey, connectionType, type ConnectionType } from "@decaf-ts/harness/shared";
+import { UPDATES_LIMITS, connectionKey, connectionType, type ConnectionType } from "@decaf-ts/harness/shared";
 import { Logging } from "@decaf-ts/logging";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessPreferencesService } from "@harness/ui";
 import type { HarnessPluginConnection } from "../plugin/plugin";
@@ -27,7 +28,8 @@ export const HARNESS_UPDATES = new InjectionToken<HarnessUpdates>("HARNESS_UPDAT
 /**
  * @description One connection for each type, shared by the plugins of the page, and one for each plugin with its own
  * @summary The type is the one the plugin gives, else the stored setting as it was when the page
- * loaded, else SSE. The connection code is loaded on the first item.
+ * loaded, else SSE. The connection code is loaded on the first item. A hidden SSE page lets go
+ * of its stream after {@link UPDATES_LIMITS.hiddenMs} and takes it back as soon as it is seen.
  * @class DcfHarnessConnectionService
  */
 @Injectable({ providedIn: "root" })
@@ -35,11 +37,18 @@ export class DcfHarnessConnectionService {
   private readonly baseUrl = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly preferences = inject(HarnessPreferencesService);
+  private readonly document = inject(DOCUMENT);
   private readonly stored = this.preferences.loaded.then(() => this.preferences.general().connection);
   /** By {@link connectionKey}. */
   private readonly adapters = new Map<string, ConnectionAdapter>();
   /** Asks and leaves run in the order they were made, so a new item starts before an old one ends. */
   private queue: Promise<unknown> = Promise.resolve();
+  /** The wait before a hidden page lets go of its streams. */
+  private hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.document.addEventListener("visibilitychange", () => this.visibility(this.document.hidden));
+  }
 
   /**
    * @param {HarnessPluginConnection} connection - what the plugin asks for.
@@ -74,8 +83,32 @@ export class DcfHarnessConnectionService {
         ...(this.token ? { token: this.token } : {}),
       });
       this.adapters.set(key, adapter);
+      if (this.document.hidden) adapter.rest(true);
     }
     return adapter;
+  }
+
+  /** A hidden page lets its streams rest after the wait; a visible one takes them back at once. */
+  private visibility(hidden: boolean): void {
+    if (hidden) {
+      this.hiddenTimer = setTimeout(() => {
+        this.hiddenTimer = undefined;
+        this.restAll(true);
+      }, UPDATES_LIMITS.hiddenMs);
+      return;
+    }
+    if (this.hiddenTimer !== undefined) {
+      clearTimeout(this.hiddenTimer);
+      this.hiddenTimer = undefined;
+      return;
+    }
+    this.restAll(false);
+  }
+
+  private restAll(hidden: boolean): void {
+    this.run(async () => {
+      for (const adapter of this.adapters.values()) adapter.rest(hidden);
+    });
   }
 
   private run(task: () => Promise<void>): void {
