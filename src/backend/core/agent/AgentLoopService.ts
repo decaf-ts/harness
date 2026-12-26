@@ -37,6 +37,7 @@ import {
   type AttachmentTurnCache,
 } from "../attachment/request";
 import { resolveContextWindow } from "../../../shared/session/projections";
+import type { SessionPartialText } from "../../../shared/session/info";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
 import type {
@@ -442,6 +443,14 @@ function toDurableAssistantMessage(response: LlmResponse): LlmMessage {
   };
 }
 
+/** What the loop keeps while a step writes: the domain form of {@link SessionPartialText}. */
+interface PartialTextState {
+  readonly stepId: string;
+  readonly startSeq: number;
+  pieces: number;
+  readonly blocks: Array<{ type: "text" | "reasoning"; text: string }>;
+}
+
 /**
  * @description Turn/step loop that drives an agent against the LLM and tools
  * @summary Decaf service `harness-agents`. For each session it owns one
@@ -514,6 +523,8 @@ export class AgentLoopService extends Service {
 
   private readonly agents = new Map<string, Agent>();
   private readonly turnQueues = new Map<string, Promise<void>>();
+  /** Text written so far by the running step of each conversation that writes. */
+  private readonly partials = new Map<string, PartialTextState>();
   private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
 
@@ -646,6 +657,37 @@ export class AgentLoopService extends Service {
    */
   isBusy(sessionId: string): boolean {
     return this.turnQueues.has(sessionId);
+  }
+
+  /**
+   * @description The text written so far by the running step of a conversation
+   * @summary One object per conversation that writes: made with the `step/start` event of the
+   * step (its `seq`), `pieces` counts each `llm/stream` of the step from 1, and `blocks` joins
+   * the text and reasoning deltas received. It is gone when the step or the turn ends. The
+   * answer is a copy taken now, so a caller serializing it never sees it change.
+   * @param {string} sessionId - the conversation to read.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {SessionPartialText | undefined} the text so far, or nothing when no step writes.
+   * @method
+   * @memberOf AgentLoopService
+   */
+  partialText(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): SessionPartialText | undefined {
+    const { log } = this.logCtx(withHarnessContext(args), this.partialText);
+    const partial = this.partials.get(sessionId);
+    log.debug(
+      `Partial text of session "${sessionId}" is ${partial ? "present" : "absent"}`
+    );
+    return partial
+      ? {
+          stepId: partial.stepId,
+          startSeq: partial.startSeq,
+          pieces: partial.pieces,
+          blocks: partial.blocks.map((block) => ({ ...block })),
+        }
+      : undefined;
   }
 
   /**
@@ -940,18 +982,25 @@ export class AgentLoopService extends Service {
       await emit(type, withoutProviderReplay(payload), event.ts);
       return event;
     };
-    let partialBlocks: Array<{ type: "text" | "reasoning"; text: string }> = [];
+    let partial: PartialTextState | undefined;
     let partialUsage: LlmUsage | undefined;
     const resetPartial = (): void => {
-      partialBlocks = [];
+      if (partial) partial.blocks.length = 0;
       partialUsage = undefined;
     };
+    const clearPartial = (): void => {
+      if (partial && this.partials.get(sessionId) === partial) {
+        this.partials.delete(sessionId);
+      }
+      partial = undefined;
+    };
     const collectPartial = (chunk: LlmStreamChunk): void => {
+      if (!partial) return;
       if (chunk.type === "text-delta" || chunk.type === "reasoning-delta") {
         const kind = chunk.type === "text-delta" ? "text" : "reasoning";
-        const last = partialBlocks.at(-1);
+        const last = partial.blocks.at(-1);
         if (last?.type === kind) last.text += chunk.text;
-        else partialBlocks.push({ type: kind, text: chunk.text });
+        else partial.blocks.push({ type: kind, text: chunk.text });
         return;
       }
       if (chunk.type === "usage") partialUsage = { ...chunk.usage };
@@ -980,7 +1029,14 @@ export class AgentLoopService extends Service {
           sessionId,
           model,
         };
-        await appendAndEmit("step/start", stepStart);
+        const stepStartEvent = await appendAndEmit("step/start", stepStart);
+        partial = {
+          stepId,
+          startSeq: stepStartEvent.seq,
+          pieces: 0,
+          blocks: [],
+        };
+        this.partials.set(sessionId, partial);
 
         const assembly = await this.prompts.assemble(
           {
@@ -1022,6 +1078,7 @@ export class AgentLoopService extends Service {
           // A pre-step guard refused this step: end the turn without a model call.
           cancelled = true;
           finishReason = "aborted";
+          clearPartial();
           await appendAndEmit("step/end", {
             turnId,
             step,
@@ -1059,6 +1116,7 @@ export class AgentLoopService extends Service {
             if (!allowed) {
               cancelled = true;
               finishReason = "aborted";
+              clearPartial();
               await appendAndEmit("step/end", {
                 turnId,
                 step,
@@ -1088,6 +1146,7 @@ export class AgentLoopService extends Service {
         if (options.signal?.aborted) {
           cancelled = true;
           finishReason = "aborted";
+          clearPartial();
           await appendAndEmit("step/end", {
             turnId,
             step,
@@ -1187,8 +1246,10 @@ export class AgentLoopService extends Service {
             request,
             async (chunk) => {
               collectPartial(chunk);
+              if (partial) partial.pieces += 1;
               await emit("llm/stream", {
                 chunk,
+                ...(partial ? { piece: partial.pieces } : {}),
                 turnId,
                 stepId,
                 agentId: agent.id,
@@ -1210,7 +1271,7 @@ export class AgentLoopService extends Service {
           if (options.signal?.aborted) {
             cancelled = true;
             finishReason = "aborted";
-            const content = partialBlocks
+            const content = (partial?.blocks ?? [])
               .filter((block) => block.text.trim().length > 0)
               .map((block) => ({ ...block }));
             if (content.length > 0) {
@@ -1248,6 +1309,7 @@ export class AgentLoopService extends Service {
             } else if (partialUsage) {
               addUsage(usage, partialUsage);
             }
+            clearPartial();
             await appendAndEmit("step/end", {
               turnId,
               step,
@@ -1366,6 +1428,7 @@ export class AgentLoopService extends Service {
             isError: result.isError,
           })),
         };
+        clearPartial();
         await appendAndEmit("step/end", stepEnd);
         steps += 1;
         if (cut) {
@@ -1532,6 +1595,8 @@ export class AgentLoopService extends Service {
       }
       throw error;
     } finally {
+      clearPartial();
+      this.partials.delete(sessionId);
       this.tracking.markTurnEnded(sessionId, turnId);
     }
   }

@@ -7,6 +7,7 @@ import {
   withoutProviderReplay,
   type SessionEvent,
 } from "../../../shared/session/models";
+import type { SessionPartialText } from "../../../shared/session/info";
 import { HarnessError } from "../../../shared/errors";
 
 /**
@@ -309,6 +310,8 @@ export interface SessionHistoryPage {
   readonly records: SessionEvent[];
   readonly hasMore: boolean;
   readonly cursor: number;
+  /** The text written so far by the running step, only on the last page while it writes. */
+  readonly partial?: SessionPartialText;
 }
 
 /**
@@ -415,4 +418,35 @@ export function buildHistoryPage(
     hasMore: ordered.length > records.length,
     cursor,
   };
+}
+
+/**
+ * @description Add the text a running step wrote so far to the last page of a session's history
+ * @summary Omitted unless the page is the last one (`hasMore` false), something was written, the
+ * step's `step/start` is not after the last event read, and the log read holds no
+ * `assistant/message` of that step. Without those the page would show the text of a step twice,
+ * or before its start.
+ * @param {SessionHistoryPage} page - the page built from the log read.
+ * @param {readonly SessionEvent[]} events - the whole log read, in ascending `seq`.
+ * @param {SessionPartialText | undefined} partial - the partial text of the conversation now.
+ * @return {SessionHistoryPage} the page, with `partial` when it belongs to it.
+ * @function attachPartial
+ * @category Server
+ */
+export function attachPartial(
+  page: SessionHistoryPage,
+  events: readonly SessionEvent[],
+  partial: SessionPartialText | undefined
+): SessionHistoryPage {
+  if (!partial || page.hasMore) return page;
+  if (!partial.blocks.some((block) => block.text.length > 0)) return page;
+  const lastSeq = events.length ? events[events.length - 1].seq : -1;
+  if (partial.startSeq > lastSeq) return page;
+  const answered = events.some(
+    (event) =>
+      event.type === "assistant/message" &&
+      (event.payload as { stepId?: unknown } | undefined)?.stepId ===
+        partial.stepId
+  );
+  return answered ? page : { ...page, partial };
 }

@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { Adapter } from "@decaf-ts/core";
+import { Adapter, Service } from "@decaf-ts/core";
 import {
   ReportExpect,
   TestReporter,
@@ -17,8 +17,17 @@ import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import {
   LLM_STREAM_CHANNEL,
+  type LlmChunkHandler,
+  type LlmRequest,
+  type LlmResponse,
   type LlmStreamChunk,
 } from "../../../src/backend/core/llm/LlmService";
+import {
+  type LlmServiceLike,
+} from "../../../src/backend/core/agent/AgentLoopService";
+import {
+  LlmRoutingService,
+} from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import { EchoTool } from "./fixtures/echo.tool";
 import { afterEach, beforeEach, describe } from "vitest";
@@ -541,6 +550,304 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
       await submitReport(reporter, report, {
         status: 200,
         data: { types, turnEnd: turnEnd.payload },
+      });
+    }
+  );
+
+  const textResponse = (
+    text: string,
+    toolCalls?: Array<{ id: string; name: string; arguments: string }>
+  ): LlmResponse =>
+    ({
+      message: {
+        id: `assistant-${randomUUID()}`,
+        role: "assistant",
+        content: text,
+        ...(toolCalls?.length ? { toolCalls } : {}),
+      },
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+      finishReason: toolCalls?.length ? "tool-calls" : "stop",
+      logprobs: [],
+    }) as LlmResponse;
+
+  const untilAborted = (signal?: AbortSignal): Promise<void> =>
+    new Promise((_, reject) => {
+      if (signal?.aborted) {
+        reject(new Error("aborted"));
+        return;
+      }
+      signal?.addEventListener("abort", () => reject(new Error("aborted")), {
+        once: true,
+      });
+    });
+
+  void itReportsOnFailure(
+    "text so far: numbers from 1 in each step, the text joined, and gone when the step ends",
+    async () => {
+      const report = newReport();
+      const pieces: Array<{ stepId: string; piece: number }> = [];
+      const pieceSubscription = bus
+        .observable<any>(LLM_STREAM_CHANNEL)
+        .subscribe((payload) => {
+          pieces.push({ stepId: payload.stepId, piece: payload.piece });
+        });
+      track(() => pieceSubscription.unsubscribe());
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reached!: () => void;
+      const paused = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const stepEnds: unknown[] = [];
+      const stepEndSubscription = bus
+        .observable<any>("step/end")
+        .subscribe((payload) => {
+          stepEnds.push(loop.partialText(sessionId));
+          void payload;
+        });
+      track(() => stepEndSubscription.unsubscribe());
+      let call = 0;
+      const llm: LlmServiceLike = {
+        modelName: "scripted",
+        async stream(_request: LlmRequest, onChunk: LlmChunkHandler) {
+          const current = call++;
+          if (current === 0) {
+            await onChunk({ type: "text-delta", text: "let me " });
+            return textResponse("", [
+              {
+                id: "call-so-far",
+                name: "echo",
+                arguments: JSON.stringify({ text: "hi" }),
+              },
+            ]);
+          }
+          await onChunk({ type: "text-delta", text: "Hel" });
+          await onChunk({ type: "reasoning-delta", text: "why" });
+          reached();
+          await gate;
+          await onChunk({ type: "text-delta", text: "lo" });
+          return textResponse("Hello");
+        },
+      };
+      const turning = loop.runTurn(sessionId, "write", {
+        llm,
+        model: "scripted",
+      });
+      await paused;
+      const history = await sessions.history(sessionId);
+      const stepStart = [...history]
+        .reverse()
+        .find(
+          (event) =>
+            event.type === "step/start" && event.payload?.step === 1
+        ) as SessionEvent;
+      const stepId = stepStart.payload.stepId as string;
+      report.assertToEqual(
+        {
+          stepId,
+          startSeq: stepStart.seq,
+          pieces: 2,
+          blocks: [
+            { type: "text", text: "Hel" },
+            { type: "reasoning", text: "why" },
+          ],
+        },
+        loop.partialText(sessionId),
+        "partial while the step writes"
+      );
+      release();
+      const result = await turning;
+      report.assertToBe(
+        undefined,
+        loop.partialText(sessionId),
+        "partial gone after the turn"
+      );
+      report.assertToEqual(
+        [undefined, undefined],
+        stepEnds,
+        "partial gone at each step/end"
+      );
+      report.assertToEqual(
+        [1],
+        pieces
+          .filter((entry) => entry.stepId === `${result.turnId}:0`)
+          .map((entry) => entry.piece),
+        "first step pieces from 1"
+      );
+      report.assertToEqual(
+        [1, 2, 3],
+        pieces
+          .filter((entry) => entry.stepId === stepId)
+          .map((entry) => entry.piece),
+        "numbers from 1 in the next step"
+      );
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { pieces: pieces.map((entry) => entry.piece) },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "text so far: a fall to another provider keeps counting and joins only the present answer",
+    async () => {
+      const report = newReport();
+      const primaryModel = "primary-model";
+      const routing = Service.get<LlmRoutingService>("harness-ai-routing");
+      const stopRouting = routing.initialize({ bus, sessions });
+      track(stopRouting);
+      routing.setGlobalPolicy({
+        cheap: { provider: "cheap-provider", model: "cheap-model" },
+        fallback: { provider: "fallback-provider", model: "fallback-model" },
+      });
+      try {
+        const pieces: Array<{ stepId: string; piece: number }> = [];
+        const pieceSubscription = bus
+          .observable<any>(LLM_STREAM_CHANNEL)
+          .subscribe((payload) => {
+            pieces.push({ stepId: payload.stepId, piece: payload.piece });
+          });
+        track(() => pieceSubscription.unsubscribe());
+        const attempts: string[] = [];
+        let fallback: unknown;
+        const llm: LlmServiceLike = {
+          modelName: primaryModel,
+          async stream(request: LlmRequest, onChunk: LlmChunkHandler) {
+            attempts.push(request.model);
+            if (request.model === primaryModel) {
+              await onChunk({ type: "text-delta", text: "lost " });
+              await onChunk({ type: "text-delta", text: "text" });
+              throw new Error("429 rate limit exceeded");
+            }
+            fallback = loop.partialText(sessionId);
+            await onChunk({ type: "text-delta", text: "kept" });
+            return textResponse("kept");
+          },
+        };
+        const result = await loop.runTurn(sessionId, "hello", {
+          llm,
+          model: { provider: "custom", model: primaryModel },
+        });
+        report.assertToEqual(
+          [primaryModel, "cheap-model"],
+          attempts,
+          "primary then its fallback"
+        );
+        const captured = fallback as
+          | { pieces: number; blocks: Array<{ type: string; text: string }> }
+          | undefined;
+        report.assertToBe(
+          2,
+          captured?.pieces,
+          "the count goes on after the fall"
+        );
+        report.assertToEqual([], captured?.blocks, "blocks emptied on the fall");
+        report.assertToEqual(
+          [1, 2, 3],
+          pieces.map((entry) => entry.piece),
+          "pieces count across the fall"
+        );
+        report.assertToBe(
+          false,
+          result.cancelled,
+          "the fallback answer completed the turn"
+        );
+        report.assertToBe(
+          undefined,
+          loop.partialText(sessionId),
+          "partial gone after the turn"
+        );
+        await submitReport(reporter, report, {
+          status: 200,
+          data: { attempts, pieces: pieces.map((entry) => entry.piece) },
+        });
+      } finally {
+        routing.setGlobalPolicy({});
+      }
+    }
+  );
+
+  void itReportsOnFailure(
+    "text so far: a cancelled turn leaves none",
+    async () => {
+      const report = newReport();
+      const controller = new AbortController();
+      let reached!: () => void;
+      const paused = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const llm: LlmServiceLike = {
+        modelName: "scripted",
+        async stream(request: LlmRequest, onChunk: LlmChunkHandler) {
+          await onChunk({ type: "text-delta", text: "half" });
+          reached();
+          await untilAborted(request.signal);
+          return textResponse("never");
+        },
+      };
+      const turning = loop.runTurn(sessionId, "stop me", {
+        llm,
+        model: "scripted",
+        signal: controller.signal,
+      });
+      await paused;
+      const partial = loop.partialText(sessionId);
+      controller.abort();
+      const result = await turning;
+      report.assertToEqual(
+        "half",
+        partial?.blocks?.[0]?.text,
+        "text while it ran"
+      );
+      report.assertToBe(true, result.cancelled, "turn cancelled");
+      report.assertToBe(
+        undefined,
+        loop.partialText(sessionId),
+        "partial gone after a cancel"
+      );
+      await submitReport(reporter, report, { status: 200, data: { partial } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "text so far: a failed turn leaves none",
+    async () => {
+      const report = newReport();
+      let partialDuring: unknown;
+      const llm: LlmServiceLike = {
+        modelName: "scripted",
+        async stream(request: LlmRequest, onChunk: LlmChunkHandler) {
+          await onChunk({ type: "text-delta", text: "before" });
+          partialDuring = loop.partialText(sessionId);
+          throw new Error(request.signal?.aborted ? "aborted" : "provider down");
+        },
+      };
+      let failed: unknown;
+      try {
+        await loop.runTurn(sessionId, "fail me", {
+          llm,
+          model: "scripted",
+        });
+      } catch (error) {
+        failed = error;
+      }
+      report.assertToBe(true, failed instanceof Error, "the turn failed");
+      report.assertToEqual(
+        "before",
+        (partialDuring as { blocks?: Array<{ text: string }> })?.blocks?.[0]
+          ?.text,
+        "text while it ran"
+      );
+      report.assertToBe(
+        undefined,
+        loop.partialText(sessionId),
+        "partial gone after a failure"
+      );
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { failed: String(failed) },
       });
     }
   );

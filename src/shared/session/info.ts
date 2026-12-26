@@ -133,3 +133,28 @@ export interface SessionInstructionsAnswer {
  * @category Shared
  */
 export const SESSION_TASKS_UPDATES = "SessionTasks";
+
+/**
+ * @description One block of the text a running step wrote so far
+ * @summary Text and reasoning deltas are joined into runs of the same kind.
+ * @interface SessionPartialBlock
+ * @category Shared
+ */
+export interface SessionPartialBlock {
+  readonly type: "text" | "reasoning";
+  readonly text: string;
+}
+
+/**
+ * @description The text written so far by the running step of a conversation
+ * @summary `startSeq` is the sequence of the step's `step/start` event; `pieces` counts the
+ * `llm/stream` pieces sent in the step, from 1; `blocks` joins the deltas received so far.
+ * @interface SessionPartialText
+ * @category Shared
+ */
+export interface SessionPartialText {
+  readonly stepId: string;
+  readonly startSeq: number;
+  readonly pieces: number;
+  readonly blocks: readonly SessionPartialBlock[];
+}

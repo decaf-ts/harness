@@ -22,6 +22,7 @@ import type { ILastUsedModels } from "../../../shared/session/lastUsed";
 import { HarnessError } from "../../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
+  attachPartial,
   buildHistoryPage,
   resolveCursor,
   type SessionHistoryPage,
@@ -55,6 +56,7 @@ import type {
 import { isFeedbackCategory } from "../../../shared/commands/types";
 import { recordFeedback } from "../../core/session/feedback";
 import type { SessionLogService } from "../../core/session/SessionLogService";
+import type { AgentLoopService } from "../../core/agent/AgentLoopService";
 import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
 import {
   PERMISSION_MODE_PRESETS,
@@ -96,7 +98,8 @@ export class SessionsController {
     private readonly bridge: SseBridgeService,
     private readonly commands: CommandDispatcherService,
     private readonly exporter: SessionExportService,
-    @Service("harness-sessions") private readonly sessionLog?: SessionLogService
+    @Service("harness-sessions") private readonly sessionLog?: SessionLogService,
+    @Service("harness-agents") private readonly agents?: AgentLoopService
   ) {}
 
   /**
@@ -416,7 +419,9 @@ export class SessionsController {
    * @summary A restart-safe read from the persisted log: `after` is an
    * exclusive lower-bound sequence, `limit` bounds the page, and the response
    * carries the inclusive `cursor` plus `hasMore` so a client can page forward
-   * or resume a live stream from `cursor`.
+   * or resume a live stream from `cursor`. While a step writes, the last page
+   * also carries `partial`, the text written so far; it is read in the same
+   * turn of the event loop in which the log answered.
    * @param {string} id - the session id.
    * @param {string} [after] - the exclusive lower-bound sequence.
    * @param {string} [limit] - the page size.
@@ -431,7 +436,12 @@ export class SessionsController {
     @Query("limit") limit?: string
   ): Promise<SessionHistoryPage> {
     const events = await this.sessions.events(id, this.context);
-    return buildHistoryPage(id, events, after, limit);
+    const page = buildHistoryPage(id, events, after, limit);
+    return attachPartial(
+      page,
+      events,
+      this.agents?.partialText(id, this.context)
+    );
   }
 
   /**
