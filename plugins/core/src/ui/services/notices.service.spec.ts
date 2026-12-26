@@ -225,18 +225,18 @@ describe("DcfHarnessNoticesService", () => {
 
   it("reads once and tells the connected listeners when the entry says the present state is to be read; several close together make one read", async () => {
     const service = configure(entry);
+    await vi.advanceTimersByTimeAsync(0);
     const connected = vi.fn();
     service.onConnected(connected);
     service.start();
     const changed = entry.calls[0].changed;
-    changed();
-    expect(connected).toHaveBeenCalledTimes(1);
     const statusReads = countOf(harness, "/plugins");
     const sectionReads = countOf(harness, "/plugins/ui-contributions");
+    changed();
     changed(undefined);
     changed(undefined);
-    await vi.advanceTimersByTimeAsync(0);
     expect(connected).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(0);
     expect(countOf(harness, "/plugins")).toBe(statusReads + 1);
     expect(countOf(harness, "/plugins/ui-contributions")).toBe(sectionReads + 1);
   });

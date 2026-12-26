@@ -69,7 +69,8 @@ describe("DcfHarnessFilesExtrasService", () => {
     const extras = configure(entry.updates);
     const http = TestBed.inject(HttpTestingController);
     const jobs: FilesExtraJob[] = [];
-    const done = extras.events((job) => jobs.push(job));
+    const controller = new AbortController();
+    const done = extras.events((job) => jobs.push(job), controller.signal);
     expect(entry.updates.observe).toHaveBeenCalledWith(FILES_EXTRA_UPDATES, "all", expect.any(Function));
     const changed = entry.listeners[0];
 
@@ -85,8 +86,9 @@ describe("DcfHarnessFilesExtrasService", () => {
     const ready: FilesExtraJob = { id: "pdf", state: "ready" };
     changed(ready);
     expect(jobs).toEqual([reading, ready]);
-    TestBed.resetTestingModule();
+    controller.abort();
     await done;
+    TestBed.resetTestingModule();
   });
 
   it("events keeps a piece that arrives while a read is on its way and drops the late answer", async () => {
@@ -94,7 +96,8 @@ describe("DcfHarnessFilesExtrasService", () => {
     const extras = configure(entry.updates);
     const http = TestBed.inject(HttpTestingController);
     const jobs: FilesExtraJob[] = [];
-    const done = extras.events((job) => jobs.push(job));
+    const controller = new AbortController();
+    const done = extras.events((job) => jobs.push(job), controller.signal);
     const changed = entry.listeners[0];
 
     changed();
@@ -104,8 +107,9 @@ describe("DcfHarnessFilesExtrasService", () => {
     request.flush({ id: "pdf", state: "downloading", progress: 0.25 });
     await Promise.resolve();
     expect(jobs).toEqual([ready]);
-    TestBed.resetTestingModule();
+    controller.abort();
     await done;
+    TestBed.resetTestingModule();
   });
 
   it("events resolves without a read when the caller already aborted", async () => {
