@@ -94,6 +94,117 @@ required: `tests/integration/core/mcp/mcp-guard-pipeline.test.ts` and `tests/uni
 
 This run created only this folder: `plan.md`, `checks.md`, `REPORT.md`, `IMPLEMENTER-PROMPT.md`, `REVIEWER-PROMPT.md`. No product code, no commit.
 
+
+## Implementer report: S1, S2 and S3 (server only)
+
+Server-only run. Nothing under `src/frontend`, `src/ui` or `plugins/*/src/ui` was touched; S4 to S7 stay for the screen run.
+
+### Commits
+
+| Slice | Commit |
+| --- | --- |
+| S1 | `a181c75e` DECAF-895 feat(core): say which connectors a conversation has |
+| S2 | `46571b1b` DECAF-895 feat(core): list and stop what a conversation runs in the background |
+| S2 doors | `cb8958fa` DECAF-895 docs(specs): record the session info task routes and update item |
+| S3 | `e5817d0e` DECAF-895 feat(core): say which instruction files entered |
+
+### What was built
+
+- **S1 — connectors.** `McpToolBridge.ts`: `registerMcpBundle` tries each configured server by itself, goes on after a failure, keeps the last error in `lastError()` and exposes `connectors(): SessionConnectorsAnswer` (the setting's servers in their order, joined with the live manager views). `enabled: false` registers the server off (`off`) and never connects. `describeConnectorFailure` maps `mcpCode` and, for an HTTP answer, only its number to the closed reason list (`timeout`, `connection`, `protocol`, `refused` for 401/403, `unavailable` when the manager cannot load, `unknown` otherwise); messages never leave. `onFailure` reports `{ name?, reason, status? }`; `connectorFailureMessage` is the log line (name and reason only). `base.bundle.ts` logs one line per failure instead of the silent catch. New `SessionInfoService` (`harness-session-info`) answers `GET /sessions/:id/connectors` through new `SessionInfoController` (`@Controller("sessions")`, `RemoteMethodGuard`), checking the conversation exists first (`SessionNotFoundError` 404).
+- **S2 — tasks.** `SubagentService`: `ActiveChild.startedAt` set in `start` and `continue`; `onChange(listener)` returns a disposer and fires at the two `active.set`, the two `active.delete` and in `cancel`; `activeDescendantTasks` gives `{ id, label, startedAt, stopping }` (stopping = abort signal aborted). `SessionInfoService.tasks` lists running commands whose `owner` is the conversation (never commands of none), then active descendants; `ended` counts ended commands kept by the registry plus durable descendants not active. `stopTask` reads the command first, goes only when its owner is this conversation, then `kill(id, sessionId)`; an agent stops only after `assertDescendant`; every refusal is the same 404 `SessionTaskNotFoundError` and stops nothing; `output` is never called. New `SessionTaskSource` (`name = SESSION_TASKS_UPDATES`, id = conversation id) checks the session exists, subscribes `{ owner: id }` ignoring `output` and `progress`, and `SubagentService.onChange`; it is registered in `bootstrap.ts` after `updateSources.adapter()` and unregistered on close. Routes `GET /sessions/:id/tasks` and `POST /sessions/:id/tasks/:taskId/stop` (`200`).
+- **S3 — instructions.** `registerContextLoaders` returns `instructionFiles` (the loader's `included` files, prompt order). New `SessionInstructionsSource` part `{ files, workspaceRoot, homeDir? }` and `SessionInfoService.instructions`: real paths (`realTarget`) of the conversation folder and of each file; a file really inside the folder (links followed) gets `{ name: basename, path: relative }`; every other file gets only a name: `~/...` under the home folder, or the real absolute path (posix separators). The base bundle hands `{ connectors, instructions, subagents, jobs, sessions, folderOf }` to `SessionInfoService.initialize` inside `ctx.effect`; `folderOf` resolves the conversation's `workspaceId` through `WorkspaceRegistry.requireRoot`, falling back to the boot `workspaceRoot`.
+
+**Data shape** (`src/shared/session/info.ts`, re-exported from `@decaf-ts/harness/shared`): `SessionConnectorsAnswer { connectors: SessionConnectorInfo[]; failed?: "configuration" }`; `SessionConnectorInfo { name; state: "connecting"|"connected"|"failed"|"off"; reason?; status? }`; `SessionTasksAnswer { running: { id; kind: "command"|"subagent"; label; startedAt; stopping }[]; ended: number }`; `SessionTaskStopAnswer { stopped: boolean }`; `SessionInstructionsAnswer { files: { name; path? }[] }`; `SESSION_TASKS_UPDATES = "SessionTasks"`.
+
+### Deviations, difficulties and flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: `SubagentService.activeDescendants` keeps its exact `{ id, label }` shape and the new details come from a sibling method `activeDescendantTasks` vs adding `startedAt`/`stopping` to `activeDescendants` — `tests/unit/core/subagent/archive-admission.test.ts` asserts `activeDescendants` with `toEqual([{ id, label }])` and C34 says the existing tests are not changed, so the extra fields live in the new method.
+- DECISION FLAGGED FOR REVIEW: `SessionInfoParts` also accepts `sessions` and `folderOf` besides the four named parts `connectors`, `instructions`, `subagents`, `jobs` vs only those four — the service needs the session log to check existence and to resolve the conversation folder (`workspaceId` -> `requireRoot`); the base bundle still hands everything inside `ctx.effect`.
+- DECISION FLAGGED FOR REVIEW: the HTTP number of a connector failure is read from `status`/`statusCode`/`response.status` or, failing those, from the manager's message pattern `responded NNN` vs never reading the message — the packaged manager exposes the HTTP status only in its `McpError` message; only the number is kept, the message is discarded and never logged or answered. `status` is reported for any known HTTP number (reason stays `connection`), `refused` for 401/403.
+- DECISION FLAGGED FOR REVIEW: non-HTTP, non-MCP errors (for example a plain `Error` from a custom transport) map to `unknown` vs `connection` — C2 says "unknown for the rest"; the packaged manager wraps unknown transport errors into `MCP_CONNECTION_ERROR`, which maps to `connection`.
+- Difficulty: the first S1/S2 build had the `SessionInfoService` class unregistered in `lib` ("No Service found for harness-session-info") because TypeScript elided the value import used only in a generic type position; fixed with side-effect imports (`import "../../core/info/SessionInfoService"`) in `base.bundle.ts` and `session-info.controller.ts` (in the S3 commit). Source typecheck did not catch it.
+- `npm run build` was run to refresh `lib` before the route test (the lib was older than `src/backend`). No plugin was built.
+
+### Proof results (final head, verbatim lines)
+
+Build gates (exit 0):
+
+- `npx tsc -p tsconfig.json --noEmit`: exit 0
+- `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`: exit 0
+- `npx eslint src/shared src/backend/core src/backend/server src/backend/plugins plugins/core/src plugins/workspaces/src plugins/git/src plugins/usage/src plugins/memory/src`: exit 0
+
+Run core (`npx vitest run tests/unit/core/info tests/unit/core/subagent tests/unit/core/context tests/integration/core/mcp tests/integration/jobs --reporter=verbose`, 14 files, 62 tests passed):
+
+```
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C1 a connector that fails does not stop the next 53ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C2 every failure has a reason of the list 2ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C3 neither the answer nor the log holds a secret 2ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C4 a connector that is off never starts 153ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C5 a setting that is not valid is said 1ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C6 lists what the conversation owns 78ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C7 a continued agent counts from the continuation 50ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C8 stops only a task of the conversation 75ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C9 tells what changes the list and not the output 38ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C10 refuses an unknown conversation 2ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C11 lists what entered the prompt and nothing else 10ms
+ ✓ |main| tests/unit/core/info/session-info.test.ts > session info service (unit) > C12 gives a path only inside the folder 4ms
+```
+
+Run routes (`NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/session-info.test.ts --reporter=verbose`, 3 tests passed):
+
+```
+ ✓ |main| tests/integration/server/session-info.test.ts > session info routes (real server) > C13 answers, refuses and does not find 117ms
+ ✓ |main| tests/integration/server/session-info.test.ts > SessionTasks updates by sse > C14 the page is told 142ms
+ ✓ |main| tests/integration/server/session-info.test.ts > SessionTasks updates by websocket > C14 the page is told 95ms
+```
+
+Run rules (`npx vitest run tests/unit/structure --reporter=verbose`, 33 files, 387 tests passed at this head; the baseline of this tree had 421 before other agents' committed movement of structure tests):
+
+```
+ Test Files  33 passed (33)
+      Tests  387 passed (387)
+```
+
+Regression C34 in this run's scope (existing tests, unchanged, passed in Run core):
+
+```
+ ✓ |main| tests/integration/core/mcp/mcp-guard-pipeline.test.ts > MCP tool bridge across the ToolRegistry guard pipeline > starts a configured stdio MCP server with the filtered environment and its configured entries 28ms
+ ✓ |main| tests/unit/core/subagent/subagent.test.ts > SubagentService cancellation (RAM session log) > cancels an active child and settles the run as cancelled 19ms
+```
+
+(The top-bar regression line `root-shell.component.spec.ts` belongs to S4 and was not touched here.)
+
+### Changed files
+
+- `src/shared/session/info.ts`, `src/shared/index.ts`
+- `src/backend/core/tools/McpToolBridge.ts`, `src/backend/core/info/SessionInfoService.ts`, `src/backend/core/info/SessionTaskSource.ts`
+- `src/backend/core/subagent/SubagentService.ts`, `src/backend/core/context/wiring.ts`
+- `src/backend/plugins/builtin/base.bundle.ts`
+- `src/backend/server/controllers/session-info.controller.ts`, `src/backend/server/module.ts`, `src/backend/server/bootstrap.ts`
+- `tests/unit/core/info/session-info.test.ts`, `tests/integration/server/session-info.test.ts`
+- `workdocs/ai/specs/STATE.md` (AD-104, AD-105), `workdocs/ai/specs/features/session-info/checks.md` (`## Handoff`), `workdocs/ai/specs/features/session-info/REPORT.md`
+
+### Documented symbols
+
+- `src/shared/session/info.ts`: `SessionConnectorState`, `SessionConnectorReason`, `SessionConnectorInfo`, `SessionConnectorsAnswer`, `SessionTaskKind`, `SessionTaskInfo`, `SessionTasksAnswer`, `SessionTaskStopAnswer`, `SessionInstructionFile`, `SessionInstructionsAnswer`, `SESSION_TASKS_UPDATES` (all new, TSDoc).
+- `McpToolBridge.ts`: `McpServerConfigLike.enabled`, `McpConnectorFailure`, `describeConnectorFailure`, `connectorFailureMessage`, `McpToolBridge.addServer` (updated), `registerMcpBundle` (updated for per-server failures, `onFailure` and `connectors()`).
+- `SessionInfoService.ts`: `SessionInfoParts`, `SessionInstructionsSource`, `SessionInfoService` (`initialize`, `connectors`, `tasks`, `stopTask`, `instructions`).
+- `SessionTaskSource.ts`: `SessionTaskSourceDependencies`, `SessionTaskSource` (`check`, `open`).
+- `SubagentService.ts`: `onChange`, `activeDescendantTasks`; `ActiveChild.startedAt` documented on the interface field.
+- `wiring.ts`: `RegisteredContextLoaders.instructionFiles` and `registerContextLoaders` return doc.
+- `SessionInfoController`: class and four route methods.
+
+### Frontend report
+
+Not applicable to S1 to S3: no screen or frontend file was changed; visual verification belongs to S4 to S7.
+
+### Implementer feedback
+
+- The instructions route shows what entered the prompt today: the files loaded once from the server boot `workspaceRoot`, for every conversation; the conversation folder only decides `path`. This is the open question of `plan.md` and should stay visible to the owner.
+- `status` is included for HTTP failures other than 401/403 as well; the screen can show the number with the `connection` reason.
+- `ended` counts commands from the whole process lifetime (the job registry lives in memory) and durable agents of the conversation; a restart clears the command count, as recorded in the plan assumptions.
+
 ## Tokens
 
 - planner: not available
+- implementer: not available
