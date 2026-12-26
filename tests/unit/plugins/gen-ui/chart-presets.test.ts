@@ -70,7 +70,7 @@ describe("the ECharts engine", () => {
     expect(Object.keys(manifest.devDependencies).filter((name) => name.startsWith("echarts"))).toEqual(["echarts"]);
 
     const bundle = read("node_modules/@decaf-ts/for-angular/fesm2022/decaf-ts-for-angular-charts.mjs");
-    expect(bundle).toMatch(/from 'echarts'/);
+    expect(bundle).toMatch(/import\('echarts'\)/);
   });
 });
 
