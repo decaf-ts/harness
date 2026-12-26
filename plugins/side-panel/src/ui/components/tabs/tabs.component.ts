@@ -50,7 +50,6 @@ import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HarnessPreferencesService,
-  WorkspaceService,
   ShellResizeHandleComponent,
   componentFailed,
   componentOf,
@@ -67,6 +66,7 @@ import {
   requestRightPanelEntry,
   rightPanelEntries,
   rightPanelGuests,
+  rightPanelPage,
 } from "../../registry";
 import type {
   RightPanelEntry,
@@ -105,9 +105,6 @@ interface MountedTab {
   discard?: () => void;
 }
 
-/** Where the panel was kept before it belonged to the session; removed, not read. */
-const OLD_STORAGE_KEY = "dcf-harness-right-panel-tabs";
-
 /** Height of a pane's tab strip in pixels. */
 const STRIP_PX = 44;
 
@@ -141,7 +138,6 @@ export class DcfHarnessSidePanelTabsComponent {
 
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
-  private readonly page = inject(WorkspaceService);
   private readonly preferences = inject(HarnessPreferencesService, {
     optional: true,
   });
@@ -217,14 +213,9 @@ export class DcfHarnessSidePanelTabsComponent {
   );
 
   constructor() {
-    try {
-      sessionStorage.removeItem(OLD_STORAGE_KEY);
-    } catch {
-      // Storage blocked: there is nothing to remove.
-    }
     effect(() => {
       const key = this.store.key();
-      this.page.activeWorkspaceId();
+      rightPanelPage();
       this.store.state(key);
       untracked(() => this.showPanel(key));
     });
@@ -250,7 +241,7 @@ export class DcfHarnessSidePanelTabsComponent {
     });
     effect(() => {
       // A tab made while the workspaces were loading learns its folder once it is known.
-      const path = this.page.activeWorkspace()?.path;
+      const path = rightPanelPage()?.workspacePath();
       if (path) untracked(() => this.fillPath(path));
     });
     effect(() => {
@@ -331,13 +322,15 @@ export class DcfHarnessSidePanelTabsComponent {
     const own = tab?.context;
     if (!entry.hostInputs?.length) return inputs;
     const context: Record<string, unknown> = {
-      sessionId: own ? own.sessionId : (this.page.activeSessionId() ?? this.page.draftSessionId?.() ?? undefined),
-      workspaceId: this.page.activeWorkspaceId() ?? undefined,
-      workspacePath: this.page.activeWorkspace()?.path ?? "",
+      sessionId: own ? own.sessionId : this.sessionId(),
+      workspaceId: rightPanelPage()?.workspaceId() ?? undefined,
+      workspacePath: rightPanelPage()?.workspacePath() ?? "",
       defaultEditor: this.preferences?.workspace().defaultEditor,
       apiBaseUrl: this.apiBaseUrl,
       apiToken: this.apiToken?.(),
-      ...(own?.workspaceId ? { workspaceId: own.workspaceId, workspacePath: own.workspacePath } : {}),
+      ...(own && (own.workspaceId || own.key !== this.store.key())
+        ? { workspaceId: own.workspaceId, workspacePath: own.workspacePath }
+        : {}),
       savedState: tab?.state,
       saveState: tab ? this.saverOf(tab.id) : undefined,
       instanceKey: tab?.instance?.key,
@@ -881,7 +874,7 @@ export class DcfHarnessSidePanelTabsComponent {
       this.tabs().find((other) => other.context?.key === key)?.context ?? {
         ...this.contextOf(),
         key,
-        sessionId: key.startsWith("draft:") ? this.page.draftSessionId?.() ?? undefined : key,
+        sessionId: key.startsWith("draft:") ? rightPanelPage()?.draftSessionId?.() ?? undefined : key,
       };
     const layout = this.layouts()[key] ?? ROOT_PANE;
     const pane = leaves(layout)[0];
@@ -903,12 +896,12 @@ export class DcfHarnessSidePanelTabsComponent {
   }
 
   /** Whether a tab belongs to the workspace on screen: keys such as file paths repeat across them. */
-  private ofWorkspace(tab: RightPanelTab, workspaceId = this.page.activeWorkspaceId() ?? undefined): boolean {
+  private ofWorkspace(tab: RightPanelTab, workspaceId = rightPanelPage()?.workspaceId() ?? undefined): boolean {
     return tab.context?.workspaceId === workspaceId;
   }
 
   private applyUpdate(update: RightPanelUpdate): void {
-    const workspaceId = update.workspaceId ?? this.page.activeWorkspaceId() ?? undefined;
+    const workspaceId = update.workspaceId ?? rightPanelPage()?.workspaceId() ?? undefined;
     this.store.mapClosed(update.id, workspaceId, update.map);
     for (const tab of this.tabs()) {
       if (tab.entryId !== update.id || !tab.instance || !this.ofWorkspace(tab, workspaceId)) continue;
@@ -927,12 +920,18 @@ export class DcfHarnessSidePanelTabsComponent {
     }
   }
 
+  /** Session on screen, or the id its draft will get. */
+  private sessionId(): string | undefined {
+    const page = rightPanelPage();
+    return page?.sessionId() ?? page?.draftSessionId?.() ?? undefined;
+  }
+
   private contextOf(): NonNullable<RightPanelTab["context"]> {
     return {
       key: this.store.key(),
-      workspaceId: this.page.activeWorkspaceId() ?? undefined,
-      workspacePath: this.page.activeWorkspace()?.path ?? "",
-      sessionId: this.page.activeSessionId() ?? this.page.draftSessionId?.() ?? undefined,
+      workspaceId: rightPanelPage()?.workspaceId() ?? undefined,
+      workspacePath: rightPanelPage()?.workspacePath() ?? "",
+      sessionId: this.sessionId(),
     };
   }
 

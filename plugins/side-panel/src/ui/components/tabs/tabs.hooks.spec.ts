@@ -3,12 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HARNESS_UI_API_BASE, HarnessPreferencesService, WorkspaceService } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HarnessPreferencesService } from '@harness/ui';
 import { DcfHarnessSidePanelStateService } from '../../services/state.service';
 import { DcfHarnessSidePanelTabsComponent } from './tabs.component';
 import {
   forgetRightPanelSession,
   registerRightPanelEntry,
+  registerRightPanelPage,
   requestRightPanelEntry,
   setRightPanelGuests,
   updateRightPanelTabs,
@@ -29,6 +30,7 @@ class TestTerminalComponent {
 const disposers: Array<() => void> = [];
 const closed: Array<[string | undefined, string | undefined]> = [];
 let sequence = 0;
+let disposePage: (() => void) | undefined;
 
 function register(extra: Partial<RightPanelEntry> = {}): void {
   disposers.push(
@@ -49,11 +51,17 @@ function register(extra: Partial<RightPanelEntry> = {}): void {
 
 function mount() {
   Element.prototype.scrollIntoView ??= () => undefined;
+  disposePage?.();
+  disposePage = registerRightPanelPage({
+    sessionId: activeSessionId,
+    workspaceId: activeWorkspaceId,
+    workspacePath: () => activeWorkspace()?.path,
+    hasSession: (id) => sessions().some((session) => session.sessionId === id),
+  });
   TestBed.configureTestingModule({
     imports: [DcfHarnessSidePanelTabsComponent],
     providers: [
       provideTranslateService(),
-      { provide: WorkspaceService, useValue: { activeSessionId, activeWorkspaceId, activeWorkspace, sessions } },
       { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:9' },
       { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: '' }) } },
     ],
@@ -97,6 +105,8 @@ async function rightClick(fixture: ComponentFixture<unknown>, title: string, ite
 describe('right panel entry hooks', () => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    disposePage?.();
+    disposePage = undefined;
     setRightPanelGuests('test.term', []);
     TestBed.resetTestingModule();
     activeSessionId.set('s1');
@@ -318,11 +328,41 @@ describe('right panel entry hooks', () => {
     expect(find(fixture, 'term')!.textContent).toContain('|/repo');
     fixture.destroy();
   });
+
+  it('a tab of a page with no workspace keeps its folder when another page is on screen', async () => {
+    @Component({
+      standalone: true,
+      template: `<div data-testid="folder-tab">{{ workspaceId() ?? 'none' }}|{{ workspacePath() }}</div>`,
+    })
+    class TestFolderComponent {
+      readonly workspaceId = input<string>();
+      readonly workspacePath = input<string>();
+    }
+    register({ component: TestFolderComponent, hostInputs: ['workspaceId', 'workspacePath'], newInstance: undefined });
+    const fixture = mount();
+    const dispose = registerRightPanelPage({
+      sessionId: () => 'p1',
+      workspaceId: () => null,
+      workspacePath: () => '/project',
+    });
+    disposers.push(dispose);
+    await settle(fixture);
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    expect(find(fixture, 'folder-tab')!.textContent).toBe('none|/project');
+    activeWorkspace.set({ path: '/repo' });
+    dispose();
+    await settle(fixture);
+    expect(find(fixture, 'folder-tab')!.textContent).toBe('none|/project');
+    fixture.destroy();
+  });
 });
 
 describe('opening, closing and reopening tabs', () => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    disposePage?.();
+    disposePage = undefined;
     TestBed.resetTestingModule();
     activeSessionId.set('s1');
     closed.length = 0;
@@ -406,6 +446,8 @@ describe('opening, closing and reopening tabs', () => {
 describe('closing several tabs and changes that answer late', () => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    disposePage?.();
+    disposePage = undefined;
     TestBed.resetTestingModule();
     activeWorkspaceId.set('w1');
     activeSessionId.set('s1');

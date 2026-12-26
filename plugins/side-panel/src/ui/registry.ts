@@ -13,8 +13,45 @@
  * serves it once; a panel mounted later serves a still-pending request, while a remounted panel
  * never serves a request the previous instance already served.
  */
-import { signal, type EnvironmentInjector, type Type } from '@angular/core';
+import { computed, signal, type EnvironmentInjector, type Type } from '@angular/core';
 import type { ComponentLoader } from '@harness/ui';
+
+/**
+ * @description What a page gives the side panel: its session, workspace and folder
+ * @summary A page registers itself while it is on screen; the panel follows the last page registered
+ * and takes its session, workspace and folder from it, and gives them back to the page before it when
+ * the page leaves. A page with no workspace gives `null` for the workspace and still its folder.
+ * @interface RightPanelPage
+ */
+export interface RightPanelPage {
+  /** Id of the session on screen, or `null` when none is open. */
+  sessionId(): string | null;
+  /** Id the draft session on screen will get, or `null` when there is none. */
+  draftSessionId?(): string | null;
+  /** Id of the workspace on screen, or `null` when the page has none. */
+  workspaceId(): string | null;
+  /** Folder of the workspace on screen, or `undefined` while it is not known yet. */
+  workspacePath(): string | undefined;
+  /** Whether a session id is one the page lists; asked before a draft's tabs pass to it. */
+  hasSession?(sessionId: string): boolean;
+}
+
+const pages = signal<readonly RightPanelPage[]>([]);
+
+/** The page on screen: the last one registered, or `undefined` when no page is. */
+export const rightPanelPage = computed<RightPanelPage | undefined>(() => pages().at(-1));
+
+/**
+ * @description Registers the page the side panel follows
+ * @summary The last page registered is on screen; its disposer gives the panel back to the page
+ * before it.
+ * @param {RightPanelPage} page - The page to register.
+ * @returns {() => void} Disposer that removes the page.
+ */
+export function registerRightPanelPage(page: RightPanelPage): () => void {
+  pages.update((list) => [...list, page]);
+  return () => pages.update((list) => list.filter((other) => other !== page));
+}
 
 /** One panel plugin registered for the Workspace right panel. */
 export interface RightPanelEntry {

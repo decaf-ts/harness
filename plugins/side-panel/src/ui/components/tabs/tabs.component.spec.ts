@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HARNESS_UI_API_BASE, HarnessPreferencesService, WorkspaceService, setActivePlugins } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HarnessPreferencesService, setActivePlugins } from '@harness/ui';
 import { DcfHarnessSidePanelStateService } from '../../services/state.service';
 import { DcfHarnessSidePanelTabsComponent } from './tabs.component';
 import {
@@ -12,6 +12,7 @@ import {
   mayLeaveRightPanelWorkspace,
   pendingRightPanelRequest,
   registerRightPanelEntry,
+  registerRightPanelPage,
   requestRightPanelEntry,
   updateRightPanelTabs,
 } from '../../registry';
@@ -73,6 +74,7 @@ function entry(): RightPanelEntry {
 
 let disposeEntry: (() => void) | undefined;
 let disposeExtraEntries: Array<() => void> = [];
+let disposePage: (() => void) | undefined;
 
 function configure(): void {
   TestBed.configureTestingModule({
@@ -80,20 +82,17 @@ function configure(): void {
     providers: [
       provideTranslateService(),
       {
-        provide: WorkspaceService,
-        useValue: {
-          activeSessionId,
-          sessions,
-          activeWorkspaceId,
-          activeWorkspace,
-        },
-      },
-      {
         provide: HarnessPreferencesService,
         useValue: { workspace: workspacePreferences },
       },
       { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:9' },
     ],
+  });
+  disposePage ??= registerRightPanelPage({
+    sessionId: activeSessionId,
+    workspaceId: activeWorkspaceId,
+    workspacePath: () => activeWorkspace()?.path,
+    hasSession: (id) => sessions().some((session) => session.sessionId === id),
   });
 }
 
@@ -144,6 +143,8 @@ describe('DcfHarnessSidePanelTabsComponent external requests', () => {
     sessions.set([]);
     activeWorkspace.set(null);
     workspacePreferences.set({ defaultEditor: '' });
+    disposePage?.();
+    disposePage = undefined;
     TestBed.resetTestingModule();
   });
 
@@ -737,6 +738,8 @@ describe('DcfHarnessSidePanelTabsComponent inactive plugins', () => {
     dispose?.();
     dispose = undefined;
     setActivePlugins(null);
+    disposePage?.();
+    disposePage = undefined;
     TestBed.resetTestingModule();
   });
 

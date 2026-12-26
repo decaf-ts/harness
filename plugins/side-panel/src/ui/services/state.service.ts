@@ -7,9 +7,9 @@
  * and follows the session once it gets one.
  */
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, WorkspaceService } from "@harness/ui";
-import { onRightPanelSessionEnd, rightPanelEntries } from "../registry";
-import type { RightPanelInstance, RightPanelTabContext, RightPanelUpdate } from "../registry";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { onRightPanelSessionEnd, rightPanelEntries, rightPanelPage } from "../registry";
+import type { RightPanelInstance, RightPanelPage, RightPanelTabContext, RightPanelUpdate } from "../registry";
 import { leaves, removeTab } from "../helpers/split-tree";
 import type { PaneNode } from "../helpers/split-tree";
 
@@ -63,7 +63,6 @@ export const PANEL_WORKSPACES_MAX = 50;
 /** The panels, one per session. */
 @Injectable({ providedIn: "root" })
 export class DcfHarnessSidePanelStateService {
-  private readonly page = inject(WorkspaceService);
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly docs = signal<Readonly<Record<string, SessionPanelState>>>({});
@@ -77,6 +76,8 @@ export class DcfHarnessSidePanelStateService {
   /** `<entry>::<key>` of guest tabs the person closed, still listed by the server. */
   readonly dismissed = new Set<string>();
   private previous = "";
+  /** Page of the previous key, so that a session of another page never takes a draft's tabs. */
+  private previousPage: RightPanelPage | undefined;
   /** Workspaces in order of use, the last one the most recent. */
   private workspaces: string[] = [];
 
@@ -91,18 +92,20 @@ export class DcfHarnessSidePanelStateService {
   readonly layouts = signal<Readonly<Record<string, PaneNode>>>({});
 
   /** Key of the panel on screen: the session id, or one draft per workspace. */
-  readonly key = computed(
-    () => this.page.activeSessionId?.() ?? `${DRAFT}${this.page.activeWorkspaceId?.() ?? ""}`
-  );
+  readonly key = computed(() => {
+    const page = rightPanelPage();
+    return page?.sessionId() ?? `${DRAFT}${page?.workspaceId() ?? ""}`;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(onRightPanelSessionEnd((id) => this.forget(id)));
     effect(() => {
-      const id = this.page.draftSessionId?.();
+      const id = rightPanelPage()?.draftSessionId?.();
       if (id) this.drafted.add(id);
     });
     effect(() => {
       const key = this.key();
+      rightPanelPage();
       untracked(() => this.enter(key));
     });
   }
@@ -230,13 +233,18 @@ export class DcfHarnessSidePanelStateService {
    * @returns {void}
    */
   enter(key: string): void {
-    this.touch(this.page.activeWorkspaceId?.() ?? undefined);
+    const page = rightPanelPage();
+    this.touch(page?.workspaceId() ?? undefined);
     const previous = this.previous;
+    const previousPage = this.previousPage;
+    this.previousPage = page;
     if (key === previous) return;
     this.previous = key;
     if (key.startsWith(DRAFT) || !previous.startsWith(DRAFT)) return;
+    // A session of another page never takes the draft's tabs of this one.
+    if (page !== previousPage) return;
     // A session the server already listed is another conversation, not the draft's.
-    if (this.page.sessions?.().some((session) => session.sessionId === key)) return;
+    if (page?.hasSession?.(key)) return;
     // Nor is one that was never a draft, listed or not yet.
     if (this.drafted.size && !this.drafted.has(key)) return;
     this.adopt(previous, key);

@@ -1,22 +1,37 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { WorkspaceService } from '@harness/ui';
+import { registerRightPanelPage } from '../registry';
 import { DcfHarnessSidePanelStateService, PANEL_WORKSPACES_MAX } from './state.service';
+
+const disposers: Array<() => void> = [];
 
 function setup() {
   const activeSessionId = signal<string | null>(null);
-  const activeWorkspaceId = signal('w1');
+  const activeWorkspaceId = signal<string | null>('w1');
   const draftSessionId = signal<string | null>(null);
+  const sessions = signal<Array<{ sessionId: string }>>([]);
   TestBed.resetTestingModule();
-  TestBed.configureTestingModule({
-    providers: [{ provide: WorkspaceService, useValue: { activeSessionId, activeWorkspaceId, draftSessionId, sessions: signal([]) } }],
-  });
+  TestBed.configureTestingModule({});
+  disposers.push(
+    registerRightPanelPage({
+      sessionId: activeSessionId,
+      draftSessionId,
+      workspaceId: activeWorkspaceId,
+      workspacePath: () => undefined,
+      hasSession: (id) => sessions().some((session) => session.sessionId === id),
+    })
+  );
   const store = TestBed.inject(DcfHarnessSidePanelStateService);
   TestBed.tick();
-  return { store, activeSessionId, activeWorkspaceId, draftSessionId };
+  return { store, activeSessionId, activeWorkspaceId, draftSessionId, sessions };
 }
+
+afterEach(() => {
+  for (const dispose of disposers.splice(0)) dispose();
+  TestBed.resetTestingModule();
+});
 
 const tab = (workspaceId: string, key: string) => ({
   id: `${workspaceId}-${key}`,
@@ -60,5 +75,26 @@ describe('DcfHarnessSidePanelStateService', () => {
     }
     expect(store.tabs()).toHaveLength(PANEL_WORKSPACES_MAX);
     expect(store.tabs()[0].context!.workspaceId).toBe('w2');
+  });
+
+  it('follows a page with no workspace, gives nothing of the page behind it, and goes back to that page', () => {
+    const { store } = setup();
+    store.patch('draft:w1', { open: true });
+    store.tabs.set([tab('w1', 'draft:w1')]);
+    const dispose = registerRightPanelPage({
+      sessionId: () => 'p1',
+      workspaceId: () => null,
+      workspacePath: () => '/project',
+    });
+    disposers.push(dispose);
+    TestBed.tick();
+    expect(store.key()).toBe('p1');
+    expect(store.tabs().map((item) => item.context!.key)).toEqual(['draft:w1']);
+    expect(store.state('p1')).toBeUndefined();
+    expect(store.isOpen('p1')).toBe(false);
+    expect(store.state('draft:w1')).toEqual({ open: true });
+    dispose();
+    TestBed.tick();
+    expect(store.key()).toBe('draft:w1');
   });
 });
