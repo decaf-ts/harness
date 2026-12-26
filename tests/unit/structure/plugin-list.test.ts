@@ -42,8 +42,11 @@ const GENUI_ENGINES_CONTRACT =
 /** The application binds the tokens and the service of the chat, and the two transports take their contracts. */
 const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
 
-/** The Workspace page mounts the screen of the workspaces plugin. */
-const WORKSPACE_PAGE_CONTRACT = /^import \{ DcfHarnessWorkspacesChatComponent(, DcfHarnessWorkspacesInfoComponent)? \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+/** The Workspace page mounts the screen of the workspaces plugin and its side menu host. */
+const WORKSPACE_PAGE_CONTRACT = /^import \{ (DcfHarnessWorkspacesChatComponent(, DcfHarnessWorkspacesInfoComponent)?|WorkspaceSidebarHostComponent) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+
+/** The shell and the Settings menu draw the actions of the Workspace side menu, light enough for the first load. */
+const WORKSPACES_MENU_CONTRACT = /^import \{ DcfHarnessWorkspacesActionsComponent \} from ["']@decaf-ts\/harness-workspaces\/ui\/menu["'];$/gm;
 
 /** The Usage page mounts the screens of the usage plugin. */
 const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
@@ -83,7 +86,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

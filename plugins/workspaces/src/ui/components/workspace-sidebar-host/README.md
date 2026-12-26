@@ -1,5 +1,7 @@
 # WorkspaceSidebarHostComponent
 
+Selector `ngx-decaf-harness-workspaces-sidebar-host`. It goes away when the sidebar host and the sidebar component become one component.
+
 App-side host of the Workspace page `left` slot (`WorkspacePageModel`). It renders
 `ngx-decaf-harness-workspace-sidebar` and owns the sessions-list actions shown on the shell
 actions row in the middle of the menu (icons or list mode), which keeps Home in the collapsed

@@ -9,7 +9,7 @@
     </div>
   } @else if (menuMain(); as part) {
     <div menuMain [class]="shellTheme.menuMain + (menuRail() ? '' : ' ' + shellTheme.menuMainInset)" data-testid="root-shell-menu-main">
-      <app-shell-menu-actions [collapsed]="menuRail()" />
+      <ngx-decaf-harness-workspaces-actions [collapsed]="menuRail()" />
       @if (!menuRail()) {
         <ng-container [ngComponentOutlet]="part" />
       }

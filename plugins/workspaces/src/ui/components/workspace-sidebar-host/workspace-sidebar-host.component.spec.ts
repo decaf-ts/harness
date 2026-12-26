@@ -1,5 +1,5 @@
 /**
- * @module app/components/workspace-sidebar-host
+ * @module harness-workspaces/ui/components/workspace-sidebar-host
  * @description Coverage for the host of the Workspace page left slot: the three actions it
  * registers while mounted, the sidebar method each one calls, and the removal of the actions on
  * destroy.

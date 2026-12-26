@@ -22,7 +22,7 @@
       (keydown.escape)="handleEscape($event)"
     />
   }
-  <app-shell-menu-actions [collapsed]="collapsed()" />
+  <ngx-decaf-harness-workspaces-actions [collapsed]="collapsed()" />
   <!-- Always in the page, so a screen reader hears the line when it gets its text. -->
   <p [class]="empty() ? theme.empty : 'sr-only'" role="status">{{ empty() ? ('settings.searchEmpty' | translate) : '' }}</p>
 </div>

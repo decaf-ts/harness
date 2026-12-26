@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sidebar
+ * @module harness-workspaces/ui/components/harness-workspace-sidebar
  * @description Coverage for the Workspace sidebar: the page service receives the chosen
  * conversation, workspace, new session and archived conversation; `init` runs once; and a
  * change of `sessions()` reads the list again.

@@ -1,10 +1,10 @@
 /**
- * @module app/components/shell-menu-actions/theme
+ * @module harness-workspaces/ui/components/actions/theme
  * @description Tailwind class slots of the sidebar header actions area.
  */
 
 /**
- * @description Tailwind class slots rendered by {@link ShellMenuActionsComponent}.
+ * @description Tailwind class slots rendered by {@link DcfHarnessWorkspacesActionsComponent}.
  * @property {string} root - Actions row container.
  * @property {string} rootRail - Actions column container in the collapsed rail.
  * @property {string} action - Icon action button in the expanded header row.
@@ -17,7 +17,7 @@
  * @property {string} icon - Glyph of an icon button, in the row and in the rail.
  * @property {string} listIcon - Glyph of a list-mode row.
  * @interface IShellMenuActionsTheme
- * @memberOf module:app/components/shell-menu-actions/theme
+ * @memberOf module:harness-workspaces/ui/components/actions/theme
  */
 export interface IShellMenuActionsTheme {
   readonly root: string;
@@ -37,7 +37,7 @@ export interface IShellMenuActionsTheme {
  * @description Theme of the sidebar header actions area.
  * @const shellMenuActionsTheme
  * @type {IShellMenuActionsTheme}
- * @memberOf module:app/components/shell-menu-actions/theme
+ * @memberOf module:harness-workspaces/ui/components/actions/theme
  */
 export const shellMenuActionsTheme = {
   root: 'flex items-center gap-1',

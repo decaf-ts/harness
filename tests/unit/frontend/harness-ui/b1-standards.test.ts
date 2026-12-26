@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it, expect } from "vitest";
+import { baselineOfCommit, movedOutOf } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -149,13 +150,13 @@ describe("batch B1 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B1_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
         return total + (git(["show", `${BASE_COMMIT}:${file}`]).match(/data-testid/g)?.length ?? 0);
       }, 0);
-      const currentFiles = walk(folder).filter((file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
+      const currentFiles = [folder, ...movedOutOf(folder)].flatMap((current) => walk(current)).filter((file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const currentCount = currentFiles.reduce((total, file) => {
         return total + (read(file).match(/data-testid/g)?.length ?? 0);
       }, 0);

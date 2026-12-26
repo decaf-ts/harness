@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component
+ * @module harness-workspaces/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component
  * @description Harness workspace sessions list (`ngx-decaf-harness-workspace-sessions-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
  * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is

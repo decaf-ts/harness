@@ -1,5 +1,5 @@
 /**
- * @module app/components/workspace-sidebar-host/workspace-sidebar-host.component
+ * @module harness-workspaces/ui/components/workspace-sidebar-host/workspace-sidebar-host.component
  * @description Host of the Workspace page left slot.
  * @summary Mounted as the `left` left part in the middle of the menu, entry of `WorkspacePageModel`. Renders
  * `ngx-decaf-harness-workspace-sidebar` and, while mounted, registers the three sessions-list
@@ -8,7 +8,7 @@
  * On destroy it runs its disposers so the row returns to the seeded Home action only. The
  * shell does not mount the page left part in the collapsed rail, so the rail shows Home only.
  * @class WorkspaceSidebarHostComponent
- * @memberOf module:app/components/workspace-sidebar-host/workspace-sidebar-host.component
+ * @memberOf module:harness-workspaces/ui/components/workspace-sidebar-host/workspace-sidebar-host.component
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -26,7 +26,7 @@ import type { IWorkspaceSidebarHostTheme } from "./theme";
 
 @Dynamic()
 @Component({
-  selector: "app-workspace-sidebar-host",
+  selector: "ngx-decaf-harness-workspaces-sidebar-host",
   standalone: true,
   imports: [CommonModule, HarnessWorkspaceSidebarComponent],
   templateUrl: "./workspace-sidebar-host.component.html",

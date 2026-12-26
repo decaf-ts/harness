@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sessions-list/harness-session-list.model
+ * @module harness-workspaces/ui/components/harness-workspace-sessions-list/harness-session-list.model
  * @description Pure derivation helpers of the harness workspace sessions list.
  * @summary Turns the workspace and session API snapshots into display rows and
  * workspace groups, filters them by a local title/workspace query, splits pinned

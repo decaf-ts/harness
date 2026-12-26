@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sidebar/theme
+ * @module harness-workspaces/ui/components/harness-workspace-sidebar/theme
  * @description Tailwind class map of the Workspace sidebar (sessions list host).
  */
 export interface IHarnessWorkspaceSidebarTheme {

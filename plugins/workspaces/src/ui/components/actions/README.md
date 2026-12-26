@@ -1,7 +1,7 @@
-# ShellMenuActionsComponent
+# DcfHarnessWorkspacesActionsComponent
 
 Actions area of the Workspace page, first in the middle of the menu
-(`root-shell.component.html`, `menuMain`), above the left part of the page; in the collapsed rail it
+(`root-shell.component.html`, `menuMain`; selector `ngx-decaf-harness-workspaces-actions`), above the left part of the page; in the collapsed rail it
 keeps Home.
 
 ## API

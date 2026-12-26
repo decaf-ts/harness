@@ -118,7 +118,7 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "resume.row.status": declared(`${UI}/recovery/harness-recovery.types.ts`, /type SessionAutoResumeStatus/),
   "harness.workspace.approval.mode": approvalModes,
   "harness.workspace.approval.description": approvalModes,
-  "harness.sessionsList.time": declared(`${UI}/workspaces/harness-workspace-sessions-list/harness-session-list.model.ts`, /type RelativeTimeBucket/),
+  "harness.sessionsList.time": declared("plugins/workspaces/src/ui/components/harness-workspace-sessions-list/harness-session-list.model.ts", /type RelativeTimeBucket/),
   "harness.commands.feedback.category": declared("src/shared/commands/types.ts", /const FEEDBACK_CATEGORIES/),
   "harness.workspace.info.state": declared("src/shared/session/models.ts", /const SESSION_STATUSES/),
   "harness.workspace.info.connectors.state": declared("src/shared/session/info.ts", /type SessionConnectorState/),

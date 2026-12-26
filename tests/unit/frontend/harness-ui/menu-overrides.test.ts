@@ -42,7 +42,7 @@ describe("side menu look", () => {
     // `w-full` in a centred column resolves to the width of the glyph: a rail button takes its own size.
     const app = "src/frontend/src/app/components";
     const footer = read(`${app}/menu-footer/theme.ts`);
-    const actions = read(`${app}/shell-menu-actions/theme.ts`);
+    const actions = read("plugins/workspaces/src/ui/components/actions/theme.ts");
     const square = /(?:size|w)-\(--dcf-control-height\)/;
     const slot = (source: string, name: string): string =>
       source.match(new RegExp(`\\b${name}:\\s*["']([^"']*)["']`))?.[1] ?? "";

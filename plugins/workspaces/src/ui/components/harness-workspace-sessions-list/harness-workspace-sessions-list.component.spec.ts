@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.spec
+ * @module harness-workspaces/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component.spec
  * @summary Unit and contract coverage for {@link HarnessWorkspaceSessionsList}: scoped and
  * all-workspaces modes, the hidden-by-default orchestration pill, Fixadas/Sessões folding,
  * the 5-row overflow, local search states, refresh/loading/error states, every output,

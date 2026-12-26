@@ -1,5 +1,5 @@
 /**
- * @module app/components/shell-menu-actions
+ * @module harness-workspaces/ui/components/actions
  * @description Coverage for the sidebar actions area: the order and accessible names of the
  * actions in the icons row, the labelled list and the collapsed rail; the overflow of the
  * actions past {@link MAX_INLINE_ACTIONS}; route and handler actions; and the shortcut keys of a
@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessPreferencesService } from "@harness/ui";
 import type { IMenuAction } from "./actions.registry";
 import { HARNESS_SHORTCUT_KEYS, menuActions, registerMenuAction } from "./actions.registry";
-import { ShellMenuActionsComponent } from "./actions.component";
+import { DcfHarnessWorkspacesActionsComponent } from "./actions.component";
 
 type SidebarActions = "icons" | "list";
 
@@ -27,7 +27,7 @@ describe("ShellMenuActionsComponent", () => {
 
   const mount = (collapsed = false) => {
     TestBed.configureTestingModule({
-      imports: [ShellMenuActionsComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessWorkspacesActionsComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: HarnessPreferencesService, useValue: { workspace } },
@@ -37,7 +37,7 @@ describe("ShellMenuActionsComponent", () => {
         },
       ],
     });
-    const fixture = TestBed.createComponent(ShellMenuActionsComponent);
+    const fixture = TestBed.createComponent(DcfHarnessWorkspacesActionsComponent);
     fixture.componentRef.setInput("collapsed", collapsed);
     fixture.detectChanges();
     return fixture;

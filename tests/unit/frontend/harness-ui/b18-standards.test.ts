@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -206,14 +207,7 @@ describe("batch B18 standards", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B18_FOLDERS) {
-      const baseFiles = git([
-        "ls-tree",
-        "-r",
-        "--name-only",
-        BASE_COMMIT,
-        "--",
-        atBase(folder),
-      ])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, atBase(folder))])
         .split("\n")
         .filter(
           (file) =>

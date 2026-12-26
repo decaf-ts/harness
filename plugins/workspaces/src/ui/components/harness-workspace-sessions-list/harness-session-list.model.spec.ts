@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sessions-list/harness-session-list.model.spec
+ * @module harness-workspaces/ui/components/harness-workspace-sessions-list/harness-session-list.model.spec
  * @summary Unit coverage for the pure sessions list model: relative-time
  * thresholds and invalid timestamps, query sanitization, 5-row collapse with
  * blank rows, pinned partition, grouping/order modes, workspace membership,

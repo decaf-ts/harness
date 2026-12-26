@@ -23,7 +23,7 @@ import {
 } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService } from '@harness/ui';
 import { SettingsMenuService } from '../settings-menu/settings-menu.component';
-import { ShellMenuActionsComponent } from '@decaf-ts/harness-workspaces/ui/menu';
+import { DcfHarnessWorkspacesActionsComponent } from '@decaf-ts/harness-workspaces/ui/menu';
 import type { ISettingsMenuTopTheme } from './theme';
 import { settingsMenuTopTheme } from './theme';
 
@@ -44,7 +44,7 @@ import { settingsMenuTopTheme } from './theme';
     DcfIconComponent,
     DcfSearchbarComponent,
     DcfTooltipDirective,
-    ShellMenuActionsComponent,
+    DcfHarnessWorkspacesActionsComponent,
     TranslatePipe,
   ],
   templateUrl: './settings-menu-top.component.html',

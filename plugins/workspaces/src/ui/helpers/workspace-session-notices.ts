@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-session-notices
+ * @module harness-workspaces/ui/helpers/workspace-session-notices
  * @description What the session list takes from the short notices of the tab.
  * @summary A `session-live` notice carries the whole live state of its session
  * and the order of its reading; the newest reading wins, whatever the order of

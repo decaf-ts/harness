@@ -1,5 +1,5 @@
 /**
- * @module app/components/shell-menu-actions/menu-actions.registry
+ * @module harness-workspaces/ui/components/actions
  * @description App-side registry of the actions rendered in the Workspace sidebar actions area.
  * @summary Module-level signal registry in the style of the shared registries of `src/ui/harness/workspaces`.
  * Each entry carries a stable id, an i18n label key, a Tabler icon, an order and either a route

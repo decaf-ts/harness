@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
+ * @module harness-workspaces/ui/components/harness-workspace-sidebar/harness-workspace-sidebar.component
  * @description Left part of the Workspace page.
  * @summary Thin wrapper around `ngx-decaf-harness-workspace-sessions-list`. The list receives the
  * active workspace/session plus the workspace choices that drive its scoped header selector, and
@@ -8,7 +8,7 @@
  * stay owned by the page service; the list component stays generic and never injects the page
  * service.
  * @class HarnessWorkspaceSidebarComponent
- * @memberOf module:harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
+ * @memberOf module:harness-workspaces/ui/components/harness-workspace-sidebar/harness-workspace-sidebar.component
  */
 import {
   ChangeDetectionStrategy,

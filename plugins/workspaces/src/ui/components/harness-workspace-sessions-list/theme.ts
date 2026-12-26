@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-sessions-list/theme
+ * @module harness-workspaces/ui/components/harness-workspace-sessions-list/theme
  * @description Tailwind class slots of the harness workspace sessions list.
  * @summary Holds every class string rendered by {@link HarnessWorkspaceSessionsList}. Every slot is
  * a plain Tailwind utility string; colour utilities carry their `dark:` counterpart in the same
@@ -74,7 +74,7 @@
  * @property {string} state - Loading/status block.
  * @property {string} emptyState - Library empty-state host reset.
  * @interface IHarnessWorkspaceSessionsListTheme
- * @memberOf module:harness-ui/workspaces/harness-workspace-sessions-list/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-workspace-sessions-list/theme
  */
 export interface IHarnessWorkspaceSessionsListTheme {
   readonly root: string;
@@ -159,7 +159,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
  * coverage of {@link IHarnessWorkspaceSessionsListTheme}.
  * @const harnessWorkspaceSessionsListTheme
  * @type {IHarnessWorkspaceSessionsListTheme}
- * @memberOf module:harness-ui/workspaces/harness-workspace-sessions-list/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-workspace-sessions-list/theme
  */
 export const harnessWorkspaceSessionsListTheme = {
   root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-[var(--dcf-harness-fg)]',
