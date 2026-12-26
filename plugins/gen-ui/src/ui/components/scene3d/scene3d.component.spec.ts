@@ -4,6 +4,7 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { GenuiAssetLoaderService } from '../../services/genui-asset-loader.service';
 import { GenuiI18nService } from '../../services/genui-i18n';
@@ -225,6 +226,7 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfHarnessGenUiScene3dComponent],
       providers: [
+        provideTranslateService(),
         { provide: GenuiAssetLoaderService, useValue: { load: loadSpy } },
         {
           provide: NgxMediaService,

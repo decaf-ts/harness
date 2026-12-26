@@ -11,7 +11,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GenuiAssetLoaderService } from '../../services/genui-asset-loader.service';
 import { GenuiI18nService } from '../../services/genui-i18n';
@@ -87,6 +93,7 @@ interface ThreeApi {
   templateUrl: './scene3d.component.html',
   styleUrl: './scene3d.component.scss',
   standalone: true,
+  imports: [DcfButtonComponent],
 })
 export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestroy {
   /** Theme slots (Tailwind class strings) of the 3D scene renderer. */

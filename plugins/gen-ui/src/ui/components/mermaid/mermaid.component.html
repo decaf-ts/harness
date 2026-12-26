@@ -3,14 +3,15 @@
 } @else if (failed()) {
   <p [class]="theme.empty" data-slot="empty">{{ failureText() }}</p>
   @if (unavailable()) {
-    <button
+    <ngx-decaf-button
       type="button"
-      [class]="theme.retry"
+      [unstyled]="true"
+      [className]="theme.retry"
       data-testid="genui-mermaid-retry"
-      (click)="retry()"
+      (clickEvent)="retry()"
     >
       {{ retryText }}
-    </button>
+    </ngx-decaf-button>
   }
 } @else {
   <p [class]="theme.empty" data-slot="empty">{{ loadingText }}</p>

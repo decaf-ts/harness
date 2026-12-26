@@ -1,6 +1,12 @@
 import { Component, ElementRef, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GenuiAssetLoaderService } from '../../services/genui-asset-loader.service';
 import { GenuiI18nService } from '../../services/genui-i18n';
@@ -70,6 +76,7 @@ let mermaidSequence = 0;
   templateUrl: './mermaid.component.html',
   styleUrl: './mermaid.component.scss',
   standalone: true,
+  imports: [DcfButtonComponent],
 })
 export class DcfHarnessGenUiMermaidComponent implements IDecafComponent {
   /** Theme slots (Tailwind class strings) of the Mermaid renderer. */
