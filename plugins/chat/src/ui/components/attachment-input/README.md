@@ -30,6 +30,7 @@ The file picker is rendered through the library `DcfFileInputComponent`; its nat
 | `multiple` | `boolean` | `true` | Accept more than one file per selection. |
 | `disabled` | `boolean` | `false` | Disable intake handling and picker access. |
 | `globalPaste` | `boolean` | `false` | Handle file paste events outside this component; pastes inside editable fields, dialogs, the terminal and the Files editor are ignored. |
+| `pasteAllow` | `string \| undefined` | `undefined` | CSS selector of a container whose own editable controls still accept a global file paste (the composer the input belongs to); other editable fields stay excluded. |
 | `maxSize` | `number \| null` | `null` | Maximum allowed file size in bytes; a larger file is rejected with the size message. |
 | `uid`, `locale`, `enableDarkMode`, `className` | shared component inputs | — | Shared runtime, palette, and styling contract. |
 | `ariaLabel` | `string \| undefined` | translated default | Override the trigger accessible name. |
@@ -46,7 +47,7 @@ The file picker is rendered through the library `DcfFileInputComponent`; its nat
 
 - The native file picker accepts the configured MIME patterns and allows multiple files when enabled.
 - File size is measured in bytes; size rejection takes precedence over MIME rejection and image decode failure. A raster image that cannot be decoded is rejected with reason `image` and nothing is emitted; a rejected selection announces `component.agent.attachment_input.invalid_size`, `component.agent.attachment_input.invalid_image` or `component.agent.attachment_input.invalid_type`.
-- Pasted files are accepted inside the host. Set `globalPaste` to include paste events elsewhere in the document, except inside editable fields, dialogs, the terminal and the Files editor.
+- Pasted files are accepted inside the host. Set `globalPaste` to include paste events elsewhere in the document, except inside editable fields, dialogs, the terminal and the Files editor; `pasteAllow` lets the composer's own editable control accept a pasted file too.
 - A window overlay appears while files are dragged and accepts a drop. Nested drag events keep it visible until the final leave.
 - The file input is cleared after selection so the same file can be selected again.
 - The library's hidden native file input is kept out of the tab order (`tabIndex=-1`); the Attach trigger is the focus stop that opens the picker.

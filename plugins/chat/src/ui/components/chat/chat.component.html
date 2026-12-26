@@ -433,6 +433,7 @@
             [disabled]="host().composerBusy()"
             [maxSize]="maxAttachmentBytes"
             [globalPaste]="host().isOpen()"
+            pasteAllow="[data-testid='chat-composer']"
             (filesSelected)="handleFilesSelected($event)"
             (rejected)="handleRejectedAttachments($event)"
           />

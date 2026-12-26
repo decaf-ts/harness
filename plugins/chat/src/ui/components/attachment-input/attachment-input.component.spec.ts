@@ -264,6 +264,54 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     ).toContain('Image could not be opened. Choose another file.');
   });
 
+  it('refuses a broken image selected through the native file input', async () => {
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new Error('decode failed');
+      })
+    );
+    const fixture = mount();
+    const accepted: File[][] = [];
+    const rejected: AgentChatAttachmentRejection[][] = [];
+    const errors: string[] = [];
+    fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
+    fixture.componentInstance.rejected.subscribe((items) => rejected.push(items));
+    fixture.componentInstance.error.subscribe((key) => errors.push(key));
+    const input = fileInputOf(fixture);
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [makeFile('broken.png', 'image/png')],
+    });
+
+    input.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(rejected[0]?.[0]?.reason).toBe('image'));
+    fixture.detectChanges();
+    expect(accepted).toEqual([]);
+    expect(errors).toEqual(['component.agent.attachment_input.invalid_image']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-slot="error"]')?.textContent
+    ).toContain('Image could not be opened. Choose another file.');
+    expect(input.value).toBe('');
+  });
+
+  it('attaches a file pasted inside the allowed composer control', async () => {
+    const fixture = mount({ globalPaste: true, pasteAllow: '[data-testid="composer"]' });
+    const accepted: File[][] = [];
+    fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
+    const composer = document.createElement('div');
+    composer.setAttribute('data-testid', 'composer');
+    const box = document.createElement('textarea');
+    composer.append(box);
+    document.body.append(composer);
+    const file = makeFile('pasted.png', 'image/png');
+
+    document.dispatchEvent(pasteEvent(box, [file]));
+    await vi.waitFor(() => expect(accepted).toEqual([[file]]));
+    composer.remove();
+  });
+
   it('honours explicit MIME and extension patterns', () => {
     const fixture = mount({ accept: ['application/json', '.csv'] });
     const accepted: File[][] = [];

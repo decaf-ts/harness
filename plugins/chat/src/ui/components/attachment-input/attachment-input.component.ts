@@ -44,13 +44,16 @@ const DEFAULT_ACCEPT = [
   '.pdf',
 ];
 
-const GLOBAL_PASTE_EXCLUDED = [
+const PASTE_CONTROLS = [
   'input',
   'textarea',
   'select',
   '[contenteditable=""]',
   '[contenteditable="true"]',
   '[role="textbox"]',
+].join(', ');
+
+const GLOBAL_PASTE_EXCLUDED = [
   'dialog',
   '[role="dialog"]',
   '[aria-modal="true"]',
@@ -98,6 +101,11 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   readonly multiple = input<boolean>(true);
   readonly disabled = input<boolean>(false);
   readonly globalPaste = input<boolean>(false);
+  /**
+   * CSS selector of the container whose own editable controls still accept a global
+   * file paste (the composer the input belongs to); other editable fields stay excluded.
+   */
+  readonly pasteAllow = input<string | undefined>(undefined);
   readonly maxSize = input<number | null>(null);
   readonly filesSelected = output<File[]>();
   readonly rejected = output<AgentChatAttachmentRejection[]>();
@@ -195,9 +203,10 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   /** Whether a document-level file paste belongs to another control, dialog, terminal or editor. */
   private pasteBlockedByTarget(target: Node | null): boolean {
     if (!(target instanceof Element)) return false;
-    return (
-      target.closest(GLOBAL_PASTE_EXCLUDED) !== null
-    );
+    if (target.closest(GLOBAL_PASTE_EXCLUDED) !== null) return true;
+    if (target.closest(PASTE_CONTROLS) === null) return false;
+    const allow = this.pasteAllow();
+    return !allow || target.closest(allow) === null;
   }
 
   /** Translation key of the current rejection alert. */
