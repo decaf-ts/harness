@@ -24,9 +24,9 @@ export interface HarnessGeneralValues {
   sessionPermission: "" | "agent" | "edits" | "auto" | "full";
   /** Language of the interface; empty keeps the one of the browser. */
   language: "" | "en" | "pt";
-  /** Text size in windows narrower than 2500px, in pixels. */
+  /** Text size in windows narrower than 2400px, in pixels. */
   fontSize: number;
-  /** Text size in windows of 2500px or more, in pixels. */
+  /** Text size in windows of 2400px or more, in pixels. */
   wideFontSize: number;
   /** How much of the tool calls the conversation shows. */
   workDetail: "standard" | "detailed" | "verbose";
