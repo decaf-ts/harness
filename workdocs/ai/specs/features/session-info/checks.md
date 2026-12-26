@@ -178,8 +178,8 @@ Proof: run shell | ✓ toggles the footer from the top region, before the right 
 
 ## Handoff
 
-- **Settled mid-build:** S1 (connectors), S2 (tasks) and S3 (instructions) built by the server implementer run; S4 to S7 belong to the screen run
+- **Settled mid-build:** S1 (connectors), S2 (tasks) and S3 (instructions) built by the server implementer run; S4 to S7 built by the screen run (`17d349bc`, `bd95c5d9`, `9adaf2d3`, `77278af4`, `d7f2fc4b`); C15 to C26 and C28 to C34 pass
 - **Dispatched:** none
-- **Boundary:** doors 3 (routes `/sessions/:id/instructions`, `/connectors`, `/tasks`, `/tasks/:taskId/stop`) and 4 (`SessionTasks` updates item) closed in S2; doors 1 (region `actions`) and 2 (slots of the box) wait for S4
+- **Boundary:** doors 3 (routes `/sessions/:id/instructions`, `/connectors`, `/tasks`, `/tasks/:taskId/stop`) and 4 (`SessionTasks` updates item) closed in S2; doors 1 (region `actions`) and 2 (slots of the box) closed in S4
 - **Abandoned:** none
-- **Walked:** not yet - S4 to S7 own the screen and the live walk
+- **Walked:** not yet - C27 is the owner's

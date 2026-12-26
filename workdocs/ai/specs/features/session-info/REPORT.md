@@ -208,3 +208,96 @@ Not applicable to S1 to S3: no screen or frontend file was changed; visual verif
 
 - planner: not available
 - implementer: not available
+
+## Screen run (S4 to S7)
+
+Baseline at `caf3a5c2`, before the first edit of the screen run (other agents' work is in the tree):
+
+| Gate | Result |
+| --- | --- |
+| Run shell (`npm run test:frontend -- '**/components/shell/*.spec.ts' '**/pages/workspace/*.spec.ts' '**/services/page-slots.contract.spec.ts'`) | 4 files, 45 tests passed |
+
+### Commits
+
+| Slice | Commit |
+| --- | --- |
+| S4 | `17d349bc` DECAF-895 feat(workspaces): open the session info from an icon in a floating box |
+| S5 | `bd95c5d9` DECAF-895 feat(workspaces): show and stop background tasks, connectors and instructions |
+| S6 | `9adaf2d3` DECAF-895 feat(git): give the branch and the changes to the session info |
+| S7 | `77278af4` DECAF-895 feat(usage): give the account to the session info |
+| S7 | `d7f2fc4b` DECAF-895 feat(memory): say whether memory is on |
+
+### What was built
+
+- **S4.** Region `actions` (shell, `HarnessPageModel`, `PageSlotsService`), shared group `ngx-decaf-harness-info-group`
+  (core), registry and box in the workspaces plugin (slots `workspace.info.group` and `workspace.info.environment`),
+  groups Environment, Conversation and Cost; the old card, its registration and its texts deleted.
+- **S5.** `transport/` (token and client), groups Connectors and Background tasks, instruction files in Environment.
+- **S6.** One `DcfHarnessGitInfoService` for the branch line and the Changes group.
+- **S7.** Account group (usage); memory line with no component.
+
+**Data shape.** An entry is `{ id, order, labelKey, pluginId, settingsKey?, loadComponent?, injector?, hostInputs? }` in
+`group` or `environment`.
+
+### Proof results (final head)
+
+- One `ng test` call with Run shell, box, git and others plus the bottom part: `Test Files 38 passed (38)`, `Tests 291 passed (291)`, 11.8 s.
+  It ran with a temporary `tsconfig.spec` that left `plugins/side-panel` out (removed after): the uncommitted specs of
+  another agent did not compile then.
+- `tsc` of the root and of the application: exit 0. `eslint` of the `Build:` line: exit 0.
+- Run rules: `Test Files 33 passed (33)`, `Tests 515 passed (515)`.
+- C25: the `git grep` finds nothing; the catalogue check exits 0.
+- C15 ✓ draws the actions between the two buttons · C16 ✓ regions of the routed pages (WorkspacePageModel) ·
+  C17 ✓ is off without a conversation and says why · C18 ✓ opens with the focus inside · C19 ✓ closes and gives the focus back ·
+  C20 ✓ closes when the person leaves · C21 ✓ follows the conversation · C22 ✓ keeps what the old card showed (conversation
+  and environment specs) · C23 ✓ one failure stays in its group · C24 ✓ an entry that is off · C26 ✓ rules ·
+  C28 ✓ opens an instruction file · C29 ✓ shows the connectors · C30 ✓ follows and stops a task ·
+  C31 ✓ says nothing of a program of this computer · C32 ✓ branch and changes from one read ·
+  C33 ✓ account of the provider · C33 ✓ memory gives a line and no component · C34 ✓ the two top bar tests, unchanged.
+- C27: **not visually verified** (the owner's). No browser; `npm run build` and the live walk were not run.
+
+### Reference Map
+
+- Target: `src/frontend/src/app/components/shell/root-shell.component.html` (block `topToggle`), `plugins/workspaces/src/ui/`.
+- Analog, open and close: `plugins/gen-ui/src/ui/components/popover/popover.component.ts:124,130,147`.
+- Analog, what a plugin gives with loading, failure and off: `src/ui/harness/workspaces/bottom/bottom.component.html:3,12`.
+- Primitives: `DcfOverlayPanelDirective` (`for-angular`), `ngx-decaf-icon`, `ngx-decaf-tooltip`, `ngx-decaf-progress`.
+- Look: `panel` in `plugins/core/src/ui/components/menu/theme.ts:90`, `topToggleButton` in `shell/theme.ts:58`.
+- Rules: structure test, tokens only, texts in en and pt, `HARNESS_UPDATES` for what arrives by itself.
+- Gap: `ngx-decaf-button` has no `aria-disabled`.
+
+The map was not printed before the first edit (run with no reader); it is written here.
+
+### Quality checklist
+
+- Decoration: none added (verified by reading). States: loading, empty, failed, data (verified by specs).
+- Keyboard, names, focus, Escape (verified by specs). Contrast, 390 px, dark, targets, cursor, text cut: **not checked**.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: `tests/unit/structure/slots-entry.test.ts` (outlets and title, five to six) and `usage-plugin-structure.test.ts` (`account` in the component list) were changed vs only the one line of `plugin-list.test.ts` - both list exactly what this delivery adds.
+- DECISION FLAGGED FOR REVIEW: files outside the list: those two tests, `components/info-entries/` (one renderer for both places), `components/info/info.registry.ts`, `transport/use-transport.ts`, `memory/src/ui/plugin.spec.ts`.
+- DECISION FLAGGED FOR REVIEW: the box draws one new list of entries for each conversation vs a sequence number in each group - a late answer goes to a destroyed component.
+- DECISION FLAGGED FOR REVIEW: the icon that is off has 90% opacity and `not-allowed` vs a lighter colour - a lighter one falls under 4.5:1; the difference is small, look at it.
+- DECISION FLAGGED FOR REVIEW: the order in Environment is folder, branch, memory, instruction files vs memory last - the lines of the plugins are one block.
+- DECISION FLAGGED FOR REVIEW: the changes summary draws nothing until the first answer vs a waiting group - it cannot know there is a repository before it.
+- DECISION FLAGGED FOR REVIEW: `AGENTS.md` and `README.md` of the git, usage and memory plugins were not updated vs updating them - git's were being edited by another agent.
+- DECISION FLAGGED FOR REVIEW: `package-lock.json` was not updated for the optional peer `@decaf-ts/harness-files` of the workspaces plugin vs updating it - another agent had the lock open and installs are forbidden.
+
+### For `workdocs/ai/design/DESIGN.md` (held by the owner, not edited)
+
+> Top bar of the Workspace page, at the end: bottom part, **session info** (`info-circle`), side panel. The session info
+> opens a floating box (320px, look of the menu) with groups separated by a thin line: Environment, Connectors, Changes,
+> Background tasks, Conversation, Cost, Account. It is no longer a tab of the right panel.
+
+### For the owner to look at (C27)
+
+Light and dark, wide and 390 px: the icon off (no conversation) and on; the box beside the icon and whole in the window;
+a long folder, title and command cut, with the whole text on hover; scroll in a short window; contrast of faded text and of
+the icon that is off; Escape, Tab out, click outside; a command of five minutes (`POST /jobs` with `argv` and `sessionId`):
+its time goes on, Stop, it leaves and the ended count goes up; an instruction file opening in Files; memory off showing
+"Off"; branch and changes after a commit; the account of a provider with a reader.
+
+### Tokens
+
+- implementer (S4 to S7): not available
