@@ -12,7 +12,7 @@ import type { AgentChatProgressEvent } from '@decaf-ts/harness-chat/shared';
 import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatProgressComponent } from './chat-progress.component';
 import { chatProgressTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 class FakeTranslateService {
   readonly dictionary: Record<string, string> = {

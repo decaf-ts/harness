@@ -6,7 +6,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { I18nParser } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { en as appEn } from '../../../../../../src/ui/harness/testing/catalogs';
+import { en as appEn } from '@harness/testing/catalogs';
 import { DcfHarnessProvidersCliService } from '../../../cli/ui/services/cli.service';
 import { CLI_TRANSPORT } from '../../../cli/ui/transport/cli.transport';
 import pluginEn from '../../i18n/en.json';

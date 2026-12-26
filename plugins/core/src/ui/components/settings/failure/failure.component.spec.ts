@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { en, pt } from "../../../../../../../src/ui/harness/testing/catalogs";
+import { en, pt } from "@harness/testing/catalogs";
 import { DcfHarnessSettingsStateService } from "../../../services/settings-state.service";
 import { DcfHarnessSettingsFailureComponent } from "./failure.component";
 import { harnessSettingsFailureTheme } from "./theme";

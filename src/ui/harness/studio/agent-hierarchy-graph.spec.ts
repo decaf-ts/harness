@@ -4,7 +4,7 @@ import {
   type AgentHierarchyEditGraphNode,
   type AgentHierarchyGraphNode,
 } from './agent-hierarchy-graph';
-import { agentHierarchyNodeView, resolvedHierarchyNode, resolvedAgentHierarchy } from '../testing/harness-ui-testing';
+import { agentHierarchyNodeView, resolvedHierarchyNode, resolvedAgentHierarchy } from '@harness/testing/harness-fixtures';
 
 function tree() {
   return resolvedAgentHierarchy({

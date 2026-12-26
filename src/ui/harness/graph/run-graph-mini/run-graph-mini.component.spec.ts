@@ -16,12 +16,12 @@ import type { TaskGraphView } from '../../api/types';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,
-  graphView,
   harnessRoot,
   harnessTestProviders,
   mountHarness,
   normalizeText,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { graphView } from '@harness/testing/harness-fixtures';
 import { harnessRunGraphMiniTheme } from './theme';
 
 const GRAPH: TaskGraphView = graphView({

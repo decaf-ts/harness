@@ -18,8 +18,8 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfHarnessNewWorkspaceDialogComponent } from '@harness/ui';
 import type { WorkspaceView } from '../../api/types';
 import { HarnessUiApi } from '../../api/harness-api.service';
-import { createHarnessApi, projectView, workspaceView } from '../../testing/harness-fixtures';
-import type { HarnessApiMethod } from '../../testing/harness-fixtures';
+import { createHarnessApi, projectView, workspaceView } from '@harness/testing/harness-fixtures';
+import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { harnessNewWorkspaceDialogTheme } from './theme';
 
 // `harness-ui-testing` is not used here: it imports `axe-core`, which this package does not install.

@@ -6,9 +6,8 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessAgentLibrary } from '@harness/ui';
+import { agentProfileVersion, agentProfileView } from '@harness/testing/harness-fixtures';
 import {
-  agentProfileVersion,
-  agentProfileView,
   buttonByText,
   createFakeHarnessApi,
   expectNoAxeViolations,
@@ -17,7 +16,7 @@ import {
   mountHarness,
   normalizeText,
   settleFixture,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
 import { harnessAgentLibraryTheme } from './theme';
 
 function byTestId<T extends HTMLElement = HTMLElement>(

@@ -14,8 +14,8 @@ import { provideTranslateService } from '@ngx-translate/core';
 
 import { DcfHarnessNewWorkspaceDialogComponent, HarnessWorkspacesList } from '@harness/ui';
 import { HarnessUiApi } from '../../api/harness-api.service';
-import { createHarnessApi, workspaceView } from '../../testing/harness-fixtures';
-import type { HarnessApiMethod } from '../../testing/harness-fixtures';
+import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtures';
+import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { loadStoredDraft, markDraftAttachmentsUnloaded, saveDraft, workspaceDraftStorageKey } from '../workspace-draft-state';
 
 // `harness-ui-testing` is not used here: it imports `axe-core`, which this package does not install.

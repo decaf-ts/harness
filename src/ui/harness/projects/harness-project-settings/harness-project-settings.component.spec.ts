@@ -21,9 +21,8 @@ import {
   harnessTestProviders,
   mountHarness,
   normalizeText,
-  projectView,
-  workspaceView,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { projectView, workspaceView } from '@harness/testing/harness-fixtures';
 import { harnessProjectSettingsTheme } from './theme';
 
 const PROJECTS = [

@@ -10,9 +10,8 @@ import {
   harnessRoot,
   harnessTestProviders,
   normalizeText,
-  projectView,
-  workspaceView,
-} from '../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { projectView, workspaceView } from '@harness/testing/harness-fixtures';
 
 function mount(): ComponentFixture<HarnessIntegrationsPage> {
   const fixture = TestBed.createComponent(HarnessIntegrationsPage);

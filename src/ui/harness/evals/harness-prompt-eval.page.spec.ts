@@ -6,7 +6,7 @@ import {
   type EvalVariantInput,
   type PromptEvalCaseDetail,
 } from '@harness/ui';
-import { en } from '../testing/catalogs';
+import { en } from '@harness/testing/catalogs';
 import { variantResult } from './eval-fixtures';
 
 function setupTranslations(): void {

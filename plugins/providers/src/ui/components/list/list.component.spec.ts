@@ -7,7 +7,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { I18nParser } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { en as appEn } from '../../../../../../src/ui/harness/testing/catalogs';
+import { en as appEn } from '@harness/testing/catalogs';
 import pluginEn from '../../i18n/en.json';
 import { DcfHarnessProvidersService } from '../../services/providers.service';
 import { PROVIDERS_TRANSPORT } from '../../transport/providers.transport';

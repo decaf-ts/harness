@@ -10,15 +10,8 @@ import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessBlockInspector, type WorkflowBlock } from '@harness/ui';
-import {
-  agentProfileView,
-  expectNoAxeViolations,
-  harnessRoot,
-  harnessTestProviders,
-  mountHarness,
-  normalizeText,
-  settleFixture,
-} from '../../testing/harness-ui-testing';
+import { agentProfileView } from '@harness/testing/harness-fixtures';
+import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText, settleFixture } from '@harness/testing/harness-ui-testing';
 import { harnessBlockInspectorTheme } from './theme';
 
 function expectSlotRendered<T>(fixture: ComponentFixture<T>, classes: string): void {

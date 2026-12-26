@@ -92,7 +92,7 @@ import {
   workflowView,
   workspaceIndexStatus,
   workspaceView,
-} from '../harness/testing/harness-fixtures';
+} from '@harness/testing/harness-fixtures';
 
 const STORY_NOW = 1_700_000_000_000;
 const HOUR = 3_600_000;

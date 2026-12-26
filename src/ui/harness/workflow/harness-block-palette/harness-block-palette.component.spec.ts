@@ -10,13 +10,7 @@ import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BLOCK_PALETTE, HarnessBlockPalette, type BlockKind } from '@harness/ui';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import {
-  expectNoAxeViolations,
-  harnessRoot,
-  harnessTestProviders,
-  mountHarness,
-  normalizeText,
-} from '../../testing/harness-ui-testing';
+import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText } from '@harness/testing/harness-ui-testing';
 import { harnessBlockPaletteTheme } from './theme';
 
 function expectSlotRendered(fixture: ComponentFixture<HarnessBlockPalette>, classes: string): void {

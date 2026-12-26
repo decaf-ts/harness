@@ -13,7 +13,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessRewindConfirmComponent } from '@harness/ui';
-import { createTranslateStub, expectNoAxeViolations, harnessRoot } from '../../testing/harness-ui-testing';
+import { createTranslateStub, expectNoAxeViolations, harnessRoot } from '@harness/testing/harness-ui-testing';
 import { harnessRewindConfirmTheme } from './theme';
 
 type Fixture = ComponentFixture<HarnessRewindConfirmComponent>;

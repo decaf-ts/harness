@@ -8,7 +8,7 @@ import { provideRouter } from "@angular/router";
 import { I18nParser } from "@decaf-ts/for-angular";
 import { TranslateParser, TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { vi } from "vitest";
-import { en as appEn, pt as appPt } from "../../../../../src/ui/harness/testing/catalogs";
+import { en as appEn, pt as appPt } from "@harness/testing/catalogs";
 import pluginEn from "../i18n/en.json";
 import pluginPt from "../i18n/pt.json";
 

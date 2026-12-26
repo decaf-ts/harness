@@ -10,7 +10,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 
 import { DcfHarnessChatComposerComponent } from './composer.component';
 import { chatComposerMentionTheme, chatComposerTheme } from './theme';
-import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;

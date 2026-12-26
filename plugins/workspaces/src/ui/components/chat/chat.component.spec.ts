@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '@harness/ui';
 import { registerWorkspaceBranchEntry, registerWorkspaceWorktreeEntry } from '@harness/ui';
 import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '@harness/ui';
-import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
+import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { loadStoredDraft, markDraftAttachmentsUnloaded, saveDraft, workspaceDraftStorageKey } from '../../../../../../src/ui/harness/workspaces/workspace-draft-state';
 import { HarnessPreferencesService } from '@harness/ui';
 import { DcfHarnessComposerInsertService } from '@harness/ui';

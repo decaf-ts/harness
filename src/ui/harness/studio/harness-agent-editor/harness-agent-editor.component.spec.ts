@@ -4,14 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessAgentEditor, type AgentProfileRequest } from '@harness/ui';
-import {
-  agentProfileView,
-  expectNoAxeViolations,
-  harnessRoot,
-  harnessTestProviders,
-  mountHarness,
-  normalizeText,
-} from '../../testing/harness-ui-testing';
+import { agentProfileView } from '@harness/testing/harness-fixtures';
+import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText } from '@harness/testing/harness-ui-testing';
 import { harnessAgentEditorTheme } from './theme';
 
 function byTestId<T extends HTMLElement = HTMLElement>(

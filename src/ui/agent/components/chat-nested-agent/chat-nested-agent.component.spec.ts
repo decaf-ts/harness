@@ -8,7 +8,7 @@ import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaServi
 import type { AgentChatNestedAgentToolError, AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent.component';
 import { chatNestedAgentTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const ERRORS: AgentChatNestedAgentToolError[] = [
   { id: 'error-1', toolName: 'refundOrders', message: 'The payments service rejected the refund request.' },

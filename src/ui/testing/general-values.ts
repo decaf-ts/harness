@@ -3,7 +3,7 @@
  * @description General and workspace settings the specs of the core give as the defaults of the application.
  */
 import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
-import type { HarnessGeneralValues, HarnessWorkspaceValues } from "../settings/harness-preferences-api";
+import type { HarnessGeneralValues, HarnessWorkspaceValues } from "../harness/settings/harness-preferences-api";
 
 export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
   sessionPermission: "",

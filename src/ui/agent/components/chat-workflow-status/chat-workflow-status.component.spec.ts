@@ -15,7 +15,7 @@ import {
 import type { AgentChatWorkflowStep, AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatWorkflowStatusComponent } from './chat-workflow-status.component';
 import { chatWorkflowStatusTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const STEPS: AgentChatWorkflowStep[] = [
   { id: 'step-fetch', name: 'Fetch open orders', status: 'success', output: { count: 12 } },

@@ -12,7 +12,7 @@ import { AngularEngineKeys, DcfRendererComponent, I18nParser, NgxMediaService } 
 import { harnessProvidersListTheme } from '../components/list/theme';
 import { harnessProvidersModelsTheme } from '../components/models/theme';
 import { harnessProvidersPaneTheme } from '../components/pane/theme';
-import { en as appEn, pt as appPt } from '../../../../../src/ui/harness/testing/catalogs';
+import { en as appEn, pt as appPt } from '@harness/testing/catalogs';
 import pluginEn from '../i18n/en.json';
 import pluginPt from '../i18n/pt.json';
 import { DcfHarnessProvidersPaneComponent } from '../components/pane/pane.component';

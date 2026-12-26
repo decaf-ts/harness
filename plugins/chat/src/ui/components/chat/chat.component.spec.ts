@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { DcfHarnessComposerInsertService, HarnessPreferencesService, sessionTranscript } from '@harness/ui';
 import { projectSessionTurns } from '@decaf-ts/harness/shared';
-import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
+import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { AGENT_COMMAND_TRANSPORT } from '../../tokens/agent-chat.tokens';
 import { AgentChatService } from '../../services/AgentChatService';
 import type { AgentChatMessageView } from '../../../shared/types';

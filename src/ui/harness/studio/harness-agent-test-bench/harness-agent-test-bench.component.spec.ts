@@ -10,9 +10,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessAgentTestBench } from '@harness/ui';
+import { agentProfileView, agentTestBenchResult } from '@harness/testing/harness-fixtures';
 import {
-  agentProfileView,
-  agentTestBenchResult,
   buttonByText,
   createFakeHarnessApi,
   expectNoAxeViolations,
@@ -20,7 +19,7 @@ import {
   harnessTestProviders,
   mountHarness,
   normalizeText,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
 import { harnessAgentTestBenchTheme } from './theme';
 
 function expectSlotRendered<T>(fixture: ComponentFixture<T>, classes: string): void {

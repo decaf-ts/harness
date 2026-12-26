@@ -15,7 +15,7 @@ import { vi } from 'vitest';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
 import { HarnessMemorySkillsComponent } from './harness-memory-skills.component';
-import { createTranslateStub, harnessRoot, mountHarness, normalizeText } from '../../testing/harness-ui-testing';
+import { createTranslateStub, harnessRoot, mountHarness, normalizeText } from '@harness/testing/harness-ui-testing';
 import type {
   HarnessMemoryApplyRequest,
   HarnessMemoryDiscoveryLink,

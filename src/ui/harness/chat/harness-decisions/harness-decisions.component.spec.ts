@@ -14,8 +14,8 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
-import { en } from '../../testing/catalogs';
-import { hasUtility } from '../../testing/app-css';
+import { en } from '@harness/testing/catalogs';
+import { hasUtility } from '@harness/testing/app-css';
 import { decision } from '../../evals/eval-fixtures';
 import { HarnessDecisionsComponent } from './harness-decisions.component';
 import type { HarnessDecision } from './harness-decisions.component';

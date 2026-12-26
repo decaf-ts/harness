@@ -58,7 +58,7 @@ const JEST_FILE_EXCEPTIONS: ReadonlyArray<{ file: string; reason: string }> = [
     reason: "historical removal note under src, which this task does not change",
   },
   {
-    file: "src/ui/harness/testing/harness-ui-testing.ts",
+    file: "src/ui/testing/harness-ui-testing.ts",
     reason: "Angular test helper comment; src is not changed by this task",
   },
   {

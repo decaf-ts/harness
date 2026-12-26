@@ -21,8 +21,8 @@ import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-cor
 import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
 import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
 import type { SessionSummary, WorkspaceView } from '../../api/types';
-import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
-import type { HarnessApiMethod } from '../../testing/harness-fixtures';
+import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
+import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { harnessWorkspaceSessionsListTheme } from './theme';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 

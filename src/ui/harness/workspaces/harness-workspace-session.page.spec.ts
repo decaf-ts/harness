@@ -9,14 +9,12 @@ import type { AgenticSessionEvent, SessionSummary } from '../api/types';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,
-  graphView,
   harnessRoot,
   harnessTestProviders,
   mountHarness,
   normalizeText,
-  projectView,
-  workspaceView,
-} from '../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { graphView, projectView, workspaceView } from '@harness/testing/harness-fixtures';
 
 const CONSOLE_LOG = vi.spyOn(console, 'log').mockImplementation(() => undefined);
 

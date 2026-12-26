@@ -2,7 +2,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { HarnessWorkspacePickerComponent } from '@harness/ui';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
-import { workspaceView } from '../../testing/harness-fixtures';
+import { workspaceView } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 

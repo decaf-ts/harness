@@ -13,7 +13,7 @@ import type { CommandDescriptor } from '@decaf-ts/harness/shared';
 import { DcfHarnessChatSlashCommandsComponent } from './slash-commands.component';
 import { buildCommandMenuRows } from './command-menu';
 import { chatSlashCommandsTheme } from './theme';
-import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const COMMANDS: AgentChatSlashCommand[] = [
   { name: 'summarise', description: 'Summarise the conversation' },

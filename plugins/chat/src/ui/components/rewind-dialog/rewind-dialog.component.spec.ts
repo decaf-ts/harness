@@ -10,7 +10,7 @@ import { By } from '@angular/platform-browser';
 import { DcfButtonComponent } from '@decaf-ts/for-angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { en, pt } from '../../../../../../src/ui/harness/testing/catalogs';
+import { en, pt } from '@harness/testing/catalogs';
 import { DcfHarnessChatRewindDialogComponent } from './rewind-dialog.component';
 import { chatRewindDialogTheme } from './theme';
 

@@ -13,13 +13,8 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessWorkspacePickerComponent } from '@harness/ui';
-import {
-  createTranslateStub,
-  expectNoAxeViolations,
-  harnessRoot,
-  normalizeText,
-  workspaceView,
-} from '../../testing/harness-ui-testing';
+import { createTranslateStub, expectNoAxeViolations, harnessRoot, normalizeText } from '@harness/testing/harness-ui-testing';
+import { workspaceView } from '@harness/testing/harness-fixtures';
 import { harnessWorkspacePickerTheme } from './theme';
 
 const WORKSPACES = [

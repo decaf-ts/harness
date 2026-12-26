@@ -51,7 +51,7 @@ import type {
   WorkspaceFileText,
   WorkspaceIndexStatus,
   WorkspaceView,
-} from '../api/types';
+} from '../harness/api/types';
 
 const NOW = 1700000000000;
 

@@ -10,10 +10,8 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessBoardPage } from '@harness/ui';
 import type { BoardView, TaskView } from '../../api/types';
 import type { HarnessCostRow } from '../../ai/types';
+import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowView } from '@harness/testing/harness-fixtures';
 import {
-  agentProfileView,
-  boardColumn,
-  boardView,
   buttonByText,
   createFakeHarnessApi,
   expectNoAxeViolations,
@@ -21,10 +19,7 @@ import {
   harnessTestProviders,
   mountHarness,
   normalizeText,
-  taskRouteView,
-  taskView,
-  workflowView,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
 import { harnessBoardPageTheme } from './theme';
 
 function runTask(status: TaskView['status']): TaskView {

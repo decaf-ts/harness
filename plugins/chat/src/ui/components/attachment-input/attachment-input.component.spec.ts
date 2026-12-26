@@ -11,7 +11,7 @@ import { vi } from 'vitest';
 import type { AgentChatAttachmentRejection } from '../../../shared/types';
 import { DcfHarnessChatAttachmentInputComponent } from './attachment-input.component';
 import { chatAttachmentInputTheme } from './theme';
-import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;

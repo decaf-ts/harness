@@ -10,14 +10,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { describe, expect, it } from 'vitest';
-import { AtFileComposerComponent } from '../../files/components/at-file-composer/at-file-composer.component';
-import { AtFileDockComponent } from '../../files/components/at-file-dock/at-file-dock.component';
-import { AtFilePickerComponent } from '../../files/components/at-file-picker/at-file-picker.component';
-import { AtFileSettingsComponent } from '../../files/components/at-file-settings/at-file-settings.component';
-import { HarnessRecoverableGroupComponent } from '../recovery/harness-recoverable-group/harness-recoverable-group.component';
-import { HarnessRecoveryCardComponent } from '../recovery/harness-recovery-card/harness-recovery-card.component';
-import { HarnessRewindConfirmComponent } from '../chat/harness-rewind-confirm/harness-rewind-confirm.component';
-import { HarnessSessionActivitiesComponent } from '../chat/session-activities/harness-session-activities.component';
+import { AtFileComposerComponent } from '../files/components/at-file-composer/at-file-composer.component';
+import { AtFileDockComponent } from '../files/components/at-file-dock/at-file-dock.component';
+import { AtFilePickerComponent } from '../files/components/at-file-picker/at-file-picker.component';
+import { AtFileSettingsComponent } from '../files/components/at-file-settings/at-file-settings.component';
+import { HarnessRecoverableGroupComponent } from '../harness/recovery/harness-recoverable-group/harness-recoverable-group.component';
+import { HarnessRecoveryCardComponent } from '../harness/recovery/harness-recovery-card/harness-recovery-card.component';
+import { HarnessRewindConfirmComponent } from '../harness/chat/harness-rewind-confirm/harness-rewind-confirm.component';
+import { HarnessSessionActivitiesComponent } from '../harness/chat/session-activities/harness-session-activities.component';
 
 const CASES: Array<[string, Type<unknown>, Record<string, unknown>, string, ((component: any) => void)?]> = [
   [

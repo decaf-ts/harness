@@ -11,7 +11,7 @@ import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, NgxMediaServic
 import type { AgentChatMessageView, AgentChatTranscriptDownload } from '../../../shared/types';
 import { DcfHarnessChatConversationComponent } from './conversation.component';
 import { chatConversationTheme } from './theme';
-import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
 const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');

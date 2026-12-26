@@ -6,7 +6,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { HarnessWorkspacesPage } from '@harness/ui';
 import type { TerminalInteractionSnapshot } from '../../../../../plugins/terminal/src/shared/interactions';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
-import { directoryResult } from '../../testing/harness-fixtures';
+import { directoryResult } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { createHarnessStoryApi, harnessStoryProviders } from '@harness/stories/harness-story-data';

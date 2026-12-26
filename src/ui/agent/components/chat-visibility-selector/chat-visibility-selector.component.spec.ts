@@ -8,7 +8,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import type { AgentChatVisibility } from '@decaf-ts/harness-chat/shared';
 import { DcfChatVisibilitySelectorComponent } from './chat-visibility-selector.component';
 import { chatVisibilitySelectorTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 let darkMode: ReturnType<typeof signal<boolean>>;
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');

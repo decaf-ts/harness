@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatToolWeatherComponent } from './chat-tool-weather.component';
 import { chatToolWeatherTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatToolWeatherComponent> {
   const fixture = TestBed.createComponent(DcfChatToolWeatherComponent);

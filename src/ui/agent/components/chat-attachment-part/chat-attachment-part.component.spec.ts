@@ -9,7 +9,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import type { AgentChatAttachment } from '@decaf-ts/harness-chat/shared';
 import { DcfChatAttachmentPartComponent } from './chat-attachment-part.component';
 import { chatAttachmentPartTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const IMAGE: AgentChatAttachment = {
   id: 'att-image',

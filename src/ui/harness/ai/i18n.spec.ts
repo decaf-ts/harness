@@ -4,7 +4,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { HarnessRunnersPage } from '@harness/ui';
 import { I18nParser } from '@decaf-ts/for-angular';
-import { en, pt } from '../testing/catalogs';
+import { en, pt } from '@harness/testing/catalogs';
 
 type TranslationTree = { [key: string]: string | TranslationTree };
 

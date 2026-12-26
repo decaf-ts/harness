@@ -21,10 +21,8 @@ import {
   harnessTestProviders,
   mountHarness,
   normalizeText,
-  projectView,
-  taskView,
-  workspaceView,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { projectView, taskView, workspaceView } from '@harness/testing/harness-fixtures';
 import type { ProjectHealthTone } from './theme';
 import { harnessProjectsPageTheme } from './theme';
 

@@ -10,12 +10,12 @@ import { TASK_PRIORITIES, TASK_STATUSES } from '../../api/types';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,
-  graphView,
   harnessRoot,
   harnessTestProviders,
   mountHarness,
   normalizeText,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { graphView } from '@harness/testing/harness-fixtures';
 import type { IHarnessGraphCanvasTheme } from './theme';
 import { harnessGraphCanvasTheme } from './theme';
 

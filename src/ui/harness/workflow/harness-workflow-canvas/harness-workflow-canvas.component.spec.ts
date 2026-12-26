@@ -17,6 +17,14 @@ import { WORKFLOW_RUN_UPDATES } from '@decaf-ts/harness/shared';
 import type { WorkflowRunStatus } from '../../api/types';
 import {
   agentProfileView,
+  workflowBlock,
+  workflowRunEvent,
+  workflowRunView,
+  workflowValidation,
+  workflowVersion,
+  workflowView,
+} from '@harness/testing/harness-fixtures';
+import {
   buttonByText,
   componentStyles,
   createFakeHarnessApi,
@@ -26,13 +34,7 @@ import {
   mountHarness,
   normalizeText,
   settleFixture,
-  workflowBlock,
-  workflowRunEvent,
-  workflowRunView,
-  workflowValidation,
-  workflowVersion,
-  workflowView,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
 import type { WorkflowLiveRun } from '../workflow-live-run';
 import { harnessWorkflowCanvasTheme } from './theme';
 

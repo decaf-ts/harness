@@ -13,7 +13,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
 import { buildPaletteStylesheet } from '../../../../../../src/ui/harness/theme/theme-palette.service';
-import { en } from '../../../../../../src/ui/harness/testing/catalogs';
+import { en } from '@harness/testing/catalogs';
 import { DcfHarnessChatPlanTableComponent } from './plan-table.component';
 import type { ChatPlanStep } from './plan-table.model';
 import { chatPlanTableTheme } from './theme';

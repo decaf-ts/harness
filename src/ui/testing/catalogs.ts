@@ -3,8 +3,8 @@ import { I18nLoader } from '@decaf-ts/for-angular';
 import type { TranslationObject } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
-import appEn from '../../../frontend/src/assets/i18n/en.json';
-import appPt from '../../../frontend/src/assets/i18n/pt.json';
+import appEn from '../../frontend/src/assets/i18n/en.json';
+import appPt from '../../frontend/src/assets/i18n/pt.json';
 
 /**
  * Loads one language as the application does: the library catalog with the app file merged on top.

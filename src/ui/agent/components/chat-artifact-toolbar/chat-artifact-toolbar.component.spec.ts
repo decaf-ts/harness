@@ -6,7 +6,7 @@ import { of, Subject } from 'rxjs';
 import type { AgentChatArtifactKind, AgentChatArtifactTool } from '@decaf-ts/harness-chat/shared';
 import { DcfChatArtifactToolbarComponent } from './chat-artifact-toolbar.component';
 import { DEFAULT_AGENT_CHAT_ARTIFACT_TOOLS, chatArtifactToolbarTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_toolbar.label': 'Artifact tools',

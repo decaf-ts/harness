@@ -8,7 +8,7 @@ import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, NgxMediaServic
 import type { AgentChatNotification } from '@decaf-ts/harness-chat/shared';
 import { DcfChatNotificationComponent } from './chat-notification.component';
 import { chatNotificationTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatNotificationComponent> {
   const fixture = TestBed.createComponent(DcfChatNotificationComponent);

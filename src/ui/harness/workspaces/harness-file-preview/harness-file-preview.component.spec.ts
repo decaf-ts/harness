@@ -18,12 +18,7 @@ import {
   filePreviewKind,
   type HarnessFilePreviewKind,
 } from '@harness/ui';
-import {
-  createTranslateStub,
-  expectNoAxeViolations,
-  harnessRoot,
-  mountHarness,
-} from '../../testing/harness-ui-testing';
+import { createTranslateStub, expectNoAxeViolations, harnessRoot, mountHarness } from '@harness/testing/harness-ui-testing';
 import { harnessFilePreviewTheme } from './theme';
 
 const UNSAFE_HREFS = [

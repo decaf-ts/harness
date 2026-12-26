@@ -7,7 +7,7 @@ import {
   type HarnessRunnerCatalogView,
   type HarnessRunnerView,
 } from '@harness/ui';
-import { en, pt } from '../testing/catalogs';
+import { en, pt } from '@harness/testing/catalogs';
 
 function resolve(source: unknown, path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], source) as string;

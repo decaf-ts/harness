@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import type { AgentChatStagedAttachment } from '../../../shared/types';
 import { DcfHarnessChatAttachmentPreviewComponent } from './attachment-preview.component';
 import { chatAttachmentPreviewTheme } from './theme';
-import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 const IMAGE: AgentChatStagedAttachment = {

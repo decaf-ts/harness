@@ -51,7 +51,7 @@ import { DcfChatHistoryComponent } from '../chat-history/chat-history.component'
 import { DcfChatMessageEditorComponent } from '../chat-message-editor/chat-message-editor.component';
 import { DcfAgentChatComponent } from './agent-chat.component';
 import { agentChatTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const RUN_ID = 'run-1';
 const _EVENTS_URL = '/graph/runs/run-1/events';

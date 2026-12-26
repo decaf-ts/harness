@@ -8,7 +8,7 @@ import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaServi
 import type { AgentChatAgentStepStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatAgentStepComponent } from './chat-agent-step.component';
 import { chatAgentStepTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatAgentStepComponent> {
   const fixture = TestBed.createComponent(DcfChatAgentStepComponent);

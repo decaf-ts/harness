@@ -9,7 +9,7 @@ import { TranslateParser, TranslateService, provideTranslateService } from '@ngx
 import { I18nParser } from '@decaf-ts/for-angular';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { en as appEn, pt as appPt } from '../../../../../../src/ui/harness/testing/catalogs';
+import { en as appEn, pt as appPt } from '@harness/testing/catalogs';
 import pluginEn from '../../../ui/i18n/en.json';
 import pluginPt from '../../../ui/i18n/pt.json';
 import { DcfHarnessProvidersTabsComponent } from '../../../ui/components/tabs/tabs.component';

@@ -12,7 +12,7 @@ import type { Mock } from 'vitest';
 import { expect, vi } from 'vitest';
 
 import { HarnessUiApi } from '@harness/ui';
-import type { TaskView } from '../api/types';
+import type { TaskView } from '../harness/api/types';
 import { createHarnessApi } from './harness-fixtures';
 import type { HarnessApiMethod } from './harness-fixtures';
 

@@ -252,7 +252,7 @@ export default [
       "src/ui/agent/**",
       "src/ui/files/components/at-file-composer/**",
       "src/ui/stories/**",
-      "src/ui/harness/testing/**",
+      "src/ui/testing/**",
     ],
   },
   {
@@ -265,7 +265,7 @@ export default [
     },
   },
   {
-    files: ["src/ui/stories/**/*.ts", "src/ui/harness/testing/**/*.ts"],
+    files: ["src/ui/stories/**/*.ts", "src/ui/testing/**/*.ts"],
     rules: {
       "no-restricted-imports": uiBoundaryRule(uiBackendBoundary),
       "no-restricted-syntax": dynamicImportRule(chatBeyondShared, chatBeyondSharedMessage),

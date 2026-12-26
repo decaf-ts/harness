@@ -23,15 +23,13 @@ import type {
 } from '../../api/types';
 import {
   createFakeHarnessApi,
-  credentialBindingView,
-  effectiveIntegrationBinding,
   expectNoAxeViolations,
   harnessRoot,
   harnessTestProviders,
-  integrationBindingView,
   mountHarness,
   normalizeText,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { credentialBindingView, effectiveIntegrationBinding, integrationBindingView } from '@harness/testing/harness-fixtures';
 import { harnessScopedIntegrationsTheme } from './theme';
 
 const WORKSPACE_CREDENTIAL = credentialBindingView({

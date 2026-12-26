@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
 import { HarnessBlockInspector, type AgentProfileView, type WorkflowBlock } from '@harness/ui';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
-import { agentProfileView } from '../../testing/harness-fixtures';
+import { agentProfileView } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { AgentChatConsoleRow } from '@decaf-ts/harness-chat/shared';
 import { DcfChatArtifactConsoleComponent } from './chat-artifact-console.component';
 import { chatArtifactConsoleTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_console.title': 'Output',

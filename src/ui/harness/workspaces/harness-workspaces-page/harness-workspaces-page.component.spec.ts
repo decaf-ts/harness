@@ -19,20 +19,22 @@ import { TerminalSurfaceComponent } from '@decaf-ts/for-angular/terminal';
 import type { WorkspaceDirectoryEntry } from '../../api/types';
 import {
   createFakeHarnessApi,
-  directoryResult,
   expectNoAxeViolations,
-  fileText,
   harnessRoot,
   harnessTestProviders,
   mountHarness,
   normalizeText,
+  StubTerminalSurfaceComponent,
+} from '@harness/testing/harness-ui-testing';
+import {
+  directoryResult,
+  fileText,
   projectView,
   sessionSummary,
-  StubTerminalSurfaceComponent,
   workspaceActivity,
   workspaceIndexStatus,
   workspaceView,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-fixtures';
 import type { WorkspaceSessionStateTone } from './theme';
 import { harnessWorkspacesPageTheme } from './theme';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';

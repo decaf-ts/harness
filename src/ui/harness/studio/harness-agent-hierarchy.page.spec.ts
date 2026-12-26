@@ -8,11 +8,9 @@ import { EMPTY, of, throwError } from 'rxjs';
 import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
 import { harnessHierarchyTheme } from './theme';
 import type { AgentHierarchyNodeView, AgentHierarchyView } from '../api/types';
-import { en } from '../testing/catalogs';
+import { en } from '@harness/testing/catalogs';
+import { agentHierarchyNodeView, agentHierarchyView, agentProfileView, resolvedAgentHierarchy, resolvedHierarchyNode } from '@harness/testing/harness-fixtures';
 import {
-  agentHierarchyNodeView,
-  agentHierarchyView,
-  agentProfileView,
   componentStyles,
   createFakeHarnessApi,
   expectNoAxeViolations,
@@ -20,10 +18,8 @@ import {
   harnessTestProviders,
   mountHarness,
   normalizeText,
-  resolvedAgentHierarchy,
-  resolvedHierarchyNode,
   settleFixture,
-} from '../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
 
 const EN = en as unknown as { harness: { studio: { hierarchy: unknown } } };
 

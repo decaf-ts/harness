@@ -15,7 +15,7 @@ import {
 import type { AgentChatApprovalDenial, AgentChatApprovalResume, AgentChatApprovalStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatApprovalComponent } from './chat-approval.component';
 import { chatApprovalTheme } from './theme';
-import { hasUtility } from '../../../harness/testing/app-css';
+import { hasUtility } from '@harness/testing/app-css';
 
 const PAYLOAD = { tool: 'refundOrder', orderId: 'ORD-2026-0114', amount: '€149.00' };
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatApprovalComponent> {

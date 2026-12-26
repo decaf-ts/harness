@@ -6,11 +6,9 @@ import { of, throwError } from 'rxjs';
 import { HarnessAgenticRunPage } from './harness-agentic-run.page';
 import { HARNESS_PAGE_UPDATES } from '../api/page-updates';
 import type { AgenticSessionMeta } from '../api/types';
-import { en, pt } from '../testing/catalogs';
+import { en, pt } from '@harness/testing/catalogs';
+import { agentProfileView, agenticRunView, agenticSessionEvent } from '@harness/testing/harness-fixtures';
 import {
-  agentProfileView,
-  agenticRunView,
-  agenticSessionEvent,
   createFakeHarnessApi,
   expectNoAxeViolations,
   harnessRoot,
@@ -18,7 +16,7 @@ import {
   mountHarness,
   normalizeText,
   settleFixture,
-} from '../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
 
 const EN = en as unknown as { harness: { studio: { agentic: unknown } } };
 const PT = pt as unknown as { harness: { studio: { agentic: unknown } } };

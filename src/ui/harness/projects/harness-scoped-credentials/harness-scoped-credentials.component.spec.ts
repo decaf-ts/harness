@@ -17,14 +17,13 @@ import { HarnessScopedCredentialsComponent } from '@harness/ui';
 import type { BindingScopeSelector, CredentialBindingView, EffectiveCredentialBinding } from '../../api/types';
 import {
   createFakeHarnessApi,
-  credentialBindingView,
-  effectiveCredentialBinding,
   expectNoAxeViolations,
   harnessRoot,
   harnessTestProviders,
   mountHarness,
   normalizeText,
-} from '../../testing/harness-ui-testing';
+} from '@harness/testing/harness-ui-testing';
+import { credentialBindingView, effectiveCredentialBinding } from '@harness/testing/harness-fixtures';
 import { harnessScopedCredentialsTheme } from './theme';
 
 const ORG_BINDING = credentialBindingView({

@@ -4,7 +4,7 @@ import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { NEVER, firstValueFrom, of, throwError } from 'rxjs';
 import { HarnessWorkspaceFilesTab } from './tab.component';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
-import { directoryResult } from '../../../../../../src/ui/harness/testing/harness-fixtures';
+import { directoryResult } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { createHarnessStoryApi } from '@harness/stories/harness-story-data';
