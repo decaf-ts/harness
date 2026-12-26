@@ -150,6 +150,95 @@ export class PluginLoadError extends InternalError {
 }
 
 /**
+ * @description Error (409) raised when a plugin switch is refused because the configuration of the server keeps it off
+ * @summary Thrown when the boot kill-switch (`plugins.disabled`) refuses to turn a
+ * plugin on. The message carries no path, secret or stack, and its class name is
+ * the reason the screen translates.
+ * @class PluginDisabledByConfigError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginDisabledByConfigError('Plugin "x" was not changed: it is turned off by the configuration of the server');
+ * ```
+ */
+export class PluginDisabledByConfigError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginDisabledByConfigError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when a plugin switch is refused because the server does not trust the plugin
+ * @summary Thrown when activation leaves the plugin off without a dependency or
+ * configuration reason. The class name is the reason the screen translates.
+ * @class PluginNotTrustedError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginNotTrustedError('Plugin "x" was not changed: the server does not trust it');
+ * ```
+ */
+export class PluginNotTrustedError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginNotTrustedError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when a plugin switch names a plugin that is not installed
+ * @summary Thrown when the plugin was uninstalled or is not present in the loader;
+ * distinct from {@link PluginNotTrustedError}. The class name is the reason the
+ * screen translates.
+ * @class PluginNotInstalledError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginNotInstalledError('Plugin "x" was not changed: it is not installed');
+ * ```
+ */
+export class PluginNotInstalledError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginNotInstalledError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when a plugin switch is refused because the plugin waits for another plugin or service
+ * @summary Thrown when activation stays pending on an unmet `dependsOn` plugin or
+ * `inject` service. The message names what it waits for; the class name is the
+ * reason the screen translates.
+ * @class PluginMissingDependencyError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginMissingDependencyError('Plugin "x" was not changed: it waits for: dep');
+ * ```
+ */
+export class PluginMissingDependencyError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginMissingDependencyError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when an operator toggle did not change the plugin for another reason
+ * @summary Used when a disable leaves the plugin on or another refusal has no
+ * more specific reason. The class name survives the production masking of the
+ * server so the screen can tell it apart.
+ * @class PluginToggleRefusedError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginToggleRefusedError('Plugin "x" was not changed: it is still on');
+ * ```
+ */
+export class PluginToggleRefusedError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginToggleRefusedError", 409);
+  }
+}
+
+/**
  * @description Error (409) raised when two plugin owners register the same route
  * @summary Extends {@link HarnessError}; the message names both owners so the
  * collision is actionable.

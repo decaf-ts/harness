@@ -2,12 +2,13 @@ import { EnvironmentInjector, createEnvironmentInjector, runInInjectionContext }
 import { TestBed } from "@angular/core/testing";
 import { FormControl, FormGroup, Validators } from "@angular/forms";
 import { getNgxToast } from "@decaf-ts/for-angular";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import { HARNESS_UI_API_BASE } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
-import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { SETTINGS_REQUEST_LIMIT_MS } from "../services/save-queue.service";
 import { DcfHarnessSettingsStateService } from "../services/settings-state.service";
-import { HarnessSettingsHandler, type HarnessSettingsNotice } from "./settings.handler";
+import { HarnessSettingsHandler, settingsFailureReason, type HarnessSettingsNotice } from "./settings.handler";
 
 type Values = Record<string, unknown>;
 let stored: Values;
@@ -53,6 +54,40 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("settingsFailureReason", () => {
+  it.each([
+    ["PluginDisabledByConfigError", 409, "main.pluginRefusal.disabledByConfig"],
+    ["PluginNotTrustedError", 409, "main.pluginRefusal.notTrusted"],
+    ["PluginNotInstalledError", 409, "main.pluginRefusal.notInstalled"],
+    ["PluginMissingDependencyError", 409, "main.pluginRefusal.waiting"],
+    ["PluginLoadError", 500, "main.pluginRefusal.failedToStart"],
+    ["PluginToggleRefusedError", 409, "main.pluginRefusal.unknown"],
+  ])("names %s in our words, masked or detailed", (name, code, key) => {
+    // Production: the server sends only the masked head; the tab adds its own.
+    const masked = new HarnessError(`[${name}][${code}]`, "NoticesRequestError", code);
+    expect(settingsFailureReason(masked)).toBe(key);
+    // Development: the message carries the reason after a single head, never another head.
+    const detailed = new HarnessError(
+      `[${name}][${code}] Plugin "x" was not changed: the reason`,
+      "NoticesRequestError",
+      code
+    );
+    expect(settingsFailureReason(detailed)).toBe(key);
+  });
+
+  it("gives the general text for a refusal it does not know", () => {
+    expect(settingsFailureReason(new HarnessError("[SomeOtherError][409]", "NoticesRequestError", 409))).toBe(
+      "main.pluginRefusal.unknown"
+    );
+  });
+
+  it("keeps the readable text of another failure without an internal head", () => {
+    expect(
+      settingsFailureReason(new HarnessError("[BadRequestError][400] name is too long", "NoticesRequestError", 400))
+    ).toBe("name is too long");
+  });
 });
 
 it("saves only what changed, and nothing when nothing did", async () => {

@@ -28,15 +28,35 @@ export interface HarnessSettingsNotice {
 /** What the browsers and the time limit say when there was no answer. */
 const NO_ANSWER = /failed to fetch|networkerror|load failed|fetch failed|did not answer in \d+ seconds/i;
 
+/** Translation keys of the plugin switch refusals the server names by error class; any other one gets the general text. */
+const PLUGIN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  PluginDisabledByConfigError: "main.pluginRefusal.disabledByConfig",
+  PluginNotTrustedError: "main.pluginRefusal.notTrusted",
+  PluginNotInstalledError: "main.pluginRefusal.notInstalled",
+  PluginMissingDependencyError: "main.pluginRefusal.waiting",
+  PluginLoadError: "main.pluginRefusal.failedToStart",
+  PluginToggleRefusedError: "main.pluginRefusal.unknown",
+};
+
 /**
  * @description Why a request failed, for the user
+ * @summary A refusal of a plugin switch is named by its error class (the server masks every
+ * other text in production) and becomes a translation key in `en` and `pt`; a masked refusal
+ * it does not know gets the general text. Another failure keeps the readable server text,
+ * without its `[Name][code]` heads, or the key of a server that did not answer.
  * @param {unknown} error - what it rejected with.
- * @returns {string} the text of the server, or the translation key of a server that did not answer.
+ * @returns {string} a translation key or the readable text of the server.
  * @function settingsFailureReason
  */
 export function settingsFailureReason(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  for (const [name, key] of Object.entries(PLUGIN_REFUSAL_KEYS)) {
+    if (raw.includes(`[${name}]`)) return key;
+  }
   const reason = formatValidationError(error);
-  return NO_ANSWER.test(reason) ? "settings.failure.offline" : reason;
+  if (NO_ANSWER.test(reason)) return "settings.failure.offline";
+  // A masked answer keeps only class heads: nothing readable is left to show.
+  return reason.replace(/\[[^\]\s]+\]\[\d+\]/g, "").trim() ? reason : "main.pluginRefusal.unknown";
 }
 
 /**

@@ -10,6 +10,10 @@ import {
 } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import {
+  PluginDisabledByConfigError,
+  PluginMissingDependencyError,
+} from "../../../src/shared/errors";
+import {
   installReporter,
   newReport,
   removeDir,
@@ -422,9 +426,9 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
   );
 
   it.each([
-    ["the configuration of the server", { disabled: ["held-plugin"] }, undefined, "turned off by the configuration of the server"],
-    ["a missing service", {}, ["not-there"], "waits for: not-there"],
-  ])("setEnabled refuses with the reason when %s keeps the plugin off, and keeps nothing", async (_why, config, inject, reason) => {
+    ["the configuration of the server", { disabled: ["held-plugin"] }, undefined, "turned off by the configuration of the server", PluginDisabledByConfigError],
+    ["a missing service", {}, ["not-there"], "waits for: not-there", PluginMissingDependencyError],
+  ])("setEnabled refuses with the reason when %s keeps the plugin off, and keeps nothing", async (_why, config, inject, reason, Failure) => {
     const persisted: string[] = [];
     await writePlugin(join(installRoot, "held-plugin"), "held-plugin", { inject });
     const loader = new PluginLoaderService();
@@ -443,7 +447,11 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
     );
     const before = (await loader.status()).find((status) => status.name === "held-plugin");
 
-    await expect(loader.setEnabled("held-plugin", true)).rejects.toThrow(reason);
+    const failure = (await loader.setEnabled("held-plugin", true).catch((error: unknown) => error)) as Error & Failure;
+
+    expect(failure).toBeInstanceOf(Failure);
+    expect(failure.code).toBe(409);
+    expect(failure.message).toContain(reason);
 
     const after = (await loader.status()).find((status) => status.name === "held-plugin");
     expect([after?.enabled, after?.state]).toEqual([false, before?.state]);

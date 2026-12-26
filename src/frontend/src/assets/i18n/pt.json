@@ -3018,6 +3018,14 @@
   "main": {
     "loading": "A carregar…",
     "pluginToggleError": "Não foi possível atualizar o estado do plugin.",
+    "pluginRefusal": {
+      "disabledByConfig": "O plugin está desligado pela configuração do servidor.",
+      "notTrusted": "O servidor não confia no plugin.",
+      "notInstalled": "O plugin não está instalado.",
+      "waiting": "O plugin aguarda outro plugin ou serviço.",
+      "failedToStart": "O plugin falhou ao iniciar.",
+      "unknown": "O servidor não alterou o plugin."
+    },
     "pluginEnabledToast": "Plugin {name} ativado.",
     "pluginDisabledToast": "Plugin {name} desativado.",
     "settingsSavedToast": "Definições guardadas.",

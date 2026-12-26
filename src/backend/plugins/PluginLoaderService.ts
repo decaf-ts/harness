@@ -56,8 +56,13 @@ import {
   asHarnessError,
   describeError,
   HarnessError,
+  PluginDisabledByConfigError,
   PluginLoadError,
   PluginManagementError,
+  PluginMissingDependencyError,
+  PluginNotInstalledError,
+  PluginNotTrustedError,
+  PluginToggleRefusedError,
 } from "../../shared/errors";
 import type { LlmProviderContribution } from "../../shared/llm/decorators";
 import type {
@@ -1614,23 +1619,27 @@ const COMPUTER_PATH = /(?:file:\/\/|(?<![\w@.\-/\\])(?:[A-Za-z]:)?(?=[\\/]))(?:[
 
 /**
  * @description The reason of a failure, fit to be shown to whoever asked
+ * @summary Keeps the first line of the message, drops any leading `[Name][code]`
+ * heads (so a refusal never shows an internal head in development), secrets,
+ * control characters and paths of the computer.
  * @param {unknown} message - message of the failure.
- * @return {string} its first line, without secrets or paths of the computer.
+ * @return {string} its first line, without secrets, heads or paths of the computer.
  * @function pluginRefusalReason
  * @category Plugins
  */
 export function pluginRefusalReason(message: unknown): string {
   const line = String(message ?? "").split("\n")[0];
-  return (sanitizeStatusError(line) ?? "").replace(COMPUTER_PATH, "<path>");
+  const plain = line.replace(/^(?:\[[^\]]+\]\[\d+\]\s*)+/, "");
+  return (sanitizeStatusError(plain) ?? "").replace(COMPUTER_PATH, "<path>");
 }
 
-/** The answer to an operator toggle that did not change the plugin. */
-function refusal(plugin: string, why: string): HarnessError {
-  return new HarnessError(
-    `Plugin "${plugin}" was not changed: ${why}`,
-    "PluginToggleRefusedError",
-    409
-  );
+/** The answer to an operator toggle that did not change the plugin; the error class carries the reason. */
+function refusal(
+  plugin: string,
+  why: string,
+  Failure: new (msg: string) => HarnessError = PluginToggleRefusedError
+): HarnessError {
+  return new Failure(`Plugin "${plugin}" was not changed: ${why}`);
 }
 
 function validateRegistryUrl(registry: string): string {
@@ -3611,7 +3620,7 @@ export class PluginLoaderService extends Service {
     if (!enabled) this.assertNotLocked(plugin);
     return this.withLifecycleLock(plugin, async (lock) => {
       if (enabled && this.isHardDisabled(plugin)) {
-        throw refusal(plugin, "it is turned off by the configuration of the server");
+        throw refusal(plugin, "it is turned off by the configuration of the server", PluginDisabledByConfigError);
       }
       const held = this.installed.get(plugin);
       const heldState = held && { desired: held.desired, state: held.state };
@@ -3652,14 +3661,13 @@ export class PluginLoaderService extends Service {
           const entry = this.installed.get(plugin);
           if (entry && heldState) Object.assign(entry, heldState);
           const waits = [...(status.missingDependencies ?? []), ...(status.missingServices ?? [])];
-          throw refusal(
-            plugin,
-            !enabled
-              ? "it is still on"
-              : waits.length
-                ? `it waits for: ${waits.join(", ")}`
-                : "the server does not trust it"
-          );
+          if (!enabled) throw refusal(plugin, "it is still on");
+          if (this.isUninstalled(plugin)) {
+            throw refusal(plugin, "it is not installed", PluginNotInstalledError);
+          }
+          throw waits.length
+            ? refusal(plugin, `it waits for: ${waits.join(", ")}`, PluginMissingDependencyError)
+            : refusal(plugin, "the server does not trust it", PluginNotTrustedError);
         }
       } catch (error) {
         restore();

@@ -4,7 +4,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError, PluginDisabledByConfigError, PluginLoadError, PluginMissingDependencyError, PluginNotInstalledError, PluginNotTrustedError, PluginToggleRefusedError } from "../../../shared/errors";
 import { pluginRefusalReason, PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { isPathInside } from "../../core/tools/FileSystemService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
@@ -223,13 +223,24 @@ export class PluginsController {
     return this.toggle(id, false);
   }
 
-  /** Turns a plugin on or off; a failure keeps its status code and tells only what may be shown. */
+  /**
+   * Turns a plugin on or off; a failure keeps its class, status code and only what may be shown.
+   * The class name survives the production masking of the server so the screen can tell the
+   * reasons apart; an unknown failure is wrapped once, never the refusal that already carries its class.
+   */
   private async toggle(id: string, enabled: boolean): Promise<PluginStatus> {
     try {
       return await this.loader.setEnabled(id, enabled, this.context);
     } catch (error: unknown) {
-      const { message, name, code } = error as { message?: string; name?: string; code?: number };
-      throw new HarnessError(pluginRefusalReason(message), name, code);
+      const reason = pluginRefusalReason((error as { message?: string })?.message);
+      const code = (error as { code?: number })?.code;
+      if (error instanceof PluginDisabledByConfigError) throw new PluginDisabledByConfigError(reason);
+      if (error instanceof PluginNotTrustedError) throw new PluginNotTrustedError(reason);
+      if (error instanceof PluginNotInstalledError) throw new PluginNotInstalledError(reason);
+      if (error instanceof PluginMissingDependencyError) throw new PluginMissingDependencyError(reason);
+      if (error instanceof PluginToggleRefusedError) throw new PluginToggleRefusedError(reason);
+      if (error instanceof PluginLoadError) throw new PluginLoadError(reason, { code });
+      throw new HarnessError(reason, "PluginRefusalError", code);
     }
   }
 
