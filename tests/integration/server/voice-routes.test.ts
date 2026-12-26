@@ -57,4 +57,38 @@ describe("harness server integration: voice routes", () => {
     );
     expect((await request(`${baseUrl}/voice/status`)).status).toBe(401);
   });
+
+  it("reads and saves the settings while the plugin is off, and keeps them for when it is on", async () => {
+    const url = `${baseUrl}/voice/settings`;
+    const saved = await request(`${baseUrl}/voice/settings`, {
+      method: "PUT",
+      headers: { ...bearer, "content-type": "application/json" },
+      body: JSON.stringify({ shortcut: "F9" }),
+    });
+    expect(saved.status).toBe(200);
+
+    await server.loader.disable("@decaf-ts/harness-voice");
+    const read = await request<Record<string, unknown>>(url, { headers: bearer });
+    expect(read.status).toBe(200);
+    expect(read.body.shortcut).toBe("F9");
+    const updated = await request<Record<string, unknown>>(url, {
+      method: "PUT",
+      headers: { ...bearer, "content-type": "application/json" },
+      body: JSON.stringify({ shortcut: "F10", language: "pt" }),
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ shortcut: "F10", language: "pt" });
+    expect((await request(url)).status).toBe(401);
+
+    // The recording routes stop with the plugin.
+    expect((await request(`${baseUrl}/voice/status`, { headers: bearer })).status).toBe(404);
+    expect((await request(`${baseUrl}/voice/transcriptions`, { method: "POST", headers: bearer })).status).toBe(404);
+    expect((await request(`${baseUrl}/voice/health`, { headers: bearer })).status).toBe(404);
+
+    await server.loader.enable("@decaf-ts/harness-voice");
+    const back = await request<Record<string, unknown>>(url, { headers: bearer });
+    expect(back.status).toBe(200);
+    expect(back.body).toMatchObject({ shortcut: "F10", language: "pt" });
+    expect((await request(`${baseUrl}/voice/status`, { headers: bearer })).status).toBe(200);
+  });
 });

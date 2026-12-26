@@ -12,6 +12,7 @@ import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { VoiceSettings } from "../shared/models/VoiceSettings.js";
 import { VoiceHealthController } from "./http/VoiceHealthController.js";
 import { VoiceController } from "./http/VoiceController.js";
+import { VoiceSettingsController } from "./http/VoiceSettingsController.js";
 import { VoiceModelsController } from "./http/VoiceModelsController.js";
 import { VoiceTranscriptionController } from "./http/VoiceTranscriptionController.js";
 import type { VoiceGpuDrivers } from "./install/gpu.js";
@@ -31,11 +32,11 @@ import { VoiceSettingsService, type VoiceSecretStoreLike } from "./services/Voic
 expose("never")(VoiceSettings);
 
 interface ControllerCapableContext extends PluginContext {
-  registerController?(controller: unknown): () => void;
+  registerController?(controller: unknown, options?: { always?: boolean }): () => void;
 }
 
 interface ModelCapableContext extends PluginContext {
-  registerModel?(model: unknown): () => void;
+  registerModel?(model: unknown, options?: { always?: boolean }): () => void;
 }
 
 /** The encrypted secret store of the host, when the server wired one. */
@@ -53,14 +54,8 @@ interface GpuCapableContext extends PluginContext {
   readonly gpu?: VoiceGpuDrivers;
 }
 
-/**
- * @description Voice harness bundle
- * @summary Registers the `VoiceSettings` model, the `/voice` controllers, the install plans of FFmpeg, the engines, the
- * models and the graphics packs, the transcription of recordings and the `harness-voice` service of the status.
- * @const voiceBundle
- * @category Plugins
- */
-export const voiceBundle = defineBundle({
+/** What runs while the plugin is on. */
+const activation = defineBundle({
   name: "voice",
   register(context: PluginContext): void {
     const ctx = context as ControllerCapableContext & ModelCapableContext & SecretCapableContext &
@@ -94,5 +89,27 @@ export const voiceBundle = defineBundle({
     voice.attach(settings);
   },
 });
+
+/**
+ * @description Voice harness bundle with what outlives a disable
+ * @summary Registers the `VoiceSettings` model, the `/voice` controllers, the install plans of FFmpeg, the engines, the
+ * models and the graphics packs, the transcription of recordings and the `harness-voice` service of the status.
+ * `registerAlways` keeps the `VoiceSettings` model and its routes mounted, so the settings still read and save after
+ * the plugin is turned off at run time. `defineBundle` keeps only `register`, so it is added here.
+ * @const voiceBundle
+ * @category Plugins
+ */
+export const voiceBundle = {
+  ...activation,
+  registerAlways(context: PluginContext): void {
+    const ctx = context as ControllerCapableContext & ModelCapableContext;
+    if (typeof ctx.registerModel === "function") {
+      ctx.effect(ctx.registerModel(VoiceSettings, { always: true }));
+    }
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(VoiceSettingsController, { always: true }));
+    }
+  },
+};
 
 export default voiceBundle;

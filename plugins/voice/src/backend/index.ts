@@ -1,5 +1,6 @@
 export * from "./bundle.js";
 export * from "./http/VoiceController.js";
+export * from "./http/VoiceSettingsController.js";
 export * from "./loopback.js";
 export * from "./http/VoiceHealthController.js";
 export * from "./services/VoiceHealthService.js";
