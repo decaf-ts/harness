@@ -782,13 +782,14 @@ export class SessionLogService extends Service {
         }
       }
     }
+    const tableSize = this.eventTable()?.size;
     const events = await this.events!.select()
       .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
       .orderBy("seq", OrderDirection.ASC)
       .execute(...args);
     this.eventCache.set(sessionId, {
       events: events as SessionEvent[],
-      tableSize: this.eventTable()?.size,
+      tableSize,
     });
     log.debug(`Read ${events.length} event(s) for session "${sessionId}"`);
     return events as SessionEvent[];
@@ -806,7 +807,9 @@ export class SessionLogService extends Service {
    * Read only the events another writer appended after the cached tail. The
    * adapter's in-memory table tells whether anything changed since the last
    * look and whether the cached tail still exists; `null` asks for a full reload
-   * when the cached tail is gone.
+   * when the cached tail is gone, or when the table holds a different number of
+   * rows up to the tail than the cache (a row written below the tail, or a
+   * duplicate, must not hide behind a max-sequence scan).
    */
   private async freshEvents(
     sessionId: string,
@@ -821,12 +824,16 @@ export class SessionLogService extends Service {
     if (entry.tableSize === table.size) return [];
     entry.tableSize = table.size;
     let max = tail;
+    let rowsUpToTail = 0;
     const prefix = `${sessionId}:`;
     for (const key of table.keys()) {
       if (typeof key !== "string" || !key.startsWith(prefix)) continue;
       const seq = Number(key.slice(prefix.length));
-      if (Number.isSafeInteger(seq) && seq > max) max = seq;
+      if (!Number.isSafeInteger(seq)) continue;
+      if (seq <= tail) rowsUpToTail += 1;
+      else if (seq > max) max = seq;
     }
+    if (rowsUpToTail !== cached.length) return null;
     if (max <= tail) return [];
     const fresh = await this.events!.select()
       .where(
@@ -1758,7 +1765,6 @@ export class SessionLogService extends Service {
       : -1;
     const extra = fresh.filter((event) => event.seq > tail);
     if (extra.length > 0) entry.events.push(...extra);
-    entry.tableSize = this.eventTable()?.size;
   }
 
   private rememberEvent(event: SessionEvent): void {
@@ -1768,7 +1774,6 @@ export class SessionLogService extends Service {
     const last = cached.length > 0 ? cached[cached.length - 1].seq : -1;
     if (event.seq === last + 1) {
       cached.push(event);
-      entry.tableSize = this.eventTable()?.size;
     } else if (event.seq <= last && cached[event.seq]?.id === event.id) {
       return;
     } else {

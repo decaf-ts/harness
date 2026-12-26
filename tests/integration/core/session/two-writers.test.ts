@@ -98,4 +98,108 @@ describe("integration: two writers of one session log", () => {
     expect((await second.history(sessionId)).map((e) => e.payload?.n)).toEqual(["first", "second"]);
   });
 
+  test("fs: a row written below the cached tail is read once its writer finishes", async () => {
+    const alias = `writers-${randomUUID()}`;
+    const first = await writer("fs", alias);
+    const second = await writer("fs", alias);
+    const { sessionId } = await first.createSession({ title: "hole" });
+    await first.append(sessionId, "user/message", { n: "first" });
+
+    const secondAdapter = (second as unknown as {
+      adapter: {
+        writeRecord: (table: string, id: string, record: unknown) => Promise<void>;
+      };
+    }).adapter;
+    const write = secondAdapter.writeRecord.bind(secondAdapter);
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => (entered = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    secondAdapter.writeRecord = async (table, id, record) => {
+      if (id === `${sessionId}:1`) {
+        entered();
+        await gate;
+      }
+      return write(table, id, record);
+    };
+    try {
+      const other = second.append(sessionId, "user/message", { n: "FROM-OTHER" });
+      await started;
+      const own = await first.append(sessionId, "user/message", { n: "mine" });
+      expect(own.seq).toBe(2);
+      expect((await first.history(sessionId)).map((e) => e.seq)).toEqual([0, 2]);
+      release();
+      await other;
+    } finally {
+      secondAdapter.writeRecord = write;
+    }
+
+    const history = await first.history(sessionId);
+    expect(history.map((e) => e.seq)).toEqual([0, 1, 2]);
+    expect(history.map((e) => e.payload?.n)).toEqual(["first", "FROM-OTHER", "mine"]);
+
+    await first.append(sessionId, "user/message", { n: "next" });
+    await first.append(sessionId, "user/message", { n: "next2" });
+    expect((await first.history(sessionId)).map((e) => e.seq)).toEqual([0, 1, 2, 3, 4]);
+    expect((await first.history(sessionId)).map((e) => e.payload?.n)).toEqual([
+      "first",
+      "FROM-OTHER",
+      "mine",
+      "next",
+      "next2",
+    ]);
+  });
+
+  test("fs: an event loaded while an own write is in flight is not hidden by the table size", async () => {
+    const alias = `writers-${randomUUID()}`;
+    const first = await writer("fs", alias);
+    const second = await writer("fs", alias);
+    const { sessionId } = await first.createSession({ title: "in-flight" });
+    await first.append(sessionId, "user/message", { n: "first" });
+    expect((await first.history(sessionId)).map((e) => e.seq)).toEqual([0]);
+
+    const firstAdapter = (first as unknown as {
+      adapter: {
+        writeRecord: (table: string, id: string, record: unknown) => Promise<void>;
+      };
+    }).adapter;
+    const write = firstAdapter.writeRecord.bind(firstAdapter);
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => (entered = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    firstAdapter.writeRecord = async (table, id, record) => {
+      if (id === `${sessionId}:1`) {
+        entered();
+        await gate;
+      }
+      return write(table, id, record);
+    };
+    try {
+      const own = first.append(sessionId, "user/message", { n: "mine" });
+      await started;
+      const other = await second.append(sessionId, "user/message", { n: "FROM-OTHER" });
+      expect(other.seq).toBe(2);
+      // A reader of the first process loads the second process's row 2 into
+      // the first adapter's table without touching its history cache.
+      await first.sessionData.open(sessionId);
+      release();
+      await own;
+    } finally {
+      firstAdapter.writeRecord = write;
+    }
+
+    expect((await first.history(sessionId)).map((e) => e.seq)).toEqual([0, 1, 2]);
+    expect((await first.history(sessionId)).map((e) => e.payload?.n)).toEqual([
+      "first",
+      "mine",
+      "FROM-OTHER",
+    ]);
+    expect((await second.history(sessionId)).map((e) => e.payload?.n)).toEqual([
+      "first",
+      "mine",
+      "FROM-OTHER",
+    ]);
+  });
+
 });
