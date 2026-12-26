@@ -40,13 +40,13 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import { HarnessInnerAriaDirective } from "@harness/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
 import { DcfHarnessWorkspacesArchiveDialogComponent } from "../archive-dialog/archive-dialog.component";
+import { DcfHarnessWorkspacesFilterComponent } from "../filter/filter.component";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
@@ -75,7 +75,6 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
     DcfDropdownComponent,
     DcfDropdownItemComponent,
     DcfEmptyStateComponent,
-    DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
@@ -83,6 +82,7 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
     DcfHarnessWorkspacesArchiveDialogComponent,
+    DcfHarnessWorkspacesFilterComponent,
     DcfHarnessWorkspacesRowComponent,
   ],
   templateUrl: "./harness-workspace-sessions-list.component.html",
@@ -248,16 +248,6 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       return;
     }
     this.store.searchExpanded.set(true);
-    this.focusSearchInput();
-  }
-
-  /**
-   * @description Clear the search query and refocus the input.
-   * @return {void}
-   * @method
-   */
-  handleSearchClear(): void {
-    this.store.clearSearch();
     this.focusSearchInput();
   }
 

@@ -100,7 +100,6 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly orchestrationButton: string;
   readonly iconButton: string;
   readonly iconButtonCompact: string;
-  readonly searchButton: string;
   readonly sectionHeader: string;
   readonly sectionHeaderButton: string;
   readonly sectionChevron: string;
@@ -119,9 +118,6 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly archivedEmptyText: string;
   readonly archivedEmptyAction: string;
   readonly overflowButton: string;
-  readonly searchBox: string;
-  readonly searchInput: string;
-  readonly searchClear: string;
   readonly searchEmpty: string;
   readonly searchStatus: string;
   readonly state: string;
@@ -168,8 +164,6 @@ export const harnessWorkspaceSessionsListTheme = {
     'inline-flex size-7 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   iconButtonCompact:
     'inline-flex size-6 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
-  searchButton:
-    'inline-flex size-5 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   sectionHeader: 'mt-2',
   sectionHeaderButton:
     'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] font-medium text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
@@ -193,11 +187,6 @@ export const harnessWorkspaceSessionsListTheme = {
     'cursor-pointer bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   overflowButton:
     'flex h-7 w-full items-center rounded-lg bg-transparent pr-3 pl-7 text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  searchBox: 'mx-1 mt-0.5 mb-1.5 flex items-center gap-1',
-  searchInput:
-    'h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] focus:border-[var(--dcf-harness-alias-border-focus)] focus:ring-3 focus:ring-[var(--dcf-harness-alias-border-focus)] focus:outline-hidden',
-  searchClear:
-    'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchEmpty: 'm-0 px-3 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   searchStatus: 'm-0 px-3 py-2.5 text-xs text-[var(--dcf-harness-fg-muted)]',
   state: 'flex flex-1 items-center justify-center gap-2 p-4 text-sm text-[var(--dcf-harness-fg-muted)]',
