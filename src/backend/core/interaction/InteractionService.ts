@@ -29,7 +29,7 @@ import {
 } from "../events/interaction-events";
 import { SessionSecretService } from "./SessionSecretService";
 import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
-import type { SessionLogService } from "../session/SessionLogService";
+import { SERVER_CLOSING, type SessionLogService } from "../session/SessionLogService";
 import { DELEGATED_SESSION_ORIGINS, type SessionEvent } from "../../../shared/session/models";
 import { notifySessionLive } from "../session/liveState";
 import type { ToolApprovalRequest } from "../tools/pipeline";
@@ -292,18 +292,24 @@ export class InteractionService extends Service {
       return entry.row;
     }
     if (options.signal) {
+      const aborted = (): { reason: string; endReason: InteractionEndReason } =>
+        this.abortEnd(options.signal);
       if (options.signal.aborted) {
-        await this.cancelInternal(id, "request aborted", "aborted", ...args).catch(
+        const end = aborted();
+        await this.cancelInternal(id, end.reason, end.endReason, ...args).catch(
           () => undefined
         );
         throw new InteractionCancelledError(
-          `Harness interaction "${id}" was aborted`,
-          "aborted"
+          end.endReason === "stopped"
+            ? "The server is stopping"
+            : `Harness interaction "${id}" was aborted`,
+          end.endReason
         );
       }
       entry.signal = options.signal;
       entry.abortListener = () => {
-        void this.cancelInternal(id, "request aborted", "aborted", ...args).catch(
+        const end = aborted();
+        void this.cancelInternal(id, end.reason, end.endReason, ...args).catch(
           () => undefined
         );
       };
@@ -444,8 +450,10 @@ export class InteractionService extends Service {
       this.secrets.release(row.sessionId, captured);
       this.ending.delete(id);
       // An abort that came during the failed write found the row claimed.
-      if (this.pending.get(id)?.signal?.aborted) {
-        await this.cancelInternal(id, "request aborted", "aborted", ...args);
+      const abortedSignal = this.pending.get(id)?.signal;
+      if (abortedSignal?.aborted) {
+        const end = this.abortEnd(abortedSignal);
+        await this.cancelInternal(id, end.reason, end.endReason, ...args);
       }
       throw error;
     }
@@ -565,6 +573,13 @@ export class InteractionService extends Service {
   private assertRunning(): void {
     if (!this.stopping) return;
     throw new InteractionCancelledError("The server is stopping", "stopped");
+  }
+
+  /** End reason for a request signal abort: the server closing stops the row; any other abort cancels it. */
+  private abortEnd(signal: AbortSignal | undefined): { reason: string; endReason: InteractionEndReason } {
+    return this.stopping || signal?.reason === SERVER_CLOSING
+      ? { reason: "server stopped", endReason: "stopped" }
+      : { reason: "request aborted", endReason: "aborted" };
   }
 
   private hasLiveWaiter(id: string): boolean {
@@ -1045,8 +1060,19 @@ export class InteractionService extends Service {
     };
     const onStop = (): void =>
       giveUp(new InteractionCancelledError("The server is stopping", "stopped"), "server stopped", "stopped");
-    const onAbort = (): void =>
-      giveUp(new InteractionCancelledError("The interaction request was aborted", "aborted"), "request aborted", "aborted");
+    const onAbort = (): void => {
+      const end = this.abortEnd(signal);
+      giveUp(
+        new InteractionCancelledError(
+          end.endReason === "stopped"
+            ? "The server is stopping"
+            : "The interaction request was aborted",
+          end.endReason
+        ),
+        end.reason,
+        end.endReason
+      );
+    };
     const timer = setTimeout(
       () => giveUp(this.eventNotStored(row.kind), "interaction event could not be stored", "cancelled"),
       INTERACTION_EVENT_RETRY_WINDOW_MS
