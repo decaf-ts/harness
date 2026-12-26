@@ -7,6 +7,9 @@ import "../core/registry/HarnessRegistry";
 import "../core/live/LiveService";
 import "../core/updates/UpdateSourceService";
 import type { UpdateSourceService } from "../core/updates/UpdateSourceService";
+import { SessionTaskSource } from "../core/info/SessionTaskSource";
+import type { HarnessJobService } from "../core/tools/builtin/job.service";
+import type { SubagentService } from "../core/subagent/SubagentService";
 import "../core/session/SessionLogService";
 import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
@@ -2384,6 +2387,16 @@ export async function bootstrapHarnessServer(
   // After the persistence booted: the updates adapter must not take its place.
   const updateSources = Service.get<UpdateSourceService>("harness-update-sources");
   updateSources.adapter();
+  const unregisterTaskSource = updateSources.register(
+    new SessionTaskSource(
+      {
+        sessions,
+        jobs: Service.get<HarnessJobService>("harness-jobs"),
+        subagents: Service.get<SubagentService>("harness-subagents"),
+      },
+      context
+    )
+  );
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -2611,6 +2624,7 @@ export async function bootstrapHarnessServer(
           }
         }
       }
+      unregisterTaskSource();
       updateSources.stop();
       while (coreSeamCleanups.length) {
         try {

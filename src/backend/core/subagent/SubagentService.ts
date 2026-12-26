@@ -50,6 +50,7 @@ interface ActiveChild {
   readonly controller: AbortController;
   readonly parentSessionId: string;
   readonly label: string;
+  readonly startedAt: number;
   readonly detach?: () => void;
 }
 
@@ -131,6 +132,7 @@ export class SubagentService extends Service {
   private maxStepsRef?: number;
   private readonly providers = new Map<string, SubagentProvider>();
   private readonly active = new Map<string, ActiveChild>();
+  private readonly changeListeners = new Set<() => void>();
 
   constructor() {
     super();
@@ -367,8 +369,10 @@ export class SubagentService extends Service {
       controller,
       parentSessionId,
       label,
+      startedAt: Date.now(),
       detach,
     });
+    this.notifyChange();
 
     log.info(`Started ${provider.name} subagent child`, {
       childSessionId,
@@ -443,6 +447,7 @@ export class SubagentService extends Service {
     } finally {
       this.active.delete(childSessionId);
       detach?.();
+      this.notifyChange();
     }
   }
 
@@ -523,8 +528,10 @@ export class SubagentService extends Service {
       controller,
       parentSessionId: descriptor.parentSessionId,
       label: descriptor.label,
+      startedAt: Date.now(),
       detach,
     });
+    this.notifyChange();
 
     log.info(`Continuing ${provider.name} subagent child`, {
       childSessionId,
@@ -620,6 +627,7 @@ export class SubagentService extends Service {
     } finally {
       this.active.delete(childSessionId);
       detach?.();
+      this.notifyChange();
     }
   }
 
@@ -640,6 +648,7 @@ export class SubagentService extends Service {
     if (!active) return false;
     const detail = nonEmpty(reason) ?? "cancelled through the subagent control surface";
     active.controller.abort(detail);
+    this.notifyChange();
     await this.sessionLog
       .append(id, SUBAGENT_CANCELLED_EVENT_TYPE, { reason: detail }, ...args)
       .catch(() => undefined);
@@ -656,6 +665,21 @@ export class SubagentService extends Service {
   }
 
   /**
+   * @description Subscribe to changes of the running child set
+   * @summary The listener is called when a child starts, is continued, starts
+   * being stopped or leaves the active set. A failing listener never interrupts
+   * the child it reports.
+   * @param {function(): void} listener - called after each change.
+   * @return {function(): void} how to stop listening.
+   */
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  /**
    * @description Running subagent descendants of one session, with their own names
    * @summary Walks the live active map through each child's parent link, so a
    * grandchild reports under a session even when its parent is active too.
@@ -663,6 +687,34 @@ export class SubagentService extends Service {
    * @return {{ id: string; label: string }[]} running child ids and their labels.
    */
   activeDescendants(parentSessionId: string): { id: string; label: string }[] {
+    return this.descendantIds(parentSessionId).map((id) => ({
+      id,
+      label: this.active.get(id)?.label ?? id,
+    }));
+  }
+
+  /**
+   * @description Running subagent descendants with their start time and stop state
+   * @summary Same walk as {@link activeDescendants}; a child is `stopping` while
+   * its abort signal is aborted and until it leaves the active set.
+   * @param {string} parentSessionId - session whose running descendants are asked for.
+   * @return {{ id: string; label: string; startedAt: number; stopping: boolean }[]} running child rows.
+   */
+  activeDescendantTasks(
+    parentSessionId: string
+  ): { id: string; label: string; startedAt: number; stopping: boolean }[] {
+    return this.descendantIds(parentSessionId).map((id) => {
+      const child = this.active.get(id);
+      return {
+        id,
+        label: child?.label ?? id,
+        startedAt: child?.startedAt ?? 0,
+        stopping: child?.controller.signal.aborted === true,
+      };
+    });
+  }
+
+  private descendantIds(parentSessionId: string): string[] {
     const found = new Set<string>();
     let changed = true;
     while (changed) {
@@ -675,10 +727,17 @@ export class SubagentService extends Service {
         }
       }
     }
-    return [...found].map((id) => ({
-      id,
-      label: this.active.get(id)?.label ?? id,
-    }));
+    return [...found];
+  }
+
+  private notifyChange(): void {
+    for (const listener of [...this.changeListeners]) {
+      try {
+        listener();
+      } catch {
+        // A listener failure must not break the child lifecycle.
+      }
+    }
   }
 
   /**

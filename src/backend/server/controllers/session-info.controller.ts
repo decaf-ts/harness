@@ -1,9 +1,20 @@
 import "reflect-metadata";
-import { Controller, Get, Param, UseGuards } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { SessionInfoService } from "../../core/info/SessionInfoService";
-import type { SessionConnectorsAnswer } from "../../../shared/session/info";
+import type {
+  SessionConnectorsAnswer,
+  SessionTasksAnswer,
+  SessionTaskStopAnswer,
+} from "../../../shared/session/info";
 import { RemoteMethodGuard } from "../auth/remote-method.guard";
 
 function info(): SessionInfoService {
@@ -31,5 +42,30 @@ export class SessionInfoController {
   @Get(":id/connectors")
   connectors(@Param("id") id: string): Promise<SessionConnectorsAnswer> {
     return info().connectors(id, this.context);
+  }
+
+  /**
+   * @description List what runs in the background for a conversation
+   * @param {string} id - the conversation id.
+   * @return {Promise<SessionTasksAnswer>} the running tasks and the count of ended ones.
+   */
+  @Get(":id/tasks")
+  tasks(@Param("id") id: string): Promise<SessionTasksAnswer> {
+    return info().tasks(id, this.context);
+  }
+
+  /**
+   * @description Stop one background task of a conversation
+   * @param {string} id - the conversation id.
+   * @param {string} taskId - job id of a command or child session id of an agent.
+   * @return {Promise<SessionTaskStopAnswer>} `{ stopped: false }` when it had already ended.
+   */
+  @Post(":id/tasks/:taskId/stop")
+  @HttpCode(200)
+  stopTask(
+    @Param("id") id: string,
+    @Param("taskId") taskId: string
+  ): Promise<SessionTaskStopAnswer> {
+    return info().stopTask(id, taskId, this.context);
   }
 }

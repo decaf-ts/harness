@@ -1,10 +1,21 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { HarnessError } from "../../../shared/errors";
-import type { SessionConnectorsAnswer } from "../../../shared/session/info";
+import type {
+  SessionConnectorsAnswer,
+  SessionTaskInfo,
+  SessionTasksAnswer,
+  SessionTaskStopAnswer,
+} from "../../../shared/session/info";
 import type { Session } from "../../../shared/session/models";
 import { withHarnessContext } from "../context";
 import type { SessionLogService } from "../session/SessionLogService";
+import type { SubagentService } from "../subagent/SubagentService";
+import type { HarnessJobService, JobViewLike } from "../tools/builtin/job.service";
+import {
+  assertDescendant,
+  collectDescendants,
+} from "../tools/builtin/subagent.shared";
 
 /**
  * @description The parts the base bundle hands to {@link SessionInfoService}
@@ -15,8 +26,20 @@ import type { SessionLogService } from "../session/SessionLogService";
 export interface SessionInfoParts {
   /** Answers the connectors of the setting. */
   connectors?: () => SessionConnectorsAnswer;
+  /** Running subagents and their durable children. */
+  subagents?: SubagentService;
+  /** Background commands and their jobs. */
+  jobs?: HarnessJobService;
   /** The session log used to prove the conversation exists. */
   sessions?: SessionLogService;
+}
+
+function taskNotFound(taskId: string): HarnessError {
+  return new HarnessError(
+    `Task "${taskId}" was not found in this conversation`,
+    "SessionTaskNotFoundError",
+    404
+  );
 }
 
 /**
@@ -71,6 +94,111 @@ export class SessionInfoService extends Service {
     await this.requireSession(sessionId, ...args);
     log.debug(`Reading connectors of session "${sessionId}"`);
     return this.parts.connectors?.() ?? { connectors: [] };
+  }
+
+  /**
+   * @description List what runs in the background for a conversation, and how many tasks ended
+   * @summary Running commands are those the job registry reports with this conversation as owner
+   * (a command of no conversation is left out); running agents are every active descendant.
+   * `ended` counts the commands that ended plus the durable descendants that are not active.
+   * @param {string} sessionId - the conversation id.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionTasksAnswer>} the running tasks and the count of ended ones.
+   * @throws {HarnessError} `SessionNotFoundError` (404) for an unknown conversation.
+   */
+  async tasks(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionTasksAnswer> {
+    const { log } = (await this.logCtx(args, "tasks", true)).for(this.tasks);
+    await this.requireSession(sessionId, ...args);
+    const jobs = this.parts.jobs;
+    const subagents = this.parts.subagents;
+    const commandViews = jobs
+      ? (await jobs.list(sessionId)).filter((job) => job.owner === sessionId)
+      : [];
+    const runningCommands = commandViews
+      .filter((job) => job.status === "running" || job.status === "stopping")
+      .map(
+        (job): SessionTaskInfo => ({
+          id: job.id,
+          kind: "command",
+          label: job.label,
+          startedAt: job.startedAt,
+          stopping: job.status === "stopping",
+        })
+      );
+    const endedCommands = commandViews.filter(
+      (job) => job.status !== "running" && job.status !== "stopping"
+    ).length;
+    const runningAgents = subagents
+      ? subagents.activeDescendantTasks(sessionId).map(
+          (task): SessionTaskInfo => ({
+            id: task.id,
+            kind: "subagent",
+            label: task.label,
+            startedAt: task.startedAt,
+            stopping: task.stopping,
+          })
+        )
+      : [];
+    const endedAgents = subagents
+      ? (await collectDescendants(subagents, sessionId, ...args)).filter(
+          (child) => !child.active
+        ).length
+      : 0;
+    log.debug(`Listed tasks of session "${sessionId}"`);
+    return {
+      running: [...runningCommands, ...runningAgents],
+      ended: endedCommands + endedAgents,
+    };
+  }
+
+  /**
+   * @description Stop one background task of a conversation
+   * @summary A command is stopped only when its owner is this conversation; an agent only when it
+   * is a descendant. Every refusal (another conversation's task, a task of none, a non-descendant
+   * agent or an unknown id) is the same `404` and stops nothing.
+   * @param {string} sessionId - the conversation id.
+   * @param {string} taskId - job id of a command or child session id of an agent.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionTaskStopAnswer>} `{ stopped: false }` when the task had already ended.
+   * @throws {HarnessError} `SessionNotFoundError` (404) for an unknown conversation;
+   * `SessionTaskNotFoundError` (404) when the task is not one of this conversation.
+   */
+  async stopTask(
+    sessionId: string,
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionTaskStopAnswer> {
+    const { log } = (await this.logCtx(args, "stopTask", true)).for(
+      this.stopTask
+    );
+    await this.requireSession(sessionId, ...args);
+    const jobs = this.parts.jobs;
+    if (jobs) {
+      let job: JobViewLike | undefined;
+      try {
+        job = await jobs.get(taskId, sessionId);
+      } catch {
+        job = undefined;
+      }
+      if (job && job.owner === sessionId) {
+        const outcome = await jobs.kill(taskId, sessionId);
+        log.debug(`Stop requested for command "${taskId}"`);
+        return { stopped: outcome === "requested" };
+      }
+    }
+    const subagents = this.parts.subagents;
+    if (!subagents) throw taskNotFound(taskId);
+    try {
+      await assertDescendant(subagents, sessionId, taskId, ...args);
+    } catch {
+      throw taskNotFound(taskId);
+    }
+    const stopped = await subagents.cancel(taskId, undefined, ...args);
+    log.debug(`Stop requested for agent "${taskId}"`);
+    return { stopped };
   }
 
   private async requireSession(

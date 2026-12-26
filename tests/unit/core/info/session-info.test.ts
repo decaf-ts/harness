@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Logging } from "@decaf-ts/logging";
-import { McpError } from "@decaf-ts/integrations";
+import { JobRegistry, McpError } from "@decaf-ts/integrations";
 import {
   connectorFailureMessage,
   loadPackagedMcpModule,
@@ -15,6 +15,25 @@ import {
   type McpServerViewLike,
 } from "../../../../src/backend/core/tools/McpToolBridge";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { SessionInfoService } from "../../../../src/backend/core/info/SessionInfoService";
+import { SessionTaskSource } from "../../../../src/backend/core/info/SessionTaskSource";
+import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
+import type {
+  LlmRequest,
+  LlmResponse,
+} from "../../../../src/backend/core/llm/LlmService";
+import {
+  HarnessJobService,
+  type JobModuleLoader,
+  type JobOutcomeLike,
+} from "../../../../src/backend/core/tools/builtin/job.service";
+import type { SubagentService } from "../../../../src/backend/core/subagent/SubagentService";
+import {
+  bootSubagentGraph,
+  teardownSubagentGraph,
+  waitUntil,
+  type SubagentTestGraph,
+} from "../subagent/support";
 import { removeDir, sleep, tempDir } from "../tools/support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -120,6 +139,158 @@ function captureLogs(): { lines: string[]; restore: () => void } {
       for (const spy of spies) spy.mockRestore();
     },
   };
+}
+
+
+interface PendingTurn {
+  readonly text: string;
+  readonly resolve: (response: LlmResponse) => void;
+  readonly reject: (error: unknown) => void;
+}
+
+/** LLM double whose requests stay pending until released or aborted. */
+class ControlledLlm implements LlmServiceLike {
+  readonly modelName = "mock-model";
+  private readonly pending: PendingTurn[] = [];
+
+  stream(request: LlmRequest): Promise<LlmResponse> {
+    return new Promise<LlmResponse>((resolve, reject) => {
+      const entry: PendingTurn = {
+        text: JSON.stringify(request.messages ?? []),
+        resolve,
+        reject,
+      };
+      this.pending.push(entry);
+      request.signal?.addEventListener(
+        "abort",
+        () => {
+          const index = this.pending.indexOf(entry);
+          if (index >= 0) this.pending.splice(index, 1);
+          reject(new Error("aborted"));
+        },
+        { once: true }
+      );
+    });
+  }
+
+  has(marker: string): boolean {
+    return this.pending.some((entry) => entry.text.includes(marker));
+  }
+
+  get waiting(): number {
+    return this.pending.length;
+  }
+
+  private respond(entry: PendingTurn): void {
+    entry.resolve({
+      message: {
+        id: `assistant-${randomUUID()}`,
+        role: "assistant",
+        content: "done",
+      },
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+      finishReason: "stop",
+      logprobs: [],
+    });
+  }
+
+  release(marker: string): void {
+    const index = this.pending.findIndex((entry) => entry.text.includes(marker));
+    if (index < 0) throw new Error(`No pending turn for ${marker}`);
+    const [entry] = this.pending.splice(index, 1);
+    this.respond(entry);
+  }
+
+  releaseAll(): void {
+    for (const entry of [...this.pending]) {
+      const index = this.pending.indexOf(entry);
+      if (index >= 0) this.pending.splice(index, 1);
+      this.respond(entry);
+    }
+  }
+}
+
+interface ControlledJob {
+  append(text: string): void;
+  updateProgress(line: string): void;
+  settle(status?: JobOutcomeLike["status"]): void;
+}
+
+/** Real job registry over a spec whose process is driven by the test. */
+function controlledJobLoader(): {
+  loader: JobModuleLoader;
+  controls: Map<string, ControlledJob>;
+} {
+  const controls = new Map<string, ControlledJob>();
+  const loader: JobModuleLoader = async () => ({
+    JobRegistry,
+    createCommandSpec: (input) => ({
+      kind: input.kind ?? "command",
+      label: input.label ?? input.argv.join(" "),
+      owner: input.owner,
+      run: (job) => {
+        let settle!: (outcome: JobOutcomeLike) => void;
+        const done = new Promise<JobOutcomeLike>((resolve) => {
+          settle = resolve;
+        });
+        controls.set(job.id, {
+          append: (text) => job.append(text),
+          updateProgress: (line) => job.updateProgress(line),
+          settle: (status = "completed") => settle({ status }),
+        });
+        return { cancel: () => undefined, done };
+      },
+    }),
+  });
+  return { loader, controls };
+}
+
+interface TasksFixture {
+  llm: ControlledLlm;
+  graph: SubagentTestGraph;
+  jobs: HarnessJobService;
+  controls: Map<string, ControlledJob>;
+  info: SessionInfoService;
+  runs: Array<Promise<unknown>>;
+  cleanup: () => Promise<void>;
+}
+
+async function setupTasks(options: { maxDepth?: number } = {}): Promise<TasksFixture> {
+  const llm = new ControlledLlm();
+  const graph = await bootSubagentGraph({
+    llm,
+    maxDepth: options.maxDepth ?? 1,
+  });
+  const { loader, controls } = controlledJobLoader();
+  const jobs = new HarnessJobService();
+  const seam = jobs as unknown as { loader: JobModuleLoader; modulePromise: unknown };
+  seam.loader = loader;
+  seam.modulePromise = undefined;
+  const info = new SessionInfoService();
+  const detach = info.initialize({
+    sessions: graph.sessions,
+    subagents: graph.subagents,
+    jobs,
+  });
+  const runs: Array<Promise<unknown>> = [];
+  const cleanup = async () => {
+    for (const run of runs) run.catch(() => undefined);
+    llm.releaseAll();
+    await Promise.allSettled(runs);
+    for (const control of controls.values()) control.settle("killed");
+    await jobs.dispose();
+    detach();
+    teardownSubagentGraph(graph);
+  };
+  return { llm, graph, jobs, controls, info, runs, cleanup };
+}
+
+function jobError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === 404
+  );
 }
 
 describe("session info service (unit)", () => {
@@ -328,6 +499,346 @@ describe("session info service (unit)", () => {
       expect(capture.lines[0]).not.toContain("{");
     } finally {
       capture.restore();
+    }
+  });
+  it("C6 lists what the conversation owns", async () => {
+    const fixture = await setupTasks({ maxDepth: 2 });
+    try {
+      const { graph, jobs, controls, info, llm, runs } = fixture;
+      const parent = await graph.sessions.createSession({
+        title: "tasks parent",
+        model: "mock-model",
+      });
+      const other = await graph.sessions.createSession({
+        title: "tasks other",
+        model: "mock-model",
+      });
+
+      const endedAgentId = `subagent-ended-${randomUUID()}`;
+      const endedAgent = graph.subagents.start({
+        parentSessionId: parent.sessionId,
+        prompt: "ENDED_AGENT",
+        label: "ended agent",
+        childSessionId: endedAgentId,
+      });
+      runs.push(endedAgent);
+      await waitUntil(() => graph.subagents.isActive(endedAgentId));
+      await waitUntil(() => llm.has("ENDED_AGENT"));
+      llm.release("ENDED_AGENT");
+      await endedAgent;
+      await waitUntil(() => !graph.subagents.isActive(endedAgentId));
+
+      const command = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "build",
+        owner: parent.sessionId,
+      });
+      await jobs.createCommandJob(
+        { argv: ["fake"], label: "other command", owner: other.sessionId },
+        other.sessionId
+      );
+      await jobs.createCommandJob({ argv: ["fake"], label: "no owner" });
+      const endedCommand = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "finished command",
+        owner: parent.sessionId,
+      });
+      controls.get(endedCommand.id)!.settle("completed");
+      await sleep(20);
+
+      const agentOneId = `subagent-one-${randomUUID()}`;
+      const agentTwoId = `subagent-two-${randomUUID()}`;
+      const agentOne = graph.subagents.start({
+        parentSessionId: parent.sessionId,
+        prompt: "RUN_ONE",
+        label: "agent one",
+        childSessionId: agentOneId,
+      });
+      runs.push(agentOne);
+      await waitUntil(() => graph.subagents.isActive(agentOneId));
+      const agentTwo = graph.subagents.start({
+        parentSessionId: agentOneId,
+        prompt: "RUN_TWO",
+        label: "agent two",
+        childSessionId: agentTwoId,
+      });
+      runs.push(agentTwo);
+      await waitUntil(() => graph.subagents.isActive(agentTwoId));
+      await waitUntil(() => llm.has("RUN_ONE") && llm.has("RUN_TWO"));
+
+      const answer = await info.tasks(parent.sessionId);
+      expect(
+        answer.running.map(({ id, kind, label }) => ({ id, kind, label }))
+      ).toEqual([
+        { id: command.id, kind: "command", label: "build" },
+        { id: agentOneId, kind: "subagent", label: "agent one" },
+        { id: agentTwoId, kind: "subagent", label: "agent two" },
+      ]);
+      for (const task of answer.running) {
+        expect(typeof task.startedAt).toBe("number");
+        expect(task.startedAt).toBeGreaterThan(0);
+        expect(task.stopping).toBe(false);
+      }
+      expect(answer.ended).toBe(2);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("C7 a continued agent counts from the continuation", async () => {
+    const fixture = await setupTasks();
+    try {
+      const { graph, info, llm, runs } = fixture;
+      const parent = await graph.sessions.createSession({
+        title: "continue parent",
+        model: "mock-model",
+      });
+      const childSessionId = `subagent-continued-${randomUUID()}`;
+      const first = graph.subagents.start({
+        parentSessionId: parent.sessionId,
+        prompt: "FIRST_TURN",
+        label: "continued agent",
+        childSessionId,
+      });
+      runs.push(first);
+      await waitUntil(() => graph.subagents.isActive(childSessionId));
+      await waitUntil(() => llm.has("FIRST_TURN"));
+      const firstStartedAt = graph.subagents
+        .activeDescendantTasks(parent.sessionId)
+        .find((task) => task.id === childSessionId)!.startedAt;
+      llm.release("FIRST_TURN");
+      await first;
+      await waitUntil(() => !graph.subagents.isActive(childSessionId));
+      await sleep(20);
+
+      const beforeContinuation = Date.now();
+      const continuation = graph.subagents.continue({
+        childSessionId,
+        prompt: "SECOND_TURN",
+      });
+      runs.push(continuation);
+      await waitUntil(() => graph.subagents.isActive(childSessionId));
+      await waitUntil(() => llm.has("SECOND_TURN"));
+      const answer = await info.tasks(parent.sessionId);
+      const task = answer.running.find((entry) => entry.id === childSessionId);
+      expect(task).toBeDefined();
+      expect(task!.startedAt).toBeGreaterThanOrEqual(beforeContinuation);
+      expect(task!.startedAt).toBeGreaterThan(firstStartedAt);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("C8 stops only a task of the conversation", async () => {
+    const fixture = await setupTasks();
+    try {
+      const { graph, jobs, controls, info, llm, runs } = fixture;
+      const parentA = await graph.sessions.createSession({
+        title: "stop A",
+        model: "mock-model",
+      });
+      const parentB = await graph.sessions.createSession({
+        title: "stop B",
+        model: "mock-model",
+      });
+      const commandA = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "command A",
+        owner: parentA.sessionId,
+      });
+      const commandEnded = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "ended command",
+        owner: parentA.sessionId,
+      });
+      controls.get(commandEnded.id)!.settle("completed");
+      await sleep(20);
+      const commandB = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "command B",
+        owner: parentB.sessionId,
+      });
+      const commandNone = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "command of none",
+      });
+
+      const agentId = `subagent-stop-${randomUUID()}`;
+      const agentRun = graph.subagents.start({
+        parentSessionId: parentA.sessionId,
+        prompt: "AGENT_RUN",
+        label: "agent A",
+        childSessionId: agentId,
+      });
+      runs.push(agentRun);
+      await waitUntil(() => graph.subagents.isActive(agentId));
+      await waitUntil(() => llm.has("AGENT_RUN"));
+      const otherAgentId = `subagent-other-${randomUUID()}`;
+      const otherAgentRun = graph.subagents.start({
+        parentSessionId: parentB.sessionId,
+        prompt: "OTHER_RUN",
+        label: "agent B",
+        childSessionId: otherAgentId,
+      });
+      runs.push(otherAgentRun);
+      await waitUntil(() => graph.subagents.isActive(otherAgentId));
+      await waitUntil(() => llm.has("OTHER_RUN"));
+
+      expect(await info.stopTask(parentA.sessionId, commandA.id)).toEqual({
+        stopped: true,
+      });
+      const stopping = await info.tasks(parentA.sessionId);
+      expect(
+        stopping.running.find((task) => task.id === commandA.id)?.stopping
+      ).toBe(true);
+      controls.get(commandA.id)!.settle("killed");
+      await sleep(20);
+
+      expect(await info.stopTask(parentA.sessionId, agentId)).toEqual({
+        stopped: true,
+      });
+      const agentResult = await agentRun;
+      expect((agentResult as { cancelled: boolean }).cancelled).toBe(true);
+      await waitUntil(() => !graph.subagents.isActive(agentId));
+
+      expect(await info.stopTask(parentA.sessionId, commandEnded.id)).toEqual({
+        stopped: false,
+      });
+
+      for (const taskId of [commandB.id, commandNone.id, otherAgentId, `unknown-${randomUUID()}`]) {
+        const error = await info
+          .stopTask(parentA.sessionId, taskId)
+          .catch((reason: unknown) => reason);
+        expect(jobError(error)).toBe(true);
+      }
+      expect((await jobs.get(commandB.id, parentB.sessionId)).status).toBe(
+        "running"
+      );
+      expect((await jobs.get(commandNone.id)).status).toBe("running");
+      expect(graph.subagents.isActive(otherAgentId)).toBe(true);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("C9 tells what changes the list and not the output", async () => {
+    const fixture = await setupTasks();
+    try {
+      const { graph, jobs, controls, info, llm, runs } = fixture;
+      const session = await graph.sessions.createSession({
+        title: "task updates",
+        model: "mock-model",
+      });
+      const source = new SessionTaskSource({
+        sessions: graph.sessions,
+        jobs,
+        subagents: graph.subagents,
+      });
+      let changes = 0;
+      const close = await source.open(session.sessionId, () => {
+        changes += 1;
+      });
+
+      let before = changes;
+      const command = await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "streaming command",
+        owner: session.sessionId,
+      });
+      expect(changes).toBeGreaterThan(before);
+
+      before = changes;
+      for (let index = 0; index < 100; index += 1) {
+        controls.get(command.id)!.append(`line ${index}\n`);
+        controls.get(command.id)!.updateProgress(`progress ${index}`);
+      }
+      expect(changes).toBe(before);
+
+      before = changes;
+      await info.stopTask(session.sessionId, command.id);
+      expect(changes).toBeGreaterThan(before);
+
+      before = changes;
+      controls.get(command.id)!.settle("killed");
+      await waitUntil(() => changes > before);
+
+      const agentId = `subagent-update-${randomUUID()}`;
+      before = changes;
+      const agentRun = graph.subagents.start({
+        parentSessionId: session.sessionId,
+        prompt: "UPDATE_AGENT",
+        label: "update agent",
+        childSessionId: agentId,
+      });
+      runs.push(agentRun);
+      await waitUntil(() => graph.subagents.isActive(agentId));
+      await waitUntil(() => changes > before);
+
+      before = changes;
+      await graph.subagents.cancel(agentId);
+      expect(changes).toBeGreaterThan(before);
+      await agentRun.catch(() => undefined);
+      await waitUntil(() => !graph.subagents.isActive(agentId));
+
+      const endAgentId = `subagent-end-${randomUUID()}`;
+      const endRun = graph.subagents.start({
+        parentSessionId: session.sessionId,
+        prompt: "END_AGENT",
+        label: "end agent",
+        childSessionId: endAgentId,
+      });
+      runs.push(endRun);
+      await waitUntil(() => graph.subagents.isActive(endAgentId));
+      await waitUntil(() => llm.has("END_AGENT"));
+      before = changes;
+      llm.release("END_AGENT");
+      await endRun;
+      await waitUntil(() => !graph.subagents.isActive(endAgentId));
+      expect(changes).toBeGreaterThan(before);
+
+      close();
+      const subagentsState = graph.subagents as unknown as {
+        changeListeners: Set<unknown>;
+      };
+      expect(subagentsState.changeListeners.size).toBe(0);
+      const jobsState = jobs as unknown as {
+        resolved(): Promise<{
+          registry: { hub: { subscriptions: Set<unknown> } };
+        }>;
+      };
+      expect((await jobsState.resolved()).registry.hub.subscriptions.size).toBe(0);
+
+      before = changes;
+      await jobs.createCommandJob({
+        argv: ["fake"],
+        label: "after close",
+        owner: session.sessionId,
+      });
+      expect(changes).toBe(before);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("C10 refuses an unknown conversation", async () => {
+    const fixture = await setupTasks();
+    try {
+      const source = new SessionTaskSource({
+        sessions: fixture.graph.sessions,
+        jobs: fixture.jobs,
+        subagents: fixture.graph.subagents,
+      });
+      const error = await source
+        .check(`missing-${randomUUID()}`)
+        .catch((reason: unknown) => reason);
+      expect(jobError(error)).toBe(true);
+      const session = await fixture.graph.sessions.createSession({
+        title: "known",
+        model: "mock-model",
+      });
+      await expect(source.check(session.sessionId)).resolves.toBeUndefined();
+    } finally {
+      await fixture.cleanup();
     }
   });
 });
