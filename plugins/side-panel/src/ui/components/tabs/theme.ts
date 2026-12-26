@@ -37,10 +37,8 @@ export interface IHarnessSidePanelTabsTheme {
   readonly cardTitle: string;
   readonly cardDescription: string;
   readonly cardAction: string;
-  readonly menu: string;
   readonly recent: string;
   readonly srOnly: string;
-  readonly menuItem: string;
 }
 
 export const harnessSidePanelTabsTheme = {
@@ -83,6 +81,4 @@ export const harnessSidePanelTabsTheme = {
     'inline-flex shrink-0 items-center rounded-full bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-xs font-medium text-[var(--dcf-harness-fg)]',
   recent: 'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   srOnly: 'sr-only',
-  menu: 'fixed z-40 flex w-52 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]',
-  menuItem: 'flex w-full cursor-pointer items-center rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
 } as const satisfies IHarnessSidePanelTabsTheme;

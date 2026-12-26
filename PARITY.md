@@ -326,6 +326,28 @@ replaced by static vendoring plus `skills-lock.json` (workflow skills); upstream
 `skill/tool-workspace-dependencies` (desktop runtime payload query) and the
 desktop self-updater remain dropped (§3 and the §4.1 terminal row).
 
+### Side panel plugin (`@decaf-ts/harness-side-panel`)
+
+`plugins/side-panel` is a copy of the Workspace right panel (`src/ui/harness/right-panel`): the
+component (`ngx-decaf-harness-side-panel-tabs`, `DcfHarnessSidePanelTabsComponent`), its theme,
+specs and README, the state service (`DcfHarnessSidePanelStateService`), the registry and the
+split tree. It is out of use: the application still runs `src/ui/harness/right-panel`. Its
+manifest is `decaf.plugin.reference` and the package is `private`, so the generated list of
+plugins, the server and `mmpm` skip it; both marks leave with the switch (step B of
+`workdocs/ai/specs/features/side-panel/plan.md`).
+
+What differs from the source:
+
+- the page gives session, workspace and folder through `registerRightPanelPage(page: RightPanelPage)`
+  in `registry.ts` (door 1); the state service and the component no longer read `WorkspaceService`;
+  the last page registered is on screen, and a hidden tab keeps its own workspace and folder;
+- the tab menu is the shared `ngx-decaf-harness-menu` (`DcfHarnessMenuComponent`), not one written by
+  hand; its rows are the plugin's `tabActions`, then Close, Close others (`disabled` with one tab of
+  the pane) and Close all;
+- `lazy-component`, `plugin-activity` and `leave-workspace.guard` stay in the host and are imported
+  from `@harness/ui`; the empty-state stub and the removal of the old storage key are not copied;
+- no settings model or section yet.
+
 ## 4.1 Third-party plugin ports
 
 Third-party plugins are vendored under `upstream/plugins/` (reference-only;

@@ -236,38 +236,11 @@
         />
       </div>
     }
-    @if (menu(); as at) {
-      <div
-        role="menu"
-        [class]="theme.menu"
-        [ngStyle]="{ left: 'min(' + at.x + 'px, calc(100vw - 14rem))', top: at.y + 'px' }"
-        [attr.aria-label]="'harness.workspace.rightPanel.tabMenu' | translate"
-        data-testid="harness-right-panel-menu"
-        (keydown)="handleMenuKeydown($event)"
-        (focusout)="handleMenuBlur($event)"
-      >
-        @for (action of menuActions(); track action.id) {
-          <button
-            #menuItem
-            type="button"
-            role="menuitem"
-            [class]="theme.menuItem"
-            [disabled]="!!action.disabled"
-            [attr.data-testid]="'harness-right-panel-menu-' + action.id"
-            (click)="handleMenuAction(action)"
-          >{{ action.labelKey | translate }}</button>
-        }
-        <button #menuItem type="button" role="menuitem" [class]="theme.menuItem" data-testid="harness-right-panel-menu-close" (click)="handleMenuClose('one')">
-          {{ 'harness.workspace.rightPanel.close' | translate }}
-        </button>
-        <button #menuItem type="button" role="menuitem" [class]="theme.menuItem" [disabled]="menuAlone()" data-testid="harness-right-panel-menu-others" (click)="handleMenuClose('others')">
-          {{ 'harness.workspace.rightPanel.closeOthers' | translate }}
-        </button>
-        <button #menuItem type="button" role="menuitem" [class]="theme.menuItem" data-testid="harness-right-panel-menu-all" (click)="handleMenuClose('all')">
-          {{ 'harness.workspace.rightPanel.closeAll' | translate }}
-        </button>
-      </div>
-    }
+    <ngx-decaf-harness-menu
+      [open]="!!menuPoint()" [point]="menuPoint()" [anchor]="menuAnchor()" [items]="menuItems()"
+      label="harness.workspace.rightPanel.tabMenu" testId="harness-right-panel-menu"
+      (selectEvent)="handleMenuSelect($event)" (closeEvent)="menuPoint.set(null)"
+    />
     @if (dropHint()) {
       <div [class]="theme.dropHint" [ngStyle]="hintStyle()" data-testid="harness-right-panel-drop"></div>
     }

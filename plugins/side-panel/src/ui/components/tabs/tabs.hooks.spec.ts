@@ -441,6 +441,19 @@ describe('opening, closing and reopening tabs', () => {
     expect(store().isOpen('s9')).toBe(true);
     fixture.destroy();
   });
+
+  it('Close of the menu closes the tab right clicked, not the one on screen', async () => {
+    register();
+    const fixture = mount();
+    for (const key of ['a', 'b']) {
+      requestRightPanelEntry('test.term', undefined, { key, title: key });
+      await settle(fixture);
+    }
+    expect(titles(fixture)).toEqual(['a', 'b']);
+    await rightClick(fixture, 'a', 'close');
+    expect(titles(fixture)).toEqual(['b']);
+    fixture.destroy();
+  });
 });
 
 describe('closing several tabs and changes that answer late', () => {

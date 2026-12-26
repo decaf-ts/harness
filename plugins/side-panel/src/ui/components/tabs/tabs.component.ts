@@ -57,6 +57,8 @@ import {
   requestComponent,
   retryComponent,
 } from "@harness/ui";
+import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import {
   acknowledgeRightPanelRequest,
   clearRightPanelUpdates,
@@ -73,7 +75,6 @@ import type {
   RightPanelGuest,
   RightPanelInstance,
   RightPanelRequest,
-  RightPanelTabAction,
   RightPanelUpdate,
 } from "../../registry";
 import { DcfHarnessSidePanelStateService } from "../../services/state.service";
@@ -94,6 +95,11 @@ import {
 import type { DropZone, PaneLeaf, PaneNode, PaneRect, PaneSplit } from "../../helpers/split-tree";
 import { harnessSidePanelTabsTheme } from "./theme";
 import type { IHarnessSidePanelTabsTheme } from "./theme";
+
+/** Row of the tab menu, with what it runs. */
+interface TabMenuItem extends IHarnessMenuItem {
+  run?(): void;
+}
 
 /** What a mounted tab component may offer about closing. */
 interface MountedTab {
@@ -125,6 +131,7 @@ const ROOT_PANE: PaneLeaf = { id: "root", tabs: [], active: null };
     DcfEmptyStateComponent,
     DcfIconComponent,
     DcfSearchbarComponent,
+    DcfHarnessMenuComponent,
     ShellResizeHandleComponent,
   ],
   templateUrl: "./tabs.component.html",
@@ -190,11 +197,31 @@ export class DcfHarnessSidePanelTabsComponent {
     const id = this.activeId();
     return listed.some((tab) => tab.id === id) ? id : (listed.at(-1)?.id ?? null);
   });
-  /** Tab menu on screen: its tab and where it was asked for. */
-  protected readonly menu = signal<{ id: string; x: number; y: number } | null>(null);
-  private readonly menuItems = viewChildren<ElementRef<HTMLButtonElement>>("menuItem");
+  /** Tab whose menu was asked for; closing the menu leaves it here. */
+  private readonly menuTab = signal<string | null>(null);
+  /** Where the tab menu was asked for, or `null` when it is closed. */
+  protected readonly menuPoint = signal<IHarnessMenuPoint | null>(null);
   /** Launcher filter text. */
   protected readonly filter = signal("");
+
+  /** Rows of the tab menu: the entries of the plugin, then Close, Close others and Close all. */
+  protected readonly menuItems = computed<readonly TabMenuItem[]>(() => {
+    if (!this.menuPoint()) return [];
+    const tab = this.tabs().find((candidate) => candidate.id === this.menuTab());
+    if (!tab) return [];
+    const actions = this.entryOf(tab)?.tabActions?.(tab.instance?.key, this.store.contextFor(tab.context)) ?? [];
+    return [
+      ...actions.map((action) => ({
+        id: action.id,
+        label: action.labelKey,
+        disabled: action.disabled,
+        run: (): void => action.run(),
+      })),
+      { id: "close", label: "harness.workspace.rightPanel.close" },
+      { id: "others", label: "harness.workspace.rightPanel.closeOthers", disabled: this.menuAlone() },
+      { id: "all", label: "harness.workspace.rightPanel.closeAll" },
+    ];
+  });
 
   /** Panel entries matching the launcher filter. */
   protected readonly filteredEntries = computed<readonly RightPanelEntry[]>(
@@ -265,12 +292,6 @@ export class DcfHarnessSidePanelTabsComponent {
           requestComponent({ loadComponent: entry.loadTitle });
         });
       }
-    });
-    effect(() => {
-      // The menu takes the focus when it opens.
-      this.menuItems()
-        .find((item) => !item.nativeElement.disabled)
-        ?.nativeElement.focus();
     });
     effect(() => {
       const request = pendingRightPanelRequest();
@@ -728,74 +749,46 @@ export class DcfHarnessSidePanelTabsComponent {
 
   /** Right click, or the context menu key, on a tab. */
   protected handleMenu(event: MouseEvent, id: string): void {
+    const point = harnessMenuPoint(event);
+    if (!point) return;
     event.preventDefault();
-    this.menu.set({ id, x: event.clientX, y: event.clientY });
+    this.menuTab.set(id);
+    this.menuPoint.set(point);
   }
 
-  /** Plugin entries of the menu's tab. */
-  protected menuActions(): readonly RightPanelTabAction[] {
-    const tab = this.tabs().find((candidate) => candidate.id === this.menu()?.id);
-    if (!tab) return [];
-    return this.entryOf(tab)?.tabActions?.(tab.instance?.key, this.store.contextFor(tab.context)) ?? [];
+  /** Button of the tab the menu was asked for; the menu gives the focus back to it. */
+  protected menuAnchor(): HTMLElement | null {
+    const id = this.menuTab();
+    const tab = id ? this.tabs().find((candidate) => candidate.id === id) : undefined;
+    return tab ? this.document.getElementById(this.tabDomId(tab)) : null;
   }
 
   /** Whether the menu's tab is the only one of its pane. */
   protected menuAlone(): boolean {
-    const id = this.menu()?.id;
+    const id = this.menuTab();
     return (id ? (this.paneOf(id)?.leaf.tabs.length ?? 0) : 0) < 2;
   }
 
-  protected handleMenuAction(action: RightPanelTabAction): void {
-    this.closeMenu();
-    action.run();
+  /** Runs the chosen row on the tab the menu was asked for. */
+  protected handleMenuSelect(item: IHarnessMenuItem): void {
+    const chosen = item as TabMenuItem;
+    if (chosen.run) {
+      chosen.run();
+      return;
+    }
+    if (item.id === "close" || item.id === "others" || item.id === "all") {
+      this.handleMenuClose(item.id === "close" ? "one" : item.id);
+    }
   }
 
   /** Close, "Close others" and "Close all" of the pane of the menu's tab. */
   protected handleMenuClose(which: "one" | "others" | "all"): void {
-    const id = this.menu()?.id;
+    const id = this.menuTab();
     const pane = id ? this.paneOf(id) : undefined;
-    this.menu.set(null);
     if (!id || !pane) return;
     const ids = which === "one" ? [id] : pane.leaf.tabs.filter((other) => which === "all" || other !== id);
     if (which === "others") this.handleActivate(id);
     void this.closeEach(ids);
-  }
-
-  /** Shuts the menu and gives the focus back to its tab. */
-  protected closeMenu(): void {
-    const id = this.menu()?.id;
-    this.menu.set(null);
-    const tab = this.tabs().find((candidate) => candidate.id === id);
-    if (tab) this.document.getElementById(this.tabDomId(tab))?.focus();
-  }
-
-  /** The focus left the menu: nothing gets it back. */
-  protected handleMenuBlur(event: FocusEvent): void {
-    const menu = event.currentTarget as HTMLElement;
-    if (!menu.contains(event.relatedTarget as Node | null)) this.menu.set(null);
-  }
-
-  /** Arrows, Home and End move in the menu; Escape and Tab close it. */
-  protected handleMenuKeydown(event: KeyboardEvent): void {
-    if (event.key === "Escape" || event.key === "Tab") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.closeMenu();
-      return;
-    }
-    const items = this.menuItems()
-      .map((item) => item.nativeElement)
-      .filter((item) => !item.disabled);
-    const index = items.indexOf(event.target as HTMLButtonElement);
-    const to: Record<string, number> = {
-      ArrowDown: index + 1,
-      ArrowUp: index - 1 + items.length,
-      Home: 0,
-      End: items.length - 1,
-    };
-    if (!(event.key in to) || !items.length) return;
-    event.preventDefault();
-    items[to[event.key] % items.length].focus();
   }
 
   /** Key of one guest tab: its panel, its entry and its instance key. */
