@@ -600,17 +600,62 @@ export const WORKSPACE_FILES_SEARCH_LIMITS = {
 } as const;
 
 /**
- * @description Default budgets of the change stream (approved door 2)
- * @summary A stream names at most 64 directories, a workspace holds at most 64
- * concurrent streams (the browser limit of 6 is gone with the one live channel,
- * AD-061), and change frames are coalesced over 200 ms.
+ * @description What a page listens to for one folder of a workspace
+ * @summary The name of the files source of the updates entry; an item of it is
+ * {@link workspaceFolderId}.
+ * @const WORKSPACE_FOLDER_UPDATES
+ * @type {string}
+ * @memberOf module:harness-files
+ */
+export const WORKSPACE_FOLDER_UPDATES = "WorkspaceFolder";
+
+/**
+ * @description The item of one folder
+ * @param {string} workspaceId - registered workspace id.
+ * @param {string} dir - workspace-relative folder, `.` for the root.
+ * @returns {string} the item id.
+ * @function workspaceFolderId
+ * @memberOf module:harness-files
+ */
+export function workspaceFolderId(workspaceId: string, dir: string): string {
+  return JSON.stringify([workspaceId, dir]);
+}
+
+/**
+ * @description Reads an item of one folder
+ * @param {string} id - text written by {@link workspaceFolderId}.
+ * @returns {Object|undefined} the workspace and the folder, or nothing for any other text.
+ * @function parseWorkspaceFolderId
+ * @memberOf module:harness-files
+ */
+export function parseWorkspaceFolderId(
+  id: string
+): { workspaceId: string; dir: string } | undefined {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(id);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(raw) || raw.length !== 2) return undefined;
+  const [workspaceId, dir] = raw as unknown[];
+  return typeof workspaceId === "string" && typeof dir === "string"
+    ? { workspaceId, dir }
+    : undefined;
+}
+
+/**
+ * @description Default budgets of the folder watches
+ * @summary A list of directories has at most 64, a workspace holds at most 1024
+ * watched folders (each one shared by all the pages that show it), and changes
+ * are coalesced over 200 ms.
  * @const WORKSPACE_FILES_CHANGE_LIMITS
  * @type {Object}
  * @memberOf module:harness-files
  */
 export const WORKSPACE_FILES_CHANGE_LIMITS = {
   maxDirs: 64,
-  maxStreamsPerWorkspace: 64,
+  maxStreamsPerWorkspace: 1024,
   coalesceMs: 200,
 } as const;
 

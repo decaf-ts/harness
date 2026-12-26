@@ -1,0 +1,133 @@
+/**
+ * @module harness/shared/updates
+ * @description What the two sides of the updates entry agree on
+ * @summary A screen asks to be told when one item changes; an update says only that, never the data.
+ * The connection types, the path, the limits and how an item is written in a topic.
+ */
+
+/**
+ * @description What may carry the updates of a page
+ * @summary A third type is one more name here, one dispatcher in the page and its entry in the server.
+ * @const CONNECTION_TYPE
+ * @category Shared
+ */
+export const CONNECTION_TYPE = {
+  SSE: "sse",
+  WEBSOCKET: "websocket",
+} as const;
+
+/** One of {@link CONNECTION_TYPE}. */
+export type ConnectionType = (typeof CONNECTION_TYPE)[keyof typeof CONNECTION_TYPE];
+
+/** Every {@link ConnectionType}, in the order of {@link CONNECTION_TYPE}. */
+export const CONNECTION_TYPES: readonly ConnectionType[] = Object.values(CONNECTION_TYPE);
+
+/** Path of the updates entry, the same for every type. */
+export const UPDATES_PATH = "/updates";
+
+/** The only operation an update names. */
+export const UPDATE_EVENT = "update";
+
+/**
+ * @description Limits of the updates entry
+ * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.
+ * @const UPDATES_LIMITS
+ * @category Shared
+ */
+export const UPDATES_LIMITS = {
+  topics: 256,
+  messageBytes: 1024 * 1024,
+  helloMs: 5_000,
+  heartbeatMs: 15_000,
+  behindBytes: 1024 * 1024,
+  retryMinMs: 1_000,
+  retryMaxMs: 10_000,
+} as const;
+
+/** Close codes of the updates WebSocket. */
+export const UPDATES_CODE = {
+  stopping: 1001,
+  badMessage: 1008,
+  token: 4401,
+} as const;
+
+/**
+ * @description One kind of item a page may listen to, registered in the server
+ * @summary `id` is the text the page gave to the item, as its screen wrote it.
+ * @interface UpdateSource
+ * @category Shared
+ */
+export interface UpdateSource {
+  /** Name of what is listened to; letters, digits and `_`. */
+  readonly name: string;
+  /**
+   * Refuses an item the caller may not listen to.
+   * @param {string} id - the item.
+   * @returns {Promise<void>} resolves when accepted, rejects when refused.
+   */
+  check(id: string): Promise<void>;
+  /**
+   * Starts telling the changes of one item. Called once for all the pages that listen to it.
+   * @param {string} id - the item.
+   * @param {function(): void} changed - to call when the item changed.
+   * @returns {Promise<function(): void>} how to stop.
+   */
+  open(id: string, changed: () => void): Promise<() => void>;
+}
+
+/** What a plugin sees of the `harness-update-sources` service. */
+export interface UpdateSourceRegistry {
+  /**
+   * @param {UpdateSource} source - the source.
+   * @returns {function(): void} takes the source back and ends every item of it.
+   */
+  register(source: UpdateSource): () => void;
+}
+
+/** One item of a topic; `id` is still encoded. */
+export interface UpdateItem {
+  readonly name: string;
+  readonly id: string;
+}
+
+/**
+ * @description An item id as written in a topic
+ * @summary A topic is split on `.` and reads `*` as any value, so neither may stay in the id.
+ * @param {string} id - the item.
+ * @return {string} the encoded id.
+ */
+export function encodeUpdateId(id: string): string {
+  return encodeURIComponent(id).replace(/\./g, "%2E").replace(/\*/g, "%2A");
+}
+
+/**
+ * @description The text a topic id stands for
+ * @param {string} id - the encoded id.
+ * @return {string} the item.
+ * @throws {URIError} for text that {@link encodeUpdateId} did not write.
+ */
+export function decodeUpdateId(id: string): string {
+  return decodeURIComponent(id);
+}
+
+/**
+ * @description The topic of one item, before decaf's dispatcher adds its last `.*`
+ * @param {string} name - what is listened to.
+ * @param {string} id - the item.
+ * @return {string} `<name>.*.<encoded id>`.
+ */
+export function updateTopic(name: string, id: string): string {
+  return `${name}.*.${encodeUpdateId(id)}`;
+}
+
+const TOPIC = /^([A-Za-z]\w*)\.\*\.([^.*]+)(?:\.\*)?$/;
+
+/**
+ * @description Reads a topic
+ * @param {unknown} topic - `<name>.*.<encoded id>`, with or without the last `.*`.
+ * @return {UpdateItem|undefined} the item, or nothing for any other text.
+ */
+export function parseUpdateTopic(topic: unknown): UpdateItem | undefined {
+  const match = typeof topic === "string" ? TOPIC.exec(topic) : null;
+  return match ? { name: match[1], id: match[2] } : undefined;
+}

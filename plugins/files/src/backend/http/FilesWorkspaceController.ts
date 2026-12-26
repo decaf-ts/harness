@@ -11,10 +11,7 @@ import {
   Query,
   Req,
   Res,
-  Sse,
 } from "@nestjs/common";
-import type { MessageEvent } from "@nestjs/common";
-import { Observable } from "rxjs";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { FilesTooLargeError, FilesValidationError } from "../../shared/errors";
@@ -38,7 +35,6 @@ import { FileMutationService } from "../services/FileMutationService";
 import { FileOpenService } from "../services/FileOpenService";
 import { FileSearchService } from "../services/FileSearchService";
 import { FileTreeService } from "../services/FileTreeService";
-import { FileWatchService } from "../services/FileWatchService";
 
 function searchService(): FileSearchService {
   return Service.get<FileSearchService>("harness-files-search");
@@ -84,10 +80,6 @@ function mutationService(): FileMutationService {
   return Service.get<FileMutationService>("harness-files-mutations");
 }
 
-function watchService(): FileWatchService {
-  return Service.get<FileWatchService>("harness-files-watch");
-}
-
 function openService(): FileOpenService {
   return Service.get<FileOpenService>("harness-files-open");
 }
@@ -117,8 +109,7 @@ function attachmentDisposition(filename: string): string {
  * @summary Mounted at `/workspaces` when the files plugin is enabled, and
  * unmounted (`404`) while it is disabled. It serves the workspace files tab:
  * `GET /workspaces/:workspaceId/files/tree`, `GET
- * /workspaces/:workspaceId/files/search`, `GET
- * /workspaces/:workspaceId/files/changes` (SSE) and `GET
+ * /workspaces/:workspaceId/files/search` and `GET
  * /workspaces/:workspaceId/files/download`. The core `files/list`, `files/read`, `files/raw` and
  * `files/meta` routes live in `src/backend/server` and are not touched here. Every
  * handler delegates to a decaf service with the injected request context.
@@ -135,7 +126,7 @@ function attachmentDisposition(filename: string): string {
 @Controller("workspaces")
 export class FilesWorkspaceController {
   static readonly description =
-    "Serves the workspace files tab routes: workspace search, the change stream and downloads.";
+    "Serves the workspace files tab routes: workspace search and downloads.";
 
   constructor(private readonly context: DecafRequestContext) {}
 
@@ -368,43 +359,5 @@ export class FilesWorkspaceController {
     } catch {
       // The client disconnected or the read failed after the headers were sent.
     }
-  }
-
-  /**
-   * @description Stream change frames for the named workspace directories
-   * @summary Validates the `dir` values, resolves the workspace and checks
-   * every directory's confinement before the stream starts, so refusals keep
-   * their status codes (`400`, `403`, `404`, `429`). The stream sends `ready`
-   * once, then coalesced `change` frames `{ dirs }`. Closing the HTTP response
-   * unsubscribes every directory and closes the `fs.watch` handles whose last
-   * subscriber left.
-   * @param {string} workspaceId - registered workspace id.
-   * @param {unknown} dir - repeatable workspace-relative directories (`.` is the root).
-   * @returns {Promise<Observable<MessageEvent>>} the SSE frame stream.
-   * @throws {FilesValidationError} (400) for missing or invalid `dir` values.
-   * @throws {WorkspaceError} (404) for an unknown workspace.
-   * @throws {FilesForbiddenError} (403) when a directory escapes the workspace.
-   * @throws {FilesStreamLimitError} (429) when the workspace holds 64 streams.
-   */
-  @Sse(":workspaceId/files/changes")
-  async changes(
-    @Param("workspaceId") workspaceId: string,
-    @Query("dir") dir: unknown
-  ): Promise<Observable<MessageEvent>> {
-    const stream = await watchService().openChanges(
-      workspaceId,
-      dir,
-      this.context
-    );
-    return new Observable<MessageEvent>((subscriber) => {
-      subscriber.next({ type: "ready", data: {} });
-      const off = stream.onDirsChanged((dirs) => {
-        subscriber.next({ type: "change", data: { dirs: [...dirs] } });
-      });
-      return () => {
-        off();
-        stream.close();
-      };
-    });
   }
 }

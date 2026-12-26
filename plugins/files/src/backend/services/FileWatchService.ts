@@ -110,12 +110,12 @@ function normalizeWatchDir(value: string): string {
 }
 
 /**
- * @description Validate and normalize the `dir` query parameters of the change stream
+ * @description Validate and normalize the directories of a change stream
  * @summary Accepts one string or a list of 1 to 64 values; refuses an empty
  * list, an empty value, an absolute value, NUL, a `..` segment and more than
  * 64 values with a 400 {@link FilesValidationError}. `.` names the root;
  * duplicates collapse in first-seen order.
- * @param {unknown} raw - raw `dir` query parameter.
+ * @param {unknown} raw - one directory or a list of them.
  * @returns {string[]} normalized workspace-relative directories (`.` for the root).
  * @throws {FilesValidationError} when a value is invalid.
  * @function normalizeWatchDirs
@@ -301,7 +301,7 @@ export class FileWatchService extends Service {
    * @summary Validates `rawDirs` with {@link normalizeWatchDirs} (400),
    * checks the directories with {@link validateWatchDirs} (404, 403), enforces
    * at most {@link WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace}
-   * concurrent streams per workspace (429), and subscribes the directories to
+   * open streams per workspace (429; the updates entry opens one for each folder), and subscribes the directories to
    * shared `fs.watch` handles. A directory missing at open time gets no handle;
    * the stream stays open.
    * @param {string} workspaceId - registered workspace id.
@@ -324,7 +324,7 @@ export class FileWatchService extends Service {
     const active = this.streamsByWorkspace.get(workspaceId) ?? new Set();
     if (active.size >= WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace) {
       throw new FilesStreamLimitError(
-        `At most ${WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace} concurrent change streams are allowed per workspace`
+        `At most ${WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace} watched folders are allowed per workspace`
       );
     }
     const stream = new WatchStream(workspaceId, dirs, () => {

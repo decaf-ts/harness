@@ -15,7 +15,10 @@ those live in `src/backend/core`. Current state only; no changelog.
 | `patch.ts` | User overlay at `~/.decaf-harness/harness.patch.json`: append prompt sections, merge settings values, enable/disable plugins. Invalid overlays raise `HarnessError` named `HarnessPatchError` (400). |
 | `events/sse.ts` | `harness-sse` service. Merges `session/event` and the agent channels (`turn/*`, `step/*`, `agent/*`, message/tool/llm channels) into one hot stream; disabled until a profile bundle enables it. Frames are `{ id, type, data }`. Also serves the single notice stream (`noticeStream`, `GET /notices/stream` and `/sse/notices/stream`): short notices mapped by `events/notices.ts` from `plugin.catalog`, `session/change`, the durable title and goal events, `goal/activation`, and `session/live`, after which it reads the whole live state of the session from the workspace registry. |
 | `events/notices.ts` | The notice vocabulary map: plugin catalogue, session created/removed/title (with optional workspace/parent/origin scope), durable goal change and activation change (`session-goal`, only the session id), and the live state of a session with its order; `toNoticeMessageEvent` serializes one notice as the `notice` SSE event. |
-| `live/LiveDoor.ts` | `GET /live` (upgrade). An upgrade passes by no middleware, so the door asks the Host and Origin rules of `createSourceRules` itself, the Origin always; the token comes only in the `hello` frame (`createTokenRule`), never in the address or a log. Pings every 15 s. `close()` ends the sockets with `1001` before the plugins stop, so the pages open their streams again. |
+| `updates/UpdatesController.ts` | SSE side of the updates entry, mounted with the web surface: `updatesModule` is decaf's `DecafStreamModule` at `/updates` in subscription mode (`GET /updates`, `POST /updates/subscribe`, `POST /updates/unsubscribe`), with `subscribe` answering only the accepted topics (at most 256) and without decaf's `/updates/:model`. REST auth and Host rules apply, the Origin rule on the posts. |
+| `updates/UpdateSubscriptions.ts` | decaf's `ObserverSubscriptionRegistry`, shared by both types: a connected page starts its items, a gone page ends them. |
+| `updates/WebSocketUpdates.ts` | The same entry over a WebSocket, behind `LiveDoor`: first message `{ token?, topics }`, later `{ topics }`, out `[name, "update", id]`; `4401` wrong token, `1008` bad message or no first message in 5 s, ping every 15 s. |
+| `live/LiveDoor.ts` | `GET /live` (upgrade) and the other WebSocket paths given in `others`, under the same Host and Origin rules. An upgrade passes by no middleware, so the door asks the Host and Origin rules of `createSourceRules` itself, the Origin always; the token comes only in the `hello` frame (`createTokenRule`), never in the address or a log. Pings every 15 s. `close()` ends the sockets with `1001` before the plugins stop, so the pages open their streams again. |
 | `live/LiveConnection.ts` | One socket, one browser tab: `hello`, then streams by name, one queue each and one frame of each in turn. A stream past 8 MiB ends alone with `error` 1013; a bad frame closes the socket with `1008`. |
 | `live/streams.ts` | The live streams of the server itself (`notices`). Frames, limits and codes: `src/shared/live.ts`. |
 | `models/settings.model.ts` | `Settings` (`harness_settings`, singleton row id `global`) carrying user-tunable values. Decorated for the UI model renderer. |
@@ -36,7 +39,9 @@ those live in `src/backend/core`. Current state only; no changelog.
 ## Transport security
 
 - CORS is disabled by default: `app.enableCors({ origin: false })` emits no
-  `Access-Control-Allow-Origin` and no credentials header. The intended client
+  `Access-Control-Allow-Origin` and no credentials header. A listed origin also
+  gets `Access-Control-Allow-Credentials: true`, which decaf's event client asks
+  for. The intended client
   is same-origin (dev proxy or static host). A fixed allowlist can be set with
   `HARNESS__CORS__ORIGINS` (comma-separated or indexed array); reflection is
   never used.

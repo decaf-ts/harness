@@ -117,8 +117,8 @@ export class FilesSearchError extends FilesError {
 
 /**
  * @description Raised when a workspace files request targets a path that escapes the workspace
- * @summary Carries status code `403`; used by the change stream and download
- * routes when a directory or file resolves outside the workspace root.
+ * @summary Carries status code `403`; used by the folder watches and the download
+ * route when a directory or file resolves outside the workspace root.
  * @param {string | Error | unknown} msg - the failure message or cause.
  * @class FilesForbiddenError
  * @extends FilesError
@@ -158,9 +158,9 @@ export class FilesTooLargeError extends FilesError {
 }
 
 /**
- * @description Raised when a workspace holds too many concurrent change streams
- * @summary Carries status code `429`; the change stream route answers it for a
- * ninth simultaneous stream in one workspace.
+ * @description Raised when a workspace holds too many watched folders
+ * @summary Carries status code `429`; the watch service throws it for a
+ * folder above the limit of one workspace.
  * @param {string | Error | unknown} msg - the failure message or cause.
  * @class FilesStreamLimitError
  * @extends FilesError
@@ -169,7 +169,7 @@ export class FilesTooLargeError extends FilesError {
  * ```typescript
  * import { FilesStreamLimitError } from "@decaf-ts/harness-files";
  *
- * throw new FilesStreamLimitError("Too many change streams for this workspace");
+ * throw new FilesStreamLimitError("Too many watched folders for this workspace");
  * ```
  */
 export class FilesStreamLimitError extends FilesError {

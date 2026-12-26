@@ -18,6 +18,17 @@ export interface LiveDoorOptions {
   /** Trailing contextual arguments given to every stream. */
   readonly args?: readonly unknown[];
   readonly limits?: Partial<LiveLimits>;
+  /** Other paths let in by the same Host and Origin rules. */
+  readonly others?: readonly DoorEntry[];
+}
+
+/** Another WebSocket path behind the door. */
+export interface DoorEntry {
+  readonly path: string;
+  /** Takes an upgrade whose Host and Origin passed. */
+  enter(request: IncomingMessage, socket: Duplex, head: Buffer): void;
+  /** Ends its sockets, when the server stops. */
+  close(): void;
 }
 
 const log = Logging.for("LiveDoor");
@@ -28,12 +39,12 @@ function refuse(socket: Duplex, status: string): void {
   socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
-function isLive(request: IncomingMessage): boolean {
-  return (request.url ?? "").split("?", 1)[0] === LIVE_PATH;
+function pathOf(request: IncomingMessage): string {
+  return (request.url ?? "").split("?", 1)[0];
 }
 
 /**
- * @description The way in of the live channel, `GET /live`
+ * @description The way in of the live channel, `GET /live`, and of the other WebSocket paths
  * @summary An upgrade passes by no middleware, so the Host and the Origin are judged here, before
  * it. The token comes in the first frame and never in the address, which ends up in logs.
  * @class LiveDoor
@@ -70,7 +81,7 @@ export class LiveDoor {
       );
       return;
     }
-    carrier.shouldUpgradeCallback = isLive;
+    carrier.shouldUpgradeCallback = (request) => this.knows(pathOf(request));
     server.on("upgrade", (request, socket, head) => this.enter(request, socket, head));
   }
 
@@ -78,17 +89,25 @@ export class LiveDoor {
   close(): void {
     this.stopping = true;
     clearInterval(this.heartbeat);
+    for (const entry of this.options.others ?? []) entry.close();
     for (const connection of [...this.connections]) connection.close(LIVE_CODE.stopping, "server stopping");
+  }
+
+  private knows(path: string): boolean {
+    return path === LIVE_PATH || (this.options.others ?? []).some((entry) => entry.path === path);
   }
 
   private enter(request: IncomingMessage, socket: Duplex, head: Buffer): void {
     socket.on("error", () => socket.destroy());
-    if (!isLive(request)) return refuse(socket, "404 Not Found");
+    const path = pathOf(request);
+    if (!this.knows(path)) return refuse(socket, "404 Not Found");
     if (this.stopping) return refuse(socket, "503 Service Unavailable");
     if (!this.options.hostAllowed(request) || !this.options.originAllowed(request)) {
-      log.debug("Live upgrade refused: Host or Origin");
+      log.debug("WebSocket upgrade refused: Host or Origin");
       return refuse(socket, "403 Forbidden");
     }
+    const other = this.options.others?.find((entry) => entry.path === path);
+    if (other) return other.enter(request, socket, head);
     this.server.handleUpgrade(request, socket, head, (accepted) => {
       const connection = new LiveConnection({
         socket: accepted,

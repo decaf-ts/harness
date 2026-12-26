@@ -5,6 +5,8 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
 import "../core/live/LiveService";
+import "../core/updates/UpdateSourceService";
+import type { UpdateSourceService } from "../core/updates/UpdateSourceService";
 import "../core/session/SessionLogService";
 import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
@@ -171,6 +173,8 @@ import { SseBridgeService } from "./events/sse";
 import { SessionStream } from "./live/session";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { LiveDoor } from "./live/LiveDoor";
+import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
+import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunStream, NoticesStream, WorkflowRunStream } from "./live/streams";
 import type { LiveService } from "../core/live/LiveService";
 import type { LiveStreamLike } from "../../shared/live";
@@ -2377,6 +2381,11 @@ export async function bootstrapHarnessServer(
     });
   }
 
+  // After the persistence booted: the updates adapter must not take its place.
+  const updateSources = Service.get<UpdateSourceService>("harness-update-sources");
+  updateSources.adapter();
+  const subscriptions = new UpdateSubscriptions(updateSources);
+
   const module = createHarnessServerModule({
     decaf,
     flavour: adapter.flavour,
@@ -2385,6 +2394,7 @@ export async function bootstrapHarnessServer(
     controllerFilter: (model) => !pluginOwnedModels.has(model),
     extraControllers,
     contributions,
+    updates: subscriptions,
   });
   const port = config.port;
   const host = config.host;
@@ -2486,7 +2496,8 @@ export async function bootstrapHarnessServer(
   // first because it is the DNS-rebinding and CSRF fence, and it also sees
   // `OPTIONS`. The authenticated request that follows the preflight still
   // passes both auth guards.
-  app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
+  // `credentials` for the listed origins: decaf's event client always sends `include`.
+  app.enableCors(corsOrigins.length ? { origin: corsOrigins, credentials: true } : { origin: false });
   app.use(restAuthGuard);
   app.use(createStreamAuthGuard(host, authToken));
   // Registered after the CORS, host, and auth middleware but before the Nest
@@ -2506,6 +2517,9 @@ export async function bootstrapHarnessServer(
     originAllowed: sources.origin,
     tokenAllowed: createTokenRule(host, authToken),
     args: [context],
+    others: includesWebSurface(profile)
+      ? [new WebSocketUpdates({ sources: updateSources, subscriptions, tokenAllowed: createTokenRule(host, authToken) })]
+      : [],
   });
   door.attach(app.getHttpServer());
   // No `enableShutdownHooks()`: its signal handler kills the process as soon as
@@ -2597,6 +2611,7 @@ export async function bootstrapHarnessServer(
           }
         }
       }
+      updateSources.stop();
       while (coreSeamCleanups.length) {
         try {
           coreSeamCleanups.pop()!();

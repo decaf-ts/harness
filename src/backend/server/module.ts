@@ -25,6 +25,8 @@ import {
   RootSseController,
   SseController,
 } from "./controllers/events.controller";
+import { updatesModule } from "./updates/UpdatesController";
+import type { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { Settings } from "./models/Settings";
 import { SkillSettings } from "../../shared/settings/SkillSettings";
 import { SkillRecord } from "./models/SkillRecord";
@@ -174,6 +176,7 @@ export const HARNESS_SERVER_MODELS = [
  * override of generated REST route exposure; merged over the secure defaults.
  * @param {Array<Type>} [extraControllers] - additional controllers to mount.
  * @param {ContributionRegistry} [contributions] - plugin contribution registry.
+ * @param {UpdateSubscriptions} [updates] - mounts the updates entry, with the web surface only.
  * @interface HarnessServerModuleOptions
  * @category Server
  */
@@ -185,6 +188,7 @@ export interface HarnessServerModuleOptions {
   controllerFilter?: (model: ModelConstructor<any>) => boolean;
   extraControllers?: readonly Type<any>[];
   contributions?: ContributionRegistry;
+  updates?: UpdateSubscriptions;
 }
 
 /**
@@ -363,7 +367,7 @@ export function createHarnessServerModule(
     options.contributions ?? new ContributionRegistry();
   return {
     module: HarnessServerModule,
-    imports: [core, models],
+    imports: [core, models, ...(includeWeb && options.updates ? [updatesModule(options.updates)] : [])],
     controllers: [
       ...harnessControllers(includeWeb),
       ...(options.extraControllers ?? []),
