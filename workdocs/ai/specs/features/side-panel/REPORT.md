@@ -1,8 +1,88 @@
-# Report: the side panel becomes a plugin, step A
+# Report: the side panel becomes a plugin, step B
 
-**Base commit:** 4c2ea21e9194855e6703c12f88047f701131ef78
+**Base commit:** 4819db4c3181df72b1e05724661f9af9a8f3db30
+
+Others commit in this branch: the implementer writes here its own `HEAD` when it starts, and the reviewer judges only the commits listed in `## Step B implementer`.
 
 ## Playbook
+
+refactoring. Route: spec, the one of step A, updated: far more than 10 files, and a contract many plugins use. One part is a feature, the three settings, whose defaults keep today's behaviour.
+
+- **Pin:** the 46 tests of the copy, the specs of the shell, of the bottom part, of the guard, lazy loading and active plugins, and `terminal-panel.service.spec.ts`. The specs of the users change imports, names and the way they give the page, never an expectation.
+- **Target shape:** `## Shape` of the plan.
+- **Subtraction:** 15 files of the old folder, the stub, the copy itself (one panel instead of two), the marks `reference` and `private`, one of the two rules that say whose tab it is.
+
+## What the code says today
+
+| Question | Answer |
+| --- | --- |
+| what changed in the old folder since the copy (`1ca6b9aa`) | three files in two commits: the size of the headings (`0b720e23`), already in both; `plugin-activity.ts` and its spec (`4ead0382`), which the copy never had and which moves as it is. **Nothing to bring** |
+| is a link in `node_modules` needed | no. The server loads each built folder of `plugins/` in place (`compiledSourcePluginDirs` in `bootstrap.ts`); the browser and its specs resolve by the paths of the frontend configs; the Node tests by the aliases of `vitest.config.ts`, where three lines are missing |
+| does the panel live while its region is closed | yes: the shell always projects it, so a guest that waits for its session enters even with the panel closed |
+| who builds `WorkspaceService` today | the first reader of the state service, in the shell. Built by the start of the plugin, the specs that turn it on would need its transport; hence the reading on demand, under `untracked`, as the service creates effects and a `computed` may not |
+| what a draft with no workspace is | the key `draft:`, which the shell treats as "still loading": "open in a new conversation" leaves it alone |
+| the proof of a drag | the tests cover the tree and the end of a drag, not a drop. C4 adds one, before the switch |
+
+## Throughput
+
+One implementer, in order. Slices 1 and 2 touch only the plugin and the lock file, and may go while the session info is built. Slice 3, the switch, waits for slice S4 of the session info and for clean files. Slice 4 is the record.
+
+## Decision
+
+Refactoring in one wave, as the owner decided for step A. No proposals: the shape was settled there. The three points of the review and the settings are decided in the plan, with the reason of each.
+
+Flagged for the owner:
+
+1. DECISION FLAGGED FOR REVIEW: point 1 of the review keeps the last clause of `fillPath` and reads the key too vs taking the clause out, which no present test refuses - without it, a page whose sessions have different folders would give a hidden tab the folder of another session.
+2. DECISION FLAGGED FOR REVIEW: a guest of a session that is not on screen waits for it vs a page answering whose session it is - no new member in the contract, and nothing is guessed.
+3. DECISION FLAGGED FOR REVIEW: three settings with today's behaviour as default (8 closed tabs, does not open in a new conversation, closes with the last tab) vs others or none - the owner has not chosen.
+4. DECISION FLAGGED FOR REVIEW: with "close with the last tab" off, the panel shows "New tab" vs an empty panel - it is what an empty panel already shows when the person opens it.
+5. DECISION FLAGGED FOR REVIEW: a changed setting reaches the other open browser tabs when they load again vs at once by the updates entry - three choices made rarely.
+6. DECISION FLAGGED FOR REVIEW: Sites and Side conversation keep their cards, with the empty state of the library at the top of the tab vs keeping the stub component, which centres it - five files less.
+7. DECISION FLAGGED FOR REVIEW: the switch goes after the session info vs before it - that work is already being built and takes the card out of the panel.
+8. DECISION FLAGGED FOR REVIEW: the Approved line quotes the words the owner said on leaving, not an approval of this plan vs waiting for him - his decision about the panel is in `instructions.md`; the validation of the delivery is his.
+
+To know: before a second page exists, files, git and terminal have to read the page of the panel and not the Workspace. It deserves a ticket; this planner could write only in this folder.
+
+## Risks looked at
+
+- **Two registries for a moment:** if one user keeps the old import, its tabs go to a registry nobody draws. One commit, the old folder deleted in it, and C14.
+- **A circle between `src/ui` and the plugin:** `src/ui` takes only the registry, which has a type and nothing else of `@harness/ui` (C19).
+- **Specs with half a Workspace:** the page of the plugin reads five members; a mock that lacks one is completed, not the product.
+- **The server that is running:** it has to be started again to serve `/side-panel/settings` and to list the plugin. Until then the panel works with the defaults.
+- **`npm ci`:** five plugins and the root declare the new package; the lock is written by the script, with no npm (C22).
+- **A build rewrites `src/frontend/src/environments/environment.ts`,** which is tracked: it is put back, never committed.
+
+## Baseline gates
+
+Not measured, by order of the request: other sessions were running their tests. The first step of the implementer is to run, at its base, the `Build:` line, `Run screen`, `Run structure`, `Run shell`, `Run users` and the specs of `../ui/harness/right-panel` and `../ui/harness/workspaces`, and to write the results here before the first edit.
+A failure that is already there is recorded and is not of this work.
+
+| Gate | Result |
+| --- | --- |
+| `validate_plan.py` | 0 errors |
+| `validate_checks.py`, without `--execute` | 0 errors |
+| `titles.sh f960a31c` | old 38, new 46, none lost |
+| lock against the manifests of the root, browser, files, git, terminal, workspaces and side-panel | equal |
+
+## Complexity
+
+7 - about 56 files of the product and 24 of tests, one commit that cannot be cut in two, a shell and four plugins that consume it, new routes and a stored row; held by the existing specs, and most of the change is an import.
+
+## Regression test
+
+required: the existing pin (C15, C21) for every behaviour of the table in the plan; new, C1 to C4 and C8 to C11 - the panel has many consumers outside the task, and dropping a dragged tab and the three points of the review have no test today.
+
+## Tokens
+
+- planner, step B: not available
+- implementer, step B: not available
+
+## Step A, the copy (approved at `f960a31c`)
+
+Base commit of step A: 4c2ea21e9194855e6703c12f88047f701131ef78
+
+### Playbook
 
 refactoring. Route: spec (step B breaks a contract many plugins use, and the two together touch far more than 10 files).
 One line of the playbook does not hold here: "no parallel old and new paths". The owner decided the two steps, and only one of the two is ever in use.
@@ -11,16 +91,16 @@ One line of the playbook does not hold here: "no parallel old and new paths". Th
 - **Target shape:** `## Shape` of the plan.
 - **Subtraction, in the copy only:** the menu written by hand with its keys and focus, the removal of the old storage key, the stub, the guard and the two general tools.
 
-## Throughput
+### Throughput
 
 One implementer, four slices in order, one commit each. Nothing to run side by side.
 
-## Decision
+### Decision
 
 The page registers itself in the registry (`registerRightPanelPage`), at the point where the context enters. Rejected: an input of the component (the shell of the application
 and the terminal read the state while the panel is not on screen) and a token (one page for the whole application).
 
-## Tried before writing
+### Tried before writing
 
 Slices 1 to 4 were done once in a copy of the repository outside the working tree, then thrown away from the delivery:
 
@@ -38,7 +118,7 @@ Slices 1 to 4 were done once in a copy of the repository outside the working tre
 Not tried: a browser, the build, the integration tests, step B. Some integration tests give the server every folder of `plugins/`, and this one has no `dist`: read in `PluginLoaderService.readPackage`,
 it reads only the manifest of a plugin that is not enabled, so no `build:plugins` entry is needed in step A.
 
-## Risks looked at
+### Risks looked at
 
 - **Two copies of the state of the module:** harmless while nobody imports the copy (C3). The list of active plugins is not copied, so both read one.
 - **Ctrl+P twice:** the second listener sees `defaultPrevented` and does nothing; in step A only one is ever mounted.
@@ -47,7 +127,7 @@ it reads only the manifest of a plugin that is not enabled, so no `build:plugins
 - **First load:** `ui/shell` reaches no component (C10); the page model that mounts the panel is already lazy.
 - **Drift:** the old panel may be corrected before step B. Step B starts by the diff of the old folder since the copy.
 
-## Decisions for the owner
+### Decisions for the owner
 
 1. DECISION FLAGGED FOR REVIEW: the mark `reference` keeps the plugin out in step A vs a new mark of its own — the present one already does it everywhere; it means "example", so it leaves in step B.
 2. DECISION FLAGGED FOR REVIEW: the lock file gets two entries by a script, with no npm, vs leaving it for the next install — without them `npm ci` refuses the repository.
@@ -61,7 +141,7 @@ To know: the shared menu is a little wider than the present one (16rem against 1
 
 The three settings are in the plan, "Settings, proposed". They do not stop step A.
 
-## Baseline gates
+### Baseline gates
 
 At the base commit. Other sessions had uncommitted changes in the tree, none in the panel.
 
@@ -74,22 +154,22 @@ At the base commit. Other sessions had uncommitted changes in the tree, none in 
 | `npm run test:frontend -- '../ui/harness/right-panel/**/*.spec.ts'` | 7 files, 42 passed |
 | `validate_plan.py`, `validate_checks.py --execute` | 0 errors |
 
-## Complexity
+### Complexity
 
 4 - about 3,800 lines, but moved by a script and held by 38 tests; the new part is the page, the menu and the package, and nobody uses the result yet.
 
-## Regression test
+### Regression test
 
 required: the 38 copied tests, which exist, and the three of `checks.md` C13, C14 and C16 - the panel has many consumers outside the task and this copy is what they will use.
 
-## Tokens
+### Tokens
 
 - planner: not available
 - implementer: not available
 
-## Step A implementer
+### Step A implementer
 
-### What was built
+#### What was built
 
 - `plugins/side-panel/`: the package (`package.json` with `decaf.plugin.reference` and `private`, `tsconfig.json`, `eslint.config.js`, `.gitignore`, `LICENSE.md`, `README.md`, `AGENTS.md`), the server entry (`src/index.ts`, `src/backend/index.ts`, an empty `src/backend/bundle.ts`), the UI entry (`src/ui/plugin.ts`, `src/ui/shell.ts`, `src/ui/public-api.ts`) and the copy of the right panel: `registry.ts`, `services/state.service.ts` and its spec, `helpers/split-tree.ts` and its spec, `components/tabs/` (component, template, theme, specs, README).
 - Slice 1: the package out of use. Lock entry written by `evidence/lock.mjs` (52 lines added, 0 removed); `plugin-list.test.ts` references `["@decaf-ts/harness-dummy", "@decaf-ts/harness-side-panel"]`; `agents-module-map.test.ts` 36 -> 37; one `side-panel/` line in the root `AGENTS.md` module map after `session-auto-resume/`. None of the forbidden files was touched (`src/backend/core/config.ts`, root `package.json`, frontend `tsconfig*.json`, `tailwind.css`, `plugins.generated.ts`, `global.scss`).
@@ -97,7 +177,7 @@ required: the 38 copied tests, which exist, and the three of `checks.md` C13, C1
 - Slice 3: `RightPanelPage`, `rightPanelPage` and `registerRightPanelPage` in `registry.ts`; `state.service.ts` and `tabs.component.ts` read `rightPanelPage()` instead of `WorkspaceService`; `enter` remembers the page of the previous key (`previousPage`) and does not adopt a draft across pages; the page is stored before the equal-key return; `inputsFor` keeps a hidden tab's own workspace and folder (`own && (own.workspaceId || own.key !== this.store.key())`); `OLD_STORAGE_KEY` and its `try` removed; specs register a page with `registerRightPanelPage` instead of providing `WorkspaceService`; new tests C13 (state) and C16 (tabs hooks); both proved to fail without their rule and pass with it.
 - Slice 4: the hand-written `role="menu"` replaced by `ngx-decaf-harness-menu`; `menuTab` (kept across close) and `menuPoint` (null when closed) signals; `menuItems` is a `computed` reading `menuPoint()`; `menuAnchor()` returns the right-clicked tab's button; `handleMenuSelect` runs the plugin action from the row or handles `close`/`others`/`all`; `handleMenuKeydown`, `handleMenuBlur`, `closeMenu`, the focus effect and `menu`/`menuItem` of `theme.ts` removed; new test "Close of the menu closes the tab right clicked, not the one on screen"; `PARITY.md` section "Side panel plugin"; `STATE.md` rows AD-099 (door 1) and AD-100 (door 2).
 
-### Slice commits
+#### Slice commits
 
 | Slice | Commit |
 | --- | --- |
@@ -108,7 +188,7 @@ required: the 38 copied tests, which exist, and the three of `checks.md` C13, C1
 
 Step B compares the old folder from `1ca6b9aaf67d17542ff80e1c8605b2ab39a469e7` (slice 2).
 
-### Proof results
+#### Proof results
 
 Build commands:
 
@@ -134,25 +214,25 @@ Build commands:
 
 Slice gates before the final run: slice 1 targeted structure 103 passed; slice 2 targeted structure 104 passed and side-panel specs 38 passed; slice 3 side-panel specs 40 passed and old specs 42 passed; slice 4 the numbers above.
 
-### Deviations
+#### Deviations
 
 None from the plan or the implementer prompt.
 
-### Decisions
+#### Decisions
 
 - `sessionId()` (private in `tabs.component.ts`) returns the page's session id or its draft session id and is used in `inputsFor` and `contextOf`; `addTo` still reads `rightPanelPage()?.draftSessionId?.()` because its key is not necessarily the page on screen.
 - The tab-menu rows are typed `TabMenuItem extends IHarnessMenuItem` with an optional `run`, so the shared menu's `selectEvent` gives back the action to run without a second lookup.
 - `menuAnchor()` is a method resolving the tab button by its DOM id; the menu's `returnTo` falls back to that button itself.
 
-### Documented symbols
+#### Documented symbols
 
 Full JSDoc comments on `RightPanelPage`, `rightPanelPage`, `registerRightPanelPage` (registry), `TabMenuItem`, `menuPoint`, `menuItems`, `menuAnchor`, `handleMenuSelect`, `handleMenuClose` and `enter`/`previousPage`; `README.md`, `AGENTS.md` and `components/tabs/README.md` of the plugin; `PARITY.md` section "Side panel plugin"; `STATE.md` AD-099 and AD-100.
 
-### Other sessions
+#### Other sessions
 
 The working tree held other sessions' uncommitted changes (`plugins/chat/src/shared/providerMark.ts`, `tests/unit/ui/provider-mark.test.ts`, untracked `workdocs/ai/specs/features/shell-wrap/`); they were not touched, staged or committed.
 
-## Fix round 1
+### Fix round 1
 
 Fixes the two refusing findings and the planner note of `REVIEW.md`, each with a test seen failing first. Only `plugins/side-panel/src/ui/components/tabs/tabs.component.ts` and `tabs.hooks.spec.ts` changed.
 
@@ -162,7 +242,7 @@ Fixes the two refusing findings and the planner note of `REVIEW.md`, each with a
 
 Gates run after the fix: `npx tsc -p tsconfig.json --noEmit`, `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`, `npx eslint tests/unit/structure`, `npx tsc -p plugins/side-panel/tsconfig.json --noEmit && npx eslint plugins/side-panel`: exit 0 each. Screen run: 4 files, 44 passed. C3, C4, C5, C10, C12, C15: exit 0. C8: old 38, new 44, none lost. Tokens: not available.
 
-## Fix round 2
+### Fix round 2
 
 Fixes refusing finding 3 of `REVIEW.md` (Re-review 1), with two tests seen failing first. Only `plugins/side-panel/src/ui/services/state.service.ts`, `plugins/side-panel/src/ui/components/tabs/tabs.component.ts` and `tabs.hooks.spec.ts` changed.
 

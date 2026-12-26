@@ -1,182 +1,201 @@
-# The side panel becomes a plugin, first as a copy nobody uses
+# The side panel becomes a plugin, step B: the switch
 
-**Approved**: 2026-12-26 - user: "Pronto, despache para fazer, manda Claude P fazer. E o planner, se precisar de um, usa um subagent com Opus."
+**Approved**: 2026-12-26 - user: "Tu tem que se virar sozinho agora aí."
 
-It orders step A (the copy). Step B (the switch) waits for the owner's word.
+The words above were said while the queue of work was handed over; the owner said nothing about this plan itself. What he decided is in `workdocs/ai/project/instructions.md`, "Right panel": a plugin of its own, locked, with settings of its own.
+Step A, the copy nobody uses, is approved at `f960a31c` (`REPORT.md`, `REVIEW.md`). This plan replaces the one of step A, which is in the history of this file.
 
 ## Problem
 
-The panel at the right of the Workspace lives in `src/ui`, the place of what has not moved to a plugin yet. It reads the Workspace by
-itself, so no other page can show it, and it cannot use the shared menu, so it keeps one written by hand. About 2,500 lines are in the
-wrong place, and any move in the middle of other work risks the panel the owner uses every day.
+The panel at the right of the Workspace exists twice: `src/ui/harness/right-panel`, which runs, and `plugins/side-panel`, a tested copy. Every correction has to be made in both (`0b720e23`), the one that runs reads the Workspace by itself, so no other page can show it,
+and it keeps a menu written by hand. Three weak points of the copy, found in its review, would reach the first page without a workspace.
 
-After step A nothing changes for a user: a complete and tested copy waits in `plugins/side-panel`. After step B, any page can show the panel.
+After this there is one panel, in the plugin, always on. The Workspace works as before, any page can show the panel by registering itself, and a person chooses three things about it in Settings. Who changes nothing sees one difference: the menu of a tab is the shared one, a little wider.
+
 ## Shape
 
-It reuses the present code and its specs line by line, `ngx-decaf-harness-menu` and `HarnessPlugin`. The rules (which panel is on screen, who takes
-the tabs of a draft) stay in the state service, which the front-end specs reach without a screen.
+It reuses the copy, its tests, `HarnessPlugin` and the settings of `plugins/dummy`; nothing of the panel is written again. The rules (whose tab it is, how many closed tabs, when it opens and closes) run in `DcfHarnessSidePanelStateService`, which the front-end specs reach without a screen;
+the check of what is saved runs in `SidePanelSettingsService`, reached by Vitest with the RAM adapter.
 
-1. the page gives session, workspace and folder -> `registry.ts` (door 1) - the last page registered is on screen; its disposer gives the panel back to the one before
-2. `DcfHarnessSidePanelStateService` (new) - the same service, reading the page of the registry in place of `WorkspaceService`; keeps tabs, panes and open state of each session
-3. files, git, terminal and browser give entries and requests -> `registry.ts` (door 1) - same functions and signatures as today
-4. `DcfHarnessSidePanelTabsComponent` (new) - draws strips, launcher, panes and the shared menu, and mounts the content
-5. out: `closed`, `restore`, `unsaved` and the other hooks of each entry (exists), as today
+1. `WorkspacesPlugin` (exists) -> `registry.ts` (exists) - registers the Workspace as the page underneath, for the whole life of the plugin
+2. `DcfHarnessSidePanelStateService` (exists) - reads the page on screen; keeps tabs, panes, closed tabs and open state of each session
+3. the plugins files, git, terminal and browser -> `registry.ts` (exists) - entries, requests and guests, with the same functions
+4. `RootShellComponent` (exists) - reads the state service: open, width, expanded, detached
+5. `DcfHarnessSidePanelTabsComponent` (exists) - draws strips, launcher, panes and menu; `WorkspacePageModel` (exists) mounts it
+6. `SidePanelPlugin` (exists) -> `SidePanelSettingsController` (door 3) - reads and saves the settings, and hands them to the state service
+7. `SidePanelSettingsService` (new) - checks them, persists `SidePanelSettings` (door 3)
 
 ```mermaid
 flowchart LR
-    P((page)) -- 1. session, workspace, folder --> R[registry.ts]
-    E((content plugins)) -- 3. entries and requests --> R
-    R -- 2. page on screen --> S[DcfHarnessSidePanelStateService]
-    S -- 4. tabs and panes --> T[DcfHarnessSidePanelTabsComponent]
-    T -- 5. hooks --> E
+    W[WorkspacesPlugin] -- 1 --> R[registry.ts]
+    R -- 2 --> S[DcfHarnessSidePanelStateService]
+    E((files, git, terminal, browser)) -- 3 --> R
+    S -- 4 --> H[RootShellComponent]
+    S -- 5 --> T[DcfHarnessSidePanelTabsComponent]
+    M[WorkspacePageModel] -- 5 --> T
+    P[SidePanelPlugin] -- 6 --> C[SidePanelSettingsController]
+    C -- 7 --> V[SidePanelSettingsService]
+    P -- 6 --> S
 ```
 
-**The files of the copy** (`plugins/side-panel/src/ui/`)
+**Changes underneath**
 
-| New file | From (`src/ui/harness/right-panel/`) | How |
-| --- | --- | --- |
-| `registry.ts` | `harness-right-panel/right-panel.registry.ts` | as is, plus the page of door 1 |
-| `services/state.service.ts`, `.spec.ts` | `right-panel-state.service.ts`, `.spec.ts` | reads the page; the tabs of a draft never pass to another page |
-| `helpers/split-tree.ts`, `.spec.ts` | `harness-right-panel/split-tree.ts`, `.spec.ts` | as is |
-| `components/tabs/tabs.component.ts`, `.html`, `.spec.ts`, `theme.ts`, `README.md` | `harness-right-panel/harness-right-panel.component.*`, `theme.ts`, `README.md` | reads the page; the shared menu; the removal of the old key `dcf-harness-right-panel-tabs` stays out, already done |
-| `components/tabs/tabs.hooks.spec.ts` | `harness-right-panel/harness-right-panel.hooks.spec.ts` | as is, but for the page |
-| `plugin.ts`, `shell.ts`, `public-api.ts` | - | the class, the light entry, the full entry |
-
-Package files: `package.json`, `tsconfig.json`, `eslint.config.js`, `.gitignore`, `LICENSE.md`, `README.md`, `AGENTS.md`, `src/index.ts`, `src/backend/index.ts`, `src/backend/bundle.ts` (empty bundle, as in the chat).
-
-**Left out of the copy, on purpose**
-
-| Part | Why | In step B |
-| --- | --- | --- |
-| `lazy-component.ts`, `plugin-activity.ts` | general tools with state in the module, used by core, providers, git, usage, dummy and the bottom part. A second copy would hold a second list of active plugins | move inside `src/ui/harness/plugins/`, exported by `@harness/ui` with the same names. The copy imports them from `@harness/ui` today |
-| `leave-workspace.guard.ts` | it knows the address `/workspace/:id`: it is of the Workspace, not of the panel | moves to `src/ui/harness/workspaces/` |
-| `harness-right-panel-stub/` | an empty state for two cards, Sites and Side conversation | not needed: the two entries give `DcfEmptyStateComponent` of the library with `data` |
-
-**How it exists without being used.** `decaf.plugin.reference: true` in its manifest: the generated list, the search of the server and `mmpm` skip it. That mark means "an example";
-here it is a loan until step B. The structure rules hold for it in full, except paths and Tailwind, which they do not ask of a reference. `private: true` keeps it out of a release.
-Two exact lists in tests change (`plugin-list.test.ts`, `agents-module-map.test.ts`) and one exception is added (`settings-empty-state.test.ts`: the launcher is not a settings card).
-
-**Resolution, tried in a clean copy of the repository.** No install and no link: the copy imports only relative files, `@harness/ui` and `@decaf-ts/harness-core/ui`,
-which `src/frontend/tsconfig.spec.json` already maps, and that file and `angular.json` already take `plugins/*/src/ui/**/*.spec.ts`. The lock file needs the new
-workspace, or `npm ci` refuses the repository (`Missing: ... from lock file`): a script writes the two entries, without npm. After pulling, the owner may run
-`npm install --legacy-peer-deps` to get the link in `node_modules`; nothing of step A needs it.
-
-**Import rules**
-
-| Who | May |
+| Front | What changes |
 | --- | --- |
-| `plugins/side-panel/src/ui` | `@harness/ui` (preferences, API address and token, resize handle, lazy loading, active plugins), `@decaf-ts/harness-core/ui`, the library. Never `WorkspaceService`, another plugin, `src/frontend` |
-| `registry.ts` | nothing at run time but `@angular/core`; from `@harness/ui` types only, so that `src/ui` can import it in step B without a circle |
-| `ui/shell` | plugin class, registry, state service: no component, so the panel stays out of the first load |
-| everybody else | step A: nothing, no file outside the plugin names it. Step B: plugins and application: `/ui/shell`; the page model: `/ui`; `src/ui`: only `/ui/registry` |
+| domain | the panel follows the page registered, not the Workspace. The Workspace is always registered, so today they are the same |
+| stored data | one new row; nothing to migrate, as the tabs live in the memory of the page. No row gives the defaults, which are today's behaviour |
+| readers | the 20 files that import the registry, the state or the component change the import, and nothing else |
 
-**Changes underneath:** nothing in step A. In step B the panel follows the page registered, not the Workspace.
+```mermaid
+erDiagram
+    SidePanelSettings
+```
 
-Data: none - nothing stored is touched
+New: `SidePanelSettings`, one row, no relation.
+
+### The three points of the review
+
+| Point | Decision | Why it is right for a panel of many pages |
+| --- | --- | --- |
+| 1. a tab opened while the folder is unknown, in a page with no workspace, may never learn it | keep the last clause of `fillPath` and make the effect also read the key: the tab learns its folder when its session is on screen | the reviewer proved that no test needs the clause. But without it, a page whose sessions have different folders gives the folder of one session to the hidden tab of another, and a terminal would open in the wrong project. The two cost one line |
+| 2. a guest of a session that is not on screen takes the page on screen as its own | a guest whose session is not on screen and has no tab yet waits: it enters when its session comes on screen. The effect already runs again then | the panel cannot know whose session it is, and guessing is the error. The old panel had it between workspaces; it leaves too |
+| 3. `mapClosed` compares only the workspace | the closed tab keeps its page, and one method of the state service answers "is this tab of the page on screen?" for open and closed tabs | two rules for one question is how it went wrong |
+
+### The settings
+
+| Field | Text in pt / en | Values | Default | What it does |
+| --- | --- | --- | --- | --- |
+| `closedTabs` | "Abas fechadas lembradas" / "Closed tabs remembered" | whole number, 0 to 50 | 8, as today | how many "New tab" offers again. A smaller number holds at once, for what is already remembered too |
+| `openInNewConversation` | "Abrir em conversa nova" / "Open in a new conversation" | on, off | off, as today | an empty conversation nobody touched starts with the panel open on "New tab", and stays open with its first message. Never the drawer of a narrow window |
+| `closeWithLastTab` | "Fechar com a última aba" / "Close with the last tab" | on, off | on, as today | off: the panel stays open and shows "New tab" |
+
+The section is "Painel lateral" in pt and "Side panel" in en. A locked plugin shows no switch. A change holds at once in the tab of the browser that made it, and in the others when they load again.
+
+### The files, by a search of 2026-12-26 at `d026eb15`
+
+The search is in the prompt of the implementer and is run again before the switch: other work is changing some of these files. About 56 files of the product, 24 tests and 20 documents.
+
+| Group | Files |
+| --- | --- |
+| the plugin | `package.json`, `src/index.ts`, `src/backend/{index,bundle}.ts`, `src/ui/{plugin,shell,registry,public-api}.ts`, `src/ui/services/state.service.ts`, `src/ui/components/tabs/tabs.component.ts`; new: `src/shared/{index.ts,constants/tables.ts,models/SidePanelSettings.ts}`, `src/backend/settings.{service,controller}.ts`, `src/ui/i18n/{en,pt}.json` |
+| moved, inside `src/ui/harness/` | `lazy-component.*` and `plugin-activity.*` to `plugins/`; `leave-workspace.guard.*` to `workspaces/` |
+| deleted | the other 15 files of `src/ui/harness/right-panel/` |
+| other import, `src/ui/harness/` | `public-api.ts`; in `workspaces/`: `workspace.service.ts`, `harness-workspaces-page/*.component.ts`, `harness-workspace-sessions-list/*.component.ts`, `composer-mic.registry.ts`, `workspace-branch.registry.ts`, `workspace-worktree.registry.ts`, `bottom/bottom.{registry,component}.ts` |
+| other import, plugins | `browser/src/ui/panels.ts`; `files/src/ui/panels.ts`, `files/src/ui/services/{chat.service,tabs}.ts`; `git/src/ui/helpers/host.service.ts`; `terminal/src/ui/panel/{terminal-panel.service,terminal-tabs}.ts`; `workspaces/src/ui/{plugin,slots}.ts`; `package.json` of these five |
+| the application | `src/frontend/src/app/`: `app.config.ts`, `components/shell/root-shell.component.ts`, `pages/workspace/WorkspacePageModel.ts`, `plugins/panel-stubs.registration.ts`, comment of `components/shell-menu-actions/menu-actions.registry.ts`; `src/frontend/src/{global.scss,tailwind.css,test-setup.ts}`; `plugins/inspector-panel.registration.ts` only if the session info has not deleted it |
+| turning it on | `src/backend/core/config.ts`; root `package.json`, `package-lock.json`; `src/frontend/{tsconfig,tsconfig.spec}.json`, `src/frontend/src/app/plugins/{tsconfig.browser-app.json,plugins.generated.ts}`; **`vitest.config.ts`** (the old plan missed it: there is no link in `node_modules`, and the Node tests that reach `@harness/ui` would not find the registry) |
+| front-end specs | `root-shell.component`, `root-shell.panel-state`, `plugin-panels`, `workspace.service`, the two components of `workspaces/`, `bottom.component`, `core/.../provide`, `plugin.spec.ts` of browser, dummy, files, git, terminal and workspaces, `files/.../chat.service`, `terminal-panel.service` |
+| Node tests | `plugin-list`, `boot-config`, `settings-manifests`, `settings-number-required`, **`plugins/browser/structure`** (its list of allowed imports); new: `plugins/side-panel/tests/unit/bundle.test.ts`, `tests/integration/server/side-panel-plugin.test.ts` |
+| documents | root `AGENTS.md`, `README.md`, `PARITY.md`, `DESIGN.md`; `src/ui/harness/README.md`; `src/backend/plugins/AGENTS.md`; the plugins side-panel, files, terminal, workspaces, chat; `workdocs/{4-Description,5-HowToUse,architecture,plugin-catalog,plugin-development}.md`; `instructions.md`; skills `harness-plugin` and `harness-ui-components`; `STATE.md`; the ticket |
+
+What stays as it is: the test ids `harness-right-panel-*`, the texts `harness.workspace.rightPanel.*` (also of the terminal, files, browser and the bottom part) and the `RightPanel` names of the registry. The cards Sites and Side conversation stay, with the empty state of the library in place of the stub.
+
+**Who may import what.** `src/ui` takes from the plugin only `@decaf-ts/harness-side-panel/ui/registry`, which has nothing of `@harness/ui` at run time, so no circle closes. Plugins and the application take `/ui/shell`; the page model takes `/ui`.
+`lazy-component` and `plugin-activity` stay in `@harness/ui`, with the same names: they are general, and the core, git, providers and usage plugins use them.
+
+### Order against the other work
+
+| Work | Order | What the second adapts |
+| --- | --- | --- |
+| session info (`TICKET-26-12-2026-05`), already being built | **first**, at least its slice S4 (icon, box, card out of the panel). Slices 1 and 2 of this plan touch only `plugins/side-panel` and the lock file, and may go beside it | this one: `inspector-panel.registration.ts` is gone; `WorkspacePageModel`, the shell, `plugin.ts` and `slots.ts` of the workspaces plugin have the new region and slots, which stay; new files may import the registry, and the search finds them |
+| connections, step 1 (Git), committed | done | nothing: `host.service.ts` changes one import |
+| texts, settings menu, side menu | they are in `src/frontend/src/app/components` and the catalogues | nothing in common but `root-shell.component.ts`: the switch waits for a clean file |
+| `TICKET-26-12-2026-01`, the rename of `open-with` | apart | the ticket stays open for it |
 
 ## Surface
 
-None - nothing consumed outside
+| Route | In | Out | Status | Who |
+| --- | --- | --- | --- | --- |
+| `GET /side-panel/settings` | nothing | `{ id, closedTabs, openInNewConversation, closeWithLastTab }` | `200`, `401` | who may call the server, as the settings of every plugin; the rest `401` |
+| `PUT /side-panel/settings` | any of the three fields | the same, after the save | `200`, `400`, `401` | same. `400` for an unknown field or a value out of the table, and nothing is saved |
 
 ## Landing
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| 1. how a page gives its context | `registerRightPanelPage(page: RightPanelPage): () => void` with `{ sessionId(): string \| null; draftSessionId?(): string \| null; workspaceId(): string \| null; workspacePath(): string \| undefined; hasSession?(id: string): boolean }` | an input of the component - the shell of the application and the terminal read the state service while the panel is not on screen; a token - holds one page for the whole application |
-| 2. package and names | `@decaf-ts/harness-side-panel`, id `side-panel`, `ngx-decaf-harness-side-panel-tabs`; the registry keeps its `RightPanel` names | new names in the registry - step B would change every line of its users and not only the import |
+| 1. how a page gives its context (`AD-099`, exists), with one line more in the contract: `workspacePath()` is `undefined` until the folder **of the session on screen** is known | `registerRightPanelPage(page: RightPanelPage): () => void`; a page that leaves and comes back registers the same object | one folder for a page - a page of projects has one for each session |
+| 2. the light entry of the registry | `@decaf-ts/harness-side-panel/ui/registry` | `/ui/shell` for `src/ui` too - it imports `@harness/ui`, which closes a circle |
+| 3. what is stored, and its routes | table `harness_side_panel_settings`, one row `id: "side-panel"`; model `SidePanelSettings` with `closedTabs: number`, `openInNewConversation: boolean`, `closeWithLastTab: boolean`; section `side-panel.settings`, order 55 | fields of `WorkspaceSettings` - other pages will show the panel; the browser storage - the choice would not follow the person |
+| 4. always on | `@decaf-ts/harness-side-panel` in `DEFAULT_ENABLED_PLUGINS` and in `LOCKED_PLUGINS` | default only - turned off, the shell and four plugins would call a panel that is not there |
 
-The Workspace, in step B, in `start()` of `plugins/workspaces/src/ui/plugin.ts`, for the whole life of the plugin (which is locked), so it is always the page underneath:
-
-```ts
-const workspaces = inject(WorkspaceService);
-inject(DestroyRef).onDestroy(
-  registerRightPanelPage({
-    sessionId: workspaces.activeSessionId,
-    draftSessionId: workspaces.draftSessionId,
-    workspaceId: workspaces.activeWorkspaceId,
-    workspacePath: () => workspaces.activeWorkspace()?.path,
-    hasSession: (id) => workspaces.sessions().some((session) => session.sessionId === id),
-  })
-);
-```
-
-Another page registers itself when it opens and disposes when it closes. The proof in step A is a page with a session and a folder and no workspace.
 - Nothing else in this change is hard to reverse
 
 ## Criteria
 
-### S1: the plugin exists and nobody uses it (P1)
+### S1: a tab belongs to its page (P1)
+
+The three points of the review, in the plugin, before anybody uses it.
+
 **Acceptance Criteria**
 
-1. The plugin `side-panel` SHALL follow every structure rule of plugins, with no row in the table of pending work
-2. The system SHALL leave it out of the generated list of plugins, of the search of the server and of the start of `mmpm`
-3. The system SHALL have no file outside `plugins/side-panel` that imports it, and `src/ui/harness/right-panel/` SHALL be the same as at the base commit
-4. The lock file SHALL hold the workspace, equal to its manifest
+1. WHEN a tab was opened in a page with no workspace while its folder was unknown THEN it SHALL get the folder of its own session when that session is on screen, and SHALL keep it when hidden; it SHALL never get the folder of another session or page
+   - opened in `p1` with no folder; `p2` on screen gives `/b` → still none; `p1` on screen gives `/a` → `/a`; back to `p2` → `/a`
+2. WHEN a guest arrives for a session that is not on screen and has no tab THEN the panel SHALL add it when that session comes on screen, with the workspace and the folder of then
+   - guest of `s2` (workspace `w2`, `/two`) while `s1` (`w1`, `/one`) is on screen → no tab; `s2` on screen → one tab, `/two`
+3. WHEN a page with no workspace renames or drops tabs THEN the recently closed tabs of another page SHALL stay, and those of its own sessions SHALL follow
 
-### S2: the copy does what the panel does (P1)
+### S2: the panel has settings (P1)
+
 **Acceptance Criteria**
 
-5. The copy SHALL pass every test of the present component, hooks, state and split tree (38), with the same titles
-6. The light entry SHALL import no component, and `registry.ts` SHALL import nothing of `@harness/ui` at run time
+4. WHILE nobody saved a setting the panel SHALL do what it does today: 8 closed tabs, closed in a new conversation, closed with its last tab
+5. WHEN a person sets the number of closed tabs THEN "New tab" SHALL offer at most that many, at once, also of those already closed; `0` offers none
+6. WHERE "open in a new conversation" is on, WHEN an empty conversation of a workspace comes on screen THEN the panel SHALL open on one "New tab" and SHALL stay open when the first message is sent
+   - closed by the person → stays closed; settings that arrive after the conversation → opens then; a conversation that already exists → as it was; a narrow window → the drawer stays closed
+7. WHERE "close with the last tab" is off, WHEN the last tab of the session on screen closes THEN the panel SHALL stay open with one "New tab"
+   - also when only the server had opened it; a panel the person had closed stays closed when a file of a hidden session is deleted
+8. IF a value is out of the table or a field is unknown THEN the system SHALL answer `400` with the name of the field, and SHALL save nothing
+9. WHEN the server starts again THEN the saved values SHALL be there; IF the read fails THEN the panel SHALL use the defaults and ask again with the next conversation
+10. The section SHALL be "Painel lateral" in pt and "Side panel" in en, with no switch, and every text SHALL exist in both
 
-### S3: any page can show it (P1)
+### S3: one panel (P1)
+
 **Acceptance Criteria**
 
-7. The plugin SHALL not name `WorkspaceService`
-8. WHEN a page with a session, a folder and no workspace registers THEN the panel SHALL follow its session; WHEN it leaves THEN the panel SHALL follow the page before it
-9. IF another page is on screen THEN the system SHALL leave a draft its tabs, and each hidden tab its own workspace and folder, also when it has no workspace
+11. The folder `src/ui/harness/right-panel` SHALL not exist, and nothing SHALL name it, its component or its state class
+12. The plugin SHALL be on in every start, and turning it off or removing it SHALL answer `409`
+13. The folder `src/ui` SHALL take only the registry of the plugin, and the panel SHALL stay out of the first load
+14. The Workspace SHALL be the page underneath, and SHALL be built only when somebody asks for it, as today
+15. The panel SHALL keep every behaviour of the table below
 
-### S4: the shared menu (P1)
-**Acceptance Criteria**
+**How each behaviour is proven after the switch**
 
-10. WHEN the user right clicks a tab THEN the system SHALL show `ngx-decaf-harness-menu` with the entries of the plugin, Close, Close others and Close all, the third one disabled in a pane with one tab
-11. WHEN the user chooses a row THEN the system SHALL act on the tab that was right clicked, also after the menu closed
-
-## Step B, on the owner's word, in ONE commit
-
-First port what changed in the old folder since the copy: `git diff <commit of slice 2> HEAD -- src/ui/harness/right-panel`. Then, in this order:
-
-1. **Move** `lazy-component.*` and `plugin-activity.*` to `src/ui/harness/plugins/`, `leave-workspace.guard.*` to `src/ui/harness/workspaces/`; correct `src/ui/harness/public-api.ts`, `src/frontend/src/test-setup.ts` and, in `src/ui/harness/workspaces/`, `composer-mic.registry.ts`, `workspace-branch.registry.ts`, `workspace-worktree.registry.ts`, `bottom/bottom.registry.ts`, `bottom/bottom.component.ts` and its spec.
-2. **Turn on**: take `reference` and `private` out of `plugins/side-panel/package.json`; a catalogue entry in its bundle (`p9m-catalogue-live.test.ts` asks one of each plugin); `src/backend/core/config.ts` (default and locked lists); root `package.json` (dependency, `build:plugins`); `package-lock.json`; `/ui`, `/ui/shell` and `/ui/registry` in `src/frontend/tsconfig.json`, `tsconfig.spec.json` and `src/app/plugins/tsconfig.browser-app.json` (with `include` and `exclude`); `src/frontend/src/tailwind.css`; `npm run plugin-list`.
-3. **Bind the Workspace**: `plugins/workspaces/src/ui/plugin.ts` (above) and `slots.ts`.
-4. **Change the import** (and the two class names) in: `src/frontend/src/app/`: `components/shell/root-shell.component.ts`, `app.config.ts`, `pages/workspace/WorkspacePageModel.ts`, `plugins/inspector-panel.registration.ts`, `plugins/panel-stubs.registration.ts` (stub out), comment of `components/shell-menu-actions/menu-actions.registry.ts`; `src/ui/harness/workspaces/`: `workspace.service.ts`, `harness-workspaces-page/*.component.ts`, `harness-workspace-sessions-list/*.component.ts`, `leave-workspace.guard.ts`; `plugins/`: `browser/src/ui/panels.ts`, `files/src/ui/panels.ts`, `files/src/ui/services/{chat.service,tabs}.ts`, `git/src/ui/helpers/host.service.ts`, `terminal/src/ui/panel/{terminal-panel.service,terminal-tabs}.ts`; selector in `src/frontend/src/global.scss` (the search field of the launcher).
-5. **Their specs**, which also register a page: `root-shell.component.spec.ts`, `root-shell.panel-state.spec.ts`, `plugin-panels.spec.ts`, `workspace.service.spec.ts`, the specs of the two components of item 4, `plugins/core/src/ui/plugin/provide.spec.ts`, and `plugin.spec.ts` of browser, dummy, files, git, terminal and workspaces, `files/.../chat.service.spec.ts`, `terminal-panel.service.spec.ts`.
-6. **Node tests**: `plugin-list.test.ts` (list, references, a contract for the five files of the application), `boot-config.test.ts`.
-7. **Delete** `src/ui/harness/right-panel/` and its lines in `public-api.ts`.
-8. **Documents**: root `AGENTS.md` (map, locked plugins, what `src/ui` may import), `instructions.md`, `README.md`, `PARITY.md`, `DESIGN.md`, `src/ui/harness/README.md`, `src/backend/plugins/AGENTS.md`, `plugins/files/{README,AGENTS}.md`, skills `harness-plugin` and `harness-ui-components` (`which-component.md`); the ticket gets what is left (Open with).
-
-Nothing was lost when: `git grep -n "harness/right-panel\|HarnessRightPanelComponent\|DcfHarnessRightPanelStateService"` finds nothing outside `workdocs`; the 38 titles plus those of the guard, lazy loading and activity still run; the
-whole front-end suite, `tests/unit` and the three type checks pass; the production build has the panel in no chunk of the first load; and the owner tries: open, close and reopen a tab, drag to split, right click, Ctrl+P with the terminal focused, unsaved file on Close and on leaving, a new conversation with a tab open, archive a session with a terminal, a terminal of the agent, the narrow window.
-
-## Settings, proposed (the owner chooses; nothing of them in step A)
-
-| Option | Default, as today | Where it is in the code |
-| --- | --- | --- |
-| How many closed tabs "New tab" remembers | 8 | `PANEL_RECENTLY_CLOSED_MAX` |
-| Open the panel in a new conversation | off | `isOpen()`: closed until it has a tab |
-| Close the panel with its last tab | on | `shutIfEmpty()` |
-
-The contract asks nothing of a plugin with no settings, so step A has no model, route or empty section. The options come with step B or after it.
+| Behaviour | Proof |
+| --- | --- |
+| tabs: open, activate, order, one per instance, state kept | `tabs.component.spec.ts` (`[C85]`, `[C35]`, `lists file tabs before panel tabs`, `gives a tab back its saved state`), 46 titles of the copy |
+| split and resize | `[C87] opens to the side and below in their own panes`; `[C86]` of the tree |
+| drag to split | only the tree and the end of a drag were tested: a new test drops a tab on the right half and finds two panes |
+| closed tabs, reopen | `closes the panel with its last tab and offers the closed one again`, and AC 5 |
+| unsaved question: close, Close all, change of workspace, leaving the page | `asks before closing an unsaved tab`, `asks every tab of Close all`, `asks every mounted tab before the workspace is left`; `leaveWorkspaceGuard`, moved with its spec |
+| draft to session, one panel per session, archive | `state.service.spec.ts`; `[C35]`; `runs closed only on a close of the person and on archive` |
+| detached window, docked edges, width, expanded, drawer | they are of the shell: `right.component.spec.ts` (`floats`, `resizes the floating window`), `root-shell.component.spec.ts`, `root-shell.panel-state.spec.ts`. The specs of the shell change only imports and names |
+| bottom region | `bottom.component.spec.ts`; `toggles the footer from the top region` |
+| shortcuts | `[C41]`, five titles, and `C41 Mod+P opens the files entry shows the region` with the real shell |
+| requests of other plugins | `[C36]` of the shell, `chat.service.spec.ts` of files, `plugin.spec.ts` of git |
+| plugins on and off, lazy loading | `provide.spec.ts`, `plugin.spec.ts` of each plugin, `[C20]`, `lazy-component.spec.ts`, `plugin-activity.spec.ts` |
+| terminals of the agent, pinned, after a reload | `terminal-panel.service.spec.ts` with the new panel |
 
 ## Out of scope
 
 | Excluded | Why |
 | --- | --- |
-| step B, the settings, "Open with" | owner: only on his word |
-| a second page in the product | the copy only proves that it can be done |
-| texts moved to the plugin | the keys `harness.workspace.rightPanel.*` are also of the terminal, files, browser and bottom part |
+| a second page in the product | none was asked. Before one exists, what is inside the tabs has to follow the page too: files, git and terminal still read the Workspace, and the guests of a draft would land on the page on screen |
+| the rename of `open-with` | planned apart; the ticket stays open for it |
+| moving the texts and the test ids | they are also of other plugins, and the test ids are the pin |
+| settings that change in every open browser tab at once | the updates entry could carry it; three choices made rarely do not ask for it |
 
 ## Assumptions
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| a page with no workspace and no session | gives an id of its own in `workspaceId` | an unsaved conversation is kept by workspace, today and here; two pages with one session show the same tabs | n |
-| the default editor | still read from the preferences | a setting of the application, not of a page | n |
+| the three settings and their defaults | the table above | the owner has not chosen; the defaults are what the panel does today | n |
+| order of the section | 55, just before Terminal | the tools of the panel come after it | n |
+| `closeWithLastTab` off shows "New tab" | yes | an empty panel the person opens already shows it | n |
+| the empty state of the two cards | at the top of the tab, not in the middle | the library has no slot for it, and a component for two cards that wait for a plugin is too much | n |
 
-**Open questions:** none blocks step A.
+**Open questions:** none blocks.
 
-- `blocks go-live` - the three settings above
-- `open` - Sites and Side conversation in step B: keep the two cards with the empty state of the library (recommended), or take them out
+- `open` - which settings the owner wants, once he has seen the three
 
 ## Differences from the source
 
@@ -184,17 +203,19 @@ None - no source draws a screen
 
 ## Skills
 
-Read in this order by the implementer and the reviewer; the repository ones are in `workdocs/ai/skills/`.
+Read in this order by the implementer and the reviewer; they are in `workdocs/ai/skills/`.
 
 | Skill | Why |
 | --- | --- |
-| `harness-plugin` (with `references/decorators.md`) | a new plugin and its structure rules |
-| `harness-ui-components` | names, folders, the shared menu |
-| `harness-settings` | why step A has no settings section |
-| `decaf-angular`, `decaf-angular-component`, `decaf-angular-testing` | the component of the copy and its specs |
+| `harness-plugin`, with `references/decorators.md` and `persistence.md` | manifest, model, routes, the class of the plugin |
+| `harness-settings`, with `references/model.md` and `saving.md` | the settings section |
+| `harness-ui-components` | names, folders, what each side may import |
+| `decaf-angular`, `decaf-angular-component`, `decaf-angular-testing` | the component and its specs |
 | `decaf-code-smells` (reviewer) | review of the template |
+| global `spec-lean` (`references/build.md`), `vitest`, `typescript` | building by slices, tests |
 
 ## Sources
 
-- request of the owner, 2026-12-26 - binding - the two steps, the plugin, locked, with settings, serving other pages
+- request of the owner, 2026-12-26, in `workdocs/ai/project/instructions.md`, "Right panel" - binding - a plugin, locked, with settings, serving other pages
 - `workdocs/ai/artifacts/TICKET-26-12-2026-01-move-the-right-panel-and-open-with-to-th.md` - binding - what the panel is and who owns it
+- `REVIEW.md`, "Re-review 2" - binding - the three points
