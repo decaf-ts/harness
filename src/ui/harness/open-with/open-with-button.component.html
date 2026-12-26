@@ -16,6 +16,7 @@
         <span [class]="theme.mainLabel">{{ 'harness.openWith.open' | translate }}</span>
       </ngx-decaf-button>
       <span
+        #menuAnchor
         [class]="theme.arrowTooltip"
         [ngx-decaf-tooltip]="{ text: open() ? '' : ('harness.openWith.menu.aria' | translate), limit: 0, position: 'bottom' }"
       >
@@ -36,51 +37,16 @@
         </ngx-decaf-button>
       </span>
     </div>
-    <ngx-decaf-dropdown
-      [isOpen]="open()"
-      [id]="menuId"
-      [ariaLabel]="'harness.openWith.menu.aria' | translate"
-      [baseClassName]="theme.panel"
-      data-testid="open-with-menu"
+    <ngx-decaf-harness-menu
+      [open]="open()"
+      [anchor]="menuAnchor"
+      [uid]="menuId"
+      label="harness.openWith.menu.aria"
+      testId="open-with"
+      [items]="menuItems()"
+      (selectEvent)="handleMenuItem($event)"
       (closeEvent)="open.set(false)"
-    >
-      @for (app of menuApps(); track app.id) {
-        <button
-          type="button"
-          role="menuitem"
-          [class]="theme.item"
-          [attr.data-testid]="'open-with-app-' + app.id"
-          (click)="handleSelectApp(app)"
-        >
-          @if (iconData()[app.id]; as iconUrl) {
-            <span [class]="theme.itemIcon" aria-hidden="true">
-              <img [src]="iconUrl" alt="" width="16" height="16" />
-            </span>
-          } @else {
-            <span [class]="theme.itemFallback" aria-hidden="true">
-              <ngx-decaf-icon [name]="fallbackIcon(app)" size="small" />
-            </span>
-          }
-          <span [class]="theme.itemLabel">{{ app.name }}</span>
-        </button>
-      }
-      @if (menuApps().length > 0) {
-        <div [class]="theme.divider" role="separator"></div>
-      }
-      <button
-        type="button"
-        role="menuitem"
-        [class]="theme.item"
-        [disabled]="!workspacePath()"
-        data-testid="open-with-copy-path"
-        (click)="handleCopyPath()"
-      >
-        <span [class]="theme.itemFallback" aria-hidden="true">
-          <ngx-decaf-icon name="copy" size="small" />
-        </span>
-        <span [class]="theme.itemLabel">{{ 'harness.openWith.menu.copyPath' | translate }}</span>
-      </button>
-    </ngx-decaf-dropdown>
+    />
     @if (alertMessage(); as message) {
       <p role="alert" [class]="theme.alert" data-testid="open-with-alert">{{ message }}</p>
     }

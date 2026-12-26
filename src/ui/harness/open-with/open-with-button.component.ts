@@ -24,12 +24,13 @@ import {
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
-  DcfDropdownComponent,
   DcfIconComponent,
   DcfTooltipDirective,
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type {
   OpenWithApp,
   OpenWithKind,
@@ -45,6 +46,11 @@ import type { IOpenWithButtonTheme } from "./theme";
 import { openWithButtonTheme } from "./theme";
 
 const KINDS: readonly OpenWithKind[] = ["file-manager", "terminal", "editor"];
+
+/** A row of the open-with menu, with what it does. */
+interface MenuItem extends IHarnessMenuItem {
+  readonly run: () => void;
+}
 
 function isOpenWithApp(value: unknown): value is OpenWithApp {
   if (!value || typeof value !== "object") return false;
@@ -73,7 +79,7 @@ function bytesToBase64(bytes: Uint8Array): string {
     CommonModule,
     TranslatePipe,
     DcfButtonComponent,
-    DcfDropdownComponent,
+    DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfTooltipDirective,
   ],
@@ -111,6 +117,27 @@ export class OpenWithButtonComponent implements OnInit {
   protected readonly iconData = signal<Readonly<Record<string, string>>>({});
   /** Menu rows in menu order. */
   protected readonly menuApps = computed(() => orderMenuApps(this.apps()));
+  /** Rows of the menu: the applications, then `Copy path`. */
+  protected readonly menuItems = computed<readonly MenuItem[]>(() => {
+    const apps = this.menuApps();
+    return [
+      ...apps.map((app): MenuItem => ({
+        id: `app-${app.id}`,
+        label: app.name,
+        literal: true,
+        icon: this.iconData()[app.id] ?? this.fallbackIcon(app),
+        run: () => void this.launch(app),
+      })),
+      {
+        id: "copy-path",
+        icon: "copy",
+        label: "harness.openWith.menu.copyPath",
+        disabled: !this.workspacePath(),
+        separatorBefore: apps.length > 0,
+        run: () => void this.handleCopyPath(),
+      },
+    ];
+  });
   /** Main button target, or `null` when unavailable. */
   protected readonly mainTarget = computed(() =>
     resolveMainTarget(this.apps(), this.defaultEditor())
@@ -155,17 +182,15 @@ export class OpenWithButtonComponent implements OnInit {
     this.open.update((open) => !open);
   }
 
-  /** Launches a chosen menu application and closes the menu. */
-  protected handleSelectApp(app: OpenWithApp): void {
-    this.open.set(false);
-    void this.launch(app);
+  /** Runs the chosen row; the menu already asked to close. */
+  protected handleMenuItem(item: IHarnessMenuItem): void {
+    void (item as MenuItem).run?.();
   }
 
   /** Copies the active workspace path to the clipboard. */
   protected async handleCopyPath(): Promise<void> {
     const path = this.workspacePath();
     if (!path) return;
-    this.open.set(false);
     this.copied.set(false);
     this.alertMessage.set(null);
     try {
