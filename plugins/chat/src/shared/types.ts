@@ -126,7 +126,7 @@ export interface AgentChatStagedAttachment extends AgentChatAttachment {
 }
 
 /** Reason a dropped/pasted/selected file was rejected by the attachment input. */
-export type AgentChatAttachmentRejectionReason = 'mime' | 'size';
+export type AgentChatAttachmentRejectionReason = 'mime' | 'size' | 'image';
 
 /** A file rejected by {@link DcfHarnessChatAttachmentInputComponent} validation. */
 export interface AgentChatAttachmentRejection {

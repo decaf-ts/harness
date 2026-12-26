@@ -4,10 +4,9 @@ import {
   type ToolExecutionContext,
   type ToolOutput,
 } from "../Tool";
-import { resolve } from "node:path";
-import { attachmentPathAccess } from "../../attachment/paths";
-import { HarnessError } from "../../../../shared/errors";
 import {
+  attachmentSearchBoundary,
+  attachmentSearchResultHidden,
   invalidSearchArguments,
   loadPackagedFileSearchBackend,
   resolveSearchTarget,
@@ -119,22 +118,12 @@ export class GrepTool extends Tool {
       typeof args.path === "string" && args.path.trim().length > 0
         ? args.path
         : ".";
-    const attachmentsRoot = resolve(
-      this.config.attachmentsRoot ?? resolve(workspaceRoot, ".harness", "attachments")
+    const boundary = await attachmentSearchBoundary(
+      this.config,
+      context,
+      workspaceRoot,
+      requestedPath
     );
-    if (
-      attachmentPathAccess(
-        attachmentsRoot,
-        context.sessionId,
-        resolve(workspaceRoot, requestedPath)
-      ) === "deny"
-    ) {
-      throw new HarnessError(
-        `Attachment path "${requestedPath}" is not readable from this conversation`,
-        "SearchPathEscapeError",
-        403
-      );
-    }
     const target = resolveSearchTarget(workspaceRoot, args.path);
     const backend = await this.resolveBackend();
     const result = await backend.grep(
@@ -155,21 +144,28 @@ export class GrepTool extends Tool {
         maxLineBytes: this.config.maxLineBytes,
       }
     );
+    const matches: GrepSearchMatch[] = [];
+    let hiddenCount = 0;
+    for (const match of result.matches) {
+      if (await attachmentSearchResultHidden(boundary, match.path)) hiddenCount += 1;
+      else matches.push(match);
+    }
+    const total = Math.max(matches.length, result.total - hiddenCount);
     const meta = {
       root: result.root ?? target.path,
-      total: result.total,
-      shown: result.matches.length,
+      total,
+      shown: matches.length,
       truncated: result.truncated,
       workspace: context.workspaceRoot,
     };
-    if (result.matches.length === 0) {
+    if (matches.length === 0) {
       return { content: "No matches found", meta };
     }
-    const noun = result.total === 1 ? "match" : "matches";
+    const noun = total === 1 ? "match" : "matches";
     const header = result.truncated
-      ? `Found ${result.matches.length} of ${result.total} matches`
-      : `Found ${result.total} ${noun}`;
-    const body = groupMatches(result.matches);
+      ? `Found ${matches.length} of ${total} matches`
+      : `Found ${total} ${noun}`;
+    const body = groupMatches(matches);
     if (!result.truncated) {
       return { content: `${header}\n\n${body}`, meta };
     }

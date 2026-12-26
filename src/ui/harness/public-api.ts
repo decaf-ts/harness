@@ -543,3 +543,12 @@ export { HarnessInnerAriaDirective } from './shell/harness-rail/harness-inner-ar
 export { GenuiActionEvents } from "./workspaces/genui-action-events";
 export type { GenuiActionNotification } from "./workspaces/genui-action-events";
 export { HARNESS_MERMAID_RENDERER } from "./workspaces/harness-file-preview/mermaid-renderer.token";
+export {
+  MAX_UPLOAD_IMAGE_BYTES,
+  MAX_UPLOAD_IMAGE_DIMENSION,
+  imageOrientationOf,
+  imageTargetDimensions,
+  normalizeImageForUpload,
+  validateImageForUpload,
+} from "./attachments/image-normalize";
+export type { NormalizeImageOptions } from "./attachments/image-normalize";

@@ -793,7 +793,11 @@ export class FileSystemService {
 
   async list(
     requested: string,
-    options: { depth?: number; maxEntries?: number } = {}
+    options: {
+      depth?: number;
+      maxEntries?: number;
+      exclude?: (path: string) => boolean | Promise<boolean>;
+    } = {}
   ): Promise<FsListResult> {
     const target = await this.resolveExisting(requested);
     const depth = Math.max(
@@ -835,11 +839,12 @@ export class FileSystemService {
         left.name < right.name ? -1 : left.name > right.name ? 1 : 0
       );
       for (const dirent of dirents) {
+        const full = join(dir, dirent.name);
+        if (options.exclude && (await options.exclude(full))) continue;
         if (entries.length >= maxEntries) {
           truncated = true;
           return;
         }
-        const full = join(dir, dirent.name);
         const type = entryType(dirent);
         entries.push({
           name: dirent.name,

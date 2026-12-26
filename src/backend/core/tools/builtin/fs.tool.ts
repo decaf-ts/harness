@@ -8,7 +8,7 @@ import {
   type FsEditResult,
 } from "../FileSystemService";
 import {
-  attachmentPathAccess,
+  attachmentPathSessionAccess,
   attachmentSessionRoot,
   isInsideAttachmentRoot,
 } from "../../attachment/paths";
@@ -86,21 +86,51 @@ export function attachmentsRootOf(config: FsToolConfig, workspaceRoot: string): 
   return resolve(config.attachmentsRoot ?? join(workspaceRoot, ".harness", "attachments"));
 }
 
+/** Conversation views whose attachments the calling session may read. */
+export function attachmentSessionIdsOf(context: ToolExecutionContext): string[] {
+  const ids = Array.isArray(context.attachmentSessionIds)
+    ? context.attachmentSessionIds
+    : [];
+  return [
+    ...new Set(
+      [context.sessionId, ...ids].filter(
+        (id): id is string => typeof id === "string" && id.length > 0
+      )
+    ),
+  ];
+}
+
+interface ReadableAttachmentTarget {
+  /** Service root used by the fs tool; the workspace or a conversation view. */
+  workspaceRoot: string;
+  /** Path passed to the fs service, relative to `workspaceRoot` or as requested. */
+  requested: string;
+  attachmentRoot: string;
+  realAttachmentRoot: string;
+  /** Whether the requested target or its real target is an allowed conversation view. */
+  insideAttachmentView: boolean;
+}
+
 /**
- * Resolves one requested read path under the attachment policy: only the
- * conversation's own read-only view is reachable, never the raw blob store or
- * another conversation's view. Returns the service root and path to read.
+ * Resolves one requested read path under the attachment policy by both its
+ * lexical path and its real target: only the conversation's own view and, for a
+ * delegated sub-agent, its ancestors' views are reachable, never the raw blob
+ * store or another conversation's view.
  */
-function resolvableReadTarget(
+async function resolvableReadTarget(
   config: FsToolConfig,
   context: ToolExecutionContext,
   requested: string
-): { workspaceRoot: string; requested: string } {
-  const workspaceRoot = context.workspaceRoot || config.workspaceRoot;
+): Promise<ReadableAttachmentTarget> {
+  const workspaceRoot = resolve(context.workspaceRoot || config.workspaceRoot);
   const root = attachmentsRootOf(config, workspaceRoot);
+  const allowed = attachmentSessionIdsOf(context);
   const target = resolve(workspaceRoot, requested);
-  const access = attachmentPathAccess(root, context.sessionId, target);
-  if (access === "deny") {
+  const realRoot = await realTarget(root).catch(() => root);
+  const real = await realTarget(target).catch(() => target);
+  const lexical = attachmentPathSessionAccess(root, allowed, target);
+  const actual = attachmentPathSessionAccess(realRoot, allowed, real);
+  if (lexical.access === "deny" || actual.access === "deny") {
     throw new FileSystemError(
       "FS_ATTACHMENT_FORBIDDEN",
       `Attachment path "${requested}" is not readable from this conversation`,
@@ -108,11 +138,36 @@ function resolvableReadTarget(
       403
     );
   }
-  if (access === "own" && !isPathInside(workspaceRoot, target)) {
-    const sessionRoot = attachmentSessionRoot(root, context.sessionId);
-    return { workspaceRoot: sessionRoot, requested: relative(sessionRoot, target) };
+  if (lexical.access === "own" && !isPathInside(workspaceRoot, target)) {
+    const sessionRoot = attachmentSessionRoot(root, lexical.sessionId!);
+    return {
+      workspaceRoot: sessionRoot,
+      requested: relative(sessionRoot, target),
+      attachmentRoot: root,
+      realAttachmentRoot: realRoot,
+      insideAttachmentView: true,
+    };
   }
-  return { workspaceRoot, requested };
+  if (lexical.access !== "own" && actual.access === "own") {
+    const realWorkspace = await realTarget(workspaceRoot).catch(() => workspaceRoot);
+    if (!isPathInside(realWorkspace, real)) {
+      const sessionRoot = attachmentSessionRoot(realRoot, actual.sessionId!);
+      return {
+        workspaceRoot: sessionRoot,
+        requested: relative(sessionRoot, real),
+        attachmentRoot: root,
+        realAttachmentRoot: realRoot,
+        insideAttachmentView: true,
+      };
+    }
+  }
+  return {
+    workspaceRoot,
+    requested,
+    attachmentRoot: root,
+    realAttachmentRoot: realRoot,
+    insideAttachmentView: lexical.access === "own" || actual.access === "own",
+  };
 }
 
 export async function assertAttachmentWritable(
@@ -315,7 +370,7 @@ export class FsReadTool extends Tool {
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const requested = String(args.path ?? "");
-    const readTarget = resolvableReadTarget(this.config, context, requested);
+    const readTarget = await resolvableReadTarget(this.config, context, requested);
     const service = serviceFor({
       ...this.config,
       workspaceRoot: readTarget.workspaceRoot,
@@ -488,15 +543,31 @@ export class FsListTool extends Tool {
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const requested = String(args.path ?? ".");
-    const readTarget = resolvableReadTarget(this.config, context, requested);
+    const readTarget = await resolvableReadTarget(this.config, context, requested);
     const service = serviceFor({
       ...this.config,
       workspaceRoot: readTarget.workspaceRoot,
     });
+    const hiddenPath = (path: string): boolean =>
+      isInsideAttachmentRoot(readTarget.attachmentRoot, path) ||
+      isInsideAttachmentRoot(readTarget.realAttachmentRoot, path);
+    const excludeAttachments = !readTarget.insideAttachmentView;
     const result = await service.list(readTarget.requested, {
       depth: args.depth,
+      ...(excludeAttachments ? { exclude: hiddenPath } : {}),
     });
-    const content = result.entries
+    let entries = result.entries;
+    if (excludeAttachments) {
+      const kept: typeof entries = [];
+      for (const entry of entries) {
+        if (hiddenPath(entry.path)) continue;
+        const real = await realTarget(entry.path).catch(() => entry.path);
+        if (hiddenPath(real)) continue;
+        kept.push(entry);
+      }
+      entries = kept;
+    }
+    const content = entries
       .map((entry) => {
         const marker =
           entry.type === "directory"
@@ -515,7 +586,7 @@ export class FsListTool extends Tool {
         path: result.path,
         relativePath: result.relativePath,
         depth: result.depth,
-        entries: result.entries.length,
+        entries: entries.length,
         truncated: result.truncated,
         workspace: context.workspaceRoot,
       },
@@ -563,7 +634,7 @@ export class FsMetaTool extends Tool {
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const requested = String(args.path ?? "");
-    const readTarget = resolvableReadTarget(this.config, context, requested);
+    const readTarget = await resolvableReadTarget(this.config, context, requested);
     const service = serviceFor({
       ...this.config,
       workspaceRoot: readTarget.workspaceRoot,

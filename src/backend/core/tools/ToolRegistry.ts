@@ -3,6 +3,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import { withHarnessContext } from "../context";
 import { asHarnessError, HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import { DELEGATED_SESSION_ORIGINS } from "../../../shared/session/models";
 import { EventBus } from "../events/EventBus";
 import { SessionSecretService } from "../interaction/SessionSecretService";
 import { SessionLogService } from "../session/SessionLogService";
@@ -656,8 +657,10 @@ export class ToolRegistry extends Service {
         Boolean(entry) && all.indexOf(entry) === index
     );
     const signal = sources.length === 1 ? sources[0] : AbortSignal.any(sources);
-    const context = {
+    const attachmentSessionIds = await this.attachmentSessionIds(sessionId, ...args);
+    const context: ToolExecutionContext = {
       sessionId,
+      ...(attachmentSessionIds.length > 1 ? { attachmentSessionIds } : {}),
       workspaceRoot,
       workingDirectory: this.sessionWorkingDirectory(sessionId, workspaceRoot),
       signal,
@@ -798,6 +801,47 @@ export class ToolRegistry extends Service {
       return await registry.requireRoot(workspaceId.trim());
     }
     return this.config.workspaceRoot;
+  }
+
+  /**
+   * @description Conversation views whose attachments a delegated session may read
+   * @summary Own session first; a session created as a delegated sub-agent
+   * (subagent, agentic or workflow) also gets every ancestor conversation at
+   * every depth. Other conversations keep only their own view.
+   * @param {string} sessionId - the session executing the tool call.
+   * @param {...MaybeContextualArg<any>} args - trailing context arguments.
+   * @returns {Promise<string[]>} own session id followed by ancestor session ids.
+   * @method
+   */
+  private async attachmentSessionIds(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<string[]> {
+    const ids = [sessionId];
+    const sessions = this.sessions as SessionLogService | undefined;
+    if (!sessions || typeof sessions.getSession !== "function") return ids;
+    try {
+      let current = await sessions.getSession(sessionId, ...args);
+      if (!DELEGATED_SESSION_ORIGINS.has(current.origin ?? "")) return ids;
+      const seen = new Set(ids);
+      while (
+        current.parentSessionId &&
+        !seen.has(current.parentSessionId) &&
+        ids.length < 64
+      ) {
+        const parentId = current.parentSessionId;
+        seen.add(parentId);
+        ids.push(parentId);
+        try {
+          current = await sessions.getSession(parentId, ...args);
+        } catch {
+          break;
+        }
+      }
+    } catch {
+      // A missing session row keeps only the caller's own view.
+    }
+    return ids;
   }
 
   /**

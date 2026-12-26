@@ -384,7 +384,7 @@
         "creatingWorktree": "Creating worktree…",
         "conversationChanged": "The conversation changed before the message left. Nothing was sent.",
         "attachmentsUnavailable": "Some draft attachments are no longer available; add them again",
-        "queueAttachmentsUnavailable": "A queued message attachment was lost after the reload and was skipped; add it again",
+        "queueAttachmentsUnavailable": "A queued message lost its attachment after the reload; add it again before sending.",
         "queued": "Queued message",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",
@@ -2309,6 +2309,7 @@
         "paste_hint": "Drop or paste files here",
         "invalid_type": "Some files are not supported.",
         "invalid_size": "File is too large. The maximum size is 20 MB.",
+        "invalid_image": "Image could not be opened. Choose another file.",
         "drop_title": "Drop files to attach",
         "drop_hint": "Images and text files only"
       },

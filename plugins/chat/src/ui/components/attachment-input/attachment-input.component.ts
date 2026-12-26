@@ -27,7 +27,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatAttachmentRejection } from '../../../shared/types';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective, validateImageForUpload } from '@harness/ui';
 import { chatAttachmentInputTheme } from './theme';
 import type { IChatAttachmentInputTheme } from './theme';
 
@@ -113,6 +113,7 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly media = inject(NgxMediaService);
   private dragDepth = 0;
+  private validationSequence = 0;
   private readonly errorKey = 'component.agent.attachment_input.invalid_type';
   private readonly seenFileEvents = new WeakSet<Event>();
 
@@ -201,33 +202,50 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
 
   /** Translation key of the current rejection alert. */
   rejectionMessageKey(): string {
-    return this.rejectedReason() === 'size'
-      ? 'component.agent.attachment_input.invalid_size'
-      : this.errorKey;
+    if (this.rejectedReason() === 'size') return 'component.agent.attachment_input.invalid_size';
+    if (this.rejectedReason() === 'image') return 'component.agent.attachment_input.invalid_image';
+    return this.errorKey;
   }
 
-  processFiles(files: FileList | File[] | null): void {
+  async processFiles(files: FileList | File[] | null): Promise<void> {
     if (this.disabled() || !files) return;
+    const sequence = ++this.validationSequence;
     const selected = Array.from(files).slice(0, this.multiple() ? undefined : 1);
     const accepted: File[] = [];
     const rejected: AgentChatAttachmentRejection[] = [];
     for (const file of selected) {
       const reason = this.rejectReason(file);
-      if (reason)
+      if (reason) {
         rejected.push({ name: file.name, mime: file.type || 'application/octet-stream', size: file.size, reason });
-      else accepted.push(file);
+        continue;
+      }
+      if (file.type.startsWith('image/') && file.type !== 'image/svg+xml') {
+        try {
+          await validateImageForUpload(file);
+        } catch {
+          rejected.push({
+            name: file.name,
+            mime: file.type || 'application/octet-stream',
+            size: file.size,
+            reason: 'image',
+          });
+          continue;
+        }
+      }
+      accepted.push(file);
     }
+    if (sequence !== this.validationSequence || this.disabled()) return;
     this.rejectedCount.set(rejected.length);
     if (accepted.length) this.filesSelected.emit(accepted);
     if (rejected.length) {
-      const reason = rejected.some((entry) => entry.reason === 'size') ? 'size' : 'mime';
+      const reason = rejected.some((entry) => entry.reason === 'size')
+        ? 'size'
+        : rejected.some((entry) => entry.reason === 'image')
+          ? 'image'
+          : 'mime';
       this.rejectedReason.set(reason);
-      const key =
-        reason === 'size'
-          ? 'component.agent.attachment_input.invalid_size'
-          : this.errorKey;
       this.rejected.emit(rejected);
-      this.error.emit(key);
+      this.error.emit(this.rejectionMessageKey());
     } else {
       this.rejectedReason.set(null);
     }

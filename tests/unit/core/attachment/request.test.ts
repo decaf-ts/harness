@@ -85,6 +85,9 @@ describe("resolveRequestAttachments", () => {
       "/workspace/.harness/attachments/sessions/abc/pdf/paper.pdf"
     );
     expect(blocks[1].text).toContain("Read that path with your file tools");
+    expect(blocks[1].text).toContain(
+      "When delegating file work, include this saved path in the delegation prompt; only subagents sharing this execution environment can read it."
+    );
     expect(readPaths).toEqual(["pdf"]);
   });
 

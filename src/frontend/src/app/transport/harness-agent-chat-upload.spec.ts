@@ -44,7 +44,10 @@ function mount(api: ReturnType<typeof apiStub>): HarnessAgentChatTransport {
 }
 
 describe("HarnessAgentChatTransport attachment upload", () => {
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
 
   it("uploads a staged file once and reuses the server id on another upload", async () => {
     const api = apiStub();
@@ -84,6 +87,34 @@ describe("HarnessAgentChatTransport attachment upload", () => {
         },
       ])
     ).rejects.toMatchObject({ code: 400 });
+    expect(api.uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it("refuses an image that cannot be decoded before uploading or sending", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => {
+        throw new Error("decode failed");
+      })
+    );
+    const api = apiStub();
+    const transport = mount(api);
+    const broken = new File(["not an image"], "broken.png", { type: "image/png" });
+
+    await expect(
+      transport.uploadAttachments([
+        {
+          id: "attachment:1",
+          name: "broken.png",
+          mime: "image/png",
+          size: broken.size,
+          file: broken,
+        },
+      ])
+    ).rejects.toMatchObject({
+      code: 400,
+      message: expect.stringMatching(/could not be (decoded|opened)/i),
+    });
     expect(api.uploadAttachment).not.toHaveBeenCalled();
   });
 

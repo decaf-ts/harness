@@ -89,6 +89,44 @@ export function attachmentSessionFilePath(
 }
 
 /**
+ * @description Lexical access of a path below the attachment root, reporting the matching view
+ * @summary Paths outside the attachment root are `outside`; paths inside one of the allowed
+ * conversation views are `own` with its session id; every other path below the attachment root
+ * (the content-addressed store or another conversation) is `deny`.
+ * @param {string} attachmentsRoot - attachment blob root.
+ * @param {readonly string[] | string | undefined} sessionIds - caller conversation id or allowed ids.
+ * @param {string} target - absolute path to test.
+ * @return {{ access: "outside" | "own" | "deny"; sessionId?: string }} the decision and matching view.
+ * @function attachmentPathSessionAccess
+ * @category Attachment
+ */
+export function attachmentPathSessionAccess(
+  attachmentsRoot: string,
+  sessionIds: readonly string[] | string | undefined,
+  target: string
+): { access: "outside" | "own" | "deny"; sessionId?: string } {
+  const root = resolve(attachmentsRoot);
+  const resolved = resolve(target);
+  if (!isInside(root, resolved)) return { access: "outside" };
+  const allowed =
+    typeof sessionIds === "string"
+      ? [sessionIds]
+      : Array.isArray(sessionIds)
+        ? sessionIds
+        : [];
+  for (const sessionId of allowed) {
+    if (
+      typeof sessionId === "string" &&
+      sessionId.length > 0 &&
+      isInside(attachmentSessionRoot(root, sessionId), resolved)
+    ) {
+      return { access: "own", sessionId };
+    }
+  }
+  return { access: "deny" };
+}
+
+/**
  * @description Lexical access of a path below the attachment root
  * @summary Paths outside the attachment root are `outside`; paths inside the
  * conversation's own view are `own`; every other path below the attachment
@@ -105,17 +143,7 @@ export function attachmentPathAccess(
   sessionId: string | undefined,
   target: string
 ): "outside" | "own" | "deny" {
-  const root = resolve(attachmentsRoot);
-  const resolved = resolve(target);
-  if (!isInside(root, resolved)) return "outside";
-  if (
-    typeof sessionId === "string" &&
-    sessionId.length > 0 &&
-    isInside(attachmentSessionRoot(root, sessionId), resolved)
-  ) {
-    return "own";
-  }
-  return "deny";
+  return attachmentPathSessionAccess(attachmentsRoot, sessionId, target).access;
 }
 
 /**

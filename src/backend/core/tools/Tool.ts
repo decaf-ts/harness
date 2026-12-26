@@ -125,6 +125,11 @@ export interface ConcurrencyLimits {
  */
 export interface ToolExecutionContext {
   sessionId: string;
+  /**
+   * Conversation views whose attachments this call may read: its own session
+   * and, for a delegated sub-agent, its ancestor conversations at every depth.
+   */
+  attachmentSessionIds?: readonly string[];
   workspaceRoot: string;
   workingDirectory: string;
   signal?: AbortSignal;

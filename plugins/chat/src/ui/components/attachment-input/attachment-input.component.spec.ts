@@ -91,6 +91,10 @@ function pasteEvent(target: EventTarget, files: File[]): Event {
 describe('DcfHarnessChatAttachmentInputComponent', () => {
   beforeEach(() => {
     darkMode = signal(false);
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({ width: 10, height: 10, close: () => undefined }))
+    );
     TestBed.configureTestingModule({
       imports: [DcfHarnessChatAttachmentInputComponent, TranslateModule.forRoot()],
       providers: [
@@ -115,6 +119,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
             paste_hint: 'Drop or paste files here',
             invalid_type: 'Some files are not supported.',
             invalid_size: 'File is too large.',
+            invalid_image: 'Image could not be opened. Choose another file.',
             drop_title: 'Drop files to attach',
             drop_hint: 'Images and text files only',
           },
@@ -126,6 +131,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     TestBed.resetTestingModule();
     document.head.querySelector('[data-attachment-input-core-css]')?.remove();
   });
@@ -160,20 +166,20 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     expect(click).toHaveBeenCalledTimes(1);
   });
 
-  it('emits accepted image and text files', () => {
+  it('emits accepted image and text files', async () => {
     const fixture = mount();
     const emitted: File[][] = [];
     fixture.componentInstance.filesSelected.subscribe((files) => emitted.push(files));
     const image = makeFile('photo.png', 'image/png');
     const text = makeFile('notes.txt', 'text/plain');
 
-    fixture.componentInstance.processFiles([image, text]);
+    await fixture.componentInstance.processFiles([image, text]);
 
     expect(emitted).toEqual([[image, text]]);
     expect(fixture.componentInstance.rejectedCount()).toBe(0);
   });
 
-  it('rejects unsupported MIME types and emits the i18n error key', () => {
+  it('rejects unsupported MIME types and emits the i18n error key', async () => {
     const fixture = mount();
     const accepted: File[][] = [];
     const rejected: AgentChatAttachmentRejection[][] = [];
@@ -184,7 +190,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     const image = makeFile('photo.png', 'image/png');
     const archive = makeFile('bundle.zip', 'application/zip', 42);
 
-    fixture.componentInstance.processFiles([image, archive]);
+    await fixture.componentInstance.processFiles([image, archive]);
     fixture.detectChanges();
 
     expect(accepted).toEqual([[image]]);
@@ -231,6 +237,33 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     ).toContain('File is too large.');
   });
 
+  it('refuses an image that cannot be decoded with a clear text and emits nothing', async () => {
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new Error('decode failed');
+      })
+    );
+    const fixture = mount();
+    const accepted: File[][] = [];
+    const rejected: AgentChatAttachmentRejection[][] = [];
+    const errors: string[] = [];
+    fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
+    fixture.componentInstance.rejected.subscribe((items) => rejected.push(items));
+    fixture.componentInstance.error.subscribe((key) => errors.push(key));
+    const broken = makeFile('broken.png', 'image/png');
+
+    await fixture.componentInstance.processFiles([broken]);
+    fixture.detectChanges();
+
+    expect(accepted).toEqual([]);
+    expect(rejected[0][0].reason).toBe('image');
+    expect(errors).toEqual(['component.agent.attachment_input.invalid_image']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-slot="error"]')?.textContent
+    ).toContain('Image could not be opened. Choose another file.');
+  });
+
   it('honours explicit MIME and extension patterns', () => {
     const fixture = mount({ accept: ['application/json', '.csv'] });
     const accepted: File[][] = [];
@@ -255,7 +288,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     expect(accepted[0].map((file) => file.name)).toEqual(['a.txt']);
   });
 
-  it('shows the full-screen overlay while dragging and hides it on drop', () => {
+  it('shows the full-screen overlay while dragging and hides it on drop', async () => {
     const fixture = mount();
     const accepted: File[][] = [];
     fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
@@ -271,7 +304,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
 
     expect(fixture.componentInstance.dragging()).toBe(false);
     expect(element(fixture).querySelector('[data-role="drop-overlay"]')).toBeNull();
-    expect(accepted).toEqual([[file]]);
+    await vi.waitFor(() => expect(accepted).toEqual([[file]]));
   });
 
   it('hides the overlay when the drag leaves the window', () => {
@@ -333,7 +366,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     expect(accepted[0].map((file) => file.name)).toEqual(['report.pdf']);
   });
 
-  it('accepts pasted files inside the host', () => {
+  it('accepts pasted files inside the host', async () => {
     const fixture = mount();
     const accepted: File[][] = [];
     fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
@@ -341,10 +374,10 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
 
     triggerOf(fixture).dispatchEvent(pasteEvent(triggerOf(fixture), [file]));
 
-    expect(accepted).toEqual([[file]]);
+    await vi.waitFor(() => expect(accepted).toEqual([[file]]));
   });
 
-  it('ignores pasted files outside the host unless globalPaste is set', () => {
+  it('ignores pasted files outside the host unless globalPaste is set', async () => {
     const fixture = mount();
     const accepted: File[][] = [];
     fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
@@ -357,10 +390,10 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     fixture.componentRef.setInput('globalPaste', true);
     fixture.detectChanges();
     document.dispatchEvent(pasteEvent(outside, [file]));
-    expect(accepted).toEqual([[file]]);
+    await vi.waitFor(() => expect(accepted).toEqual([[file]]));
   });
 
-  it('ignores a global file paste in another field, a dialog, the terminal or the Files editor', () => {
+  it('ignores a global file paste in another field, a dialog, the terminal or the Files editor', async () => {
     const fixture = mount({ globalPaste: true });
     const accepted: File[][] = [];
     fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
@@ -383,7 +416,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     expect(accepted).toEqual([]);
 
     document.dispatchEvent(pasteEvent(document.createElement('div'), [file]));
-    expect(accepted).toEqual([[file]]);
+    await vi.waitFor(() => expect(accepted).toEqual([[file]]));
   });
 
   it('ignores a paste with no files', () => {

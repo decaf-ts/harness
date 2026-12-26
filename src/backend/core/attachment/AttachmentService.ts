@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import { randomUUID } from "node:crypto";
-import { chmod, copyFile, link, mkdir } from "node:fs/promises";
+import { chmod, constants, copyFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   Adapter,
@@ -25,7 +25,7 @@ import {
   AttachmentValidationError,
 } from "./errors";
 import { Attachment } from "./models";
-import { attachmentSessionFilePath } from "./paths";
+import { attachmentSessionFilePath, attachmentSessionRoot } from "./paths";
 import type { AttachmentTurnCache } from "./request";
 import {
   isContextLike,
@@ -251,10 +251,13 @@ export class AttachmentService extends Service {
 
   /**
    * @description Read-only path of one stored attachment inside a conversation view
-   * @summary Links the stored blob into the conversation's own attachment
-   * directory and returns its absolute path. The link is read-only; it exists
-   * only below that conversation's directory, so another conversation's path
-   * cannot reach it. Returns undefined when the service has no local
+   * @summary Makes a fresh copy of the stored blob in the conversation's own
+   * attachment directory and returns its absolute path. `copyFile` uses a
+   * reflink where the filesystem supports it and falls back to a byte copy;
+   * the stored original is never hard-linked, modified or chmodded. A copy that
+   * was changed or removed is recreated from the original on the next call.
+   * The copy lives under the conversation's view and leaves when the
+   * conversation is archived. Returns undefined when the service has no local
    * filesystem store (an injected memory blob store).
    * @param {string} sessionId - conversation that cites the attachment.
    * @param {string} id - attachment id.
@@ -284,21 +287,42 @@ export class AttachmentService extends Service {
     const folder = dirname(target);
     try {
       await mkdir(folder, { recursive: true });
-      await link(source, target);
+      await rm(target, { force: true });
+      await copyFile(source, target, constants.COPYFILE_FICLONE);
     } catch (error) {
       const code = (error as NodeJS.ErrnoException)?.code;
-      if (code !== "EEXIST") {
-        if (code === "ENOENT") return undefined;
-        try {
-          await copyFile(source, target);
-        } catch {
-          return undefined;
-        }
+      if (code === "ENOENT") return undefined;
+      try {
+        await rm(target, { force: true });
+        await copyFile(source, target);
+      } catch {
+        return undefined;
       }
     }
     await chmod(target, 0o444).catch(() => undefined);
-    log.debug(`Resolved read-only path of attachment "${record.id}"`);
+    log.debug(`Resolved read-only copy of attachment "${record.id}"`);
     return target;
+  }
+
+  /**
+   * @description Remove one conversation's attachment view copies
+   * @summary Deletes only the conversation's own view directory; the stored
+   * content-addressed blobs stay for other conversations and for a later
+   * unarchive, where a new turn recreates the copies.
+   * @param {string} sessionId - conversation whose view leaves.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf AttachmentService
+   */
+  async removeSessionView(sessionId: string): Promise<void> {
+    await this.ensureReady();
+    if (!this.localBlobRoot || typeof sessionId !== "string" || sessionId.length === 0) {
+      return;
+    }
+    await rm(attachmentSessionRoot(this.localBlobRoot, sessionId), {
+      recursive: true,
+      force: true,
+    });
   }
 
   /**

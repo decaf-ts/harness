@@ -482,6 +482,7 @@ export const baseBundle: HarnessBundle = {
       attachmentOverride ?? join(workspaceRoot, ".harness", "attachments");
     const guardMode: ToolGuardMode = resolveToolGuardMode();
     const tools: ToolRegistry = ctx.tools;
+    let attachments: AttachmentService | undefined;
 
     ctx.effect(
       Service.get<TurnTrackingService>("harness-turn-tracking").attach(ctx.bus)
@@ -677,6 +678,7 @@ export const baseBundle: HarnessBundle = {
         (payload: { sessionId?: unknown }) => {
           if (typeof payload?.sessionId === "string") {
             secrets.forget(payload.sessionId);
+            void attachments?.removeSessionView(payload.sessionId).catch(() => undefined);
           }
         },
         ctx.context
@@ -1120,7 +1122,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     );
 
     if (attachmentOverride !== undefined || workspaceRootUsable) {
-      const attachments = new AttachmentService();
+      attachments = new AttachmentService();
       ctx.effect(
         await attachments.initialize(
           {},

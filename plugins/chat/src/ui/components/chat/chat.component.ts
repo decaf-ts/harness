@@ -685,14 +685,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   /** Tells the user why a selected file was refused. */
   protected handleRejectedAttachments(rejections: AgentChatAttachmentRejection[]): void {
     if (!rejections.length) return;
-    const size = rejections.some((entry) => entry.reason === "size");
-    this.showCommandError(
-      this.translateText(
-        size
-          ? "component.agent.attachment_input.invalid_size"
-          : "component.agent.attachment_input.invalid_type"
-      )
-    );
+    const key = rejections.some((entry) => entry.reason === "size")
+      ? "component.agent.attachment_input.invalid_size"
+      : rejections.some((entry) => entry.reason === "image")
+        ? "component.agent.attachment_input.invalid_image"
+        : "component.agent.attachment_input.invalid_type";
+    this.showCommandError(this.translateText(key));
   }
   /** Drops one staged attachment and returns focus to the composer. */
   protected handleRemoveAttachment(id: string): void {

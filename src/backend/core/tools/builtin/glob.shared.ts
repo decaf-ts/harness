@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { attachmentPathSessionAccess, isInsideAttachmentRoot } from "../../attachment/paths";
+import { realTarget } from "../FileSystemService";
 import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
-import { isPathInside } from "./fs.tool";
+import type { ToolExecutionContext } from "../Tool";
+import { attachmentSessionIdsOf, attachmentsRootOf, isPathInside } from "./fs.tool";
 
 export interface GlobSearchRequest {
   pattern: string;
@@ -74,6 +77,75 @@ export interface ResolvedSearchTarget {
   workspaceRoot: string;
   cwd: string;
   path: string;
+}
+
+export interface AttachmentSearchBoundary {
+  workspaceRoot: string;
+  attachmentRoot: string;
+  realAttachmentRoot: string;
+  /** True when the requested path itself is an allowed conversation view. */
+  insideAttachmentView: boolean;
+}
+
+/**
+ * Apply the attachment policy to one search target, checking both its lexical
+ * path and its real path. A link to another conversation's view or the raw blob
+ * store is refused; a search from the workspace root or an ancestor is allowed
+ * but its results stay out of the attachment tree (`insideAttachmentView` false).
+ */
+export async function attachmentSearchBoundary(
+  config: FileSearchToolConfig,
+  context: ToolExecutionContext,
+  workspaceRoot: string,
+  requestedPath: string
+): Promise<AttachmentSearchBoundary> {
+  const root = resolve(workspaceRoot);
+  const attachmentRoot = attachmentsRootOf(
+    { workspaceRoot: root, attachmentsRoot: config.attachmentsRoot },
+    root
+  );
+  const allowed = attachmentSessionIdsOf(context);
+  const target = resolve(root, requestedPath);
+  const realRoot = await realTarget(attachmentRoot).catch(() => attachmentRoot);
+  const real = await realTarget(target).catch(() => target);
+  const lexical = attachmentPathSessionAccess(attachmentRoot, allowed, target);
+  const actual = attachmentPathSessionAccess(realRoot, allowed, real);
+  if (lexical.access === "deny" || actual.access === "deny") {
+    throw new HarnessError(
+      `Attachment path "${requestedPath}" is not readable from this conversation`,
+      "SearchPathEscapeError",
+      403
+    );
+  }
+  return {
+    workspaceRoot: root,
+    attachmentRoot,
+    realAttachmentRoot: realRoot,
+    insideAttachmentView: lexical.access === "own" || actual.access === "own",
+  };
+}
+
+/**
+ * Whether one search result path is inside the attachment tree and must be
+ * hidden from a search that started outside an allowed conversation view.
+ */
+export async function attachmentSearchResultHidden(
+  boundary: AttachmentSearchBoundary,
+  path: string
+): Promise<boolean> {
+  if (boundary.insideAttachmentView) return false;
+  const full = resolve(boundary.workspaceRoot, path);
+  if (
+    isInsideAttachmentRoot(boundary.attachmentRoot, full) ||
+    isInsideAttachmentRoot(boundary.realAttachmentRoot, full)
+  ) {
+    return true;
+  }
+  const real = await realTarget(full).catch(() => full);
+  return (
+    isInsideAttachmentRoot(boundary.attachmentRoot, real) ||
+    isInsideAttachmentRoot(boundary.realAttachmentRoot, real)
+  );
 }
 
 export function resolveSearchTarget(

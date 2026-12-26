@@ -2047,6 +2047,36 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(service.queued()).toEqual([]);
   });
 
+  it('keeps an old queued message with a lost attachment in the composer marked and never sends it alone', async () => {
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:1',
+          text: 'old waiting message',
+          attachments: [
+            { id: 'attachment:1', name: 'old.png', mime: 'image/png', size: 5, file: {} },
+          ],
+        },
+      ])
+    );
+    build('ws-1', null);
+    service.sessions.set([{ ...row('source', 'Conversation') } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(
+      () => expect(engine.error()).toBe('harness.workspace.composer.queueAttachmentsUnavailable'),
+      { timeout: 2000 }
+    );
+    expect(engine.send).not.toHaveBeenCalled();
+    expect(service.queued()).toEqual([]);
+    expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+    expect(service.takeComposerDraft()).toMatchObject({
+      text: 'old waiting message',
+      attachments: [],
+    });
+  });
+
   it('keeps a queued message and shows its error when a queued flush fails', async () => {
     localStorage.setItem(
       workspaceQueueStorageKey('source'),
@@ -2723,10 +2753,12 @@ describe('WorkspaceService goal strip state', () => {
   };
   let service: WorkspaceService;
   let connected: (() => void) | undefined;
+  let notified: ((notice: { type: string; sessionId?: string }) => void) | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
     connected = undefined;
+    notified = undefined;
     api.goal.mockResolvedValue(null);
     engine.running.set(false);
     engine.error.set(null);
@@ -2738,7 +2770,10 @@ describe('WorkspaceService goal strip state', () => {
         {
           provide: HARNESS_WORKSPACE_NOTICES,
           useValue: {
-            onNotice: () => () => undefined,
+            onNotice: (listener: (notice: { type: string; sessionId?: string }) => void) => {
+              notified = listener;
+              return () => undefined;
+            },
             onConnected: (listener: () => void) => {
               connected = listener;
               return () => undefined;
@@ -2878,5 +2913,20 @@ describe('WorkspaceService goal strip state', () => {
       { timeout: 3000 }
     );
     expect(api.goal).toHaveBeenCalledTimes(reads + 1);
+  });
+
+  it('reads its goal once when a session-goal notice names the open session, and nothing for another session', async () => {
+    api.goal.mockResolvedValue(view({ revision: 2, objective: 'Edited elsewhere' }));
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.objective).toBe('Edited elsewhere'));
+    const reads = api.goal.mock.calls.length;
+
+    notified?.({ type: 'session-goal', sessionId: 'other' });
+    expect(api.goal).toHaveBeenCalledTimes(reads);
+
+    notified?.({ type: 'session-goal', sessionId: 's' });
+    await vi.waitFor(() => expect(api.goal).toHaveBeenCalledTimes(reads + 1));
+    expect(service.goal()?.objective).toBe('Edited elsewhere');
   });
 });

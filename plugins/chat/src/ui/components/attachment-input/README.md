@@ -39,13 +39,13 @@ The file picker is rendered through the library `DcfFileInputComponent`; its nat
 | Output | Type | Purpose |
 | --- | --- | --- |
 | `filesSelected` | `File[]` | Files that passed MIME and size validation. |
-| `rejected` | `AgentChatAttachmentRejection[]` | Rejected file details and reason (`mime` or `size`). |
+| `rejected` | `AgentChatAttachmentRejection[]` | Rejected file details and reason (`mime`, `size` or `image`). |
 | `error` | `string` | Translation key for the rejection message. |
 
 ## Behavior
 
 - The native file picker accepts the configured MIME patterns and allows multiple files when enabled.
-- File size is measured in bytes; size rejection takes precedence over MIME rejection. A rejected selection announces either `component.agent.attachment_input.invalid_size` or `component.agent.attachment_input.invalid_type`.
+- File size is measured in bytes; size rejection takes precedence over MIME rejection and image decode failure. A raster image that cannot be decoded is rejected with reason `image` and nothing is emitted; a rejected selection announces `component.agent.attachment_input.invalid_size`, `component.agent.attachment_input.invalid_image` or `component.agent.attachment_input.invalid_type`.
 - Pasted files are accepted inside the host. Set `globalPaste` to include paste events elsewhere in the document, except inside editable fields, dialogs, the terminal and the Files editor.
 - A window overlay appears while files are dragged and accepts a drop. Nested drag events keep it visible until the final leave.
 - The file input is cleared after selection so the same file can be selected again.

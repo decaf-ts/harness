@@ -4,16 +4,15 @@ import {
   type ToolExecutionContext,
   type ToolOutput,
 } from "../Tool";
-import { resolve } from "node:path";
-import { attachmentPathAccess } from "../../attachment/paths";
 import {
+  attachmentSearchBoundary,
+  attachmentSearchResultHidden,
   invalidSearchArguments,
   loadPackagedFileSearchBackend,
   resolveSearchTarget,
   type FileSearchBackend,
   type FileSearchToolConfig,
 } from "./glob.shared";
-import { HarnessError } from "../../../../shared/errors";
 
 const GLOB_PARAMETERS: JsonSchema = {
   type: "object",
@@ -87,22 +86,12 @@ export class GlobTool extends Tool {
       typeof args.path === "string" && args.path.trim().length > 0
         ? args.path
         : ".";
-    const attachmentsRoot = resolve(
-      this.config.attachmentsRoot ?? resolve(workspaceRoot, ".harness", "attachments")
+    const boundary = await attachmentSearchBoundary(
+      this.config,
+      context,
+      workspaceRoot,
+      requestedPath
     );
-    if (
-      attachmentPathAccess(
-        attachmentsRoot,
-        context.sessionId,
-        resolve(workspaceRoot, requestedPath)
-      ) === "deny"
-    ) {
-      throw new HarnessError(
-        `Attachment path "${requestedPath}" is not readable from this conversation`,
-        "SearchPathEscapeError",
-        403
-      );
-    }
     const target = resolveSearchTarget(workspaceRoot, args.path);
     const backend = await this.resolveBackend();
     const result = await backend.glob(
@@ -116,22 +105,29 @@ export class GlobTool extends Tool {
         maxResults: this.config.maxResults,
       }
     );
+    const paths: string[] = [];
+    let hiddenCount = 0;
+    for (const path of result.paths) {
+      if (await attachmentSearchResultHidden(boundary, path)) hiddenCount += 1;
+      else paths.push(path);
+    }
+    const total = Math.max(paths.length, result.total - hiddenCount);
     const meta = {
       root: result.root,
-      total: result.total,
-      shown: result.paths.length,
+      total,
+      shown: paths.length,
       truncated: result.truncated,
       workspace: context.workspaceRoot,
     };
-    if (result.paths.length === 0) {
+    if (paths.length === 0) {
       return { content: "No files found", meta };
     }
-    const body = result.paths.join("\n");
+    const body = paths.join("\n");
     if (!result.truncated) {
       return { content: body, meta };
     }
     return {
-      content: `${body}\n\n(Showing ${result.paths.length} of ${result.total} paths; narrow the pattern or path to see more.)`,
+      content: `${body}\n\n(Showing ${paths.length} of ${total} paths; narrow the pattern or path to see more.)`,
       meta,
     };
   }

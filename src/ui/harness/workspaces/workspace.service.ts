@@ -2576,6 +2576,21 @@ export class WorkspaceService {
         this.chat.error.set(
           this.translate.instant('harness.workspace.composer.queueAttachmentsUnavailable')
         );
+        if (this.recoverLostQueuedMessage(sessionId, next)) {
+          current.shift();
+          this.queued.set(current);
+          this.persistQueue(sessionId, current);
+          return;
+        }
+        if (!next.text.trim() && attachments.length === 0) {
+          current.shift();
+          this.queued.set(current);
+          this.persistQueue(sessionId, current);
+          continue;
+        }
+        this.queued.set(current);
+        this.persistQueue(sessionId, current);
+        return;
       }
       current.shift();
       if (!next.text.trim() && attachments.length === 0) {
@@ -2596,6 +2611,46 @@ export class WorkspaceService {
     }
     this.queued.set(current);
     this.persistQueue(sessionId, current);
+  }
+
+  /**
+   * Moves the text of an old queued message whose attachment bytes were lost into
+   * the composer, marked by the visible attachment-loss error, so it is never
+   * sent alone without the user deciding.
+   */
+  private recoverLostQueuedMessage(
+    sessionId: string | null,
+    entry: WorkspaceQueuedMessage
+  ): boolean {
+    const text = entry.text;
+    if (!text.trim() || !sessionId) return false;
+    if (this.composer && this.composer.conversation() === sessionId) {
+      const current = this.composer.read();
+      const merged: WorkspaceComposerDraft = {
+        text: current.text.trim() ? `${current.text}\n\n${text}` : text,
+        attachments: current.attachments,
+      };
+      this.composer.show(merged);
+      this.persistConversationDraft(sessionId, merged.text);
+      return true;
+    }
+    const existing = this.composerDrafts.get(sessionId);
+    if (existing) {
+      const merged: WorkspaceComposerDraft = {
+        ...existing,
+        text: existing.text.trim() ? `${existing.text}\n\n${text}` : text,
+      };
+      this.composerDrafts.set(sessionId, merged);
+      this.persistConversationDraft(sessionId, merged.text, merged.command);
+      return true;
+    }
+    if (this.sendKey() === sessionId) {
+      const draft: WorkspaceComposerDraft = { text, attachments: [] };
+      this.composerDrafts.set(sessionId, draft);
+      this.persistConversationDraft(sessionId, text);
+      return true;
+    }
+    return false;
   }
 
   private async openSessionInternal(

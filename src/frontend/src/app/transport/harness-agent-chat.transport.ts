@@ -11,11 +11,11 @@ import type {
 } from "@decaf-ts/harness-chat/shared";
 import { HarnessError, eventTurnId } from "@decaf-ts/harness/shared";
 import { WorkspaceService } from "@harness/ui";
+import { normalizeImageForUpload } from "@harness/ui";
 import { ReconnectingSseStream } from "../runtime/connection";
 import { HarnessApiClient } from "../services/harness-api.client";
 import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";
-import { normalizeImageForUpload } from "./image-normalize";
 
 interface ActiveHarnessRun {
   sessionId: string;
@@ -94,7 +94,17 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
           400,
         );
       }
-      const normalized = await normalizeImageForUpload(file as File);
+      let normalized: File;
+      try {
+        normalized = await normalizeImageForUpload(file as File);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        throw new HarnessError(
+          `Attachment "${attachment.name}" could not be decoded: ${detail}. Choose another image file.`,
+          "AttachmentInvalidImageError",
+          400,
+        );
+      }
       const stored = await this.api.uploadAttachment(normalized).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         const status = (error as { code?: unknown })?.code;

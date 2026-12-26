@@ -183,7 +183,7 @@ export function fileHandleText(
   if (!readonlyPath) {
     return `[${identity} was uploaded, but no readable path is available for its contents. Report that limitation to the user if its contents are needed; do not claim to have read it.]`;
   }
-  return `[${identity}: verbatim read-only copy saved at ${JSON.stringify(readonlyPath)}. Read that path with your file tools when its contents are needed; copy it to a writable location before modifying it.]`;
+  return `[${identity}: verbatim read-only copy saved at ${JSON.stringify(readonlyPath)}. Read that path with your file tools when its contents are needed; copy it to a writable location before modifying it. When delegating file work, include this saved path in the delegation prompt; only subagents sharing this execution environment can read it.]`;
 }
 
 /**
