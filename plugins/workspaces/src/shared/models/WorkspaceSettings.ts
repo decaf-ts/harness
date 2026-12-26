@@ -244,6 +244,19 @@ export class WorkspaceSettings extends Model {
   turnRailThreshold!: number;
 
   /**
+   * Whether a conversation can be deleted for good from its menu; off by default.
+   * An older stored row without the field reads as off.
+   */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.workspace.deleteConversations.label",
+    helperText: "settings.workspace.deleteConversations.description",
+    switcher: true,
+  })
+  deleteConversations!: boolean;
+
+  /**
    * Hash an earlier version kept here. `harness-workspace-settings` moves it to the secret vault and
    * empties the field; nothing else writes it.
    */

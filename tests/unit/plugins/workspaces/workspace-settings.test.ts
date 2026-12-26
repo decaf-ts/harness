@@ -21,6 +21,7 @@ const DEFAULTS = {
   sidebarActions: "icons",
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
+  deleteConversations: false,
   defaultEditor: null,
   approvalPinLength: 4,
 };
@@ -60,6 +61,7 @@ describe("workspace settings rules", () => {
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
+      deleteConversations: false,
       defaultEditor: null,
       approvalPinLength: 4,
     });
@@ -123,6 +125,7 @@ describe("workspace settings rules", () => {
       sidebarActions: "list",
       workFolder: "docs/ai",
       turnRailThreshold: 5,
+      deleteConversations: false,
       defaultEditor: null,
       approvalPinLength: 4,
     });
@@ -244,6 +247,36 @@ describe("WorkspaceSettingsService", () => {
 
   test("a patch holds only the fields it names", () => {
     expect(workspaceSettingsPatch({ sidebarCollapse: "hidden", id: "x" })).toEqual({ sidebarCollapse: "hidden" });
+  });
+
+  test("deleteConversations is a boolean, off by default, and an older row reads as off", async () => {
+    expect(await service.conversationsDeletable()).toBe(false);
+    expect(workspaceSettingsValues({}).deleteConversations).toBe(false);
+    expect(workspaceSettingsValues({ deleteConversations: true }).deleteConversations).toBe(true);
+    expect(workspaceSettingsValues({ deleteConversations: false }).deleteConversations).toBe(false);
+    for (const invalid of ["yes", 1, {}]) {
+      let caught: unknown;
+      try {
+        workspaceSettingsValues({ deleteConversations: invalid });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(WorkspaceSettingsValidationError);
+      expect((caught as WorkspaceSettingsValidationError).code).toBe(400);
+      expect((caught as WorkspaceSettingsValidationError).message).toContain("deleteConversations");
+    }
+    await service.save({ deleteConversations: true });
+    expect(await service.conversationsDeletable()).toBe(true);
+    expect((await service.save({ deleteConversations: false })).deleteConversations).toBe(false);
+    expect(await service.conversationsDeletable()).toBe(false);
+    // A row stored before the field existed reads as off.
+    const repo = ModelService.forModel(WorkspaceSettings);
+    const current = await repo.read("workspace");
+    const old = new WorkspaceSettings({ ...current });
+    delete (old as unknown as Record<string, unknown>).deleteConversations;
+    await repo.update(old);
+    expect(await service.get()).toMatchObject({ deleteConversations: false });
+    expect(await service.conversationsDeletable()).toBe(false);
   });
 });
 

@@ -111,6 +111,18 @@ export class WorkspaceSettingsService extends Service {
   }
 
   /**
+   * @description Whether a conversation may be deleted for good
+   * @summary Reads the stored setting; an absent row or an older row without
+   * the field answers `false`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} `true` only when the setting is on.
+   */
+  async conversationsDeletable(...args: MaybeContextualArg<any>): Promise<boolean> {
+    const row = await this.row(...args);
+    return row?.deleteConversations === true;
+  }
+
+  /**
    * @description Whether approving asks for a PIN
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<boolean>} `true` while the PIN is on and saved.

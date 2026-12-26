@@ -17,6 +17,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof 
   sidebarActions: "icons",
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
+  deleteConversations: false,
   approvalPinHash: "",
   approvalPinEnabled: false,
   approvalPinLength: 4,
@@ -28,7 +29,12 @@ export const APPROVAL_PIN_LENGTHS = [4, 5, 6, 7, 8] as const;
 /** Values the route answers and the screens read; the id, the default model and the timestamp are not. */
 export type WorkspaceSettingsValues = Pick<
   WorkspaceSettings,
-  "sidebarCollapse" | "sidebarActions" | "workFolder" | "turnRailThreshold" | "approvalPinLength"
+  | "sidebarCollapse"
+  | "sidebarActions"
+  | "workFolder"
+  | "turnRailThreshold"
+  | "deleteConversations"
+  | "approvalPinLength"
 > & {
   /** Application id opened by the Workspace "Open with" button, or `null`. */
   defaultEditor: string | null;
@@ -112,6 +118,16 @@ function normalizeDefaultEditor(value: unknown): string | null {
   return value;
 }
 
+function normalizeDeleteConversations(value: unknown): boolean {
+  if (value === undefined || value === null) {
+    return DEFAULT_WORKSPACE_SETTINGS.deleteConversations;
+  }
+  if (typeof value !== "boolean") {
+    throw validationError("deleteConversations must be true or false");
+  }
+  return value;
+}
+
 /**
  * Reader of each field: the valid value, the default for an empty one, or a throw whose message
  * starts with the field, which the form uses to find the row.
@@ -123,6 +139,7 @@ const READERS: {
   sidebarActions: (value) => oneOf(value, SIDEBAR_ACTIONS_MODES, "sidebarActions", DEFAULT_WORKSPACE_SETTINGS.sidebarActions, validationError),
   workFolder: normalizeWorkFolder,
   turnRailThreshold: normalizeTurnRailThreshold,
+  deleteConversations: normalizeDeleteConversations,
   defaultEditor: normalizeDefaultEditor,
   approvalPinLength: normalizeApprovalPinLength,
 };
