@@ -684,6 +684,7 @@
     </ngx-decaf-button>
     @if (!row.blank) {
       <span
+        #rowMenuAnchor
         [class]="theme.rowActions"
         [attr.data-menu-open]="rowMenuSessionId() === row.sessionId ? 'true' : null"
       >
@@ -700,36 +701,18 @@
         >
           <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
         </ngx-decaf-button>
-        <ngx-decaf-dropdown
-          [id]="rowMenuId(row)"
-          [isOpen]="rowMenuSessionId() === row.sessionId"
-          [ariaLabel]="rowActionsLabel(row)"
-          [baseClassName]="theme.rowMenu"
-          [attr.data-testid]="'sessions-list-session-menu-panel-' + row.sessionId"
+        <ngx-decaf-harness-menu
+          [open]="rowMenuSessionId() === row.sessionId"
+          [anchor]="rowMenuAnchor"
+          [uid]="rowMenuId(row)"
+          label="harness.sessionsList.session.actions.aria"
+          [labelParams]="{ name: rowTitle(row) }"
+          testId="sessions-list-session"
+          [panelTestId]="'sessions-list-session-menu-panel-' + row.sessionId"
+          [items]="rowMenuItems(row)"
+          (selectEvent)="handleMenuItem($event)"
           (closeEvent)="closeRowMenu()"
-        >
-          @if (row.archived) {
-            <ngx-decaf-dropdown-item
-              [baseClassName]="theme.rowMenuItem"
-              [ariaLabel]="'harness.sessionsList.session.unarchive' | translate"
-              data-testid="sessions-list-session-unarchive"
-              (clickEvent)="handleUnarchiveSession(row)"
-            >
-              <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
-              <span>{{ 'harness.sessionsList.session.unarchive' | translate }}</span>
-            </ngx-decaf-dropdown-item>
-          } @else {
-            <ngx-decaf-dropdown-item
-              [baseClassName]="theme.rowMenuItem"
-              [ariaLabel]="'harness.sessionsList.session.archive' | translate"
-              data-testid="sessions-list-session-archive"
-              (clickEvent)="handleArchiveSession(row)"
-            >
-              <ngx-decaf-icon name="archive" [size]="14" aria-hidden="true" />
-              <span>{{ 'harness.sessionsList.session.archive' | translate }}</span>
-            </ngx-decaf-dropdown-item>
-          }
-        </ngx-decaf-dropdown>
+        />
       </span>
     }
   </div>

@@ -120,8 +120,6 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly sessionRowSelected: string;
   readonly sessionRowArchived: string;
   readonly rowActions: string;
-  readonly rowMenu: string;
-  readonly rowMenuItem: string;
   readonly viewMenu: string;
   readonly viewMenuItem: string;
   readonly archivedEmpty: string;
@@ -225,10 +223,6 @@ export const harnessWorkspaceSessionsListTheme = {
     'flex h-8 w-full cursor-default items-center rounded-lg px-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   rowActions:
     'relative z-10 hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex data-[menu-open=true]:flex [@media(pointer:coarse)]:flex',
-  rowMenu:
-    'absolute top-full right-0 z-40 mt-1 flex min-w-48 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
-  rowMenuItem:
-    'flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   viewMenu:
     'absolute top-full right-0 z-40 mt-1 flex min-w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
   viewMenuItem:

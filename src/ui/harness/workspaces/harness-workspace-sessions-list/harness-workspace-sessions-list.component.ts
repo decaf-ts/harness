@@ -42,6 +42,8 @@ import {
   generateRandomValue,
   getNgxToast,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
 import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
 import { DcfHarnessModalSectionComponent } from "../../modal/harness-modal-section/harness-modal-section.component";
@@ -102,6 +104,11 @@ export interface IHarnessSessionArchiveRequest {
   activity: WorkspaceSessionActivity[];
 }
 
+/** A row of one of the menus of the list, with what it does. */
+interface MenuItem extends IHarnessMenuItem {
+  readonly run: () => void;
+}
+
 /** Indentation of one fork level, in pixels. */
 const FORK_INDENT_PX = 16;
 
@@ -135,6 +142,7 @@ export interface IHarnessWorkspaceOption {
     DcfDropdownComponent,
     DcfDropdownItemComponent,
     DcfEmptyStateComponent,
+    DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
@@ -753,6 +761,32 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Close the row menu. */
   closeRowMenu(): void {
     this.rowMenuSessionId.set(null);
+  }
+
+  /** Rows of the menu of one session row. */
+  protected rowMenuItems(row: IHarnessSessionRow): readonly MenuItem[] {
+    return row.archived
+      ? [
+          {
+            id: "unarchive",
+            icon: "archive-restore",
+            label: "harness.sessionsList.session.unarchive",
+            run: () => this.handleUnarchiveSession(row),
+          },
+        ]
+      : [
+          {
+            id: "archive",
+            icon: "archive",
+            label: "harness.sessionsList.session.archive",
+            run: () => this.handleArchiveSession(row),
+          },
+        ];
+  }
+
+  /** Runs the chosen row; the menu already asked to close. */
+  protected handleMenuItem(item: IHarnessMenuItem): void {
+    void (item as MenuItem).run?.();
   }
 
   /**
