@@ -1,5 +1,6 @@
 import type { Duplex } from "node:stream";
 import { NotFoundError } from "@decaf-ts/db-decorators";
+import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { Logger } from "@decaf-ts/logging";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import type { RawData, WebSocket } from "ws";
@@ -36,6 +37,8 @@ export interface LiveConnectionOptions {
   readonly live: LiveService;
   /** Whether the token of `hello` is accepted. */
   readonly accepts: (token: string | undefined) => boolean;
+  /** The admitted remote visitor of the request, when it came through the remote entry. */
+  readonly visitor?: RemoteVisitor;
   readonly limits: LiveLimits;
   /** Trailing contextual arguments given to every stream. */
   readonly args: readonly unknown[];
@@ -333,7 +336,9 @@ export class LiveConnection {
 
   private greet({ v, token }: Extract<LiveClientFrame, { t: "hello" }>): void {
     if (v !== LIVE_VERSION) return this.close(LIVE_CODE.version, "unknown version");
-    if (!this.options.accepts(token)) return this.close(LIVE_CODE.token, "token refused");
+    if (!this.options.visitor && !this.options.accepts(token)) {
+      return this.close(LIVE_CODE.token, "token refused");
+    }
     clearTimeout(this.helloTimer);
     this.greeted = true;
     this.answer({ t: "ready", v: LIVE_VERSION });

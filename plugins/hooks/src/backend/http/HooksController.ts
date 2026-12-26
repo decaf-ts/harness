@@ -43,6 +43,7 @@ import {
   type ProjectHookFile,
 } from "../../shared/store.js";
 import { decideHooksAccess } from "./local-access.js";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 interface HookHttpRequest {
   readonly socket?: { readonly remoteAddress?: string };
@@ -170,6 +171,7 @@ export class HooksController {
    * @return {Promise<object>} `{ settings }` as saved.
    * @method saveSettings
    */
+  @ComputerOnly()
   @Post("settings")
   async saveSettings(
     @Body() body: unknown,
@@ -187,6 +189,7 @@ export class HooksController {
    * @return {Promise<void>} responds 200 with `{ trusted: true }`.
    * @method trust
    */
+  @ComputerOnly()
   @Post("trust")
   async trust(
     @Body() rawBody: unknown,
@@ -231,6 +234,7 @@ export class HooksController {
    * @return {Promise<HookTrustResponse>} `{ trusted: false }`.
    * @method untrust
    */
+  @ComputerOnly()
   @Delete("trust")
   async untrust(
     @Body() rawBody: unknown,
@@ -304,6 +308,7 @@ export class HooksController {
    * @return {Promise<void>} responds the row or `{ code }`.
    * @method create
    */
+  @ComputerOnly()
   @Post("entries")
   async create(
     @Body() rawBody: unknown,
@@ -336,6 +341,7 @@ export class HooksController {
    * @return {Promise<void>} responds the row or `{ code }`.
    * @method update
    */
+  @ComputerOnly()
   @Post("entries/:id")
   async update(
     @Param("id") id: string,
@@ -374,6 +380,7 @@ export class HooksController {
    * @return {Promise<void>} responds `{ id }` or `{ code }`.
    * @method remove
    */
+  @ComputerOnly()
   @Delete("entries/:id")
   async remove(
     @Param("id") id: string,
@@ -395,6 +402,7 @@ export class HooksController {
    * @return {Promise<void>} responds the row or `{ code }`.
    * @method importHook
    */
+  @ComputerOnly()
   @Post("import")
   async importHook(
     @Body() rawBody: unknown,

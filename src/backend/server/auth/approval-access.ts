@@ -8,8 +8,10 @@ import {
   approvalAccessConfigured,
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
+  remoteVisitorOf,
   type ApprovalAccessGrant,
   type ApprovalAccessHeaders,
+  type RemoteVisitor,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { withHarnessContext } from "../../core/context";
 import { HarnessError } from "../../../shared/errors";
@@ -87,11 +89,17 @@ export class ApprovalAccessService extends Service {
 
   /**
    * @description What the page has to ask after a refused decision
+   * @param {ApprovalAccessHeaders} [headers] the request headers, to know whether a device asks.
    * @return {Promise<ApprovalSecret>} `pin`, `token` or `null`.
    * @method
    */
-  async secret(): Promise<ApprovalSecret> {
+  async secret(headers?: ApprovalAccessHeaders): Promise<ApprovalSecret> {
     const config = resolveApprovalAccessConfig(process.env);
+    if (remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> }) !== undefined) {
+      if (approvalAccessConfigured(config)) return "token";
+      if (await this.pinStore()?.pinEnabled()) return "pin";
+      return null;
+    }
     // The page has no way to send these by itself: it has to ask.
     if ((config.approvalToken || config.hostToken) && !config.authToken) {
       return "token";
@@ -122,10 +130,55 @@ export class ApprovalAccessService extends Service {
     ...args: MaybeContextualArg<any>[]
   ): Promise<ApprovalAccessGrant> {
     const { log } = this.logCtx(withHarnessContext(args), this.verify);
+    const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
+    if (visitor) return this.verifyDevice(visitor, headers, log);
     const grant = this.grant(headers, log, (token) => this.consume(token));
     await this.checkPin(grant, headers);
     log.debug("Authorized a human approval", { via: grant.via });
     return grant;
+  }
+
+  /**
+   * The decision of an admitted device: the operator credential when one is
+   * configured (it must be sent), else the confirmation PIN when it is on, else
+   * accepted as it is. The recorded actor is the name the owner gave the device.
+   */
+  private async verifyDevice(
+    visitor: RemoteVisitor,
+    headers: ApprovalAccessHeaders | undefined,
+    log: { debug(message: string, meta?: object): unknown; warn(message: string, meta?: object): unknown }
+  ): Promise<ApprovalAccessGrant> {
+    const config = resolveApprovalAccessConfig(process.env);
+    const decision = verifyApprovalAccess(headers, {
+      config,
+      consumeNonce: (token) => this.consume(token),
+    });
+    if (decision.allowed) {
+      log.debug("Authorized a human approval from a device", { via: "device" });
+      return { allowed: true, actor: visitor.label, via: "device" };
+    }
+    if (approvalAccessConfigured(config)) {
+      log.warn("Rejected an approval access attempt from a device", { status: decision.status });
+      throw new HarnessError(
+        decision.reason,
+        "ApprovalUnauthorizedError",
+        decision.status
+      );
+    }
+    const store = this.pinStore();
+    if (await store?.pinEnabled()) {
+      const pin = header(headers, APPROVAL_PIN_HEADER);
+      if (!pin) {
+        throw new HarnessError(
+          "Approving requires the confirmation PIN",
+          "ApprovalPinRequiredError",
+          401
+        );
+      }
+      await store!.checkPin(pin);
+    }
+    log.debug("Authorized a human approval from a device", { via: "device" });
+    return { allowed: true, actor: visitor.label, via: "device" };
   }
 
   /**

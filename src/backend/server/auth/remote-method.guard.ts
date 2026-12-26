@@ -3,6 +3,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import { HarnessError } from "../../../shared/errors";
 import { env } from "../../core/config";
+import {
+  remoteVisitorOf,
+  type RemoteVisitor,
+} from "@decaf-ts/harness-plugin-sdk/shared";
 
 /**
  * @description The request facts a remote-method authorization decision reads
@@ -12,6 +16,8 @@ import { env } from "../../core/config";
 export interface RemoteMethodRequest {
   readonly authorization?: string;
   readonly remoteAddress?: string;
+  /** The admitted remote visitor, when the request came through the remote entry. */
+  readonly visitor?: RemoteVisitor;
 }
 
 /**
@@ -94,6 +100,8 @@ export function decideRemoteMethodAccess(
   request: RemoteMethodRequest,
   configuredToken: string
 ): RemoteMethodAccess {
+  // An admitted device is signed in; its Host and Origin were judged by the entry.
+  if (request.visitor) return { allowed: true };
   const token = (configuredToken ?? "").trim();
   if (token.length > 0) {
     if (tokensMatch(bearerToken(request.authorization) ?? "", token)) {
@@ -138,10 +146,12 @@ export class RemoteMethodGuard implements CanActivate {
       headers?: Record<string, string | string[] | undefined>;
       socket?: { remoteAddress?: string };
     }>();
+    const visitor = remoteVisitorOf(request);
     const decision = decideRemoteMethodAccess(
       {
         authorization: headerValue(request?.headers?.authorization),
         remoteAddress: request?.socket?.remoteAddress,
+        ...(visitor ? { visitor } : {}),
       },
       env.harness.auth?.token ?? ""
     );

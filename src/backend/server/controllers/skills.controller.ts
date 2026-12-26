@@ -19,6 +19,7 @@ import {
   type SkillSummary,
 } from "../../core/skills/SkillRegistryService";
 import { SkillsApiService } from "../services/SkillsApiService";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 /**
  * @description HTTP surface for the harness skill catalog and self-updates
@@ -71,6 +72,7 @@ export class SkillsController {
    * @method
    * @memberOf SkillsController
    */
+  @ComputerOnly()
   @Post("library/refresh")
   refresh(): Promise<SkillLibraryRow[]> {
     return this.skills.refreshLibrary(this.context);
@@ -82,6 +84,7 @@ export class SkillsController {
    * @method
    * @memberOf SkillsController
    */
+  @ComputerOnly()
   @Post("library/consolidate")
   consolidate(): Promise<SkillLibraryRow[]> {
     return this.skills.consolidateLibrary(this.context);
@@ -94,6 +97,7 @@ export class SkillsController {
    * @method
    * @memberOf SkillsController
    */
+  @ComputerOnly()
   @Delete("library/:dir")
   remove(@Param("dir") dir: string): Promise<SkillLibraryRow[]> {
     return this.skills.deleteLibrary(dir, this.context);
@@ -106,6 +110,7 @@ export class SkillsController {
    * @method
    * @memberOf SkillsController
    */
+  @ComputerOnly()
   @Post("library/import")
   import(
     @Body() body: { mode?: string; selections?: SkillImportSelection[] } = {}

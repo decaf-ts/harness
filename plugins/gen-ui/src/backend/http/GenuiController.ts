@@ -8,6 +8,7 @@ import { genuiEtagMatches, GenuiAssetService } from "../services/GenuiAssetServi
 import { GenuiEngineService } from "../services/GenuiEngineService";
 import type { GenuiEngineJob } from "../../shared/engines";
 import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 function actionService(): GenuiActionService {
   return Service.get<GenuiActionService>("harness-genui-actions");
@@ -86,6 +87,7 @@ export class GenuiController {
    * @param {string} engine - engine id of the fixed list.
    * @return {Promise<GenuiEngineJob>} the final job state (`ready` or `failed`).
    */
+  @ComputerOnly()
   @Post("assets/:engine/ensure")
   ensure(@Param("engine") engine: string): Promise<GenuiEngineJob> {
     return engineService().ensure(engine, this.context);

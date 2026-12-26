@@ -2,6 +2,8 @@ export * from "./contributions";
 export * from "./contribution-models";
 export * from "./catalog";
 export * from "./approval-access";
+export * from "./computer-only";
+export * from "./remote-visitor";
 export * from "./redaction";
 export * from "./webhook-path";
 export * from "./sse";

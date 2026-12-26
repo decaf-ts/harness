@@ -23,6 +23,7 @@ import { ContributionRegistry } from "../../plugins/contributions/ContributionRe
 import type { PluginStatus } from "../../plugins/types";
 import { isLoopbackAddress } from "../auth/remote-method.guard";
 import { buildPluginDetail, type PluginDetailView } from "./plugin-detail";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 /**
  * @description One fixed sentence for a toggle failure that is not one of our refusals
@@ -234,6 +235,7 @@ export class PluginsController {
    * @method
    * @memberOf PluginsController
    */
+  @ComputerOnly()
   @Post(":id/enable")
   enable(@Param("id") id: string): Promise<PluginStatus> {
     return this.toggle(id, true);
@@ -250,6 +252,7 @@ export class PluginsController {
    * @method
    * @memberOf PluginsController
    */
+  @ComputerOnly()
   @Post(":id/disable")
   disable(@Param("id") id: string): Promise<PluginStatus> {
     return this.toggle(id, false);
@@ -302,6 +305,7 @@ export class PluginsController {
    * @method
    * @memberOf PluginsController
    */
+  @ComputerOnly()
   @Post(":id/config")
   async updateConfig(
     @Param("id") id: string,

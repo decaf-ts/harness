@@ -280,6 +280,24 @@ export class PluginManagementError extends HarnessError {
 }
 
 /**
+ * @description Error (403) raised when an admitted device calls a route reserved for this computer
+ * @summary The route carries `@ComputerOnly()` (optionally with `unless: "terminal"`);
+ * `RemotePolicy` refuses it to a remote visitor unless the visitor was admitted
+ * with the terminal switch on.
+ * @class ComputerOnlyError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new ComputerOnlyError("Only this computer may start remote control");
+ * ```
+ */
+export class ComputerOnlyError extends HarnessError {
+  constructor(msg: string = "This action is only available on this computer") {
+    super(msg, "ComputerOnlyError", 403);
+  }
+}
+
+/**
  * @description Describe any thrown value as a safe, non-empty error message
  * @summary Returns `error.message` for `Error` instances, stringifies any other
  * thrown value, and falls back to `"Unknown error"` when the message is empty or

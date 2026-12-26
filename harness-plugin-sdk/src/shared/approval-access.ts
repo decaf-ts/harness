@@ -80,7 +80,8 @@ export type ApprovalCredentialSource =
   | "host-token"
   | "desktop-secret"
   | "nonce"
-  | "loopback";
+  | "loopback"
+  | "device";
 
 /**
  * @description Successful human approval access verification

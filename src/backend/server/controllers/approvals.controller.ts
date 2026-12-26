@@ -10,6 +10,7 @@ import {
 import { Service } from "@decaf-ts/core";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { HarnessError } from "../../../shared/errors";
@@ -55,14 +56,20 @@ export class ApprovalsController {
 
   /**
    * @description What the page has to ask after a refused decision
-   * @return {Promise<object>} `{ secret: "pin" | "token" | null }`.
+   * @param {ApprovalAccessHeaders} [headers] - request headers; a device is told `via: "device"`.
+   * @return {Promise<object>} `{ secret: "pin" | "token" | null }`, with `via: "device"` for a device.
    * @method
    * @memberOf ApprovalsController
    */
   @Get("access")
-  async access() {
-    const secret = await approvalAccess().secret();
-    return secret === "pin" ? { secret, pinLength: await approvalAccess().pinLength() } : { secret };
+  async access(@Headers() headers?: ApprovalAccessHeaders) {
+    const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
+    const secret = await approvalAccess().secret(headers);
+    const answer =
+      secret === "pin"
+        ? { secret, pinLength: await approvalAccess().pinLength() }
+        : { secret };
+    return visitor ? { ...answer, via: "device" } : answer;
   }
 
   /**
@@ -143,6 +150,7 @@ export class ApprovalsController {
       id,
       approved: body.approved,
       actor: grant.actor,
+      via: grant.via,
       ...(typeof body.reason === "string" ? { reason: body.reason } : {}),
       at: Date.now(),
     };

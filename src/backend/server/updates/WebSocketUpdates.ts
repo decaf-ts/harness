@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type { ObserverFilter } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
+import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { WebSocketServer, type ServerOptions, type WebSocket } from "ws";
 import { describeError } from "../../../shared/errors";
 import { UPDATES_CODE, UPDATES_LIMITS, UPDATES_PATH, updatePiece } from "../../../shared/updates";
@@ -58,14 +59,15 @@ export class WebSocketUpdates implements DoorEntry {
   constructor(private readonly options: WebSocketUpdatesOptions) {}
 
   enter(request: IncomingMessage, socket: Duplex, head: Buffer): void {
-    this.server.handleUpgrade(request, socket, head, (accepted) => this.accept(accepted));
+    const visitor = remoteVisitorOf(request);
+    this.server.handleUpgrade(request, socket, head, (accepted) => this.accept(accepted, visitor));
   }
 
   close(): void {
     for (const socket of this.sockets) socket.close(UPDATES_CODE.stopping, "server stopping");
   }
 
-  private accept(socket: WebSocket): void {
+  private accept(socket: WebSocket, visitor?: RemoteVisitor): void {
     const { sources, subscriptions, tokenAllowed } = this.options;
     const page = `ws:${randomUUID()}`;
     const adapter = sources.adapter();
@@ -142,7 +144,9 @@ export class WebSocketUpdates implements DoorEntry {
       const message = readMessage(text);
       if (!message) return socket.close(UPDATES_CODE.badMessage, "bad message");
       if (!release) {
-        if (!tokenAllowed(message.token)) return socket.close(UPDATES_CODE.token, "token");
+        if (!visitor && !tokenAllowed(message.token)) {
+          return socket.close(UPDATES_CODE.token, "token");
+        }
         clearTimeout(hello);
         const claim = subscriptions.claimConnection(page)!;
         release = () => claim.release();

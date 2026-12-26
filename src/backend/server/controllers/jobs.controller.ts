@@ -13,6 +13,7 @@ import {
   type JobReadLike,
   type JobViewLike,
 } from "../../core/tools/builtin/job.service";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 export interface CreateJobBody {
   argv?: string[];
@@ -32,6 +33,7 @@ export class JobsController {
     @Service("harness-jobs") protected readonly jobs: HarnessJobService
   ) {}
 
+  @ComputerOnly({ unless: "terminal" })
   @Post()
   async create(@Body() body: CreateJobBody = {}): Promise<JobViewLike> {
     if (!Array.isArray(body.argv) || body.argv.length === 0) {
@@ -75,6 +77,7 @@ export class JobsController {
     return this.jobs.output(jobId, sessionId);
   }
 
+  @ComputerOnly({ unless: "terminal" })
   @Post(":jobId/kill")
   async kill(
     @Param("jobId") jobId: string,

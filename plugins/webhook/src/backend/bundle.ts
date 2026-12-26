@@ -116,6 +116,7 @@ const activation = defineBundle({
         ctx.registerRoute({
           method: "POST",
           path: "/webhooks/github/:segment",
+          computerOnly: true,
           description:
             "Accepts a signed GitHub webhook delivery for the configured source and dispatches it to registered rules.",
           handler: controller.handle,

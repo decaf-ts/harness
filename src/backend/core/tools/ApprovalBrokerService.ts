@@ -49,6 +49,8 @@ export interface ApprovalDecision {
   id: string;
   approved: boolean;
   actor: string;
+  /** How the actor was verified (`device` for an admitted remote device). */
+  via?: string;
   reason?: string;
   at: number;
 }
@@ -303,6 +305,9 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
       id,
       approved: decision.approved,
       actor,
+      ...(typeof decision.via === "string" && decision.via.trim().length
+        ? { via: decision.via.trim() }
+        : {}),
       ...(typeof decision.reason === "string" && decision.reason.trim().length
         ? { reason: decision.reason.trim() }
         : {}),

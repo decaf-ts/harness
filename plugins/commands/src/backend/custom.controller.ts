@@ -19,6 +19,7 @@ import type {
   CustomCommandScope,
   CustomCommandUpdate,
 } from "../shared/index.js";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 /**
  * @description HTTP surface of the custom command files
@@ -141,6 +142,7 @@ export class CustomCommandsController {
    * @param {object} [body] - a `project` is refused: imports are global only.
    * @return {Promise<CustomCommandResult>} candidates per harness.
    */
+  @ComputerOnly()
   @Post("import/scan")
   scan(@Body() body?: { project?: unknown }) {
     return this.envelope(async () => {
@@ -154,6 +156,7 @@ export class CustomCommandsController {
    * @param {object} body - paths and mode; a `project` is refused.
    * @return {Promise<CustomCommandResult>} one result per file.
    */
+  @ComputerOnly()
   @Post("import/run")
   run(
     @Body()

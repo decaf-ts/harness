@@ -65,8 +65,10 @@ import {
 import type { ApprovalBrokerService } from "../../core/tools/ApprovalBrokerService";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
+import { ComputerOnlyError } from "../../../shared/errors";
 import type { ApprovalAccessService } from "../auth/approval-access";
 
 function permissionService(): PermissionPresetService {
@@ -269,6 +271,11 @@ export class SessionsController {
         "mode must be one of agent, edits, auto or full",
         "ValidationError",
         400
+      );
+    }
+    if (mode === "full" && remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> })) {
+      throw new ComputerOnlyError(
+        "A device may not use the full approval mode"
       );
     }
     const presets = permissionService();

@@ -17,6 +17,7 @@ import type {
   CreateIntegrationBindingRequest,
   UpdateIntegrationBindingRequest,
 } from "../../core/scoping/models";
+import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
 
 function integrations(): IntegrationBindingService {
   return Service.get<IntegrationBindingService>("harness-integration-bindings");
@@ -61,6 +62,7 @@ export class IntegrationsController {
    * @param {CreateIntegrationBindingRequest} body - provider, non-secret config, and optional credential reference.
    * @returns {Promise<IntegrationBindingView>} the created binding.
    */
+  @ComputerOnly()
   @Post("integrations")
   createOrganization(@Body() body: CreateIntegrationBindingRequest) {
     return integrations().create(
@@ -96,6 +98,7 @@ export class IntegrationsController {
    * reported as not found.
    * @returns {Promise<IntegrationBindingView>} the updated binding.
    */
+  @ComputerOnly()
   @Patch("integrations/:id")
   update(
     @Param("id") id: string,
@@ -113,6 +116,7 @@ export class IntegrationsController {
    * reported as not found.
    * @returns {Promise<{ deleted: true }>} confirmation result.
    */
+  @ComputerOnly()
   @Delete("integrations/:id")
   remove(
     @Param("id") id: string,
@@ -164,6 +168,7 @@ export class IntegrationsController {
    * @param {CreateIntegrationBindingRequest} body - provider, non-secret config, and optional credential reference.
    * @returns {Promise<IntegrationBindingView>} the created binding.
    */
+  @ComputerOnly()
   @Post("projects/:projectId/integrations")
   createProject(
     @Param("projectId") projectId: string,
@@ -222,6 +227,7 @@ export class IntegrationsController {
    * @param {CreateIntegrationBindingRequest} body - provider, non-secret config, and optional credential reference.
    * @returns {Promise<IntegrationBindingView>} the created binding.
    */
+  @ComputerOnly()
   @Post("workspaces/:workspaceId/integrations")
   createWorkspace(
     @Param("workspaceId") workspaceId: string,
