@@ -114,6 +114,35 @@ describe("C2 git and files keep their boundaries", () => {
     expect(capabilities).toContain("panels");
   });
 
+  it("PR21 the agent gets no tool for a pull request", () => {
+    const bundle = read(join(SRC, "backend/bundle.ts"));
+    const registrations = [...bundle.matchAll(/tools\.register\(/g)];
+    expect(registrations).toHaveLength(1);
+    expect(bundle).toContain("new GitWorktreeTool()");
+    expect(bundle).toContain("if (agentTool)");
+    for (const file of sourceFiles(join(SRC, "backend"))) {
+      const source = read(file);
+      expect({ file, login: /gh auth login/.test(source) }).toEqual({
+        file,
+        login: false,
+      });
+      expect({ file, token: /gh auth token|--show-token/.test(source) }).toEqual({
+        file,
+        token: false,
+      });
+    }
+    const parsers = read(join(SRC, "backend/git-parsers.ts"));
+    const pushBuilder = /export const pushArgv[\s\S]*?\n\];/.exec(parsers)?.[0] ?? "";
+    expect(pushBuilder).toContain("`${head}:refs/heads/${branch}`");
+    expect(pushBuilder).not.toMatch(/--force|"-f"|"\+/);
+    const service = read(join(SRC, "backend/services/GitPullRequestService.ts"));
+    expect(service).not.toMatch(/--force|--force-with-lease/);
+    expect(service).not.toMatch(/gh pr create/);
+    expect(service).toContain("repos/${owner}/${name}/pulls");
+    const ghRunner = read(join(SRC, "backend/gh-runner.ts"));
+    expect(ghRunner).not.toMatch(/auth token|--show-token|--force/);
+  });
+
   it("the application names git nowhere and imports no screen of it", () => {
     const app = sourceFiles(join(ROOT, "src/frontend/src/app")).filter(
       (file) => !file.endsWith(".spec.ts") && !file.endsWith("plugins.generated.ts")

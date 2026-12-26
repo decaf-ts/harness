@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
-import { request } from "./server-support";
+import { postJson, request } from "./server-support";
 import {
   bearer,
   bootGitServer,
@@ -208,5 +208,64 @@ describe("harness server integration: git pull request", () => {
     expect(view.body.base).toBe("main");
     expect(view.body.head).toBe(head);
     expect(view.body.blocked).toBeUndefined();
+
+    const confirm = {
+      remote: "origin",
+      repository: "o/r",
+      baseRepository: "o/r",
+      branch: "feature/x",
+      base: "main",
+      head,
+      remoteHead: head,
+      title: "feat: b",
+      description: "the description",
+      draft: false,
+    };
+    expect(
+      (
+        await postJson<Record<string, any>>(
+          url("pull-request"),
+          { ...confirm, title: "" },
+          headers
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await postJson<Record<string, any>>(
+          url("pull-request"),
+          { ...confirm, base: "-x" },
+          headers
+        )
+      ).status
+    ).toBe(400);
+    setAnswers([
+      answerGraph(
+        graphRepository({
+          defaultBranchRef: { name: "main", target: { oid: main } },
+          typedBaseRef: { target: { oid: main } },
+          headRef: { target: { oid: head } },
+        })
+      ),
+      {
+        exit: 0,
+        stdout: JSON.stringify({
+          number: 5,
+          html_url: "https://github.com/o/r/pull/5",
+        }),
+      },
+    ]);
+    const created = await postJson<Record<string, any>>(
+      url("pull-request"),
+      confirm,
+      headers
+    );
+    expect(created.status).toBe(201);
+    expect(created.body).toEqual({
+      ok: true,
+      number: 5,
+      url: "https://github.com/o/r/pull/5",
+      created: true,
+    });
   });
 });

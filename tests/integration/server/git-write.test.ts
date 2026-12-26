@@ -265,6 +265,7 @@ describe("harness server integration: git plugin writes", () => {
         ["worktree-add", { name: "y" }],
         ["worktree-remove", { worktreePath: "/tmp/x" }],
         ["suggest", {}],
+        ["pull-request", { remote: "origin" }],
       ] as const) {
         const unknown = await postJson(
           `${remoteBase}/workspaces/missing/git/${suffix}`,

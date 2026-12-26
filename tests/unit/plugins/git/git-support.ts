@@ -280,10 +280,12 @@ export function pushWrappedRunner(
     onCall?: (argv: readonly string[]) => Promise<void> | void;
     pushResult?: (argv: readonly string[]) => Promise<GitRunResult | undefined> | GitRunResult | undefined;
   } = {}
-): GitRunner & { calls: string[][] } {
+): GitRunner & { calls: string[][]; pushOptions: GitRunOptions[] } {
   const calls: string[][] = [];
+  const pushOptions: GitRunOptions[] = [];
   return {
     calls,
+    pushOptions,
     async run(
       argv: readonly string[],
       cwd: string,
@@ -296,6 +298,7 @@ export function pushWrappedRunner(
         throw new Error(`the test runner refuses ${program}`);
       }
       if (program === "push") {
+        pushOptions.push(options);
         const forced = await extras.pushResult?.(argv);
         if (forced !== undefined) return forced;
         return original.run(

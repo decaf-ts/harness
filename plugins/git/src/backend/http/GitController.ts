@@ -11,6 +11,7 @@ import type {
   GitLogEntry,
   GitMessageSuggestion,
   GitPreviewAddress,
+  GitPullRequestCreateResult,
   GitPullRequestView,
   GitShowResult,
   GitStatusResult,
@@ -688,6 +689,28 @@ export class GitController {
     return pullRequests().view(
       workspaceId,
       { ...(base !== undefined ? { base } : {}), ...targetOf(query) },
+      this.context
+    );
+  }
+
+  /**
+   * @description Push the confirmed commit and create its pull request
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying the confirmed fields plus optional `repo` and `worktree`.
+   * @return {Promise<GitPullRequestCreateResult>} the created pull request or a refusal code.
+   * @method
+   */
+  @Post("pull-request")
+  createPullRequest(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitPullRequestCreateResult> {
+    requireLocal(request);
+    const body = objectBody(request);
+    return pullRequests().create(
+      workspaceId,
+      body,
+      targetOf(body),
       this.context
     );
   }

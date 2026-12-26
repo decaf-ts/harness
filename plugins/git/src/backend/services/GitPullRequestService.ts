@@ -1,14 +1,19 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import type { Logger } from "@decaf-ts/logging";
 import {
   GIT_PR_COMMITS_MAX,
+  GIT_PUSH_TIMEOUT_MS,
   isGitHash,
   type GitPullRequestCode,
+  type GitPullRequestCreateResult,
+  type GitPullRequestRequest,
   type GitPullRequestView,
 } from "../../shared/contracts.js";
 import { validateBranchName } from "../../shared/branch-name.js";
 import {
   GitNotFoundError,
+  GitUnavailableError,
   GitValidationError,
 } from "../../shared/errors.js";
 import {
@@ -22,6 +27,7 @@ import {
 import type {
   GitEnvironmentBuilders,
   GitRunResult,
+  GitRunOptions,
   GitRunner,
 } from "../git-runner.js";
 import {
@@ -30,20 +36,27 @@ import {
   prPushDetailArgv,
   prPushListArgv,
   prRangeCommitsArgv,
+  pushArgv,
   pushRemoteArgv,
   rangeCountArgv,
   remotePushUrlsArgv,
   remotesArgv,
   revListNotArgv,
+  setUpstreamArgv,
   statusPorcelainZArgv,
+  upstreamArgv,
   verifyCommitArgv,
 } from "../git-parsers.js";
 import {
+  classifyCreateFailure,
+  classifyPushFailure,
   firstBlockingCode,
   isGitHubHost,
   isPullRequestUrl,
   parseRemoteAddress,
+  saysAlreadyExists,
   suggestPullRequestTexts,
+  validatePullRequestRequest,
   type PullRequestCommitText,
 } from "../pull-request.js";
 import { resolveTarget, type GitTargetOptions } from "../workspace-gate.js";
@@ -150,6 +163,7 @@ export class GitPullRequestService extends Service {
   private _ghRunner: GhRunner;
   private environment?: GitEnvironmentBuilders;
   private timeouts: GitPullRequestTimeouts = {};
+  private readonly pending = new Map<string, Promise<void>>();
 
   constructor(runner?: GhRunner) {
     super();
@@ -637,6 +651,279 @@ export class GitPullRequestService extends Service {
     if (behind) signals.behind = true;
     if (head === undefined || branchCommits === 0) signals["no-commits"] = true;
     return verdict(view, signals);
+  }
+
+
+  private async existingOf(
+    workspaceId: string,
+    options: GitPullRequestOptions,
+    base: string,
+    args: MaybeContextualArg<any>[]
+  ): Promise<{ number: number; url: string } | undefined> {
+    try {
+      const again = await this.view(workspaceId, { ...options, base }, ...args);
+      return again.existing;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * @description Push the confirmed commit and create the pull request
+   * @summary Validates the confirmation, reads the state again for the typed
+   * base, answers an existing pull request, refuses `changed` when one of the
+   * seven confirmed fields differs from what is there now, pushes only when
+   * the branch head on GitHub is not the confirmed commit (never forced, no
+   * tag, no submodule), sets an upstream only when there was none, and
+   * creates the pull request with its texts on standard input. A late answer
+   * or "already exists" reads the state again before answering.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {unknown} body - the confirmed fields of `GitPullRequestRequest`.
+   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitPullRequestCreateResult>} the created pull request or a refusal code with whether a push happened.
+   * @throws {GitValidationError} (400) for an invalid confirmation, before any command.
+   * @throws {GitNotFoundError} (404) outside a repository or for an unknown workspace.
+   * @method
+   */
+  async create(
+    workspaceId: string,
+    body: unknown,
+    options: GitTargetOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GitPullRequestCreateResult> {
+    const { log } = (await this.logCtx(args, "create", true)).for(this.create);
+    const request: GitPullRequestRequest = validatePullRequestRequest(body);
+    const key = `${workspaceId}|${options.repo ?? ""}|${options.worktree ?? ""}`;
+    return this.serialize(
+      key,
+      () => this.confirmCreate(workspaceId, request, options, args, log)
+    );
+  }
+
+  /** One confirmation at a time per workspace and checkout: the second waits and reads the state again. */
+  private serialize<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.pending.get(key) ?? Promise.resolve();
+    const next = previous.then(task, task);
+    const settled = next.then(
+      () => undefined,
+      () => undefined
+    );
+    this.pending.set(key, settled);
+    void settled.then(() => {
+      if (this.pending.get(key) === settled) this.pending.delete(key);
+    });
+    return next;
+  }
+
+  private async confirmCreate(
+    workspaceId: string,
+    request: GitPullRequestRequest,
+    options: GitTargetOptions,
+    args: MaybeContextualArg<any>[],
+    log: Logger
+  ): Promise<GitPullRequestCreateResult> {
+    const runner = this.gitRunner();
+    const signal = options.signal;
+    const target = await resolveTarget(runner, workspaceId, options);
+    if (target === null) {
+      throw new GitNotFoundError("The workspace is not a git repository");
+    }
+    const cwd = target.checkoutRoot;
+
+    const view = await this.view(
+      workspaceId,
+      { ...options, base: request.base },
+      ...args
+    );
+    if (view.blocked !== undefined) {
+      // A base that no longer serves is a state that changed since the confirmation.
+      const code: GitPullRequestCode =
+        view.blocked === "base-not-found" ? "changed" : view.blocked;
+      log.info("Pull request not created", { code });
+      return { ok: false, code, pushed: false };
+    }
+    if (view.existing !== undefined) {
+      return {
+        ok: true,
+        number: view.existing.number,
+        url: view.existing.url,
+        created: false,
+      };
+    }
+    const same =
+      view.remote === request.remote &&
+      view.repository === request.repository &&
+      view.baseRepository === request.baseRepository &&
+      view.branch === request.branch &&
+      view.base === request.base &&
+      view.head === request.head &&
+      (view.remoteHead ?? null) === request.remoteHead;
+    if (!same) {
+      log.info("Pull request not created", { code: "changed" });
+      return { ok: false, code: "changed", pushed: false };
+    }
+
+    const head = view.head as string;
+    const remoteHead = view.remoteHead ?? null;
+    const host = view.host as string;
+    let pushed = false;
+
+    if (remoteHead !== head) {
+      const upstream = await this.read(runner, upstreamArgv(), cwd, signal);
+      const hadUpstream =
+        upstream.exitCode === 0 && upstream.stdout.trim() !== "";
+      const pushOptions: GitRunOptions = {
+        read: false,
+        timeoutMs: this.timeouts.pushMs ?? GIT_PUSH_TIMEOUT_MS,
+        env: { GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" },
+        ...(signal !== undefined ? { signal } : {}),
+      };
+      let pushResult: GitRunResult;
+      try {
+        pushResult = await runner.run(
+          pushArgv(request.remote, head, request.branch),
+          cwd,
+          pushOptions
+        );
+      } catch (error: unknown) {
+        const code: GitPullRequestCode =
+          error instanceof GitUnavailableError && /timed out/i.test(error.message)
+            ? "push-timeout"
+            : "push-refused";
+        log.info("Pull request not pushed", { code });
+        return { ok: false, code, pushed: false };
+      }
+      if (pushResult.exitCode !== 0) {
+        const code = classifyPushFailure(
+          `${pushResult.stderr}\n${pushResult.stdout}`
+        );
+        log.info("Pull request not pushed", { code });
+        return { ok: false, code, pushed: false };
+      }
+      pushed = true;
+      if (!hadUpstream) {
+        try {
+          await runner.run(setUpstreamArgv(request.remote, request.branch), cwd, {
+            read: false,
+            ...(signal !== undefined ? { signal } : {}),
+          });
+        } catch {
+          // Setting the upstream is a convenience: its failure does not fail the delivery.
+        }
+      }
+    }
+
+    const [owner, name] = request.baseRepository.split("/") as [string, string];
+    const [headOwner, headName] = request.repository.split("/") as [
+      string,
+      string,
+    ];
+    const fork = request.repository !== request.baseRepository;
+    const payload: Record<string, unknown> = {
+      title: request.title,
+      body: request.description,
+      base: request.base,
+      head: fork ? `${headOwner}:${request.branch}` : request.branch,
+      draft: request.draft,
+    };
+    if (fork) payload["head_repo"] = headName;
+
+    const endpoint = `repos/${owner}/${name}/pulls`;
+    let result: GitRunResult;
+    try {
+      result = await this._ghRunner.run(
+        ["api", "--hostname", host, endpoint, "--input", "-"],
+        this.ghOptions({
+          stdin: JSON.stringify(payload),
+          ...(signal !== undefined ? { signal } : {}),
+        })
+      );
+    } catch (error: unknown) {
+      if (error instanceof GhTimeoutError) {
+        const existing = await this.existingOf(
+          workspaceId,
+          options,
+          request.base,
+          args
+        );
+        if (existing !== undefined) {
+          return {
+            ok: true,
+            number: existing.number,
+            url: existing.url,
+            created: false,
+          };
+        }
+        log.info("Pull request not created", { code: "create-failed" });
+        return { ok: false, code: "create-failed", pushed };
+      }
+      const code = classifyCreateFailure(
+        error instanceof Error ? error.message : ""
+      );
+      log.info("Pull request not created", { code });
+      return { ok: false, code, pushed };
+    }
+
+    const combined = `${result.stderr}\n${result.stdout}`;
+    if (result.exitCode !== 0) {
+      if (saysAlreadyExists(combined)) {
+        const existing = await this.existingOf(
+          workspaceId,
+          options,
+          request.base,
+          args
+        );
+        if (existing !== undefined) {
+          return {
+            ok: true,
+            number: existing.number,
+            url: existing.url,
+            created: false,
+          };
+        }
+      }
+      const code = classifyCreateFailure(combined);
+      log.info("Pull request not created", { code });
+      return { ok: false, code, pushed };
+    }
+    let created: { number?: unknown; html_url?: unknown } | undefined;
+    try {
+      created = JSON.parse(result.stdout) as typeof created;
+    } catch {
+      created = undefined;
+    }
+    if (
+      created !== undefined &&
+      typeof created.number === "number" &&
+      isPullRequestUrl(created.html_url)
+    ) {
+      log.info("Created a pull request", { number: created.number });
+      return {
+        ok: true,
+        number: created.number,
+        url: created.html_url as string,
+        created: true,
+      };
+    }
+    if (saysAlreadyExists(combined)) {
+      const existing = await this.existingOf(
+        workspaceId,
+        options,
+        request.base,
+        args
+      );
+      if (existing !== undefined) {
+        return {
+          ok: true,
+          number: existing.number,
+          url: existing.url,
+          created: false,
+        };
+      }
+    }
+    log.info("Pull request not created", { code: "create-failed" });
+    return { ok: false, code: "create-failed", pushed };
   }
 
 }
