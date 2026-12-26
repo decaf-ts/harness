@@ -285,6 +285,21 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       launchDetached: ["plugins/files/src/backend/services/FileOpenService.ts"],
     },
   },
+  "plugins/git/src/backend/git-runner.ts": {
+    calls: {
+      "runManagedCommand: runManagedProcess() env spec.env":
+        "the one managed start of the git and gh runners, whose callers build env with the builders of the command environment",
+      "runManagedCommand: spec.errors.spawn(error.message) env not given":
+        "the error factory of a spawn failure builds a BaseError and starts no process",
+    },
+    usedBy: {
+      runManagedCommand: ["plugins/git/src/backend/gh-runner.ts"],
+      ManagedGitRunner: [
+        "plugins/git/src/backend/services/GitBranchService.ts",
+        "plugins/git/src/backend/services/GitRepositoryService.ts",
+      ],
+    },
+  },
   "plugins/hooks/src/backend/runner/run-hook.ts": {
     calls: {
       "runHook: request.subprocess.run([...HOOK_ARGV, request.command]) env request.env":

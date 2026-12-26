@@ -277,6 +277,16 @@ describe("harness server integration: git plugin writes", () => {
       }
       const local = await postJson(remoteUrl("stage"), { path: "a.txt" }, headers);
       expect(local.status).toBe(403);
+      for (const [target, init] of [
+        [`${remoteBase}/workspaces/missing/git/pull-request`, { headers }],
+        [remoteUrl("pull-request"), { headers }],
+      ] as const) {
+        const pull = await request<Record<string, any>>(target, init);
+        expect({ target: target.endsWith("missing/git/pull-request") ? "unknown" : "known", status: pull.status }).toEqual({
+          target: target.endsWith("missing/git/pull-request") ? "unknown" : "known",
+          status: 403,
+        });
+      }
     } finally {
       await booted.server.close();
     }

@@ -11,6 +11,7 @@ import type {
   GitLogEntry,
   GitMessageSuggestion,
   GitPreviewAddress,
+  GitPullRequestView,
   GitShowResult,
   GitStatusResult,
   GitSuggestInfo,
@@ -27,6 +28,7 @@ import { GitForbiddenError, GitValidationError } from "../../shared/errors.js";
 import type { GitRepositoryService } from "../services/GitRepositoryService.js";
 import type { GitBranchService } from "../services/GitBranchService.js";
 import type { GitCommitMessageService } from "../services/GitCommitMessageService.js";
+import type { GitPullRequestService } from "../services/GitPullRequestService.js";
 import type { GitPreviewService } from "./git-preview.route.js";
 import type { GitSettingsService } from "../services/GitSettingsService.js";
 import { decideLocalOnlyAccess } from "../workspace-gate.js";
@@ -53,6 +55,10 @@ function branches(): GitBranchService {
 
 function messages(): GitCommitMessageService {
   return Service.get<GitCommitMessageService>("harness-git-message");
+}
+
+function pullRequests(): GitPullRequestService {
+  return Service.get<GitPullRequestService>("harness-git-pull-request");
 }
 
 function optionalString(value: unknown, field: string): string | undefined {
@@ -662,6 +668,28 @@ export class GitController {
     requireLocal(request);
     const body = objectBody(request);
     return messages().suggest(workspaceId, targetOf(body), this.context);
+  }
+
+  /**
+   * @description Where the branch stands against GitHub, for the pull-request box
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying optional `base`, `repo` and `worktree`.
+   * @return {Promise<GitPullRequestView>} the view, with at most one blocking code.
+   * @method
+   */
+  @Get("pull-request")
+  pullRequest(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitPullRequestView> {
+    requireLocal(request);
+    const query = request?.query ?? {};
+    const base = optionalString(query.base, "base");
+    return pullRequests().view(
+      workspaceId,
+      { ...(base !== undefined ? { base } : {}), ...targetOf(query) },
+      this.context
+    );
   }
 
   /**

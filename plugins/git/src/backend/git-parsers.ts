@@ -331,6 +331,139 @@ export const branchNamesArgv = (): string[] => [
   "refs/heads",
 ];
 
+/** `git symbolic-ref --short HEAD` — checked-out branch name, also before the first commit; fails when detached. */
+export const currentBranchArgv = (): string[] => [
+  "symbolic-ref",
+  "--short",
+  "HEAD",
+];
+
+/** `git for-each-ref --format=%(push:remotename) refs/heads/<branch>` — remote git would push to. */
+export const pushRemoteArgv = (branch: string): string[] => [
+  "for-each-ref",
+  "--format=%(push:remotename)",
+  `refs/heads/${branch}`,
+];
+
+/** `git remote` — configured remote names. */
+export const remotesArgv = (): string[] => ["remote"];
+
+/** `git remote get-url --push --all <remote>` — every push address, one per line. */
+export const remotePushUrlsArgv = (remote: string): string[] => [
+  "remote",
+  "get-url",
+  "--push",
+  "--all",
+  remote,
+];
+
+/** `git rev-parse --verify --quiet <rev>^{commit}` — resolves only when it names a commit here. */
+export const verifyCommitArgv = (rev: string): string[] => [
+  "rev-parse",
+  "--verify",
+  "--quiet",
+  `${rev}^{commit}`,
+];
+
+/** `git merge-base --is-ancestor <ancestor> <descendant>`. */
+export const isAncestorArgv = (
+  ancestor: string,
+  descendant: string
+): string[] => ["merge-base", "--is-ancestor", ancestor, descendant];
+
+/**
+ * `git rev-list --count <head> --not <excluded...>` — commits to push;
+ * excluded entries are commit ids or a `--remotes=<remote>` option.
+ */
+export const revListNotArgv = (
+  head: string,
+  excluded: readonly string[]
+): string[] => ["rev-list", "--count", head, "--not", ...excluded];
+
+/** `git log -n <limit> --format=%H%x1f%s <head> --not <excluded...>`, newest first. */
+export const prPushListArgv = (
+  head: string,
+  excluded: readonly string[],
+  limit: number
+): string[] => [
+  "log",
+  "-n",
+  String(limit),
+  "--format=%H%x1f%s",
+  head,
+  "--not",
+  ...excluded,
+];
+
+/** `git log --reverse --format=%H%x1f%s%x1f%b%x1e <from>..<head>` — commits with bodies. */
+export const prRangeCommitsArgv = (from: string, head: string): string[] => [
+  "log",
+  "--reverse",
+  "--format=%H%x1f%s%x1f%b%x1e",
+  `${from}..${head}`,
+];
+
+/** `git log --reverse -n <limit> --format=%H%x1f%s%x1f%b%x1e <head> --not <excluded...>`. */
+export const prPushDetailArgv = (
+  head: string,
+  excluded: readonly string[],
+  limit: number
+): string[] => [
+  "log",
+  "--reverse",
+  "-n",
+  String(limit),
+  "--format=%H%x1f%s%x1f%b%x1e",
+  head,
+  "--not",
+  ...excluded,
+];
+
+/** `git push --porcelain --no-follow-tags --recurse-submodules=no <remote> <head>:refs/heads/<branch>`. */
+export const pushArgv = (
+  remote: string,
+  head: string,
+  branch: string
+): string[] => [
+  "push",
+  "--porcelain",
+  "--no-follow-tags",
+  "--recurse-submodules=no",
+  remote,
+  `${head}:refs/heads/${branch}`,
+];
+
+/** `git branch --set-upstream-to=refs/remotes/<remote>/<branch> <branch>`. */
+export const setUpstreamArgv = (remote: string, branch: string): string[] => [
+  "branch",
+  `--set-upstream-to=refs/remotes/${remote}/${branch}`,
+  branch,
+];
+
+/** `git rev-list --count <from>..<head>` — commits of the branch that the base does not have. */
+export const rangeCountArgv = (from: string, head: string): string[] => [
+  "rev-list",
+  "--count",
+  `${from}..${head}`,
+];
+
+/** `git diff --no-ext-diff --no-textconv --no-color -U3 <from>...<head>`. */
+export const rangeDiffArgv = (from: string, head: string): string[] => [
+  "diff",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-color",
+  "-U3",
+  `${from}...${head}`,
+];
+
+/** `git log --format=%s <from>..<head>` — subjects of the commits of the branch. */
+export const rangeSubjectsArgv = (from: string, head: string): string[] => [
+  "log",
+  "--format=%s",
+  `${from}..${head}`,
+];
+
 /**
  * @description Parse `git status --porcelain=v1 -z` into entries
  * @summary Rename and copy entries carry the origin path as the next NUL field;

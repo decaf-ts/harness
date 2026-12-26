@@ -22,6 +22,7 @@ import {
   GitPreviewService,
 } from "./http/git-preview.route.js";
 import { GitBranchService } from "./services/GitBranchService.js";
+import { GitPullRequestService } from "./services/GitPullRequestService.js";
 import { GitRepositoryService } from "./services/GitRepositoryService.js";
 import { GitSettingsService } from "./services/GitSettingsService.js";
 import { GitWorktreeTool } from "./tools/git-worktree.tool.js";
@@ -71,6 +72,12 @@ const activation = defineBundle({
     branchService.configureEnvironment(ctx.commandEnvironment);
     branchService.resetRunner();
     ctx.effect(() => branchService.dispose());
+    const pullRequestService = Service.get<GitPullRequestService>(
+      "harness-git-pull-request"
+    );
+    pullRequestService.configureEnvironment(ctx.commandEnvironment);
+    pullRequestService.resetRunner();
+    ctx.effect(() => pullRequestService.dispose());
 
     if (typeof ctx.registerModel === "function") {
       ctx.effect(ctx.registerModel(GitSettings));

@@ -41,6 +41,129 @@ export const GIT_WORKTREE_BRANCH_PREFIX = "wt/";
 /** Name of the update source of one workspace's git state; the item is the workspace id. */
 export const GIT_WORKSPACE_UPDATES = "GitWorkspace";
 
+/** Longest one `git push` may run: a `pre-push` hook may run tests. */
+export const GIT_PUSH_TIMEOUT_MS = 300000;
+
+/** Longest title of a pull request. */
+export const GIT_PR_TITLE_MAX = 256;
+
+/** Longest description of a pull request. */
+export const GIT_PR_DESCRIPTION_MAX = 65536;
+
+/** Most commits the pull-request view lists; `total` carries the rest. */
+export const GIT_PR_COMMITS_MAX = 50;
+
+/** Blocking codes of the pull-request view, in the order the first that holds wins. */
+export const GIT_PULL_REQUEST_BLOCKING_CODES = [
+  "detached",
+  "no-remote",
+  "remote-not-github",
+  "gh-missing",
+  "gh-signed-out",
+  "github-unreachable",
+  "repository-not-found",
+  "base-not-found",
+  "on-base",
+  "behind",
+  "no-commits",
+] as const;
+
+/** Every stable code of the pull-request routes, blocking or of a refusal. */
+export const GIT_PULL_REQUEST_CODES = [
+  ...GIT_PULL_REQUEST_BLOCKING_CODES,
+  "changed",
+  "push-signed-out",
+  "push-refused",
+  "push-timeout",
+  "draft-unsupported",
+  "not-allowed",
+  "create-failed",
+] as const;
+
+/** Stable code of a pull-request state or of a refusal. */
+export type GitPullRequestCode = (typeof GIT_PULL_REQUEST_CODES)[number];
+
+/** One commit of the branch that will be pushed. */
+export interface GitPullRequestCommit {
+  /** Full commit hash. */
+  hash: string;
+  subject: string;
+}
+
+/** Commits of the branch that GitHub does not have yet. */
+export interface GitPullRequestPush {
+  total: number;
+  /** At most {@link GIT_PR_COMMITS_MAX} rows, newest first. */
+  commits: GitPullRequestCommit[];
+}
+
+/** Open pull request of the branch. */
+export interface GitPullRequestExisting {
+  number: number;
+  url: string;
+}
+
+/** Wire shape of `GET .../git/pull-request`; at most one `blocked` code. */
+export interface GitPullRequestView {
+  host?: string;
+  remote?: string;
+  /** `owner/name` of the repository that holds the branch. */
+  repository?: string;
+  /** `owner/name` of the repository that receives the pull request (the parent of a fork). */
+  baseRepository?: string;
+  branch?: string;
+  base?: string;
+  /** Local head commit of the branch. */
+  head?: string;
+  /** Head of the branch on GitHub; `null` while the branch is not there. */
+  remoteHead?: string | null;
+  /** Head of the base known here, if any. */
+  from?: string;
+  push?: GitPullRequestPush;
+  /** Files not committed; they never block. */
+  uncommitted: number;
+  title: string;
+  description: string;
+  existing?: GitPullRequestExisting;
+  blocked?: GitPullRequestCode;
+}
+
+/** Body of `POST .../git/pull-request`, as the person confirmed it. */
+export interface GitPullRequestRequest {
+  remote: string;
+  repository: string;
+  baseRepository: string;
+  branch: string;
+  base: string;
+  head: string;
+  /** `null` while the branch is not on GitHub. */
+  remoteHead: string | null;
+  title: string;
+  description: string;
+  draft: boolean;
+}
+
+/** Outcome of one confirmation: created, already there, or a refusal code. */
+export type GitPullRequestCreateResult =
+  | { ok: true; number: number; url: string; created: boolean }
+  | { ok: false; code: GitPullRequestCode; pushed: boolean };
+
+/** Body of `POST .../git/pull-request/suggest`. */
+export interface GitPullRequestSuggestRequest {
+  from: string;
+  head: string;
+  /** Present description the model fills in. */
+  description: string;
+}
+
+/** Wire shape of `POST .../git/pull-request/suggest`. */
+export interface GitPullRequestSuggestion {
+  title: string;
+  description: string;
+  provider: string;
+  model: string;
+}
+
 /** Line counts of one file side, or its binary marker. */
 export type GitLineCounts =
   | { additions: number; deletions: number }

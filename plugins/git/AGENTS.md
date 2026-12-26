@@ -9,13 +9,17 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 
 - `src/shared/` holds pure, isomorphic contracts, settings, name rules, errors
   and the decorated `GitSettings` model. It never imports `node:*` or Nest.
-- `src/backend/` holds the git runner, parsers, repository, branch, commit
-  message and preview services, the `/workspaces/:workspaceId/git` and `/git/settings` controllers (the second
+- `src/backend/` holds the git runner, the `gh` runner (`gh-runner.ts`, run from
+  the home of the person with the builders of the plugin, `GH_PROMPT_DISABLED`,
+  `GH_NO_UPDATE_NOTIFIER`, `NO_COLOR` and `GH_REPO`/`GH_HOST`/`GH_DEBUG`/`DEBUG`
+  removed), parsers, pull-request rules (`pull-request.ts`), repository, branch,
+  commit message, pull-request and preview services, the `/workspaces/:workspaceId/git` and `/git/settings` controllers (the second
   one, with its model, stays after a disable: `registerAlways`),
   the `/git-preview/*` route, the `git_worktree` tool and the `GitWorkspace` update source
   (`updates/GitWorkspaceSource.ts`): a page follows a workspace through the updates entry
   (`HARNESS_UPDATES.observe(GIT_WORKSPACE_UPDATES, workspaceId, ...)`), whose item is the workspace id;
-  one poll loop per workspace tells every page that follows it.
+  one poll loop per workspace tells every page that follows it. Pull-request
+  routes answer codes only, never the text of git or `gh`, and store nothing.
 - `src/ui/` holds the Angular screens (branch selector with its dialogs,
   worktree toggle for a new conversation, Changes tab with its Git and Session sides, diff preview) and the transport.
   A late answer of a workspace or checkout left behind is dropped, and a

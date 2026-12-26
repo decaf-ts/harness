@@ -13,6 +13,7 @@ import {
   ProcessTimeoutError,
   runManagedProcess,
 } from "@decaf-ts/integrations";
+import { BaseError } from "@decaf-ts/db-decorators";
 import {
   GIT_OUTPUT_MAX_BYTES,
   GIT_TIMEOUT_MS,
@@ -40,6 +41,71 @@ export interface GitRunOptions {
   timeoutMs?: number;
   /** Output byte cap per stream; defaults to {@link GIT_OUTPUT_MAX_BYTES}. */
   maxOutputBytes?: number;
+  /** Extra variables for this call only, applied after inherited `GIT_*` are removed. */
+  env?: NodeJS.ProcessEnv;
+}
+
+/** Error factories and identity of one managed command. */
+export interface ManagedCommandErrors {
+  timeout: () => BaseError;
+  cancelled: () => BaseError;
+  spawn: (detail: string) => BaseError;
+  failed: (detail: string) => BaseError;
+}
+
+/** One command started in a session of its own, with no shell. */
+export interface ManagedCommandSpec {
+  argv: readonly string[];
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  timeoutMs: number;
+  maxOutputBytes?: number;
+  signal: AbortSignal;
+  stdin?: string;
+  errors: ManagedCommandErrors;
+}
+
+/**
+ * @description Start one managed process and translate its failures
+ * @summary The one start path of the git and `gh` runners: the process runs
+ * in a session of its own with no shell, its output is capped per stream, and
+ * a start failure (`spawn`), a late command (`timeout`) and a stopped one
+ * (`cancelled`) are told apart by the factories of the caller.
+ * @param {ManagedCommandSpec} spec - program, folder, environment, limits and error factories.
+ * @return {Promise<GitRunResult>} exit code and captured output.
+ * @throws {BaseError} the error the matching factory builds.
+ * @function runManagedCommand
+ */
+export async function runManagedCommand(
+  spec: ManagedCommandSpec
+): Promise<GitRunResult> {
+  try {
+    const result = await runManagedProcess({
+      argv: [...spec.argv],
+      cwd: spec.cwd,
+      env: spec.env,
+      timeoutMs: spec.timeoutMs,
+      graceMs: 1000,
+      maxOutputBytes: spec.maxOutputBytes ?? GIT_OUTPUT_MAX_BYTES,
+      signal: spec.signal,
+      ...(spec.stdin !== undefined ? { stdin: spec.stdin } : {}),
+    });
+    return {
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      stdoutTruncated: result.stdoutTruncated,
+      stderrTruncated: result.stderrTruncated,
+    };
+  } catch (error: unknown) {
+    if (error instanceof ProcessTimeoutError) throw spec.errors.timeout();
+    if (error instanceof ProcessCancelledError) throw spec.errors.cancelled();
+    if (error instanceof ProcessSpawnError) throw spec.errors.spawn(error.message);
+    if (error instanceof BaseError) throw error;
+    throw spec.errors.failed(
+      error instanceof Error ? error.message : "the command failed"
+    );
+  }
 }
 
 /** The git runner seam. */
@@ -149,6 +215,7 @@ export class ManagedGitRunner implements GitRunner {
       if (key.startsWith("GIT_")) explicit[key] = undefined;
     }
     explicit.GIT_OPTIONAL_LOCKS = "0";
+    if (options.env !== undefined) Object.assign(explicit, options.env);
     const env = environment.isolatedEnvironment(
       environment.childEnvironment(explicit)
     );
@@ -168,41 +235,21 @@ export class ManagedGitRunner implements GitRunner {
     const signal = options.signal
       ? AbortSignal.any([this.controller.signal, options.signal])
       : this.controller.signal;
-    try {
-      const result = await runManagedProcess({
-        argv: fullArgv,
-        cwd,
-        env,
-        timeoutMs: options.timeoutMs ?? GIT_TIMEOUT_MS,
-        graceMs: 1000,
-        maxOutputBytes: options.maxOutputBytes ?? GIT_OUTPUT_MAX_BYTES,
-        signal,
-        ...(options.stdin !== undefined ? { stdin: options.stdin } : {}),
-      });
-      return {
-        exitCode: result.exitCode,
-        stdout: result.stdout,
-        stderr: result.stderr,
-        stdoutTruncated: result.stdoutTruncated,
-        stderrTruncated: result.stderrTruncated,
-      };
-    } catch (error: unknown) {
-      if (error instanceof ProcessTimeoutError) {
-        throw new GitUnavailableError("the git command timed out");
-      }
-      if (error instanceof ProcessCancelledError) {
-        throw new GitUnavailableError("the git command was stopped");
-      }
-      if (error instanceof ProcessSpawnError) {
-        throw new GitUpstreamError(`git could not start: ${error.message}`);
-      }
-      if (error instanceof GitUnavailableError || error instanceof GitUpstreamError) {
-        throw error;
-      }
-      throw new GitUpstreamError(
-        error instanceof Error ? error.message : "the git command failed"
-      );
-    }
+    return runManagedCommand({
+      argv: fullArgv,
+      cwd,
+      env,
+      timeoutMs: options.timeoutMs ?? GIT_TIMEOUT_MS,
+      maxOutputBytes: options.maxOutputBytes ?? GIT_OUTPUT_MAX_BYTES,
+      signal,
+      ...(options.stdin !== undefined ? { stdin: options.stdin } : {}),
+      errors: {
+        timeout: () => new GitUnavailableError("the git command timed out"),
+        cancelled: () => new GitUnavailableError("the git command was stopped"),
+        spawn: (detail) => new GitUpstreamError(`git could not start: ${detail}`),
+        failed: (detail) => new GitUpstreamError(detail),
+      },
+    });
   }
 
   /**

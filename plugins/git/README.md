@@ -2,8 +2,8 @@
 
 Git capability for the decaf harness: repository status, branch switching and
 creation, managed worktrees, diffs, line marks, blame, commit-message
-suggestions, a sandboxed preview address and the opt-in `git_worktree` model
-tool.
+suggestions, the pull-request state, push and creation against GitHub through
+`gh`, a sandboxed preview address and the opt-in `git_worktree` model tool.
 
 ## Routes
 
@@ -12,16 +12,42 @@ the plugin is off or for an unknown workspace, and follow the REST token rule.
 Change routes (`POST stage`, `unstage`, `commit`, `discard`, `revert`,
 `cherry-pick`, `switch`, `create-branch`, `worktree-add`, `worktree-remove`,
 `suggest`) also require a loopback peer and answer `403` before any lookup to
-another caller.
+another caller. The pull-request routes (`GET pull-request?base=`, `POST
+pull-request`, `POST pull-request/suggest`) take the same loopback rule first.
 
 Reads: `GET status`, `marks`, `lines?path=`, `blame?path=&line=`, `diff`,
 `commit-diff`, `show`, `file`, `branches`, `log`, `graph`, `worktrees`,
-`config`, `events`, `suggest`, `preview`.
+`config`, `suggest`, `pull-request`, `preview`.
 
 The preview address `/git-preview/<ticket>/<path>` serves a workspace file and
 its relative assets without a bearer token; it is bound to one workspace, valid
 while the plugin runs, capped at 64 live tickets, and always answers with the
 sandbox headers.
+
+## Pull requests
+
+`GET pull-request` reads where the branch stands: branch and head, the remote
+of the push address (`%(push:remotename)`, else `origin`, else the only one),
+its host and `owner/name`, one `gh api graphql` call (JSON on standard input)
+for the repository, its parent, the default base, the branch head on GitHub,
+open pull requests and templates, and answers a `GitPullRequestView` with at
+most one blocking code (`detached`, `no-remote`, `remote-not-github`,
+`gh-missing`, `gh-signed-out`, `github-unreachable`, `repository-not-found`,
+`base-not-found`, `on-base`, `behind`, `no-commits`). `POST pull-request`
+validates the confirmed fields, reads the state again, refuses `changed` when
+one of `remote`, `repository`, `baseRepository`, `branch`, `base`, `head` or
+`remoteHead` differs, pushes the confirmed commit without force, tags or
+submodules, sets an upstream only when there was none, and creates the pull
+request through `gh api repos/<owner>/<name>/pulls` with the texts on standard
+input. Errors of git and `gh` never leave as text: only stable codes do, and
+the log holds codes only. Nothing about a pull request is stored.
+
+`gh` runs from the home of the person, never the repository, through the same
+managed start as git (30 s, started in a session of its own), with the command
+environment of the harness plus `GH_PROMPT_DISABLED=1`,
+`GH_NO_UPDATE_NOTIFIER=1` and `NO_COLOR=1`, and `GH_REPO`, `GH_HOST`,
+`GH_DEBUG` and `DEBUG` removed. No token is added, asked or removed by name;
+`gh` keeps its own sign-in.
 
 ## Programs a read can run
 

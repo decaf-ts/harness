@@ -5,6 +5,8 @@
 export * from "./bundle.js";
 export * from "./git-parsers.js";
 export * from "./git-runner.js";
+export * from "./gh-runner.js";
+export * from "./pull-request.js";
 export * from "./poll-guard.js";
 export * from "./worktree-home.js";
 export * from "./workspace-gate.js";
@@ -16,3 +18,4 @@ export * from "./services/GitBranchService.js";
 export * from "./tools/git-worktree.tool.js";
 export * from "./services/GitSettingsService.js";
 export * from "./services/GitCommitMessageService.js";
+export * from "./services/GitPullRequestService.js";
