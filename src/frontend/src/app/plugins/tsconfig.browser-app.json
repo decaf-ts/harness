@@ -74,6 +74,7 @@
     "../../../../../plugins/browser/src/shared/**/*.ts",
     "../../../../../plugins/files/src/ui/**/*.ts",
     "../../../../../plugins/files/src/shared/**/*.ts",
+    "../../../../../plugins/open-in-app/src/ui/**/*.ts",
     "../../../../../plugins/open-in-app/src/shared/**/*.ts",
     "../../../../../plugins/terminal/src/ui/**/*.ts",
     "../../../../../plugins/hooks/src/ui/**/*.ts",
@@ -125,6 +126,7 @@
     "../../../../../plugins/workspaces/src/ui/**/*.spec.ts",
     "../../../../../plugins/gen-ui/src/ui/**/*.spec.ts",
     "../../../../../plugins/chat/src/ui/**/*.spec.ts",
-    "../../../../../plugins/voice/src/ui/**/*.spec.ts"
+    "../../../../../plugins/voice/src/ui/**/*.spec.ts",
+    "../../../../../plugins/open-in-app/src/ui/**/*.spec.ts"
   ]
 }
