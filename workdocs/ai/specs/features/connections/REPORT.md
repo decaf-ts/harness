@@ -21,7 +21,7 @@ and the request refuses a class for each stream. Replay inside the entry was not
 ## Decisions for the owner
 
 1. DECISION FLAGGED FOR REVIEW: terminal and live image always by WebSocket vs following the setting - only WebSocket tells the source that the reader is behind, and it does not use the six. Its cost: `package.json` allows Node 22, where the server
-   does not take a WebSocket (it needs 24.9); the terminal works there today and would stop. Recommended: yes, and raise the minimum Node in the same step. Needed before step 5.
+   does not take a WebSocket (it needs 24.9); the terminal works there today and would stop. Recommended: yes, and raise the minimum Node in the same step. Needed before step 5. **Taken on 2026-12-26** by the word of the orchestrator, with the owner away; the exact range is in "Steps 2 to 6: planning".
 2. DECISION FLAGGED FOR REVIEW: step 1 also makes a hidden page let go of its SSE connection vs only moving Git - the election between tabs that the Git plugin has leaves with it, and without this rule each hidden tab would hold a connection.
 3. DECISION FLAGGED FOR REVIEW: keys and clicks stay on HTTP vs a `send` in the entry - they arrive in order today; the gain is one trip for a burst of keys on a slow network. If wanted: one message `{ send: [topic, data] }`, `receive(id, data)` in the source and one route for SSE.
 4. DECISION FLAGGED FOR REVIEW: no binary frames vs binary for the image - 0.5 ms for each frame of 130 kB as text; binary saves a third of the bytes.
@@ -288,3 +288,90 @@ C12 (`test:frontend` on `branch.component.spec.ts`):
 - DECISION FLAGGED FOR REVIEW: `DcfHarnessConnectionService` adds one `visibilitychange` listener on the injected `DOCUMENT` for the life of the root injector (no `DestroyRef` removal) vs a cleanup — the root service is the page's lifetime.
 - DECISION FLAGGED FOR REVIEW: `DcfHarnessConnectionService.adapter` calls `rest(true)` right after creating an adapter while `document.hidden` vs waiting for the next `visibilitychange` — an adapter made while hidden must start at rest.
 - DECISION FLAGGED FOR REVIEW: the `C17` prefix of the git-branches test titles is kept (the proofs of `checks.md` name them so) vs renaming to C8-C11 — the checks are fixed.
+
+## Steps 2 to 6: planning
+
+Written on 2026-12-26 at `096dd069`, with the owner away until the queue ends. Six prompts: `IMPLEMENTER-PROMPT-2.md`, `-3.md`, `-3B.md`, `-4.md`, `-5.md`, `-6.md`. The conversation has two, each with its review: 3 is the server and changes no screen; 3B is the page.
+Step 1 is committed (`d4ad391e`, `03133faa`), and its first review refused it for two small things (F1, F2 of `REVIEW.md`): step 2 waits for the fix and for `APPROVED`. Two notes of that review enter the plan: the `401` of a page that lets go of many items is in step 3; a plugin turned off and on
+so fast that the page does not see it leaves an item dead, which was so before and needs a `BUG-*.md`, still to be written (this run may write only in this folder).
+
+### Files and score
+
+Product files leave out tests, specs, stories and documents. A new file and a deleted one count.
+
+| Step | Product files | All files | Score | Why |
+| --- | --- | --- | --- | --- |
+| 2 | 33 | 68 | 6 | the piece with its trap of the empty value; the notices feed the lists of the whole application |
+| 3 | 8 | 20 | 5 | small, but the text so far and the log must agree at the same instant |
+| 3B | 18 | 42 | 8 | the conversation: three readers become one, and many cases of today must stay true |
+| 4 | 25 | 41 | 5 | mostly deletion; the order of an agentic run is by conversation |
+| 5 | 45 | 87 | 7 | a slow reader, a shell that must not die, and a security rule that changes its source |
+| 6 | 18 | 41 | 4 | deletion, with the rules of the way in moved first |
+
+### The safest order
+
+1. The fix of step 1 and its review.
+2. The screens of the session info (now) and step 2, side by side: only documents are shared.
+3. `open-in-app`, alone: it needs a clean tree, so both of the above are finished and committed.
+4. The switch of the side panel and step 3, side by side: only documents are shared.
+5. Step 3B, alone.
+6. Step 4, alone.
+7. Step 5, alone.
+8. Step 6, alone.
+9. The move of `src/ui` to the plugins.
+
+One test run of the repository at a time holds also for the pairs. The remote control asks its question in the way in of the server: best after step 6, or else between two steps.
+
+### What each step meets
+
+| Step | Session info screens | `open-in-app` | Side panel switch | Move of `src/ui` | Another step of this spec |
+| --- | --- | --- | --- | --- | --- |
+| 2 | beside | before it | before it, or beside: only documents and `package.json` of files, which step 2 does not touch | before | no: `updates.ts`, `bootstrap.ts`, structure test |
+| 3 | beside | not beside | beside | before | no |
+| 3B | after | after: `app.config.ts`, `harness-api.client.ts`, stories | after: `workspace.service.ts`, `app.config.ts` | before | no |
+| 4 | after | after: `app.config.ts`, `harness-api.client.ts` | after: `app.config.ts`, `public-api.ts` | before | no |
+| 5 | after | after: `package-lock.json`, stories | after: terminal and browser panels, `package.json` | before | no |
+| 6 | after | after | after | before | last |
+
+### What a search of today corrected in the plan
+
+- The recovery card opens no connection: nobody starts its service. The two screens of runs have no route in the application. `HARNESS_LIVE_STREAMS` and `HarnessSessionFollower` are used only by tests.
+- `BUG-25-12-2026-02` is already answered by the `session-live` notice (`turnBeganElsewhere`); step 3B proves it and closes the file.
+- The text so far is a variable inside a turn, and a piece has no number: both are new in step 3.
+- The `seq` of an agentic event belongs to its conversation.
+- `changed()` alone arrives as `{}` by SSE (`evidence/PLAN-2-6.md`).
+- The services of the installs tell their state on subscription, which a second page never sees; Files and the browser had no route to read it.
+- The port that a view of the browser may not open came from the request of the stream.
+- `HARNESS_UPDATES` in a field of the notices service would close a circle of injectors.
+
+### Node
+
+`package.json` says `>=22.0.0` today; step 5 makes it `^22.21.0 || >=24.9.0`. Evidence: `evidence/PLAN-2-6.md`. npm only warns, so on an older Node the server starts as today, says it in its log, and the terminal and the browser panel say why they do not open and which version works. The rest goes on.
+
+### Regression test
+
+required, in each step: the files named in `checks.md` for it, with the cases that exist kept by name. Step 2 `updates.test.ts` and `session-list-live.test.ts`; step 3 `session-stream-reconnect.test.ts`; step 3B `session-follow.test.ts` with the cases brought from `live-phase3.test.ts`; step 4 `run-updates.test.ts`; step 5 `terminal-live.test.ts` and `browser-plugin-view.test.ts`; step 6 `updates-door.test.ts`.
+
+### Baseline gates
+
+Not measured in this run, which may run no suite. The reviewer of step 1 leaves the gates of `checks.md` green; each implementer runs the gates of the files of its step once before the first edit and writes the result in its report.
+
+### What the owner must try
+
+`plan.md`, "Owner validation", one block for each step. The first one to try is 3B. Nothing of it stops the queue.
+
+### Flagged decisions of the planning
+
+- DECISION FLAGGED FOR REVIEW: terminal and live image always by WebSocket, with the minimum Node raised to `^22.21.0 || >=24.9.0` vs following the setting and staying at 22.0 - the recommended answer of decision 1, taken without the owner's word.
+- DECISION FLAGGED FOR REVIEW: on an older Node the server starts and the two features say why vs refusing to start - all the rest works there today.
+- DECISION FLAGGED FOR REVIEW: the conversation in two steps, 3 and 3B vs one - the server half can be proved alone, and the risk stays in one review.
+- DECISION FLAGGED FOR REVIEW: an idle conversation is not followed vs being followed all the time, as the plan said - the notice already starts it, and the text so far covers the delay; one item less in each tab.
+- DECISION FLAGGED FOR REVIEW: `/notices/stream`, `/files/extras/events`, `/terminal/live/:client` (reading) and the view stream of the browser are removed, the streams of conversation, runs and recovery stay vs removing or keeping all - the first ones are made for a page; the others are documented for programs.
+- DECISION FLAGGED FOR REVIEW: `GET /browser/chrome/install` changes from a stream to the present state in JSON vs a new address - one address for the job, and only the panel read it.
+- DECISION FLAGGED FOR REVIEW: the entry gains `lost`, for the terminal and the image vs leaving it out - without it both look alive with the server gone, which today they do not.
+- DECISION FLAGGED FOR REVIEW: a page that takes nothing is ended by the entry only, and the terminal service connects again vs two rules side by side - the second would leave a dead terminal.
+- DECISION FLAGGED FOR REVIEW: `registerLive` and `LiveStream` leave the public plugin SDK in step 6 vs staying empty - a plugin from outside that uses them stops with an error, and not in silence.
+- DECISION FLAGGED FOR REVIEW: recovery and the screens of runs are moved although nothing mounts them vs deleting them - taking a feature away is the owner's word.
+- DECISION FLAGGED FOR REVIEW: steps 2 to 6 report in `workdocs/ai/reports/` vs in this file - asked by the orchestrator; the reviewer's prompt says so.
+
+Tokens of the planner: not available.
