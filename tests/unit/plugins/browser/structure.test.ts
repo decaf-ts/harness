@@ -93,8 +93,8 @@ const IMPORTS: Record<string, { layers: string[]; allows: (name: string, spec: b
     allows: (name, spec) =>
       // reflect-metadata is the decorator runtime of the existing settings model.
       /^(@angular\/|@ngx-translate\/core$|rxjs(\/|$)|@harness\/|reflect-metadata$)/.test(name) ||
-      // The plugin base class; its spec also turns on the owner of the slots.
-      name === "@decaf-ts/harness-core/ui/shell" ||
+      // The core plugin is shared; a spec also turns on the owner of the slots.
+      /^@decaf-ts\/harness-core\/(ui(\/.+)?|shared)$/.test(name) ||
       (spec && name === "@decaf-ts/harness-workspaces/ui/shell") ||
       (/^@decaf-ts\//.test(name) && !/^@decaf-ts\/harness-/.test(name)) ||
       (spec && name === "vitest"),
@@ -214,12 +214,17 @@ describe("browser plugin structure", () => {
         "ui/x.ts": 'export * from "../backend/index.js";',
         "backend/x.ts": 'import type { Type } from "@angular/core";',
         "ui/helpers/y.ts": 'const load = () => import("playwright-core");',
+        "ui/core.ts":
+          'import "@decaf-ts/harness-core/ui"; import "@decaf-ts/harness-core/ui/markdown"; import "@decaf-ts/harness-core/shared";',
+        "ui/git.ts": 'import "@decaf-ts/harness-git/ui"; import "@decaf-ts/harness-core/backend";',
       })
     ).toEqual([
       "shared/x.ts -> node:path",
       "ui/x.ts -> ../backend/index.js",
       "backend/x.ts -> @angular/core",
       "ui/helpers/y.ts -> playwright-core",
+      "ui/git.ts -> @decaf-ts/harness-git/ui",
+      "ui/git.ts -> @decaf-ts/harness-core/backend",
     ]);
   });
 });

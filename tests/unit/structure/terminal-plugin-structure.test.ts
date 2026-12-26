@@ -97,7 +97,7 @@ const TREE = [
 ];
 
 const UI_ALLOWED =
-  /^(@decaf-ts\/harness\/shared|@decaf-ts\/harness-plugin-sdk\/sse|@decaf-ts\/ui-decorators\/plugin|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
+  /^(@decaf-ts\/harness\/shared|@decaf-ts\/harness-plugin-sdk\/sse|@decaf-ts\/ui-decorators\/plugin|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@decaf-ts\/harness-core\/(shared|ui\/.+)|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
 const SHARED_FORBIDDEN = /^(node:|@nestjs\/|@angular\/|@decaf-ts\/logging(\/|$))/;
 const XTERM = ["@xterm/addon-fit", "@xterm/xterm"];
 

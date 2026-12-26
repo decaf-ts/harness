@@ -16,6 +16,7 @@ subject is `DECAF-895 <summary>`.
   in `src/ui/harness` move only through the planned migration
   (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`). This also applies
   to every queued spec and ticket.
+- The core plugin is shared (2026-12-26, owner): every plugin's UI may import `@decaf-ts/harness-core/ui`, its subpaths and `/shared`, never its backend.
 - One settings model per plugin (2026-12-22). A plugin that has settings has a `@table` model for them,
   saved through the decaf persistence and drawn by the renderer; a new option is a field of that
   model, never a second one. Lists of records are their own models. What does not have to come back
