@@ -1533,10 +1533,12 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   or by one WebSocket; the type is the setting `GeneralSettings.connection`; a plugin may give its own type, or ask for a connection that no other plugin uses, to
   the constructor of `HarnessPlugin` (`super({ connection: { type, own } })`). A plugin offers a source to `harness-update-sources`
   (`src/backend/core/updates`); the files plugin offers the folder of a workspace, the git plugin the state of a workspace (`GitWorkspace`, item: workspace id; one
-  poll per workspace for every page), the files extras and the GenUI engines their install job (`FilesExtra` and `GenuiEngine`, item `all`), and the server the
-  notices (`Notice`, item `all`). `await changed(data)` waits for the pages to take the piece or be dropped; by WebSocket a page more than 1 MiB behind is cut
-  (`behindBytes`), and one that takes nothing for `UPDATES_LIMITS.stalledMs` is dropped.
-- **Hidden page:** by SSE a hidden page lets go of its stream 250 ms after it is hidden (`UPDATES_LIMITS.hiddenMs`) and takes it back when it is seen; the server then says each item once, which is how the page recovers. By WebSocket nothing changes; an SSE connection of its own follows the same rule.
+  poll per workspace for every page), the files extras and the GenUI engines their install job (`FilesExtra` and `GenuiEngine`, item `all`), a conversation
+  (`Session`, item: conversation id; pieces `{ channel, data }` of the durable `session/event` and of `llm/stream`, whose payload carries `piece` numbered
+  from 1 in each step), and the server the notices (`Notice`, item `all`). `await changed(data)` waits for the pages to take the piece or be dropped; by
+  WebSocket a page more than 1 MiB behind is cut (`behindBytes`), and one that takes nothing for `UPDATES_LIMITS.stalledMs` is dropped.
+- **History:** the last page of `GET /sessions/:id/history` adds `partial: { stepId, pieces, blocks }` while a step writes, read in the same turn of the event loop as the log.
+- **Hidden page:** by SSE a hidden page lets go of its stream 250 ms after it is hidden (`UPDATES_LIMITS.hiddenMs`) and takes it back when it is seen; the server then says each item once, which is how the page recovers. An item asked with `{ hidden: true }` stays alone on the SSE connection while the page is hidden, and one asked for while hidden opens it at once. By WebSocket nothing changes; an SSE connection of its own follows the same rule.
 - **Different from upstream:** a piece is not stored and never replayed; the server says each item once when it starts to be watched, which is how a page recovers.
 
 ## Session info: a floating box, not a panel
