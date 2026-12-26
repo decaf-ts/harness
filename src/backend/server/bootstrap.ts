@@ -1,5 +1,9 @@
 import "reflect-metadata";
-import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared";
+import {
+  APPROVAL_ACCESS_SERVICE_KEY,
+  isRemoteEntryRequest,
+  remoteVisitorOf,
+} from "@decaf-ts/harness-plugin-sdk/shared";
 import type { ApprovalAccessService } from "./auth/approval-access";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import "../core/events/EventBus";
@@ -176,6 +180,9 @@ import { SseBridgeService } from "./events/sse";
 import { SessionStream } from "./live/session";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { LiveDoor } from "./live/LiveDoor";
+import "./remote/RemoteEntry";
+import type { RemoteEntry } from "./remote/RemoteEntry";
+import { RemotePolicyGuard } from "./remote/policy";
 import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunStream, WorkflowRunStream } from "./live/streams";
@@ -837,13 +844,16 @@ export function createHostGuard(
 ): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
   const allowed = createSourceRules(configuredHost, corsOrigins);
   return (req, res, next) => {
-    if (!allowed.host(req)) {
+    // The remote entry already judged Host and Origin of what it forwards.
+    const forwarded =
+      remoteVisitorOf(req) !== undefined || isRemoteEntryRequest(req);
+    if (!forwarded && !allowed.host(req)) {
       forbidden(res, "Forbidden Host header");
       return;
     }
     const method = (req.method ?? "").toUpperCase();
     if (WRITE_METHODS.has(method)) {
-      if (!allowed.origin(req)) {
+      if (!forwarded && !allowed.origin(req)) {
         forbidden(res, "Forbidden Origin header");
         return;
       }
@@ -1085,6 +1095,11 @@ export function createStreamAuthGuard(
       next();
       return;
     }
+    // An admitted device is signed in; the entry judged its Host and Origin.
+    if (remoteVisitorOf(req)) {
+      next();
+      return;
+    }
     if (!required) {
       next();
       return;
@@ -1156,6 +1171,11 @@ export function createRestAuthGuard(
   const token = configuredToken.trim();
   const accepts = createTokenRule(configuredHost, configuredToken);
   return (req, res, next) => {
+    // An admitted device is signed in; the entry judged its Host and Origin.
+    if (remoteVisitorOf(req)) {
+      next();
+      return;
+    }
     if (
       isStreamPath(req.url) ||
       isHostSurfacePath(req.url) ||
@@ -2431,6 +2451,7 @@ export async function bootstrapHarnessServer(
     logger: false,
     bodyParser: false,
   });
+  app.useGlobalGuards(new RemotePolicyGuard());
   // The attachment upload carries up to 20 MiB of file (about 27 MB of base64
   // JSON) and checks Host, Origin and authentication before the body is read;
   // every other route keeps the 2 MB JSON parser. Branding uploads travel as
@@ -2497,6 +2518,19 @@ export async function bootstrapHarnessServer(
       "Harness is bound to a non-loopback host without HARNESS__AUTH__TOKEN; REST and live event streams will reject every request"
     );
   }
+  // The remote entry forwards to this application in the same process: REST requests
+  // straight into the Nest handler, upgrades into the live door of the HTTP server.
+  const remoteEntry = Service.get<RemoteEntry>("harness-remote-entry");
+  const expressApp = app.getHttpAdapter().getInstance();
+  const mainHttpServer = app.getHttpServer();
+  remoteEntry.attach({
+    request: (request, response) => {
+      (expressApp as unknown as (req: unknown, res: unknown) => void)(request, response);
+    },
+    upgrade: (request, socket, head) => {
+      mainHttpServer.emit("upgrade", request, socket, head);
+    },
+  });
   const hostConfig = resolveHostConfig();
   // The pre-router plugin middleware authenticates its own routes because the
   // REST guard exempts `/host` and hands it to the Nest host controllers. It
@@ -2576,6 +2610,11 @@ export async function bootstrapHarnessServer(
     },
     async close(): Promise<void> {
       streams.drain();
+      try {
+        await Service.get<RemoteEntry>("harness-remote-entry").closeAll();
+      } catch {
+        // A missing remote entry must not block server shutdown.
+      }
       // Before the plugins stop: a page that lost its socket opens its streams
       // again, one that was told its stream is gone does not.
       door.close();
