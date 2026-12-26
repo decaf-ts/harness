@@ -341,6 +341,12 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
   "Recovery",
 ]);
 
+/**
+ * Update item of the terminals of one page. A device may follow it only while
+ * "Terminal on devices" is on; turning the switch off ends the device's open connections.
+ */
+const DEVICE_TERMINAL_UPDATE_SOURCE = "Terminal";
+
 /** Live stream names a device may open on the old channel; its three run streams moved to updates. */
 export const DEVICE_LIVE_STREAMS: ReadonlySet<string> = new Set([]);
 
@@ -414,7 +420,9 @@ export function deviceMayObserveTopic(visitor: RemoteVisitor | undefined, topic:
   if (!visitor) return true;
   if (typeof topic !== "string") return false;
   const name = /^([A-Za-z]\w*)\./.exec(topic)?.[1];
-  return !!name && DEVICE_UPDATE_SOURCES.has(name);
+  if (!name) return false;
+  if (name === DEVICE_TERMINAL_UPDATE_SOURCE) return visitor.terminal;
+  return DEVICE_UPDATE_SOURCES.has(name);
 }
 
 /** Throws 403 plain words when the matched route or path is not on the one device list. */

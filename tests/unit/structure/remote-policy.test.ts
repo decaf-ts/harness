@@ -128,6 +128,15 @@ describe("remote device route list (door 6)", () => {
     expect(deviceMayObserveTopic(PHONE, "not-a-topic")).toBe(false);
   });
 
+  it("follows the Terminal item from a device only while Terminal on devices is on; the browser items never", () => {
+    expect(deviceMayObserveTopic(PHONE, "Terminal.*.page-1")).toBe(false);
+    expect(deviceMayObserveTopic(TERMINAL_PHONE, "Terminal.*.page-1")).toBe(true);
+    for (const visitor of [PHONE, TERMINAL_PHONE]) {
+      expect(deviceMayObserveTopic(visitor, "BrowserView.*.[%22v%22%2Cnull]")).toBe(false);
+      expect(deviceMayObserveTopic(visitor, "BrowserInstall.*.all")).toBe(false);
+    }
+  });
+
   it("has no @ComputerOnly mark left in controllers or plugins", () => {
     const offenders = ["src/backend/server", "plugins"]
       .flatMap(sourceFiles)

@@ -1127,6 +1127,37 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect([path, (await entryCall(entryPort, "GET", path, { cookie })).status]).toEqual([path, 403]);
     }
     expect((await entryCall(entryPort, "POST", "/api/jobs", { cookie, body: { argv: ["true"] } })).status).toBe(403);
+
+    // The terminal's updates item follows the same switch, at the door and on an open connection.
+    const topic = "Terminal.*.page-1.*";
+    const refused = await entryCall(entryPort, "POST", "/api/updates/subscribe", {
+      cookie,
+      body: { topics: [topic] },
+    });
+    expect([refused.status, refused.body?.topics]).toEqual([201, []]);
+    await expect(mainJson("PUT", "/remote/settings", { terminal: true })).resolves.toMatchObject({ status: 200 });
+    const updates = await openSocket(entryPort, "/api/updates", cookie);
+    const heard = new Promise<string>((resolve) => updates.ws.once("message", (raw) => resolve(String(raw))));
+    updates.ws.send(JSON.stringify({ topics: [topic] }));
+    const message = JSON.parse(
+      await Promise.race([
+        heard,
+        new Promise<string>((_, fail) => setTimeout(() => fail(new Error("no Terminal update")), 3000)),
+      ])
+    );
+    expect(message.slice(0, 3)).toEqual(["Terminal", "update", "page-1"]);
+    const allowed = await entryCall(entryPort, "POST", "/api/updates/subscribe", {
+      cookie,
+      body: { topics: [topic] },
+    });
+    expect([allowed.status, allowed.body?.topics]).toEqual([201, [topic]]);
+    expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
+    expect(
+      await Promise.race([
+        updates.closed.then(() => "closed"),
+        new Promise<string>((resolve) => setTimeout(() => resolve("open"), 1500)),
+      ])
+    ).toBe("closed");
   });
 
   it("C16 a device put out is 401 at once and its streams end; all ends both; leave ends itself", async () => {
