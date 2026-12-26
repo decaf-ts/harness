@@ -299,6 +299,29 @@ export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
 ];
 
 /**
+ * @description Plugin packages that changed name
+ * @summary An installation made before the change may still name the old package in the environment,
+ * on the command line or in the patch overlay. Reads resolve the old name through {@link currentPluginName}.
+ * @const RENAMED_PLUGINS
+ * @category Core
+ */
+const RENAMED_PLUGINS: ReadonlyMap<string, string> = new Map([
+  ["@decaf-ts/harness-settings", "@decaf-ts/harness-core"],
+]);
+
+/**
+ * @description Current package name of a plugin that changed name
+ * @summary Returns the new name of a renamed plugin, as stored in {@link RENAMED_PLUGINS}, and the given name otherwise.
+ * @param {string} name - the package name as it was stored or given.
+ * @return {string} the current package name.
+ * @function currentPluginName
+ * @category Core
+ */
+export function currentPluginName(name: string): string {
+  return RENAMED_PLUGINS.get(name) ?? name;
+}
+
+/**
  * @description Plugin packages that can never be turned off
  * @summary The screens need them. `PLUGINS__DISABLED__N`, an explicit `enabledPlugins` boot option, the
  * patch overlay, the disable and remove routes and the `harness_plugins` tool do not reach them;

@@ -18,9 +18,12 @@
  *   inside a declared workspace, the vendored `@decaf-ts/for-angular` link
  *   into `angular-lib/` (created by `npm run lib:sync`) is allowed, and
  *   nested copies inside an expressly dev-only tool package
- *   (`DEV_ONLY_PACKAGES`, never imported by the server) are ignored. Any
- *   other symlink and any duplicate physical copy of a runtime package still
- *   fails.
+ *   (`DEV_ONLY_PACKAGES`, never imported by the server) are ignored. A link
+ *   that resolves to nothing and points directly inside the folder of a `/*`
+ *   pattern of `workspaces` is a leftover of a renamed or removed workspace:
+ *   nothing can be loaded through it, so it is reported with the `npm install`
+ *   that cleans it and the start goes on. Any other symlink and any duplicate
+ *   physical copy of a runtime package still fails.
  *
  * - strict mode (`--strict` or `CHECK_DEPS_STRICT=1`): the published-install
  *   gate. Every @decaf-ts package must be a physical registry install with no
@@ -31,9 +34,15 @@
  * resolution and are the only symlinks ignored in both modes.
  */
 
-const { lstatSync, readdirSync, readFileSync, realpathSync, existsSync } =
-  require("node:fs");
-const { join, relative, resolve, sep } = require("node:path");
+const {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  readlinkSync,
+  existsSync,
+} = require("node:fs");
+const { dirname, join, relative, resolve, sep } = require("node:path");
 
 const strict =
   process.argv.includes("--strict") || process.env.CHECK_DEPS_STRICT === "1";
@@ -100,7 +109,26 @@ function readWorkspaceDirs() {
 }
 
 const workspaceDirs = readWorkspaceDirs();
+
+/** Folders named by the `/*` patterns of `workspaces`; a removed folder leaves links here. */
+function readWorkspaceGlobBases() {
+  const manifest = readManifest(root);
+  const patterns = Array.isArray(manifest?.workspaces)
+    ? manifest.workspaces
+    : [];
+  const bases = new Set();
+  for (const pattern of patterns) {
+    if (typeof pattern !== "string") continue;
+    const segments = pattern.split("/");
+    if (segments.length < 2 || segments[segments.length - 1] !== "*") continue;
+    bases.add(resolve(root, ...segments.slice(0, -1)));
+  }
+  return [...bases];
+}
+
+const workspaceGlobBases = readWorkspaceGlobBases();
 const vendoredLib = join(root, "angular-lib");
+const leftoverLinks = [];
 
 function isWorkspaceTarget(physical) {
   return (
@@ -109,6 +137,22 @@ function isWorkspaceTarget(physical) {
       (dir) => physical === dir || physical.startsWith(dir + sep)
     )
   );
+}
+
+/**
+ * Target of a symlink that resolves to nothing, when it sits directly inside a
+ * workspace folder matched by a `/*` pattern: the workspace it named was
+ * renamed or removed, and the next `npm install` removes the link.
+ */
+function leftoverWorkspaceTarget(linkPath) {
+  let raw;
+  try {
+    raw = readlinkSync(linkPath);
+  } catch {
+    return undefined;
+  }
+  const target = resolve(dirname(linkPath), raw);
+  return workspaceGlobBases.includes(dirname(target)) ? target : undefined;
 }
 
 function noteSymlink(dir, name, physical) {
@@ -120,6 +164,13 @@ function noteSymlink(dir, name, physical) {
   if (!strict && physical && isWorkspaceTarget(physical)) {
     workspaceLinks.push(entry);
     return;
+  }
+  if (!strict && !physical) {
+    const leftover = leftoverWorkspaceTarget(dir);
+    if (leftover) {
+      leftoverLinks.push({ ...entry, target: relative(root, leftover) });
+      return;
+    }
   }
   straySymlinks.push(entry);
 }
@@ -260,6 +311,14 @@ for (const [name, copies] of packages) {
       .join("\n");
     duplicates.push(`${name} has ${copies.size} physical copies:\n${detail}`);
   }
+}
+
+if (leftoverLinks.length) {
+  process.stdout.write(
+    `check-decaf-packages: leftover link(s) of a removed workspace: ${leftoverLinks
+      .map((entry) => entry.name ?? entry.path)
+      .join(", ")}; run \`npm install\` to clean\n`
+  );
 }
 
 const problems = [];

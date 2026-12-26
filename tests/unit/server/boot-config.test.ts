@@ -673,6 +673,100 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
   );
 
   void itReportsOnFailure(
+    "reads a plugin that changed its name under its old one",
+    async () => {
+      const report = newReport();
+      const { resolveHarnessBootConfig } = await import(
+        "../../../src/backend/server/bootstrap"
+      );
+      const old = "@decaf-ts/harness-settings";
+      const current = "@decaf-ts/harness-core";
+      const previous = {
+        enabled: process.env.PLUGINS__ENABLED__0,
+        disabled: process.env.PLUGINS__DISABLED__0,
+      };
+      try {
+        delete process.env.PLUGINS__ENABLED__0;
+        delete process.env.PLUGINS__DISABLED__0;
+
+        process.env.PLUGINS__ENABLED__0 = old;
+        const envEnabled = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToBe(
+          false,
+          envEnabled.enabledPlugins.includes(old),
+          "environment: the old enabled name is not kept"
+        );
+        report.assertToBe(
+          1,
+          envEnabled.enabledPlugins.filter((name) => name === current).length,
+          "environment: the old enabled name gives the new one once"
+        );
+
+        delete process.env.PLUGINS__ENABLED__0;
+        process.env.PLUGINS__DISABLED__0 = old;
+        const envDisabled = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToEqual(
+          [current],
+          envDisabled.disabledPlugins,
+          "environment: the old disabled name gives the new one"
+        );
+
+        delete process.env.PLUGINS__DISABLED__0;
+        const cliEnabled = resolveHarnessBootConfig({
+          commandLine: ["--enable-plugin", old],
+        });
+        report.assertToBe(
+          false,
+          cliEnabled.enabledPlugins.includes(old),
+          "command line: the old enabled name is not kept"
+        );
+        report.assertToBe(
+          1,
+          cliEnabled.enabledPlugins.filter((name) => name === current).length,
+          "command line: the old enabled name gives the new one once"
+        );
+
+        const cliDisabled = resolveHarnessBootConfig({
+          commandLine: ["--disable-plugin", old],
+        });
+        report.assertToEqual(
+          [current],
+          cliDisabled.disabledPlugins,
+          "command line: the old disabled name gives the new one"
+        );
+
+        process.env.PLUGINS__ENABLED__0 = old;
+        process.env.PLUGINS__DISABLED__0 = old;
+        const together = resolveHarnessBootConfig({
+          commandLine: [
+            "--enable-plugin",
+            current,
+            "--disable-plugin",
+            `${old},${current}`,
+          ],
+        });
+        report.assertToBe(
+          1,
+          together.enabledPlugins.filter((name) => name === current).length,
+          "old and new enabled names together count once"
+        );
+        report.assertToEqual(
+          [current],
+          together.disabledPlugins,
+          "old and new disabled names together count once"
+        );
+      } finally {
+        if (previous.enabled === undefined) delete process.env.PLUGINS__ENABLED__0;
+        else process.env.PLUGINS__ENABLED__0 = previous.enabled;
+        if (previous.disabled === undefined) delete process.env.PLUGINS__DISABLED__0;
+        else process.env.PLUGINS__DISABLED__0 = previous.disabled;
+      }
+
+      await submitReport(reporter, report, { status: 200, data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
     "STEP 11 - an explicit enabledPlugins list still replaces the defaults",
     async () => {
       const report = newReport();

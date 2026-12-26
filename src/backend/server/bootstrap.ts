@@ -193,6 +193,7 @@ import { COMMAND_HOST_SERVICE, commandHost } from "./services/commandSource";
 import {
   DEFAULT_ENABLED_PLUGINS,
   LOCKED_PLUGINS,
+  currentPluginName,
   env,
   envStringArray,
   harnessHomePath,
@@ -1239,8 +1240,12 @@ function mergePluginNames(
   fromCli: string[] | undefined,
   defaults: readonly string[] = []
 ): string[] {
-  if (explicit) return uniqueNames(explicit);
-  return resolveEnabledPlugins(fromEnv, fromCli ?? [], defaults);
+  const rename = (values: readonly string[] | undefined): string[] =>
+    (values ?? []).map((value) =>
+      currentPluginName(typeof value === "string" ? value.trim() : "")
+    );
+  if (explicit) return uniqueNames(rename(explicit));
+  return resolveEnabledPlugins(rename(fromEnv), rename(fromCli), defaults);
 }
 
 function normalizeDefaultModelConfig(

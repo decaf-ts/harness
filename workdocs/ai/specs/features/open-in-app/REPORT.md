@@ -97,6 +97,27 @@ Not measured, by order of the request: other sessions are running their suites. 
 | `validate_plan.py` | 0 errors |
 | `validate_checks.py`, without `--execute` | 0 errors |
 
+## Slice 3 - the start accepts the change of name
+
+**Base of this dispatch:** `caf3a5c23999221d666a51cad061fd7e8e2dcdc9` (same tree: other sessions working on plugin switch, side panel and session info; none of their files touched).
+
+What was built (one commit, `DECAF-895 feat(core): accept a plugin that changed its name wherever it is listed`):
+
+- `bin/check-decaf-packages.cjs`: out of strict mode, a symlink that resolves to nothing and whose target (`readlinkSync`, resolved from the folder of the link) is directly inside the folder of a `/*` pattern of `workspaces` is a leftover. It is printed in one line with the link names and "run `npm install` to clean" and does not count as a problem; any other dangling link still fails, and `--strict` still fails on the leftover. Top comment updated.
+- `tests/unit/bin/check-decaf-packages.test.ts` (new): C12 cases in a temp repository (script copied into `bin/`, `package.json` with `workspaces: ["plugins/*"]`, `plugins/`, `node_modules/@decaf-ts/ui-decorators/package.json`, the link).
+- `src/backend/core/config.ts`: `RENAMED_PLUGINS` moved here beside `DEFAULT_ENABLED_PLUGINS` (mine only; the second table is untouched), with `export function currentPluginName(name)`.
+- `src/backend/server/patch.ts`: uses `currentPluginName`; its local table removed.
+- `src/backend/server/bootstrap.ts`: `mergePluginNames` maps the three lists it gets through `currentPluginName` (trimmed) before `uniqueNames`/`resolveEnabledPlugins` deduplicate.
+- `tests/unit/server/boot-config.test.ts`: case `reads a plugin that changed its name under its old one` (old `@decaf-ts/harness-settings`, current `@decaf-ts/harness-core`): environment enabled and disabled, command line enabled and disabled, old and new together count once.
+
+Proofs (run one at a time, no other test process):
+
+- C12: `npx vitest run tests/unit/bin/check-decaf-packages.test.ts` -> 3 passed: `lets the start go on with the link of a workspace that is gone`, `refuses a link to any other place that is gone`, `refuses it in strict mode`.
+- C13: `npx vitest run tests/unit/server/boot-config.test.ts` -> 16 passed, including `reads a plugin that changed its name under its old one`.
+- Affected consumers: `patch-overlay.test.ts`, `env-string-array-indexed.test.ts`, `env.test.ts`, `guard-config-default.test.ts`, `plugin-loading-modes.test.ts`, `commands-ownership.test.ts`, `voice-plugin-structure.test.ts` -> 7 files, 39 passed; `import-boundaries.test.ts` -> 22 passed.
+- `Build:`: `npx tsc -p tsconfig.json --noEmit` -> no errors; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` -> no errors; `npx eslint` on the touched files -> 0 errors (the `Build:` line of `checks.md` names `plugins/open-in-app`, which does not exist until slice 4; `bin/check-decaf-packages.cjs` is eslint-ignored by the repo config). `node bin/check-decaf-packages.cjs` on the real tree -> exit 0, 38 workspace links allowed.
+- Baseline not re-measured before the edit: the tree had other sessions' work and the spec's baseline pin includes slices 1 and 2 that this dispatch does not build.
+
 ## Complexity
 
 5 - about 80 files, but moved by scripts already tried and held by tests that exist; what asks for care is the stored "off", the start of the application with a link to nowhere, and a tree where others work.
