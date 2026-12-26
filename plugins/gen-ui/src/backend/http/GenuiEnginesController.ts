@@ -59,7 +59,7 @@ export class GenuiEnginesController {
   }
 
   /**
-   * @description The install job as it is now; the live stream and the poll of the screen follow it
+   * @description The install job as it is now; the updates entry tells the screen when it changes
    * @returns {Promise<GenuiEngineJob>} its state.
    */
   @Get("job")

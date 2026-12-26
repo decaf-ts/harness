@@ -4,14 +4,15 @@
  * @summary Calls the `/genui/engines` routes with the bearer token when one is configured.
  */
 import { Injectable, inject } from "@angular/core";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import { DcfHarnessGenuiEnginesStream } from "./engines.stream";
-import type {
-  GenuiEngineId,
-  GenuiEngineJob,
-  GenuiEngineRemoval,
-  GenuiEngineSummary,
-  IGenuiEnginesTransport,
+import {
+  GENUI_ENGINE_UPDATES,
+  type GenuiEngineId,
+  type GenuiEngineJob,
+  type GenuiEngineRemoval,
+  type GenuiEngineSummary,
+  type IGenuiEnginesTransport,
 } from "../../shared/engines";
 
 /** Failure of a `/genui/engines` request, carrying the HTTP status. */
@@ -34,7 +35,7 @@ export class GenuiEnginesRequestError extends Error {
 export class DcfHarnessGenuiEnginesService implements IGenuiEnginesTransport {
   private readonly base = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
-  private readonly stream = inject(DcfHarnessGenuiEnginesStream);
+  private readonly updates = inject(HARNESS_UPDATES);
 
   /** @see IGenuiEnginesTransport.list */
   async list(signal?: AbortSignal): Promise<readonly GenuiEngineSummary[]> {
@@ -46,22 +47,38 @@ export class DcfHarnessGenuiEnginesService implements IGenuiEnginesTransport {
   events(onJob: (job: GenuiEngineJob) => void, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
-      const handle = this.stream.open(undefined, {
-        item: (job) => onJob(job),
-        ended: (error) => {
-          if (error) reject(error);
-          else resolve();
-        },
+      let done = false;
+      let version = 0;
+      const finish = (): void => {
+        if (done) return;
+        done = true;
+        stop();
+        resolve();
+      };
+      const fail = (error: unknown): void => {
+        if (done) return;
+        done = true;
+        stop();
+        reject(error);
+      };
+      const stop = this.updates.observe(GENUI_ENGINE_UPDATES, "all", (piece) => {
+        if (done) return;
+        if (piece !== undefined) {
+          // A piece wins over a read on its way.
+          version += 1;
+          onJob(piece as GenuiEngineJob);
+          return;
+        }
+        // No piece: read the present state by the route; a piece that arrives meanwhile is kept.
+        const read = ++version;
+        void this.request<GenuiEngineJob>("GET", "/job", signal).then(
+          (job) => {
+            if (!done && version === read) onJob(job);
+          },
+          fail
+        );
       });
-      signal?.addEventListener(
-        "abort",
-        () => {
-          handle.close();
-          resolve();
-        },
-        { once: true }
-      );
-      handle.ready.catch(() => undefined);
+      signal?.addEventListener("abort", finish, { once: true });
     });
   }
 

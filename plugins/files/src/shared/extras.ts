@@ -8,6 +8,14 @@
  * and relative imports. Pure: no Node and no Angular type.
  */
 
+/**
+ * @description Name of the update source of the install job of the extras
+ * @summary Its one item is `all`: a page that observes it receives each job change as a piece.
+ * @const FILES_EXTRA_UPDATES
+ * @category Files
+ */
+export const FILES_EXTRA_UPDATES = "FilesExtra";
+
 /** Identifier of one extra. */
 export type FilesExtraId =
   | "languages"
@@ -70,7 +78,7 @@ export interface FilesExtraSummary {
   readonly files: readonly FilesExtraModule[];
 }
 
-/** State of the single install job, also the data of each `extra` SSE frame. */
+/** State of the single install job, also the piece of each update that tells a change of it. */
 export interface FilesExtraJob {
   /** Extra of the job; `null` when no job ran. */
   readonly id: FilesExtraId | null;
@@ -101,8 +109,8 @@ export interface IFilesExtrasTransport {
   /** List the extras and their state. */
   list(signal?: AbortSignal): Promise<readonly FilesExtraSummary[]>;
   /**
-   * Follow the install job: its present state first, then each change. Resolves
-   * when the stream ends.
+   * Follow the install job: the present state, then each change. The update with no piece reads
+   * the job by its route; a piece gives it. Resolves when the caller aborts.
    */
   events(onJob: (job: FilesExtraJob) => void, signal?: AbortSignal): Promise<void>;
   /** Start one install, or join the running one of the same extra. */

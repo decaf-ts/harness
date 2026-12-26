@@ -4,23 +4,47 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { FILES_EXTRA_UPDATES, type FilesExtraJob } from "../../shared/extras";
 import { WORKSPACE_FILES_EXTRAS } from "./extras.transport";
 
 const BASE = "http://harness.test";
 
+function fakeUpdates() {
+  const listeners: Array<(data?: unknown) => void> = [];
+  return {
+    listeners,
+    updates: {
+      observe: vi.fn((_name: string, _id: string, changed: (data?: unknown) => void) => {
+        listeners.push(changed);
+        return () => undefined;
+      }),
+    },
+  };
+}
+
+function configure(updates: unknown) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: HARNESS_UI_API_BASE, useValue: BASE },
+      { provide: HARNESS_UI_API_TOKEN, useValue: () => "secret-token" },
+      { provide: HARNESS_UPDATES, useValue: updates },
+    ],
+  });
+  return TestBed.inject(WORKSPACE_FILES_EXTRAS);
+}
+
 describe("DcfHarnessFilesExtrasService", () => {
+  afterEach(() => TestBed.resetTestingModule());
+
   it("authenticates every extras route", async () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: HARNESS_UI_API_BASE, useValue: BASE },
-        { provide: HARNESS_UI_API_TOKEN, useValue: () => "secret-token" },
-      ],
-    });
-    const extras = TestBed.inject(WORKSPACE_FILES_EXTRAS);
+    const entry = fakeUpdates();
+    const extras = configure(entry.updates);
     const http = TestBed.inject(HttpTestingController);
     const cases: Array<[() => Promise<unknown>, string, string]> = [
       [() => extras.list(), "GET", "/files/extras"],
@@ -38,5 +62,58 @@ describe("DcfHarnessFilesExtrasService", () => {
       await answer;
     }
     http.verify();
+  });
+
+  it("events follows the install job: no piece reads the job by the route, a piece gives it", async () => {
+    const entry = fakeUpdates();
+    const extras = configure(entry.updates);
+    const http = TestBed.inject(HttpTestingController);
+    const jobs: FilesExtraJob[] = [];
+    const done = extras.events((job) => jobs.push(job));
+    expect(entry.updates.observe).toHaveBeenCalledWith(FILES_EXTRA_UPDATES, "all", expect.any(Function));
+    const changed = entry.listeners[0];
+
+    const reading: FilesExtraJob = { id: "pdf", state: "downloading", progress: 0.5 };
+    changed();
+    const request = http.expectOne(`${BASE}/files/extras/job`);
+    expect(request.request.method).toBe("GET");
+    expect(request.request.headers.get("Authorization")).toBe("Bearer secret-token");
+    request.flush(reading);
+    await Promise.resolve();
+    expect(jobs).toEqual([reading]);
+
+    const ready: FilesExtraJob = { id: "pdf", state: "ready" };
+    changed(ready);
+    expect(jobs).toEqual([reading, ready]);
+    TestBed.resetTestingModule();
+    await done;
+  });
+
+  it("events keeps a piece that arrives while a read is on its way and drops the late answer", async () => {
+    const entry = fakeUpdates();
+    const extras = configure(entry.updates);
+    const http = TestBed.inject(HttpTestingController);
+    const jobs: FilesExtraJob[] = [];
+    const done = extras.events((job) => jobs.push(job));
+    const changed = entry.listeners[0];
+
+    changed();
+    const request = http.expectOne(`${BASE}/files/extras/job`);
+    const ready: FilesExtraJob = { id: "pdf", state: "ready" };
+    changed(ready);
+    request.flush({ id: "pdf", state: "downloading", progress: 0.25 });
+    await Promise.resolve();
+    expect(jobs).toEqual([ready]);
+    TestBed.resetTestingModule();
+    await done;
+  });
+
+  it("events resolves without a read when the caller already aborted", async () => {
+    const entry = fakeUpdates();
+    const extras = configure(entry.updates);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(extras.events(() => undefined, controller.signal)).resolves.toBeUndefined();
+    expect(entry.updates.observe).not.toHaveBeenCalled();
   });
 });

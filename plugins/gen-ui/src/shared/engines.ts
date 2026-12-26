@@ -6,6 +6,14 @@
  * model sends becomes part of the list. Pure: no Node and no Angular type.
  */
 
+/**
+ * @description Name of the update source of the install job of the engines
+ * @summary Its one item is `all`: a page that observes it receives each job change as a piece.
+ * @const GENUI_ENGINE_UPDATES
+ * @category GenUI
+ */
+export const GENUI_ENGINE_UPDATES = "GenuiEngine";
+
 /** Identifier of one rendering engine. */
 export type GenuiEngineId = "mermaid" | "three" | "maplibre";
 
@@ -67,7 +75,7 @@ export type GenuiEngineFailureCode =
   | "timeout"
   | "failed";
 
-/** State of the single install job, also the data of each `engine` live-stream frame. */
+/** State of the single install job, also the piece of each update that tells a change of it. */
 export interface GenuiEngineJob {
   /** Engine of the job; `null` when no job ran. */
   readonly id: GenuiEngineId | null;
@@ -175,7 +183,10 @@ export const GENUI_ENGINE_LABEL_KEYS: Readonly<
 export interface IGenuiEnginesTransport {
   /** List the engines and their state. */
   list(signal?: AbortSignal): Promise<readonly GenuiEngineSummary[]>;
-  /** Follow the install job: its present state first, then each change. */
+  /**
+   * Follow the install job: the present state, then each change. The update with no piece reads
+   * the job by its route; a piece gives it. Resolves when the caller aborts.
+   */
   events(onJob: (job: GenuiEngineJob) => void, signal?: AbortSignal): Promise<void>;
   /** Start one install, or join the running one of the same engine. */
   install(id: GenuiEngineId, signal?: AbortSignal): Promise<GenuiEngineJob>;

@@ -1,14 +1,14 @@
 /**
  * @module harness/tests/integration/frontend/live-phase2.test
- * @summary Phase 2 of the one live channel: folders, extras, browser view and install,
- * recovery, workflow run and agentic run, on both carriers over the real server, with the
- * configured token. Socket-only proofs follow: stream limit, plugin off and on, bad parameters,
- * and the `after` cursor over a raw socket.
+ * @summary Phase 2 of the one live channel: browser view and install, recovery, workflow run
+ * and agentic run, on both carriers over the real server, with the configured token. Socket-only
+ * proofs follow: stream limit, plugin off and on, bad parameters, and the `after` cursor over a
+ * raw socket.
  */
 import "reflect-metadata";
 import "@angular/compiler";
 import "zone.js";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DOCUMENT } from "@angular/common";
@@ -28,7 +28,6 @@ import {
   type LiveHandle,
   type LiveSink,
 } from "../../../plugins/core/src/ui/services/live.service";
-import { DcfHarnessFilesExtrasStream } from "../../../plugins/files/src/ui/transport/extras.stream";
 import { DcfHarnessBrowserViewStream } from "../../../plugins/browser/src/ui/transport/view.stream";
 import { DcfHarnessBrowserInstallStream } from "../../../plugins/browser/src/ui/transport/install.stream";
 import { DcfHarnessRecoveryStream } from "../../../src/frontend/src/app/transport/recovery.stream";
@@ -39,13 +38,11 @@ import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "../server/server-support";
 import { bootHarnessFromLib, libService } from "../server/terminal-server-support";
 import { pretendHost } from "../server/browser-plugin-support";
-import { archive, archiveHost, testExtra } from "../../unit/plugins/files/extras-support";
 import { createWorkspace, gitCommand } from "../server/git-server-support";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 const TOKEN = "phase2-live-token";
-const FILES_PLUGIN = "@decaf-ts/harness-files";
 const BROWSER_PLUGIN = "@decaf-ts/harness-browser";
 const RECOVERY_PLUGIN = "@decaf-ts/harness-session-auto-resume";
 const root = mkdtempSync(join(tmpdir(), "harness-live-phase2-"));
@@ -241,14 +238,11 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
   let baseUrl = "";
   let workflowId = "";
   let agentProfileId = "";
-  let extraHost: Awaited<ReturnType<typeof archiveHost>>;
-  const good = archive({ "package/dist/a.js": "export default 1;" });
 
   beforeAll(async () => {
     seedRepo();
     Object.assign(process.env, ENV);
     vi.stubGlobal("WebSocket", TrackedWebSocket);
-    extraHost = await archiveHost({ "/pdf": (response) => response.end(good) });
     server = await bootHarnessFromLib({
       persistence: { adapter: "ram", alias: "live-phase2" },
       port: 0,
@@ -256,7 +250,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       profile: "web",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
-      enabledPlugins: [FILES_PLUGIN, BROWSER_PLUGIN, RECOVERY_PLUGIN],
+      enabledPlugins: [BROWSER_PLUGIN, RECOVERY_PLUGIN],
     });
     baseUrl = serverUrl(server);
     await createWorkspace(baseUrl, workspaceRoot, TOKEN, "Phase 2 workspace");
@@ -275,7 +269,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
 
   afterAll(async () => {
     await server?.close();
-    await extraHost?.close();
     vi.unstubAllGlobals();
     await removeDir(root);
     for (const [name, value] of previous) {
@@ -290,32 +283,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
   });
 
   describe.each(["sse", "socket"] as const)("on %s", (transport) => {
-    it("starts the files extras with the present state, then sends the job", async () => {
-      const dir = join(home, "externals", "files");
-      rmSync(dir, { recursive: true, force: true });
-      (await libService("harness-files-extras")).configure({
-        directory: dir,
-        extras: [testExtra(`${extraHost.url}/pdf`, good, "pdf")],
-      });
-      const tab = openTab(baseUrl, transport);
-      const stream = tab.injector.get(DcfHarnessFilesExtrasStream);
-      const rec = recorder<Record<string, any>>();
-      const handle = stream.open(undefined, rec.sink);
-      try {
-        await handle.ready;
-        await until(() => rec.items.length >= 1);
-        expect(rec.items[0].data).toMatchObject({ id: null, state: "idle" });
-        const started = await request(`${baseUrl}/files/extras/pdf/install`, {
-          method: "POST",
-          headers: auth(),
-        });
-        expect([200, 202]).toContain(started.status);
-        await until(() => rec.items.some(({ data }) => data.id === "pdf"), 10_000);
-      } finally {
-        handle.close();
-      }
-    });
-
     it("streams a browser view: its present state, tabs and frames", async () => {
       const viewId = `view-${transport}-${Date.now()}`;
       const views = (await libService("harness-browser-views")) as {
@@ -511,19 +478,19 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
 
   it("a plugin turned off ends its streams with 404, and on again reopens on the same socket", async () => {
     const tab = openTab(baseUrl, "socket");
-    const stream = tab.injector.get(DcfHarnessFilesExtrasStream);
+    const stream = tab.injector.get(DcfHarnessRecoveryStream);
     const first = recorder<Record<string, unknown>>();
     const firstHandle = stream.open(undefined, first.sink);
     await firstHandle.ready;
     try {
-      const disabled = await request(`${baseUrl}/plugins/${encodeURIComponent(FILES_PLUGIN)}/disable`, {
+      const disabled = await request(`${baseUrl}/plugins/${encodeURIComponent(RECOVERY_PLUGIN)}/disable`, {
         method: "POST",
         headers: auth(),
       });
       expect(disabled.status).toBe(201);
       await until(() => first.ended.length === 1, 10_000);
       expect(first.ended[0]?.code).toBe(404);
-      const enabled = await request(`${baseUrl}/plugins/${encodeURIComponent(FILES_PLUGIN)}/enable`, {
+      const enabled = await request(`${baseUrl}/plugins/${encodeURIComponent(RECOVERY_PLUGIN)}/enable`, {
         method: "POST",
         headers: auth(),
       });
@@ -623,10 +590,9 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     expect(new Set(agentic.seqs).size).toBe(agentic.seqs.length);
   });
 
-  it("lists the six phase 2 streams with descriptions, read from the server catalogue", async () => {
+  it("lists the five phase 2 streams with descriptions, read from the server catalogue", async () => {
     const live = await libService<{ find(name: string): { description?: string } | undefined }>("harness-live");
     const names = [
-      "files.extras",
       "browser.view",
       "browser.install",
       "recovery",
@@ -641,7 +607,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     }
   });
 
-  it("keeps one socket for the six phase 2 streams of one tab", async () => {
+  it("keeps one socket for the five phase 2 streams of one tab", async () => {
     const workflowRunId = await startWorkflowRun(baseUrl, workflowId);
     const task = await postJson<Record<string, any>>(
       `${baseUrl}/tasks`,
@@ -659,7 +625,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     const handles: LiveHandle[] = [];
     const rec = recorder<unknown>();
     const entries: Array<[{ open(p: unknown, s: LiveSink<any>): LiveHandle }, unknown]> = [
-      [tab.injector.get(DcfHarnessFilesExtrasStream), undefined],
       [tab.injector.get(DcfHarnessBrowserViewStream), { viewId }],
       [tab.injector.get(DcfHarnessBrowserInstallStream), undefined],
       [tab.injector.get(DcfHarnessRecoveryStream), undefined],
@@ -671,7 +636,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       await Promise.all(handles.map((handle) => handle.ready));
       expect(tab.injector.get(DcfHarnessLiveService).transport).toBe("socket");
       expect(sockets).toHaveLength(1);
-      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(6);
+      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(5);
     } finally {
       for (const handle of handles) handle.close();
     }

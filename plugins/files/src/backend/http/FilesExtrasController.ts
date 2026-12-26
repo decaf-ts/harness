@@ -1,7 +1,5 @@
 import "reflect-metadata";
-import { Controller, Delete, Get, Param, Post, Req, Res, Sse } from "@nestjs/common";
-import type { MessageEvent } from "@nestjs/common";
-import { Observable } from "rxjs";
+import { Controller, Delete, Get, Param, Post, Req, Res } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { FilesForbiddenError } from "../../shared/errors";
@@ -55,17 +53,12 @@ export class FilesExtrasController {
   }
 
   /**
-   * @description Stream the install job: its present state, then each change
-   * @returns {Observable<MessageEvent>} `extra` events.
+   * @description The install job as it is now; the updates entry tells the screen when it changes
+   * @returns {Promise<FilesExtraJob>} its state.
    */
-  @Sse("events")
-  events(): Observable<MessageEvent> {
-    return new Observable<MessageEvent>((subscriber) =>
-      extras().subscribe(
-        (job) => subscriber.next({ type: "extra", data: job }),
-        () => subscriber.complete()
-      )
-    );
+  @Get("job")
+  async job(): Promise<FilesExtraJob> {
+    return extras().current;
   }
 
   /**

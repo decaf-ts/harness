@@ -68,26 +68,27 @@ describe("harness server integration: files extras routes", () => {
     expect((await call("POST", "/pdf/install", {})).status).toBe(401);
     expect((await call("POST", "/nope/install")).status).toBe(404);
 
-    const stream = await fetch(`${baseUrl}/files/extras/events`, { headers: bearer });
-    expect(stream.status).toBe(200);
-    const reader = stream.body!.getReader();
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain("idle");
+    expect((await call("GET", "/events")).status).toBe(404);
+    expect((await call("GET", "/job", {})).status).toBe(401);
+    expect((await call("GET", "/job")).body).toEqual({ id: null, state: "idle" });
 
     expect((await call("POST", "/word/install")).status).toBe(202);
     expect((await call("POST", "/word/install")).status).toBe(200);
+    expect((await call("GET", "/job")).body).toMatchObject({ id: "word", state: "downloading" });
     expect((await call("POST", "/pdf/install")).status).toBe(409);
     expect((await call("DELETE", "/word")).status).toBe(409);
     const cancelled = await call("DELETE", "/word/install");
     expect([cancelled.status, cancelled.body.state]).toEqual([200, "idle"]);
 
     expect((await call("POST", "/pdf/install")).status).toBe(202);
-    for (let i = 0; i < 100 && (await states())[0] !== "installed"; i++) {
+    let job: Record<string, any> = {};
+    for (let i = 0; i < 100; i++) {
+      job = (await call("GET", "/job")).body;
+      if (job.state === "ready" || job.state === "failed") break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
+    expect(job).toMatchObject({ id: "pdf", state: "ready" });
     expect(await states()).toEqual(["installed", "absent"]);
-    let frames = "";
-    while (!frames.includes("ready")) frames += new TextDecoder().decode((await reader.read()).value);
-    await reader.cancel();
 
     const file = await fetch(`${baseUrl}/files/extras/pdf/files/a.js`, { headers: bearer });
     expect([file.status, await file.text()]).toEqual([200, "export default 1;"]);

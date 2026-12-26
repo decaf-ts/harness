@@ -18,7 +18,6 @@ import { SessionQuotes } from "./models/SessionQuotes";
 import { FileQuotesService } from "./services/FileQuotesService";
 import { FilesSettingsController } from "./http/FilesSettingsController";
 import { FilesWorkspaceController } from "./http/FilesWorkspaceController";
-import { FilesExtrasStream } from "./live/FilesExtrasStream";
 import { FileContentService } from "./services/FileContentService";
 import { FileMutationService } from "./services/FileMutationService";
 import { FileUploadService } from "./services/FileUploadService";
@@ -28,6 +27,7 @@ import { FileSearchService } from "./services/FileSearchService";
 import { FileTreeService } from "./services/FileTreeService";
 import { FileWatchService } from "./services/FileWatchService";
 import { resolveSessionWorkspaceRoot } from "./workspace-root";
+import { FilesExtraSource } from "./updates/FilesExtraSource";
 import { FolderUpdateSource } from "./updates/FolderUpdateSource";
 import { FilesSettingsService } from "./services/FilesSettingsService";
 
@@ -182,9 +182,9 @@ export const filesBundle: FilesHarnessBundle = {
       ctx.effect(ctx.registerController(FilesWorkspaceController));
       const watch = Service.get<FileWatchService>("harness-files-watch");
       ctx.effect(() => watch.closeAll(ctx.context));
-      const updates = Service.get<Service & { register(source: FolderUpdateSource): () => void }>(
-        "harness-update-sources"
-      );
+      const updates = Service.get<
+        Service & { register(source: FolderUpdateSource | FilesExtraSource): () => void }
+      >("harness-update-sources");
       ctx.effect(updates.register(new FolderUpdateSource(watch, ctx.context)));
       ctx.effect(ctx.registerController(FilesExtrasController));
       ctx.effect(ctx.registerController(FilesQuotesController));
@@ -192,9 +192,7 @@ export const filesBundle: FilesHarnessBundle = {
       const extras = Service.get<FilesExtrasService>("harness-files-extras");
       // Returned so a shutdown waits for the temporary folder to go.
       ctx.effect(() => extras.dispose());
-      if (typeof ctx.registerLive === "function") {
-        ctx.effect(ctx.registerLive(new FilesExtrasStream()));
-      }
+      ctx.effect(updates.register(new FilesExtraSource(extras)));
     }
 
     log.info("Registered files harness bundle", {
