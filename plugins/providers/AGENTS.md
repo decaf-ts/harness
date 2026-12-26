@@ -69,6 +69,8 @@
   file of `src/cli` has the name of a program: a test reads them, comments included.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
+- When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on
+  `workspace/session-deleted`; never the session file the CLI itself keeps, which belongs to that program.
 - A CLI receives the variables of the server without the ones of the harness and the keys of the providers; the
   driver takes out what changes account, address or model; then come the variables of the user.
 - A login that expired and can be renewed starts nothing but a conversation: its renewal token works once. A driver

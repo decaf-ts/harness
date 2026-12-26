@@ -24,7 +24,8 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   A session owns its browser: a view of a session shows the agent's. It ends with its panel tab,
   its archived session or the server, never on leaving a workspace. `BrowserTabService` stores the
   open tabs (`backend/models/BrowserTabRecord.ts`) and the runtime applies one tab limit to all.
-  Never delete stored tabs on a shutdown, restart or disable path.
+  Never delete stored tabs on a shutdown, restart or disable path; a conversation deleted for good
+  removes its stored tabs on `workspace/session-deleted`.
 - `src/ui/` — client-only surface: pure helpers
   (frame codec, input mapping, reconnect plan, client URL policy), `BrowserPlugin`
   (`plugin.ts`, `panels.ts`), the live `BrowserPanelComponent` (`components/panel/`)

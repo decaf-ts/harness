@@ -308,6 +308,18 @@ export class TurnTrackingService extends Service {
   }
 
   /**
+   * @description Forget every open turn of one conversation
+   * @summary Called when the conversation is deleted for good.
+   * @param {string} sessionId - conversation whose turn state leaves.
+   * @returns {void}
+   * @method
+   * @memberOf TurnTrackingService
+   */
+  forgetSession(sessionId: string): void {
+    this.inProgress.delete(sessionId);
+  }
+
+  /**
    * @description Whether a session has an open turn in this process
    * @param {string} sessionId - the session to test.
    * @returns {boolean} true while any turn of the session is open in this process.

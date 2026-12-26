@@ -516,6 +516,19 @@ export class GoalRoundDriverService extends Service {
     return result;
   }
 
+  /**
+   * @description Forget the driver bookkeeping of one conversation
+   * @summary Called when the conversation is deleted for good.
+   * @param {string} sessionId - conversation whose driver state leaves.
+   * @return {void}
+   * @method
+   * @memberOf GoalRoundDriverService
+   */
+  forgetSession(sessionId: string): void {
+    this.drivers.delete(sessionId);
+    this.queues.delete(sessionId);
+  }
+
   private disposeSubscriptions(): void {
     while (this.disposers.length) {
       const dispose = this.disposers.pop();

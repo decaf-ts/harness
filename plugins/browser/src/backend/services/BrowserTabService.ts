@@ -119,6 +119,21 @@ export class BrowserTabService extends Service {
     log.silly("Forgot a browser tab");
   }
 
+  /**
+   * @description Forget every stored tab of one conversation
+   * @param {string} sessionId - conversation whose tabs leave.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
+  async removeSession(sessionId: string, ...args: MaybeContextualArg<any>): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    const { log, ctxArgs } = (await this.logCtx(args, "removeSession", true)).for(this.removeSession);
+    const rows = await this.list(sessionId, ...ctxArgs);
+    for (const row of rows) {
+      await this.repo().delete(row.id, ...(ctxArgs as unknown as []));
+    }
+    log.silly(`Forgot ${rows.length} browser tab(s) of "${sessionId}"`);
+  }
+
   private repo(): ModelService<BrowserTabRecord> {
     this.persistence ??= ModelService.forModel<BrowserTabRecord, ModelService<BrowserTabRecord>>(BrowserTabRecord);
     return this.persistence;

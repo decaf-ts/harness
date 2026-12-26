@@ -7,6 +7,36 @@ import type { SessionLogService } from "./SessionLogService";
 export const WORKSPACE_ROOT_CHANGE_EVENT = "workspace-root/change";
 export const WORKING_DIRECTORY_CHANGE_EVENT = "working-directory/change";
 
+/**
+ * @description Safe folder name of a session under `.harness/sessions`
+ * @summary Replaces every character outside letters, digits, `.`, `_` and `-`
+ * with `_`; one function for the tool runtime and for session deletion.
+ * @param {string} sessionId - the session id.
+ * @return {string} the folder name.
+ * @function sessionFolderName
+ */
+export function sessionFolderName(sessionId: string): string {
+  return String(sessionId).replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+/**
+ * @description Per-session working directory under a workspace root
+ * @summary `<root>/.harness/sessions/<name>` where the name comes from
+ * {@link sessionFolderName}; one function for the tool runtime and for session
+ * deletion.
+ * @param {string} sessionId - the session id.
+ * @param {string} root - the workspace root.
+ * @return {string} the session working directory path.
+ * @function sessionWorkingDirectory
+ */
+export function sessionWorkingDirectory(
+  sessionId: string,
+  root: string
+): string {
+  const base = String(root).replace(/[\\/]+$/, "");
+  return `${base}/.harness/sessions/${sessionFolderName(sessionId)}`;
+}
+
 export type WorkingDirectoryErrorCode =
   | "WORKING_DIRECTORY_INVALID"
   | "WORKING_DIRECTORY_NOT_FOUND"

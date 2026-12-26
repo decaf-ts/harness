@@ -67,7 +67,8 @@ allowlist.
   `GET .../content/page`, `POST .../create`, `.../rename`, `.../delete` and
   `.../upload`. Extras live under `/files/extras*` (`GET /files/extras/job`
   answers the present install job) and quote chips under
-  `/files/sessions/:sessionId/quotes`; `PUT/GET /files/settings` stays always
+  `/files/sessions/:sessionId/quotes` (`SessionQuotes` rows leave on
+  `workspace/session-deleted` through `FileQuotesService.deleteSession`); `PUT/GET /files/settings` stays always
   mounted; `POST /files/open` also accepts `workspaceId`; the preview ticket
   route is `/files-preview/:ticket/<path>` (`POST .../files/preview` issues it);
   `POST /open-in-app/launch-path` belongs to the open-in-app plugin. The install

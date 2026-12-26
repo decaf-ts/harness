@@ -1,12 +1,14 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
+  Condition,
   Context,
   ModelService,
   Service,
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import {
   asTerminalError,
   TerminalError,
@@ -174,6 +176,7 @@ export class TerminalInteractionService extends Service {
     if (!input.sessionId) {
       throw new TerminalError("A terminal interaction requires a session id");
     }
+    await this.assertDeviceMayWrite(input.sessionId);
     const now = Date.now();
     const timeoutMs =
       input.timeoutMs ??
@@ -361,6 +364,7 @@ export class TerminalInteractionService extends Service {
         409
       );
     }
+    await this.assertDeviceMayWrite(row.sessionId);
     const answer = submission.answer ?? {};
     let status: TerminalInteractionStatus;
     if (row.kind === "approval") {
@@ -477,6 +481,7 @@ export class TerminalInteractionService extends Service {
     if (row.status !== "pending") {
       return toTerminalInteractionSnapshot(row);
     }
+    await this.assertDeviceMayWrite(row.sessionId);
     if (row.kind === "approval" && authorization) {
       const actor =
         typeof authorization.actor === "string"
@@ -597,6 +602,15 @@ export class TerminalInteractionService extends Service {
     );
   }
 
+  private async assertDeviceMayWrite(sessionId: string): Promise<void> {
+    const sessions = this.sessions as TerminalSessionLog & {
+      assertDeviceMayWrite?(id: string): Promise<void>;
+    };
+    if (typeof sessions.assertDeviceMayWrite === "function") {
+      await sessions.assertDeviceMayWrite(sessionId);
+    }
+  }
+
   private async appendEvent(
     type: string,
     row: TerminalInteraction,
@@ -615,6 +629,44 @@ export class TerminalInteractionService extends Service {
         `Failed to append terminal event "${type}"`,
         "TerminalEventError"
       );
+    }
+  }
+
+  /**
+   * @description Remove every terminal interaction row of a conversation
+   * @summary Called when a conversation is deleted for good. Pending waiters of
+   * the conversation are rejected as cancelled and every stored row whose
+   * session is the conversation is deleted.
+   * @param {string} sessionId - conversation whose rows leave.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<void>}
+   * @method
+   * @memberOf TerminalInteractionService
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    for (const entry of [...this.pending.values()]) {
+      if (entry.row.sessionId !== sessionId) continue;
+      this.cleanup(entry);
+      entry.reject(
+        new TerminalRequestCancelledError(
+          `Terminal interaction "${entry.row.id}" was cancelled because its conversation was deleted`
+        )
+      );
+    }
+    const rows = (await this.repo()
+      .select()
+      .where(Condition.attr<TerminalInteraction>("sessionId").eq(sessionId))
+      .execute(...args)) as TerminalInteraction[];
+    for (const row of rows) {
+      try {
+        await this.repo().delete(row.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
     }
   }
 

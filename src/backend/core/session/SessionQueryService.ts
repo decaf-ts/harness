@@ -860,6 +860,20 @@ export class SessionQueryService extends Service {
   }
 
   /**
+   * @description Drop the token index of one conversation
+   * @summary Called when the conversation is deleted for good so its search
+   * documents cannot be found again.
+   * @param {string} sessionId - conversation whose index leaves.
+   * @return {void}
+   * @method
+   * @memberOf SessionQueryService
+   */
+  forgetSession(sessionId: string): void {
+    this.index.clearSession(sessionId);
+    this.indexedRevision.delete(sessionId);
+  }
+
+  /**
    * @description List every logical session, newest first
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionRecord[]>} detached records.

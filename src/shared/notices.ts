@@ -75,6 +75,18 @@ export interface SessionMarksNotice {
 }
 
 /**
+ * @description Notice that a conversation was deleted for good
+ * @summary Different from {@link SessionRemovedNotice}, which an archive still sends: a deleted
+ * conversation leaves every list, archived ones included, and has no way back.
+ * @interface SessionDeletedNotice
+ * @category Notices
+ */
+export interface SessionDeletedNotice {
+  readonly type: "session-deleted";
+  readonly sessionId: string;
+}
+
+/**
  * @description Notice that a workspace registration was deleted
  * @interface WorkspaceRemovedNotice
  * @category Notices
@@ -136,6 +148,7 @@ export type HarnessNotice =
   | PluginsNotice
   | SessionCreatedNotice
   | SessionRemovedNotice
+  | SessionDeletedNotice
   | SessionTitleNotice
   | SessionGoalNotice
   | SessionLiveNotice

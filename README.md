@@ -391,14 +391,14 @@ With the default `web` profile the server exposes:
 |:--|:--|:--|
 | `/sessions` | `POST` | Create (or return the existing) durable session; optional `title`, `model`, `provider`, `projectId`, `workspaceId`, `settings` |
 | `/sessions` | `GET` | List sessions, newest first |
-| `/sessions/:id` | `GET` | Session details (including persisted `provider`, `projectId`, `workspaceId`, `settings`, and the `graph` involvement signal) |
+| `/sessions/:id` | `GET` / `PATCH` / `DELETE` | Read the session; `PATCH { title }` renames it through `SessionTitleService` (`{ sessionId, title }`, `400` empty or not a text, `404` unknown); `DELETE ?stopActivity=true` deletes it for good when `WorkspaceSettings.deleteConversations` is on (`403` when off or from a device, `409` with the activity when work runs without `stopActivity`, `404` unknown) |
 | `/sessions/:id/context` | `GET` / `POST` | Read or replace the session's project/workspace scope (`{ projectId?, workspaceId? }`) |
 | `/sessions/:id/settings` | `POST` | Replace or clear the session's own settings (`{ settings }` or `{ settings: null }`; an empty body clears) |
 | `/sessions/:id/graph` | `GET` | Server-computed graph-involvement signal for the session |
 | `/sessions/:id/events` | `GET` | Durable event history (used by client replay) |
 | `/sessions/:id/history` | `GET` | One cold-read page of the durable history (`after`, `limit`; answers `records`, `hasMore`, `cursor`); the last page adds `partial: { stepId, pieces, blocks }` while a step writes |
 | `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body, plus optional `provider`, `model` and `reasoningEffort`, stored on the session; `400` for an unknown or unconfigured one); returns immediately while the turn runs in the background |
-| `/sessions/:id/fork` | `POST` | Fork the session at a durable message (`{ messageId, title? }`) into a child session at the closing `turn/end` of the message's turn (or the event seq when none), with `origin: "fork"`; returns `{ sessionId, sourceSessionId, boundarySeq }` and leaves the source active and listed (`400` unknown message, `404` unknown session) |
+| `/sessions/:id/fork` | `POST` | Fork the session at a durable message (`{ messageId, title? }`) into a child session at the closing `turn/end` of the message's turn (or the event seq when none), or with no `messageId` after the last finished `turn/end` (`409` when nothing ended), with `origin: "fork"`; returns `{ sessionId, sourceSessionId, boundarySeq }` and leaves the source active and listed (`400` unknown or invalid message, `404` unknown session) |
 | `/sessions/:id/turns/current/cancel` | `POST` | Abort the currently running turn (`{ reason?: string }`); returns `{ sessionId, cancelled }` (`cancelled: false` when idle, `404` for an unknown session); the agent loop records the cancelled `step/end` and `turn/end` |
 | `/settings` | `GET` / `PUT` | Read / partially update the settings singleton |
 | `/skills` | `GET` | Merged skill catalog |

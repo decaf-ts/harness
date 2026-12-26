@@ -20,6 +20,8 @@ and branch coordination live outside it.
   a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
   exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is
   `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it, and a default (`DEFAULT_WORKSPACE_SETTINGS`) and a reader in `src/shared/settings.ts`.
+  `deleteConversations` (boolean, off by default) allows deleting a conversation for good; the core reads it through
+  `harness-workspace-settings.conversationsDeletable()`, and an older row without it reads as off.
   The **Default editor** list comes from the open-in-app plugin's `/open-in-app/apps` through its client
   (`@decaf-ts/harness-open-in-app/ui/shell`); it is empty, with no error, while that plugin is off.
 

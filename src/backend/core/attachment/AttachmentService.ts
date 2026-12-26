@@ -82,6 +82,48 @@ async function copyIsCurrent(source: Stats, target: string): Promise<boolean> {
   }
 }
 
+/**
+ * @description Collect attachment ids cited in an arbitrary payload
+ * @summary Walks nested arrays and objects up to a bounded depth and adds the
+ * id of every object that carries both an `id` and a `sha256` attachment
+ * reference. Used by session export and by session deletion to know which
+ * attachment ids a conversation cites.
+ * @param {unknown} value - the payload to inspect.
+ * @param {Set<string>} ids - the set that receives the ids.
+ * @param {number} [depth=0] - current recursion depth.
+ * @param {Set<unknown>} [seen] - objects already visited, to end cycles.
+ * @return {void}
+ * @function collectAttachmentIds
+ * @category Attachment
+ */
+export function collectAttachmentIds(
+  value: unknown,
+  ids: Set<string>,
+  depth = 0,
+  seen = new Set<unknown>()
+): void {
+  if (depth > 16 || value === null || typeof value !== "object") return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      collectAttachmentIds(entry, ids, depth + 1, seen);
+    }
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record["sha256"] === "string" &&
+    typeof record["id"] === "string" &&
+    record["id"].length > 0
+  ) {
+    ids.add(record["id"]);
+  }
+  for (const entry of Object.values(record)) {
+    collectAttachmentIds(entry, ids, depth + 1, seen);
+  }
+}
+
 @service("harness-attachments")
 export class AttachmentService extends Service {
   private config: AttachmentServiceConfig = {};
@@ -207,12 +249,53 @@ export class AttachmentService extends Service {
   ): Promise<void> {
     const { log } = (await this.logCtx(args, "delete", true)).for(this.delete);
     const record = await this.findOwned(id, ...args);
+    await this.removeRecord(record, log, ...args);
+    log.info(`Deleted attachment "${record.id}"`);
+  }
+
+  /**
+   * @description Remove one attachment without checking the request owner
+   * @summary For {@link SessionDeletionService} alone: the owner of the
+   * attachment is the one who uploaded it, not necessarily the deleted
+   * conversation. Missing rows are a no-op; the stored bytes leave only when no
+   * other attachment record still has the same content.
+   * @param {string} id - attachment id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} `true` when an attachment record was removed.
+   * @method
+   * @memberOf AttachmentService
+   */
+  async deleteUnscoped(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "deleteUnscoped", true)).for(
+      this.deleteUnscoped
+    );
+    await this.ensureReady();
+    let record: Attachment;
+    try {
+      record = await this.records!.read(id, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return false;
+      throw error;
+    }
+    await this.removeRecord(record, log, ...args);
+    log.info(`Deleted attachment "${record.id}" for a deleted session`);
+    return true;
+  }
+
+  private async removeRecord(
+    record: Attachment,
+    log: { info: (message: string) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
     await this.records!.delete(record.id, ...args);
     const remaining = (await this.records!.select().execute()) as Attachment[];
     if (!remaining.some((entry) => entry.sha256 === record.sha256)) {
       await this.store!.delete(record.storageKey);
     }
-    log.info(`Deleted attachment "${record.id}"`);
+    void log;
   }
 
   /**

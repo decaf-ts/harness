@@ -239,6 +239,7 @@ export class InteractionService extends Service {
         `Unsupported interaction kind "${String(input.kind)}"`
       );
     }
+    await this.sessions.assertDeviceMayWrite(input.sessionId);
     const payload = this.normalizePayload(input.kind, input.payload);
     const now = Date.now();
     const timeoutMs = this.resolveTimeout(input.kind, input.timeoutMs);
@@ -414,6 +415,7 @@ export class InteractionService extends Service {
         `Harness interaction "${id}" is already ${row.status}`
       );
     }
+    await this.sessions.assertDeviceMayWrite(row.sessionId);
     if (!this.hasLiveWaiter(id)) {
       await this.settleIfOver(row, ...args);
       throw this.waiterGone(id);
@@ -503,6 +505,53 @@ export class InteractionService extends Service {
   }
 
   /**
+   * @description Remove every interaction row of a conversation
+   * @summary Called before the events of a conversation deleted for good leave
+   * the log. Pending waiters are cancelled and woken, then every interaction
+   * row whose session is the conversation is deleted. Missing rows are ignored.
+   * @param {string} sessionId - conversation whose rows leave.
+   * @param {...MaybeContextualArg} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf InteractionService
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.ensureReady();
+    for (const entry of [...this.pending.values()]) {
+      if (entry.row.sessionId !== sessionId) continue;
+      const id = entry.row.id;
+      try {
+        await this.cancelInternal(id, "session deleted", "cancelled", ...args);
+      } catch {
+        // The row still leaves below; the waiter is woken next.
+      }
+      if (this.pending.has(id)) {
+        this.cleanup(entry);
+        entry.reject(
+          new InteractionCancelledError(
+            `Harness interaction "${id}" was cancelled because its conversation was deleted`,
+            "cancelled"
+          )
+        );
+      }
+    }
+    const rows = (await this.repo()
+      .select()
+      .where(Condition.attr<Interaction>("sessionId").eq(sessionId))
+      .execute(...args)) as Interaction[];
+    for (const row of rows) {
+      try {
+        await this.repo().delete(row.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
+  }
+
+  /**
    * @description Cancel a pending interaction, recording the human authorization of an approval
    * @param {string} id - the interaction id.
    * @param {string} [reason="cancelled"] - the cancellation reason.
@@ -521,6 +570,7 @@ export class InteractionService extends Service {
     if (row.status !== "pending") {
       return toInteractionSnapshot(row);
     }
+    await this.sessions.assertDeviceMayWrite(row.sessionId);
     if (!this.hasLiveWaiter(id)) {
       await this.settleIfOver(row, ...args);
       if (row.status !== "pending") return toInteractionSnapshot(row);

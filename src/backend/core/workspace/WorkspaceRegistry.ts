@@ -107,6 +107,16 @@ export const WORKSPACE_SESSION_UNARCHIVING_CHANNEL =
   "workspace/session-unarchiving";
 
 /**
+ * @description Parallel channel dispatched before the events of a conversation
+ * the user deletes for good are removed
+ * @summary Payload `{ sessionId }`. Owners remove what they keep for the
+ * conversation; an owner failure is logged and the delete goes on.
+ * @constant
+ * @category Workspace
+ */
+export const WORKSPACE_SESSION_DELETED_CHANNEL = "workspace/session-deleted";
+
+/**
  * @description Payload shared by the workspace session activity channels
  * @property {string} sessionId - the session a provider is asked about.
  * @category Workspace
@@ -693,6 +703,20 @@ export class WorkspaceRegistry extends Service {
       const session = this.sessionIdOrThrow(sessionId);
       const snapshot = this.requireSnapshot();
       if (snapshot.archivedSessionIds.includes(session)) {
+        if (options.stopActivity === true) {
+          await this.stopSessionActivity(session, ...args);
+        } else {
+          const activity = await this.collectActivity(session, undefined, ...args);
+          if (activity.length > 0) {
+            throw new WorkspaceError(
+              "WORKSPACE_SESSION_ACTIVE",
+              `Cannot archive session "${session}": the session is active (${activity
+                .map((entry) => entry.kind)
+                .join(", ")})`,
+              { activity }
+            );
+          }
+        }
         return { archivedSessionIds: [...snapshot.archivedSessionIds] };
       }
       await this.assertSessionKnown(session);
@@ -1128,6 +1152,104 @@ export class WorkspaceRegistry extends Service {
       unreadSessionIds: [...snapshot.unreadSessionIds],
       ...(active === undefined ? {} : { activeWorkspaceId: active }),
     };
+  }
+
+  /**
+   * @description Whether the registry still names a session anywhere
+   * @summary Checks workspace memberships and the archived, pinned and unread sets.
+   * @param {string} sessionId - the session to look for.
+   * @param {...MaybeContextualArg} args - trailing contextual arguments.
+   * @return {Promise<boolean>} `true` while a workspace or a mark set names it.
+   * @method
+   * @category Workspace
+   */
+  async namesSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    void args;
+    await this.ensureReady();
+    if ([...this.entities.values()].some((record) => record.sessionIds.includes(sessionId))) {
+      return true;
+    }
+    const snapshot = this.requireSnapshot();
+    return (
+      snapshot.archivedSessionIds.includes(sessionId) ||
+      snapshot.pinnedSessionIds.includes(sessionId) ||
+      snapshot.unreadSessionIds.includes(sessionId)
+    );
+  }
+
+  /**
+   * @description Remove every registry trace of a session
+   * @summary Removes the session from every workspace membership and from the
+   * archived, pinned and unread sets, then persists the registry row. Workspace
+   * records are written first so a failure leaves a mark set that still names
+   * the session and lets a retry finish.
+   * @param {string} sessionId - the session to forget.
+   * @param {...MaybeContextualArg} args - trailing contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @category Workspace
+   */
+  async forgetSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = this.logCtx(withHarnessContext(args), this.forgetSession);
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      const session = this.sessionIdOrThrow(sessionId);
+      const snapshot = this.requireSnapshot();
+      const changedWorkspaces: WorkspaceRecord[] = [];
+      for (const record of [...this.entities.values()]) {
+        if (!record.sessionIds.includes(session)) continue;
+        changedWorkspaces.push(
+          await this.updateRecord(
+            record,
+            {
+              sessionIds: record.sessionIds.filter((id) => id !== session),
+              updatedAt: Date.now(),
+            },
+            ...args
+          )
+        );
+      }
+      const archivedSessionIds = snapshot.archivedSessionIds.filter(
+        (id) => id !== session
+      );
+      const pinnedSessionIds = snapshot.pinnedSessionIds.filter(
+        (id) => id !== session
+      );
+      const unreadSessionIds = snapshot.unreadSessionIds.filter(
+        (id) => id !== session
+      );
+      const changed =
+        changedWorkspaces.length > 0 ||
+        archivedSessionIds.length !== snapshot.archivedSessionIds.length ||
+        pinnedSessionIds.length !== snapshot.pinnedSessionIds.length ||
+        unreadSessionIds.length !== snapshot.unreadSessionIds.length;
+      if (!changed) return;
+      await this.persistSnapshot({
+        ...snapshot,
+        archivedSessionIds,
+        pinnedSessionIds,
+        unreadSessionIds,
+      });
+      for (const workspace of changedWorkspaces) {
+        this.publish({ type: "upsert", workspace: this.view(workspace) });
+      }
+      if (archivedSessionIds.length !== snapshot.archivedSessionIds.length) {
+        this.publish({ type: "archived", archivedSessionIds });
+      }
+      if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
+        this.publish({ type: "pinned", pinnedSessionIds });
+      }
+      if (unreadSessionIds.length !== snapshot.unreadSessionIds.length) {
+        this.publish({ type: "unread", unreadSessionIds });
+      }
+      log.debug(`Forgot session "${session}"`);
+    });
   }
 
   /**

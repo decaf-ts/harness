@@ -1,4 +1,4 @@
-import { ModelService, Service } from "@decaf-ts/core";
+import { Condition, ModelService, Service } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { LlmRequest } from "@decaf-ts/harness/llm";
 import { tmpdir } from "node:os";
@@ -16,6 +16,8 @@ const IDLE_MS = 10 * 60_000;
 const MAX_LIVE = 5;
 /** Channel the workspace registry dispatches for each conversation that is archived. */
 const ARCHIVED_CHANNEL = "workspace/session-archived";
+/** Channel dispatched before a conversation deleted for good leaves its log. */
+const DELETED_CHANNEL = "workspace/session-deleted";
 
 /** The part of the event bus of the harness that tells an archive. */
 interface Bus {
@@ -444,15 +446,61 @@ export class CliConversations {
     );
   }
 
-  /** Ends the process of a conversation when it is archived. Asked for with the first process. */
-  private watchArchive(): void {
-    const bus = this.lookup("harness-event-bus") as Bus | undefined;
-    this.unwatch ??= bus?.register(ARCHIVED_CHANNEL, "parallel", ({ sessionId }) => {
+  /** Ends the process of a conversation when it is archived or deleted. Asked for when the plugin attaches and with the first process. */
+  watchArchive(): void {
+    if (this.unwatch) return;
+    let bus: Bus | undefined;
+    try {
+      bus = this.lookup("harness-event-bus") as Bus | undefined;
+    } catch {
+      bus = undefined;
+    }
+    if (!bus) return;
+    const offArchive = bus.register(ARCHIVED_CHANNEL, "parallel", ({ sessionId }) => {
       void this.closeWhere(
         (live) => live.sessionId === sessionId,
         "the conversation was archived"
       );
     });
+    const offDeleted = bus.register(DELETED_CHANNEL, "parallel", (payload) => {
+      const sessionId =
+        typeof payload?.sessionId === "string" ? payload.sessionId : "";
+      if (!sessionId) return;
+      void (async () => {
+        try {
+          await this.closeWhere(
+            (live) => live.sessionId === sessionId,
+            "the conversation was deleted"
+          );
+          await this.forgetConversation(sessionId);
+        } catch (error: unknown) {
+          this.host.journal.warn("providers: could not forget a deleted conversation", {
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      })();
+    });
+    this.unwatch = () => {
+      offArchive();
+      offDeleted();
+    };
+  }
+
+  /** Removes the link rows of a conversation; the CLI keeps its own session file. */
+  private async forgetConversation(sessionId: string): Promise<void> {
+    const repo = ModelService.forModel<CliSession, ModelService<CliSession>>(CliSession);
+    const rows = (await repo
+      .select()
+      .where(Condition.attr<CliSession>("sessionId").eq(sessionId))
+      .execute()) as CliSession[];
+    for (const row of rows) {
+      try {
+        await repo.delete(row.id);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
   }
 
   /** The folder of the workspace of a conversation; a CLI runs nowhere else. */

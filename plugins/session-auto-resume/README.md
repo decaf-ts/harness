@@ -41,7 +41,7 @@ capabilities and registers three durable models:
 
 | Model | Table | Purpose |
 |:--|:--|:--|
-| `AutoResumeMarker` | `harness_session_auto_resume_markers` | One row per session whose latest turn is open; the candidate list a restart scans. |
+| `AutoResumeMarker` | `harness_session_auto_resume_markers` | One row per session whose latest turn is open; the candidate list a restart scans. A conversation deleted for good removes its marker on `workspace/session-deleted`. |
 | `AutoResumeState` | `harness_session_auto_resume_state` | One singleton row holding the `settled` crash-loop flag. |
 | `AutoResumeRun` | `harness_session_auto_resume_runs` | Per-run reports of resumed and failed sessions, until the user closes them. |
 

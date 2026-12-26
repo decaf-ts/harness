@@ -13,7 +13,8 @@ import type { HarnessJobService } from "../tools/builtin/job.service";
  */
 export interface SessionTaskSourceDependencies {
   /** Proves the conversation exists before a page listens. */
-  sessions: Pick<SessionLogService, "getSession">;
+  sessions: Pick<SessionLogService, "getSession"> &
+    Partial<Pick<SessionLogService, "onSessionDeleted">>;
   /** Subscribes to the job events of one owner. */
   jobs: Pick<HarnessJobService, "subscribe">;
   /** Notified with the affected session ids when a subagent starts, is continued, is stopped or ends. */
@@ -25,7 +26,9 @@ export interface SessionTaskSourceDependencies {
  * @summary An item is a conversation id. `check` refuses an unknown conversation;
  * `open` listens to the job events of that owner, ignoring the `output` and
  * `progress` events, and to changes of running subagents whose parent chain
- * contains that conversation. It has the shape of the `UpdateSource` of
+ * contains that conversation. When the conversation is deleted for good,
+ * `changed` is called so the page reads again, gets `404` and stops, as one it
+ * may not see. It has the shape of the `UpdateSource` of
  * `@decaf-ts/harness/shared`.
  * @class SessionTaskSource
  * @category Core
@@ -68,12 +71,16 @@ export class SessionTaskSource {
       if (!conversations.includes(id)) return;
       changed();
     });
+    const stopDeleted = this.deps.sessions.onSessionDeleted?.((deleted) => {
+      if (deleted === id) changed();
+    });
     let closed = false;
     return () => {
       if (closed) return;
       closed = true;
       stopJobs();
       stopAgents();
+      stopDeleted?.();
     };
   }
 }

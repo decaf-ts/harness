@@ -319,8 +319,9 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`; never throw
   raw `Error` and never `console.*`.
 - Durable session events are append-only: the log never updates or deletes an
-  event row. Live notifications ride the EventBus; the server republishes
-  `session/*` and `agent/*` over SSE.
+  event row, but for a conversation the user deletes for good
+  (`SessionDeletionService`), which goes whole. Live notifications ride the
+  EventBus; the server republishes `session/*` and `agent/*` over SSE.
 - Session state and projections are registered folds over that log. `append`
   drives registered states and publishes projection changes before the
   `session/event` dispatch; see `src/backend/core/session/stateMap.ts`,

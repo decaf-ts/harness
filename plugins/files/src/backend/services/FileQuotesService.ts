@@ -54,9 +54,9 @@ function record(value: unknown): FileQuote {
 /**
  * @description Keep the composer chips of each session on the server
  * @summary Registered as `harness-files-quotes`. The whole list of a session is
- * replaced, and an empty one removes the
- * row. The harness deletes no session, so a request for an unknown one drops
- * whatever row it had. Chip text is never logged.
+ * replaced, and an empty one removes the row. When a conversation is deleted for
+ * good its row leaves through `deleteSession`; a request for an unknown one
+ * drops whatever row it had. Chip text is never logged.
  * @class FileQuotesService
  * @extends Service
  * @category Plugins
@@ -127,6 +127,26 @@ export class FileQuotesService extends Service {
     else await this.repo().create(next, ...args);
     log.info("Saved composer chips", { sessionId, chips: quotes.length });
     return quotes;
+  }
+
+  /**
+   * @description Remove the chips row of a conversation deleted for good
+   * @param {string} sessionId - durable session id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>}
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    const existing = await this.row(sessionId, ...args);
+    if (!existing) return;
+    try {
+      await this.repo().delete(sessionId, ...(args as []));
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
   }
 
   private repo(): ModelService<SessionQuotes> {

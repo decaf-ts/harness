@@ -15,7 +15,8 @@ import type { SseBridgeService } from "../events/sse";
  */
 export interface SessionSourceDependencies {
   /** Proves the conversation exists before a page listens. */
-  sessions: Pick<SessionLogService, "getSession">;
+  sessions: Pick<SessionLogService, "getSession"> &
+    Partial<Pick<SessionLogService, "onSessionDeleted">>;
   /** The live frames the bridge merges; only the durable events and the text pieces are kept. */
   bridge: Pick<SseBridgeService, "frames">;
 }
@@ -26,8 +27,9 @@ export interface SessionSourceDependencies {
  * follows the bridge frames and sends `{ channel, data }` only for the durable `session/event`
  * and for `llm/stream` of that conversation. The other channels repeat what the log says and
  * frames without a conversation are not sent. The durable event carries the same data the
- * history route gives: provider replay stays out. It has the shape of the `UpdateSource` of
- * `@decaf-ts/harness/shared`.
+ * history route gives: provider replay stays out. When the conversation is deleted for good,
+ * `changed` is called with no piece so the page reads again, gets `404` and stops, as one it
+ * may not see. It has the shape of the `UpdateSource` of `@decaf-ts/harness/shared`.
  * @class SessionSource
  * @category Server
  */
@@ -81,6 +83,12 @@ export class SessionSource {
       },
       error: () => undefined,
     });
-    return () => subscription.unsubscribe();
+    const stopDeleted = this.deps.sessions.onSessionDeleted?.((deleted) => {
+      if (deleted === id) void changed();
+    });
+    return () => {
+      subscription.unsubscribe();
+      stopDeleted?.();
+    };
   }
 }

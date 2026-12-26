@@ -537,6 +537,29 @@ export class PermissionPresetService extends Service {
     return DEVICE_APPROVAL_WAIT_MESSAGE;
   }
 
+  /**
+   * @description Remove the stored permission selection of a conversation
+   * @summary Called when the conversation is deleted for good. A missing row is
+   * ignored.
+   * @param {string} sessionId - conversation whose selection leaves.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf PermissionPresetService
+   */
+  async forgetSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!isNonEmptyString(sessionId)) return;
+    await this.ensureReady();
+    try {
+      await this.repo().delete(sessionId, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+  }
+
   async assertDeviceAllowed(
     sessionId: string,
     preset: string,

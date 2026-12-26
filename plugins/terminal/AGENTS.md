@@ -16,7 +16,8 @@ SAA-2194): nothing here imports or reads it at runtime.
   services; the real-terminal `NodePtyBackend` (shell resolution, environment building and
   optional `node-pty` loader) behind the `@decaf-ts/integrations` `PtyBackend`; the
   eight `terminal_*` agent tools; the `/terminal/interactions`,
-  `/terminal/pty` and `/terminal/live/:client` controller; the `TerminalEnvironment`
+  `/terminal/pty` and `/terminal/live/:client` controller (`TerminalInteraction` rows and pending
+  waiters leave on `workspace/session-deleted` through `TerminalInteractionService.deleteSession`); the `TerminalEnvironment`
   config; and `terminalBundle` for the imperative seams. Node-only. The live service is
   in-memory by tab id (limit, park, 30 s grace, 1 MiB transcript replay, slow-reader
   back-pressure, waits, pins); `TerminalSettings` is a persisted `@table` row applied

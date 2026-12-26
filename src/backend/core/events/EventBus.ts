@@ -67,14 +67,15 @@ export const SESSION_CHANGE_CHANNEL = "session/change";
 
 /**
  * @description Payload of one {@link SESSION_CHANGE_CHANNEL} dispatch
- * @summary `created` and `restored` put a session back in the list, `removed` takes it out, and
- * `updated` with `titleChanged` says the title moved. The optional scope fields let a notice
- * reader skip reading a child session or a session of another workspace without asking the server.
+ * @summary `created` and `restored` put a session back in the list, `removed` takes it out
+ * (an archive), `deleted` says it was deleted for good, and `updated` with `titleChanged` says
+ * the title moved. The optional scope fields let a notice reader skip reading a child session or
+ * a session of another workspace without asking the server.
  * @interface SessionChange
  * @category EventBus
  */
 export interface SessionChange {
-  readonly type: "created" | "updated" | "removed" | "restored";
+  readonly type: "created" | "updated" | "removed" | "restored" | "deleted";
   readonly sessionId: string;
   readonly titleChanged?: boolean;
   /** Workspace the session row belongs to, when known. */

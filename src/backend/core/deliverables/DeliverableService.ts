@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { basename, resolve } from "node:path";
 import {
   Adapter,
+  Condition,
   ModelService,
   Repository,
   Service,
@@ -292,6 +293,36 @@ export class DeliverableService extends Service {
       );
     }
     return changes;
+  }
+
+  /**
+   * @description Remove every deliverable row of a conversation
+   * @summary Deletes the stored records and stops watching their files; the
+   * files themselves are the user's work and stay.
+   * @param {string} sessionId - conversation whose rows leave.
+   * @param {...MaybeContextualArg} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf DeliverableService
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    await this.ensureReady();
+    const rows = (await this.records!
+      .select()
+      .where(Condition.attr<Deliverable>("sessionId").eq(sessionId))
+      .execute(...args)) as Deliverable[];
+    for (const row of rows) {
+      this.ledger.untrack(row.id);
+      try {
+        await this.records!.delete(row.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
   }
 
   async dispose(): Promise<void> {

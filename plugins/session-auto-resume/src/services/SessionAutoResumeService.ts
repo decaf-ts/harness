@@ -318,6 +318,28 @@ export class SessionAutoResumeService extends Service {
   }
 
   /**
+   * @description Forget every auto-resume trace of one conversation
+   * @summary Called when the conversation is deleted for good: removes its
+   * in-memory item and queue entry and its durable marker.
+   * @param {string} sessionId - conversation that was deleted.
+   * @param {...any} args - optional decaf context arguments.
+   * @returns {Promise<void>}
+   * @method
+   * @memberOf SessionAutoResumeService
+   */
+  async forgetSession(sessionId: string, ...args: any[]): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    this.items.delete(sessionId);
+    const queued = this.queue.indexOf(sessionId);
+    if (queued >= 0) this.queue.splice(queued, 1);
+    this.continued.delete(sessionId);
+    this.startedByService.delete(sessionId);
+    await this.deleteMarker(sessionId);
+    this.publish();
+    void args;
+  }
+
+  /**
    * @description Subscribe to session events and attach the turn tracker
    * @summary Idempotent: a second call detaches the previous subscriptions. The
    * returned disposer removes them. Marker writes happen from the same handler,

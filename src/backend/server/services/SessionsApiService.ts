@@ -12,6 +12,10 @@ import { AgentLoopService } from "../../core/agent/AgentLoopService";
 import { LlmSelector } from "../../core/llm/LlmSelector";
 import { HarnessError, asHarnessError } from "../../../shared/errors";
 import { SessionLogService } from "../../core/session/SessionLogService";
+import {
+  SessionDeletionService,
+  type SessionDeletionResult,
+} from "../../core/session/SessionDeletionService";
 import { SessionTitleService } from "../../core/session/titles";
 import { TurnTrackingService } from "../../core/session/turnTracking";
 import {
@@ -222,6 +226,9 @@ export class SessionsApiService extends Service {
 
   @service("harness-session-title")
   protected titles!: SessionTitleService;
+
+  @service("harness-session-deletion")
+  protected deletion!: SessionDeletionService;
 
   @service("harness-agents")
   protected agents!: AgentLoopService;
@@ -828,6 +835,32 @@ export class SessionsApiService extends Service {
   }
 
   /**
+   * @description Delete a conversation for good
+   * @summary Delegates to {@link SessionDeletionService}, the single decider of
+   * a deletion: it reads the workspace setting, refuses `403` when off, stops
+   * or refuses running work, removes the conversation and what belongs to it
+   * and answers the removed conversation ids.
+   * @param {string} sessionId - conversation to delete.
+   * @param {{ stopActivity?: boolean }} [options] - stop what runs instead of refusing `409`.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SessionDeletionResult>} the requested id and every removed conversation.
+   * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity when work runs and `stopActivity` is not given.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async deleteSession(
+    sessionId: string,
+    options: { stopActivity?: boolean } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionDeletionResult> {
+    return this.deletion.deleteSession(
+      sessionId,
+      { stopActivity: options?.stopActivity === true },
+      ...args
+    );
+  }
+
+  /**
    * @description Rename a session with a cleaned, pinned title
    * @summary Normalizes the title through {@link SessionTitleService.rename},
    * which appends a `session/title` event with `source.kind: "user"`; the log
@@ -999,6 +1032,7 @@ export class SessionsApiService extends Service {
     if (!sessionId) {
       throw new HarnessError("A session id is required", "ValidationError", 400);
     }
+    await this.sessions.assertDeviceMayWrite(sessionId);
     const content = typeof input === "string" ? input : input?.content;
     const attachments = typeof input === "string" ? undefined : input?.attachments;
     const attachmentIds = attachmentIdsOf(attachments);
@@ -1328,6 +1362,7 @@ export class SessionsApiService extends Service {
         ? reason.trim()
         : "cancelled by client";
     await this.sessions.getSession(sessionId, ...args);
+    await this.sessions.assertDeviceMayWrite(sessionId);
     const stopped =
       this.sessions.cancelRunningTurns(sessionId, normalizedReason, messageId) > 0;
     const accepted = messageId

@@ -74,6 +74,9 @@ export function sessionChangeNotice(
   if (change.type === "removed") {
     return { type: "session-removed", sessionId: change.sessionId };
   }
+  if (change.type === "deleted") {
+    return { type: "session-deleted", sessionId: change.sessionId };
+  }
   if (change.type === "updated" && change.titleChanged) {
     return {
       type: "session-title",

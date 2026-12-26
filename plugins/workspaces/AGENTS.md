@@ -6,7 +6,8 @@
 
 - `src/shared/models/WorkspaceSettings.ts` is the only settings model: the stored row (`harness_workspace_settings`) and
   the form of the Workspace group. A new option is a field of it, its default (`DEFAULT_WORKSPACE_SETTINGS`) and its
-  reader in `src/shared/settings.ts`.
+  reader in `src/shared/settings.ts`. `deleteConversations` (off by default) gates deleting a conversation for good;
+  `WorkspaceSettingsService.conversationsDeletable()` answers it for the core, and an older row without the field reads as off.
 - `src/backend/`: `WorkspaceSettingsService` (`harness-workspace-settings`) validates, merges and stores the row and
   copies the old `workspace` group of `harness-settings` once; a failed read of it throws and stores nothing.
   `WorkspaceSettingsController` serves `/workspace-settings`. The bundle closes the generated routes.

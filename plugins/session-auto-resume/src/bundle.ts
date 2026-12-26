@@ -84,6 +84,27 @@ export const sessionAutoResumeBundle = {
         context: ctx.context,
       })
     );
+    ctx.effect(
+      ctx.bus.register(
+        "workspace/session-deleted",
+        "parallel",
+        async (payload: { sessionId?: unknown }) => {
+          const sessionId =
+            typeof payload?.sessionId === "string" ? payload.sessionId : "";
+          if (!sessionId) return;
+          try {
+            await service.forgetSession(sessionId, ctx.context);
+          } catch (error: unknown) {
+            log.warn("session-auto-resume: could not forget a deleted conversation", {
+              sessionId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        },
+        ctx.context,
+        { description: "Removes the recovery marker of a deleted conversation." }
+      )
+    );
     ctx.effect(() => {
       void service.stop();
     });

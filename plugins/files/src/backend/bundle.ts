@@ -195,6 +195,29 @@ export const filesBundle: FilesHarnessBundle = {
       ctx.effect(updates.register(new FilesExtraSource(extras)));
     }
 
+    const quotes = Service.get<FileQuotesService>("harness-files-quotes");
+    ctx.effect(
+      ctx.bus.register(
+        "workspace/session-deleted",
+        "parallel",
+        async (payload: { sessionId?: unknown }) => {
+          const sessionId =
+            typeof payload?.sessionId === "string" ? payload.sessionId : "";
+          if (!sessionId) return;
+          try {
+            await quotes.deleteSession(sessionId, ctx.context);
+          } catch (error: unknown) {
+            log.warn("files: could not remove the quotes of a deleted conversation", {
+              sessionId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        },
+        ctx.context,
+        { description: "Removes the composer chips of a deleted conversation." }
+      )
+    );
+
     log.info("Registered files harness bundle", {
       search: config.search.enabled,
       maxIndexedFiles: config.search.maxIndexedFiles,

@@ -575,6 +575,22 @@ export class GoalService extends Service {
     };
   }
 
+  /**
+   * @description Drop the in-memory goal state of one conversation
+   * @summary Called when the conversation is deleted for good; it touches no
+   * durable log.
+   * @param {string} sessionId - conversation whose cached state leaves.
+   * @return {void}
+   * @method
+   * @memberOf GoalService
+   */
+  forgetSession(sessionId: string): void {
+    this.states.delete(sessionId);
+    this.hydrated.delete(sessionId);
+    this.activations.delete(sessionId);
+    this.awaitingAgent.delete(sessionId);
+  }
+
   dispose(): void {
     while (this.disposers.length) {
       const dispose = this.disposers.pop();

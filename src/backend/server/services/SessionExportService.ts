@@ -4,7 +4,10 @@ import { redactDeep } from "@decaf-ts/harness-plugin-sdk";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { SessionLogService } from "../../core/session/SessionLogService";
-import type { AttachmentService } from "../../core/attachment/AttachmentService";
+import {
+  collectAttachmentIds,
+  type AttachmentService,
+} from "../../core/attachment/AttachmentService";
 import {
   loadFflate,
   type FflateModule,
@@ -80,34 +83,6 @@ function serializeEvents(events: readonly SessionEvent[]): string {
     )
   );
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
-}
-
-function collectAttachmentIds(
-  value: unknown,
-  ids: Set<string>,
-  depth = 0,
-  seen = new Set<unknown>()
-): void {
-  if (depth > 16 || value === null || typeof value !== "object") return;
-  if (seen.has(value)) return;
-  seen.add(value);
-  if (Array.isArray(value)) {
-    for (const entry of value) {
-      collectAttachmentIds(entry, ids, depth + 1, seen);
-    }
-    return;
-  }
-  const record = value as Record<string, unknown>;
-  if (
-    typeof record["sha256"] === "string" &&
-    typeof record["id"] === "string" &&
-    record["id"].length > 0
-  ) {
-    ids.add(record["id"]);
-  }
-  for (const entry of Object.values(record)) {
-    collectAttachmentIds(entry, ids, depth + 1, seen);
-  }
 }
 
 function childSessionIds(events: readonly SessionEvent[]): string[] {

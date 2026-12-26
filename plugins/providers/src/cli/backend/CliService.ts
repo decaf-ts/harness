@@ -148,6 +148,7 @@ export class CliService extends Service {
     const writer: ProcessLog = deps.log ?? log;
     this.writer = writer;
     this.running = new CliProcesses(writer);
+    this.conversations.watchArchive();
     for (const { driver } of this.clis()) {
       try {
         this.models.offer(await this.row(driver.id, ...args));

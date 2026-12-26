@@ -7,6 +7,7 @@ import { DELEGATED_SESSION_ORIGINS } from "../../../shared/session/models";
 import { EventBus } from "../events/EventBus";
 import { SessionSecretService } from "../interaction/SessionSecretService";
 import { SessionLogService } from "../session/SessionLogService";
+import { sessionWorkingDirectory as sessionWorkingDirectoryPath } from "../session/working-directory";
 import {
   deniedToolResult,
   createGuardListener,
@@ -855,9 +856,10 @@ export class ToolRegistry extends Service {
    * @method
    */
   private sessionWorkingDirectory(sessionId: string, rootOverride?: string): string {
-    const root = (rootOverride ?? this.config.workspaceRoot).replace(/[\\/]+$/, "");
-    const safe = String(sessionId).replace(/[^a-zA-Z0-9._-]/g, "_");
-    return `${root}/.harness/sessions/${safe}`;
+    return sessionWorkingDirectoryPath(
+      sessionId,
+      rootOverride ?? this.config.workspaceRoot
+    );
   }
 
   private ensureGuard(): void {

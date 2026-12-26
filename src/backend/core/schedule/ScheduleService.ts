@@ -551,6 +551,61 @@ export class ScheduleService extends Service {
   }
 
   /**
+   * @description Remove the schedules and deliveries of a deleted conversation
+   * @summary Deletes every schedule that targets the conversation (its
+   * `targetSessionId` or `pendingSessionId`) and every delivery addressed to
+   * it or made by one of those schedules. Schedules it created for another
+   * target stay.
+   * @param {string} sessionId - conversation that was deleted.
+   * @param {...MaybeContextualArg} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf ScheduleService
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    await this.ensureReady();
+    const schedules = await this.loadAll(...args);
+    const targeted = schedules.filter(
+      (row) =>
+        row.targetSessionId === sessionId ||
+        row.pendingSessionId === sessionId
+    );
+    const removedSchedules = new Set<string>();
+    for (const row of targeted) {
+      try {
+        await this.schedules!.delete(row.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+      removedSchedules.add(row.id);
+      this.clearAttempts(row.id);
+    }
+    await asFsStore(this.adapter)?.hydrateTable(
+      Model.tableName(ScheduleDelivery)
+    );
+    const deliveries = (await this.deliveries!
+      .select()
+      .execute(...args)) as ScheduleDelivery[];
+    for (const delivery of deliveries) {
+      if (
+        delivery.sessionId !== sessionId &&
+        !removedSchedules.has(delivery.scheduleId)
+      ) {
+        continue;
+      }
+      try {
+        await this.deliveries!.delete(delivery.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
+  }
+
+  /**
    * Deliver every schedule whose latest occurrence has not been delivered.
    *
    * One pass delivers at most one occurrence per schedule; a recurring schedule
