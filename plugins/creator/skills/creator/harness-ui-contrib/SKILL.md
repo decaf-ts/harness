@@ -35,7 +35,7 @@ dropped; a page that takes nothing for 10 s (`UPDATES_LIMITS.stalledMs`, by WebS
 must wait. A screen with pieces reads the state by its route at each `changed()`, keeps the pieces that arrive meanwhile, then drops
 those the state already has (by their number); what came before the first `changed()` is ignored. A heavy flow on the shared
 connection cuts a page more than 1 MiB behind, with everything that shares the connection: keep a terminal, images or video on a
-connection of its own.
+connection of its own (examples: `plugins/terminal` and `plugins/browser`).
 
 A state (a count, a status, the progress of a job as a number or a phase) shares the connection: write no constructor. What a program or a
 camera keeps producing (the log of a build, a terminal, images, video) has its own, and the screen reads the last image, or the output after
@@ -51,10 +51,13 @@ constructor() {
 ```
 
 An item that must go on while the page is hidden asks `observe(name, id, changed, { hidden: true })`: only for what must go on with
-the page hidden, since it holds one of the six; the other items rest while hidden.
+the page hidden, since it holds one of the six; the other items rest while hidden. An item of a heavy flow may also ask
+`{ lost }`: called when its connection falls, or when no first `changed()` came in `UPDATES_LIMITS.helloMs` (a refused item, or a
+Node that takes no WebSocket).
 
 Give `type` only like this, with `own`: the extra connection is then outside the six that a browser gives to a server by SSE (the
-server needs Node 22.22 or a later 22, or 24.9 or later, for it). An own connection for a state uses up those six and pages stay loading. Never declare a
+server needs Node 22.21 or a later 22, or 24.9 or later, for it). On another one the door stays off with one warning that names
+the range, and the status of the terminal and of the browser panel carries the reason. An own connection for a state uses up those six and pages stay loading. Never declare a
 `connection` property, and never poll what an update can tell.
 
 Slots today (`plugins/workspaces/src/ui/slots.ts`): `sidebar.right.pane.tab`, `sidebar.right.pane.tab.title`,

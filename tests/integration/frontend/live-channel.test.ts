@@ -27,12 +27,9 @@ import {
   type LiveSink,
 } from "../../../plugins/core/src/ui/services/live.service";
 import { DcfHarnessLiveStream } from "../../../plugins/core/src/ui/services/live-stream";
-import { DcfHarnessTerminalStream } from "../../../plugins/terminal/src/ui/transport/stream";
-import type { TerminalStreamEvent } from "../../../plugins/terminal/src/shared/live";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
-import { bootHarness, postJson, resetHarnessProcessState, serverUrl } from "../server/server-support";
-import { bootHarnessFromLib } from "../server/terminal-server-support";
+import { bootHarness, resetHarnessProcessState, serverUrl } from "../server/server-support";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -46,13 +43,6 @@ const ENV: Record<string, string> = {
   HARNESS__AUTH__TOKEN: TOKEN,
 };
 const previous = Object.keys(ENV).map((name) => [name, process.env[name]] as const);
-
-let nodePty = process.platform !== "win32";
-try {
-  require.resolve("node-pty");
-} catch {
-  nodePty = false;
-}
 
 /** The sockets the page opened. */
 const sockets: WebSocket[] = [];
@@ -314,57 +304,5 @@ describe("live channel, a probe with frames still arriving", () => {
     expect(sockets).toHaveLength(1);
     expect(seen.ended).toEqual([]);
     expect(seen.items.length).toBeGreaterThan(50);
-  });
-});
-
-describe.skipIf(!nodePty)("terminals on the live channel, with the built server and plugin", () => {
-  let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
-  let baseUrl = "";
-  const PLUGIN = "@decaf-ts/harness-terminal";
-
-  beforeAll(async () => {
-    resetHarnessProcessState();
-    server = await bootHarnessFromLib({
-      persistence: { adapter: "ram", alias: "live-terminal" } as never,
-      port: 0,
-      host: "127.0.0.1",
-      patchPath: false,
-      pluginRoots: [join(process.cwd(), "node_modules")],
-      enabledPlugins: [PLUGIN],
-    });
-    baseUrl = serverUrl(server);
-  });
-  afterAll(() => server?.close());
-
-  const command = (client: string, name: string, body: object) =>
-    postJson(`${baseUrl}/terminal/live/${client}/${name}`, body, { Authorization: `Bearer ${TOKEN}` });
-
-  const text = (events: TerminalStreamEvent[], id: string) =>
-    events.map((event) => ((event.type === "data" || event.type === "replay") && event.id === id ? event.data : "")).join("");
-
-  it("a shell answers on the socket while the keys go by HTTP, and leaves with the plugin", async () => {
-    const terminals = openTab(baseUrl).injector.get(DcfHarnessTerminalStream);
-    const seen = recorder<TerminalStreamEvent>();
-    await terminals.open({ client: "page-1" }, seen.sink).ready;
-    await until(() => seen.items.some(({ type }) => type === "list"));
-    expect(seen.items[0]).toEqual({ type: "ready", client: "page-1" });
-    expect((await command("page-1", "attach", { id: "t1", cols: 80, rows: 24 })).status).toBeLessThan(300);
-    await command("page-1", "input", { id: "t1", data: "echo li''ve-$((40+2))\r" });
-    await until(() => text(seen.items, "t1").includes("live-42"));
-
-    // Another opening of the same page gets what the shell wrote.
-    const back = recorder<TerminalStreamEvent>();
-    await terminals.open({ client: "page-1" }, back.sink).ready;
-    await until(() => text(back.items, "t1").includes("live-42"));
-    expect(back.items.some(({ type }) => type === "replay")).toBe(true);
-    // The one it replaced is told once, and the two do not take turns for ever.
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect([seen.opened, seen.ended]).toEqual([[false], [undefined]]);
-    expect([back.opened, back.ended]).toEqual([[false], []]);
-
-    await server.loader.disable(PLUGIN);
-    await until(() => back.ended.length === 1);
-    expect(back.ended[0]?.code).toBe(404);
-    expect(sockets).toHaveLength(1);
   });
 });

@@ -95,7 +95,7 @@ This guide covers installing, configuring, building, running, and extending `@de
 
 ## Requirements
 
-- Node.js `>= 20` and npm `>= 10` (see `engines` in `package.json`).
+- Node.js `^22.21.0 || >=24.9.0` (the terminal and the live image need `shouldUpgradeCallback`) and npm `>= 10` (see `engines` in `package.json`).
 - A checkout of the `for-angular` repository on the branch `DECAF-26_newForAngular`. The new `@decaf-ts/for-angular` is not in production yet: the version on npm is the old one, so the client uses a local build of it (see [Installation](#installation)).
 
 ## Installation

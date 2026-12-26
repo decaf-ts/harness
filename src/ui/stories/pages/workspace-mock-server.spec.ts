@@ -4,6 +4,8 @@
  */
 import type { ProviderSettingsView } from '@decaf-ts/harness-providers/shared';
 import { afterEach, describe, expect, it } from 'vitest';
+import { BROWSER_VIEW_UPDATES, browserViewId } from '@decaf-ts/harness-browser/shared';
+import { TERMINAL_UPDATES } from '@decaf-ts/harness-terminal/shared';
 import type { HarnessCostRow } from '../../harness/ai/types';
 import type { CostTotals, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
 import { SESSIONS } from './sessions';
@@ -32,17 +34,22 @@ async function post<T>(server: WorkspaceMockServer, path: string, body: unknown 
   return (await response.json()) as T;
 }
 
-async function readUntil(response: Response, done: (text: string) => boolean): Promise<string> {
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
-  while (!done(text)) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    text += decoder.decode(chunk.value, { stream: true });
-  }
-  await reader.cancel();
-  return text;
+/** Observes one item of the mock's updates entry, keeping its pieces. */
+function observeItem(server: WorkspaceMockServer, name: string, id: string) {
+  const pieces: any[] = [];
+  const stop = server.updates().observe(name, id, (piece) => {
+    if (piece !== undefined) pieces.push(piece);
+  });
+  const until = async (check: (piece: any) => boolean): Promise<any> => {
+    const deadline = Date.now() + 3000;
+    for (;;) {
+      const found = pieces.find(check);
+      if (found) return found;
+      if (Date.now() > deadline) throw new Error(`No matching piece among: ${JSON.stringify(pieces)}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  };
+  return { pieces, until, stop };
 }
 
 function lastType(events: readonly HarnessSessionEvent[]): string | undefined {
@@ -87,18 +94,19 @@ describe('WorkspaceMockServer', () => {
 
   it('reports the browser no-chrome state and answers view commands', async () => {
     server = makeServer();
-    const stream = await server.fetch(`${BASE}/browser/view/view-1/stream`, { headers: { accept: 'text/event-stream' } });
-    const text = await stream.text();
-    const frame = text.split('\n\n').find((part) => part.includes('event: error'));
-    expect(frame).toBeDefined();
-    expect(JSON.parse(frame!.split('data: ')[1]!)).toMatchObject({
-      t: 'error',
-      code: 'no-chrome',
-      noChrome: { state: 'no-chrome' },
-    });
-    for (const command of ['open', 'resize', 'live']) {
-      const answer = await post<{ ok: boolean }>(server, `/browser/view/view-1/${command}`);
-      expect(answer).toEqual({ ok: true });
+    const item = observeItem(server, BROWSER_VIEW_UPDATES, browserViewId('view-1'));
+    try {
+      expect(await item.until((piece) => piece.t === 'error' && piece.code === 'no-chrome')).toMatchObject({
+        t: 'error',
+        code: 'no-chrome',
+        noChrome: { state: 'no-chrome' },
+      });
+      for (const command of ['open', 'resize', 'live']) {
+        const answer = await post<{ ok: boolean }>(server, `/browser/view/view-1/${command}`);
+        expect(answer).toEqual({ ok: true });
+      }
+    } finally {
+      item.stop();
     }
   });
 
@@ -167,13 +175,15 @@ describe('WorkspaceMockServer', () => {
 
   it('prints the terminal ready line before its prompt', async () => {
     server = makeServer();
-    const stream = await server.fetch(`${BASE}/terminal/live/client-1`, { headers: { accept: 'text/event-stream' } });
-    const info = await post<{ id: string }>(server, '/terminal/live/client-1/attach', { id: 'terminal-1' });
-    expect(info.id).toBe('terminal-1');
-    const text = await readUntil(stream, (value) => value.includes('event: replay'));
-    const frame = text.split('\n\n').find((part) => part.includes('event: replay'));
-    expect(frame).toBeDefined();
-    const replay = JSON.parse(frame!.split('data: ')[1]!) as { data: string };
-    expect(replay.data).toBe('Mock terminal ready. Type a command.\r\n' + 'demo@harness:/workspaces/ops-hub$ ');
+    const item = observeItem(server, TERMINAL_UPDATES, 'client-1');
+    try {
+      expect(await item.until((piece) => piece.type === 'ready')).toEqual({ type: 'ready', client: 'client-1' });
+      const info = await post<{ id: string }>(server, '/terminal/live/client-1/attach', { id: 'terminal-1' });
+      expect(info.id).toBe('terminal-1');
+      const replay = await item.until((piece) => piece.type === 'replay');
+      expect(replay.data).toBe('Mock terminal ready. Type a command.\r\n' + 'demo@harness:/workspaces/ops-hub$ ');
+    } finally {
+      item.stop();
+    }
   });
 });

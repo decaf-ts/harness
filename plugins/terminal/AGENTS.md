@@ -16,12 +16,12 @@ SAA-2194): nothing here imports or reads it at runtime.
   services; the real-terminal `NodePtyBackend` (shell resolution, environment building and
   optional `node-pty` loader) behind the `@decaf-ts/integrations` `PtyBackend`; the
   eight `terminal_*` agent tools; the `/terminal/interactions`,
-  `/terminal/pty` and `/terminal/live/:client` controller (`TerminalInteraction` rows and pending
+  `/terminal/pty` and `/terminal/live/:client/...` command controller (`TerminalInteraction` rows and pending
   waiters leave on `workspace/session-deleted` through `TerminalInteractionService.deleteSession`); the `TerminalEnvironment`
-  config; and `terminalBundle` for the imperative seams. Node-only. The live service is
-  in-memory by tab id (limit, park, 30 s grace, 1 MiB transcript replay, slow-reader
-  back-pressure, waits, pins); `TerminalSettings` is a persisted `@table` row applied
-  live and broadcast as `settings` events. `node-pty` is an optional peer loaded only by a
+  config; `updates/TerminalSource.ts`, the `Terminal` updates item of the page; and `terminalBundle` for the
+  imperative seams. Node-only. The live service is in-memory by tab id (limit, park, 30 s grace,
+  1 MiB transcript replay, slow-reader back-pressure, waits, pins); `TerminalSettings` is a persisted
+  `@table` row applied live and broadcast as `settings` pieces. `node-pty` is an optional peer loaded only by a
   literal dynamic import; a missing module degrades `status`/attach to `503` with
   `npm install node-pty@^1.1.0`, or `npm rebuild node-pty` when it is there and does not load.
 - `src/ui/` — the Angular client entry (`public-api.ts`), imported as
@@ -61,7 +61,7 @@ SAA-2194): nothing here imports or reads it at runtime.
   exist, except `/terminal/settings`: `TerminalSettingsController` is mounted by `registerAlways` and stays after the plugin is
   turned off (not in a server that starts with it off). An older row without a field reads the value of `DEFAULT_TERMINAL_SETTINGS`.
 - The imperative registrations (persisted model, approval handler, controller,
-  SSE) stay in the `terminalBundle` escape hatch because they are not model
+  update source) stay in the `terminalBundle` escape hatch because they are not model
   metadata; each is pushed through `ctx.effect` so disable unwinds it.
 
 ## Build
@@ -80,7 +80,7 @@ SAA-2194): nothing here imports or reads it at runtime.
 - Every failure thrown from the plugin is a decaf `BaseError` subclass; no raw
   `Error`, no `console.*`.
 - The bundle registers everything through `ctx.effect`; disabling the plugin
-  removes the tool, controller, model, SSE contribution, and approval handler and
+  removes the tool, controller, model, update source contribution, and approval handler and
   restores the previous handler.
 - Approval handling preserves the harness guard modes. A missing handler,
   timeout, abort, or cancellation is a deny (`APPROVAL_UNAVAILABLE`), never an
@@ -110,10 +110,19 @@ SAA-2194): nothing here imports or reads it at runtime.
   user shell calls `BundleContext.commandEnvironment.environmentWithoutInternalNames`, which takes
   the whole server environment minus the internal names; without it wired it fails closed too. Both
   keep `-l`. A close ends the shell's whole session, never anything outside it.
-- `TerminalStream` (`src/backend/live`) and `DcfHarnessTerminalStream` (`src/ui/transport/stream.ts`) carry the same events on the live
-  channel of the tab; nothing opens them while `LIVE_TRANSPORT` is `"sse"`. A sink with `onPageGone` tells the page from its stream: a page
-  dropped for reading slowly keeps its terminals, and the grace starts when its socket ends.
-- One event stream per page: tabs never open their own. A view that leaves parks its terminal; only
+- The events of a page travel as pieces of the `Terminal` updates item, whose item is the page
+  client id (`TerminalSource`, `src/backend/updates`). `TerminalPlugin` declares
+  `WEBSOCKET`, `own: true`: the item uses a connection of its own, outside the browser's six, and
+  the entry (not the service) owns a page that takes nothing for 10 s (`UPDATES_LIMITS.stalledMs`).
+  `TerminalSource` feeds `TerminalLiveService.connect` through a paced sender over
+  `changed(data)`; when the service ends that sink while the item stays open (its own 10 s or 4 MiB
+  waiting rule), the source connects a new sink and says `changed()`. There is no page signal
+  (`onPageGone`): the end of the item closes the stream and starts the grace. `TerminalPtyClient.stream`
+  observes the item (`changed()` is `onOpen` and a `ready` event; pieces are `onEvent`, also one
+  before the first `changed()`; `lost` ends with the reason) and `TerminalLiveConnection` keeps its
+  reconnect states and three tries. On a Node without `shouldUpgradeCallback`, `GET /terminal/status`
+  answers `available: false` with the reason and no repair command.
+- One `Terminal` item per page: tabs never open their own connection. A view that leaves parks its terminal; only
   `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.
 - A tab is keyed by its terminal id; a pinned terminal in another session's panel by
   `<id>@<panel>`, since the panel keeps one guest tab per key. Closing any tab ends its terminal.

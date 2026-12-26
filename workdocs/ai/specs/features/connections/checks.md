@@ -3,7 +3,7 @@
 Build: `npx tsc -p tsconfig.json --noEmit`; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`; `npx eslint src/shared src/backend/server src/backend/core plugins/core/src plugins/files/src plugins/git/src plugins/gen-ui/src plugins/terminal/src plugins/browser/src plugins/session-auto-resume/src src/frontend/src/app src/ui/harness tests/unit/structure tests/unit/plugins/core tests/integration/server tests/integration/frontend`
 Run zero: `npx vitest run tests/unit/plugins/core/connection.test.ts tests/unit/structure --reporter=verbose`
 Run entry: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/updates.test.ts --reporter=verbose`
-Run git: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/git-branches.test.ts tests/integration/frontend/live-phase2.test.ts tests/integration/server/live-door.test.ts --reporter=verbose`
+Run git: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/git-branches.test.ts tests/integration/server/live-door.test.ts --reporter=verbose`
 Run notices: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/notices-stream.test.ts tests/integration/frontend/session-list-live.test.ts tests/integration/server/install-updates.test.ts tests/integration/server/sse-cors-preflight.test.ts tests/integration/server/shutdown-streams.test.ts --reporter=verbose`
 Run session: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/session-updates.test.ts tests/integration/server/session-stream-reconnect.test.ts tests/integration/core/agent-loop.test.ts --reporter=verbose`
 Run follow: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/frontend/session-follow.test.ts tests/integration/frontend/harness-agent-chat-transport.test.ts --reporter=verbose`
@@ -79,7 +79,7 @@ Proof: run entry | ✓ updates.test.ts C03
 Proof: run entry | ✓ updates.test.ts C06
 
 **C16** - The streams not moved yet still work, and the Git ones are in no list of the structure test (regression)
-Proof: run git | ✓ live-phase2.test.ts lists the two browser streams (step 4 moved recovery and the run streams to C40–C42 and `run-updates.test.ts`)
+Proof: run heavy | ✓ terminal-live.test.ts C52 the old stream route is gone; browser-plugin-view.test.ts [C29] streams the events of a view; browser-plugin-install.test.ts [C52] streams every step of the install (step 4 moved recovery and the run streams to C40–C42 and `run-updates.test.ts`; step 5 deleted `live-phase2.test.ts`, its claims live in the tests of the two plugins)
 Proof: run zero | ✓ persistent-connections.test.ts each stream has its class on both sides
 
 ### S2 - notices, extras and the engine install
@@ -195,7 +195,7 @@ Proof: run runs | ✓ session-auto-resume-plugin.test.ts updates
 Proof: run heavy | ✓ terminal-live.test.ts C3 a slow page loses no output
 
 **C44** - A page that takes nothing is dropped by the entry; the program goes on; the page comes back and receives what the shell kept, once (AC 33, 34)
-Proof: run heavy | ✓ terminal-live.test.ts a page that stops reading comes back
+Proof: run heavy | ✓ terminal-live.test.ts C44 a page that stops reading comes back
 
 **C45** - The connection falls: the state of the terminal is `reconnecting`, then `open` with the views attached again; gone for longer than the grace, the shell ends; after three failures in a row, `failed` with its reason (AC 34)
 Proof: run heavy | ✓ terminal-live.test.ts C12 the connection comes back
@@ -205,7 +205,7 @@ Proof: `npm run test:frontend -- '../../../plugins/terminal/src/ui/transport/*.s
 Proof: run heavy | ✓ views.test.ts keeps the newest
 
 **C47** - A view that opens the port of the harness is refused with `423`, also when it is opened, in the first command and after the page came back (AC 36)
-Proof: run heavy | ✓ browser-plugin-view.test.ts [C33] keeps the harness itself out of reach of a view
+Proof: run heavy | ✓ browser-plugin-view.test.ts [C47] keeps the harness itself out of reach of a view, at the open, in the first command and after it returns
 
 **C48** - With no `shouldUpgradeCallback`: one warning at the start that names the range, `GET /terminal/status` has `available: false` with the reason, `GET /browser/chrome/status` has it too, and REST answers (AC 37)
 Proof: run heavy | ✓ websocket-support.test.ts
@@ -220,8 +220,8 @@ Proof: run heavy | ✓ terminal-live.test.ts one WebSocket of its own
 Proof: run heavy | ✓ browser-plugin-install.test.ts [C52]
 
 **C52** - `GET /terminal/live/:client` and `GET /browser/view/:viewId/stream` answer `404`; the other routes below them answer as before (AC 40)
-Proof: run heavy | ✓ terminal-live.test.ts the old stream is gone
-Proof: run heavy | ✓ browser-plugin-view.test.ts the old stream is gone
+Proof: run heavy | ✓ terminal-live.test.ts C52 the old stream route is gone
+Proof: run heavy | ✓ browser-plugin-view.test.ts C52 the old stream route is gone
 
 **C53** - `package.json` of the root, terminal and browser say `^22.21.0 || >=24.9.0` (AC 37, door 7)
 Proof: `node -e 'for (const f of ["package.json","plugins/terminal/package.json","plugins/browser/package.json"]) if (JSON.parse(require("fs").readFileSync(f,"utf8")).engines.node !== "^22.21.0 || >=24.9.0") process.exit(1)'`

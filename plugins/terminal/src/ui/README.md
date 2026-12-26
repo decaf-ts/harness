@@ -5,7 +5,7 @@ Client entry of the terminal plugin, imported as `@decaf-ts/harness-terminal/ui`
 | Folder | Holds |
 | --- | --- |
 | `components/terminal/` | `TerminalComponent` (`ngx-decaf-harness-terminal`), its theme and its spec |
-| `transport/` | `TERMINAL_PTY_TRANSPORT` and `provideTerminalPtyTransport`, which replace the transport of the whole app, and `TerminalPtyClient`, the default HTTP client of the `/terminal/live` routes, and `TerminalLiveConnection`, the one stream of the page |
+| `transport/` | `TERMINAL_PTY_TRANSPORT` and `provideTerminalPtyTransport`, which replace the transport of the whole app, and `TerminalPtyClient`, the default client of the terminal command routes and the `Terminal` updates item, and `TerminalLiveConnection`, the one follow of the page |
 | `helpers/` | the pure rules of colours, font, keys and links, and `emulator-access.ts`, which applies them to the library's emulator |
 | `panel/` | the tabs of the right panel: `TERMINAL_PANEL_HOOKS` and `DcfHarnessTerminalPanelService` |
 | `i18n/` | the en and pt texts of the plugin, added under those of the application |

@@ -174,11 +174,15 @@ stored as given.
 `node-pty` (`^1.1.0`) is an optional peer loaded by a literal dynamic import. When it cannot load
 the plugin still registers: `GET /terminal/status` returns `{ available: false, cause, command }`
 (`npm install node-pty@^1.1.0` for a missing package, `npm rebuild node-pty` for one that does not
-load) and `attach` answers `503`. The older `/terminal/pty/sessions` routes stay
-on the pipes.
+load) and `attach` answers `503`. On a Node that cannot filter WebSocket upgrades (needs
+`^22.21.0 || >=24.9.0`) the same route answers `{ available: false, cause }` with no repair command.
+The older `/terminal/pty/sessions` routes stay on the pipes.
 
-- `GET /terminal/live/:client` — SSE stream (`ready`, `replay`, `data`, `exit`, `list`,
-  `settings`) for one page.
+The live events of a page (`ready`, `replay`, `data`, `exit`, `list`, `settings`) are pieces of the
+`Terminal` updates item, whose item is the page client id. `TerminalPlugin` declares
+`WEBSOCKET`, `own: true`, so the item travels on a WebSocket of its own, outside the browser's six;
+`GET /terminal/live/:client` is gone (`404`).
+
 - `POST /terminal/live/:client/{attach,input,resize,park,close,watch,skip-wait,pin}` — attach
   starts or reuses the shell by tab id (limit `409` `terminal-limit`, missing shell `422` with its
   name, unavailable `503`, unknown workspace `404`); input is serialized raw bytes (`409` after
@@ -225,11 +229,13 @@ user can read, the server's own process environment included.
   own folder. Only the same tab of the same session restarts an unpinned terminal in a new folder.
 - A terminal's id and its place under the limit are taken before the shell starts; a close, an
   archive, the agent switch or a plugin stop that arrives during the start ends it.
-- A page client has one event stream; a second one with its id replaces the first. The id is made
-  per page load from random bytes, so another person cannot name it, and every route asks the same
-  token; a foreign `Origin` answers `403`.
-- The program is paused only while every page showing it is behind. A page whose stream moves nothing for
-  10 s, or has more than 4 MB of output waiting, is dropped and gets the replay when it returns.
+- A page client has one `Terminal` item; a second stream of the same id replaces the first. The id
+  is made per page load from random bytes, so another person cannot name it, and every route asks the
+  same token; the entry's door refuses a foreign `Origin` with `403`.
+- The program is paused only while every page showing it is behind. A page that takes nothing for 10 s
+  is dropped by the entry, and the service's own rule (10 s, or more than 4 MB of output waiting) ends
+  its sink while the item stays open; the source connects a new sink and says `changed()`, so the page
+  attaches again and receives the replay when it returns.
 - Closing waits shortly after the hangup and then kills what is left in the shell's session, so
   `nohup` and `trap '' HUP` children end. A process that made its own session (`setsid`, a daemon)
   is out of reach.
@@ -242,7 +248,7 @@ Agent terminals have no limit.
 ## Terminal UI
 
 `@decaf-ts/harness-terminal/ui` (source in `src/ui`) exports `TerminalComponent`
-(`ngx-decaf-harness-terminal`), one terminal tab over the `/terminal/live` routes. Its main inputs
+(`ngx-decaf-harness-terminal`), one terminal tab over the `/terminal/live/:client/...` command routes and the `Terminal` updates item. Its main inputs
 are `sessionId`, `workspaceId`, `apiBaseUrl`, `apiToken` and `transport`; the
 [component README](src/ui/components/terminal/README.md) lists them and the behaviour. The harness
 client compiles it from source; until the ng-packagr build exists, the published

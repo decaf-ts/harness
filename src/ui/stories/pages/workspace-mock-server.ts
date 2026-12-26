@@ -3,7 +3,7 @@
  * @description Answers of the Workspace page story: the plugin routes the page, its panels and the
  * settings screens call. Extends {@link MockServer}; nothing of a plugin lives in the base.
  */
-import { DEFAULT_BROWSER_SETTINGS, type IBrowserNoChromeInfo, type IBrowserSettings, type IBrowserSessionTab } from '@decaf-ts/harness-browser/shared';
+import { BROWSER_VIEW_UPDATES, DEFAULT_BROWSER_SETTINGS, type IBrowserNoChromeInfo, type IBrowserSettings, type IBrowserSessionTab } from '@decaf-ts/harness-browser/shared';
 import {
   type FileQuote,
   type FilesExtraSummary,
@@ -53,6 +53,7 @@ import {
 import { type OpenInAppsResponse, type OpenInAppLaunchResponse } from '@decaf-ts/harness-open-in-app/shared';
 import {
   DEFAULT_TERMINAL_SETTINGS,
+  TERMINAL_UPDATES,
   type TerminalInfo,
   type TerminalInteractionSnapshot,
   type TerminalQuestionAnswer,
@@ -243,7 +244,6 @@ function demoCost(inputTokens: number, outputTokens: number): number {
  */
 export class WorkspaceMockServer extends MockServer {
   private readonly quotes = new Map<string, FileQuote[]>();
-  private readonly terminalStreams = new Map<string, OpenStream>();
   private readonly terminals = new Map<string, Map<string, TerminalInfo>>();
   private readonly interactions = new Map<string, PendingInteraction>();
   private readonly turnOutcomes = new Map<string, Map<string, MockCallOutcome>>();
@@ -302,9 +302,6 @@ export class WorkspaceMockServer extends MockServer {
       const after = Number(url.searchParams.get('after') ?? -1);
       return this.streamSessionEvents(decodeURIComponent(session[1] ?? ''), after, signal);
     }
-    const terminal = /^\/terminal\/live\/([^/]+)$/.exec(path);
-    if (method === 'GET' && terminal) return this.openTerminalStream(decodeURIComponent(terminal[1] ?? ''), signal);
-    if (method === 'GET' && /^\/browser\/view\/[^/]+\/stream$/.test(path)) return this.openNoChromeStream();
     return null;
   }
 
@@ -361,7 +358,6 @@ export class WorkspaceMockServer extends MockServer {
   }
 
   protected override stopExtra(): void {
-    this.terminalStreams.clear();
     this.terminals.clear();
     this.interactions.clear();
     this.turnOutcomes.clear();
@@ -1359,6 +1355,11 @@ export class WorkspaceMockServer extends MockServer {
         }),
       },
       {
+        method: 'GET',
+        pattern: /^\/browser\/chrome\/install$/,
+        handler: () => ({ t: 'install', state: 'idle' }),
+      },
+      {
         method: 'POST',
         pattern: /^\/browser\/view\/[^/]+\/[^/]+$/,
         handler: () => ({ ok: true }),
@@ -1374,33 +1375,6 @@ export class WorkspaceMockServer extends MockServer {
       searched: [],
       install: { commands: [], note: '' },
     };
-  }
-
-  private openNoChromeStream(): Response {
-    const encoder = new TextEncoder();
-    let entry: OpenStream | null = null;
-    const stream = new ReadableStream<Uint8Array>({
-      start: (controller) => {
-        entry = { controller, encoder };
-        this.streams.add(entry);
-        this.sendFrame(entry, 'error', {
-          t: 'error',
-          code: 'no-chrome',
-          message: 'No Chrome installation was found on this computer.',
-          noChrome: this.browserNoChrome(),
-        });
-        try {
-          controller.close();
-        } catch {
-          // The stream is already closed.
-        }
-        this.streams.delete(entry);
-      },
-    });
-    return new Response(stream, {
-      status: 200,
-      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
-    });
   }
 
   private voiceStatus(): VoiceStatusView {
@@ -1455,45 +1429,19 @@ export class WorkspaceMockServer extends MockServer {
     ];
   }
 
-  private openTerminalStream(client: string, signal?: AbortSignal | null): Response {
-    const encoder = new TextEncoder();
-    let entry: OpenStream | null = null;
-    const stream = new ReadableStream<Uint8Array>({
-      start: (controller) => {
-        entry = { controller, encoder };
-        this.streams.add(entry);
-        this.terminalStreams.set(client, entry);
-        this.sendFrame(entry, 'ready', { client });
-        this.sendFrame(entry, 'settings', { settings: this.terminalSettings });
-        this.sendFrame(entry, 'list', this.terminalList(client));
-        if (signal && entry) {
-          const current = entry;
-          signal.addEventListener(
-            'abort',
-            () => {
-              this.streams.delete(current);
-              if (this.terminalStreams.get(client) === current) this.terminalStreams.delete(client);
-              try {
-                controller.error(signal.reason);
-              } catch {
-                // The stream is already closed.
-              }
-            },
-            { once: true }
-          );
-        }
-      },
-      cancel: () => {
-        if (entry) {
-          this.streams.delete(entry);
-          if (this.terminalStreams.get(client) === entry) this.terminalStreams.delete(client);
-        }
-      },
-    });
-    return new Response(stream, {
-      status: 200,
-      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
-    });
+  protected override onItemObserved(name: string, id: string): void {
+    if (name === TERMINAL_UPDATES) {
+      this.notifyItem(TERMINAL_UPDATES, id, { type: 'ready', client: id });
+      this.notifyItem(TERMINAL_UPDATES, id, { type: 'settings', settings: this.terminalSettings });
+      this.notifyItem(TERMINAL_UPDATES, id, { type: 'list', ...this.terminalList(id) });
+    } else if (name === BROWSER_VIEW_UPDATES) {
+      this.notifyItem(name, id, {
+        t: 'error',
+        code: 'no-chrome',
+        message: 'No Chrome installation was found on this computer.',
+        noChrome: this.browserNoChrome(),
+      });
+    }
   }
 
   private terminalList(client: string, scope: { workspaceId?: string; sessionId?: string } = {}): {
@@ -1511,8 +1459,7 @@ export class WorkspaceMockServer extends MockServer {
   }
 
   private sendTerminal(client: string, channel: string, data: unknown): void {
-    const entry = this.terminalStreams.get(client);
-    if (entry) this.sendFrame(entry, channel, data);
+    this.notifyItem(TERMINAL_UPDATES, client, { type: channel, ...(data as Record<string, unknown>) });
   }
 
   private terminalInfoOf(client: string, context: MockRouteContext): TerminalInfo {
@@ -1560,9 +1507,7 @@ export class WorkspaceMockServer extends MockServer {
         handler: (_match, context) => {
           const patch = recordOf(context.body);
           this.terminalSettings = { ...this.terminalSettings, ...patch } as TerminalSettingsData;
-          for (const entry of this.terminalStreams.values()) {
-            this.sendFrame(entry, 'settings', { settings: this.terminalSettings });
-          }
+          this.notifyItems(TERMINAL_UPDATES, { type: 'settings', settings: this.terminalSettings });
           return this.terminalSettings;
         },
       },

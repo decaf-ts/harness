@@ -19,13 +19,16 @@ download a browser to the server, follows the install, and explains how to insta
 surface. Colours and buttons come from `browserPanelTheme`.
 
 The transport is the injection token `BROWSER_INSTALL_FEED`
-(`ui/transport/install-feed.ts`): a factory of `IBrowserInstallFeed`, by default the HTTP
-client of `/browser/chrome/install`. Provide another factory in a spec or in another carrier.
+(`ui/transport/install-feed.ts`): a factory of `IBrowserInstallFeed`, by default the client of
+the `BrowserInstall` updates item (`all`) and of `/browser/chrome/install`. It receives the
+`HARNESS_UPDATES` of the plugin's injector. Provide another factory in a spec or in another carrier.
 
 ## Behaviour (do not regress)
 
 - Nothing is requested before the user clicks **Download browser**.
-- One click sends one `POST` and follows one event stream. **Cancel** sends one `DELETE`.
+- One click sends one `POST` and follows the `BrowserInstall` item, reading the present state by
+  `GET /browser/chrome/install` at each `changed()` (a piece that arrives meanwhile wins).
+  **Cancel** sends one `DELETE`.
 - The focus moves to **Cancel** when the install starts and back when it ends, because the button
   just used becomes disabled.
 - `readyEvent` fires once when the install left a browser that opens.

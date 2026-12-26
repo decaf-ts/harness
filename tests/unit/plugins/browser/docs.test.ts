@@ -60,7 +60,7 @@ describe("browser documentation", () => {
     "[C46] %s names the routes, the configuration, the download and the deferred carrier",
     (_name, text) => {
       for (const fact of [
-        "/browser/view/:viewId/stream",
+        "/browser/view/:viewId/:command",
         "/browser/chrome/install",
         ...CONFIG,
         "pkexec",

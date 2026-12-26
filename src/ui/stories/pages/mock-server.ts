@@ -244,6 +244,8 @@ export class MockServer implements MockServerContract {
         void options;
         queueMicrotask(() => {
           for (const entry of previous) entry.changed();
+          if (!this.itemListeners.has(listener)) return;
+          this.onItemObserved(name, id);
           if (this.itemListeners.has(listener)) changed();
         });
         return () => {
@@ -269,6 +271,28 @@ export class MockServer implements MockServerContract {
     for (const entry of [...this.itemListeners]) {
       if (entry.name === name && (id === undefined || entry.id === id)) entry.changed();
     }
+  }
+
+  /**
+   * Called when a page starts observing one item, before its first `changed()`: a subclass tells
+   * the page the present state of the item by {@link notifyItem}.
+   * @param {string} _name - the item kind.
+   * @param {string} _id - the item.
+   */
+  protected onItemObserved(_name: string, _id: string): void {
+    return undefined;
+  }
+
+  /** Tells the pages that observe one item one piece; a `changed()` tells them to read the state. */
+  protected notifyItem(name: string, id: string, data?: unknown): void {
+    for (const entry of [...this.itemListeners]) {
+      if (entry.name === name && entry.id === id) entry.changed(data);
+    }
+  }
+
+  /** Tells the pages that observe any item of one kind one piece. */
+  protected notifyItems(name: string, data: unknown): void {
+    for (const entry of [...this.itemListeners]) if (entry.name === name) entry.changed(data);
   }
 
   /** Tells the pages that observe one `Session` item one piece of its conversation. */

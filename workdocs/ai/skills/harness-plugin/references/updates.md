@@ -20,13 +20,14 @@ image does.
 meanwhile, then drops those the state already has (by their number). What came before the first `changed()` is ignored.
 
 **`type`** goes only with `own: true`, as `WEBSOCKET`, so that the extra connection is outside the six; everywhere else leave it out
-and the setting of the user holds. The constructor takes each one alone too. In the server a WebSocket needs Node 22.22 or a later 22, or
-24.9 or later: on another one the page is told nothing.
+and the setting of the user holds. The constructor takes each one alone too. In the server a WebSocket needs Node 22.21 or a later 22, or
+24.9 or later. On another one the door stays off with one warning that names the range, `GET /terminal/status` and
+`GET /browser/chrome/status` carry the reason, and `lost` tells a page that asked for it; the rest of the server works.
 
 **A wrong choice.** An own connection for a state costs one more in each tab, and by SSE a browser gives six to a server, for all its
 tabs: then pages stay loading. A heavy flow on the shared connection cuts a page more than 1 MiB behind (`behindBytes`), with
 everything that shares the connection; by SSE decaf tells nothing of the reader, so the source cannot wait. Keep it on a connection
-of its own.
+of its own (examples: `plugins/terminal` and `plugins/browser`).
 
 ## The constructor
 
@@ -71,6 +72,10 @@ const stopPieces = this.updates.observe(Notice, "all", (piece) => {
 - An item that must go on while the page is hidden asks it with `observe(name, id, changed, { hidden: true })`: only for what
   must go on with the page hidden, since it holds one of the six. An item asked for while hidden opens the connection at once,
   and one that leaves while hidden leaves the connection too.
+- An item may ask `observe(name, id, changed, { lost })`: `lost` is called when the connection of the item falls, and when no
+  first `changed()` came in `UPDATES_LIMITS.helloMs`, which is also how a refused item and a Node that takes no WebSocket are
+  noticed. By SSE a fall cannot be told; only a missing first `changed()` is. The item stays asked and follows again when the
+  connection comes back, unless the caller stops it.
 - To change item, observe the new one before leaving the old one.
 - Call `stop()` when the screen is destroyed. The connection opens with the first item and closes with the last.
 

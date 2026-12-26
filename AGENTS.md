@@ -89,17 +89,22 @@ design; update it with every token or menu change.
     place for that call. The persistence root, the harness home and the system
     and secret places of `workspace/paths.ts` behind a link are refused, not asked.
     An admitted remote device (`plugins/remote`, `src/backend/server/remote/`) comes in through the
-    entry listener on `127.0.0.1` and counts as signed in at the guards, but never reaches `full`.
-    Every request, WebSocket topic and live stream is refused unless its method and matched route
-    are in the one explicit list `src/shared/remote/device-routes.ts` (default-deny, generated
-    routes and new plugin/server routes included; terminal routes and jobs only while "Terminal on
-    devices" is on). A conversation opened from a device or from any child lineage is marked
-    `deviceOrigin` in one place (`SessionLogService`), and the mode ceiling is enforced wherever a
-    mode is used with the configured preset catalog. A device approves through
-    `ApprovalAccessService` with `via: "device"` and the name of the device, only ordinary
-    workspace/command tools and a widening within the device ceiling; any tool that changes
-    plugins, settings, providers, schedules, runners, commands or mode waits for the person at the
-    computer. A configured credential stays required and the PIN applies when it is on.
+    entry listener on `127.0.0.1` and counts as signed in at the guards. Its access is the
+    `RemoteSettings.access` field, `full` (default) or `limited`, owned by
+    `RemoteAccessService` (`harness-remote-access`): the remote plugin reads it once where settings
+    load or save, the visitor admitted at the door carries it, and every guard asks that owner.
+    Under `full` the device is the person at the computer: every route, update topic, live stream,
+    WebSocket, terminal, approval and mode (including `full`, with the same PIN/credential question
+    as the computer) answers as on the computer, settings, plugins, providers and remote control
+    included; a conversation it opens has no `deviceOrigin` mark or lower ceiling; local-only rules
+    see the local peer; the phone page lists devices and offers Leave. Under `limited` the S1 rules
+    stay whole: the default-deny list `src/shared/remote/device-routes.ts` (terminal routes and jobs
+    only while "Terminal on devices" is on), the mode ceiling from the configured catalog,
+    `deviceOrigin` from limited requests and lineage, approvals of non-ordinary tools or past the
+    ceiling waiting for the person at the computer (`via: "device"`, device name), and the
+    configured credential and PIN questions. A change of the choice holds at once for open
+    connections too. The entry itself is unchanged: nothing without an admitted device gets in,
+    and admission, codes, limits, revocation, expiry and the address shown stay as they are.
 
 ## Upstream reference
 
@@ -271,7 +276,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board/       board page, columns and local board source
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
-  browser/     agent browser tools, live screencast panel, site permissions and the browser settings section
+  browser/     agent browser tools, live screencast panel, site permissions and the browser settings section; the view and install progress are
+               the updates items `BrowserView` (`[viewId, sessionId]`) and `BrowserInstall` (`all`), with a WebSocket connection of the plugin's own
   chat/        the chat plugin, on and locked: the chat component `ngx-decaf-harness-chat` with its parts, services and tokens (`plugins/chat/src/ui`, `@decaf-ts/harness-chat/ui`, `.../ui/shell`), the `shared` contracts (`@decaf-ts/harness-chat/shared`) and an empty server bundle
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
   core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`), the one Markdown reader (`ngx-decaf-harness-markdown`, `plugins/core/src/ui/components/markdown`, `@decaf-ts/harness-core/ui/markdown`), the one menu (`ngx-decaf-harness-menu`, `plugins/core/src/ui/components/menu`, `@decaf-ts/harness-core/ui`), the code block and the inline text diff the chat, git and gen-ui draw (`components/code-block`, `components/artifact-diff`, `@decaf-ts/harness-core/ui`), the shared notices service that keeps the tab's single notice stream open while visible and holds the plugin statuses and settings sections (`DcfHarnessNoticesService`, `plugins/core/src/ui/services/notices.service.ts`; stale-read and slow-turn-off guards, bounded notice join, statuses resynced once the stream is open), the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`
@@ -301,7 +307,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   skills/      Settings > Skills: the preferences form, the global skills folder with import, preview and delete, and its client (`plugins/skills/src/ui`, `@decaf-ts/harness-skills/ui`); the registry, the folder routes and the stored preferences stay in core
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
-  terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`)
+  terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`); the live events are the
+               updates item `Terminal` (item: page client id), with a WebSocket connection of the plugin's own; needs Node `^22.21.0 || >=24.9.0` (`shouldUpgradeCallback`)
   voice/       microphone dictation for the chat composer, default off: capture in the browser (the server opens no microphone), settings row, `/voice` routes (install and repair answer only to the machine), local engines downloaded into `externals`, the light model of `@decaf-ts/for-os` (optional dependency, one import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto

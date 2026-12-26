@@ -21,24 +21,28 @@ All routes answer 404 while the plugin is disabled, and use the authentication o
 
 | Route | Answer |
 | --- | --- |
-| `GET /browser/view/:viewId/stream?sessionId=` | Event stream of a view; 410 when the view id is too long. Close codes: 4401 refused token, 4504 backend missing, 4404 view or browser of the session ended, 4503 no browser, 1011 launch failed, 1012 browser restarted or closed |
-| `POST /browser/view/:viewId/:command` | `{"ok": true}`; 404 without a stream, 422 malformed command, 423 refused address |
+| `POST /browser/view/:viewId/:command` | `{"ok": true}`; 404 without an open view, 422 malformed command, 423 refused address. The local port of the request is kept as the harness port before the command is looked at; a command with no port refuses every loopback address as the harness |
 | `GET /browser/sessions/:sessionId/tabs` | `{"tabs": [{"id", "title", "url", "active", "stopped"}]}`; never starts a browser |
 | `DELETE /browser/sessions/:sessionId` | `{"ok": true}`; ends the browser of the session and forgets its tabs |
 | `GET /browser/settings`, `PUT /browser/settings` | Settings with their defaults; 422 names the invalid field |
 | `GET /browser/chrome/status` | The browser found, or `no-chrome` with what was searched and how to install one |
 | `POST /browser/chrome/install` | 202 started, 200 already running or ready, 422 no build for this machine |
-| `GET /browser/chrome/install` | Event stream of the install, the current state first |
+| `GET /browser/chrome/install` | The present state of the install in JSON |
 | `DELETE /browser/chrome/install` | Cancels the install; during the libraries step, only that step |
 
-The routes write the event streams on the response themselves, because the harness gateway does not
-tell when a client falls behind. A view keeps at most 64 waiting frames and drops the oldest.
+A view's events are pieces of the `BrowserView` updates item (`[viewId, sessionId]`, `sessionId`
+`null` when none); the install progress is the `BrowserInstall` item `all`, whose present state is
+read by `GET /browser/chrome/install`. `BrowserPlugin` declares `WEBSOCKET`, `own: true`, so both
+items travel on a WebSocket of their own, outside the browser's six. The old
+`GET /browser/view/:viewId/stream` is gone (`404`). A view keeps at most 64 waiting frames and drops
+the oldest. `GET /browser/chrome/status` carries `cause` when this Node takes no WebSocket
+(`^22.21.0 || >=24.9.0`).
 
 The panel and the browser belong to the session. A view opened with a session shows the browser of
 that session's agent, opening its first tab when the agent has not, and never closes its pages: the
 person and the agent see the same tabs, whoever comes first, before the first message too. Moving
 between sessions or workspaces keeps every browser. A browser ends when its panel tab is closed
-(`DELETE /browser/sessions/:sessionId`), when its session is archived, or when the server stops. A hidden panel closes its stream and opens it again when shown;
+(`DELETE /browser/sessions/:sessionId`), when its session is archived, or when the server stops. A hidden panel closes its feed and opens it again when shown;
 one that was never shown opens none.
 
 The open tabs of each session are stored (`harness_browser_tabs`, through `ModelService`): session,
@@ -151,14 +155,15 @@ sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
   (checked while `headless` is false, disabled on a host without a display, absent when the
   settings cannot be read). It writes `headless`, which applies to the browsers of the sessions:
   they restart with their tabs.
-- Default feed: a view is addressed by view id alone — HTTP/SSE `/browser/view/:viewId/stream` +
-  REST `/browser/view/:viewId/:command` POSTs. When a session is open, `sessionId` is sent as the
-  optional `?sessionId=...` query parameter on both routes.
-  Both streams (view and install) are read with `fetch` (`helpers/event-stream.ts`), because
-  `EventSource` cannot send the `Authorization: Bearer` header; the token (`apiToken`) is never part
-  of an address. The feed leaves its stream on transport error, on server `close` / close-coded
-  `error` events and on retry/replacement; HTTP statuses map 401/403→4401 (stops with a notice),
-  404→4504, 410→4404, 4503, 429/503→1013, 502/504→1012, other 5xx→1011 (`closeCodeForHttpStatus`).
+- Default feed: a view is addressed by view id alone — the `BrowserView` updates item
+  (`browserViewId(viewId, sessionId)`) observed through the `HARNESS_UPDATES` of the plugin's
+  injector, and REST `/browser/view/:viewId/:command` POSTs with the token (`apiToken`) in the
+  `Authorization` header, never in an address. `changed()` or the first piece calls `onOpen`; a
+  `close` piece, a close-coded `error` piece or `lost` (close `1006`) closes the feed once; the
+  panel retries with its backoff. The install feed follows `BrowserInstall` `all`, reads the present
+  state by `GET /browser/chrome/install` at each `changed()` (a piece that arrives meanwhile wins),
+  and retries on `lost` with the same delays. When the panel is lost it reads
+  `GET /browser/chrome/status` and shows its `cause` in the place of the lost notice.
 - `viewId` is unique per panel by default.
 - The `closed` hook of the panel (`ui/panels.ts`) runs when the person closes the panel tab and calls
   `endSessionBrowser` (`DELETE /browser/sessions/:sessionId`); its `restore` hook shows the tab again

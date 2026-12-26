@@ -23,7 +23,7 @@ There are no outputs.
 
 The transport is chosen once, when the terminal opens: the `transport` input, then the app-wide class
 bound by `provideTerminalPtyTransport(Class)`, then `TerminalPtyClient` with `apiBaseUrl` and
-`apiToken`. Tabs with the same backend share one `TerminalLiveConnection`: one event stream per page.
+`apiToken`. Tabs with the same backend share one `TerminalLiveConnection`: one `Terminal` updates item per page, on the plugin's own WebSocket.
 
 ## Behaviour
 
