@@ -49,7 +49,7 @@ subject is `DECAF-895 <summary>`.
 - One menu (2026-12-26, owner). Every menu of the harness is `ngx-decaf-harness-menu` (`plugins/core/src/ui/components/menu`): the caller gives the list, the component draws it;
   search is an option and makes it a selector. A submenu opens a new box at the right with the first still open; the content of a box is never replaced. Files uses it;
   the others move one by one, each with the owner's yes: Git, right panel, Open with, Browser, Providers, and the model selector of the chat last.
-- Right panel (2026-12-26, owner). It becomes a plugin of its own, `plugins/right-panel`: neither `workspaces`, since other pages will use it, nor `core`, since it has too much
+- Right panel (2026-12-26, owner). It becomes a plugin of its own, `plugins/side-panel`, locked and with settings of its own: neither `workspaces`, since other pages will use it, nor `core`, since it has too much
   logic (`TICKET-26-12-2026-01`, which also renames the plugin `open-with` to `open-in-app`).
 - Text size (2026-12-26, owner). Fixed, not fluid: 14px, and 16px in windows of 2500px or more; both can be changed in Settings > General.
 - Faded text (2026-12-26, owner). A text that looks disabled still has a measured contrast of at least 4.5:1, in light and dark.

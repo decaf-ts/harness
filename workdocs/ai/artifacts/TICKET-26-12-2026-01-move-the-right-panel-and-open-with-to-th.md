@@ -23,7 +23,7 @@ What it blocks: code of `src/ui` may take from the core plugin only the Markdown
 ## Wanted
 
 - Open with: its UI in `plugins/open-in-app/src/ui` (new name, below), as `@decaf-ts/harness-open-in-app/ui`, with a `HarnessPlugin` class and its own transport; the registration by hand goes away.
-- Right panel: its UI in a new plugin of its own, `plugins/right-panel`, with the same behaviour.
+- Right panel: its UI in a new plugin of its own, `plugins/side-panel`, with the same behaviour.
 - The plugin is renamed from `open-with` to `open-in-app` (owner, 2026-12-26: the present name says little). The name is in the folder, the package, the plugin id, the
   routes, the list of plugins on by default, the texts, the classes and what a user has already stored. Who turned `open-with` off must not find it on again because of the
   new name. The words on the screen ("Open", "Open with") stay.
@@ -37,7 +37,8 @@ A plugin of its own, not `workspaces` (other pages will use it too) and not `cor
 The panel is only the shell: tabs, launcher, split panes, drag, closed tabs, unsaved guard, lazy loading. What is inside the tabs already lives in the plugins files,
 git, terminal and browser. To serve other pages it must stop reading `WorkspaceService` by itself: the page that uses it gives the session, the workspace and the folder.
 
-Open: whether a user can turn this plugin off. A name in `LOCKED_PLUGINS` needs the owner's word.
+The plugin is `side-panel` ("Painel lateral" on the screen). It is locked (`LOCKED_PLUGINS`): nobody turns it on or off. It has settings of its own; which ones is
+still to be agreed with the owner. It starts only after the deliveries of 2026-12-26 are finished.
 
 ## Where to start
 
