@@ -43,6 +43,7 @@ interface WebhookBundleContext {
     method?: string | readonly string[];
     path: string;
     description?: string;
+    computerOnly?: boolean;
     handler: (request: any, response: any, next: (error?: unknown) => void) => void | Promise<void>;
   }): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
