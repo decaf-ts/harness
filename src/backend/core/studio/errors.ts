@@ -60,3 +60,18 @@ export class AgentProfileValidationError extends StudioError {
     this.issues = issues;
   }
 }
+
+/**
+ * @description Raised when an agent profile operation conflicts with its current state.
+ * @summary Used when publishing without changes (`409`) and when deleting an agent that
+ * a team still uses (`409`); the message names the reason.
+ * @class AgentProfileConflictError
+ * @extends StudioError
+ * @category Studio
+ * @memberOf module:harness/core/studio
+ */
+export class AgentProfileConflictError extends StudioError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, 409);
+  }
+}

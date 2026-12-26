@@ -165,29 +165,19 @@ describe("AgentProfileService test-bench hardening (L-2)", () => {
     return created.id;
   }
 
-  it("rejects an overlong provider or model with a 400 StudioError", async () => {
+  it("rejects an overlong test input with a 400 StudioError", async () => {
     const id = await benchAgent();
     const llm = stubLlm("bench reply");
 
-    const providerError = await unit.agents
+    const inputError = await unit.agents
       .testBench(
         id,
-        { input: "hello", provider: "p".repeat(130) },
+        { input: "i".repeat(20_001) },
         { llm: llm as any }
       )
       .catch((error) => error);
-    expect(providerError).toBeInstanceOf(StudioError);
-    expect((providerError as StudioError).code).toBe(400);
-
-    const modelError = await unit.agents
-      .testBench(
-        id,
-        { input: "hello", model: "m".repeat(220) },
-        { llm: llm as any }
-      )
-      .catch((error) => error);
-    expect(modelError).toBeInstanceOf(StudioError);
-    expect((modelError as StudioError).code).toBe(400);
+    expect(inputError).toBeInstanceOf(StudioError);
+    expect((inputError as StudioError).code).toBe(400);
 
     expect(llm.stream).not.toHaveBeenCalled();
   });

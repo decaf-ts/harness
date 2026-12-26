@@ -8,28 +8,48 @@ import {
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
-import type { WorkflowAgentSelection } from "../workflow/executor";
-import type { WorkflowCostSink } from "../workflow/executor";
+import type {
+  WorkflowAgentSelection,
+  WorkflowCostSink,
+} from "../workflow/executor";
+import type { LlmRequest } from "../llm/LlmService";
 import { HarnessError } from "../../../shared/errors";
 import {
+  AGENT_APPROVAL_MODES,
+  AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  AGENT_PROFILE_LIMITS,
+  AGENT_REPLY_STYLES,
+  AGENT_TOOLS_MODES,
+  AgentProfile,
+  agentCallName,
+  agentCallNames,
+  agentReserves,
+  composeAgentSystemPrompt,
+  fillAgentProfile,
+  resolveAgentRoute,
+  type AgentApprovalMode,
+  type AgentModelRoute,
+  type AgentProfileFillInput,
+  type AgentProfileSnapshot,
+  type AgentProfileState,
+  type AgentProfileVersionView,
+  type AgentProfileView,
+  type AgentReplyStyle,
+  type AgentRuntime,
+  type AgentTestBenchRequest,
+  type AgentTestBenchResult,
+  type AgentToolsMode,
+  type CreateAgentProfileRequest,
+  type UpdateAgentProfileRequest,
+} from "../../../shared/agents";
+import {
+  AgentProfileConflictError,
   AgentProfileNotFoundError,
   AgentProfileValidationError,
   AgentProfileVersionNotFoundError,
   StudioError,
 } from "./errors";
-import {
-  AgentProfile,
-  AgentProfileVersion,
-  type AgentProfileSnapshot,
-} from "./models";
-import type {
-  AgentProfileVersionView,
-  AgentProfileView,
-  AgentTestBenchRequest,
-  AgentTestBenchResult,
-  CreateAgentProfileRequest,
-  UpdateAgentProfileRequest,
-} from "./types";
+import { AgentProfileVersion } from "./models";
 
 /**
  * @description Optional collaborators for a {@link AgentProfileService.testBench} run.
@@ -45,10 +65,63 @@ export interface AgentTestBenchOverrides {
   cost?: WorkflowCostSink;
 }
 
-function optionalText(value: unknown, field: string, max: number): string | undefined {
+const PROFILE_REQUEST_FIELDS = new Set([
+  "name",
+  "role",
+  "description",
+  "department",
+  "persona",
+  "replyStyle",
+  "provider",
+  "model",
+  "cheapProvider",
+  "cheapModel",
+  "fallbackProvider",
+  "fallbackModel",
+  "reasoningEffort",
+  "maxTokens",
+  "toolsMode",
+  "tools",
+  "skills",
+  "approvalMode",
+  "useMemory",
+  "projectInstructions",
+  "memory",
+  "handoff",
+  "settings",
+]);
+
+function hasField(body: Record<string, unknown>, field: string): boolean {
+  return Object.prototype.hasOwnProperty.call(body, field);
+}
+
+function assertKnownRequestFields(body: unknown): Record<string, unknown> {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new StudioError("An agent request must be an object");
+  }
+  const record = body as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!PROFILE_REQUEST_FIELDS.has(key)) {
+      throw new StudioError(
+        `${key} is not a recognized field of an agent profile`
+      );
+    }
+  }
+  return record;
+}
+
+function parseOptionalText(
+  value: unknown,
+  field: string,
+  max: number,
+  oneLine = false
+): string | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "string") {
     throw new StudioError(`${field} must be a string`);
+  }
+  if (oneLine && /[\r\n]/.test(value)) {
+    throw new StudioError(`${field} must be a single line`);
   }
   const trimmed = value.trim();
   if (!trimmed.length) return undefined;
@@ -58,10 +131,156 @@ function optionalText(value: unknown, field: string, max: number): string | unde
   return trimmed;
 }
 
-function requiredText(value: unknown, field: string, max: number): string {
-  const trimmed = optionalText(value, field, max);
+function parseRequiredText(
+  value: unknown,
+  field: string,
+  max: number
+): string {
+  const trimmed = parseOptionalText(value, field, max);
   if (!trimmed) throw new StudioError(`${field} must be a non-empty string`);
   return trimmed;
+}
+
+function parseReplyStyle(value: unknown): AgentReplyStyle | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") {
+    throw new StudioError("replyStyle must be a string");
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) return undefined;
+  if (!AGENT_REPLY_STYLES.includes(trimmed as AgentReplyStyle)) {
+    throw new StudioError("replyStyle must be conversational");
+  }
+  return trimmed as AgentReplyStyle;
+}
+
+function parseApprovalMode(value: unknown): AgentApprovalMode | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (
+    typeof value !== "string" ||
+    !AGENT_APPROVAL_MODES.includes(value.trim() as AgentApprovalMode)
+  ) {
+    throw new StudioError(
+      "approvalMode must be one of agent, edits, auto or full"
+    );
+  }
+  return value.trim() as AgentApprovalMode;
+}
+
+function parseToolsMode(value: unknown): AgentToolsMode {
+  if (
+    typeof value !== "string" ||
+    !AGENT_TOOLS_MODES.includes(value.trim() as AgentToolsMode)
+  ) {
+    throw new StudioError("toolsMode must be one of all, except or only");
+  }
+  return value.trim() as AgentToolsMode;
+}
+
+function parseReasoningEffort(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") {
+    throw new StudioError("reasoningEffort must be a string");
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) return undefined;
+  if (/\s/.test(trimmed)) {
+    throw new StudioError("reasoningEffort must not contain spaces");
+  }
+  const max = AGENT_PROFILE_LIMITS.reasoningEffort.max;
+  if (trimmed.length > max) {
+    throw new StudioError(`reasoningEffort must be at most ${max} characters`);
+  }
+  return trimmed;
+}
+
+function parseMaxTokens(value: unknown, ceiling: number): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new StudioError("maxTokens must be a whole number");
+  }
+  if (value < AGENT_PROFILE_LIMITS.maxTokens.min) {
+    throw new StudioError(
+      `maxTokens must be at least ${AGENT_PROFILE_LIMITS.maxTokens.min}`
+    );
+  }
+  if (value > ceiling) {
+    throw new StudioError(`maxTokens must be at most ${ceiling}`);
+  }
+  return value;
+}
+
+function parseBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new StudioError(`${field} must be a boolean`);
+  }
+  return value;
+}
+
+function parseStringList(
+  value: unknown,
+  field: string,
+  max: number
+): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    throw new StudioError(`${field} must be an array of strings`);
+  }
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      throw new StudioError(`${field} must be an array of strings`);
+    }
+    const trimmed = entry.trim();
+    if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+  }
+  if (out.length > max) {
+    throw new StudioError(`${field} must have at most ${max} names`);
+  }
+  return out;
+}
+
+function resolvePair(
+  body: Record<string, unknown>,
+  providerKey: string,
+  modelKey: string,
+  currentProvider: string | undefined,
+  currentModel: string | undefined
+): { provider: string | undefined; model: string | undefined; touched: boolean } {
+  const hasProvider = hasField(body, providerKey);
+  const hasModel = hasField(body, modelKey);
+  if (!hasProvider && !hasModel) {
+    return { provider: currentProvider, model: currentModel, touched: false };
+  }
+  const provider = hasProvider
+    ? parseOptionalText(
+        body[providerKey],
+        providerKey,
+        AGENT_PROFILE_LIMITS.provider.max
+      )
+    : parseOptionalText(
+        currentProvider,
+        providerKey,
+        AGENT_PROFILE_LIMITS.provider.max
+      );
+  const model = hasModel
+    ? parseOptionalText(
+        body[modelKey],
+        modelKey,
+        AGENT_PROFILE_LIMITS.model.max
+      )
+    : parseOptionalText(
+        currentModel,
+        modelKey,
+        AGENT_PROFILE_LIMITS.model.max
+      );
+  if (provider && !model) {
+    throw new StudioError(`${modelKey} must be provided together with ${providerKey}`);
+  }
+  if (!provider && model) {
+    throw new StudioError(`${providerKey} must be provided together with ${modelKey}`);
+  }
+  return { provider, model, touched: true };
 }
 
 const REDACTED_SETTING = "[redacted]";
@@ -174,14 +393,6 @@ const TEST_BENCH_MAX_SPEND = envLimit(
   5
 );
 
-function stringList(value: unknown, field: string): string[] {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) {
-    throw new StudioError(`${field} must be an array of strings`);
-  }
-  return [...new Set(value.map((entry) => String(entry).trim()).filter(Boolean))];
-}
-
 function hashProfile(snapshot: AgentProfileSnapshot): string {
   return createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
 }
@@ -198,20 +409,32 @@ function messageText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
-    .filter((block): block is { text?: string } => !!block && typeof block === "object")
+    .filter(
+      (block): block is { text?: string } =>
+        !!block && typeof block === "object"
+    )
     .map((block) => block.text ?? "")
     .join("");
 }
 
+function sameContent(
+  left: AgentProfileSnapshot,
+  right: AgentProfileSnapshot
+): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 /**
- * @description CRUD, versioning, and test-bench execution for agent profiles.
+ * @description CRUD, versioning, runtime resolution and test-bench execution for agent profiles.
  * @summary Manages {@link AgentProfile} definitions and their immutable
  * {@link AgentProfileVersion} publish snapshots. Every view and published
  * snapshot runs `settings` through the redaction pass, so secret-looking keys
  * (`apiKey`, `token`, `password`, `authorization`, ...) never leave the service
- * and the prototype-polluting keys `__proto__`/`constructor`/`prototype` are
- * dropped. The test bench is guarded by a per-agent rolling window that enforces
- * call and spend ceilings ({@link AgentProfileService.configureTestBenchLimits}).
+ * and prototype-polluting keys are dropped. `runtimeOf` is the one answer to
+ * what an agent is when it runs (published version, or draft; an empty route
+ * follows the default of the application at that moment). The test bench is
+ * guarded by a per-agent rolling window that enforces call and spend ceilings
+ * ({@link AgentProfileService.configureTestBenchLimits}).
  * @class AgentProfileService
  * @extends Service
  * @category Studio
@@ -222,6 +445,7 @@ export class AgentProfileService extends Service {
   private profileRepo?: ModelService<AgentProfile>;
   private versionRepo?: ModelService<AgentProfileVersion>;
   private readonly cache = new Map<string, AgentProfile>();
+  private readonly agentLocks = new Map<string, Promise<void>>();
   private readonly testBenchLedger = new Map<
     string,
     Array<{ at: number; cost: number }>
@@ -288,98 +512,417 @@ export class AgentProfileService extends Service {
   }
 
   /**
+   * @description Run one task at a time for one agent.
+   * @summary Serializes writes of the same agent so two edits of different
+   * fields read each other's result instead of overwriting it.
+   * @param {string} id - the agent profile id.
+   * @param {Function} task - the operation to run under the lock.
+   * @returns {Promise<T>} the task result.
+   * @private
+   */
+  private async withAgentLock<T>(
+    id: string,
+    task: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.agentLocks.get(id) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = previous.then(() => current);
+    this.agentLocks.set(id, chained);
+    await previous;
+    try {
+      return await task();
+    } finally {
+      release();
+      if (this.agentLocks.get(id) === chained) this.agentLocks.delete(id);
+    }
+  }
+
+  /**
+   * @description The default route of the application at this moment
+   * @summary Asks `harness-llm` for its resolved default selection; empty when
+   * no LLM service is registered or it cannot resolve one.
+   * @returns {AgentModelRoute} the default provider and model.
+   * @private
+   */
+  private defaultRoute(): AgentModelRoute {
+    const selector = tryService<{
+      resolveSelection(requested?: {
+        provider?: string;
+        model?: string;
+      }): { provider: string; model: string };
+    }>("harness-llm");
+    if (!selector || typeof selector.resolveSelection !== "function") {
+      return { provider: "", model: "" };
+    }
+    try {
+      const resolved = selector.resolveSelection();
+      return {
+        provider: resolved?.provider ?? "",
+        model: resolved?.model ?? "",
+      };
+    } catch {
+      return { provider: "", model: "" };
+    }
+  }
+
+  /**
+   * @description Ceiling of `maxTokens` of the server
+   * @summary The operator ceiling of `HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL`,
+   * default 4096.
+   * @returns {number} the ceiling.
+   * @private
+   */
+  private maxOutputTokensCeiling(): number {
+    return envLimit(
+      "HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL",
+      AGENT_PROFILE_LIMITS.maxTokens.max
+    );
+  }
+
+  /**
+   * @description Output limit sent by a call of an agent
+   * @summary The smallest between the agent's `maxTokens` (or the default of the
+   * settings when it sets none) and the ceiling of the server.
+   * @param {number} [agentMaxTokens] - the agent's output limit.
+   * @returns {number} the output limit of the call.
+   * @private
+   */
+  private outputLimitOf(agentMaxTokens?: number): number {
+    return Math.min(
+      agentMaxTokens ?? AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+      this.maxOutputTokensCeiling()
+    );
+  }
+
+  /**
+   * @description Build the comparable content of a row or snapshot
+   * @summary Fills an older row by the rules of the switch of source and redacts
+   * its settings. Used by publish, restore and the state of a view, so the
+   * comparison never reads the stored hash.
+   * @param {AgentProfileFillInput} input - the row or snapshot content.
+   * @returns {AgentProfileSnapshot} the normalized content.
+   * @private
+   */
+  private contentOf(input: AgentProfileFillInput): AgentProfileSnapshot {
+    const filled = fillAgentProfile(input);
+    return { ...filled, settings: redactSettings(filled.settings) };
+  }
+
+  /**
+   * @description Read one version row by revision, or `undefined` when it is missing
+   * @param {string} id - the agent profile id.
+   * @param {number} revision - the revision number.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileVersion | undefined>} the version row.
+   * @private
+   */
+  private async readVersionRow(
+    id: string,
+    revision: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileVersion | undefined> {
+    try {
+      return await this.versions().read(`${id}:v${revision}`, ...args);
+    } catch (error) {
+      if (error instanceof NotFoundError) return undefined;
+      throw error instanceof HarnessError ? error : new StudioError(error);
+    }
+  }
+
+  /**
+   * @description The publication state of a row
+   * @summary `draft` when nothing was published, `published` when the draft
+   * content equals the published version (after the fill) and `changed` otherwise.
+   * @param {AgentProfile} row - the stored row.
+   * @param {AgentProfileSnapshot} draft - the normalized content of the row.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileState>} the state.
+   * @private
+   */
+  private async stateOf(
+    row: AgentProfile,
+    draft: AgentProfileSnapshot,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileState> {
+    if (row.publishedRevision === undefined || row.publishedRevision === null) {
+      return "draft";
+    }
+    const version = await this.readVersionRow(
+      row.id,
+      row.publishedRevision,
+      ...args
+    );
+    if (!version) return "changed";
+    return sameContent(draft, this.contentOf(version.snapshot))
+      ? "published"
+      : "changed";
+  }
+
+  /**
+   * @description Build views for a list of rows
+   * @param {AgentProfile[]} rows - the rows to project.
+   * @param {boolean} resolveDefaults - when true, an empty model pair is answered
+   * with the default route of the application.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileView[]>} the views, in the order of the rows.
+   * @private
+   */
+  private async viewsOf(
+    rows: AgentProfile[],
+    resolveDefaults: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileView[]> {
+    const callNames = agentCallNames(rows);
+    const defaultRoute = this.defaultRoute();
+    const defaultProvider = defaultRoute.provider || undefined;
+    const out: AgentProfileView[] = [];
+    for (const row of rows) {
+      const filled = fillAgentProfile(row, { defaultProvider });
+      const draft = this.contentOf(row);
+      const route = resolveDefaults
+        ? resolveAgentRoute(filled, defaultRoute)
+        : { provider: filled.provider ?? "", model: filled.model };
+      const state = await this.stateOf(row, draft, ...args);
+      out.push(
+        this.view(row, {
+          content: filled,
+          provider: route.provider,
+          model: route.model,
+          state,
+          callName: callNames.get(row.id) ?? agentCallName(row.name),
+        })
+      );
+    }
+    return out;
+  }
+
+  /**
+   * @description Read one row and project it as a view
+   * @param {string} id - the agent profile id.
+   * @param {boolean} resolveDefaults - when true, an empty model pair answers
+   * the default route of the application.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileView>} the view.
+   * @private
+   */
+  private async viewOf(
+    id: string,
+    resolveDefaults: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileView> {
+    const row = await this.row(id, ...args);
+    const rows = (await this.profiles()
+      .select()
+      .execute(...args)) as AgentProfile[];
+    const all = rows.some((entry) => entry.id === id)
+      ? rows.map((entry) => (entry.id === id ? row : entry))
+      : [...rows, row];
+    const views = await this.viewsOf(all, resolveDefaults, ...args);
+    return views.find((entry) => entry.id === id)!;
+  }
+
+  /**
    * @description List agent profiles, oldest first.
    * @summary Warms the in-memory cache used by {@link resolveAgent} and returns
-   * redacted views.
+   * views with the pair as stored, the publication state and the call name.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @returns {Promise<AgentProfileView[]>} the redacted profile views.
+   * @returns {Promise<AgentProfileView[]>} the profile views.
    * @category Studio
    */
   async list(...args: MaybeContextualArg<any>): Promise<AgentProfileView[]> {
     const rows = (await this.profiles().select().execute(...args)) as AgentProfile[];
     for (const row of rows) this.cache.set(row.id, row);
-    return rows
-      .sort((left, right) => left.createdAt - right.createdAt)
-      .map((row) => this.view(row));
+    const sorted = rows.sort((left, right) => left.createdAt - right.createdAt);
+    return this.viewsOf(sorted, false, ...args);
   }
 
   /**
-   * @description Fetch a single agent profile by id.
+   * @description Fetch a single agent profile by id as stored by the API.
+   * @summary Shows the provider and model pair as it is stored (empty when none);
+   * internal callers use {@link get}, which answers the default of the
+   * application in its place.
    * @param {string} id - the agent profile id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @returns {Promise<AgentProfileView>} the redacted profile view.
+   * @returns {Promise<AgentProfileView>} the profile view.
+   * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @category Studio
+   */
+  async getStored(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileView> {
+    return this.viewOf(id, false, ...args);
+  }
+
+  /**
+   * @description Fetch a single agent profile by id for callers inside the server.
+   * @summary An empty provider/model pair is answered with the default route of
+   * the application at this moment, so callers built before `runtimeOf` keep
+   * running an agent without a model of its own. The API reads by
+   * {@link getStored}, which shows the pair as stored.
+   * @param {string} id - the agent profile id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileView>} the profile view with the default pair filled.
    * @throws {AgentProfileNotFoundError} when no profile has that id.
    * @category Studio
    */
   async get(id: string, ...args: MaybeContextualArg<any>): Promise<AgentProfileView> {
-    return this.view(await this.row(id, ...args));
+    return this.viewOf(id, true, ...args);
   }
 
   /**
    * @description Create a draft agent profile at revision 0.
-   * @summary Validates and trims text fields, normalises `tools` into a unique
-   * list, and runs `settings` through the redaction pass before persisting.
-   * A missing or blank `model` is defaulted from the registered `harness-llm`
-   * service (its default selection, else its active provider/model); if no
-   * server default is available the create is rejected so a profile is never
-   * persisted without a usable model.
+   * @summary Validates every field against the limits table, rejects unknown
+   * fields (including `avatar`), stores the provider/model pairs together or
+   * empty, and runs `settings` through the redaction pass. A new profile starts
+   * with every tool (`toolsMode: "all"`), the default model (an empty pair) and
+   * the default approval mode of the server.
    * @param {CreateAgentProfileRequest} request - the create payload.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @returns {Promise<AgentProfileView>} the created (redacted) profile.
-   * @throws {StudioError} when a field is missing, malformed, or too long.
-   * @throws {AgentProfileValidationError} when no `model` was supplied and no
-   * server default model is available (HTTP 422).
+   * @returns {Promise<AgentProfileView>} the created profile as stored.
+   * @throws {StudioError} when a field is unknown, malformed, of another type or over its limit.
    * @category Studio
    */
   async create(
     request: CreateAgentProfileRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileView> {
-    if (!request || typeof request !== "object") {
-      throw new StudioError("An agent create request is required");
-    }
+    const body = assertKnownRequestFields(request);
     const now = Date.now();
-    const { provider, model } = this.resolveModelSelection(
-      optionalText(request.provider, "provider", 120),
-      optionalText(request.model, "model", 200)
+    const ceiling = this.maxOutputTokensCeiling();
+    const name = parseRequiredText(
+      body.name,
+      "name",
+      AGENT_PROFILE_LIMITS.name.max
     );
+    const role = parseOptionalText(
+      body.role,
+      "role",
+      AGENT_PROFILE_LIMITS.role.max,
+      true
+    );
+    const description = parseOptionalText(
+      body.description,
+      "description",
+      AGENT_PROFILE_LIMITS.description.max,
+      true
+    );
+    const department = parseOptionalText(
+      body.department,
+      "department",
+      AGENT_PROFILE_LIMITS.department.max,
+      true
+    );
+    const persona =
+      parseOptionalText(
+        body.persona,
+        "persona",
+        AGENT_PROFILE_LIMITS.persona.max
+      ) ?? "";
+    const memory = parseOptionalText(
+      body.memory,
+      "memory",
+      AGENT_PROFILE_LIMITS.memory.max
+    );
+    const handoff = parseOptionalText(
+      body.handoff,
+      "handoff",
+      AGENT_PROFILE_LIMITS.handoff.max
+    );
+    const replyStyle = hasField(body, "replyStyle")
+      ? parseReplyStyle(body.replyStyle)
+      : undefined;
+    const main = resolvePair(body, "provider", "model", undefined, undefined);
+    const cheap = resolvePair(
+      body,
+      "cheapProvider",
+      "cheapModel",
+      undefined,
+      undefined
+    );
+    const fallback = resolvePair(
+      body,
+      "fallbackProvider",
+      "fallbackModel",
+      undefined,
+      undefined
+    );
+    const reasoningEffort = hasField(body, "reasoningEffort")
+      ? parseReasoningEffort(body.reasoningEffort)
+      : undefined;
+    const maxTokens = hasField(body, "maxTokens")
+      ? parseMaxTokens(body.maxTokens, ceiling)
+      : undefined;
+    const toolsMode = hasField(body, "toolsMode")
+      ? parseToolsMode(body.toolsMode)
+      : "all";
+    const tools = hasField(body, "tools")
+      ? parseStringList(body.tools, "tools", AGENT_PROFILE_LIMITS.tools.max)
+      : [];
+    const skills = hasField(body, "skills")
+      ? parseStringList(body.skills, "skills", AGENT_PROFILE_LIMITS.skills.max)
+      : [];
+    const approvalMode = hasField(body, "approvalMode")
+      ? parseApprovalMode(body.approvalMode)
+      : undefined;
+    const useMemory = hasField(body, "useMemory")
+      ? parseBoolean(body.useMemory, "useMemory")
+      : true;
+    const projectInstructions = hasField(body, "projectInstructions")
+      ? parseBoolean(body.projectInstructions, "projectInstructions")
+      : true;
+    const settings = hasField(body, "settings")
+      ? sanitizeSettings(body.settings)
+      : undefined;
     const row = new AgentProfile({
       id: randomUUID(),
-      name: requiredText(request.name, "name", 160),
-      description: optionalText(request.description, "description", 20000),
-      persona: optionalText(request.persona, "persona", 20000) ?? "",
-      provider,
-      model,
-      cheapModel: optionalText(request.cheapModel, "cheapModel", 200),
-      fallbackModel: optionalText(request.fallbackModel, "fallbackModel", 200),
-      tools: stringList(request.tools, "tools"),
-      memory: optionalText(request.memory, "memory", 20000),
-      handoff: optionalText(request.handoff, "handoff", 20000),
-      settings: sanitizeSettings(request.settings),
+      name,
+      role,
+      description,
+      department,
+      persona,
+      replyStyle,
+      provider: main.provider ?? "",
+      model: main.model ?? "",
+      cheapProvider: cheap.provider,
+      cheapModel: cheap.model,
+      fallbackProvider: fallback.provider,
+      fallbackModel: fallback.model,
+      reasoningEffort,
+      maxTokens,
+      toolsMode,
+      tools,
+      skills,
+      approvalMode,
+      useMemory,
+      projectInstructions,
+      memory,
+      handoff,
+      settings,
       revision: 0,
       createdAt: now,
       updatedAt: now,
     });
-    return this.view(await this.profiles().create(row, ...args));
+    await this.profiles().create(row, ...args);
+    return this.viewOf(row.id, false, ...args);
   }
 
   /**
    * @description Patch a draft profile.
-   * @summary Omitted fields keep their current value; provided fields are
-   * validated and trimmed, and `settings` is redacted before persisting. The
-   * effective `model` (patch value, else the current model) is then resolved:
-   * a missing or blank model is defaulted from the registered `harness-llm`
-   * service (its default selection, else its active provider/model) and is
-   * rejected when no server default is available, so a model-less profile is
-   * never persisted.
+   * @summary Omitted fields keep their current value. Edits of one agent are
+   * serialized and the row is read again inside the lock, so two concurrent
+   * edits of different fields both stay. A pair (primary, cheaper or fallback)
+   * touched by the patch is validated as a whole; an older long description is
+   * accepted when the edit does not touch it.
    * @param {string} id - the agent profile id.
    * @param {UpdateAgentProfileRequest} patch - the fields to update.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @returns {Promise<AgentProfileView>} the updated (redacted) profile.
+   * @returns {Promise<AgentProfileView>} the updated profile as stored.
    * @throws {AgentProfileNotFoundError} when no profile has that id.
-   * @throws {StudioError} when a provided field is malformed or too long.
-   * @throws {AgentProfileValidationError} when the effective `model` is empty
-   * and no server default model is available (HTTP 422).
+   * @throws {StudioError} when a provided field is unknown, malformed, of another type or over its limit.
    * @category Studio
    */
   async update(
@@ -387,83 +930,210 @@ export class AgentProfileService extends Service {
     patch: UpdateAgentProfileRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileView> {
-    const current = await this.row(id, ...args);
-    const { provider, model } = this.resolveModelSelection(
-      patch.provider === undefined
-        ? current.provider
-        : optionalText(patch.provider, "provider", 120),
-      patch.model === undefined
-        ? current.model
-        : optionalText(patch.model, "model", 200)
-    );
-    const next = new AgentProfile({
-      ...current,
-      name:
-        patch.name === undefined
-          ? current.name
-          : requiredText(patch.name, "name", 160),
-      description:
-        patch.description === undefined
-          ? current.description
-          : optionalText(patch.description, "description", 20000),
-      persona:
-        patch.persona === undefined
-          ? current.persona
-          : optionalText(patch.persona, "persona", 20000) ?? "",
-      provider,
-      model,
-      cheapModel:
-        patch.cheapModel === undefined
-          ? current.cheapModel
-          : optionalText(patch.cheapModel, "cheapModel", 200),
-      fallbackModel:
-        patch.fallbackModel === undefined
-          ? current.fallbackModel
-          : optionalText(patch.fallbackModel, "fallbackModel", 200),
-      tools:
-        patch.tools === undefined
-          ? current.tools ?? []
-          : stringList(patch.tools, "tools"),
-      memory:
-        patch.memory === undefined
-          ? current.memory
-          : optionalText(patch.memory, "memory", 20000),
-      handoff:
-        patch.handoff === undefined
-          ? current.handoff
-          : optionalText(patch.handoff, "handoff", 20000),
-      settings:
-        patch.settings === undefined
-          ? current.settings
-          : sanitizeSettings(patch.settings),
-      updatedAt: Date.now(),
+    return this.withAgentLock(id, async () => {
+      const current = await this.row(id, ...args);
+      const body = assertKnownRequestFields(patch);
+      const has = (field: string) => hasField(body, field);
+      const ceiling = this.maxOutputTokensCeiling();
+      const main = resolvePair(
+        body,
+        "provider",
+        "model",
+        current.provider,
+        current.model
+      );
+      const cheap = resolvePair(
+        body,
+        "cheapProvider",
+        "cheapModel",
+        current.cheapProvider,
+        current.cheapModel
+      );
+      const fallback = resolvePair(
+        body,
+        "fallbackProvider",
+        "fallbackModel",
+        current.fallbackProvider,
+        current.fallbackModel
+      );
+      const next = new AgentProfile({
+        ...current,
+        name: has("name")
+          ? parseRequiredText(
+              body.name,
+              "name",
+              AGENT_PROFILE_LIMITS.name.max
+            )
+          : current.name,
+        role: has("role")
+          ? parseOptionalText(
+              body.role,
+              "role",
+              AGENT_PROFILE_LIMITS.role.max,
+              true
+            )
+          : current.role,
+        description: has("description")
+          ? parseOptionalText(
+              body.description,
+              "description",
+              AGENT_PROFILE_LIMITS.description.max,
+              true
+            )
+          : current.description,
+        department: has("department")
+          ? parseOptionalText(
+              body.department,
+              "department",
+              AGENT_PROFILE_LIMITS.department.max,
+              true
+            )
+          : current.department,
+        persona: has("persona")
+          ? parseOptionalText(
+              body.persona,
+              "persona",
+              AGENT_PROFILE_LIMITS.persona.max
+            ) ?? ""
+          : current.persona,
+        replyStyle: has("replyStyle")
+          ? parseReplyStyle(body.replyStyle)
+          : current.replyStyle,
+        provider: main.touched ? main.provider ?? "" : current.provider,
+        model: main.touched ? main.model ?? "" : current.model,
+        cheapProvider: cheap.touched ? cheap.provider : current.cheapProvider,
+        cheapModel: cheap.touched ? cheap.model : current.cheapModel,
+        fallbackProvider: fallback.touched
+          ? fallback.provider
+          : current.fallbackProvider,
+        fallbackModel: fallback.touched ? fallback.model : current.fallbackModel,
+        reasoningEffort: has("reasoningEffort")
+          ? parseReasoningEffort(body.reasoningEffort)
+          : current.reasoningEffort,
+        maxTokens: has("maxTokens")
+          ? parseMaxTokens(body.maxTokens, ceiling)
+          : current.maxTokens,
+        toolsMode: has("toolsMode")
+          ? parseToolsMode(body.toolsMode)
+          : current.toolsMode,
+        tools: has("tools")
+          ? parseStringList(body.tools, "tools", AGENT_PROFILE_LIMITS.tools.max)
+          : current.tools ?? [],
+        skills: has("skills")
+          ? parseStringList(
+              body.skills,
+              "skills",
+              AGENT_PROFILE_LIMITS.skills.max
+            )
+          : current.skills ?? [],
+        approvalMode: has("approvalMode")
+          ? parseApprovalMode(body.approvalMode)
+          : current.approvalMode,
+        useMemory: has("useMemory")
+          ? parseBoolean(body.useMemory, "useMemory")
+          : current.useMemory,
+        projectInstructions: has("projectInstructions")
+          ? parseBoolean(body.projectInstructions, "projectInstructions")
+          : current.projectInstructions,
+        memory: has("memory")
+          ? parseOptionalText(
+              body.memory,
+              "memory",
+              AGENT_PROFILE_LIMITS.memory.max
+            )
+          : current.memory,
+        handoff: has("handoff")
+          ? parseOptionalText(
+              body.handoff,
+              "handoff",
+              AGENT_PROFILE_LIMITS.handoff.max
+            )
+          : current.handoff,
+        settings: has("settings")
+          ? sanitizeSettings(body.settings)
+          : current.settings,
+        updatedAt: Date.now(),
+      });
+      await this.profiles().update(next, ...args);
+      this.cache.set(id, next);
+      return this.viewOf(id, false, ...args);
     });
-    return this.view(await this.profiles().update(next, ...args));
   }
 
   /**
-   * @description Delete a draft profile.
+   * @description The names of the teams that use an agent
+   * @param {string} id - the agent profile id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<string[]>} the team names, empty when it is in none.
+   * @private
+   */
+  private async teamsOf(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const hierarchies = tryService<{
+      list(
+        filter?: { namespace?: string; ownerId?: string; rootAgentId?: string },
+        ...args: MaybeContextualArg<any>[]
+      ): Promise<
+        Array<{ name?: string; nodes?: Array<{ agentProfileId?: string }> }>
+      >;
+    }>("harness-agent-hierarchies");
+    if (!hierarchies || typeof hierarchies.list !== "function") return [];
+    const views = await hierarchies.list({}, ...args);
+    return views
+      .filter((view) =>
+        (view.nodes ?? []).some((node) => node.agentProfileId === id)
+      )
+      .map((view) => view.name ?? "")
+      .filter(Boolean);
+  }
+
+  /**
+   * @description Delete a draft profile and its versions.
+   * @summary Refuses an agent used by one or more teams with `409`, naming the
+   * teams; otherwise deletes the versions and the profile.
    * @param {string} id - the agent profile id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<void>}
    * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @throws {AgentProfileConflictError} `409` when a team still uses the agent.
    * @category Studio
    */
   async remove(id: string, ...args: MaybeContextualArg<any>): Promise<void> {
-    await this.row(id, ...args);
-    await this.profiles().delete(id, ...args);
+    return this.withAgentLock(id, async () => {
+      await this.row(id, ...args);
+      const teams = await this.teamsOf(id, ...args);
+      if (teams.length) {
+        throw new AgentProfileConflictError(
+          `Agent "${id}" is in use by team(s): ${teams.join(", ")}`
+        );
+      }
+      const versions = (await this.versions()
+        .select()
+        .execute(...args)) as AgentProfileVersion[];
+      for (const version of versions) {
+        if (version.agentProfileId !== id) continue;
+        await this.versions().delete(version.id, ...args);
+      }
+      await this.profiles().delete(id, ...args);
+      this.cache.delete(id);
+    });
   }
 
   /**
    * @description Publish the current draft as a new immutable revision.
-   * @summary Requires a name, persona, and primary model; snapshots the
-   * redacted state, assigns a content hash, links the
-   * {@link AgentProfileVersion}, and stamps the profile with the published
-   * revision.
+   * @summary Requires a name and a persona; a pair is optional (an empty pair
+   * follows the default of the application at run time). Freezes the runtime
+   * content after the fill, computes a fresh content hash, links the
+   * {@link AgentProfileVersion} and stamps the profile with the published
+   * revision. Compares the two contents, never the stored hash: nothing that
+   * runs changed answers `409` and creates no version.
    * @param {string} id - the agent profile id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentProfileVersionView>} the published version.
-   * @throws {AgentProfileValidationError} when a required field is missing.
+   * @throws {AgentProfileValidationError} `422` when a required field is missing.
+   * @throws {AgentProfileConflictError} `409` when nothing that runs changed.
    * @throws {AgentProfileNotFoundError} when no profile has that id.
    * @category Studio
    */
@@ -471,42 +1141,117 @@ export class AgentProfileService extends Service {
     id: string,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileVersionView> {
-    const current = await this.row(id, ...args);
-    const issues: Array<{ code: string; message: string }> = [];
-    if (!current.name?.trim()) issues.push({ code: "name", message: "A name is required" });
-    if (!current.persona?.trim())
-      issues.push({ code: "persona", message: "A persona is required" });
-    if (!current.model?.trim())
-      issues.push({ code: "model", message: "A primary model is required" });
-    if (issues.length) {
-      throw new AgentProfileValidationError(
-        `Agent "${id}" is invalid and cannot be published`,
-        issues
+    return this.withAgentLock(id, async () => {
+      const current = await this.row(id, ...args);
+      const issues: Array<{ code: string; message: string }> = [];
+      if (!current.name?.trim()) {
+        issues.push({ code: "name", message: "A name is required" });
+      }
+      if (!current.persona?.trim()) {
+        issues.push({ code: "persona", message: "A persona is required" });
+      }
+      if (issues.length) {
+        throw new AgentProfileValidationError(
+          `Agent "${id}" is invalid and cannot be published`,
+          issues
+        );
+      }
+      const snapshot = this.contentOf(current);
+      const latestRevision = Math.max(
+        current.publishedRevision ?? 0,
+        current.revision ?? 0
       );
-    }
-    const snapshot = this.snapshotOf(current);
-    const contentHash = hashProfile(snapshot);
-    const revision = (current.revision ?? 0) + 1;
-    const now = Date.now();
-    const version = new AgentProfileVersion({
-      id: `${id}:v${revision}`,
-      agentProfileId: id,
-      revision,
-      contentHash,
-      snapshot,
-      createdAt: now,
+      if (latestRevision > 0) {
+        const previous = await this.readVersionRow(id, latestRevision, ...args);
+        if (previous && sameContent(this.contentOf(previous.snapshot), snapshot)) {
+          throw new AgentProfileConflictError(
+            `Agent "${id}" has no changes to publish`
+          );
+        }
+      }
+      const contentHash = hashProfile(snapshot);
+      const revision = latestRevision + 1;
+      const now = Date.now();
+      const version = new AgentProfileVersion({
+        id: `${id}:v${revision}`,
+        agentProfileId: id,
+        revision,
+        contentHash,
+        snapshot,
+        createdAt: now,
+      });
+      await this.versions().create(version, ...args);
+      const next = new AgentProfile({
+        ...current,
+        revision,
+        publishedRevision: revision,
+        contentHash,
+        publishedAt: now,
+        updatedAt: now,
+      });
+      await this.profiles().update(next, ...args);
+      this.cache.set(id, next);
+      return this.versionView(version);
     });
-    await this.versions().create(version, ...args);
-    const next = new AgentProfile({
-      ...current,
-      revision,
-      publishedRevision: revision,
-      contentHash,
-      publishedAt: now,
-      updatedAt: now,
+  }
+
+  /**
+   * @description Copy the frozen content of one published revision onto the draft.
+   * @summary Restores the content of a version into the draft row; the published
+   * version stays in use until the next publish. Bookkeeping columns and the
+   * department are kept as stored.
+   * @param {string} id - the agent profile id.
+   * @param {number} revision - the published revision to restore.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileView>} the restored draft as stored.
+   * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @throws {AgentProfileVersionNotFoundError} when that revision is missing.
+   * @category Studio
+   */
+  async restore(
+    id: string,
+    revision: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileView> {
+    return this.withAgentLock(id, async () => {
+      const current = await this.row(id, ...args);
+      const version = await this.readVersionRow(id, revision, ...args);
+      if (!version) {
+        throw new AgentProfileVersionNotFoundError(
+          `Agent "${id}" has no published revision ${revision}`
+        );
+      }
+      const restored = this.contentOf(version.snapshot);
+      const next = new AgentProfile({
+        ...current,
+        name: restored.name,
+        role: restored.role,
+        description: restored.description,
+        persona: restored.persona,
+        replyStyle: restored.replyStyle,
+        provider: restored.provider,
+        model: restored.model,
+        cheapProvider: restored.cheapProvider,
+        cheapModel: restored.cheapModel,
+        fallbackProvider: restored.fallbackProvider,
+        fallbackModel: restored.fallbackModel,
+        reasoningEffort: restored.reasoningEffort,
+        maxTokens: restored.maxTokens,
+        toolsMode: restored.toolsMode,
+        tools: restored.tools,
+        skills: restored.skills,
+        approvalMode: restored.approvalMode,
+        useMemory: restored.useMemory,
+        projectInstructions: restored.projectInstructions,
+        memory: restored.memory,
+        handoff: restored.handoff,
+        settings: restored.settings,
+        updatedAt: Date.now(),
+      });
+      await this.profiles().update(next, ...args);
+      this.cache.set(id, next);
+      return this.viewOf(id, false, ...args);
     });
-    await this.profiles().update(next, ...args);
-    return this.versionView(version);
   }
 
   /**
@@ -522,7 +1267,9 @@ export class AgentProfileService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileVersionView[]> {
     await this.row(id, ...args);
-    const rows = (await this.versions().select().execute(...args)) as AgentProfileVersion[];
+    const rows = (await this.versions()
+      .select()
+      .execute(...args)) as AgentProfileVersion[];
     return rows
       .filter((row) => row.agentProfileId === id)
       .sort((left, right) => right.revision - left.revision)
@@ -543,24 +1290,107 @@ export class AgentProfileService extends Service {
     revision: number,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileVersionView> {
-    try {
-      const row = await this.versions().read(`${id}:v${revision}`, ...args);
-      return this.versionView(row);
-    } catch (error) {
-      if (error instanceof NotFoundError) {
+    const row = await this.readVersionRow(id, revision, ...args);
+    if (!row) {
+      throw new AgentProfileVersionNotFoundError(
+        `Agent "${id}" has no published revision ${revision}`
+      );
+    }
+    return this.versionView(row);
+  }
+
+  /**
+   * @description Resolve an agent into what it is when it runs.
+   * @summary The one place that says what an agent is at run time: the revision
+   * asked, else the published version, else the draft. An older row is filled by
+   * the rules of the switch of source; an empty provider/model pair becomes the
+   * default route of the application at that moment.
+   * @param {string} id - the agent profile id.
+   * @param {number} [revision] - a specific published revision to resolve.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentRuntime>} the runtime description.
+   * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @throws {AgentProfileVersionNotFoundError} when the asked revision is missing.
+   * @category Studio
+   */
+  async runtimeOf(
+    id: string,
+    revision?: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentRuntime> {
+    const row = await this.row(id, ...args);
+    let source: AgentProfileFillInput = row;
+    let contentRevision: number | undefined;
+    if (revision !== undefined && revision !== null) {
+      const version = await this.readVersionRow(id, revision, ...args);
+      if (!version) {
         throw new AgentProfileVersionNotFoundError(
           `Agent "${id}" has no published revision ${revision}`
         );
       }
-      throw error instanceof HarnessError ? error : new StudioError(error);
+      source = version.snapshot;
+      contentRevision = revision;
+    } else if (
+      row.publishedRevision !== undefined &&
+      row.publishedRevision !== null
+    ) {
+      const version = await this.readVersionRow(
+        id,
+        row.publishedRevision,
+        ...args
+      );
+      if (version) {
+        source = version.snapshot;
+        contentRevision = row.publishedRevision;
+      }
     }
+    return this.runtimeFrom(row.id, source, contentRevision);
+  }
+
+  /**
+   * @description Build the runtime description of one agent content
+   * @summary Shared by {@link runtimeOf} and the test bench (which tests the
+   * draft): fills the content, builds the system text, resolves the route and
+   * the reserves against the default of the application at this moment.
+   * @param {string} agentId - the agent profile id.
+   * @param {AgentProfileFillInput} source - the row or version snapshot.
+   * @param {number} [revision] - the revision the content came from, when published.
+   * @returns {AgentRuntime} the runtime description.
+   * @private
+   */
+  private runtimeFrom(
+    agentId: string,
+    source: AgentProfileFillInput,
+    revision: number | undefined
+  ): AgentRuntime {
+    const defaultRoute = this.defaultRoute();
+    const filled = fillAgentProfile(source, {
+      defaultProvider: defaultRoute.provider || undefined,
+    });
+    const route = resolveAgentRoute(filled, defaultRoute);
+    return {
+      agentId,
+      ...(revision !== undefined ? { revision } : {}),
+      systemPrompt: composeAgentSystemPrompt(filled),
+      route,
+      reserves: agentReserves(filled),
+      ...(filled.reasoningEffort ? { effort: filled.reasoningEffort } : {}),
+      ...(filled.maxTokens !== undefined ? { maxTokens: filled.maxTokens } : {}),
+      toolsMode: filled.toolsMode ?? "only",
+      tools: filled.tools ?? [],
+      skills: filled.skills ?? [],
+      ...(filled.approvalMode ? { approvalMode: filled.approvalMode } : {}),
+      useMemory: filled.useMemory ?? true,
+      projectInstructions: filled.projectInstructions ?? true,
+    };
   }
 
   /**
    * @description Resolve a cached agent into a workflow agent selection.
    * @summary Synchronous cache lookup used by the executor's `agent` blocks;
    * returns `undefined` when the profile has not been listed, read, or
-   * preloaded yet.
+   * preloaded yet. An empty model pair is answered with the default route of
+   * the application at this moment.
    * @param {string} id - the agent profile id.
    * @returns {WorkflowAgentSelection|undefined} the selection, or `undefined`.
    * @category Studio
@@ -585,7 +1415,7 @@ export class AgentProfileService extends Service {
    * @description Read a profile and resolve it to a workflow agent selection.
    * @summary Unlike {@link resolveAgent}, this reads through the repository
    * when the profile is not cached, and returns `undefined` instead of throwing
-   * when it does not exist.
+   * when it does not exist. An empty model pair answers the default route.
    * @param {string} id - the agent profile id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowAgentSelection|undefined>} the selection, or
@@ -606,42 +1436,23 @@ export class AgentProfileService extends Service {
 
   /**
    * @description Run a one-shot prompt against a profile through the test bench.
-   * @summary Resolves the LLM (or the injected override), streams the profile
-   * persona plus the request input, records the usage through the cost sink,
-   * and returns the combined output with token and cost totals. Before calling
-   * the LLM it reserves a slot from the per-agent rolling-window ledger, so a
-   * call that exceeds the call or spend ceiling is rejected with a 429
+   * @summary Always tests the draft (never the published version). Builds the
+   * whole system text, resolves the provider and model pair (empty follows the
+   * default of the application), gets the client of that pair through
+   * `LlmSelector.clientFor` without touching the active provider, sends the
+   * effort and output limit, records the usage under the provider and model
+   * that answered, and returns the combined output with token and cost totals.
+   * Before calling the LLM it reserves a slot from the per-agent rolling-window
+   * ledger, so a call past the call or spend ceiling is rejected with a 429
    * `StudioError` before any provider spend occurs.
    * @param {string} id - the agent profile id.
-   * @param {AgentTestBenchRequest} request - the test prompt and optional
-   * provider/model overrides.
+   * @param {AgentTestBenchRequest} request - the test prompt.
    * @param {AgentTestBenchOverrides} [overrides] - optional LLM and cost sinks.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentTestBenchResult>} the aggregated output, usage, and cost.
    * @throws {StudioError} when the input is empty, no LLM is available, or a
    * test-bench ceiling is reached.
    * @throws {AgentProfileNotFoundError} when no profile has that id.
-   * @mermaid
-   * sequenceDiagram
-   *   autonumber
-   *   participant C as Caller
-   *   participant S as AgentProfileService
-   *   participant L as LlmServiceLike
-   *   participant K as WorkflowCostSink
-   *   C->>S: testBench(id, request, overrides)
-   *   activate S
-   *   S->>S: guardTestBench(id) reserve slot
-   *   Note over S: 429 StudioError when<br/>call or spend ceiling hit
-   *   S->>L: stream(persona + input)
-   *   activate L
-   *   L-->>S: text deltas + usage
-   *   deactivate L
-   *   S->>K: record(provider, model, usage)
-   *   activate K
-   *   K-->>S: priced cost row
-   *   deactivate K
-   *   S-->>C: AgentTestBenchResult
-   *   deactivate S
    * @category Studio
    */
   async testBench(
@@ -651,42 +1462,57 @@ export class AgentProfileService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<AgentTestBenchResult> {
     const profile = await this.row(id, ...args);
-    const input = requiredText(request?.input, "input", 20000);
-    const llm = overrides.llm ?? (await this.defaultLlm());
+    const input = parseRequiredText(request?.input, "input", 20_000);
+    const runtime = this.runtimeFrom(id, profile, undefined);
+    const route = runtime.route;
+    let llm = overrides.llm;
+    if (!llm) {
+      const selector = tryService<{
+        clientFor(
+          provider: string,
+          model: string,
+          ...args: MaybeContextualArg<any>[]
+        ): Promise<LlmServiceLike>;
+      }>("harness-llm");
+      if (selector && typeof selector.clientFor === "function") {
+        if (!route.provider || !route.model) {
+          throw new StudioError(
+            "No LLM provider is configured for the agent test bench"
+          );
+        }
+        try {
+          llm = await selector.clientFor(route.provider, route.model, ...args);
+        } catch (error) {
+          throw error instanceof HarnessError ? error : new StudioError(error);
+        }
+      } else {
+        llm = await this.defaultLlm();
+      }
+    }
     if (!llm) {
       throw new StudioError("No LLM is available to run the agent test bench");
     }
-    const provider =
-      optionalText(request.provider, "provider", 120) ??
-      optionalText(profile.provider, "provider", 120) ??
-      (llm as { provider?: string }).provider ??
-      "unknown";
-    const model =
-      optionalText(request.model, "model", 200) ??
-      optionalText(profile.model, "model", 200) ??
-      (llm as { modelName?: string }).modelName ??
-      "unknown";
     const ledgerEntry = this.guardTestBench(id, Date.now());
+    const llmRequest: LlmRequest = {
+      model: route.model,
+      ...(runtime.systemPrompt ? { system: runtime.systemPrompt } : {}),
+      messages: [{ id: `user-${id}`, role: "user" as const, content: input }],
+      ...(runtime.effort ? { reasoning: { effort: runtime.effort } } : {}),
+      maxTokens: this.outputLimitOf(runtime.maxTokens),
+    };
     let output = "";
-    const response = await llm.stream(
-      {
-        model,
-        messages: [
-          ...(profile.persona
-            ? [{ id: `system-${id}`, role: "system" as const, content: profile.persona }]
-            : []),
-          { id: `user-${id}`, role: "user" as const, content: input },
-        ],
-      },
-      (chunk) => {
-        if (chunk.type === "text-delta") output += chunk.text;
-      }
-    );
+    const response = await llm.stream(llmRequest, (chunk) => {
+      if (chunk.type === "text-delta") output += chunk.text;
+    });
     output = output || messageText(response.message.content);
+    const answeredProvider =
+      (llm as { provider?: string }).provider?.trim() || route.provider;
+    const answeredModel =
+      (llm as { modelName?: string }).modelName?.trim() || route.model;
     const cost = overrides.cost ?? tryService<WorkflowCostSink>("harness-cost");
     const row = cost?.record({
-      provider,
-      model,
+      provider: answeredProvider,
+      model: answeredModel,
       usage: response.usage,
       agentId: id,
       blockId: `test-bench:${id}`,
@@ -694,8 +1520,8 @@ export class AgentProfileService extends Service {
     this.recordTestBenchSpend(ledgerEntry, row?.totalCost ?? 0);
     return {
       agentProfileId: id,
-      provider,
-      model,
+      provider: answeredProvider,
+      model: answeredModel,
       output,
       inputTokens: response.usage.inputTokens ?? 0,
       outputTokens: response.usage.outputTokens ?? 0,
@@ -737,90 +1563,19 @@ export class AgentProfileService extends Service {
     entry.cost += Number.isFinite(cost) ? cost : 0;
   }
 
-  private snapshotOf(row: AgentProfile): AgentProfileSnapshot {
-    return {
-      name: row.name,
-      description: row.description,
-      persona: row.persona,
-      provider: row.provider,
-      model: row.model,
-      cheapModel: row.cheapModel,
-      fallbackModel: row.fallbackModel,
-      tools: row.tools ?? [],
-      memory: row.memory,
-      handoff: row.handoff,
-      settings: redactSettings(row.settings),
-    };
-  }
-
-  private redactedSnapshot(
-    snapshot: AgentProfileSnapshot
-  ): AgentProfileSnapshot {
-    return {
-      ...snapshot,
-      settings: redactSettings(snapshot.settings),
-    };
-  }
-
   private selectionOf(row: AgentProfile): WorkflowAgentSelection {
+    const defaultRoute = this.defaultRoute();
+    const filled = fillAgentProfile(row, {
+      defaultProvider: defaultRoute.provider || undefined,
+    });
+    const route = resolveAgentRoute(filled, defaultRoute);
     return {
       id: row.id,
-      persona: row.persona,
-      provider: row.provider,
-      model: row.model,
-      cheapModel: row.cheapModel,
-      fallbackModel: row.fallbackModel,
-    };
-  }
-
-  private resolveModelSelection(
-    provider: string | undefined,
-    model: string | undefined
-  ): { provider: string | undefined; model: string } {
-    if (model) return { provider, model };
-    const server = this.serverModelSelection();
-    if (server) {
-      return { provider: provider ?? server.provider, model: server.model };
-    }
-    throw new AgentProfileValidationError(
-      "An agent profile requires a model; none was provided and no server default model is available",
-      [{ code: "model", message: "A primary model is required" }]
-    );
-  }
-
-  private serverModelSelection():
-    | { provider?: string; model: string }
-    | undefined {
-    const llm = tryService<{
-      provider?: string;
-      modelName?: string;
-      defaultSelectionSnapshot?: { provider?: string; model?: string };
-    }>("harness-llm");
-    if (!llm) return undefined;
-    const snapshot = llm.defaultSelectionSnapshot;
-    const snapshotModel =
-      typeof snapshot?.model === "string" ? snapshot.model.trim() : "";
-    if (snapshotModel) {
-      const snapshotProvider =
-        typeof snapshot?.provider === "string" ? snapshot.provider.trim() : "";
-      return {
-        ...(snapshotProvider ? { provider: snapshotProvider } : {}),
-        model: snapshotModel,
-      };
-    }
-    const modelName = (() => {
-      try {
-        return typeof llm.modelName === "string" ? llm.modelName.trim() : "";
-      } catch {
-        return "";
-      }
-    })();
-    if (!modelName) return undefined;
-    const provider =
-      typeof llm.provider === "string" ? llm.provider.trim() : "";
-    return {
-      ...(provider ? { provider } : {}),
-      model: modelName,
+      persona: filled.persona,
+      provider: route.provider,
+      model: route.model,
+      cheapModel: filled.cheapModel,
+      fallbackModel: filled.fallbackModel,
     };
   }
 
@@ -841,7 +1596,11 @@ export class AgentProfileService extends Service {
     id: string,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfile> {
-    const key = optionalText(id, "agentProfileId", 120);
+    const key = parseOptionalText(
+      id,
+      "agentProfileId",
+      AGENT_PROFILE_LIMITS.provider.max
+    );
     if (!key) throw new AgentProfileNotFoundError("An agent id is required");
     try {
       const row = await this.profiles().read(key, ...args);
@@ -855,22 +1614,47 @@ export class AgentProfileService extends Service {
     }
   }
 
-  private view(row: AgentProfile): AgentProfileView {
+  private view(
+    row: AgentProfile,
+    details: {
+      content: AgentProfileSnapshot;
+      provider: string;
+      model: string;
+      state: AgentProfileState;
+      callName: string;
+    }
+  ): AgentProfileView {
+    const { content, provider, model, state, callName } = details;
     return {
       id: row.id,
-      name: row.name,
-      description: row.description,
-      persona: row.persona,
-      provider: row.provider,
-      model: row.model,
-      cheapModel: row.cheapModel,
-      fallbackModel: row.fallbackModel,
-      tools: row.tools ?? [],
-      memory: row.memory,
-      handoff: row.handoff,
-      settings: redactSettings(row.settings),
+      name: content.name,
+      role: content.role,
+      description: content.description,
+      department: row.department,
+      avatar: row.avatar,
+      persona: content.persona,
+      replyStyle: content.replyStyle,
+      provider,
+      model,
+      cheapProvider: content.cheapProvider,
+      cheapModel: content.cheapModel,
+      fallbackProvider: content.fallbackProvider,
+      fallbackModel: content.fallbackModel,
+      reasoningEffort: content.reasoningEffort,
+      maxTokens: content.maxTokens,
+      toolsMode: content.toolsMode,
+      tools: content.tools,
+      skills: content.skills,
+      approvalMode: content.approvalMode,
+      useMemory: content.useMemory,
+      projectInstructions: content.projectInstructions,
+      memory: content.memory,
+      handoff: content.handoff,
+      settings: redactSettings(content.settings),
       revision: row.revision ?? 0,
       publishedRevision: row.publishedRevision,
+      state,
+      callName,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       publishedAt: row.publishedAt,
@@ -883,7 +1667,7 @@ export class AgentProfileService extends Service {
       agentProfileId: row.agentProfileId,
       revision: row.revision,
       contentHash: row.contentHash,
-      snapshot: this.redactedSnapshot(row.snapshot),
+      snapshot: this.contentOf(row.snapshot),
       createdAt: row.createdAt,
     };
   }

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import {
+  AgentProfileConflictError,
   AgentProfileNotFoundError,
   AgentProfileValidationError,
   AgentProfileVersionNotFoundError,
@@ -31,7 +32,9 @@ describe("AgentProfileService contract over a RAM adapter", () => {
       persona: "You are a careful reviewer.",
       provider: "deepseek",
       model: "deepseek-chat",
+      cheapProvider: "deepseek",
       cheapModel: "deepseek-chat",
+      fallbackProvider: "deepseek",
       fallbackModel: "deepseek-chat",
       tools: ["read", "grep", "read"],
       memory: "remember",
@@ -101,13 +104,15 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     expect(v2.revision).toBe(2);
     expect(v2.contentHash).not.toBe(v1.contentHash);
 
-    // Republishing unchanged content is stable.
-    const v3 = await unit.agents.publish(created.id);
-    expect(v3.revision).toBe(3);
-    expect(v3.contentHash).toBe(v2.contentHash);
+    // Republishing unchanged content is refused with 409 and creates no version.
+    const unchanged = await unit.agents
+      .publish(created.id)
+      .catch((error) => error);
+    expect(unchanged).toBeInstanceOf(AgentProfileConflictError);
+    expect((unchanged as AgentProfileConflictError).code).toBe(409);
 
     const versions = await unit.agents.versionsOf(created.id);
-    expect(versions.map((version) => version.revision)).toEqual([3, 2, 1]);
+    expect(versions.map((version) => version.revision)).toEqual([2, 1]);
 
     await expect(
       unit.agents.getVersion(created.id, 9)

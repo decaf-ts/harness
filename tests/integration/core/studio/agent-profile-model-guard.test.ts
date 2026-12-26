@@ -1,17 +1,16 @@
 import "reflect-metadata";
-import { AgentProfileValidationError } from "../../../../src/backend/core/studio/errors";
 import {
   bootStudioWorkflowUnit,
   type StudioWorkflowUnit,
 } from "../workflow/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-describe("AgentProfileService empty-model create guard over a RAM adapter", () => {
+describe("AgentProfileService empty model pair over a RAM adapter", () => {
   let unit: StudioWorkflowUnit;
 
   beforeEach(async () => {
-    // This unit boots no `harness-llm`, so there is no server default model to
-    // fall back to and a create without a model must be rejected outright.
+    // This unit boots no `harness-llm`; an empty provider/model pair is now
+    // stored empty and becomes the default of the application at run time.
     unit = await bootStudioWorkflowUnit("agent-profile-model-guard");
   });
 
@@ -19,19 +18,30 @@ describe("AgentProfileService empty-model create guard over a RAM adapter", () =
     await unit.dispose();
   });
 
-  it("rejects an empty-model create with 422 and never persists the profile", async () => {
-    const error = await unit.agents
-      .create({ name: "No Model" })
+  it("stores an empty pair empty and rejects one of the pair alone with 400", async () => {
+    const created = await unit.agents.create({ name: "No Model" });
+
+    expect(created.provider).toBe("");
+    expect(created.model).toBe("");
+    expect(created.state).toBe("draft");
+    expect(created.callName).toBe("no-model");
+
+    const fetched = await unit.agents.getStored(created.id);
+    expect(fetched.provider).toBe("");
+    expect(fetched.model).toBe("");
+
+    const providerError = await unit.agents
+      .create({ name: "Only Provider", provider: "mock" } as any)
       .catch((caught) => caught);
+    expect((providerError as any)?.code).toBe(400);
 
-    expect(error).toBeInstanceOf(AgentProfileValidationError);
-    expect((error as AgentProfileValidationError).code).toBe(422);
-    expect((error as AgentProfileValidationError).issues).toEqual(
-      expect.arrayContaining([expect.objectContaining({ code: "model" })])
-    );
+    const modelError = await unit.agents
+      .create({ name: "Only Model", model: "mock-model" } as any)
+      .catch((caught) => caught);
+    expect((modelError as any)?.code).toBe(400);
 
-    const profiles = await unit.agents.list();
-    expect(profiles).toHaveLength(0);
-    expect(profiles.some((profile) => profile.name === "No Model")).toBe(false);
+    expect((await unit.agents.list()).map((entry) => entry.name)).toEqual([
+      "No Model",
+    ]);
   });
 });

@@ -25,4 +25,5 @@ export * from "./llm/decorators";
 export * from "./llm/models";
 export * from "./settings";
 export * from "./skills";
+export * from "./agents";
 export type * from "./externals";
