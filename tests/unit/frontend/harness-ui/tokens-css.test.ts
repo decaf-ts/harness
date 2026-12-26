@@ -189,8 +189,16 @@ const tokensDark = tokensBlocks.find(
 );
 if (!tokensRoot || !tokensDark)
   throw new Error("tokens.css must define :root and .dcf-palette-dark");
-const lightTokens = new Map(tokensRoot.decls.map((d) => [d.name, d.value]));
-const darkTokens = new Map(tokensDark.decls.map((d) => [d.name, d.value]));
+const BRIDGE_NAME = "--dcf-background-color";
+const BRIDGE_VALUE = "var(--dcf-harness-bg)";
+const isHarnessName = (name: string): boolean =>
+  /^--dcf-harness-[a-z0-9_-]+$/.test(name);
+const harnessDecls = (block: Block) =>
+  block.decls.filter((decl) => isHarnessName(decl.name));
+const bridgeDecls = (block: Block) =>
+  block.decls.filter((decl) => decl.name === BRIDGE_NAME);
+const lightTokens = new Map(harnessDecls(tokensRoot).map((d) => [d.name, d.value]));
+const darkTokens = new Map(harnessDecls(tokensDark).map((d) => [d.name, d.value]));
 
 const varDecls = collectDecls(varsCss);
 const varsByName = new Map<string, string[]>();
@@ -555,6 +563,21 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
     expect(forAngular).toBeLessThan(harness);
     expect(harness).toBeLessThan(override);
   });
+
+  it("places the harness page colour bridge after the library declarations", () => {
+    const compiled = compiledStyles();
+    const libraryLight = compiled.lastIndexOf("--dcf-background-color: white");
+    const libraryDark = compiled.lastIndexOf(
+      "--dcf-background-color: var(--dcf-color-gray-9)"
+    );
+    const bridge = compiled.indexOf(
+      "--dcf-background-color: var(--dcf-harness-bg)"
+    );
+    expect(libraryLight).toBeGreaterThanOrEqual(0);
+    expect(libraryDark).toBeGreaterThanOrEqual(0);
+    expect(bridge).toBeGreaterThan(libraryLight);
+    expect(bridge).toBeGreaterThan(libraryDark);
+  });
 });
 
 describe("[C2] variables.css starts with the four imports in order", () => {
@@ -600,14 +623,24 @@ describe("[C3] every Table A variable is overridden by var(--dcf-harness-<slug>)
 });
 
 describe("[C4] token namespaces and host references", () => {
-  it("tokens.css declares only --dcf-harness-* custom properties", () => {
+  it("tokens.css declares only --dcf-harness-* custom properties plus the page colour bridge", () => {
     const allNames = [...tokensRoot.decls, ...tokensDark.decls].map(
       (decl) => decl.name
     );
     expect(allNames.length).toBeGreaterThan(0);
-    for (const name of allNames) {
-      expect(name).toMatch(/^--dcf-harness-[a-z0-9_-]+$/);
-    }
+    const nonHarness = allNames.filter(
+      (name) => !isHarnessName(name) && name !== BRIDGE_NAME
+    );
+    expect(nonHarness).toEqual([]);
+  });
+
+  it("bridges --dcf-background-color to --dcf-harness-bg in light and dark", () => {
+    expect(bridgeDecls(tokensRoot)).toEqual([
+      { name: BRIDGE_NAME, value: BRIDGE_VALUE },
+    ]);
+    expect(bridgeDecls(tokensDark)).toEqual([
+      { name: BRIDGE_NAME, value: BRIDGE_VALUE },
+    ]);
   });
 
   it("variables.css mapped Table A declarations reference no host tokens", () => {
@@ -892,7 +925,8 @@ describe("[C27] tokens.css declares the 139 harness names from Tables A and B", 
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));
     }
     for (const decl of [...tokensRoot.decls, ...tokensDark.decls]) {
-      expect(decl.name).toMatch(/^--dcf-harness-/);
+      expect(decl.name === BRIDGE_NAME || isHarnessName(decl.name)).toBe(true);
+      if (decl.name === BRIDGE_NAME) expect(decl.value).toBe(BRIDGE_VALUE);
     }
   });
 });

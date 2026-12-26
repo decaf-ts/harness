@@ -114,6 +114,7 @@ describe("ThemePaletteService", () => {
   it.each(modes)("$name: the swatch shows the tokens the page gets", ({ page, item }) => {
     const css = buildPaletteStylesheet();
     const tokens = rule(css, page);
+    expect(tokens["--dcf-background-color"]).toBe("var(--dcf-harness-bg)");
     expect(rule(css, item)).toEqual({
       "--dcf-swatch-bg": tokens["--dcf-harness-bg"],
       "--dcf-swatch-primary": tokens["--dcf-harness-color-primary"],

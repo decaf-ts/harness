@@ -30,6 +30,8 @@
   --dcf-harness-content-background: oklch(0.985 0 0);
   --dcf-harness-alias-surface-canvas: oklch(0.985 0 0);
   --dcf-harness-bg: #fafafa;
+  /* Bridges the library page colour to the harness page colour. */
+  --dcf-background-color: var(--dcf-harness-bg);
   --dcf-harness-bg-1: oklch(1 0 0);
   --dcf-harness-bg-2: oklch(0.955 0 0);
   --dcf-harness-decaf-border-color: oklch(0 0 0 / 8%);
@@ -250,6 +252,7 @@
   --dcf-harness-content-background: oklch(0.21 0.002 250);
   --dcf-harness-alias-surface-canvas: oklch(0.21 0.002 250);
   --dcf-harness-bg: #18191a;
+  --dcf-background-color: var(--dcf-harness-bg);
   --dcf-harness-bg-1: oklch(0.25 0.002 250);
   --dcf-harness-bg-2: oklch(0.295 0.002 250);
   --dcf-harness-decaf-border-color: oklch(1 0 0 / 7%);

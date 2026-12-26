@@ -188,7 +188,8 @@ const declarations = (p: IThemePalette, dark: boolean, libraryGrays = false): st
     // The library paints dark icons and the diagram focus ring from the primary
     // channels; the dark rule recomputes the ring inside nested dark elements.
     `--dcf-color-primary-rgb:${channels(primary).join(", ")};` +
-    `--dcf-focus-ring:0 0 0 3px rgba(var(--dcf-color-primary-rgb), 0.25);`
+    `--dcf-focus-ring:0 0 0 3px rgba(var(--dcf-color-primary-rgb), 0.25);` +
+    `--dcf-background-color:var(--dcf-harness-bg);`
   );
 };
 
