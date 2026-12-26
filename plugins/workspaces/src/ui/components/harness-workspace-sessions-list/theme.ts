@@ -118,10 +118,6 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly archivedEmptyIcon: string;
   readonly archivedEmptyText: string;
   readonly archivedEmptyAction: string;
-  readonly archiveActivity: string;
-  readonly archiveStatus: string;
-  readonly archiveError: string;
-  readonly archiveActions: string;
   readonly overflowButton: string;
   readonly searchBox: string;
   readonly searchInput: string;
@@ -195,10 +191,6 @@ export const harnessWorkspaceSessionsListTheme = {
   archivedEmptyText: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   archivedEmptyAction:
     'cursor-pointer bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  archiveActivity: 'm-0 flex list-disc flex-col gap-1 pl-5 text-sm leading-[calc(var(--dcf-font-size)*22/14)] text-[var(--dcf-harness-fg)]',
-  archiveStatus: 'm-0 mt-3 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
-  archiveError: 'm-0 mt-3 text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-color-text-danger)]',
-  archiveActions: 'flex w-full flex-wrap items-center justify-end gap-2',
   overflowButton:
     'flex h-7 w-full items-center rounded-lg bg-transparent pr-3 pl-7 text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchBox: 'mx-1 mt-0.5 mb-1.5 flex items-center gap-1',

@@ -1,0 +1,56 @@
+<ngx-decaf-harness-modal
+  [open]="store.archiveDialog() !== null"
+  (closeEvent)="store.dismissArchiveDialog()"
+  [title]="'harness.sessionsList.archive.confirm.title' | translate"
+  [description]="store.archiveDescription()"
+  [closeOnEscape]="!store.archiveBusy()"
+  data-testid="sessions-list-archive-dialog"
+>
+  <ngx-decaf-harness-modal-section>
+    @if (store.archiveActivityLines().length) {
+      <ul
+        [class]="theme.archiveActivity"
+        [attr.aria-label]="'harness.sessionsList.archive.confirm.activity' | translate"
+        data-testid="sessions-list-archive-activity"
+      >
+        @for (line of store.archiveActivityLines(); track line.key) {
+          <li>{{ line.text }}</li>
+        }
+      </ul>
+    }
+    @if (store.archiveBusy()) {
+      <p [class]="theme.archiveStatus" role="status" aria-live="polite" data-testid="sessions-list-archive-pending">
+        {{ 'harness.sessionsList.archive.confirm.pending' | translate }}
+      </p>
+    }
+    @if (store.archiveError(); as error) {
+      <p [class]="theme.archiveError" role="alert" aria-live="assertive" data-testid="sessions-list-archive-error">
+        {{ error }}
+      </p>
+    }
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="theme.archiveActions">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      data-modal-autofocus
+      data-testid="sessions-list-archive-cancel"
+      [disabled]="store.archiveBusy()"
+      (clickEvent)="store.dismissArchiveDialog()"
+    >
+      {{ 'harness.sessionsList.archive.confirm.cancel' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      data-testid="sessions-list-archive-confirm"
+      [disabled]="store.archiveBusy()"
+      (clickEvent)="store.confirmArchiveDialog()"
+    >
+      @if (store.archiveBusy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ 'harness.sessionsList.archive.confirm.action' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>
