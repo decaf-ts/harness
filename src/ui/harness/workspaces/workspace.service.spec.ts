@@ -1736,7 +1736,12 @@ describe('WorkspaceService unsent drafts across reloads', () => {
   const api = {
     listWorkspaces: vi.fn(async () => []),
     listSessions: vi.fn(async () => []),
-    history: vi.fn(async () => []),
+    history: vi.fn(async () => [] as Array<Record<string, unknown>>),
+    getSession: vi.fn(async (sessionId: string) => ({
+      sessionId,
+      running: false,
+      pendingMessages: [] as string[],
+    })),
     branch: vi.fn(async () => ({ branch: null })),
     pendingInteractions: vi.fn(async () => []),
     terminalInteractions: vi.fn(async () => []),
@@ -1807,10 +1812,23 @@ describe('WorkspaceService unsent drafts across reloads', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    api.history.mockReset().mockResolvedValue([]);
+    api.getSession.mockReset().mockImplementation(async (sessionId: string) => ({
+      sessionId,
+      running: false,
+      pendingMessages: [],
+    }));
     localStorage.clear();
     sessionStorage.clear();
     toastError = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
   });
+
+  const finishedTurn = [
+    { id: 'source:0', sessionId: 'source', seq: 0, type: 'turn/start', payload: { turnId: 't1', inputId: 'u1' }, ts: 0 },
+    { id: 'source:1', sessionId: 'source', seq: 1, type: 'user/message', payload: { id: 'u1', content: 'earlier', role: 'user' }, ts: 1 },
+    { id: 'source:2', sessionId: 'source', seq: 2, type: 'assistant/message', payload: { message: { id: 'a1', role: 'assistant', content: 'answer' } }, ts: 2 },
+    { id: 'source:3', sessionId: 'source', seq: 3, type: 'turn/end', payload: { turnId: 't1', status: 'done' }, ts: 3 },
+  ];
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -2075,6 +2093,66 @@ describe('WorkspaceService unsent drafts across reloads', () => {
       text: 'old waiting message',
       attachments: [],
     });
+  });
+
+  it('recovers an old queued entry of a restored conversation with a transcript and sends a normal waiting message', async () => {
+    api.history.mockResolvedValue(finishedTurn);
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:old',
+          text: 'old waiting message',
+          attachments: [{ id: 'attachment:old', name: 'old.txt', mime: 'text/plain', size: 5 }],
+        },
+      ])
+    );
+    build('ws-1', null);
+    service.sessions.set([{ ...row('source', 'Conversation') } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(
+      () => expect(engine.error()).toBe('harness.workspace.composer.queueAttachmentsUnavailable'),
+      { timeout: 2000 }
+    );
+    expect(engine.send).not.toHaveBeenCalled();
+    expect(service.takeComposerDraft()).toMatchObject({ text: 'old waiting message', attachments: [] });
+    expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([{ id: 'queued:next', text: 'normal waiting message', attachments: [] }])
+    );
+    build('ws-1', null);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(
+      () => expect(engine.send).toHaveBeenCalledWith('normal waiting message', [], [], undefined),
+      { timeout: 2000 }
+    );
+  });
+
+  it('goes on with the restored queue once a conversation that still follows a turn settles', async () => {
+    api.history.mockResolvedValue(finishedTurn);
+    api.getSession
+      .mockResolvedValueOnce({ sessionId: 'source', running: false, pendingMessages: ['u-pending'] })
+      .mockImplementation(async (sessionId: string) => ({
+        sessionId,
+        running: false,
+        pendingMessages: [],
+      }));
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([{ id: 'queued:next', text: 'sent after settle', attachments: [] }])
+    );
+    build('ws-1', null);
+    service.sessions.set([{ ...row('source', 'Conversation') } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(
+      () => expect(engine.send).toHaveBeenCalledWith('sent after settle', [], [], undefined),
+      { timeout: 1400 }
+    );
   });
 
   it('keeps a queued message and shows its error when a queued flush fails', async () => {

@@ -770,10 +770,24 @@ export class WorkspaceService {
     } else if (this.queued().length > 0) {
       this.restoredQueueTimer = setTimeout(() => {
         this.restoredQueueTimer = null;
-        if (this.activeSessionId() !== sessionId) return;
-        if (!this.chat.running() && this.queued().length > 0) this.flushQueued();
+        this.flushRestored(sessionId);
       }, RESTORED_QUEUE_FLUSH_DELAY_MS);
     }
+  }
+
+  /**
+   * Resumes a restored queue once its conversation has settled: a conversation still
+   * following a turn or reading its log is sent back through the state machine, so a
+   * turn that ended meanwhile settles to idle and the queue goes on.
+   */
+  private flushRestored(sessionId: string): void {
+    if (this.activeSessionId() !== sessionId || !this.queued().length || this.chat.running()) return;
+    const state = this.current();
+    if (state.kind === 'loading' || state.kind === 'following') {
+      this.chatStopped(state);
+      return;
+    }
+    this.flushQueued();
   }
 
   /** Clears the in-memory queue and optionally removes its stored session key. */
