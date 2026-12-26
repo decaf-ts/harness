@@ -28,7 +28,7 @@ const items: IHarnessMenuItem[] = [
 | Input | Meaning |
 |:--|:--|
 | `open` | whether it is shown; the caller sets it back on `closeEvent` |
-| `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action` |
+| `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `title` (tooltip), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action` |
 | `label` | text key of the name of the menu; also the placeholder of the search field |
 | `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |
@@ -36,6 +36,7 @@ const items: IHarnessMenuItem[] = [
 | `searchable` | field on top that filters the rows: a combobox and a list |
 | `uid` | id of the first box, for the `aria-controls` of the trigger |
 | `testId` | starts the `data-testid` of the box, of each row (`<testId>-<id>`) and action (`…-action`) |
+| `panelTestId` | `data-testid` of the box when it is not `testId` |
 | `theme`, `className` | classes |
 
 `selectEvent` (the row; `closeEvent` comes first), `actionEvent` (the row whose second action was used; the

@@ -37,6 +37,8 @@ export interface IHarnessMenuItem {
   readonly literal?: boolean;
   /** Icon name, or an image address (`data:`, `blob:`, `http(s):` or a path). */
   readonly icon?: string;
+  /** Tooltip of the row; by default the literal label. */
+  readonly title?: string;
   readonly danger?: boolean;
   readonly separatorBefore?: boolean;
   readonly disabled?: boolean;

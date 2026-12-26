@@ -26,6 +26,7 @@ export type {
 } from "./helpers/settings-tabs";
 export * from "./components/markdown/public-api";
 export { DcfHarnessMenuComponent, harnessMenuPoint } from "./components/menu/menu.component";
+export { harnessMenuTheme } from "./components/menu/theme";
 export type {
   IHarnessMenuAction,
   IHarnessMenuItem,

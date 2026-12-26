@@ -102,6 +102,8 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   readonly searchable = input(false);
   /** Starts the `data-testid` of the box and of each row. */
   readonly testId = input("harness-menu");
+  /** `data-testid` of the box when it does not follow `testId`. */
+  readonly panelTestId = input<string | undefined>(undefined);
   /** Classes of the caller, on the first box. */
   readonly className = input("");
   /** Id of the first box: what the trigger names in `aria-controls`. */

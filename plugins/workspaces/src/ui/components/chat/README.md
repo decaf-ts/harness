@@ -31,7 +31,7 @@ Before the first message, the chat is empty and the page projects one row into
 `[chatComposerHeader]`, in the strip behind the composer card:
 
 - **Workspace selector** (`workspace-composer-workspace-trigger`): shows the active workspace title
-  and opens a dropdown of `page.workspaces()` above the card; choosing one calls
+  and opens the shared menu (`ngx-decaf-harness-menu`) of `page.workspaces()`; choosing one calls
   `WorkspaceService.selectWorkspace(id, true)`, which opens the empty conversation of that workspace
   and moves there what was written: text, a chosen command, attachments and chips. The old
   conversation is left empty. Any other change of conversation moves nothing: what was written and not

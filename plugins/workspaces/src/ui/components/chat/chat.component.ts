@@ -26,12 +26,12 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from "@angular/router";
 import {
   DcfButtonComponent,
-  DcfDropdownComponent,
-  DcfDropdownItemComponent,
   DcfIconComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessMenuComponent, harnessMenuTheme } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem, IHarnessMenuTheme } from "@decaf-ts/harness-core/ui";
 import {
   AgentChatService,
   DcfHarnessChatComponent,
@@ -58,15 +58,19 @@ import {
 import { harnessWorkspaceChatTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
+/** A row of the workspace menu, with what it does. */
+interface MenuItem extends IHarnessMenuItem {
+  readonly run: () => void;
+}
+
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-workspaces-chat",
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfDropdownComponent,
-    DcfDropdownItemComponent,
     DcfHarnessChatComponent,
+    DcfHarnessMenuComponent,
     DcfHarnessChatMicButtonComponent,
     DcfIconComponent,
     DcfTranslatePipe,
@@ -108,6 +112,25 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   );
   /** Whether the workspace selector menu is open. */
   protected readonly workspaceMenuOpen = signal(false);
+  /** Menu classes of the composer area: focus takes the alias border colour. */
+  protected readonly composerMenuTheme: Partial<IHarnessMenuTheme> = {
+    item: harnessMenuTheme.item.replace(
+      "--dcf-harness-color-brand-primary",
+      "--dcf-harness-alias-border-focus"
+    ),
+  };
+  /** Rows of the workspace selector: the open workspaces, the current one checked. */
+  protected readonly workspaceMenuItems = computed<readonly MenuItem[]>(() => {
+    const current = this.page.activeWorkspace();
+    return this.page.workspaces().map((option) => ({
+      id: `option-${option.workspaceId}`,
+      label: option.title,
+      literal: true,
+      title: option.path,
+      checked: option.workspaceId === current?.workspaceId,
+      run: () => this.handleSelectWorkspace(option.workspaceId),
+    }));
+  });
 
   /** What the chat reads and calls; every member goes to the workspace of this page. */
   readonly chatHost: HarnessChatHost = {
@@ -361,6 +384,11 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     this.workspaceMenuOpen.update((open) => !open);
   }
 
+  /** Runs the chosen row; the menu already asked to close. */
+  protected handleMenuItem(item: IHarnessMenuItem): void {
+    void (item as MenuItem).run?.();
+  }
+
   /**
    * Switches the active workspace from the new-conversation row and closes the menu.
    * @summary The row chooses where the message goes, so what is written goes with it.
@@ -368,7 +396,6 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
    * @return {void}
    */
   protected handleSelectWorkspace(workspaceId: string): void {
-    this.workspaceMenuOpen.set(false);
     void this.page.selectWorkspace(workspaceId, true);
   }
 

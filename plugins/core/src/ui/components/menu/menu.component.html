@@ -7,7 +7,7 @@
       [ariaLabel]="label() | translate: (labelParams() ?? {})"
       [baseClassName]="resolvedTheme().panel + ' ' + place.side"
       [className]="className()"
-      [attr.data-testid]="testId()"
+      [attr.data-testid]="panelTestId() ?? testId()"
       (closeEvent)="closeEvent.emit()"
     >
       @if (searchable()) {
@@ -99,7 +99,7 @@
             <ngx-decaf-icon name="check" [size]="14" />
           }
         </span>
-        <span [class]="resolvedTheme().label" [attr.title]="item.literal ? item.label : null">
+        <span [class]="resolvedTheme().label" [attr.title]="item.title ?? (item.literal ? item.label : null)">
           {{ item.literal ? item.label : (item.label | translate) }}
         </span>
         @if (item.icon && item.checked) {

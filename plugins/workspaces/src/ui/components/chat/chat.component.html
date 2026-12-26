@@ -4,7 +4,7 @@
       <div [class]="theme.composerRow" data-testid="workspace-composer-row">
         <div [class]="theme.composerRowStart">
           @if (page.activeWorkspace(); as workspace) {
-            <div [class]="theme.workspaceSelector">
+            <div #workspaceAnchor [class]="theme.workspaceSelector">
               <ngx-decaf-button
                 type="button"
                 [unstyled]="true"
@@ -26,31 +26,18 @@
                   <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
                 </span>
               </ngx-decaf-button>
-              <ngx-decaf-dropdown
-                id="workspace-composer-workspace-menu"
-                [isOpen]="workspaceMenuOpen()"
-                [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
-                [baseClassName]="theme.workspaceMenu"
-                data-testid="workspace-composer-workspace-menu"
+              <ngx-decaf-harness-menu
+                [open]="workspaceMenuOpen()"
+                [anchor]="workspaceAnchor"
+                uid="workspace-composer-workspace-menu"
+                label="harness.sessionsList.actions.switchWorkspace.aria"
+                testId="workspace-composer-workspace"
+                panelTestId="workspace-composer-workspace-menu"
+                [items]="workspaceMenuItems()"
+                [theme]="composerMenuTheme"
+                (selectEvent)="handleMenuItem($event)"
                 (closeEvent)="workspaceMenuOpen.set(false)"
-              >
-                @for (option of page.workspaces(); track option.workspaceId) {
-                  <ngx-decaf-dropdown-item
-                    [baseClassName]="theme.workspaceItem"
-                    [checked]="option.workspaceId === workspace.workspaceId"
-                    [ariaLabel]="option.title"
-                    [attr.data-testid]="'workspace-composer-workspace-option-' + option.workspaceId"
-                    (clickEvent)="handleSelectWorkspace(option.workspaceId)"
-                  >
-                    <span [class]="theme.workspaceItemLabel" [attr.title]="option.path">{{ option.title }}</span>
-                    @if (option.workspaceId === workspace.workspaceId) {
-                      <span [class]="theme.workspaceItemCheck" aria-hidden="true">
-                        <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />
-                      </span>
-                    }
-                  </ngx-decaf-dropdown-item>
-                }
-              </ngx-decaf-dropdown>
+              />
             </div>
           }
           @if (branchSeat(); as seat) {

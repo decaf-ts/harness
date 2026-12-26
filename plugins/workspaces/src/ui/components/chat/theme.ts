@@ -22,10 +22,6 @@ export interface IHarnessWorkspaceChatTheme {
   readonly workspaceFolder: string;
   readonly workspaceTitle: string;
   readonly workspaceChevron: string;
-  readonly workspaceMenu: string;
-  readonly workspaceItem: string;
-  readonly workspaceItemLabel: string;
-  readonly workspaceItemCheck: string;
   readonly worktreeStatus: string;
   readonly worktreeError: string;
 }
@@ -54,12 +50,6 @@ export const harnessWorkspaceChatTheme = {
     'min-w-0 max-w-[28ch] truncate whitespace-nowrap text-[var(--dcf-harness-fg)]',
   workspaceChevron:
     'flex size-3 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
-  workspaceMenu:
-    'absolute bottom-full left-0 z-40 mb-1 flex max-h-72 w-72 max-w-[min(18rem,80vw)] flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
-  workspaceItem:
-    'flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-left text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  workspaceItemLabel: 'min-w-0 flex-1 truncate',
-  workspaceItemCheck: 'flex size-3.5 shrink-0 items-center justify-center',
   worktreeStatus:
     'm-0 text-[length:calc(var(--dcf-font-size)*12/14)] leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
   worktreeError:
