@@ -498,20 +498,18 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
     expect(picked).toEqual(['q']);
   });
 
-  it('says CLI beside the settings button only for a CLI provider', () => {
+  it('says CLI inside the button of each CLI provider, selected or not', () => {
     const models = [
-      { id: 'm', name: 'm', provider: 'Claude', providerId: 'claude-cli' },
       { id: 'n', name: 'n', provider: 'Other', providerId: 'p' },
+      { id: 'm', name: 'm', provider: 'Claude Code', providerId: 'claude-cli' },
     ];
     const fixture = mount({ variant: 'panel', models, model: models[0] });
     open(fixture);
-    const badge = () => element(fixture).querySelector('[data-slot="cli"]');
-    expect(normalize(badge()?.textContent)).toBe('harness.workspace.composer.cli');
-    expect(badge()?.nextElementSibling?.getAttribute('data-action')).toBe('manage-providers');
-
-    element(fixture).querySelectorAll<HTMLButtonElement>('[data-provider]')[1].click();
-    fixture.detectChanges();
-    expect(badge()).toBeNull();
+    const [other, cli] = Array.from(element(fixture).querySelectorAll<HTMLButtonElement>('[data-provider]'));
+    expect(other.querySelector('[data-slot="cli"]')).toBeNull();
+    expect(other.getAttribute('aria-label')).toBe('Other');
+    expect(normalize(cli.querySelector('[data-slot="cli"]')?.textContent)).toBe('harness.workspace.composer.cli');
+    expect(cli.getAttribute('aria-label')).toBe('Claude Code, harness.workspace.composer.cli');
   });
 
   it('opens the efforts in a box beside the panel, which keeps its models', async () => {

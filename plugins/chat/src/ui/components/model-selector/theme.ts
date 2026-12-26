@@ -37,6 +37,9 @@ export interface IChatModelSelectorTheme {
   readonly trayMark: string;
   readonly trayMarkActive: string;
   readonly trayMarkImage: string;
+  readonly trayMarkCli: string;
+  readonly trayCliText: string;
+  readonly trayCliTextActive: string;
   readonly trayManage: string;
   readonly trayManageGlyph: string;
   readonly panelDivider: string;
@@ -115,6 +118,9 @@ export const chatModelSelectorTheme = {
   trayMarkActive:
     'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-[var(--dcf-harness-interactive-active)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   trayMarkImage: 'size-4 object-contain',
+  trayMarkCli: 'w-auto! gap-1 px-1.5',
+  trayCliText: 'text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]',
+  trayCliTextActive: 'text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg)]',
   trayManage:
     'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)]',
   trayManageGlyph:

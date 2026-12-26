@@ -81,13 +81,17 @@
             [attr.aria-label]="'harness.workspace.composer.model' | translate"
           >
             @for (provider of providers(); track provider.key) {
+              @let cli = isCli(provider);
+              @let picked = activeProvider() === provider.key;
+              @let providerName = provider.name.startsWith('component.') ? (provider.name | translate) : provider.name;
+              @let spoken = cli ? providerName + ', ' + ('harness.workspace.composer.cli' | translate) : providerName;
               <button
                 type="button"
                 role="radio"
-                [attr.aria-checked]="activeProvider() === provider.key ? 'true' : 'false'"
-                [attr.aria-label]="provider.name.startsWith('component.') ? (provider.name | translate) : provider.name"
-                [attr.title]="provider.name.startsWith('component.') ? (provider.name | translate) : provider.name"
-                [class]="activeProvider() === provider.key ? resolvedTheme().trayMarkActive : resolvedTheme().trayMark"
+                [attr.aria-checked]="picked ? 'true' : 'false'"
+                [attr.aria-label]="spoken"
+                [attr.title]="spoken"
+                [class]="(picked ? resolvedTheme().trayMarkActive : resolvedTheme().trayMark) + (cli ? ' ' + resolvedTheme().trayMarkCli : '')"
                 [attr.data-provider]="provider.name"
                 (click)="handleTrayPick(provider.key)"
               >
@@ -121,14 +125,16 @@
                     <ngx-decaf-icon [name]="mark.name" [size]="16" aria-hidden="true" />
                   }
                 }
+                @if (cli) {
+                  <span
+                    [class]="picked ? resolvedTheme().trayCliTextActive : resolvedTheme().trayCliText"
+                    aria-hidden="true"
+                    data-slot="cli"
+                  >{{ 'harness.workspace.composer.cli' | translate }}</span>
+                }
               </button>
             }
           </div>
-          @if (activeIsCli()) {
-            <ngx-decaf-badge class="shrink-0" size="small" shape="rounded" fill="light" color="light" data-slot="cli">
-              {{ 'harness.workspace.composer.cli' | translate }}
-            </ngx-decaf-badge>
-          }
           <button
             type="button"
             [class]="resolvedTheme().trayManage"

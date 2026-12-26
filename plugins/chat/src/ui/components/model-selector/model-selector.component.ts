@@ -19,7 +19,6 @@ import {
 } from '@angular/core';
 import {
   AngularEngineKeys,
-  DcfBadgeComponent,
   DcfButtonComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
@@ -50,7 +49,6 @@ import type { IChatModelSelectorTheme } from './theme';
   standalone: true,
   imports: [
     CommonModule,
-    DcfBadgeComponent,
     DcfButtonComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
@@ -188,11 +186,6 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   });
   /** Key of the provider the single panel shows: its id, else its label. */
   readonly activeProvider = signal<string | null>(null);
-  /** Whether the provider selected in the tray is a CLI of the computer. */
-  protected readonly activeIsCli = computed(() => {
-    const active = this.providers().find((entry) => entry.key === this.activeProvider());
-    return !!active && isCliProvider(active.providerId, active.baseUrl);
-  });
   /** Whether the box of Effort choices is open beside the single panel. */
   readonly effortOpen = signal(false);
   private effortLeaving: ReturnType<typeof setTimeout> | undefined;
@@ -363,6 +356,11 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
     const override = this.providerIcons()[provider.name];
     if (override) return { kind: 'image', label: provider.name, src: override };
     return this.providerMark(provider.providerId, provider.baseUrl);
+  }
+
+  /** Whether a provider of the tray is a CLI of the computer. */
+  protected isCli(provider: { providerId?: string; baseUrl?: string }): boolean {
+    return isCliProvider(provider.providerId, provider.baseUrl);
   }
 
   /** Whether the model is a favourite of its provider. */
