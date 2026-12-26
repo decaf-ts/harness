@@ -16,12 +16,12 @@ status: open
 
 ## Evidence
 
-- `src/backend/plugins/PluginLoaderService.ts`, `sanitizeStatusError`: only runs `sanitizeDiagnostic` (secrets, control characters, length), never the path replacement that `pluginRefusalReason` applies to a refusal.
+- `src/backend/plugins/PluginLoaderService.ts`, `sanitizeStatusError`: only runs `sanitizeDiagnostic` (secrets, control characters, length), never removes paths of the computer.
 - `entry.error = sanitizeStatusError(...)` in `activateInternalWithHandle` and in the discovery/scan failures keeps the raw module path, spaces included.
-- The refusal path was fixed (`pluginRefusalReason`); the status error was not.
+- The refusal path of `POST /plugins/:id/enable|disable` no longer sends error text at all (fixed sentence, detail only in the server log); the status error of `GET /plugins` was not changed.
 
 ## Suggested fix
 
-Run status errors through `pluginRefusalReason` (or apply the same quoted, unquoted, `file:` and Windows path replacement inside `sanitizeStatusError`), keeping the first line and the length limit. Add a test for a plugin whose module path contains a space: `GET /plugins` must report `<path>` and no part of the folder. Check that the error of a failed activation stays readable after that.
+Keep the detail of a failed activation out of the status `error` (for example its class and a fixed sentence, the full text in the server log) or sanitize the status error without relying on path patterns. Add a test for a plugin whose module path contains a space: `GET /plugins` must report no part of the folder. Check that the error of a failed activation stays readable after that.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.

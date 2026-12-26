@@ -4,13 +4,45 @@ import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import { HarnessError, PluginDisabledByConfigError, PluginLoadError, PluginMissingDependencyError, PluginNotInstalledError, PluginNotTrustedError, PluginToggleRefusedError } from "../../../shared/errors";
-import { pluginRefusalReason, PluginLoaderService } from "../../plugins/PluginLoaderService";
+import { Logging } from "@decaf-ts/logging";
+import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
+import {
+  describeError,
+  HarnessError,
+  PluginDisabledByConfigError,
+  PluginLoadError,
+  PluginManagementError,
+  PluginMissingDependencyError,
+  PluginNotInstalledError,
+  PluginNotTrustedError,
+  PluginToggleRefusedError,
+} from "../../../shared/errors";
+import { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { isPathInside } from "../../core/tools/FileSystemService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginStatus } from "../../plugins/types";
 import { isLoopbackAddress } from "../auth/remote-method.guard";
 import { buildPluginDetail, type PluginDetailView } from "./plugin-detail";
+
+/**
+ * @description One fixed sentence for a toggle failure that is not one of our refusals
+ * @summary Its detail never leaves the server log; the error class and status still
+ * tell the screen which kind of failure it was.
+ * @const PLUGIN_TOGGLE_FAILED_REASON
+ * @category Server
+ */
+const PLUGIN_TOGGLE_FAILED_REASON = "The plugin failed to start; see the log of the server.";
+
+/** Our own toggle refusals: their message is built from the plugin and service names only. */
+function isOwnToggleRefusal(error: unknown): error is HarnessError {
+  return (
+    error instanceof PluginDisabledByConfigError ||
+    error instanceof PluginNotTrustedError ||
+    error instanceof PluginNotInstalledError ||
+    error instanceof PluginMissingDependencyError ||
+    error instanceof PluginToggleRefusedError
+  );
+}
 
 /**
  * @description HTTP surface for installed harness plugins
@@ -224,24 +256,42 @@ export class PluginsController {
   }
 
   /**
-   * Turns a plugin on or off; a failure keeps its class, status code and only what may be shown.
-   * The class name survives the production masking of the server so the screen can tell the
-   * reasons apart; an unknown failure is wrapped once, never the refusal that already carries its class.
+   * Turns a plugin on or off. Our own refusals pass through unchanged: their message names only
+   * the plugin and its dependencies. Any other failure keeps its class and status with one fixed
+   * sentence, and the full text goes to the server log with its secrets redacted; the class name
+   * survives the production masking of the server so the screen can still tell the reasons apart.
    */
   private async toggle(id: string, enabled: boolean): Promise<PluginStatus> {
     try {
       return await this.loader.setEnabled(id, enabled, this.context);
     } catch (error: unknown) {
-      const reason = pluginRefusalReason((error as { message?: string })?.message);
-      const code = (error as { code?: number })?.code;
-      if (error instanceof PluginDisabledByConfigError) throw new PluginDisabledByConfigError(reason);
-      if (error instanceof PluginNotTrustedError) throw new PluginNotTrustedError(reason);
-      if (error instanceof PluginNotInstalledError) throw new PluginNotInstalledError(reason);
-      if (error instanceof PluginMissingDependencyError) throw new PluginMissingDependencyError(reason);
-      if (error instanceof PluginToggleRefusedError) throw new PluginToggleRefusedError(reason);
-      if (error instanceof PluginLoadError) throw new PluginLoadError(reason, { code });
-      throw new HarnessError(reason, "PluginRefusalError", code);
+      if (isOwnToggleRefusal(error)) throw error;
+      this.logToggleFailure(id, enabled, error);
+      const code =
+        typeof (error as { code?: unknown })?.code === "number"
+          ? (error as { code: number }).code
+          : 500;
+      if (error instanceof PluginLoadError) {
+        throw new PluginLoadError(PLUGIN_TOGGLE_FAILED_REASON, { code });
+      }
+      if (error instanceof PluginManagementError) {
+        throw new PluginManagementError(PLUGIN_TOGGLE_FAILED_REASON);
+      }
+      throw new HarnessError(PLUGIN_TOGGLE_FAILED_REASON, "PluginToggleFailedError", code);
     }
+  }
+
+  /** Writes the full detail of a failed toggle to the server log, with its secrets redacted. */
+  private logToggleFailure(id: string, enabled: boolean, error: unknown): void {
+    let detail = describeError(error);
+    try {
+      detail = redactSecrets(detail);
+    } catch {
+      detail = "";
+    }
+    Logging.for("PluginsController").error(
+      `Failed to ${enabled ? "enable" : "disable"} plugin "${id}": ${detail}`
+    );
   }
 
   /**

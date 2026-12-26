@@ -1614,31 +1614,6 @@ function sanitizeStatusError(value: unknown): string | undefined {
   return sanitizeDiagnostic(value, MAX_UNWIND_MESSAGE_CHARS);
 }
 
-/** A quoted path of the computer, whole: spaces, a Windows path or a `file:` address. */
-const QUOTED_COMPUTER_PATH = /(["'`])((?:file:\/\/|[A-Za-z]:[\\/]|\/)[^"'`\r\n]*)\1/g;
-
-/** A path of the computer: absolute, a `file:` address or Windows; a segment holds spaces when a separator follows. A scoped package name is neither. */
-const COMPUTER_PATH = /(?:file:\/\/|(?<![\w@.\-/\\])(?:[A-Za-z]:)?(?=[\\/]))(?:[\\/](?:[^\s"'`:,;()<>[\]\\/]+(?: [^\s"'`:,;()<>[\]\\/]+)*(?=[\\/])|[^\s"'`:,;()<>[\]\\/]+)){2,}[\\/]?/g;
-
-/**
- * @description The reason of a failure, fit to be shown to whoever asked
- * @summary Keeps the first line of the message, drops any leading `[Name][code]`
- * heads (so a refusal never shows an internal head in development), secrets,
- * control characters and paths of the computer (a quoted path whole, spaces
- * included; a `file:` address; a Windows path).
- * @param {unknown} message - message of the failure.
- * @return {string} its first line, without secrets, heads or paths of the computer.
- * @function pluginRefusalReason
- * @category Plugins
- */
-export function pluginRefusalReason(message: unknown): string {
-  const line = String(message ?? "").split("\n")[0];
-  const plain = line.replace(/^(?:\[[^\]]+\]\[\d+\]\s*)+/, "");
-  return (sanitizeStatusError(plain) ?? "")
-    .replace(QUOTED_COMPUTER_PATH, "$1<path>$1")
-    .replace(COMPUTER_PATH, "<path>");
-}
-
 /** The answer to an operator toggle that did not change the plugin; the error class carries the reason. */
 function refusal(
   plugin: string,
@@ -3613,6 +3588,7 @@ export class PluginLoaderService extends Service {
    * (409) when the plugin would not end as asked: turned off by the configuration of the
    * server, not trusted, not installed, or waiting for a dependency. Nothing is kept then:
    * the entry returns to the state it held before the request.
+   * @throws {PluginLoadError} when the plugin cannot be resolved (400/404/409) or its activation fails (500).
    * @method
    */
   async setEnabled(
