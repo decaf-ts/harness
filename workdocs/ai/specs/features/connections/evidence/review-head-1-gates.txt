@@ -1,0 +1,101 @@
+== Run entry, working tree
+ ✓ tests/integration/server/updates.test.ts > sse > C04 takes 256 topics and refuses 257 25ms
+ ✓ tests/integration/server/updates.test.ts > sse > C05 no token and a wrong token are refused and start no watch 10ms
+ ✓ tests/integration/server/updates.test.ts > sse > C19 after a drop the server did not see, each item is told again; the old connection ends alone 1816ms
+ ✓ tests/integration/server/updates.test.ts > sse > C19 after a server restart each item is told again, and later changes too 4746ms
+ ✓ tests/integration/server/updates.test.ts > sse > C33 a hidden page lets go of its SSE stream and comes back; by WebSocket nothing changes 757ms
+ ✓ tests/integration/server/updates.test.ts > websocket > C04 takes 256 topics and refuses 257 147ms
+ ✓ tests/integration/server/updates.test.ts > websocket > C05 no token and a wrong token are refused and start no watch 23ms
+ ✓ tests/integration/server/updates.test.ts > websocket > C19 after a drop the server did not see, each item is told again; the old connection ends alone 1742ms
+ ✓ tests/integration/server/updates.test.ts > websocket > C05 a refused token is tried again after a wait that grows 4502ms
+ ✓ tests/integration/server/updates.test.ts > websocket > C19 after a server restart each item is told again, and later changes too 1240ms
+ ✓ tests/integration/server/updates.test.ts > websocket > C33 a hidden page lets go of its SSE stream and comes back; by WebSocket nothing changes 446ms
+ ✓ tests/integration/server/updates.test.ts > access, both types and the plugin > C03 only what has a source that takes the item is accepted 8ms
+ ✓ tests/integration/server/updates.test.ts > access, both types and the plugin > C06 a foreign Host or Origin is refused 25ms
+ ✓ tests/integration/server/updates.test.ts > access, both types and the plugin > C15 turning the files plugin off ends its watches and keeps the connection 234ms
+ Test Files  1 passed (1)
+      Tests  30 passed | 1 skipped (31)
+exit 0
+== Run git, clean copy (the worker of live-door died once, see the next run)
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > C15 worktrees are created in the configured folder 365ms
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > sse > C17 outside changes reach the page 692ms
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > websocket > C17 outside changes reach the page 667ms
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > C17 two pages share one poll 69ms
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > C17 an unknown workspace is refused 204ms
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > C17 the old stream is gone 51ms
+ ✓ tests/integration/server/git-branches.test.ts > harness server integration: git branches, worktrees, events and tool > C17 polls never overlap 120ms
+ ✓ tests/integration/frontend/live-phase2.test.ts > phase 2 live streams, both carriers, with a configured token > a plugin turned off ends its streams with 404, and on again reopens on the same socket 8ms
+ ✓ tests/integration/frontend/live-phase2.test.ts > phase 2 live streams, both carriers, with a configured token > lists the six phase 2 streams with descriptions, read from the server catalogue 1ms
+ Test Files  2 passed (3)
+      Tests  29 passed (51)
+exit 1
+== live-door alone, working tree
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+exit 0
+== C12, clean copy
+ ✓  harness-client  ../../plugins/git/src/ui/components/branch/branch.component.spec.ts > DcfHarnessGitBranchComponent > C12 observes the new workspace before leaving the old one, reads again when told, and stops when destroyed 
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+exit 0
+== C12, working tree: does not compile, side-panel specs of another session
+✘ [ERROR] TS4111: Property 'Authorization' comes from an index signature, so it must be accessed with ['Authorization']. [plugin angular-compiler]
+exit 1
+== Run zero, working tree
+ × tests/unit/structure/own-texts.test.ts > our texts: en > has every key that our code uses 6ms
+ × tests/unit/structure/own-texts.test.ts > our texts: pt > has every key that our code uses 3ms
+ ✓ tests/unit/structure/usage-plugin-structure.test.ts > usage plugin structure > C33 names only the usage plugin 270ms
+ ✓ tests/unit/structure/persistent-connections.test.ts > one live channel > the old live classes only get fewer 127ms
+ ✓ tests/unit/structure/chat-move.test.ts > the move of the chat into its plugin > C15 no moved folder lost a data-testid hook 519ms
+ ✓ tests/unit/structure/persistent-connections.test.ts > one live channel > each stream has its class on both sides 46ms
+ × tests/unit/structure/slots-entry.test.ts > the slots are part of the core plugin > draws the five regions of the shell with the outlet of the entry 5ms
+ ✓ tests/unit/structure/chat-move.test.ts > the move of the chat into its plugin > C17 provider marks come from the shared contracts of the chat 1ms
+ ✓ tests/unit/structure/src-boundaries.structure.test.ts > src-boundaries structure > C17 the start script serves from src/frontend 1ms
+ ✓ tests/unit/structure/src-boundaries.structure.test.ts > src-boundaries structure > C19 the frontend package.json is only the sideEffects marker 0ms
+ ✓ tests/unit/structure/voice-plugin-structure.test.ts > voice plugin structure > C19 the server opens no microphone 3ms
+ ✓ tests/unit/structure/commands-ownership.test.ts > the custom commands plugin > is on by default and can be turned off 1ms
+ ✓ tests/unit/plugins/core/connection.test.ts > connection of the page > C03 hidden and seen: rest(true) once after the wait, rest(false) once; a short hide calls nothing 801ms
+ Test Files  2 failed | 32 passed (34)
+      Tests  3 failed | 389 passed (392)
+exit 1
+== Run zero, clean copy (no history and no full front end folder there)
+ ✓ tests/unit/structure/usage-plugin-structure.test.ts > usage plugin structure > C33 names only the usage plugin 327ms
+ × tests/unit/structure/chat-move.test.ts > the move of the chat into its plugin > C13 the moved specs hold at least the tests they had 16ms
+ × tests/unit/structure/chat-move.test.ts > the move of the chat into its plugin > C15 no moved folder lost a data-testid hook 12ms
+ ✓ tests/unit/structure/persistent-connections.test.ts > one live channel > each stream has its class on both sides 57ms
+ ✓ tests/unit/structure/persistent-connections.test.ts > one live channel > the old live classes only get fewer 155ms
+ ✓ tests/unit/structure/chat-move.test.ts > the move of the chat into its plugin > C17 provider marks come from the shared contracts of the chat 1ms
+ ✓ tests/unit/structure/voice-plugin-structure.test.ts > voice plugin structure > C19 the server opens no microphone 4ms
+ ✓ tests/unit/structure/src-boundaries.structure.test.ts > src-boundaries structure > C17 the start script serves from src/frontend 1ms
+ ✓ tests/unit/structure/src-boundaries.structure.test.ts > src-boundaries structure > C19 the frontend package.json is only the sideEffects marker 0ms
+ ✓ tests/unit/structure/commands-ownership.test.ts > the custom commands plugin > is on by default and can be turned off 1ms
+ × tests/unit/structure/chat-plugin-structure.test.ts > chat plugin structure > C9 the compiled stylesheet holds every class of the chat and workspaces themes 1246ms
+ × tests/unit/structure/chat-plugin-structure.test.ts > chat plugin structure > C9 a theme outside the sources is reported 1011ms
+ ✓ tests/unit/plugins/core/connection.test.ts > connection of the page > C03 hidden and seen: rest(true) once after the wait, rest(false) once; a short hide calls nothing 803ms
+ Test Files  2 failed | 32 passed (34)
+      Tests  4 failed | 422 passed (426)
+exit 1
+== Baseline unit tests of Git and updates, clean copy
+ × tests/unit/plugins/git/settings.test.ts > git settings routes and bundle > the tool follows the stored row, and a configuration change writes only what changed 6ms
+   → [InternalError][500] No Service found for harness-update-sources
+ ❯ Object.register plugins/git/src/backend/bundle.ts:136:29
+ ❯ tests/unit/plugins/git/settings.test.ts:49:5
+ Test Files  1 failed | 10 passed (11)
+      Tests  1 failed | 79 passed (80)
+exit 1
+== settings.test.ts with the Git plugin of d4ad391e
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+exit 0
+== settings.test.ts, working tree
+ × tests/unit/plugins/git/settings.test.ts > git settings routes and bundle > the tool follows the stored row, and a configuration change writes only what changed 5ms
+   → [InternalError][500] No Service found for harness-update-sources
+ ❯ Object.register plugins/git/src/backend/bundle.ts:136:29
+ ❯ tests/unit/plugins/git/settings.test.ts:49:5
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+exit 1
+== Baseline front end, clean copy
+ Test Files  13 passed (13)
+      Tests  83 passed (83)
+exit 0

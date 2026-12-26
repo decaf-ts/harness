@@ -132,11 +132,11 @@ const activation = defineBundle({
 
     if (typeof ctx.registerController === "function") {
       ctx.effect(ctx.registerController(GitController));
+      const updates = Service.get<Service & { register(source: GitWorkspaceSource): () => void }>(
+        "harness-update-sources"
+      );
+      ctx.effect(updates.register(new GitWorkspaceSource(branchService)));
     }
-    const updates = Service.get<Service & { register(source: GitWorkspaceSource): () => void }>(
-      "harness-update-sources"
-    );
-    ctx.effect(updates.register(new GitWorkspaceSource(branchService)));
 
     pluginLog.info("Registered git harness bundle");
   },

@@ -143,4 +143,19 @@ describe("connection of the page", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(rests).toEqual([true, false]);
   });
+
+  it("F1 a first item asked during the wait of a hidden page is followed once the page is seen", async () => {
+    const doc = tab();
+    const service = connections(SSE, doc);
+    doc.toggle(true);
+    await observe(service.for({}, "one"));
+    doc.toggle(false);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(rests).toEqual([]);
+    doc.toggle(true);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    doc.toggle(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(rests).toEqual([true, false]);
+  });
 });

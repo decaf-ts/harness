@@ -81,3 +81,91 @@ Only `54e61230` and `d3c6c47c`. **Verdict: APPROVED.**
 APPROVED
 
 STATUS: DONE
+
+## Step 1
+
+Commits judged: `d4ad391e`, `03133faa`, `4819db4c`. Probes in a clean copy of `03133faa` (`4819db4c` only adds text), against the real server. No browser was used.
+
+**Verdict: REJECTED**, for two small things: one condition in the rule of the hidden page, and one unit test of Git that the step left red.
+
+### Findings that refuse
+
+**F1. An item asked for while the page is hidden for a moment is never followed.** `plugins/core/src/ui/connection/connection.service.ts:86`, with `:100-104`. AC 11, and the question "does an item get lost?" of `REVIEWER-PROMPT.md`.
+
+- What happens: a new adapter rests at once when the page is hidden (`:86`), also in the 250 ms in which the others still wait. If the page is seen before the wait ends, `visibility(false)` only clears the timer and returns, so nobody calls `rest(false)`.
+  The tab stays with no connection: no change of files or of branch arrives, until it is hidden for more than 250 ms and seen again. Nothing shows it. All plugins that share the connection are in the same adapter.
+- When: the first item of the page (or of a plugin with its own connection) is asked during a fast change of tab, for example while the Workspace page loads.
+- Proof: `evidence/review-head-1-probe.txt`, P2. Page hidden, item asked, page seen after 100 ms. Expected `open 1, polls 1, told true`; printed `{"open":0,"polls":0,"times":false,"told":false}`. The stream of before had no such rule.
+- Fix, tried in the copy: `if (this.document.hidden && this.hiddenTimer === undefined) adapter.rest(true);`. With it P2 passes, and P1 and P3 still pass. It needs a case in `connection.test.ts`: no case there makes an adapter with the page hidden.
+
+**F2. A unit test of the Git plugin that was green in the baseline is red because of the step, and the report does not say so.** `plugins/git/src/backend/bundle.ts:136`, seen by `tests/unit/plugins/git/settings.test.ts:49`.
+
+- What happens: the bundle now asks for `harness-update-sources` always, where the old registration was skipped when the host had no live channel. The test registers the bundle with a small context, with no such service: `No Service found for harness-update-sources`.
+- Proof: `npx vitest run tests/unit/plugins/git/settings.test.ts` gives 1 failed, 1 passed in the working tree and in the copy, and 2 passed with the plugin of `d4ad391e`. `tests/unit/plugins/git` is in the baseline gates of `REPORT.md` (500 passed); the report of the step lists no run of it.
+- The server is not affected: the service is always there, in every profile. Fix: the test imports the service, or the registration goes behind the same condition as the controller, as the files plugin does. Then run the whole baseline line again.
+
+### Questions of the prompt
+
+| Question | Answer |
+| --- | --- |
+| A screen or plugin that opens a connection, or knows an address or type | no: `branch.component.ts` only calls `HARNESS_UPDATES.observe` |
+| An old path beside the new one | no. `git/events` answers `404`; nothing is left of `shared-events.ts`, `subscribeChanges` or `GitChangesStream` in the code |
+| Class, option or file the plan does not name; something of a later step | none. `bootGitServer` has a new `profile`, only for tests, because `/updates` exists only in the profile `web` |
+| A structure rule that got looser | none; three lists got shorter, and the word that left the pattern has no code any more |
+| Private name, outside path, secret, line naming an AI | none |
+| Hidden by SSE: 0 connections and 0 watches | yes (P1, P3, C33) |
+| Seen again: one message for each item | one from the entry, and for Git a second one at the first run of the poll (note 1) |
+| Hide and show quickly, 12 times, from 10 to 400 ms | nothing lost and no connection behind (P1), except F1 |
+| An item observed and another left while hidden | the list is right when seen (P3) |
+| WebSocket with the page hidden | nothing changes (C33) |
+| Change of workspace | the same connection, one poll, for the new one only (P4, both types) |
+| One poll for two pages, none after both left | yes (C17) |
+| The case of the plugin turned off in `live-phase2.test.ts` | keeps what it proves: `404`, and opened again on the same socket, now with the files extras |
+| The Git plugin off and on, seen by the page | the item is asked again and told, both types (P6) |
+| A folder that is not a repository | accepted, and polled. A `git init` made outside may take up to about 90 s to show (by reading `workspace-gate.ts:35`, where the list of repositories is kept 60 s, plus the poll; no run waited that long), and that code did not change |
+| Return of the focus | not touched: reads again, at most once each 5 s |
+
+### Notes, which refuse nothing
+
+1. After each return the first run of the Git poll, 30 s later, tells once more even with nothing changed (P8: 2 messages). It is one extra read, it is written in `watchEvents`, and it was so before.
+2. With a token configured, one `POST /updates/subscribe` without the token is refused with `401`, and written as an error, when a page with two items or more is hidden (P9). `rest` takes the items out one by one and decaf sends the list after the adapter left. The return works. Look at it before step 3, when most pages have more items.
+3. Outside the step, in the entry: a plugin turned off and on so fast that a page never sees it off (another tab, or the agent updating it) leaves the item dead (P7). By SSE it comes back when the page is hidden and seen; by WebSocket only when the page is loaded again. The Git stream of before did the same, and by the code Files does too. It deserves a `BUG-*.md`; I may not write one here.
+4. `branch.component.spec.ts:194` has two statements on one line.
+5. The five flagged decisions are right. The one about resting an adapter made while hidden is right too, but not during the wait: that is F1.
+
+### Gates
+
+Files of the step are the same in the working tree, at the head and in the copy.
+
+| Gate | Result |
+| --- | --- |
+| `tsc` server, `tsc` application, `eslint` line | exit 0, working tree |
+| `Run entry` (C13, C14, C15) | 30 passed, 1 skipped, working tree. The boot failure that the report names is gone |
+| `Run git` (C8 to C11, C16) | `git-branches` and `live-phase2`: 29 passed, in the copy with the plugin built there. The worker of `live-door` died in that run, cause not found; alone, in the working tree, 22 passed |
+| C12 | 13 passed, in the copy. In the working tree it does not compile, because of specs of `plugins/side-panel` of another session |
+| `Run zero` (C13, C16) | working tree: 389 passed, 3 failed (`own-texts`, `slots-entry`), on files other sessions are changing. Copy: 422 passed, 4 failed (`chat-move`, `chat-plugin-structure`), which need the history and the full front end folder and pass in the working tree. No failure is of the step |
+| Baseline: unit tests of Git, `updates` and `update-source-service` | copy: 79 passed, **1 failed** (F2) |
+| Baseline: front end, all of `plugins/git/src/ui` and `plugins/core/src/ui/plugin` | 13 files, 83 passed, in the copy |
+| C7 | exit 0 |
+| Regression test | C33 and C17 present and passing |
+| Scripts of `code-reviewer` | 100/100 for each commit, no critical issue |
+
+Not run: full lint, full suite, browser. The builds on disk of the working tree were not touched. Evidence: `evidence/review-head-1-probe.txt`, `evidence/review-head-1-gates.txt`.
+
+### What the owner must try
+
+Restart the server first; network tab open, filter `updates`.
+
+1. `git switch -c test` in a terminal outside: the chip changes in up to 30 s, with no `git/events` in the list.
+2. Another browser tab for some seconds, then back: the `updates` line ends and a new one opens; branch and files are right.
+3. The same workspace in two tabs, and a change of workspace: each chip is right.
+4. Settings > General, connection by WebSocket, load again, and repeat 1 and 2: the connection stays open while hidden.
+5. With the terminal plugin off, eight Workspace tabs and Settings in a ninth: everything loads.
+
+What no test here proves: that the browser says "hidden" in each case (window covered, minimised, computer that slept), and the limit of six connections, which exists only in a real browser.
+
+Tokens of the reviewer: not available.
+
+REJECTED
+
+STATUS: DONE

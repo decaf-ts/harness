@@ -83,7 +83,8 @@ export class DcfHarnessConnectionService {
         ...(this.token ? { token: this.token } : {}),
       });
       this.adapters.set(key, adapter);
-      if (this.document.hidden) adapter.rest(true);
+      // During the wait the adapter stays observed: a page seen before the wait ends never rests it.
+      if (this.document.hidden && this.hiddenTimer === undefined) adapter.rest(true);
     }
     return adapter;
   }

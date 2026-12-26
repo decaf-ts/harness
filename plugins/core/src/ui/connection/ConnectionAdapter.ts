@@ -98,13 +98,16 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
    * @description Lets go of the connection, or takes it back, while the page is hidden
    * @summary By SSE a hidden page closes its stream and keeps its items; seen again, every
    * item is observed again and the server says each one once. By WebSocket it does nothing.
+   * Resting closes the whole session at once: it leaves through decaf's `Adapter.unObserve`,
+   * not the HTTP adapter's, whose per-observer subscription sync would post a subscribe while
+   * the last item leaves, with the adapter already detached (no bearer token).
    * @param {boolean} hidden - whether the page is hidden.
    */
   rest(hidden: boolean): void {
     if (this.type !== CONNECTION_TYPE.SSE || this.atRest === hidden) return;
     this.atRest = hidden;
     if (hidden) {
-      for (const observer of [...this.asked.keys()]) super.unObserve(observer);
+      for (const observer of [...this.asked.keys()]) Adapter.prototype.unObserve.call(this, observer);
     } else {
       for (const [observer, filter] of this.asked) super.observe(observer, filter);
     }

@@ -50,7 +50,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = paths.w1;
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What the server saw: every address asked, and the update connections open now. */
-const seen = { urls: [] as string[], streams: 0, sockets: 0, open: new Set<unknown>() };
+const seen = { urls: [] as string[], streams: 0, sockets: 0, open: new Set<unknown>(), subscribe: [] as number[] };
 
 let server: HarnessServer;
 let baseUrl = "";
@@ -72,6 +72,9 @@ async function boot(): Promise<void> {
   port = Number(new URL(baseUrl).port);
   server.app.getHttpServer().on("request", (incoming: IncomingMessage, response: any) => {
     seen.urls.push(incoming.url ?? "");
+    if (incoming.method === "POST" && incoming.url?.startsWith("/updates/subscribe")) {
+      response.on("finish", () => seen.subscribe.push(response.statusCode));
+    }
     if (incoming.method !== "GET" || !incoming.url?.startsWith("/updates")) return;
     seen.streams++;
     seen.open.add(response);
@@ -512,5 +515,19 @@ describe("access, both types and the plugin", () => {
     expect(tab.ws.readyState).toBe(WebSocket.OPEN);
     tab.ws.close();
     await server.loader.enable(FILES_PLUGIN);
+  });
+
+  it("hiding an SSE page with two items sends no subscribe without the token", async () => {
+    const adapter = page(SSE);
+    const one = listen(adapter, ids.w1, ".");
+    const two = listen(adapter, ids.w1, "src.d");
+    await Promise.all([one.until(1), two.until(1)]);
+    const before = seen.subscribe.length;
+    adapter.rest(true);
+    await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 5_000, 10);
+    await wait(300);
+    expect(seen.subscribe.slice(before)).not.toContain(401);
+    adapter.rest(false);
+    await waitFor(async () => watches(), (count) => count === 2, 5_000, 10);
   });
 });
