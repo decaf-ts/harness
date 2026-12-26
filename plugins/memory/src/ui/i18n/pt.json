@@ -54,5 +54,10 @@
         "label": "Máximo de caracteres do snapshot"
       }
     }
+  },
+  "harness": {
+    "memory": {
+      "info": "Memória"
+    }
   }
 }
