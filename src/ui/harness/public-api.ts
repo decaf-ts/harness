@@ -272,17 +272,9 @@ export type { IPathInputEntry, IPathInputListing, PathInputPickMode, PathInputTa
 export { DcfHarnessNewWorkspaceDialogComponent } from "./workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 export { HarnessWorkspacesPage } from "./workspaces/harness-workspaces-page/harness-workspaces-page.component";
 export { HarnessWorkspacesList } from "./workspaces/harness-workspaces-list/harness-workspaces-list.component";
-export { HarnessWorkspaceSessionsList } from "./workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
-export type {
-  IHarnessSessionGroup,
-  IHarnessSessionListSession,
-  IHarnessSessionRow,
-  RelativeTimeBucket,
-} from "./workspaces/harness-workspace-sessions-list/harness-session-list.model";
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
 export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.service";
 export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspaces/composer-insert.service";
-export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 export {
@@ -330,11 +322,6 @@ export type {
   WorkspaceSessionFollowerHandlers,
   WorkspaceSessionFollowerOptions,
 } from "./workspaces/session-follower";
-export {
-  applyLiveNotice,
-  noticeReadsSession,
-} from "./workspaces/workspace-session-notices";
-export type { SessionLiveStates } from "./workspaces/workspace-session-notices";
 export { HARNESS_PROVIDERS_API } from "./settings/harness-providers-api";
 export type { HarnessProvidersApi } from "./settings/harness-providers-api";
 export type {

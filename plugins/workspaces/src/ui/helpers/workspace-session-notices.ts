@@ -8,8 +8,8 @@
  * read.
  */
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
-import type { WorkspaceView } from "../api/types";
-import type { SessionLiveReading } from "./harness-workspace-sessions-list/harness-session-list.model";
+import type { WorkspaceView } from "@harness/ui";
+import type { SessionLiveReading } from "../components/harness-workspace-sessions-list/harness-session-list.model";
 
 /** Newest live state per session id, from the notices. */
 export type SessionLiveStates = Readonly<Record<string, SessionLiveReading>>;

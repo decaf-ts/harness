@@ -12,8 +12,9 @@ import { TranslateModule } from "@ngx-translate/core";
 import { of } from "rxjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NgxMediaService } from "@decaf-ts/for-angular";
-import { HarnessUiApi, HarnessWorkspaceSidebarComponent, WorkspaceService } from "@harness/ui";
-import { menuActions } from "../shell-menu-actions/menu-actions.registry";
+import { HarnessUiApi, WorkspaceService } from "@harness/ui";
+import { HarnessWorkspaceSidebarComponent } from "../harness-workspace-sidebar/harness-workspace-sidebar.component";
+import { menuActions } from "../actions/actions.registry";
 import { WorkspaceSidebarHostComponent } from "./workspace-sidebar-host.component";
 
 describe("WorkspaceSidebarHostComponent", () => {

@@ -6,7 +6,7 @@
  * rows, nests forked sessions below their source and applies the 5-row collapse. Timestamps and time buckets follow the
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
-import type { SessionSummary, WorkspaceView } from '../../api/types';
+import type { SessionSummary, WorkspaceView } from '@harness/ui';
 
 /** Order modes supported by the grouping derivation. */
 export type SessionsListOrderBy = 'updated' | 'manual';

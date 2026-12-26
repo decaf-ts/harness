@@ -16,7 +16,7 @@ const ROOT = resolve(__dirname, "../../../..");
 const SCSS = readFileSync(
   resolve(
     ROOT,
-    "src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.scss"
+    "plugins/workspaces/src/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component.scss"
   ),
   "utf8"
 );

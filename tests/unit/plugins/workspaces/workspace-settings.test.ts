@@ -104,7 +104,7 @@ describe("workspace settings rules", () => {
     const template = readFileSync(
       join(
         root,
-        "src/frontend/src/app/components/shell-menu-actions/shell-menu-actions.component.html"
+        "plugins/workspaces/src/ui/components/actions/actions.component.html"
       ),
       "utf8"
     );

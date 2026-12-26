@@ -23,7 +23,7 @@ import {
 } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService } from '@harness/ui';
 import { SettingsMenuService } from '../settings-menu/settings-menu.component';
-import { ShellMenuActionsComponent } from '../shell-menu-actions/shell-menu-actions.component';
+import { ShellMenuActionsComponent } from '@decaf-ts/harness-workspaces/ui/menu';
 import type { ISettingsMenuTopTheme } from './theme';
 import { settingsMenuTopTheme } from './theme';
 

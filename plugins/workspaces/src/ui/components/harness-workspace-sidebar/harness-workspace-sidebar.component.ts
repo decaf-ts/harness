@@ -22,8 +22,8 @@ import {
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
 import { HarnessWorkspaceSessionsList } from "../harness-workspace-sessions-list/harness-workspace-sessions-list.component";
-import { WorkspaceService } from "../workspace.service";
-import type { WorkspaceSummary } from "../workspace-api";
+import { WorkspaceService } from "@harness/ui";
+import type { WorkspaceSummary } from "@harness/ui";
 import { harnessWorkspaceSidebarTheme } from "./theme";
 import type { IHarnessWorkspaceSidebarTheme } from "./theme";
 

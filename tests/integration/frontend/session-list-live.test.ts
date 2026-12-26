@@ -34,7 +34,9 @@ import { HARNESS_UI_API_BASE, HarnessUiApi } from "../../../src/ui/harness/api/h
 import { HARNESS_PREFERENCES_API } from "../../../src/ui/harness/settings/harness-preferences-api";
 import { HARNESS_PROVIDERS_API } from "../../../src/ui/harness/settings/harness-providers-api";
 import { UPDATES_LIMITS } from "../../../src/shared/updates";
-import { HarnessWorkspaceSessionsList } from "../../../src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+import {
+  HarnessWorkspaceSessionsList,
+} from "../../../plugins/workspaces/src/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
 import { HARNESS_WORKSPACE_NOTICES } from "../../../src/ui/harness/workspaces/workspace-notices";
 import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, serverUrl } from "../server/server-support";

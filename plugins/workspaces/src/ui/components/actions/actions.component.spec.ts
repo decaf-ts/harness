@@ -11,9 +11,9 @@ import { provideRouter, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessPreferencesService } from "@harness/ui";
-import type { IMenuAction } from "./menu-actions.registry";
-import { HARNESS_SHORTCUT_KEYS, menuActions, registerMenuAction } from "./menu-actions.registry";
-import { ShellMenuActionsComponent } from "./shell-menu-actions.component";
+import type { IMenuAction } from "./actions.registry";
+import { HARNESS_SHORTCUT_KEYS, menuActions, registerMenuAction } from "./actions.registry";
+import { ShellMenuActionsComponent } from "./actions.component";
 
 type SidebarActions = "icons" | "list";
 

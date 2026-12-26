@@ -28,8 +28,8 @@ import {
   DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import { HarnessPreferencesService } from "@harness/ui";
-import type { IMenuAction } from "./menu-actions.registry";
-import { HARNESS_SHORTCUT_KEYS, menuActions } from "./menu-actions.registry";
+import type { IMenuAction } from "./actions.registry";
+import { HARNESS_SHORTCUT_KEYS, menuActions } from "./actions.registry";
 import type { IShellMenuActionsTheme } from "./theme";
 import { shellMenuActionsTheme } from "./theme";
 
@@ -54,7 +54,7 @@ const OVERFLOW_MENU_ID = "shell-menu-actions-overflow-menu";
     DcfTooltipDirective,
     TranslatePipe,
   ],
-  templateUrl: "./shell-menu-actions.component.html",
+  templateUrl: "./actions.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellMenuActionsComponent {

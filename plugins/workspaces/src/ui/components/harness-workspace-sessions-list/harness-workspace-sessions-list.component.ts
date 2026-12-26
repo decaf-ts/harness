@@ -44,34 +44,20 @@ import {
 } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
-import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
-import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
-import { DcfHarnessModalSectionComponent } from "../../modal/harness-modal-section/harness-modal-section.component";
+import { HarnessInnerAriaDirective } from "@harness/ui";
+import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalSectionComponent } from "@harness/ui";
 import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { forkJoin } from "rxjs";
-import { harnessErrorMessage } from "../../api/errors";
-import { HarnessUiApi } from "../../api/harness-api.service";
-import { HARNESS_WORKSPACE_NOTICES } from "../workspace-notices";
-import {
-  archiveActivityFromError,
-  isActiveArchiveConflict,
-  mergeArchivedSessionIds,
-  withoutArchivedSessionId,
-} from "../workspace-activity-model";
-import {
-  applyLiveNotice,
-  dropLoadedLiveStates,
-  newestLiveReading,
-  noticeReadsSession,
-  type SessionLiveStates,
-} from "../workspace-session-notices";
+import { harnessErrorMessage } from "@harness/ui";
+import { HarnessUiApi } from "@harness/ui";
+import { HARNESS_WORKSPACE_NOTICES } from "@harness/ui";
+import { archiveActivityFromError, isActiveArchiveConflict, mergeArchivedSessionIds, withoutArchivedSessionId } from "@harness/ui";
+import { applyLiveNotice, dropLoadedLiveStates, newestLiveReading, noticeReadsSession, type SessionLiveStates } from "../../helpers/workspace-session-notices";
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
-import type {
-  WorkspaceSessionActivity,
-  WorkspaceView,
-} from "../../api/types";
+import type { WorkspaceSessionActivity, WorkspaceView } from "@harness/ui";
 import {
   collapseSessionRows,
   deriveGroups,

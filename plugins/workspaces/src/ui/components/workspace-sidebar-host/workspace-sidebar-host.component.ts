@@ -19,8 +19,8 @@ import {
   viewChild,
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
-import { HarnessWorkspaceSidebarComponent } from "@harness/ui";
-import { registerMenuAction } from "../shell-menu-actions/menu-actions.registry";
+import { HarnessWorkspaceSidebarComponent } from "../harness-workspace-sidebar/harness-workspace-sidebar.component";
+import { registerMenuAction } from "../actions/actions.registry";
 import { workspaceSidebarHostTheme } from "./theme";
 import type { IWorkspaceSidebarHostTheme } from "./theme";
 

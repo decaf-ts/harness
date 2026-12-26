@@ -48,7 +48,7 @@ import { ShellAbsoluteComponent } from './absolute/absolute.component';
 import { ShellBottomComponent } from './bottom/bottom.component';
 import { ShellFooterComponent } from './footer/footer.component';
 import { ShellMainComponent } from './main/main.component';
-import { ShellMenuActionsComponent } from '../shell-menu-actions/shell-menu-actions.component';
+import { ShellMenuActionsComponent } from '@decaf-ts/harness-workspaces/ui/menu';
 import { ShellRightComponent } from './right/right.component';
 import { ShellSlotDirective } from './slot.directive';
 import type { ShellSlot } from './slot.directive';

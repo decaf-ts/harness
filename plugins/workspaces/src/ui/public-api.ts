@@ -17,3 +17,14 @@ export { DcfHarnessWorkspacesConversationComponent } from "./components/conversa
 export { DcfHarnessWorkspacesEnvironmentComponent } from "./components/environment/environment.component";
 export { DcfHarnessWorkspacesInfoComponent } from "./components/info/info.component";
 export { DcfHarnessWorkspacesInfoEntriesComponent } from "./components/info-entries/info-entries.component";
+export type {
+  IHarnessSessionGroup,
+  IHarnessSessionListSession,
+  IHarnessSessionRow,
+  RelativeTimeBucket,
+} from "./components/harness-workspace-sessions-list/harness-session-list.model";
+export { HarnessWorkspaceSessionsList } from "./components/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+export { HarnessWorkspaceSidebarComponent } from "./components/harness-workspace-sidebar/harness-workspace-sidebar.component";
+export { WorkspaceSidebarHostComponent } from "./components/workspace-sidebar-host/workspace-sidebar-host.component";
+export { applyLiveNotice, noticeReadsSession } from "./helpers/workspace-session-notices";
+export type { SessionLiveStates } from "./helpers/workspace-session-notices";
