@@ -139,3 +139,4 @@ Proof: `node workdocs/ai/specs/features/side-panel/evidence/lock.mjs --check`
 - **Boundary:** none
 - **Abandoned:** none
 - **Walked:** nothing; no browser in this delivery, the owner looks at the screen
+- **Switch (slices 3 and 4):** every proof C1 to C22 passes at `65ad27fa`; the whole `npm run test:unit` and `npm run test:frontend` were run once after it (failures outside this change recorded in `REPORT.md`).

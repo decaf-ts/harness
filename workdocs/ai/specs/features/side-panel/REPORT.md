@@ -353,3 +353,79 @@ Gates after slice 2: `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsc -p plu
 - C11 extended with P10 (one list drops `g` and brings `h`) and P9 (empty list, then a later list brings `h`), with the default options and with the setting off, and the default-options case now asserts `state("s5")?.open` is `undefined`. First failure before the fix: `expected false to be undefined`.
 - Gates after the fix: root, plugin and frontend typechecks exit 0; `npx eslint plugins/side-panel` exit 0; `npm run lint` exit 0 (44 warnings); Run screen 5 files, 56 passed; Run settings 1 file, 15 passed; `plugin-structure.test.ts` and `settings-layouts.test.ts` 111 passed.
 
+### Step B, slices 3 and 4 (the switch and the record)
+
+Base commit at the dispatch: `942b77e5`. Parent of the switch commit: `1e84a6499b69905c44d5899cb87ccff45ebf67d9` (another session's commit landed while the door of the switch was checked).
+
+| Slice | Commit | Subject |
+| --- | --- | --- |
+| 3 | `65ad27fada0eb576e38357876053cdd8faee2c4f` | `DECAF-895 feat(side-panel): make the side panel a plugin that is always on` |
+| 4 | the commit that adds this section | `DECAF-895 docs(side-panel): record the switch of the side panel` |
+
+#### Files
+
+Created: `tests/integration/server/side-panel-plugin.test.ts` (C16, C17). Moved with `git mv`: `src/ui/harness/plugins/lazy-component.{ts,spec.ts}` and `plugin-activity.{ts,spec.ts}` (to `src/ui/harness/plugins/`), `src/ui/harness/workspaces/leave-workspace.guard.{ts,spec.ts}` (to `src/ui/harness/workspaces/`). Deleted with `git rm`: the other 15 files of `src/ui/harness/right-panel/`.
+
+Changed: `plugins/side-panel/{package.json,README.md,AGENTS.md}`; `src/backend/core/config.ts`; root `package.json`, `package-lock.json`, `vitest.config.ts`; `src/frontend/{tsconfig.json,tsconfig.spec.json}`, `src/frontend/src/app/plugins/tsconfig.browser-app.json`, `src/frontend/src/tailwind.css`, `src/frontend/src/app/plugins/plugins.generated.ts`, `src/frontend/src/global.scss`, `src/frontend/src/test-setup.ts`; `plugins/{browser,files,git,terminal,workspaces}/package.json`; the importers in `src/ui/harness/workspaces` and `src/ui/harness/public-api.ts`; `plugins/{browser,files,git,terminal,workspaces}/src/ui` and `plugins/core/src/ui/plugin/provide.spec.ts`; `src/frontend/src/app/{app.config.ts,pages/workspace/WorkspacePageModel.ts,components/shell/root-shell.component.ts,components/shell/root-shell.component.spec.ts,components/shell/root-shell.panel-state.spec.ts,plugins/panel-stubs.registration.ts,plugins/plugin-panels.spec.ts,components/shell-menu-actions/menu-actions.registry.ts}`; `plugins/workspaces/src/ui/{plugin.ts,plugin.spec.ts,slots.ts}`; node tests `tests/unit/structure/{plugin-list,settings-manifests,settings-number-required}.test.ts`, `tests/unit/server/boot-config.test.ts`, `tests/unit/plugins/browser/structure.test.ts`, `tests/integration/server/plugin-add-remove-symmetry.test.ts`; documents `AGENTS.md`, `PARITY.md`, `README.md`, `src/backend/plugins/AGENTS.md`, `src/ui/harness/README.md`, `workdocs/architecture.md`, `workdocs/ai/skills/harness-plugin/SKILL.md`, `workdocs/{4-Description,5-HowToUse,plugin-catalog,plugin-development}.md`, `workdocs/ai/project/instructions.md`, `workdocs/ai/design/DESIGN.md`, `workdocs/ai/specs/STATE.md`, the TICKET.
+
+#### Gates
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| `npx tsc -p plugins/side-panel/tsconfig.json --noEmit` | exit 0 |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0 |
+| `npm run lint` | exit 0 (44 warnings) |
+| `npm run build` | exit 0 (`environment.ts` restored; `plugins.generated.ts` committed) |
+| `npm --prefix plugins/side-panel run build` | exit 0 |
+| Run screen | 5 files, 56 passed |
+| Run general | 21 files, 431 passed |
+| Run shell | 12 files, 86 passed |
+| Run users | 121 files, 869 passed |
+| Run settings | 1 file, 15 passed |
+| Run structure | 77 files, 837 passed |
+| Run server | 4 files, 12 passed |
+| `npm run test:unit` whole | 2 failed, 588 passed, 2 skipped of 592 files (5403 passed): `tests/unit/bin/ng-serve.test.ts` (a random port 42205 contains the forbidden `4220`) and `tests/unit/plugins/gen-ui/chart-presets.test.ts` GU32 (reads the library bundle in `node_modules`); neither touches a file of this change |
+| `npm run test:frontend` whole | 1 failed, 459 passed of 460 files: `src/app/components/main/main.component.spec.ts > settings form save > section of a plugin that is off > keeps the switch of genui on...` fails inside `DcfHarnessConnectionService` (`this.preferences.loaded.then`, `plugins/core/src/ui/connection/connection.service.ts:48`), a file not of this change; fails alone too; recorded, not fixed |
+
+#### Proofs C10 and C14 to C22
+
+| Check | Proof line | Result |
+| --- | --- | --- |
+| C10 | `✓ root-shell.component.spec.ts keeps the narrow drawer closed` | passes (Run shell 12 files, 86 passed) |
+| C14 | `! test -e src/ui/harness/right-panel && ! git grep -nE ...` | exit 0 |
+| C15 | `bash workdocs/ai/specs/features/side-panel/evidence/titles.sh f960a31c` | old 38, new 56, none lost; exit 0 |
+| C15 | `✓ leave-workspace.guard.spec.ts keeps the user in the workspace on every route out`; `✓ lazy-component.spec.ts asks its loader once`; `✓ plugin-activity.spec.ts tells its readers only when the ids change` | pass (Run general 21 files, 431 passed) |
+| C16 | `✓ side-panel-plugin.test.ts is on and locked`; `✓ side-panel-plugin.test.ts refuses to be turned off or removed`; `✓ side-panel-plugin.test.ts answers 200, 400 and 401 on its settings`; `✓ p9m-catalogue-live.test.ts renders every live catalogue contribution and nothing stale, for every plugin` | pass (Run server 4 files, 12 passed) |
+| C17 | `✓ side-panel-plugin.test.ts keeps the settings after a restart` | pass |
+| C18 | `✓ boot-config.test.ts STEP 10 - the env/command-line path always keeps the default plugins`; `✓ plugin-list.test.ts holds the plugins that have src/ui/plugin.ts`; `✓ plugin-list.test.ts is the only file of the application that names them` | pass (Run structure 77 files, 837 passed) |
+| C19 | `! git grep -nE "harness-side-panel" -- src/ui \| grep -v "harness-side-panel/ui/registry" && ...` | exit 0 |
+| C20 | `✓ plugin.spec.ts gives the Workspace to the side panel` | pass (Run users 121 files, 869 passed) |
+| C21 | `✓ root-shell.component.spec.ts C41 Mod+P opens the files entry shows the region and blocks print`; `✓ root-shell.panel-state.spec.ts does not count applying the state of a session`; `✓ right.component.spec.ts floats: drags by the bar`; `✓ plugin-panels.spec.ts C1 the terminal card mounts the terminal panel`; `✓ bottom.component.spec.ts`; `✓ terminal-panel.service.spec.ts C16 a pinned terminal shows in another session`; `✓ provide.spec.ts draws the screen with the injector of the plugin`; `✓ chat.service.spec.ts` | pass (Run shell 12/86, Run general 21/431, Run users 121/869) |
+| C22 | `node workdocs/ai/specs/features/side-panel/evidence/lock.mjs --check` | exit 0 |
+| C13 | `node -e "...sidePanel.settings.title..."` | exit 0 |
+
+#### Deviations, difficulties and flagged decisions
+
+- `tests/integration/server/plugin-add-remove-symmetry.test.ts` (not in the plan's list): its built-in baseline expected only `CHAT_SKILL_SOURCE_PANEL`; the locked side panel adds `side-panel.settings` to the catalogue, so the expected list holds both. DECISION FLAGGED FOR REVIEW: update that baseline to include `side-panel.settings` vs leave the Run server test failing - the locked plugin stays in the catalogue by design.
+- `workdocs/ai/specs/features/side-panel/REPORT.md`, `REVIEW-26-12-2026-plugin-switch.md` and others: `REVIEW-26-12-2026-plugin-switch.md` is another session's file, untouched.
+- DECISION FLAGGED FOR REVIEW: `SIDE_PANEL_CONTRACT` in `plugin-list.test.ts` allows `@decaf-ts/harness-side-panel/ui`, `/ui/shell` and `/shared` like the core's contract vs allowing only the exact two import lines of the application - follows the existing core pattern.
+- DECISION FLAGGED FOR REVIEW: the specs that mount the panel import the component from `@decaf-ts/harness-side-panel/ui` (its `public-api.ts`) while registry and state come from `/ui/shell`; `WorkspacePageModel` also imports from `/ui`. `/ui/shell` reaches no component, as the plan requires.
+- DECISION FLAGGED FOR REVIEW: `provide.spec.ts`, `plugin-panels.spec.ts`, `terminal/src/ui/plugin.spec.ts` and `files/src/ui/plugin.spec.ts` WorkspaceService mocks were completed with `draftSessionId`, `activeWorkspace` and `sessions`; `terminal-panel.service.spec.ts` and `root-shell.component.spec.ts` register a page with `registerRightPanelPage` over their signals and dispose it at the end; the C41 test in `root-shell.component.spec.ts` gets a page too, so the shell keeps reading a page as it read WorkspaceService before.
+- DECISION FLAGGED FOR REVIEW: `npm run lint` was run after the switch commit; the two failures of whole `test:unit` and the one of whole `test:frontend` were recorded, not corrected, since their files are not of this change (`ng-serve.test.ts` random port, `chart-presets.test.ts` library bundle, `main.component.spec.ts` genui connection service).
+- `graphify update .` was not run: `graphify-out/graph.json` is gitignored and no hook updates graphify; the tree has no graphify change to commit.
+- The earlier dispatch note about `src/ui/harness/right-panel` being what runs is no longer true: the directory is deleted in slice 3 (C14).
+
+#### Documented symbols
+
+Module headers of the moved `ui/harness/plugins/lazy-component`, `ui/harness/plugins/plugin-activity`, `ui/harness/workspaces/leave-workspace.guard`; `WorkspacesPlugin` summary and `start()`; `panel-stubs.registration` module doc; `WorkspacePageModel` summary; `menu-actions.registry` summary; `plugins/side-panel/README.md`, `AGENTS.md`; `workdocs/ai/specs/STATE.md` AD-099 contract line and AD-114 to AD-116; `workdocs/ai/project/instructions.md` ("Right panel", "A plugin owns its UI"); `DESIGN.md` side panel settings; `TICKET-26-12-2026-01` status.
+
+#### Bugs filed
+
+None.
+
+#### Tokens
+
+- implementer, slice 3 and slice 4: not available
+
+STATUS: DONE

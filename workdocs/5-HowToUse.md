@@ -600,9 +600,9 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
   action; the sidebar lists sessions; the chat area projects
   `AgentChatService` through `@harness/agent` and hosts the model and approval
   selectors in the composer, plus the `@` workspace file picker backed by the
-  Files plugin index; the right panel is a tabbed host fed by
-  `rightPanelEntries()` (workspace inspector and browser panel register on
-  import). Page state is shared through `WorkspacePageService`, and the
+  Files plugin index; the right panel is the tabbed host of the side panel plugin, fed by
+  `rightPanelEntries()`; the Workspaces plugin registers the page the panel follows, and the
+  browser panel registers on import. Page state is shared through `WorkspacePageService`, and the
   composer sends drafts/stop through it into the `/agent` + SSE flow below.
 - **Providers (API).** Configure providers through `POST /providers` /
   `PUT /providers/:id` (and `PUT /providers/default`). A raw `apiKey` is
@@ -2121,6 +2121,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them). `enableSse()` is not for new code: what arrives by itself is a source of `harness-update-sources` (skill `harness-plugin`, `references/updates.md`).
-- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`); register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
+- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`); register side-panel entries through `registerRightPanelEntry` of `@decaf-ts/harness-side-panel/ui/shell`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

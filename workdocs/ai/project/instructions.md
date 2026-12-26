@@ -15,7 +15,7 @@ subject is `DECAF-895 <summary>`.
   `src/frontend` is only the app shell: routes, registrations and wiring. Existing components
   in `src/ui/harness` move only through the planned migration
   (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`). This also applies
-  to every queued spec and ticket.
+  to every queued spec and ticket. The right panel already is the plugin `plugins/side-panel`; `src/ui` takes from it only `@decaf-ts/harness-side-panel/ui/registry`.
 - The core plugin is shared (2026-12-26, owner): every plugin's UI may import `@decaf-ts/harness-core/ui`, its subpaths and `/shared`, never its backend.
 - One settings model per plugin (2026-12-22). A plugin that has settings has a `@table` model for them,
   saved through the decaf persistence and drawn by the renderer; a new option is a field of that
@@ -55,8 +55,8 @@ subject is `DECAF-895 <summary>`.
 - One menu (2026-12-26, owner). Every menu of the harness is `ngx-decaf-harness-menu` (`plugins/core/src/ui/components/menu`): the caller gives the list, the component draws it;
   search is an option and makes it a selector. A submenu opens a new box at the right with the first still open; the content of a box is never replaced. Files uses it;
   the others move one by one, each with the owner's yes: Git, right panel, open-in-app, Browser, Providers, and the model selector of the chat last.
-- Right panel (2026-12-26, owner). It becomes a plugin of its own, `plugins/side-panel`, locked and with settings of its own: neither `workspaces`, since other pages will use it, nor `core`, since it has too much
-  logic (`TICKET-26-12-2026-01`, which also renames the plugin `open-with` to `open-in-app`).
+- Right panel (2026-12-26, owner). It **is** the plugin `plugins/side-panel`, on and locked (`DEFAULT_ENABLED_PLUGINS`, `LOCKED_PLUGINS`), with settings of its own (`closedTabs`, `openInNewConversation`, `closeWithLastTab` at `/side-panel/settings`): neither `workspaces`, since other pages will use it, nor `core`, since it has too much
+  logic (`TICKET-26-12-2026-01`, which also renamed the plugin `open-with` to `open-in-app`). The page gives its session, workspace and folder with `registerRightPanelPage`; the Workspace does so in its plugin's `start()`. `src/ui` takes from it only `@decaf-ts/harness-side-panel/ui/registry`.
 - Text size (2026-12-26, owner). Fixed, not fluid: 14px, and 16px in windows of 2400px or more; both can be changed in Settings > General.
 - Faded text (2026-12-26, owner). A text that looks disabled still has a measured contrast of at least 4.5:1, in light and dark.
 - This is a product, never worse than the competition (2026-12-24, owner). Before proposing, building, restricting or reviewing anything,

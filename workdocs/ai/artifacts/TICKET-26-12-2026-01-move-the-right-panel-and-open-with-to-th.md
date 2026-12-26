@@ -9,11 +9,11 @@ status: open
 
 Requested by the owner on 2026-12-26, while deciding where the new menu component goes (`plugins/core/src/ui/components/menu/`).
 
-**Status (2026-12-26):** the part of Open with is done — the plugin is renamed `open-in-app` and owns its screen in `plugins/open-in-app/src/ui`; the right panel is left, so this ticket stays open.
+**Status (2026-12-26):** the part of the right panel is done — the panel is the plugin `plugins/side-panel` and `src/ui/harness/right-panel` is gone: step A `1243eb32`, `1ca6b9aa`, `017d7a02`, `8e875b1e` (approved at `f960a31c`); step B `0a3d269f`, `e64e40e4`, `022d63cb`, `185992ac`, `65ad27fa`. The ticket stays open for the rest of Open with.
 
 ## What is missing
 
-A plugin owns its UI (`workdocs/ai/project/instructions.md`, "A plugin owns its UI"; `src/ui` is only what has not moved yet). Two parts are still in `src/ui`:
+A plugin owns its UI (`workdocs/ai/project/instructions.md`, "A plugin owns its UI"; `src/ui` is only what has not moved yet). The two parts named here were in `src/ui` when the ticket was opened; the right panel is done (status above):
 
 | Part | Today | Who uses it |
 | --- | --- | --- |

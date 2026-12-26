@@ -422,7 +422,7 @@ The merged client routes are the fixed `AppRoutes` set (`/login`, `/home`,
 (`shell.top|main|bottom|footer|right|absolute` in `@decaf-ts/harness-core/ui/slots`, sources in `plugins/core/src/ui/slots`) are filled
 by `@uislot` page models through `PageSlotsService` and rendered by
 `DcfHarnessSlotOutletComponent`. Plugin catalog contributions are consumed by
-`ContributionCatalog` and the workspace right-panel registry; a contributed
+`ContributionCatalog` and the side panel registry (`plugins/side-panel/src/ui/registry.ts`); a contributed
 component payload has no generic client renderer yet in the merged shell.
 
 In the browser a slot belongs to the plugin that owns the page, which declares it with
