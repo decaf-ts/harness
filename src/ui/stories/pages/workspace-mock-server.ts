@@ -300,7 +300,7 @@ export class WorkspaceMockServer extends MockServer {
     const session = /^\/sessions\/([^/]+)\/stream$/.exec(path);
     if (method === 'GET' && session) {
       const after = Number(url.searchParams.get('after') ?? -1);
-      return this.openSessionStream(decodeURIComponent(session[1] ?? ''), after, signal);
+      return this.streamSessionEvents(decodeURIComponent(session[1] ?? ''), after, signal);
     }
     const terminal = /^\/terminal\/live\/([^/]+)$/.exec(path);
     if (method === 'GET' && terminal) return this.openTerminalStream(decodeURIComponent(terminal[1] ?? ''), signal);
@@ -327,7 +327,7 @@ export class WorkspaceMockServer extends MockServer {
   }
 
   /** The session stream of the server: the durable events after the cursor, then what happens live. */
-  private openSessionStream(sessionId: string, after: number, signal?: AbortSignal | null): Response {
+  private streamSessionEvents(sessionId: string, after: number, signal?: AbortSignal | null): Response {
     let entry: OpenStream | null = null;
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {

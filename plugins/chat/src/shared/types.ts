@@ -521,8 +521,8 @@ export interface AgentChatSendRequest {
 export interface AgentChatRunDescriptor {
   /** Backend run id. */
   runId: string;
-  /** SSE events URL returned by `POST /graph/runs`. */
-  eventsUrl: string;
+  /** SSE events URL returned by `POST /graph/runs`, when the transport reads a run by URL. */
+  eventsUrl?: string;
 }
 
 /**

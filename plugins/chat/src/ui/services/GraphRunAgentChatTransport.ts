@@ -181,8 +181,8 @@ export class GraphRunAgentChatTransport implements AgentChatSdkTransport, AgentC
    * @param {AgentChatTransportHandlers} handlers - Envelope callbacks for the replayed run.
    * @returns Resolves once the event client is connected.
    */
-  async replay(descriptor: { runId: string; eventsUrl: string }, handlers: AgentChatTransportHandlers): Promise<void> {
-    return this.stream(descriptor.runId, descriptor.eventsUrl, handlers);
+  async replay(descriptor: AgentChatRunDescriptor, handlers: AgentChatTransportHandlers): Promise<void> {
+    return this.stream(descriptor.runId, descriptor.eventsUrl ?? "", handlers);
   }
 
   /**
@@ -301,7 +301,7 @@ export class GraphRunAgentChatTransport implements AgentChatSdkTransport, AgentC
               },
             };
             this.eventClient.connect(
-              { runId: descriptor.runId, eventsUrl: descriptor.eventsUrl, afterSequence: 0 },
+              { runId: descriptor.runId, eventsUrl: descriptor.eventsUrl ?? "", afterSequence: 0 },
               subscriber
             );
           } catch (err) {

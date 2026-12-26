@@ -302,7 +302,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         );
 
         report.assertToBe(true, descriptor.runId.startsWith(`harness:${SESSION_ID}:`), "run id is harness-scoped");
-        report.assertToContain(descriptor.eventsUrl, `sessionId=${SESSION_ID}`, "descriptor events url carries the session id");
+        report.assertToBe(false, "eventsUrl" in descriptor, "descriptor carries no events url nobody opens");
         report.assertToBe(true, historyIndex >= 0, "the follower read the history route");
         report.assertToBe(
           true,
@@ -344,7 +344,6 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
 
         await submit(report, {
           runId: descriptor.runId,
-          eventsUrl: descriptor.eventsUrl,
           types,
           terminal: terminal.type,
           requests: server.requests.map((entry) => `${entry.method} ${entry.path}`),

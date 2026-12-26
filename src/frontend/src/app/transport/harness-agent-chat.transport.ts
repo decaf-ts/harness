@@ -145,7 +145,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
    * Start a harness turn: follow the conversation and enqueue the message at once.
    * @param {AgentChatSendRequest} request - message, staged attachments and conversation.
    * @param {AgentChatTransportHandlers} handlers - envelope callbacks.
-   * @return {Promise<AgentChatRunDescriptor>} the run id and its descriptor.
+   * @return {Promise<AgentChatRunDescriptor>} the run id in its descriptor; no events URL is opened.
    * @throws {HarnessError} when an attachment upload or the message POST fails; the follower ends.
    */
   async send(
@@ -179,10 +179,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       titleOf(request.message),
       workspaceId,
     );
-    const descriptor = {
-      runId,
-      eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}`,
-    };
+    const descriptor: AgentChatRunDescriptor = { runId };
     if (active.stopping) return descriptor;
 
     // Durable events and pieces wait until the POST answers with the message id that tells which turn is this one.
@@ -193,7 +190,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     let reads = 0;
     let idleReads = 0;
     let checking = false;
-    let follower!: HarnessSessionFollowerHandle;
+    let readMore: () => Promise<boolean> = () => Promise.resolve(false);
     const guarded = (fn: () => void): void => {
       if (held) held.push(fn);
       else fn();
@@ -256,14 +253,14 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
               this.consume(active, { envelopes: [envelope], terminal: envelope });
               return;
             }
-            if (!(await follower.read()) || active.terminal) return;
+            if (!(await readMore()) || active.terminal) return;
           }
         } finally {
           checking = false;
         }
       })();
     };
-    follower = this.follower.follow(
+    const follower = this.follower.follow(
       sessionId,
       {
         onDurable: (event) => {
@@ -286,10 +283,17 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
           if (reads <= 1) return;
           askSoon();
         },
+        onError: (error) => {
+          if (active.terminal) return;
+          const message = error instanceof Error ? error.message : String(error);
+          const envelope = folder.failureEnvelope(message);
+          this.consume(active, { envelopes: [envelope], terminal: envelope });
+        },
       },
       { after: this.workspace()?.lastSeqOf?.(sessionId) ?? -1 },
     );
     active.follower = follower;
+    readMore = () => follower.read();
     active.controller.signal.addEventListener(
       "abort",
       () => {
@@ -621,6 +625,6 @@ function answered<T>(answer: Promise<T>): Promise<T> {
 function targetOfDescriptor(
   descriptor: AgentChatRunDescriptor,
 ): { sessionId: string | null; after: number; waits: string | null } {
-  const params = new URL(descriptor.eventsUrl, "http://harness.local").searchParams;
+  const params = new URL(descriptor.eventsUrl ?? "", "http://harness.local").searchParams;
   return { sessionId: params.get("sessionId"), after: Number(params.get("after") ?? -1), waits: params.get("waits") };
 }
