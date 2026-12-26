@@ -1,0 +1,38 @@
+Run notices: NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/notices-stream.test.ts tests/integration/frontend/session-list-live.test.ts tests/integration/server/install-updates.test.ts tests/integration/server/sse-cors-preflight.test.ts tests/integration/server/shutdown-streams.test.ts --reporter=verbose (clean copy of 1e84a649)
+ ✓ |main| tests/integration/server/shutdown-streams.test.ts > harness server integration: shutdown with open event streams > ends every stream and exits after its plugins unwound 4615ms
+ ✓ |main| tests/integration/server/sse-cors-preflight.test.ts > harness server integration: CORS preflight ordering > STEP 1 - the CORS middleware answers the preflight of a live event stream before auth runs 46ms
+ ✓ |main| tests/integration/server/sse-cors-preflight.test.ts > harness server integration: CORS preflight ordering > STEP 2 - the authenticated request after the preflight is still gated 17ms
+ ✓ |main| tests/integration/server/install-updates.test.ts > harness server integration: install jobs through the updates entry > the job routes answer 401 without the token 21ms
+ ✓ |main| tests/integration/server/install-updates.test.ts > harness server integration: install jobs through the updates entry > C39 files: a page opened in the middle reads downloading by the route, then receives the pieces to ready 951ms
+ ✓ |main| tests/integration/server/install-updates.test.ts > harness server integration: install jobs through the updates entry > C39 genui: a page opened in the middle reads downloading by the route, then receives the pieces to ready 887ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over sse > C38 a conversation created, renamed and archived, a plugin change and a workspace removed are each told once; after a restart the page reads once more and later notices arrive 1586ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over sse > sends a short notice for each event and no data behind it 157ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over sse > sends one short goal notice for a durable goal change and one for an activation change, with only the session id 91ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over sse > sends waiting and resolved notices for a real tool approval 86ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over sse > sends a created notice for a fork and a rewind child 122ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over sse > releases the notice subscription when the client leaves 246ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > drops the mark of a turn that was running when the page opened 1103ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > marks a turn that starts after the page opened, asks in the middle, and ends 3691ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > follows a turn nobody sent, which only its log tells 945ms
+ ✓ |main| tests/integration/server/shutdown-streams.test.ts > harness server integration: shutdown with open event streams > closes anyway, after a bound, when a client never finishes 8731ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > drops the mark of a question that waited when the page opened, once answered or cancelled 1565ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over websocket > C38 a conversation created, renamed and archived, a plugin change and a workspace removed are each told once; after a restart the page reads once more and later notices arrive 7467ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > drops the mark of an approval that waited when the page opened, once refused 946ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over websocket > sends a short notice for each event and no data behind it 152ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over websocket > sends one short goal notice for a durable goal change and one for an activation change, with only the session id 88ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over websocket > sends waiting and resolved notices for a real tool approval 86ms
+ ✓ |main| tests/integration/server/shutdown-streams.test.ts > harness server integration: shutdown with open event streams > kills the background jobs and exits 2940ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over websocket > sends a created notice for a fork and a rewind child 120ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > over websocket > releases the notice subscription when the client leaves 245ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > reports waiting questions and approvals on the workspace activity answer 71ms
+ ✓ |main| tests/integration/server/notices-stream.test.ts > harness server integration: notices through the updates entry > the old streams are gone 57ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > drops the mark of an approval that expires 2415ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > keeps the mark while one of two requests waits, both before the load 1546ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > keeps the mark while one of two requests waits, one before and one after the load 2147ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > is right when the state changes in the middle of a load 1683ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > is right after coming back to the tab, and goes on from there 2353ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > does not call background work waiting 37ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > leaves no mark for a question that waits in another server of the same data root 1877ms
+ ✓ |main| tests/integration/frontend/session-list-live.test.ts > marks of the session list, over a real server > reads a session again after a read that failed 766ms
+ Test Files  5 passed (5)
+      Tests  35 passed (35)

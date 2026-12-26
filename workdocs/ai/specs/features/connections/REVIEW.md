@@ -192,3 +192,51 @@ Not run again, as the difference does not touch them: front end specs, the rest 
 APPROVED
 
 STATUS: DONE
+
+## Step 2
+
+Commits judged: `e9259154`, `49cc2724`, `d028e3ec`, `6b1563f4`, `1e84a649`, in a clean copy of `1e84a649` (git archive, own `node_modules` copied, root/SDK/plugins built there; Git metadata fetched read-only for the git-dependent structure tests). Other sessions' later commits (`65ad27fa` and after) and their edits to `notices.service.ts`/`notices.service.spec.ts` (`cb524351`) are not of this step. No browser was used.
+
+**Verdict: APPROVED.** No refusing finding. Full report: `workdocs/ai/reports/REVIEW-connections-2.md`; evidence: `evidence/review-head-2-*`.
+
+### Questions of the prompt
+
+| Question | Answer |
+| --- | --- |
+| Values `{}`, `"123"`, `null`, nothing, by both types; one place takes it out | Yes (`evidence/review-head-2-probe.txt`): both types deliver same value and type, `undefined` for `changed()`; wire `[name,"update",id,{"data":…}]` / `[name,"update",id]`; `updatePiece` (`src/shared/updates.ts:159`) used at `ConnectionAdapter.ts:128` and `WebSocketUpdates.ts:125` |
+| Entry taken only in `start()`, no injector circle | Yes (`notices.service.ts:169-178` via `Injector`); C24 passed |
+| Slow page that reads left alone; silent page dropped and promise ends | Yes: C37 WebSocket passed |
+| README still promises `/notices/stream` | No (`README.md:456`, `5-HowToUse.md:367`); old paths only in removal statement, 404 test, structure pattern |
+| Deleted/emptied cases: every true claim still proved | Yes; hide/show and reconnect moved to the entry (C33/C19/C05, `session-list-live` "is right after coming back to the tab"); old poll and old notices stream deleted by plan and replaced by C38/C39 |
+| `changed()` twice or another tab joined | Idempotent in notices (`resync` shares a read) and install clients (version counter, piece wins) |
+| Later step touched or old reader left | None |
+
+### Notes, which refuse nothing
+
+1. `plugins/gen-ui/src/ui/transport/engines.client.ts:51-87`: rewritten `events()` has no spec of its own (files' twin has three in `extras.client.spec.ts`); C22/C39 proves the entry and routes with its own helper.
+2. `tests/parity/ui/capture.e2e.ts:776-784`: `GET /updates` mocked, `POST /updates/subscribe` unmocked; parity UI capture not run (no browser).
+3. Stale "stream" wording in untouched files: `extras.component.ts:6,111,239,253`, `engines.component.ts:7,234`, `app.config.ts:116-117`. Not edited: this review may write only this section, the report and the evidence.
+4. A notice arriving while a `plugins` burst is delivered is not lost, by code and probe, not by a delivered test.
+5. `code-reviewer` scripts: 70/100 BLOCK by one "critical" `hardcoded_secrets` that is the invented loopback test token `install-updates.test.ts:21`; 0 structural issues on changed source files; no real secret, private name, outside path or AI line in the five commits.
+
+### Gates
+
+| Gate | Result |
+| --- | --- |
+| `tsc` server, `tsc` application, `eslint` line of `checks.md` | exit 0, exit 0, exit 0 (44 warnings) |
+| `Run entry` (C17–C20) | 1 file, 38 passed, 2 skipped |
+| `Run notices` (C21–C23) | 5 files, 35 passed (`session-list-live` 13/13) |
+| C24 `notices.service.spec.ts` | 16 passed |
+| `Run git` baseline | 3 files, 49 passed |
+| Baseline unit `structure`, `connection`, `core/updates`, `plugins/git` | 45 files, 657 passed with Git metadata in the copy (8 git-dependent structure failures in the plain archive) |
+| Baseline frontend `plugin`, `git` UI | 16 files, 87 passed |
+| Angular specs touched | 5 files, 90 passed |
+| Regression test | `updates.test.ts` present and passing; C34–C37 both types |
+
+What the owner must try: the two rows of step 2 in `plan.md` (restart the server; two windows for notices and plugin toggle; Settings > Files and Settings > GenUI install in two tabs).
+
+Tokens of the reviewer: not available.
+
+APPROVED
+
+STATUS: DONE

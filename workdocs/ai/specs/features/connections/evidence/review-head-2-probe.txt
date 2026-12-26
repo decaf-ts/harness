@@ -1,0 +1,20 @@
+Probe step 2: tests/integration/server/probe-step2.test.ts in the clean copy of 1e84a649.
+A source calls changed(v) for {}, "123", null, "", 0 and changed() alone; the real ConnectionAdapter observes it by SSE and WebSocket; raw WebSocket frames and updatePiece on decaf contexts are printed.
+
+PROBE sse [{},"123",null,"",0,null] ["object","string","object","string","number","undefined"]
+PROBE websocket [{},"123",null,"",0,null] ["object","string","object","string","number","undefined"]
+PROBE wire ["[\"Probe\",\"update\",\"wire\",{\"data\":{}}]","[\"Probe\",\"update\",\"wire\",{\"data\":\"123\"}]","[\"Probe\",\"update\",\"wire\",{\"data\":null}]","[\"Probe\",\"update\",\"wire\"]"]
+PROBE updatePiece [null,null,null,null,null]
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+
+Burst probe: plugins/core/src/ui/services/probe-burst.spec.ts in the clean copy (notices.service.spec.ts harness): a notice pushed while a plugins burst is being delivered to onNotice listeners.
+PROBE BURST first flush ["plugins"]
+PROBE BURST after second ["plugins","session-removed:during"]
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+
+By reading:
+- one place takes the value out: updatePiece in src/shared/updates.ts:159, used at ConnectionAdapter.ts:128 (page) and WebSocketUpdates.ts:125 (server).
+- notices service takes the entry only in start(): notices.service.ts:169-178 (Injector.get inside start, never a field); C24 passed in notices.service.spec.ts (16 passed).
+- README/HowToUse no longer promise /notices/stream: git grep over the repo finds the path only in PARITY.md:1497 (states removal), notices-stream.test.ts:454 (404 test), persistent-connections.test.ts:47 (structure pattern).

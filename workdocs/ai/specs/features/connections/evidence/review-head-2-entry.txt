@@ -1,0 +1,11 @@
+Run entry: NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/updates.test.ts --reporter=verbose (clean copy of 1e84a649)
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C34 an update carries the piece given to changed, and changed() alone carries none 44ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C35 pieces arrive all and in order, paced one each 5 ms and in a burst 3034ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C36 a second page of an item: opened once, both told changed(), later pieces once to each 454ms
+ ↓ |main| tests/integration/server/updates.test.ts > sse > C37 the promise waits for a slow page, ends when a page takes nothing and drops it
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C34 an update carries the piece given to changed, and changed() alone carries none 43ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C35 pieces arrive all and in order, paced one each 5 ms and in a burst 3029ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C36 a second page of an item: opened once, both told changed(), later pieces once to each 453ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C37 the promise waits for a slow page, ends when a page takes nothing and drops it 1054ms
+ Test Files  1 passed (1)
+      Tests  38 passed | 2 skipped (40)

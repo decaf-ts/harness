@@ -1,0 +1,6 @@
+code-reviewer scripts on a synthetic repo holding only the 65 paths of the five commits (base e9259154^, head 1e84a649; heads of notices.service.ts/spec and STATE.md include later commits of other sessions)
+pr_analyzer: 65 files, +1520/-1540, complexity 7 (Very Complex), commits 1
+  critical: hardcoded_secrets tests/integration/server/install-updates.test.ts (TOKEN = "install-updates-token", invented test fixture)
+  medium: loose_type tests/integration/server/notices-stream.test.ts (2 any casts); csharp_null_forgiving tests/integration/server/updates.test.ts (2 ! in tests)
+code_quality_checker on the 33 changed src/ files (head, clean copy): 0 issues
+review_report_generator: 70/100 BLOCK, only by the critical above (test fixture, no real secret)
