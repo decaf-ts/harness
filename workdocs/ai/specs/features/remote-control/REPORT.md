@@ -186,4 +186,21 @@ The third review is in `workdocs/ai/reports/REVIEW-remote-control-1c.md`; the de
 Commits: `38ebb3d3` (settings and real routes), `1444b370` (full-conversation writes and
 approvals), `a2414ad6` (sign-in limits, whois and Leave), plus the docs correction commit.
 
+### Fix after the fourth review
+
+- The full-conversation write rule left route shape and is owned by
+  `SessionLogService.assertDeviceMayWrite`; append, queued mutations, row updates, rewind and
+  entry points (message, command, goal, action, answer, resume, job, permission, task stop and
+  session-scoped plugin writes) check it before side effects. A new event through append or the
+  append queue cannot bypass it.
+- A device may fork a conversation in full; the child records device origin and stays at the
+  device ceiling, and the refusal message says that a fork is allowed.
+- Sign-in confirms the address with one `tailscale whois` per request and remembers nothing by
+  connection or hint; a failed confirmation shows "address not known". The concurrency limit of
+  whois processes stays, and the panel spec asserts the unknown-address text.
+
+Commits: `d18a458` (entry guards and per-request confirmation; the guards in `SessionLogService`,
+`InteractionService` and `TerminalInteractionService` landed with `086d1b29`), plus the docs
+correction commit.
+
 STATUS: DONE

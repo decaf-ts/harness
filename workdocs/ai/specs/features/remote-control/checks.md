@@ -153,10 +153,10 @@ Proof: run server | ✓ remote.test.ts C43 every status of the surface (409 incl
 **C45** - A device approves only ordinary tools and preset widening within the configured ceiling; plugins, schedules, creator, runners, commands, settings, browser, worktree, goal and MCP tools wait for the person at the computer and the page says so; the device origin and ceiling cover task route, fork and server default (AC 7, 8)
 Proof: run server | ✓ remote.test.ts C45; run unit | ✓ preset-gating.test.ts device approvals; frontend | ✓ workspace.service.spec.ts plain wait message
 
-**C46** - A device changes no setting of the computer (every settings write 403 and values stay) and cannot write in a conversation in `full` (controller and plugin routes 403 in plain words) (AC 6, 8)
+**C46** - A device changes no setting of the computer (every settings write 403 and values stay) and cannot write in a conversation in `full` by a message, command, goal, action, answer, resume, job, rename or plugin session write (403 in plain words); a new event type cannot bypass the session log; reads stay open; a fork is allowed and its child stays in the device ceiling (AC 6, 8)
 Proof: run server | ✓ remote.test.ts C46
 
-**C47** - Sign-in limits count the door before whois, two for the confirmed address without a cookie, whois once per connection and never more than two at once, and an input that is not an address starts nothing (AC 10, 11)
+**C47** - Sign-in limits count the door before whois, two for the confirmed address without a cookie, each sign-in request confirms its own address with no memory by connection or hint (a changed or failed confirmation is never replaced by an earlier one), never more than two whois at once, and an input that is not an address starts nothing (AC 10, 11)
 Proof: run server | ✓ remote.test.ts C47; run unit | ✓ ways.test.ts whois; devices.test.ts C14c/C14d
 
 **C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; every entry of `DEVICE_ROUTES` matches a running route (only the `/live` upgrade excepted); no `@ComputerOnly` mark remains (AC 6, door 6)
