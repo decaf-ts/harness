@@ -76,6 +76,19 @@ Not measured, by order of the request: no suite runs in this step. **The first s
 | `validate_plan.py` | 0 errors, 6 warnings: names in the drawing, all marked in the list |
 | `validate_checks.py`, without `--execute` | 0 errors |
 
+### Implementer baseline S4 (2026-12-26, before the first edit, at head `4bb70d67`)
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| `npx tsc -p plugins/git/tsconfig.json --noEmit` | exit 0 |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0 |
+| `npx eslint plugins/git/src tests/unit/plugins/git tests/integration/server` | exit 0 |
+| Run ui (`npm run test:frontend -- '../../../plugins/git/src/ui/**/*.spec.ts'`) | 12 files, 68 tests passed |
+
+`Run unit`, `Run routes` and `Run rules` were not re-measured: the planner baseline and the S1 to S3
+reports stand for them and S4 changes no server file.
+
 ### Implementer baseline (2026-12-26, before the first edit, at base `a2ed787a`)
 
 | Gate | Result |
@@ -226,6 +239,175 @@ Evidence: `evidence/after-routes.txt` is the verbose output of `tests/integratio
 - `DECISION FLAGGED FOR REVIEW`: confirmations are serialized per workspace and checkout in-process vs letting concurrent confirmations push in parallel — AC 17 asks two confirmations at once to end in one pull request; the second waits and reads the existing one.
 - `DECISION FLAGGED FOR REVIEW`: `tests/unit/structure/child-environment.test.ts` gained ACCEPTED entries for `runManagedCommand` (start and spawn-error factory) and its users (`gh-runner.ts` via `runManagedCommand`; `GitBranchService` and `GitRepositoryService` via `ManagedGitRunner`) vs keeping the per-runner inline start — the shared start is the plan's requirement and the rule's own path for a call that hands the builder-built environment on.
 - `DECISION FLAGGED FOR REVIEW`: `plugins/git/package.json` settings description updated vs leaving the manifest — the structure rule `manifest repeats the @panel` requires it once the panel description mentions pull request texts.
+
+## Implementation (S4, the button and the dialog)
+
+Delivered on branch `refactoring` in `4d54dfcb` (`DECAF-895 feat(git): create a pull request from
+the changes`) after S6 of `session-info` was committed (`9adaf2d3`) and `plugins/git/src/ui/components/changes-summary/`
+was clean.
+
+### What was built
+
+- **Store** (`plugins/git/src/ui/helpers/pull-request.service.ts`, `DcfHarnessGitPullRequestStore`, in `GitPlugin.providers`):
+  `workspaceId` and `view` signals; `enter` (resets the view for a new or re-opened box), `read` (drops late answers of
+  another workspace or a superseded read; a refusal leaves no view so no button is drawn), `suggestInfo`, `suggest`,
+  `create`, `noticeCreated` (toast when the dialog was gone), `open(from)` (one dialog at a time also while the dynamic
+  import loads; keeps the control whose `aria-controls` names the `role="dialog"` around the button) and `close`
+  (destroys the dialog, restores focus). The store injects neither the host service nor the dialog statically; it closes
+  and clears the view when `activeWorkspaceId` or `activeSessionId` of the optional `WorkspaceService` changes and
+  destroys the dialog through `DestroyRef` when the plugin is turned off.
+- **Button** (`components/pull-request-button/`): `DcfHarnessGitPullRequestButtonComponent` reads for the workspace
+  when the box opens and again only when `branch`, `upstream`, `ahead` or `behind` of the status changes; no store
+  (component drawn without the plugin) draws nothing; a view with `existing` draws the link "Open PR #n"
+  (`target="_blank"`, `rel="noopener noreferrer"`), any other view draws "Create PR" and opens the dialog.
+- **Changes group** (`components/changes-summary/`): the "No changes" text is a row (`data-testid="info-clean"`) and no
+  longer the `empty` input of the group, so the button is drawn with a clean tree; the button is the one added line.
+- **Dialog** (`components/pull-request/`): `DcfHarnessGitPullRequestComponent` reads again on mount; a blocking code is
+  said in words (all 18 codes have a text; an unknown code falls back to the general text) with Copy and the command
+  made only from the code and the server-validated `host` (`no-remote`, `remote-not-github` and `gh-signed-out` with a
+  host, `repository-not-found`, `behind`), and "Check again"; a ready state shows repository, base field, branch,
+  commits with their total, files not committed, title, description and draft, with Generate when `enabled`; the base
+  field re-reads on each change (confirm off while reading; `base-not-found` shown at the field with the texts kept); the
+  confirm label is "Create PR", "Push the branch and create PR", "Push 1 commit and create PR" or "Push N commits and
+  create PR", off while sending and saying "Sending…"; created shows the link "Open PR #n" and reads again; a refusal
+  says the code and, with `pushed`, that the commits already left, keeping the texts and reading again; `changed` reads
+  again and asks again. Escape, the close button, the mask and Cancel close through the store; the focus goes back to the
+  session info icon.
+- **Transport**: `pullRequest`, `createPullRequest`, `suggestPullRequest` in `IGitTransport`, `GitClient` and
+  `fakeTransport` (`FAKE_PULL_REQUEST`).
+- **Texts**: `harness.git.pullRequest` in `en.json` and `pt.json` (18 codes, commands, dialog, confirm, result, errors).
+- **Docs**: `plugins/git/AGENTS.md`, `plugins/git/README.md`, README of the three components.
+
+### Files changed
+
+- `plugins/git/src/ui/helpers/pull-request.service.ts` (new)
+- `plugins/git/src/ui/components/pull-request/` (new: component, html, scss, theme, spec, README)
+- `plugins/git/src/ui/components/pull-request-button/` (new: component, html, scss, theme, spec, README)
+- `plugins/git/src/ui/components/changes-summary/` (component, html, README)
+- `plugins/git/src/ui/transport/git.transport.ts`, `plugins/git/src/ui/transport/git.client.ts`
+- `plugins/git/src/ui/testing/fake-transport.ts`
+- `plugins/git/src/ui/plugin.ts`, `plugins/git/src/ui/public-api.ts`
+- `plugins/git/src/ui/i18n/en.json`, `plugins/git/src/ui/i18n/pt.json`
+- `plugins/git/AGENTS.md`, `plugins/git/README.md`
+- `workdocs/ai/specs/features/create-pr/REPORT.md`, `checks.md`
+
+### Proofs at the head (`4d54dfcb`)
+
+- Build: `npx tsc -p tsconfig.json --noEmit` → `TypeScript: No errors found`; `npx tsc -p plugins/git/tsconfig.json
+  --noEmit` → `TypeScript: No errors found`; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` →
+  `TypeScript: No errors found`; `npx eslint plugins/git/src tests/unit/plugins/git tests/integration/server` →
+  `ESLint: No issues found`.
+- Run ui (`npm run test:frontend -- '../../../plugins/git/src/ui/**/*.spec.ts'`): 14 files, 76 tests passed. Lines:
+  `✓ PR23 the button follows the state`
+  `✓ PR24 reads the state only when the branch moves`
+  `✓ PR25 opens outside the box and gives the focus back`
+  `✓ PR25 removes the dialog when the plugin is turned off`
+  `✓ PR26 says what is missing and what to do`
+  `✓ PR27 sends what the person saw and typed`
+  `✓ PR28 tells the result and drops late answers`
+  `✓ PR29 every state has a text and every field a name`
+  `✓ C34 creates a branch, refuses an invalid name and closes the form on Escape`
+- Run rules (`npx vitest run tests/unit/structure --reporter=verbose`): 33 files, 544 tests passed.
+- Structure (`npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts`):
+  2 files, 111 tests passed.
+- Run unit and Run routes were not re-run: S4 changed no server file.
+
+### Deviations and difficulties
+
+- The clean text of the Changes group is now a row in `changes-summary` instead of the `empty` input, so the
+  pull-request button stays visible with a clean tree (AC 24).
+- `DcfHarnessGitPullRequestStore` gained `suggestInfo` and `noticeCreated` helpers beyond the listed `read`/dialog so
+  the dialog can read the Generate switch and the late creation is told by a toast.
+- `createPullRequest`/`suggestPullRequest` are typed to return `Promise<GitPullRequestCreateResult>` and
+  `Promise<GitPullRequestSuggestion>`; `fakeTransport` was typed accordingly.
+- `base-not-found` while the form is already open is shown at the base field (not as a blocked panel), matching AC 29.
+- The dialog closes through the modal's `closeEvent` rather than `openChange`: handling `openChange` destroyed the
+  dialog before the modal emitted `closeEvent`, which raised NG0953.
+
+### Flagged decisions
+
+- `DECISION FLAGGED FOR REVIEW`: the command to copy exists for `no-remote` (`git remote add origin <address>`, literal
+  placeholder), `remote-not-github` and `gh-signed-out` (`gh auth login --hostname {host}`, only with a host),
+  `repository-not-found` (`gh auth status`) and `behind` (`git pull`); the other blocking codes show only their text vs
+  giving every code a copyable line — these are the codes whose plan table names a command; `gh-missing` points to
+  `https://cli.github.com` in its text without Copy.
+- `DECISION FLAGGED FOR REVIEW`: the dialog's `Generate` is shown when `GET suggest` says `enabled` and disabled until
+  `from` and `head` are known and `available` vs hiding it when unavailable — the control stays visible so the person
+  sees why it cannot run.
+- `DECISION FLAGGED FOR REVIEW`: a base read that fails (`400` invalid branch name) shows the generic base error at the
+  field and keeps the form and texts vs replacing the view; `base-not-found` from the server arrives as the view's
+  blocked code and is shown at the field once the form was seen.
+- `DECISION FLAGGED FOR REVIEW`: after a confirmation that created a pull request, the dialog reads the state again
+  through the store (button turns into the link on reopen) and keeps showing its own created block; the box button is
+  not visible while the dialog is open because the box closes on focus-in.
+- `DECISION FLAGGED FOR REVIEW`: `PARITY.md` and `workdocs/ai/specs/STATE.md` were not edited because both had
+  another agent's uncommitted lines; the lines to add:
+  - `PARITY.md` §14 git entry, after the Pull requests paragraph: "**Frontend pull request:** the Changes group of the
+    session info box draws `DcfHarnessGitPullRequestButtonComponent` (Open PR #n link or Create PR, also with a clean
+    tree); `DcfHarnessGitPullRequestStore` attaches `DcfHarnessGitPullRequestComponent` (blocked code with Copy and
+    Check again, or the ready form with base re-read, Generate, draft and the confirm label by push count) to
+    `document.body` outside the box, one at a time, closes it on a change of workspace or conversation and returns the
+    focus to the session info icon; the texts live under `harness.git.pullRequest` in en and pt."
+  - `workdocs/ai/specs/STATE.md` decisions table, `AD-112`: "The pull-request button and dialog live in the git plugin:
+    the store (`DcfHarnessGitPullRequestStore`) reads the view for the workspace and attaches the dialog to the
+    document outside the box, closing on a change of `activeWorkspaceId` or `activeSessionId` and on plugin off; the
+    dialog takes the command from the code and the validated host only | the box closes on Escape and on focus-out
+    and would take the typed texts; the branch selector is drawn once per page; spec `create-pr` S4 | active |
+    2026-12-26 |".
+
+### Reference Map
+
+- **Target:** `plugins/git/src/ui/components/pull-request-button/` and `plugins/git/src/ui/components/pull-request/`
+  (dialog), mounted in the Changes group `plugins/git/src/ui/components/changes-summary/`.
+- **Analog:** dialog frame and fields: `plugins/git/src/ui/components/branch/branch.component.html:130-181` and
+  `submitCreate` in `branch.component.ts:354-386` (pending/epoch/error); text area: `plugins/chat/src/ui/components/feedback-dialog/feedback-dialog.component.html:30`;
+  draft checkbox: `plugins/git/src/ui/components/worktree-toggle/worktree-toggle.component.html:3-19` and its `theme.checkbox`;
+  Generate: `plugins/git/src/ui/components/changes/changes.component.html:139-150` and `suggest()` in `changes.component.ts:542-556`;
+  external link: `plugins/gen-ui/src/ui/components/node/node.component.html:868`; info rows: `harnessInfoRowTheme`
+  in `plugins/core/src/ui/components/info-group/theme.ts:27-34`.
+- **Kit primitives:** `ngx-decaf-harness-modal`, `ngx-decaf-button`, `ngx-decaf-input`, `ngx-decaf-text-area`,
+  `ngx-decaf-checkbox`, `ngx-decaf-harness-info-group` (`plugins/core/src/ui/components/info-group`).
+- **Styles and tokens:** `harnessInfoRowTheme`; dialog slots in `pull-request/theme.ts` with `--dcf-harness-*` tokens;
+  checkbox override copied from the worktree toggle theme.
+- **Repository rules applied:** `harness-plugin`, `harness-ui-components` (menus-and-dialogs, transport),
+  `decaf-angular-*` component/styling/testing, structure test (`plugin-structure`, `settings-layouts`).
+- **Gaps:** none; the box focus behaviour was re-proven with a stand-in `role="dialog"` box in the spec.
+
+### Frontend report
+
+- **Deviations from the analog:** the dialog uses `size="default"` instead of `small` (more fields); `Generate` sits
+  below the description instead of in the commit row.
+- **Quality checklist:** decoration none (`verified` by template review); states loading/blocked/ready/sending/created/
+  refused/changed (`verified` by PR26-PR28); accessibility: labels for each field, errors tied with
+  `aria-describedby` and `role="alert"`, results in `role="status"`, focus restored to the session info icon
+  (`verified` by PR25, PR29); WCAG contrast not measured in a browser (`not checked`).
+- **Visual verification:** `not visually verified` — no browser opened by order of the request. States for the owner:
+  button with changes and with a clean tree; link Open PR #n; dialog blocked for each code with Copy and Check again;
+  ready form with commits/uncommitted/Generate; sending; created link; refused with pushed; changed; 390 px and wide,
+  light and dark.
+- **Kit findings worth a ticket:** none.
+- **Flagged decisions:** see above.
+
+### Documented symbols (S4)
+
+- `plugins/git/src/ui/helpers/pull-request.service.ts`: `DcfHarnessGitPullRequestStore` (`workspaceId`, `view`,
+  `enter`, `read`, `suggestInfo`, `suggest`, `create`, `noticeCreated`, `open`, `close`).
+- `plugins/git/src/ui/transport/git.transport.ts`: `IGitTransport.pullRequest`, `createPullRequest`,
+  `suggestPullRequest`.
+- `plugins/git/src/ui/transport/git.client.ts`: `GitClient.pullRequest`, `createPullRequest`, `suggestPullRequest`.
+- `plugins/git/src/ui/testing/fake-transport.ts`: `FAKE_PULL_REQUEST`, `fakeTransport` (pullRequest, createPullRequest,
+  suggestPullRequest).
+- `plugins/git/src/ui/components/pull-request-button/`: `DcfHarnessGitPullRequestButtonComponent`,
+  `harnessGitPullRequestButtonTheme`, `IHarnessGitPullRequestButtonTheme`.
+- `plugins/git/src/ui/components/pull-request/`: `DcfHarnessGitPullRequestComponent`, `harnessGitPullRequestTheme`,
+  `IHarnessGitPullRequestTheme`, `IHarnessGitPullRequestCheckboxTheme`.
+- `plugins/git/src/ui/components/changes-summary/changes-summary.component.ts`: class summary updated.
+- `plugins/git/src/ui/plugin.ts`: `GitPlugin.providers` (store).
+- `plugins/git/src/ui/public-api.ts`: the two components.
+
+### Tokens (S4)
+
+- implementer: not available (the harness exposes no token count for this run)
 
 ### Documented symbols (doc comments added or updated)
 
