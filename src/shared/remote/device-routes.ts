@@ -113,6 +113,8 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("POST", "/workspaces/sessions/:sessionId/unarchive", "open an archived conversation"),
   r("POST", "/workspaces/sessions/:sessionId/pin", "pin a conversation"),
   r("POST", "/workspaces/sessions/:sessionId/unpin", "unpin a conversation"),
+  r("POST", "/workspaces/sessions/:sessionId/unread", "mark a conversation as unread"),
+  r("POST", "/workspaces/sessions/:sessionId/read", "mark a conversation as read"),
   r("GET", "/workspaces/:workspaceId/files/list", "list workspace files"),
   r("GET", "/workspaces/:workspaceId/files/meta", "read file metadata"),
   r("GET", "/workspaces/:workspaceId/files/raw", "read a file"),

@@ -115,9 +115,19 @@ export function noticeOf(channel: string, data: unknown): HarnessNotice | undefi
     return sessionChangeNotice(data as SessionChange);
   }
   if (channel === WORKSPACE_REGISTRY_CHANNEL) {
-    const frame = data as { type?: unknown; workspaceId?: unknown } | null | undefined;
+    const frame = data as
+      | { type?: unknown; workspaceId?: unknown; sessionId?: unknown }
+      | null
+      | undefined;
     if (frame?.type === "remove" && typeof frame.workspaceId === "string" && frame.workspaceId.length > 0) {
       return { type: "workspace-removed", workspaceId: frame.workspaceId };
+    }
+    if (
+      (frame?.type === "pinned" || frame?.type === "unread") &&
+      typeof frame.sessionId === "string" &&
+      frame.sessionId.length > 0
+    ) {
+      return { type: "session-marks", sessionId: frame.sessionId };
     }
     return undefined;
   }

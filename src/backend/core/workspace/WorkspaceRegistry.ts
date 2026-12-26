@@ -53,6 +53,7 @@ import {
   type WorkspaceRegistryConfig,
   type WorkspaceRegistryDependencies,
   type WorkspaceSessionActivity,
+  type WorkspaceUnreadValue,
   type WorkspaceValue,
   type WorkspaceView,
 } from "./types";
@@ -156,6 +157,7 @@ interface RegistrySnapshot {
   workspaceIds: string[];
   archivedSessionIds: string[];
   pinnedSessionIds: string[];
+  unreadSessionIds: string[];
   defaultWorkspaceId?: string;
   activeWorkspaceId?: string;
 }
@@ -710,17 +712,24 @@ export class WorkspaceRegistry extends Service {
       const pinnedSessionIds = snapshot.pinnedSessionIds.filter(
         (id) => id !== session
       );
+      const unreadSessionIds = snapshot.unreadSessionIds.filter(
+        (id) => id !== session
+      );
       await this.persistSnapshot({
         ...snapshot,
         archivedSessionIds,
         pinnedSessionIds,
+        unreadSessionIds,
       });
       this.publish({ type: "archived", archivedSessionIds });
       void this.deps.bus
         ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "removed", sessionId: session })
         .catch(() => undefined);
       if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
-        this.publish({ type: "pinned", pinnedSessionIds });
+        this.publish({ type: "pinned", pinnedSessionIds, sessionId: session });
+      }
+      if (unreadSessionIds.length !== snapshot.unreadSessionIds.length) {
+        this.publish({ type: "unread", unreadSessionIds, sessionId: session });
       }
       if (options.stopActivity === true) {
         await this.stopSessionActivity(session, ...args);
@@ -733,7 +742,7 @@ export class WorkspaceRegistry extends Service {
 
   /**
    * @description Archive every unarchived session a workspace accounts
-   * @summary One durable write archives all candidates and drops their pins;
+   * @summary One durable write archives all candidates and drops their pins and unread marks;
    * the workspace and its accounting slots stay unchanged so each session can
    * be restored individually. Each candidate is asked once through the
    * `workspace/session-activity` providers; when any is active the call throws
@@ -787,13 +796,19 @@ export class WorkspaceRegistry extends Service {
       }
       const archivedSessionIds = [...snapshot.archivedSessionIds, ...candidates];
       const added = new Set(candidates);
+      const pinnedRemoved = snapshot.pinnedSessionIds.filter((id) => added.has(id));
       const pinnedSessionIds = snapshot.pinnedSessionIds.filter(
+        (id) => !added.has(id)
+      );
+      const unreadRemoved = snapshot.unreadSessionIds.filter((id) => added.has(id));
+      const unreadSessionIds = snapshot.unreadSessionIds.filter(
         (id) => !added.has(id)
       );
       await this.persistSnapshot({
         ...snapshot,
         archivedSessionIds,
         pinnedSessionIds,
+        unreadSessionIds,
       });
       this.publish({ type: "archived", archivedSessionIds });
       for (const sessionId of candidates) {
@@ -801,8 +816,11 @@ export class WorkspaceRegistry extends Service {
           ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "removed", sessionId })
           .catch(() => undefined);
       }
-      if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
-        this.publish({ type: "pinned", pinnedSessionIds });
+      for (const sessionId of pinnedRemoved) {
+        this.publish({ type: "pinned", pinnedSessionIds, sessionId });
+      }
+      for (const sessionId of unreadRemoved) {
+        this.publish({ type: "unread", unreadSessionIds, sessionId });
       }
       for (const sessionId of candidates) {
         await this.admitArchiveFollowUp(sessionId, ...args);
@@ -893,7 +911,7 @@ export class WorkspaceRegistry extends Service {
       await this.assertSessionKnown(session);
       const pinnedSessionIds = [session, ...snapshot.pinnedSessionIds];
       await this.persistSnapshot({ ...snapshot, pinnedSessionIds });
-      this.publish({ type: "pinned", pinnedSessionIds });
+      this.publish({ type: "pinned", pinnedSessionIds, sessionId: session });
       log.debug(`Pinned session "${session}"`);
       return { pinnedSessionIds: [...pinnedSessionIds] };
     });
@@ -915,9 +933,87 @@ export class WorkspaceRegistry extends Service {
         (id) => id !== session
       );
       await this.persistSnapshot({ ...snapshot, pinnedSessionIds });
-      this.publish({ type: "pinned", pinnedSessionIds });
+      this.publish({ type: "pinned", pinnedSessionIds, sessionId: session });
       log.debug(`Unpinned session "${session}"`);
       return { pinnedSessionIds: [...pinnedSessionIds] };
+    });
+  }
+
+  /**
+   * @description Mark a session as unread
+   * @summary The mark is kept in the registry row; an already unread session is a no-op. An
+   * unknown session is `WORKSPACE_SESSION_UNKNOWN` (404), an archived one
+   * `WORKSPACE_SESSION_ARCHIVED` (409).
+   * @param {string} sessionId - the session to mark.
+   * @param {...MaybeContextualArg} args - trailing contextual arguments.
+   * @return {Promise<WorkspaceUnreadValue>} the current unread set.
+   * @method
+   * @category Workspace
+   */
+  async markUnread(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceUnreadValue> {
+    const { log } = this.logCtx(withHarnessContext(args), this.markUnread);
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      const session = this.sessionIdOrThrow(sessionId);
+      const snapshot = this.requireSnapshot();
+      if (snapshot.archivedSessionIds.includes(session)) {
+        throw new WorkspaceError(
+          "WORKSPACE_SESSION_ARCHIVED",
+          `Cannot mark session "${session}" as unread: the session is archived`
+        );
+      }
+      await this.assertSessionKnown(session);
+      if (snapshot.unreadSessionIds.includes(session)) {
+        return { unreadSessionIds: [...snapshot.unreadSessionIds] };
+      }
+      const unreadSessionIds = [session, ...snapshot.unreadSessionIds];
+      await this.persistSnapshot({ ...snapshot, unreadSessionIds });
+      this.publish({ type: "unread", unreadSessionIds, sessionId: session });
+      log.debug(`Marked session "${session}" as unread`);
+      return { unreadSessionIds: [...unreadSessionIds] };
+    });
+  }
+
+  /**
+   * @description Mark a session as read
+   * @summary Removes the unread mark; a session not marked unread is a no-op. An unknown
+   * session is `WORKSPACE_SESSION_UNKNOWN` (404), an archived one
+   * `WORKSPACE_SESSION_ARCHIVED` (409).
+   * @param {string} sessionId - the session to clear.
+   * @param {...MaybeContextualArg} args - trailing contextual arguments.
+   * @return {Promise<WorkspaceUnreadValue>} the current unread set.
+   * @method
+   * @category Workspace
+   */
+  async markRead(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceUnreadValue> {
+    const { log } = this.logCtx(withHarnessContext(args), this.markRead);
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      const session = this.sessionIdOrThrow(sessionId);
+      const snapshot = this.requireSnapshot();
+      if (snapshot.archivedSessionIds.includes(session)) {
+        throw new WorkspaceError(
+          "WORKSPACE_SESSION_ARCHIVED",
+          `Cannot mark session "${session}" as read: the session is archived`
+        );
+      }
+      await this.assertSessionKnown(session);
+      if (!snapshot.unreadSessionIds.includes(session)) {
+        return { unreadSessionIds: [...snapshot.unreadSessionIds] };
+      }
+      const unreadSessionIds = snapshot.unreadSessionIds.filter(
+        (id) => id !== session
+      );
+      await this.persistSnapshot({ ...snapshot, unreadSessionIds });
+      this.publish({ type: "unread", unreadSessionIds, sessionId: session });
+      log.debug(`Marked session "${session}" as read`);
+      return { unreadSessionIds: [...unreadSessionIds] };
     });
   }
 
@@ -1029,6 +1125,7 @@ export class WorkspaceRegistry extends Service {
       workspaceIds: [...snapshot.workspaceIds],
       archivedSessionIds: [...snapshot.archivedSessionIds],
       pinnedSessionIds: [...snapshot.pinnedSessionIds],
+      unreadSessionIds: [...snapshot.unreadSessionIds],
       ...(active === undefined ? {} : { activeWorkspaceId: active }),
     };
   }
@@ -1342,6 +1439,7 @@ export class WorkspaceRegistry extends Service {
           workspaceIds: [],
           archivedSessionIds: [],
           pinnedSessionIds: [],
+          unreadSessionIds: [],
         })
       );
     }
@@ -1350,6 +1448,7 @@ export class WorkspaceRegistry extends Service {
       workspaceIds: [...(row.workspaceIds ?? [])],
       archivedSessionIds: [...(row.archivedSessionIds ?? [])],
       pinnedSessionIds: [...(row.pinnedSessionIds ?? [])],
+      unreadSessionIds: [...(row.unreadSessionIds ?? [])],
       ...(row.defaultWorkspaceId
         ? { defaultWorkspaceId: row.defaultWorkspaceId }
         : {}),
@@ -1375,6 +1474,7 @@ export class WorkspaceRegistry extends Service {
       workspaceIds: [...next.workspaceIds],
       archivedSessionIds: [...next.archivedSessionIds],
       pinnedSessionIds: [...next.pinnedSessionIds],
+      unreadSessionIds: [...next.unreadSessionIds],
       defaultWorkspaceId: next.defaultWorkspaceId,
       activeWorkspaceId: next.activeWorkspaceId,
     });
@@ -1384,6 +1484,7 @@ export class WorkspaceRegistry extends Service {
       workspaceIds: [...next.workspaceIds],
       archivedSessionIds: [...next.archivedSessionIds],
       pinnedSessionIds: [...next.pinnedSessionIds],
+      unreadSessionIds: [...next.unreadSessionIds],
     };
   }
 

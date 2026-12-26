@@ -153,4 +153,52 @@ describe("WorkspaceRegistry session membership with a real SessionLogService", (
       });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 3 - unread marks are idempotent, unknown is 404, archived is 409 and archive clears the mark",
+    async () => {
+      const report = newReport();
+
+      const marked = await registry.markUnread(firstSessionId);
+      report.assertToEqual([firstSessionId], marked.unreadSessionIds, "unread set");
+      const again = await registry.markUnread(firstSessionId);
+      report.assertToEqual([firstSessionId], again.unreadSessionIds, "marking twice changes nothing");
+      report.assertToEqual(
+        [firstSessionId],
+        (await registry.baseline()).unreadSessionIds,
+        "baseline carries the unread set"
+      );
+
+      const unknown = await captureRejection(registry.markRead("session-unknown"));
+      report.assertToBe("WORKSPACE_SESSION_UNKNOWN", (unknown as WorkspaceError).reason, "unknown unread reason");
+      report.assertToBe(404, (unknown as WorkspaceError).code, "unknown unread status");
+
+      const read = await registry.markRead(firstSessionId);
+      report.assertToEqual([], read.unreadSessionIds, "markRead removes the mark");
+      report.assertToEqual([], (await registry.markRead(firstSessionId)).unreadSessionIds, "markRead twice changes nothing");
+
+      await registry.markUnread(secondSessionId);
+      await registry.archiveSession(secondSessionId);
+      report.assertToEqual([], (await registry.baseline()).unreadSessionIds, "archive takes the unread mark away");
+      const unreadArchived = await captureRejection(registry.markUnread(secondSessionId));
+      report.assertToBe("WORKSPACE_SESSION_ARCHIVED", (unreadArchived as WorkspaceError).reason, "unread archived reason");
+      report.assertToBe(409, (unreadArchived as WorkspaceError).code, "unread archived status");
+      const readArchived = await captureRejection(registry.markRead(secondSessionId));
+      report.assertToBe("WORKSPACE_SESSION_ARCHIVED", (readArchived as WorkspaceError).reason, "read archived reason");
+      report.assertToBe(409, (readArchived as WorkspaceError).code, "read archived status");
+
+      await registry.unarchiveSession(secondSessionId);
+      await registry.attachSession(workspaceId, firstSessionId);
+      await registry.attachSession(workspaceId, secondSessionId);
+      await registry.markUnread(firstSessionId);
+      await registry.markUnread(secondSessionId);
+      await registry.archiveAllSessions(workspaceId);
+      report.assertToEqual([], (await registry.baseline()).unreadSessionIds, "archive all clears every mark");
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { unread: marked },
+      });
+    }
+  );
 });

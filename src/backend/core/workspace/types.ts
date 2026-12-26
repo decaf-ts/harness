@@ -218,16 +218,17 @@ export interface WorkspaceBaseline {
   workspaceIds: string[];
   archivedSessionIds: string[];
   pinnedSessionIds: string[];
+  unreadSessionIds: string[];
   activeWorkspaceId?: string;
 }
 
 /**
  * @description One frame in the workspace follow stream
  * @summary `baseline` seeds a new subscriber, `upsert`/`remove`/`order` keep the
- * workspace list current, `archived`/`pinned` publish the session sets, `index`
- * carries a bounded-index status update, and `active` publishes the selected
- * workspace. Clients ignore a frame type they do not know, so new frames are
- * additive.
+ * workspace list current, `archived`/`pinned`/`unread` publish the session sets,
+ * `pinned` and `unread` also carry the session id that changed, `index` carries
+ * a bounded-index status update, and `active` publishes the selected workspace.
+ * Clients ignore a frame type they do not know, so new frames are additive.
  * @category Workspace
  */
 export type WorkspaceFollowFrame =
@@ -236,7 +237,8 @@ export type WorkspaceFollowFrame =
   | { type: "remove"; workspaceId: string }
   | { type: "order"; workspaceIds: string[] }
   | { type: "archived"; archivedSessionIds: string[] }
-  | { type: "pinned"; pinnedSessionIds: string[] }
+  | { type: "pinned"; pinnedSessionIds: string[]; sessionId?: string }
+  | { type: "unread"; unreadSessionIds: string[]; sessionId?: string }
   /**
    * Bounded-index status after a run settles. Not emitted when no session store
    * is configured, because no run happens.
@@ -293,6 +295,13 @@ export interface WorkspaceArchiveValue {
  */
 export interface WorkspacePinValue {
   pinnedSessionIds: string[];
+}
+
+/**
+ * Result wrapping unread session ids.
+ */
+export interface WorkspaceUnreadValue {
+  unreadSessionIds: string[];
 }
 
 /**

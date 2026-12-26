@@ -63,6 +63,18 @@ export interface SessionRemovedNotice {
 }
 
 /**
+ * @description Notice that the pin or unread marks of a session changed
+ * @summary Carries only the id of the session that changed; the tab reads the
+ * whole mark sets from the baseline or the workspace follow frames.
+ * @interface SessionMarksNotice
+ * @category Notices
+ */
+export interface SessionMarksNotice {
+  readonly type: "session-marks";
+  readonly sessionId: string;
+}
+
+/**
  * @description Notice that a workspace registration was deleted
  * @interface WorkspaceRemovedNotice
  * @category Notices
@@ -127,4 +139,5 @@ export type HarnessNotice =
   | SessionTitleNotice
   | SessionGoalNotice
   | SessionLiveNotice
+  | SessionMarksNotice
   | WorkspaceRemovedNotice;

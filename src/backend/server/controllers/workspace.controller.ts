@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -190,6 +191,24 @@ export class WorkspaceController {
   @Post("sessions/:sessionId/unpin")
   unpinSession(@Param("sessionId") sessionId: string) {
     return this.workspaces.unpinSession(sessionId);
+  }
+
+  /**
+   * @description Mark a session as unread.
+   */
+  @Post("sessions/:sessionId/unread")
+  @HttpCode(200)
+  markUnread(@Param("sessionId") sessionId: string) {
+    return this.workspaces.markUnread(sessionId);
+  }
+
+  /**
+   * @description Mark a session as read.
+   */
+  @Post("sessions/:sessionId/read")
+  @HttpCode(200)
+  markRead(@Param("sessionId") sessionId: string) {
+    return this.workspaces.markRead(sessionId);
   }
 
   /**

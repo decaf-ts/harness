@@ -63,6 +63,11 @@ export class WorkspaceRegistryState extends Model {
   @list(() => String)
   pinnedSessionIds!: string[];
 
+  /** Sessions marked unread by a person; optional so rows stored before the field read as empty. */
+  @prop()
+  @list(() => String)
+  unreadSessionIds?: string[];
+
   @prop()
   defaultWorkspaceId?: string;
 
