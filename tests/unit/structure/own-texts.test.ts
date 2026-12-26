@@ -14,7 +14,10 @@ const KEY = new RegExp(`["'\`]((?:${OURS})(?:\\.[\\w-]+)*)["'\`]`, "g");
 /** The fixed start of a key built from parts: `'harness.x.' + part` or `` `harness.x.${part}` ``. */
 const PREFIX = new RegExp(`["'\`]((?:${OURS})(?:\\.[\\w-]+)*)\\.(?=["'\`]|\\$\\{)`, "g");
 
-const plugins = readdirSync("plugins");
+/** The plugins the application loads: one marked as a reference is an example to copy, and neither its code nor its texts count. */
+const plugins = readdirSync("plugins").filter(
+  (id) => existsSync(`plugins/${id}/package.json`) && !JSON.parse(readFileSync(`plugins/${id}/package.json`, "utf8")).decaf?.plugin?.reference,
+);
 
 /** Every source file of the screens and of what they share with the server. `src/ui/agent` is drawn by no screen. */
 const sources = ["src/ui", "src/frontend/src", "src/shared", ...plugins.flatMap((id) => [`plugins/${id}/src/ui`, `plugins/${id}/src/shared`])]
@@ -36,7 +39,7 @@ const prefixes = found(PREFIX);
 const NO_TEXT: readonly string[] = [
   // Storage keys, file names, slot names and ids: nothing a person reads.
   "harness.api-token", "harness.keybindings.v1", "harness.shell-layout.v1", "settings.json", "settings.local.json",
-  "settings.dummy.card", "settings.providers.tab",
+  "settings.providers.tab",
   "harness.command.compact", "harness.command.custom", "harness.command.export", "harness.command.feedback", "harness.command.goal",
   "harness.command.model", "harness.command.permission", "harness.command.plan",
   // Stored as the content of a message and replaced by the screen.
@@ -54,11 +57,27 @@ const NO_TEXT: readonly string[] = [
   "harness.sessionPanel.activityStatus", "rewind.confirm.running.label", "rewind.confirm.running.value",
 ];
 
-/** Every text and group of our catalogues, by its dotted key. */
+/** Quoted keys that are the start of other keys, not a text: a layout, a translate service or a model completes them. */
+const GROUPS: readonly string[] = [
+  "goal.phase", "harness.ai.providers", "harness.workspaces.list.table", "settings.commands", "settings.fields",
+  "settings.genui.fenceSections", "settings.preferences.busySend.options", "settings.preferences.connection.options",
+  "settings.preferences.language.options", "settings.preferences.sideMenu.options", "settings.preferences.workDetail.options",
+  "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
+  // Drawn as a text by the Workspaces page (BUG-26-12-2026-08).
+  "harness.workspaces.files", "harness.workspaces.list",
+];
+
+const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+const isGroup = (value: unknown): boolean => !!value && typeof value === "object";
+
+/**
+ * Every text and group of our catalogues, by its dotted key, as the screen gets them: the application wins over the plugins,
+ * except that a group of a plugin wins over a string.
+ */
 function catalogue(language: string): Map<string, unknown> {
   const entries = new Map<string, unknown>();
   const visit = (node: unknown, path: string): void => {
-    if (path) entries.set(path, node);
+    if (path && (!entries.has(path) || (isGroup(node) && !isGroup(entries.get(path))))) entries.set(path, node);
     if (node && typeof node === "object") for (const [key, child] of Object.entries(node)) visit(child, path ? `${path}.${key}` : key);
   };
   for (const folder of ["src/frontend/src/assets", ...plugins.map((id) => `plugins/${id}/src/ui`)]) {
@@ -76,9 +95,12 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
     expect(prefixes).toEqual(expect.arrayContaining(["component.agent.chat_tool.state", "harness.graph.status"]));
   });
 
-  it("has every key that our code uses", () => {
-    // A group counts: a layout is given the start of its keys.
-    expect(keys.filter((key) => !texts.has(key) && !NO_TEXT.includes(key))).toEqual([]);
+  it("has a text that is not blank for every key that our code uses", () => {
+    expect(keys.filter((key) => !NO_TEXT.includes(key) && !GROUPS.includes(key) && !isText(texts.get(key)))).toEqual([]);
+  });
+
+  it("lists as a group only a group that our code quotes", () => {
+    expect(GROUPS.filter((key) => !isGroup(texts.get(key)) || !keys.includes(key))).toEqual([]);
   });
 
   it("has texts under every key built from parts", () => {
@@ -87,5 +109,29 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
 
   it("has no empty name in the list of what has no text", () => {
     expect(NO_TEXT.filter((key) => texts.has(key) || !(keys.includes(key) || prefixes.includes(key)))).toEqual([]);
+  });
+});
+
+/** The core is on every screen: its texts are in the catalogue of the application, which no switch of a plugin takes away. */
+const CORE = "plugins/core/src/ui";
+const coreKeys = [
+  ...new Set(
+    readdirSync(CORE, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"))
+      .map((file) => readFileSync(join(CORE, file), "utf8"))
+      .concat(readFileSync("src/frontend/src/app/components/main/main.component.html", "utf8"))
+      .flatMap((code) => [...code.matchAll(/["']((?:settings|main)\.[a-zA-Z.]+[a-zA-Z])["']/g)].map(([, key]) => key)),
+  ),
+].sort();
+
+describe.each(["en", "pt"])("texts of the settings parts of the core: %s", (language) => {
+  const application = JSON.parse(readFileSync(`src/frontend/src/assets/i18n/${language}.json`, "utf8"));
+
+  it("finds the keys, the ones of the row of the plugin and of a failure among them", () => {
+    expect(coreKeys).toEqual(expect.arrayContaining(["settings.active.label", "settings.failure.save", "settings.retry"]));
+  });
+
+  it.each(coreKeys)("has %s in the application", (key) => {
+    expect(isText(key.split(".").reduce((node, part) => node?.[part], application))).toBe(true);
   });
 });
