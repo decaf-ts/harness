@@ -438,7 +438,7 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
 
 ### Menu/sidebar
 
-The `ngx-decaf-imenu` sidebar is the library's (see Layout). Ours inside it, sized as its rows: the actions, the sessions list rows and the footer controls (theme mode, language, Settings, Log out), which rest in `text-menu-muted`, hover `bg-menu-hover`, show the pressed mode with `bg-menu-active` and focus with the inset `ring-menu-text`.
+The `ngx-decaf-imenu` sidebar is the library's (see Layout). Ours inside it are sized as its rows (actions, sessions list rows, footer controls); the sessions list keeps its own colours and focus. The actions and the footer controls (theme mode, language, Settings, Log out) rest in `text-menu-muted`, hover `bg-menu-hover`, show the pressed mode with `bg-menu-active` and focus with the inset `ring-menu-text`.
 
 ### Buttons
 
@@ -481,7 +481,7 @@ Tooltips use the library `ngx-decaf-tooltip` directive on icon-only controls and
 
 - Hover: interactive wash `--dcf-harness-interactive-hover` (`4%` ink mix) or `hover:bg-gray-100` / `dark:hover:bg-white/10` on menu-like controls.
 - Active/pressed: interactive wash `--dcf-harness-interactive-active` (`7%` ink mix), primary-50/primary-500 pairs, or `aria-pressed="true"` on footer toggles.
-- Focus: `focus-visible:outline-2 outline-solid outline-offset-2 outline-primary-500` (dark `outline-primary-400`) on buttons/links/rows; menu rows use `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px`; input focus uses border + `ring-3` primary/20. The focus ring width is 3px.
+- Focus: `focus-visible:outline-2 outline-solid outline-offset-2 outline-primary-500` (dark `outline-primary-400`) on buttons/links/rows; menu rows use the library's inset `2px` ring in the menu text colour; input focus uses border + `ring-3` primary/20. The focus ring width is 3px.
 - Disabled: buttons `disabled:opacity-50`/`opacity-45`, `cursor-not-allowed`; rail controls use `opacity-35`. Disabled text uses the muted token, dimmed by opacity; not in a settings row of a plugin that is off, where the label takes the muted token and the helper keeps it, with no opacity (WCAG AA, 4.5:1).
 - Selection: active cards/rows use border-primary-500 plus the soft primary/ring pair; session tabs use primary-50 with primary-500 border.
 

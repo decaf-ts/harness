@@ -58,6 +58,10 @@ describe("side menu look", () => {
     }
     // The language button is not `unstyled`: its own inline padding would squeeze the glyph in the square.
     expect(slot(footer, "icon")).toContain("p-0!");
+    // The host of the library button is `inline-flex`: in a block wrapper it shrinks to its content.
+    for (const name of ["flex", "w-full"]) {
+      expect(slot(footer, "language")).toContain(`[&_ngx-decaf-button]:${name}`);
+    }
     expect(slot(footer, "language")).toContain("[&_ngx-decaf-button>div]:w-full");
     expect(slot(footer, "actionHost")).toBe("[&>div]:w-full [&>div>button]:w-full");
     const template = read(`${app}/menu-footer/shell-menu-footer.component.html`);

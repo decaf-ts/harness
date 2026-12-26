@@ -76,7 +76,7 @@ export interface IShellMenuFooterTheme {
 export const shellMenuFooterTheme = {
   bar: "flex flex-col gap-0.5 px-2 text-sm text-menu-muted",
   barCollapsed: "flex flex-col items-center gap-1 text-sm text-menu-muted",
-  language: "w-full [&_ngx-decaf-button>div]:w-full",
+  language: "w-full [&_ngx-decaf-button]:flex [&_ngx-decaf-button]:w-full [&_ngx-decaf-button>div]:w-full",
   languageCollapsed: "flex justify-center",
   action:
     "flex h-(--dcf-control-height) w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-menu-muted hover:bg-menu-hover hover:text-menu-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-menu-text",
