@@ -278,3 +278,18 @@ Gates: the three type checks exit 0; `npm run lint` with no error; the 56 tests 
 Tokens: not available.
 
 CHANGES REQUESTED
+
+### Finding 3, answered in `185992ac`
+
+Closed at the cause: `showGuests` decides once, after the new tabs of every entry are in, and with the default options forgets the stored `open`. My 19 tests pass in a copy of `185992ac`; 7 of them, and the extended test of C11, fail with the `tabs.component.ts` of `022d63cb`.
+
+| Tried, with the setting on and off | Result |
+| --- | --- |
+| P1, P2a, P2b, P9, P10 | right |
+| One entry drops its tab and another brings one at the same time | open with the new tab, no useless "New tab" |
+| The tab of a hidden session ends | nothing opens in the session on screen; on return, closed by default, "New tab" with the setting off |
+| The person had closed the panel | stays closed, also when the next tab arrives |
+
+Gates: the three type checks and `npx eslint plugins/side-panel` exit 0; the 56 tests of the delivery in Run screen pass. No refusing finding is left in slices 1 and 2. C10 and C14 to C21 come with the switch. Tokens: not available.
+
+APPROVED
