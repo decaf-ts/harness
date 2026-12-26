@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { join, sep } from "node:path";
+import { Adapter, Context } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { JobRegistry, McpError } from "@decaf-ts/integrations";
 import {
@@ -17,6 +18,11 @@ import {
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { SessionInfoService } from "../../../../src/backend/core/info/SessionInfoService";
 import { SessionTaskSource } from "../../../../src/backend/core/info/SessionTaskSource";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { registerContextLoaders } from "../../../../src/backend/core/context/wiring";
+import { realTarget } from "../../../../src/backend/core/tools/FileSystemService";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
 import type {
   LlmRequest,
@@ -291,6 +297,66 @@ function jobError(error: unknown): boolean {
     error !== null &&
     (error as { code?: unknown }).code === 404
   );
+}
+
+
+function posix(path: string): string {
+  return path.split(sep).join("/");
+}
+
+async function loadIncludedInstructions(options: {
+  workspaceRoot: string;
+  homeDir: string;
+  cwd?: string;
+  maxBytes?: number;
+  includeUserGlobal?: boolean;
+}): Promise<{
+  files: Awaited<ReturnType<typeof registerContextLoaders>>["instructionFiles"];
+  sessions: SessionLogService;
+  cleanup: () => void;
+}> {
+  const alias = `harness-info-instructions-${randomUUID()}`;
+  const bus = new EventBus();
+  bus.clear();
+  const sessions = new SessionLogService();
+  await sessions.initialize({ adapter: "ram", alias });
+  const prompts = new SystemPromptService();
+  const disposers: Array<() => void> = [];
+  const registered = await registerContextLoaders(
+    {
+      context: new Context(),
+      bus,
+      sessions,
+      prompts,
+      effect: (dispose: () => void) => {
+        disposers.push(dispose);
+      },
+    },
+    {
+      workspaceRoot: options.workspaceRoot,
+      cwd: options.cwd,
+      timeZone: "UTC",
+      enableTimeContext: false,
+      enableFileReferenceContext: false,
+      enableLatestReminder: false,
+      instruction: {
+        includeUserGlobal: options.includeUserGlobal ?? false,
+        homeDir: options.homeDir,
+        ...(options.maxBytes === undefined
+          ? {}
+          : { maxBytes: options.maxBytes }),
+      },
+    }
+  );
+  return {
+    files: registered.instructionFiles,
+    sessions,
+    cleanup: () => {
+      while (disposers.length) disposers.pop()!();
+      bus.clear();
+      Adapter.unregister(alias);
+    },
+  };
 }
 
 describe("session info service (unit)", () => {
@@ -840,5 +906,133 @@ describe("session info service (unit)", () => {
     } finally {
       await fixture.cleanup();
     }
+  });
+  it("C11 lists what entered the prompt and nothing else", async () => {
+    const root = await tempDir("harness-info-instr-");
+    cleanups.push(() => removeDir(root));
+    const home = join(root, "home");
+    await mkdir(home, { recursive: true });
+
+    const answerFor = async (
+      workspaceRoot: string,
+      maxBytes?: number
+    ): Promise<Array<{ name: string; path?: string }>> => {
+      const loaded = await loadIncludedInstructions({
+        workspaceRoot,
+        homeDir: home,
+        maxBytes,
+      });
+      const info = new SessionInfoService();
+      const detach = info.initialize({
+        sessions: loaded.sessions,
+        instructions: {
+          files: loaded.files,
+          workspaceRoot,
+          homeDir: home,
+        },
+        folderOf: async () => workspaceRoot,
+      });
+      try {
+        const session = await loaded.sessions.createSession({
+          title: "instructions",
+          model: "mock-model",
+        });
+        return (await info.instructions(session.sessionId)).files;
+      } finally {
+        detach();
+        loaded.cleanup();
+      }
+    };
+
+    const sameWs = join(root, "same");
+    await mkdir(sameWs, { recursive: true });
+    await writeFile(join(sameWs, "AGENTS.md"), "same text\n");
+    await writeFile(join(sameWs, "CLAUDE.md"), "same text\n");
+    expect(await answerFor(sameWs)).toEqual([
+      { name: "AGENTS.md", path: "AGENTS.md" },
+    ]);
+
+    const limitWs = join(root, "limit");
+    await mkdir(limitWs, { recursive: true });
+    await writeFile(join(limitWs, "AGENTS.md"), "a".repeat(100));
+    await writeFile(join(limitWs, "CLAUDE.md"), "b".repeat(100));
+    expect(await answerFor(limitWs, 150)).toEqual([
+      { name: "CLAUDE.md", path: "CLAUDE.md" },
+    ]);
+
+    const cutWs = join(root, "cut");
+    await mkdir(cutWs, { recursive: true });
+    await writeFile(join(cutWs, "AGENTS.md"), "a".repeat(200));
+    await writeFile(join(cutWs, "CLAUDE.md"), "b".repeat(200));
+    expect(await answerFor(cutWs, 350)).toEqual([
+      { name: "AGENTS.md", path: "AGENTS.md" },
+      { name: "CLAUDE.md", path: "CLAUDE.md" },
+    ]);
+
+    const noneWs = join(root, "none");
+    await mkdir(noneWs, { recursive: true });
+    expect(await answerFor(noneWs)).toEqual([]);
+  });
+
+  it("C12 gives a path only inside the folder", async () => {
+    const root = await tempDir("harness-info-paths-");
+    cleanups.push(() => removeDir(root));
+    const home = join(root, "home");
+    const ws = join(root, "ws");
+    const sub = join(ws, "sub");
+    const outside = join(root, "outside");
+    await mkdir(join(home, ".decaf-harness"), { recursive: true });
+    await mkdir(sub, { recursive: true });
+    await mkdir(outside, { recursive: true });
+    await writeFile(join(home, ".decaf-harness", "AGENTS.md"), "home agents\n");
+    await writeFile(join(ws, "AGENTS.md"), "workspace agents\n");
+    await writeFile(join(sub, "AGENTS.md"), "conversation agents\n");
+    const outsideFile = join(outside, "AGENTS.md");
+    await writeFile(outsideFile, "outside agents\n");
+    await symlink(outsideFile, join(sub, "CLAUDE.local.md"));
+
+    const loaded = await loadIncludedInstructions({
+      workspaceRoot: ws,
+      cwd: sub,
+      homeDir: home,
+      includeUserGlobal: true,
+    });
+    cleanups.push(loaded.cleanup);
+    const info = new SessionInfoService();
+    const detach = info.initialize({
+      sessions: loaded.sessions,
+      instructions: {
+        files: loaded.files,
+        workspaceRoot: ws,
+        homeDir: home,
+      },
+      folderOf: async () => sub,
+    });
+    cleanups.push(detach);
+    const session = await loaded.sessions.createSession({
+      title: "instruction paths",
+      model: "mock-model",
+    });
+    const files = (await info.instructions(session.sessionId)).files;
+
+    const inFolder = files.filter((file) => file.path !== undefined);
+    expect(inFolder).toEqual([{ name: "AGENTS.md", path: "AGENTS.md" }]);
+    expect(files).toHaveLength(4);
+
+    const homeFile = files.find((file) => file.name.startsWith("~/"));
+    expect(homeFile).toEqual({ name: "~/.decaf-harness/AGENTS.md" });
+    expect(homeFile && "path" in homeFile).toBe(false);
+
+    const realWorkspaceFile = posix(await realTarget(join(ws, "AGENTS.md")));
+    const workspaceFile = files.find(
+      (file) => file.name === realWorkspaceFile
+    );
+    expect(workspaceFile).toBeDefined();
+    expect(workspaceFile && "path" in workspaceFile).toBe(false);
+
+    const realOutsideFile = posix(await realTarget(outsideFile));
+    const linkedFile = files.find((file) => file.name === realOutsideFile);
+    expect(linkedFile).toBeDefined();
+    expect(linkedFile && "path" in linkedFile).toBe(false);
   });
 });

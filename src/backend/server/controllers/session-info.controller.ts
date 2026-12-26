@@ -9,9 +9,11 @@ import {
 } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { SessionInfoService } from "../../core/info/SessionInfoService";
+import "../../core/info/SessionInfoService";
+import type { SessionInfoService } from "../../core/info/SessionInfoService";
 import type {
   SessionConnectorsAnswer,
+  SessionInstructionsAnswer,
   SessionTasksAnswer,
   SessionTaskStopAnswer,
 } from "../../../shared/session/info";
@@ -42,6 +44,16 @@ export class SessionInfoController {
   @Get(":id/connectors")
   connectors(@Param("id") id: string): Promise<SessionConnectorsAnswer> {
     return info().connectors(id, this.context);
+  }
+
+  /**
+   * @description Read the instruction files whose text entered the prompt
+   * @param {string} id - the conversation id.
+   * @return {Promise<SessionInstructionsAnswer>} the instruction files in loader order.
+   */
+  @Get(":id/instructions")
+  instructions(@Param("id") id: string): Promise<SessionInstructionsAnswer> {
+    return info().instructions(id, this.context);
   }
 
   /**

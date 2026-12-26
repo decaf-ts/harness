@@ -1,8 +1,11 @@
 import "reflect-metadata";
+import { basename, relative, sep } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { HarnessError } from "../../../shared/errors";
 import type {
   SessionConnectorsAnswer,
+  SessionInstructionFile,
+  SessionInstructionsAnswer,
   SessionTaskInfo,
   SessionTasksAnswer,
   SessionTaskStopAnswer,
@@ -11,11 +14,27 @@ import type { Session } from "../../../shared/session/models";
 import { withHarnessContext } from "../context";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { SubagentService } from "../subagent/SubagentService";
+import type { InstructionFile as ContextInstructionFile } from "../context/types";
+import { isPathInside, realTarget } from "../tools/FileSystemService";
 import type { HarnessJobService, JobViewLike } from "../tools/builtin/job.service";
 import {
   assertDescendant,
   collectDescendants,
 } from "../tools/builtin/subagent.shared";
+
+/**
+ * @description The instruction files that entered the prompt, and where they were read
+ * @interface SessionInstructionsSource
+ * @category Core
+ */
+export interface SessionInstructionsSource {
+  /** Files whose text entered the prompt, in the loader's order. */
+  readonly files: readonly ContextInstructionFile[];
+  /** Folder the files were loaded for; used when a conversation has no workspace folder. */
+  readonly workspaceRoot: string;
+  /** Home folder shown as `~` for a file outside the conversation folder. */
+  readonly homeDir?: string;
+}
 
 /**
  * @description The parts the base bundle hands to {@link SessionInfoService}
@@ -26,12 +45,27 @@ import {
 export interface SessionInfoParts {
   /** Answers the connectors of the setting. */
   connectors?: () => SessionConnectorsAnswer;
+  /** Instruction files that entered the prompt. */
+  instructions?: SessionInstructionsSource;
   /** Running subagents and their durable children. */
   subagents?: SubagentService;
   /** Background commands and their jobs. */
   jobs?: HarnessJobService;
   /** The session log used to prove the conversation exists. */
   sessions?: SessionLogService;
+  /** Folder of a conversation; defaults to the instruction source workspace root. */
+  folderOf?: (session: Session) => Promise<string>;
+}
+
+function toPosix(path: string): string {
+  return path.split(sep).join("/");
+}
+
+function shownInstructionName(realFile: string, realHome?: string): string {
+  if (realHome && isPathInside(realHome, realFile)) {
+    return `~/${toPosix(relative(realHome, realFile))}`;
+  }
+  return toPosix(realFile);
 }
 
 function taskNotFound(taskId: string): HarnessError {
@@ -199,6 +233,61 @@ export class SessionInfoService extends Service {
     const stopped = await subagents.cancel(taskId, undefined, ...args);
     log.debug(`Stop requested for agent "${taskId}"`);
     return { stopped };
+  }
+
+  /**
+   * @description Read the instruction files whose text entered the prompt
+   * @summary The answer keeps the loader's order. A file really inside the conversation folder
+   * (links followed) gets its name and its path relative to that folder; every other file gets
+   * only its name, saying where it is, with the home folder shown as `~`.
+   * @param {string} sessionId - the conversation id.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionInstructionsAnswer>} the instruction files.
+   * @throws {HarnessError} `SessionNotFoundError` (404) for an unknown conversation.
+   */
+  async instructions(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionInstructionsAnswer> {
+    const { log } = (await this.logCtx(args, "instructions", true)).for(
+      this.instructions
+    );
+    const session = await this.requireSession(sessionId, ...args);
+    const source = this.parts.instructions;
+    if (!source) return { files: [] };
+    const folder = await this.conversationFolder(session, source);
+    const realFolder = await realTarget(folder).catch(() => folder);
+    const realHome = source.homeDir
+      ? await realTarget(source.homeDir).catch(() => source.homeDir)
+      : undefined;
+    const files: SessionInstructionFile[] = [];
+    for (const file of source.files) {
+      const realFile = await realTarget(file.absolutePath).catch(
+        () => file.absolutePath
+      );
+      if (isPathInside(realFolder, realFile)) {
+        files.push({
+          name: basename(realFile),
+          path: toPosix(relative(realFolder, realFile)),
+        });
+      } else {
+        files.push({ name: shownInstructionName(realFile, realHome) });
+      }
+    }
+    log.debug(`Listed instructions of session "${sessionId}"`);
+    return { files };
+  }
+
+  private async conversationFolder(
+    session: Session,
+    source: SessionInstructionsSource
+  ): Promise<string> {
+    if (!this.parts.folderOf) return source.workspaceRoot;
+    try {
+      return await this.parts.folderOf(session);
+    } catch {
+      return source.workspaceRoot;
+    }
   }
 
   private async requireSession(

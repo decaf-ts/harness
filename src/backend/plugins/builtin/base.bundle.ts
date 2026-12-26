@@ -96,7 +96,8 @@ import {
   connectorFailureMessage,
   registerMcpBundle,
 } from "../../core/tools/McpToolBridge";
-import { SessionInfoService } from "../../core/info/SessionInfoService";
+import "../../core/info/SessionInfoService";
+import type { SessionInfoService } from "../../core/info/SessionInfoService";
 import { registerLspBundle } from "../../core/tools/builtin/lsp.tool";
 import { InteractionService } from "../../core/interaction/InteractionService";
 import { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
@@ -1175,17 +1176,6 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(() => mcp.dispose());
     void mcp.ready.catch(() => undefined);
 
-    const sessionInfo = Service.get<SessionInfoService>("harness-session-info");
-    ctx.effect(
-      sessionInfo.initialize(
-        {
-          connectors: () => mcp.connectors(),
-          sessions: ctx.sessions,
-        },
-        ctx.context
-      )
-    );
-
     const lsp = registerLspBundle(tools);
     ctx.effect(() => lsp.dispose());
     void lsp.ready.catch(() => undefined);
@@ -1200,9 +1190,32 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
 
     ctx.agents.configure({ maxSteps: 8 }, ctx.context);
 
-    await registerContextLoaders(ctx, {
+    const contextLoaders = await registerContextLoaders(ctx, {
       workspaceRoot,
       timeZone: process.env.TZ,
     });
+
+    const sessionInfo = Service.get<SessionInfoService>("harness-session-info");
+    ctx.effect(
+      sessionInfo.initialize(
+        {
+          connectors: () => mcp.connectors(),
+          instructions: {
+            files: contextLoaders.instructionFiles,
+            workspaceRoot,
+            homeDir: homedir(),
+          },
+          subagents,
+          jobs,
+          sessions: ctx.sessions,
+          folderOf: async (session) => {
+            const workspaceId = session.workspaceId?.trim();
+            if (workspaceId) return await workspaces.requireRoot(workspaceId);
+            return workspaceRoot;
+          },
+        },
+        ctx.context
+      )
+    );
   },
 };

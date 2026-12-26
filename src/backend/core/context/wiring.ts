@@ -21,6 +21,7 @@ import {
 import { TimeContextService } from "./time-context";
 import type {
   FileReferenceLoadOptions,
+  InstructionFile,
   InstructionLoadOptions,
 } from "./types";
 
@@ -98,6 +99,8 @@ export interface ContextLoaderWiringOptions {
 export interface RegisteredContextLoaders {
   /** Loaded instruction sections. */
   instructions: InstructionContextLoader;
+  /** Instruction files whose text entered the prompt, in the order of the prompt. */
+  instructionFiles: InstructionFile[];
   /** File-reference resolver. */
   fileReferences: FileReferenceLoader;
   /** Time-context service backing the `agent/pre-step` section. */
@@ -121,7 +124,7 @@ interface StepPrePayload {
  * `enableFileReferenceContext` can switch off the prompt-context effects.
  * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
  * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.
- * @return {Promise<RegisteredContextLoaders>} the constructed loaders for later use.
+ * @return {Promise<RegisteredContextLoaders>} the constructed loaders and the instruction files that entered the prompt.
  * @function registerContextLoaders
  * @category Context
  */
@@ -134,8 +137,10 @@ export async function registerContextLoaders(
     cwd: options.cwd,
     ...options.instruction,
   });
+  let instructionFiles: InstructionFile[] = [];
   if (options.enableInstructions !== false) {
     const result = await instructions.load();
+    instructionFiles = result.files;
     for (const section of result.sections) {
       target.effect(target.prompts.section(section, target.context));
     }
@@ -238,5 +243,5 @@ export async function registerContextLoaders(
     );
   }
 
-  return { instructions, fileReferences, time, latestReminder };
+  return { instructions, fileReferences, time, latestReminder, instructionFiles };
 }
