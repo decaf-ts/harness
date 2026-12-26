@@ -4,7 +4,7 @@
  * @summary Label and helper on the left, the control on the right. A model declares it in
  * `@uielement` and it draws the decaf input of the field; a template may project a control instead.
  * The control gets no label and no helper of its own: the row draws both and names the control with them.
- * While the plugin of the page is off the whole row looks disabled, unless it is `usableWhileOff`.
+ * While the plugin of the page is off the row looks disabled (muted label, disabled control), unless it is `usableWhileOff`.
  */
 import {
   ChangeDetectionStrategy,
@@ -182,7 +182,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
 
   /** Whether the plugin of the page is off: its fields are shown and cannot be changed. */
   private readonly off = computed(() => this.page?.on() === false);
-  /** Whether the whole row looks disabled. */
+  /** Whether the row looks disabled. */
   protected readonly faded = computed(() => this.off() && !this.usableWhileOff());
   /** What the control was last told. */
   private offNow = false;

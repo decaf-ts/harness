@@ -91,3 +91,17 @@ describe("theme text and background colours", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("settings row of a plugin that is off", () => {
+  const theme = readFileSync(join(ROOT, "plugins/core/src/ui/components/settings/item/theme.ts"), "utf8");
+
+  it("fades no text and keeps label and helper at WCAG AA on the card surfaces", () => {
+    expect(theme).not.toMatch(/opacity-/);
+    for (const slot of ["offLabel", "helper"]) {
+      const token = new RegExp(`\\b${slot}: "[^"]*text-\\[var\\(--dcf-harness-([\\w-]+)\\)\\]`).exec(theme)?.[1] ?? "";
+      for (const palette of Object.values(palettes))
+        for (const surface of ["card-background", "color-bg-elevated"])
+          expect(contrast(palette, token, surface), `${slot} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

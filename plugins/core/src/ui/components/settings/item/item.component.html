@@ -2,11 +2,11 @@
   [class]="resolvedTheme().root + ' ' + className()"
   data-testid="settings-item"
 >
-  <div [class]="resolvedTheme().text + (faded() ? ' ' + resolvedTheme().offText : '')">
+  <div [class]="resolvedTheme().text">
     <label
       #labelElement
       [id]="labelId()"
-      [class]="resolvedTheme().label"
+      [class]="resolvedTheme().label + ' ' + (faded() ? resolvedTheme().offLabel : resolvedTheme().onLabel)"
       data-testid="settings-item-label"
     >
       {{ literal() ? label() : (label() | translate) }}
@@ -25,10 +25,7 @@
     }
     <ng-content select="[itemText]" />
   </div>
-  <div
-    #controlElement
-    [class]="resolvedTheme().control + (faded() ? ' ' + resolvedTheme().offControl : '')"
-  >
+  <div #controlElement [class]="resolvedTheme().control">
     @if (field(); as definition) {
       <ngx-decaf-renderer [definition]="definition" [session]="session()" />
     }

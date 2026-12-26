@@ -19,9 +19,9 @@
 - A field with a button beside it (add one more to a list): `[theme]="harnessSettingsFieldActionTheme"`, the field first.
 - While the plugin of the page is off, the control of a declared field is disabled in place, by its form control and the `disabled`
   input of the library: what was typed stays. A projected control is of the caller (`handler.on()`).
-- While it is off the whole row also looks disabled (theme slots `offText` and `offControl`, the latter only where nothing
-  is disabled, so that the library's own fade is not doubled). `usableWhileOff` keeps a row as it is: today only the switch
-  of the plugin (`../switch`).
+- While it is off the row also looks disabled: the label takes the muted colour (slot `offLabel`), and a disabled control keeps
+  the fade of the library. No opacity of ours: every text of the row stays at 4.5:1 or more, and a control that still answers a
+  click is not faded. `usableWhileOff` keeps a row as it is: today only the switch of the plugin (`../switch`).
 - Accessible name: after each render the row sets `aria-labelledby` and adds its helper to
   `aria-describedby` on the first control inside it, and points the label `for` at that control.
   A control with several focusable parts (the theme menus) names its own parts.
