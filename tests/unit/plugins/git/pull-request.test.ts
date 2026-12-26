@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { chmodSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { vi } from "vitest";
@@ -951,6 +952,7 @@ describe("pull-request view against GitHub (unit)", () => {
         });
       }
       expect(calls[0]!.env).toContain("GH_PROMPT_DISABLED");
+      expect(calls[0]!.cwd).toBe(homedir());
       expect(calls[0]!.stdin).not.toContain(secret);
       expect(head).toMatch(/^[0-9a-f]{40}$/);
       expect(logged.length).toBeGreaterThan(0);

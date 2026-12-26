@@ -123,7 +123,9 @@ function graphRepository(
   };
 }
 
-function seedRepo(dir: string): { main: string; head: string } {
+function seedRepo(dir: string): { main: string; head: string; bare: string } {
+  const bare = `${dir}.git`;
+  gitCommand(rootDir, "init", "-q", "--bare", bare);
   mkdirSync(dir, { recursive: true });
   gitCommand(dir, "init", "-q", "-b", "main");
   gitCommand(dir, "config", "user.name", "Test User");
@@ -138,7 +140,7 @@ function seedRepo(dir: string): { main: string; head: string } {
   gitCommand(dir, "add", "b.txt");
   gitCommand(dir, "commit", "-q", "-m", "feat: b");
   const head = gitCommand(dir, "rev-parse", "HEAD").trim();
-  return { main, head };
+  return { main, head, bare };
 }
 
 describe("harness server integration: git pull request", () => {
@@ -168,7 +170,7 @@ describe("harness server integration: git pull request", () => {
 
   test("PR19 creates a pull request by the routes", async () => {
     const repo = join(rootDir, "pull-request");
-    const { main, head } = seedRepo(repo);
+    const { main, head, bare } = seedRepo(repo);
     const workspaceId = await createWorkspace(baseUrl, repo, TOKEN);
     const headers = bearer(TOKEN);
     const url = (suffix: string) =>
@@ -218,7 +220,7 @@ describe("harness server integration: git pull request", () => {
       branch: "feature/x",
       base: "main",
       head,
-      remoteHead: head,
+      remoteHead: null,
       title: "feat: b",
       description: "the description",
       draft: false,
@@ -241,34 +243,81 @@ describe("harness server integration: git pull request", () => {
         )
       ).status
     ).toBe(400);
-    setAnswers([
-      answerGraph(
-        graphRepository({
-          defaultBranchRef: { name: "main", target: { oid: main } },
-          typedBaseRef: { target: { oid: main } },
-          headRef: { target: { oid: head } },
-        })
-      ),
-      {
-        exit: 0,
-        stdout: JSON.stringify({
-          number: 5,
-          html_url: "https://github.com/o/r/pull/5",
-        }),
+    const repoService = await libService<any>("harness-git-repository");
+    const original = repoService.gitRunner;
+    const pushes: string[][] = [];
+    repoService.useRunner({
+      async run(argv: readonly string[], cwd: string, options?: Record<string, unknown>) {
+        const program = argv[0] ?? "";
+        if (program === "fetch" || program === "pull" || program === "ls-remote") {
+          throw new Error(`the test runner refuses ${program}`);
+        }
+        if (program === "push") {
+          pushes.push([...argv]);
+          return original.run(
+            [
+              "-c",
+              `url.${bare}.pushInsteadOf=https://github.com/o/r.git`,
+              "-c",
+              "protocol.allow=never",
+              "-c",
+              "protocol.file.allow=always",
+              ...argv,
+            ],
+            cwd,
+            options
+          );
+        }
+        return original.run(argv, cwd, options);
       },
-    ]);
-    const created = await postJson<Record<string, any>>(
-      url("pull-request"),
-      confirm,
-      headers
-    );
-    expect(created.status).toBe(201);
-    expect(created.body).toEqual({
-      ok: true,
-      number: 5,
-      url: "https://github.com/o/r/pull/5",
-      created: true,
+      dispose(): void {
+        original.dispose();
+      },
     });
+    try {
+      setAnswers([
+        answerGraph(
+          graphRepository({
+            defaultBranchRef: { name: "main", target: { oid: main } },
+            typedBaseRef: { target: { oid: main } },
+            headRef: { target: { oid: null } },
+          })
+        ),
+        {
+          exit: 0,
+          stdout: JSON.stringify({
+            number: 5,
+            html_url: "https://github.com/o/r/pull/5",
+          }),
+        },
+      ]);
+      const created = await postJson<Record<string, any>>(
+        url("pull-request"),
+        confirm,
+        headers
+      );
+      expect(created.status).toBe(201);
+      expect(created.body).toEqual({
+        ok: true,
+        number: 5,
+        url: "https://github.com/o/r/pull/5",
+        created: true,
+      });
+      expect(pushes).toHaveLength(1);
+      expect(pushes[0]).toEqual([
+        "push",
+        "--porcelain",
+        "--no-follow-tags",
+        "--recurse-submodules=no",
+        "origin",
+        `${head}:refs/heads/feature/x`,
+      ]);
+      expect(gitCommand(bare, "rev-parse", "refs/heads/feature/x").trim()).toBe(
+        head
+      );
+    } finally {
+      repoService.useRunner(original);
+    }
   });
 
   test("PR22 suggests the texts of a pull request", async () => {
