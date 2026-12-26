@@ -70,3 +70,20 @@ export function harnessErrorMessage(error: unknown): string {
   if (byStatus) return byStatus;
   return 'Request failed';
 }
+
+/** HTTP statuses of a read the server refused: reading again will not change the answer. */
+const REFUSED_STATUSES = new Set([400, 401, 403, 404]);
+
+/**
+ * @description Whether an HTTP failure is a refusal of the read
+ * @summary A refused read (400, 401, 403 or 404) ends a follow; any other failure is kept owed and
+ * tried again. Reads the Angular `HttpErrorResponse.status` (or a `{ status }` fixture).
+ * @param {unknown} error - the caught error value.
+ * @returns {boolean} true when the status is one of 400, 401, 403, 404.
+ * @function isRefusedRead
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export function isRefusedRead(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  return typeof status === 'number' && REFUSED_STATUSES.has(status);
+}

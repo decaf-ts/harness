@@ -341,12 +341,8 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
   "Recovery",
 ]);
 
-/** Live stream names a device may open on the old channel. */
-export const DEVICE_LIVE_STREAMS: ReadonlySet<string> = new Set([
-  "agentic.run",
-  "workflow.run",
-  "recovery",
-]);
+/** Live stream names a device may open on the old channel; its three run streams moved to updates. */
+export const DEVICE_LIVE_STREAMS: ReadonlySet<string> = new Set([]);
 
 function normalizePath(path: string): string {
   const clean = (path || "/").split("?")[0].split("#")[0];

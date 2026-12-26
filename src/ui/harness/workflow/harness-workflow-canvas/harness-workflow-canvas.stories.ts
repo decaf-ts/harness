@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
-import { HarnessWorkflowCanvas } from '@harness/ui';
+import { HARNESS_PAGE_UPDATES, HarnessWorkflowCanvas } from '@harness/ui';
+import type { HarnessPageUpdates } from '@harness/ui';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
@@ -20,12 +21,27 @@ import { createHarnessStoryApi, harnessStoryProviders } from '@harness/stories/h
 
 const LAST_WORKFLOW_KEY = 'decaf.harness.workflow.last';
 
+/** The updates entry of the story: it says the watched item started, as the real entry does. */
+const storyUpdates: HarnessPageUpdates = {
+  observe: (_name, _id, changed) => {
+    queueMicrotask(() => changed());
+    return () => undefined;
+  },
+};
+
+function storyProviders(overrides: Record<string, unknown> = {}) {
+  return [
+    ...harnessStoryProviders(createHarnessStoryApi(overrides as never)),
+    { provide: HARNESS_PAGE_UPDATES, useValue: storyUpdates },
+  ];
+}
+
 const meta: Meta<HarnessWorkflowCanvas> = {
   title: 'Libraries/Harness/Workflow Canvas',
   component: HarnessWorkflowCanvas,
   ...getStoryMeta(
     [DcfThemeToggleButtonComponent],
-    harnessStoryProviders(createHarnessStoryApi()),
+    storyProviders(),
     {
       args: {},
     },
@@ -166,17 +182,15 @@ export const InvalidValidation: Story = {
   name: 'Validation invalid',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
-        createHarnessStoryApi({
-          validateWorkflowDocument: () =>
-            of({
-              valid: false,
-              issues: [{ code: 'EMPTY_WORKFLOW', message: 'Workflow has no blocks.' }],
-              order: [],
-              badge: 'deterministic' as const,
-            }),
-        })
-      ),
+      providers: storyProviders({
+        validateWorkflowDocument: () =>
+          of({
+            valid: false,
+            issues: [{ code: 'EMPTY_WORKFLOW', message: 'Workflow has no blocks.' }],
+            order: [],
+            badge: 'deterministic' as const,
+          }),
+      }),
     }),
   ],
   play: async ({ canvasElement }) => {
@@ -195,7 +209,7 @@ export const Loading: Story = {
   name: 'Loading',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ workflows: () => NEVER })),
+      providers: storyProviders({ workflows: () => NEVER }),
     }),
   ],
 };
@@ -204,11 +218,9 @@ export const Error: Story = {
   name: 'Error',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
-        createHarnessStoryApi({
-          workflows: () => throwError(() => new globalThis.Error('Workflow list unavailable.')),
-        })
-      ),
+      providers: storyProviders({
+        workflows: () => throwError(() => new globalThis.Error('Workflow list unavailable.')),
+      }),
     }),
   ],
 };
@@ -217,7 +229,7 @@ export const Empty: Story = {
   name: 'Empty',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ workflows: () => of([]) })),
+      providers: storyProviders({ workflows: () => of([]) }),
     }),
   ],
 };

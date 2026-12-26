@@ -288,3 +288,75 @@ Tokens of the reviewer: not available.
 APPROVED
 
 STATUS: DONE
+
+## Step 4
+
+Commits judged: `6dac8473`, `8e7ce59f`, `8119c389`, in a clean copy of `8119c389` (git archive in a temp folder outside the repo; own `node_modules`, `angular-lib`, `plugins/*/node_modules` and `.git` hard-linked inside the copy; SDK, root and plugins built there). Base `d9fee458` in a second clean copy for the stories comparison. No browser was used.
+
+**Verdict: REJECTED.** Three refusing findings (F1, F2, F3). Full report: `workdocs/ai/reports/REVIEW-connections-4.md`; evidence: `evidence/review-head-4-gates.txt`, `evidence/review-head-4-probe.txt`.
+
+### Findings that refuse
+
+**F1. Every workflow canvas Storybook story fails to mount: `HARNESS_PAGE_UPDATES` has no provider.**
+- Where: `src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.component.ts:175` injects `HARNESS_PAGE_UPDATES`; `src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.stories.ts:28,169,198,207,220` still uses `harnessStoryProviders(...)`, which supplies only `ActivatedRoute` and `HarnessUiApi` (`src/ui/stories/harness-story-data.ts:2687-2702`). The agentic page stories got the provider (`src/ui/harness/studio/harness-agentic-run-page.stories.ts:74`); the canvas stories did not.
+- Proof at head: `npm run test:frontend -- 'src/stories.spec.ts'` → `Tests 15 failed | 462 passed | 3 skipped (480)`; every one of the 15 canvas stories fails with `NG0201: No provider found for InjectionToken HARNESS_PAGE_UPDATES. Source: Standalone[StorybookWrapperComponent]`.
+- Proof at base: the same command in a clean copy of `d9fee458` → `Test Files 1 passed (1)` · `Tests 477 passed | 3 skipped (480)`.
+- Required: green. Fix: provide a `HARNESS_PAGE_UPDATES` stub in the canvas stories (the `storyUpdates` pattern of `harness-agentic-run-page.stories.ts:67-77`) or in `harnessStoryProviders`.
+
+**F2. Remote devices lose the three moved items, and the device allowlist still names the deleted streams.**
+- Where: `src/shared/remote/device-routes.ts:349-357` (`DEVICE_UPDATE_SOURCES`) has no `WorkflowRun`, `AgenticRun` or `Recovery`; `:360-364` (`DEVICE_LIVE_STREAMS`) still lists `agentic.run`, `workflow.run`, `recovery`, all deleted by `6dac8473`/`8e7ce59f` (`src/backend/server/live/streams.ts`, `plugins/session-auto-resume/src/backend/live/RecoveryStream.ts`). Commit `08f0de12` allowed a device those three streams; `deviceMayObserveTopic` (`:431-437`) filters every device topic to `DEVICE_UPDATE_SOURCES`.
+- Proof at head (`evidence/review-head-4-probe.txt`): a device visitor gets `Session/Notice/WorkspaceFolder/GitWorkspace/FilesExtra/GenuiEngine/SessionTasks: true`, `WorkflowRun/AgenticRun/Recovery: false`; `DEVICE_LIVE_STREAMS` returns `[agentic.run, workflow.run, recovery]`.
+- Failure: a device that follows any of the three items has the topic dropped by `UpdatesController.subscribe` and receives nothing; before this step a device could open all three streams. Move the three names to `DEVICE_UPDATE_SOURCES` and drop the dead stream names.
+
+**F3. A claim was deleted without a replacement: `streamFrom(runId, after)` and the `agentic/state` first frame.**
+- Where: the removed `live-phase2.test.ts` case `streams an agentic run transcript and end, each order once` (base `d9fee458` lines 422-456) asserted the `agentic/state` first frame, only `seq > cursor` after `streamFrom(runId, cursor)`, and `agentic/run-end`, and completion. At head no test mentions `streamFrom(` or `agentic/state`, while `AgenticRunService.streamFrom` was refactored (`src/backend/core/agentic/AgenticRunService.ts:739,850-910`; `after` filter `:874`, state frame `:900`) and stays the product of `/agents/runs/:id/stream` (`src/backend/server/controllers/agentic.controller.ts:81-94`). The report does not mention the lost claim; the prompt says to bring the moved cases with their claims.
+- Proof: grep and base lines in `evidence/review-head-4-probe.txt`; the old test must be brought to `run-updates.test.ts` or `agentic-run.test.ts` with its claims.
+
+### Questions of the prompt
+
+| Question | Answer |
+| --- | --- |
+| Agentic run with a child whose `seq` is lower than the parent's, cut in the middle | Yes, both carriers: child `seq` 0-12 against root `seq` 0-24, page entries each pair once and none missing, cut while the run ran and a failed read while events waited (`evidence/review-head-4-probe.txt`) |
+| The three with a token configured, and the answer without it | With token: workflow and agentic follow their runs by SSE and WebSocket (C40/C41, 10 passed); `Recovery` told on watch and after `decide` (`toldWithToken=2`). Without token: `/updates` and `/updates/subscribe` answer 401, the adapter is told 0 times; `/workflows/runs/:id/events` and `/agents/runs/:id` answer 401 without the token and 404 with it (probe) |
+| `changed()` twice, or another tab joins | Idempotent by reading: canvas reads `events?after=<lastSeq>` and `applyWorkflowRunEvent` ignores `seq <= lastSeq`; the agentic page re-reads the run and each conversation and dedupes entries by `${sessionId}:${seq}`; the recovery service calls `refresh()` again. The failed-read and cut cases drive a second `changed()` |
+| Deleted/emptied files: every true claim proved | Mostly: recovery and run cases moved to C42 / `run-updates.test.ts`; the 4401 token case is in `live-door.test.ts:329`; the bad-parameter case kept for the browser view; old live-phase2 plugin-off case is C42's refused item. Lost: `streamFrom` cursor and `agentic/state` (F3) |
+| Later step touched, old reader left | No later-step code touched; no old reader left (`streamWorkflowRun`, `workflowRunStreamUrl`, `agenticRunStreamUrl`, `harness-agentic-sse`, `HARNESS_LIVE_STREAMS`, `RecoveryStream` all gone). Old names left in `DEVICE_LIVE_STREAMS` (F2) |
+| Screen/plugin opens a connection, knows an address or type; old path beside new | None; canvas and agentic page observe through `HARNESS_PAGE_UPDATES` bound to `HARNESS_UPDATES` at `app.config.ts:103`; the recovery service observes through `HARNESS_UPDATES`; no address or type in `src/ui` |
+| Class, option, parameter or file the plan does not name | `page-updates.ts` / `HARNESS_PAGE_UPDATES` (named by the prompt; flagged), local `REFUSED_STATUSES`/`isRefusedRead` duplicated in canvas and agentic page, mirrors of `RECOVERY_UPDATES` (flagged). No other |
+| Structure test list or rule looser | No; `persistent-connections.test.ts` only lost 7 entries; `Run zero` passes except 2 pre-existing `own-texts` failures |
+| Private name, outside path, secret, AI line in the committed files | No real secret; the one token is the invented loopback test token `run-updates-token` (`tests/integration/frontend/run-updates.test.ts:50`). The moved BUG history file keeps its pre-existing frontmatter (`author: claude-code/claude-opus-5-6`, `session: ...`), not new text. No outside path or private name |
+
+### Notes, which refuse nothing
+
+1. `code-reviewer` scripts: 0/100 BLOCK by the critical `hardcoded_secrets` flag on the invented `run-updates-token` fixture and by structural heuristics on pre-existing large files (2,700-line `bootstrap.ts`, god classes `AgenticRunService`/`WorkflowService`); the new `RunSources.ts` scores 100/A. No `secret-allowlist.md`; the owner may list the test token.
+2. `own-texts.test.ts` fails 2 cases in a clean copy of `8119c389` and of `d9fee458`: `settings.workspace.deleteConversations.label/.description` are used by base commit `d9fee458` (`plugins/workspaces/src/shared/models/WorkspaceSettings.ts:253-254`) with no texts. The report calls them uncommitted work; they are in the base. Pre-existing, out of this step.
+3. The refused-read branch (`isRefusedRead`, 400/401/403/404) of canvas and agentic page has no test; the prompt's scenarios cover the failed read (502) and the cut.
+4. `REFUSED_STATUSES`/`isRefusedRead` is duplicated in the canvas and the agentic page.
+5. `HarnessRecoveryService.refresh()` on a 401 logs at debug and keeps the last view; the card shows no reason (existing behaviour before the step).
+6. The flagged decisions are accepted.
+
+### Gates
+
+| Gate | Result |
+| --- | --- |
+| `tsc` server, `tsc` application, `tsc` specs | exit 0 each |
+| `eslint` line of `checks.md` | exit 0 (41 warnings, 0 errors) |
+| builds in the clean copy (`harness-plugin-sdk`, `npm run build`, `plugins/session-auto-resume`, `build:plugins`) | exit 0 each |
+| `Run runs` (C40–C42) | 2 files, 10 passed |
+| `Run zero` | 34 files, 559 passed; 2 failed (`own-texts`, pre-existing at base) |
+| Related (`live-phase2`, `updates`, `workflow-run-stream`, `agentic-run`) | 4 files, 57 passed | 4 skipped |
+| Affected Angular specs (`harness-fixtures`, `workflow-live-run`, `harness-api.service`, `harness-recovery.types`, `harness-agentic-run.page`, `harness-workflow-canvas.component`) | 6 files, 91 passed |
+| `src/stories.spec.ts` at head | 15 failed (all canvas stories, NG0201), 462 passed | 3 skipped |
+| `src/stories.spec.ts` at base `d9fee458` | 1 file, 477 passed | 3 skipped |
+| Regression test (`run-updates.test.ts`) | present; C40/C41 both carriers with token pass |
+| Scripts of `code-reviewer` | 0/100 BLOCK by the invented test token and pre-existing structural heuristics |
+
+Not run: browser, full suite, `build:prod`, `Run git`/`notices`/`session`/`follow`/`heavy`/`door` (their steps were not touched).
+
+What the owner must try: nothing on screen (these pages have no route in the application today); after the fix, open the canvas stories in Storybook and restart the server.
+
+Tokens of the reviewer: not available.
+
+REJECTED
+
+STATUS: DONE

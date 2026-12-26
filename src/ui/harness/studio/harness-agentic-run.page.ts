@@ -26,7 +26,7 @@ import {
 import { firstValueFrom } from "rxjs";
 import { AGENTIC_RUN_UPDATES, UPDATES_LIMITS } from "@decaf-ts/harness/shared";
 import { HarnessUiApi } from "../api/harness-api.service";
-import { harnessErrorMessage } from "../api/errors";
+import { harnessErrorMessage, isRefusedRead } from "../api/errors";
 import { HARNESS_PAGE_UPDATES } from "../api/page-updates";
 import type {
   AgentProfileView,
@@ -50,15 +50,6 @@ import { harnessAgenticTheme } from "./theme";
 let nextAgenticRunId = 0;
 
 type StreamState = "idle" | "connecting" | "live" | "closed" | "error";
-
-/** HTTP statuses of a read the server refused; reading again will not change the answer. */
-const REFUSED_STATUSES = new Set([400, 401, 403, 404]);
-
-/** Whether a read failure is a refusal that ends the follow. */
-function isRefusedRead(error: unknown): boolean {
-  const status = (error as { status?: unknown } | null | undefined)?.status;
-  return typeof status === "number" && REFUSED_STATUSES.has(status);
-}
 
 const ZERO_USAGE: AgenticRunUsage = {
   inputTokens: 0,

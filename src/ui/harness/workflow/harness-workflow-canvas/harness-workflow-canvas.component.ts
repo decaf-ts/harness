@@ -41,7 +41,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
 import { UPDATES_LIMITS, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
-import { harnessErrorMessage } from "../../api/errors";
+import { harnessErrorMessage, isRefusedRead } from "../../api/errors";
 import { HARNESS_PAGE_UPDATES } from "../../api/page-updates";
 import {
   HarnessUiApi,
@@ -82,15 +82,6 @@ import { harnessWorkflowCanvasTheme } from "./theme";
  * @memberOf module:harness-ui/workflow/harness-workflow-canvas
  */
 const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
-
-/** HTTP statuses of a read the server refused; reading again will not change the answer. */
-const REFUSED_STATUSES = new Set([400, 401, 403, 404]);
-
-/** Whether a read failure is a refusal that ends the follow. */
-function isRefusedRead(error: unknown): boolean {
-  const status = (error as { status?: unknown } | null | undefined)?.status;
-  return typeof status === "number" && REFUSED_STATUSES.has(status);
-}
 
 /**
  * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).

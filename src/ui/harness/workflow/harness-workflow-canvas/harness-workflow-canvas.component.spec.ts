@@ -1008,6 +1008,30 @@ describe('HarnessWorkflowCanvas', () => {
     expect(normalizeText(harnessRoot(fixture).textContent)).toContain('history note');
   });
 
+  it('shows the reason and stops following when the events read is refused', async () => {
+    api.workflowRun.mockReturnValue(
+      of(
+        workflowRunView({
+          id: 'run-missing',
+          workflowId: 'wf-1',
+          status: 'running',
+          startedAt: Date.now(),
+        })
+      )
+    );
+    api.workflowRunEvents.mockReturnValue(
+      throwError(() => ({ status: 404, error: 'Run not found' }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.openRun('run-missing');
+    await settleLive(fixture);
+
+    expect(api.workflowRunEvents).toHaveBeenCalledWith('run-missing', -1);
+    expect(fixture.componentInstance.error()).toBe('Run not found');
+    expect(fixture.componentInstance.streaming()).toBe(false);
+    expect(updates.stop).toHaveBeenCalledTimes(1);
+  });
+
   it('is accessible while a run is live and once it is terminal', async () => {
     api.workflows.mockReturnValue(of([workflowBody()]));
     const fixture = mount();

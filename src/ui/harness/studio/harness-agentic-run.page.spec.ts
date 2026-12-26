@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { HarnessAgenticRunPage } from './harness-agentic-run.page';
 import { HARNESS_PAGE_UPDATES } from '../api/page-updates';
@@ -342,6 +342,20 @@ describe('HarnessAgenticRunPage', () => {
     expect(byTestId(fixture, 'agentic-status')?.getAttribute('data-status')).toBe('error');
 
     await expectNoAxeViolations(harnessRoot(fixture));
+  });
+
+  it('shows the reason and stops following when the run read is refused', async () => {
+    api.agenticRun.mockReturnValue(
+      throwError(() => ({ status: 404, error: 'Agentic run not found' }))
+    );
+
+    const fixture = mount({ runId: 'run-missing' });
+    await settle(fixture);
+
+    expect(api.agenticRun).toHaveBeenCalledWith('run-missing');
+    expect(fixture.componentInstance.error()).toBe('Agentic run not found');
+    expect(fixture.componentInstance.streamState()).toBe('error');
+    expect(updates.stop).toHaveBeenCalledTimes(1);
   });
 
   it('renders a finished run without an error alert', async () => {
