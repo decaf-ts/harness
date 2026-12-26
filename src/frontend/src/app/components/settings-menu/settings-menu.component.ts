@@ -413,7 +413,7 @@ export class SettingsMenuService {
       });
     } catch (error) {
       if (stale()) return;
-      if (quiet) this.pageService.clear(page, 'model', 'unread');
+      if (quiet) this.pageService.clear(page, 'model', 'unread', 'switchable');
       this.pageService.set(page, {
         state: 'error',
         error: settingsFailureReason(error),

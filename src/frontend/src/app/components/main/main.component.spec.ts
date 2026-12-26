@@ -543,6 +543,26 @@ describe('settings form save', () => {
       await until(() => expect(active()?.checked).toBe(true));
     });
 
+    it('ends on when the turn-on is slow and the settings could not be read before it ended', async () => {
+      await mount('browser');
+      const pending = deferred<unknown>();
+      api['setPluginEnabled'].mockReturnValue(pending.promise);
+      active()!.click();
+      catalogueFrame();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      fixture.detectChanges();
+      expect([active()!.checked, active()!.disabled]).toEqual([true, true]);
+      // The server says it is on before the request of the switch ends, and its route is not there yet.
+      api['pluginStatuses'].mockResolvedValue([status('browser', true)]);
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
+      catalogueFrame();
+      await until(() => expect(root().querySelector('[data-testid="settings-error"]')).not.toBeNull());
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+      pending.resolve(status('browser', true));
+      await until(() => expect([active()?.checked, active()?.disabled]).toEqual([true, false]));
+      expect(root().querySelector('[data-testid="settings-error"]')).toBeNull();
+    });
+
     it('is disabled in place when it is turned off, keeps what was typed and does not save it', async () => {
       api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
       await open('workflow', 'budget', '100');
