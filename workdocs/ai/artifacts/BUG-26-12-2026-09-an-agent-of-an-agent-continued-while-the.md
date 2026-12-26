@@ -25,4 +25,8 @@ status: open
 
 Walk the durable parent links (`collectDescendants` in `src/backend/core/tools/builtin/subagent.shared.ts` already has the walk) and match the active entries by child session id instead of walking only `active` links in `descendantIds`. Add a test with `maxDepth` 2, an ended middle agent, and a continued grandchild.
 
+## The same case when it ends
+
+`SubagentService.notifyChange` tells the parent and the active ancestors of a child. When the middle agent ends before the one below it, the conversation at the top is not told of the end of the lower one. Read in the code, not run: the depth is 1 today. Fix both together.
+
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
