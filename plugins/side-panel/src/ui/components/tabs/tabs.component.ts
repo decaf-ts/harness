@@ -268,8 +268,9 @@ export class DcfHarnessSidePanelTabsComponent {
       });
     });
     effect(() => {
-      // A tab made while the workspaces were loading learns its folder once it is known.
+      // A tab made while the workspaces were loading learns its folder once it is known, and a tab of another session only when its own session is on screen.
       const path = rightPanelPage()?.workspacePath();
+      this.store.key();
       if (path) untracked(() => this.fillPath(path));
     });
     effect(() => {
@@ -827,7 +828,11 @@ export class DcfHarnessSidePanelTabsComponent {
         ) {
           continue;
         }
-        this.addTo(key, { entryId, instance, guest: true });
+        const own = this.tabs().find((tab) => tab.context?.key === key)?.context;
+        // A guest of a session that is not on screen waits until it is: only its own session knows its workspace and folder.
+        const context = own ?? (key === current ? this.contextOf() : undefined);
+        if (!context) continue;
+        this.addTo(key, { entryId, instance, guest: true }, context);
       }
     }
   }
@@ -861,21 +866,15 @@ export class DcfHarnessSidePanelTabsComponent {
   private addTo(
     key: string,
     tab: Pick<RightPanelTab, "entryId" | "instance" | "data" | "guest">,
-    context?: RightPanelTab["context"]
+    context: NonNullable<RightPanelTab["context"]>
   ): void {
     const id = this.nextTabId();
-    const own = context ??
-      this.tabs().find((other) => other.context?.key === key)?.context ?? {
-        ...this.contextOf(),
-        key,
-        sessionId: key.startsWith("draft:") ? rightPanelPage()?.draftSessionId?.() ?? undefined : key,
-      };
     const layout = this.layouts()[key] ?? ROOT_PANE;
     const pane = leaves(layout)[0];
     const added = addTab(layout, pane.id, id);
     this.layouts.update((all) => ({ ...all, [key]: pane.active ? activate(added, pane.active) : added }));
     if (!this.actives()[key]) this.actives.update((all) => ({ ...all, [key]: id }));
-    this.tabs.update((tabs) => [...tabs, { ...tab, id, context: own }]);
+    this.tabs.update((tabs) => [...tabs, { ...tab, id, context }]);
   }
 
   private instanceOf(id: string): MountedTab | undefined {
@@ -889,22 +888,11 @@ export class DcfHarnessSidePanelTabsComponent {
       | undefined;
   }
 
-  /**
-   * Whether a tab belongs to the workspace on screen: keys such as file paths repeat across them.
-   * With no workspace, a tab belongs to the page that opened it; a tab whose page is gone matches no other page.
-   */
-  private ofWorkspace(tab: RightPanelTab, workspaceId = rightPanelPage()?.workspaceId() ?? undefined): boolean {
-    if (workspaceId === undefined) {
-      return !tab.context?.workspaceId && !!tab.context?.page && tab.context.page === rightPanelPage();
-    }
-    return tab.context?.workspaceId === workspaceId;
-  }
-
   private applyUpdate(update: RightPanelUpdate): void {
     const workspaceId = update.workspaceId ?? rightPanelPage()?.workspaceId() ?? undefined;
     this.store.mapClosed(update.id, workspaceId, update.map);
     for (const tab of this.tabs()) {
-      if (tab.entryId !== update.id || !tab.instance || !this.ofWorkspace(tab, workspaceId)) continue;
+      if (tab.entryId !== update.id || !tab.instance || !this.store.belongsTo(tab.context ?? {}, workspaceId)) continue;
       const next = update.map(tab.instance.key);
       // The file is gone: its tab closes without asking to keep text that has no file.
       if (next === null) this.dropTab(tab);
@@ -951,7 +939,7 @@ export class DcfHarnessSidePanelTabsComponent {
     const empty = (tab: RightPanelTab): boolean =>
       !!tab.context &&
       !tab.context.workspacePath &&
-      this.ofWorkspace(tab) &&
+      this.store.belongsTo(tab.context) &&
       (!!tab.context.workspaceId || tab.context.key === key);
     if (!this.tabs().some(empty)) return;
     this.tabs.update((tabs) =>
@@ -997,7 +985,7 @@ export class DcfHarnessSidePanelTabsComponent {
   ): Promise<boolean> {
     const agreed: Array<{ discard?: () => void }> = [];
     for (const tab of this.tabs()) {
-      if (!this.ofWorkspace(tab, workspaceId)) continue;
+      if (!this.store.belongsTo(tab.context ?? {}, workspaceId)) continue;
       if (match && !(tab.entryId && match(tab.entryId, tab.instance?.key))) continue;
       const mounted = this.instanceOf(tab.id);
       if (!mounted) continue;

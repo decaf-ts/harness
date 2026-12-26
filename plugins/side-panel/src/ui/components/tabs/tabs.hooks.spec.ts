@@ -536,6 +536,7 @@ describe('the page and the workspace', () => {
     for (const dispose of disposers.splice(0)) dispose();
     disposePage?.();
     disposePage = undefined;
+    setRightPanelGuests('test.term', []);
     TestBed.resetTestingModule();
     activeWorkspaceId.set('w1');
     activeSessionId.set('s1');
@@ -546,6 +547,98 @@ describe('the page and the workspace', () => {
   });
 
   const store = () => TestBed.inject(DcfHarnessSidePanelStateService);
+
+  it('gives a tab the folder of its own session', async () => {
+    register();
+    activeWorkspaceId.set(null as unknown as string);
+    activeSessionId.set('p1');
+    const fixture = mount();
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toContain('t1|');
+    activeWorkspace.set({ path: '/b' });
+    activeSessionId.set('p2');
+    await settle(fixture);
+    expect(store().tabs().find((tab) => tab.instance)!.context!.workspacePath).toBe('');
+    activeWorkspace.set({ path: '/a' });
+    await settle(fixture);
+    activeSessionId.set('p1');
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toContain('t1|/a');
+    activeWorkspace.set({ path: '/b' });
+    activeSessionId.set('p2');
+    await settle(fixture);
+    expect(store().tabs().find((tab) => tab.instance)!.context!.workspacePath).toBe('/a');
+    fixture.destroy();
+  });
+
+  it('a guest of a session that is not on screen waits for it', async () => {
+    @Component({ standalone: true, template: `<div data-testid="guest-tab">{{ workspaceId() }}|{{ workspacePath() }}</div>` })
+    class TestGuestComponent {
+      readonly workspaceId = input<string>();
+      readonly workspacePath = input<string>();
+    }
+    register({ component: TestGuestComponent, hostInputs: ['workspaceId', 'workspacePath'], newInstance: undefined });
+    activeWorkspaceId.set('w1');
+    activeWorkspace.set({ path: '/one' });
+    activeSessionId.set('s1');
+    const fixture = mount();
+    setRightPanelGuests('test.term', [{ key: 'g', title: 'guest', sessionId: 's2' }]);
+    await settle(fixture);
+    expect(store().tabs().filter((tab) => tab.guest)).toHaveLength(0);
+    activeWorkspaceId.set('w2');
+    activeWorkspace.set({ path: '/two' });
+    activeSessionId.set('s2');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest']);
+    expect(find(fixture, 'guest-tab')!.textContent).toBe('w2|/two');
+    fixture.destroy();
+  });
+
+  it('renames the recently closed tabs of its own page only', async () => {
+    register();
+    activeWorkspaceId.set(null as unknown as string);
+    activeSessionId.set('p1');
+    const fixture = mount();
+    requestRightPanelEntry('test.term', undefined, { key: 'a', title: 'a' });
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    activeSessionId.set('p2');
+    await settle(fixture);
+    requestRightPanelEntry('test.term', undefined, { key: 'b', title: 'b' });
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    const dispose = registerRightPanelPage({
+      sessionId: () => 'q1',
+      workspaceId: () => null,
+      workspacePath: () => '',
+    });
+    disposers.push(dispose);
+    await settle(fixture);
+    requestRightPanelEntry('test.term', undefined, { key: 'a', title: 'a' });
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    const keys = (key: string) => (store().closedTabs()[key] ?? []).map((tab) => tab.instance!.key);
+    expect(keys('p1')).toEqual(['a']);
+    expect(keys('p2')).toEqual(['b']);
+    expect(keys('q1')).toEqual(['a']);
+    updateRightPanelTabs({ id: 'test.term', map: (key) => ({ instance: { key: `new-${key}`, title: `new-${key}` } }) });
+    await settle(fixture);
+    expect(keys('p1')).toEqual(['a']);
+    expect(keys('p2')).toEqual(['b']);
+    expect(keys('q1')).toEqual(['new-a']);
+    dispose();
+    await settle(fixture);
+    updateRightPanelTabs({ id: 'test.term', map: (key) => ({ instance: { key: `new-${key}`, title: `new-${key}` } }) });
+    await settle(fixture);
+    expect(keys('p1')).toEqual(['new-a']);
+    expect(keys('p2')).toEqual(['new-b']);
+    expect(keys('q1')).toEqual(['new-a']);
+    fixture.destroy();
+  });
 
   it('keeps the tabs of a workspace when the session stays and the workspace changes', async () => {
     register();

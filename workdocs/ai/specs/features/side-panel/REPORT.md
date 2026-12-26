@@ -253,3 +253,23 @@ Fixes refusing finding 3 of `REVIEW.md` (Re-review 1), with two tests seen faili
 Gates run after the fix: `npx tsc -p tsconfig.json --noEmit`, `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`, `npx eslint tests/unit/structure`, `npx tsc -p plugins/side-panel/tsconfig.json --noEmit && npx eslint plugins/side-panel`: exit 0 each. Plugin structure tests (`plugin-structure`, `settings-layouts`): 111 passed. Screen run: 4 files, 46 passed. C3, C4, C5, C10, C12, C15: exit 0. C8: old 38, new 46, none lost. Tokens: not available.
 
 STATUS: FIXED 2
+
+## Step B implementer
+
+**Base commit:** 90032492b223f7f5e4723ad5b54cfd8c093f406f (`HEAD` when slices 1 and 2 started).
+
+Baseline at that commit, in a tree that also held other sessions' uncommitted changes:
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| `npx tsc -p plugins/side-panel/tsconfig.json --noEmit` | exit 0 |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0 |
+| `npm run lint` | exit 1: 2 errors in `tests/unit/core/info/session-info.test.ts` (lines 36 and 123), a file of another session, 44 warnings |
+| Run screen (`plugins/side-panel/src/ui/**/*.spec.ts`) | 4 files, 46 passed |
+| Run structure | 77 files, 678 passed |
+| Run shell | 13 files, 85 passed |
+| Run users | 109 files, 827 passed |
+| `../ui/harness/right-panel/**/*.spec.ts` and `../ui/harness/workspaces/**/*.spec.ts` | 25 files, 469 passed |
+
+`git log --oneline 4819db4c..HEAD -- src/ui/harness/right-panel plugins/side-panel` was empty: nothing to bring to the plugin.

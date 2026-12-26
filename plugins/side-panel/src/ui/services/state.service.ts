@@ -50,6 +50,8 @@ export interface ClosedRightPanelTab {
   readonly entryId: string;
   readonly instance?: RightPanelInstance;
   readonly workspaceId?: string;
+  /** Page that opened the tab; with no workspace, the page tells its closed tabs apart. */
+  readonly page?: RightPanelPage;
   /** Inputs the tab opens with again. */
   readonly data?: Readonly<Record<string, unknown>>;
 }
@@ -187,11 +189,35 @@ export class DcfHarnessSidePanelStateService {
     return this.docs()[key]?.open ?? this.tabs().some((tab) => tab.context?.key === key);
   }
 
+  /**
+   * @description Whether a tab belongs to the page on screen
+   * @summary With a workspace, the workspace decides, because tab keys such as file paths repeat across workspaces. With none, the page that opened the tab tells its tabs apart; a page that is gone matches no other page. A closed tab keeps its page too.
+   * @param {{ readonly workspaceId?: string; readonly page?: RightPanelPage }} tab - The context of an open tab, or a closed tab.
+   * @param {string} [workspaceId] - Workspace asked about; the one on screen when absent.
+   * @returns {boolean} Whether the tab belongs to it.
+   */
+  belongsTo(
+    tab: { readonly workspaceId?: string; readonly page?: RightPanelPage },
+    workspaceId = rightPanelPage()?.workspaceId() ?? undefined
+  ): boolean {
+    if (workspaceId === undefined) {
+      return !tab.workspaceId && !!tab.page && tab.page === rightPanelPage();
+    }
+    return tab.workspaceId === workspaceId;
+  }
+
   /** Remembers a closed tab; launchers and guests of the server are not kept. */
   remember(tab: RightPanelTab, data?: Readonly<Record<string, unknown>>): void {
     const key = tab.context?.key;
     if (!key || !tab.entryId || tab.guest) return;
-    const closed = { id: tab.id, entryId: tab.entryId, instance: tab.instance, workspaceId: tab.context?.workspaceId, data };
+    const closed = {
+      id: tab.id,
+      entryId: tab.entryId,
+      instance: tab.instance,
+      workspaceId: tab.context?.workspaceId,
+      page: tab.context?.page,
+      data,
+    };
     this.closedTabs.update((all) => ({
       ...all,
       [key]: [closed, ...(all[key] ?? [])].slice(0, PANEL_RECENTLY_CLOSED_MAX),
@@ -205,7 +231,7 @@ export class DcfHarnessSidePanelStateService {
         Object.entries(all).map(([key, list]) => [
           key,
           list.flatMap((tab) => {
-            if (tab.entryId !== entryId || tab.workspaceId !== workspaceId || !tab.instance) return [tab];
+            if (tab.entryId !== entryId || !tab.instance || !this.belongsTo(tab, workspaceId)) return [tab];
             const next = map(tab.instance.key);
             if (next === undefined) return [tab];
             return next ? [{ ...tab, instance: next.instance, data: next.data ?? tab.data }] : [];

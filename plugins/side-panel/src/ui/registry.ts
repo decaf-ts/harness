@@ -30,7 +30,7 @@ export interface RightPanelPage {
   draftSessionId?(): string | null;
   /** Id of the workspace on screen, or `null` when the page has none. */
   workspaceId(): string | null;
-  /** Folder of the workspace on screen, or `undefined` while it is not known yet. */
+  /** Folder of the session on screen, or `undefined` until it is known. */
   workspacePath(): string | undefined;
   /** Whether a session id is one the page lists; asked before a draft's tabs pass to it. */
   hasSession?(sessionId: string): boolean;

@@ -392,6 +392,74 @@ describe('DcfHarnessSidePanelTabsComponent external requests', () => {
     fixture.destroy();
   });
 
+  it('splits the pane where a tab is dropped', () => {
+    Element.prototype.scrollIntoView ??= () => undefined;
+    configure();
+    const fixture = mount();
+    const root = element(fixture);
+    for (const key of ['a', 'b']) {
+      requestRightPanelEntry(SKILL_SOURCE_ID, { name: key }, { key, title: key });
+      TestBed.tick();
+      fixture.detectChanges();
+    }
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      get types(): string[] {
+        return [...store.keys()];
+      },
+      setData(type: string, value: string): void {
+        store.set(type, value);
+      },
+      getData(type: string): string {
+        return store.get(type) ?? '';
+      },
+    };
+    const withData = <T extends Event>(event: T): T => {
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      return event;
+    };
+    const tab = (title: string): HTMLElement =>
+      Array.from(root.querySelectorAll<HTMLElement>('[data-testid="harness-right-panel-tab"]')).find(
+        (candidate) => candidate.textContent?.trim() === title
+      )!;
+    const strips = (): HTMLElement[] =>
+      Array.from(root.querySelectorAll<HTMLElement>('[role="tablist"]'));
+    const stripOf = (title: string): HTMLElement =>
+      strips().find((strip) =>
+        Array.from(strip.querySelectorAll('[data-testid="harness-right-panel-tab"]')).some(
+          (candidate) => candidate.textContent?.trim() === title
+        )
+      )!;
+    const panel = root.querySelector<HTMLElement>('[data-testid="harness-right-panel-panel"]')!;
+    panel.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 400,
+        bottom: 300,
+        width: 400,
+        height: 300,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    expect(strips()).toHaveLength(1);
+    expect(tab('a')).toBeTruthy();
+    tab('a').dispatchEvent(withData(new Event('dragstart')));
+    panel.dispatchEvent(withData(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 350, clientY: 150 })));
+    panel.dispatchEvent(withData(new Event('drop', { bubbles: true, cancelable: true })));
+    fixture.detectChanges();
+    expect(strips()).toHaveLength(2);
+    expect(root.querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(2);
+    tab('a').dispatchEvent(withData(new Event('dragstart')));
+    stripOf('b').dispatchEvent(withData(new MouseEvent('dragover', { bubbles: true, cancelable: true })));
+    stripOf('b').dispatchEvent(withData(new Event('drop', { bubbles: true, cancelable: true })));
+    fixture.detectChanges();
+    expect(strips()).toHaveLength(1);
+    expect(root.querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(2);
+    fixture.destroy();
+  });
+
   it('takes the pointer off every frame of the panel while a tab is dragged', () => {
     Element.prototype.scrollIntoView ??= () => undefined;
     configure();
