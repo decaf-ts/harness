@@ -104,6 +104,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 
 | Slot | Place | `props` | While the plugin of the panel is off |
 |:--|:--|:--|:--|
+| `workspace.topbar.action` | action of the top bar of the Workspace page, after the new conversation button, by `order`; one component | `hostInputs` | nothing |
 | `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey`, `shortcut` | the card stays, dimmed |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab | nothing |
 | `chat-region.footer.branch` | branch seat of the new-conversation row above the composer (slot name kept from the old footer); one component | `hostInputs` | nothing |

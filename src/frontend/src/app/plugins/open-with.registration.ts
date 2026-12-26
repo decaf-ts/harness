@@ -3,7 +3,7 @@
  * @description Open-with plugin topbar action registration.
  * @summary Statically imports the open-with split button from `@harness/ui` (so the split button and its
  * `@Dynamic` metadata are part of the client bundle) and registers the `open-with.action` entry
- * in the Workspace topbar registry with the host inputs it consumes.
+ * in the Workspace topbar registry with the loader of the button and the host inputs it consumes.
  */
 import { OpenWithButtonComponent } from '@harness/ui';
 import { registerWorkspaceTopbarEntry } from '@harness/ui';
@@ -21,7 +21,7 @@ export const OPEN_WITH_TOPBAR_ENTRY: WorkspaceTopbarEntry = {
   id: OPEN_WITH_TOPBAR_ENTRY_ID,
   order: OPEN_WITH_TOPBAR_ENTRY_ORDER,
   registrant: 'open-with-plugin',
-  component: OpenWithButtonComponent,
+  loadComponent: async () => OpenWithButtonComponent,
   hostInputs: ['workspaceId', 'workspacePath', 'defaultEditor', 'apiBaseUrl', 'apiToken'],
 };
 

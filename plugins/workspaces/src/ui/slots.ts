@@ -1,15 +1,16 @@
 /**
  * @module harness-workspaces/ui/slots
- * @description The slots of the Workspace page: the tabs of its right panel, the branch and worktree seats of the
- * new-conversation row, the microphone seat of the composer, its bottom part and the two places of its session info box.
+ * @description The slots of the Workspace page: the action of its top bar, the tabs of its right panel, the branch and
+ * worktree seats of the new-conversation row, the microphone seat of the composer, its bottom part and the two places
+ * of its session info box.
  * @summary Each function hands a panel to the registry its host reads. While the plugin of the panel is off, the right
  * panel keeps its card, with no screen and, of the hooks, only `closed` and `unsaved`, so that closing a tab with unsaved
  * text still asks; the bottom part keeps its name and settings; the
- * branch, worktree and microphone seats keep nothing.
+ * top bar action, the branch, worktree and microphone seats keep nothing.
  */
 import type { PanelSlots, PluginPanel } from "@decaf-ts/harness-core/ui/shell";
 import { registerInfoEntry, type InfoPlace } from "./components/info/info.registry";
-import { registerRightPanelEntry, registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, registerWorkspaceWorktreeEntry, type RightPanelEntry } from "@harness/ui";
+import { registerRightPanelEntry, registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, registerWorkspaceTopbarEntry, registerWorkspaceWorktreeEntry, type RightPanelEntry } from "@harness/ui";
 
 /** The functions of a right panel entry. */
 type PanelHooks = Pick<
@@ -50,6 +51,8 @@ const infoSlot = (place: InfoPlace) => (entry: PluginPanel) => {
 
 /** Slots of the Workspace page. `sidebar.right.pane.tab.title` is read with the tab it belongs to. */
 export const WORKSPACE_SLOTS: PanelSlots = {
+  "workspace.topbar.action": (entry) =>
+    entry.injector === null ? undefined : registerWorkspaceTopbarEntry({ ...entryOf(entry), order: entry.panel.order ?? 0 }),
   "workspace.info.group": infoSlot("group"),
   "workspace.info.environment": infoSlot("environment"),
   "sidebar.right.pane.tab": (entry) => {

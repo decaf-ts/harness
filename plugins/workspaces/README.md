@@ -23,8 +23,10 @@ and branch coordination live outside it.
 
 - **Session info** — an icon between the two buttons at the end of the top bar, off until a conversation with a first
   message is open, opens a floating box: environment, conversation, cost and what other plugins give.
-- **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: the tabs of the right
-  panel, the branch seat under the chat, the microphone seat of the composer, the bottom part and the two places of the session info box. `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them.
+- **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: an action in the top
+  bar after the new conversation button, the tabs of the right panel, the branch seat under the chat, the microphone seat
+  of the composer, the bottom part and the two places of the session info box. `WorkspacesPlugin` (`src/ui/plugin.ts`)
+  registers them.
 
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
 this package registers at runtime; this README covers intent and usage.

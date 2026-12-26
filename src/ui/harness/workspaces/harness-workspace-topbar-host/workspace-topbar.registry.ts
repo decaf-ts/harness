@@ -3,11 +3,12 @@
  * @description Workspace topbar plugin action registry.
  * @summary Module-level registry of the plugin actions available in the Workspace topbar
  * (`ngx-decaf-harness-workspace-topbar-host`). Each plugin registers one {@link WorkspaceTopbarEntry} — a
- * stable id, an order, the standalone component rendered after the new-session button and
+ * stable id, an order, the loader of the standalone component rendered after the new-session button and
  * optional host input names — and receives a disposer. The registry is reactive (signals), so
  * the host picks up entries registered after it mounted.
  */
-import { signal, type Type } from '@angular/core';
+import { signal, type EnvironmentInjector } from '@angular/core';
+import type { ComponentLoader } from '../../right-panel/harness-right-panel/lazy-component';
 
 /** One plugin action registered for the Workspace topbar. */
 export interface WorkspaceTopbarEntry {
@@ -15,12 +16,12 @@ export interface WorkspaceTopbarEntry {
   readonly id: string;
   /** Sort order of the rendered actions; lower first. */
   readonly order: number;
-  /** Standalone component mounted after the new-session button. */
-  readonly component: Type<unknown>;
+  /** Loads the standalone component mounted after the new-session button; it is drawn once loaded. */
+  readonly loadComponent?: ComponentLoader;
+  /** Injector that creates the component; absent while the plugin of the panel is off. */
+  readonly injector?: EnvironmentInjector;
   /** Originating plugin or module name for diagnostics. */
   readonly registrant?: string;
-  /** Optional static inputs forwarded to the component when it is mounted. */
-  readonly data?: Readonly<Record<string, unknown>>;
   /**
    * Host context input names forwarded to the component when it is mounted. The host supplies
    * `workspaceId`, `workspacePath`, `defaultEditor`, `apiBaseUrl` and `apiToken`; names not listed

@@ -12,7 +12,7 @@
   `WorkspaceSettingsController` serves `/workspace-settings`. The bundle closes the generated routes.
 - The approval PIN is off by default. The same service keeps it: its hash is in the secret vault (`harness-secret-store`),
   five wrong ones pause the checks, and the server approval check reads it. `/workspace-settings/pin` never answers the hash.
-- `src/ui/slots.ts`: the slots of the Workspace page (right panel tabs and their titles, branch seat, composer
+- `src/ui/slots.ts`: the slots of the Workspace page (top bar action, right panel tabs and their titles, branch seat, composer
   microphone, bottom part, and the two places of the session info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;

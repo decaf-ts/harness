@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
-import { rightPanelEntries, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry, workspaceWorktreeEntry } from "@harness/ui";
+import { rightPanelEntries, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry, workspaceTopbarEntries, workspaceWorktreeEntry } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { getPluginContributions, panel } from "@decaf-ts/ui-decorators/plugin";
 import { afterEach, describe, expect, it } from "vitest";
@@ -36,7 +36,12 @@ class BottomPanel {
   static readonly components = components;
 }
 
-const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel];
+@panel({ id: "x.action", pluginId: "x", slot: "workspace.topbar.action", title: "x.name", component: "Screen", order: 100, props: { hostInputs: ["workspaceId", "apiToken"] } })
+class ActionPanel {
+  static readonly components = components;
+}
+
+const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel, ActionPanel];
 
 describe("WorkspacesPlugin", () => {
   let dispose: (() => void) | undefined;
@@ -75,6 +80,25 @@ describe("WorkspacesPlugin", () => {
     expect(workspaceBottomEntry()?.loadComponent).toBeUndefined();
     dispose();
     expect([tab(), workspaceBottomEntry()]).toEqual([undefined, null]);
+  });
+
+  it("gives an action to the top bar", () => {
+    dispose = registerPluginPanels([ActionPanel]);
+    start();
+    expect(workspaceTopbarEntries()).toEqual([
+      expect.objectContaining({
+        id: "x.action",
+        pluginId: "x",
+        order: 100,
+        loadComponent: load,
+        hostInputs: ["workspaceId", "apiToken"],
+      }),
+    ]);
+    dispose();
+    TestBed.resetTestingModule();
+    expect(workspaceTopbarEntries()).toEqual([]);
+    dispose = registerPluginPanels([ActionPanel], null);
+    expect(workspaceTopbarEntries()).toEqual([]);
   });
 
   it("adds no settings section: its settings are a group of the general ones", () => {
