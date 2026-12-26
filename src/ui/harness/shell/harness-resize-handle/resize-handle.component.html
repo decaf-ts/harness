@@ -1,7 +1,7 @@
 <div
   role="separator"
   tabindex="0"
-  [class]="theme.edge[edge()]"
+  [class]="glow() ? theme.edge[edge()] + ' ' + theme.glow : theme.edge[edge()]"
   [attr.aria-orientation]="edge() === 'corner' ? null : orientation()"
   [attr.aria-valuetext]="edge() === 'corner' ? value() + ' × ' + crossValue() : null"
   [attr.aria-label]="label()"
@@ -10,6 +10,8 @@
   [attr.aria-valuemax]="max()"
   data-testid="shell-resize-handle"
   [attr.data-edge]="edge()"
+  (pointerenter)="placeGlow($event)"
+  (pointerleave)="handlePointerLeave($event)"
   (pointerdown)="handlePointerDown($event)"
   (pointermove)="handlePointerMove($event)"
   (pointerup)="handlePointerUp($event)"

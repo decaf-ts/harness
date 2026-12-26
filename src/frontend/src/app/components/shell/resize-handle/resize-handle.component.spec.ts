@@ -54,6 +54,26 @@ describe('ShellResizeHandleComponent', () => {
     expect(cmp.value()).toBe(300);
   });
 
+  it('keeps the glow under the pointer and centres it when the pointer leaves', () => {
+    const { fixture, sep } = create('end');
+    fixture.componentRef.setInput('glow', true);
+    fixture.detectChanges();
+    const pointer = (type: string, clientY: number) =>
+      sep.dispatchEvent(Object.assign(new MouseEvent(type, { clientY, button: 0, bubbles: true }), { pointerId: 1 }));
+    const y = () => sep.style.getPropertyValue('--dcf-resize-glow-y');
+    pointer('pointerenter', 40);
+    expect(y()).toBe('40px');
+    pointer('pointermove', 60);
+    expect(y()).toBe('60px');
+    pointer('pointerdown', 60);
+    pointer('pointermove', 90);
+    pointer('pointerleave', 90);
+    expect(y()).toBe('90px');
+    pointer('pointerup', 90);
+    pointer('pointerleave', 90);
+    expect(y()).toBe('');
+  });
+
   it('clamps to min and max', () => {
     const { sep, cmp } = create('end', 395);
     key(sep, 'ArrowRight');

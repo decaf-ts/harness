@@ -58,6 +58,8 @@ export class ShellResizeHandleComponent {
   readonly max = input(Number.MAX_SAFE_INTEGER);
   /** Size change per pixel of pointer travel: 2 for a centred region, whose edge moves by half. */
   readonly scale = input(1);
+  /** Shows a short soft glow on the handle itself; meant for the `start` and `end` edges. */
+  readonly glow = input(false);
   /** Keyboard step in pixels. */
   readonly step = input(16);
   /** Accessible label of the separator. */
@@ -109,11 +111,12 @@ export class ShellResizeHandleComponent {
   }
 
   /**
-   * @description Resizes while dragging.
+   * @description Keeps the glow under the pointer and resizes while dragging.
    * @param {PointerEvent} event - Pointer move.
    * @returns {void}
    */
   protected handlePointerMove(event: PointerEvent): void {
+    this.placeGlow(event);
     if (!this.drag || event.pointerId !== this.drag.pointerId) return;
     const delta =
       (this.axis(event) - this.drag.start) * this.sign() * this.scale();
@@ -126,6 +129,28 @@ export class ShellResizeHandleComponent {
         clampNumber(Math.round(cross), this.crossMin(), this.crossMax())
       );
     }
+  }
+
+  /**
+   * @description With `glow`, puts the glow at the pointer height, written on the element with no state change.
+   * @param {PointerEvent} event - Pointer enter or move on the handle.
+   * @returns {void}
+   */
+  protected placeGlow(event: PointerEvent): void {
+    if (!this.glow()) return;
+    const target = event.currentTarget as HTMLElement;
+    const y = event.clientY - target.getBoundingClientRect().top;
+    target.style.setProperty("--dcf-resize-glow-y", `${y}px`);
+  }
+
+  /**
+   * @description Puts the glow back in the middle, for keyboard focus, once the pointer leaves outside a drag.
+   * @param {PointerEvent} event - Pointer leave.
+   * @returns {void}
+   */
+  protected handlePointerLeave(event: PointerEvent): void {
+    if (this.drag) return;
+    (event.currentTarget as HTMLElement).style.removeProperty("--dcf-resize-glow-y");
   }
 
   /**

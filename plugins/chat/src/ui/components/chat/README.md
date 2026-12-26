@@ -108,7 +108,8 @@ The sections below that name the server or the workspace service describe what t
 - A `ShellResizeHandleComponent` on each side of the column drags all of them together (the approval
   dock stays 24 px narrower), from 640 px up to the region minus 96 px (never under 768 px). The width goes to the
   `--dcf-chat-width` variable of the root and to `localStorage` `dcf-harness.chat.width`; a narrower
-  region shrinks it without overwriting it. A region under 832 px has no handles.
+  region shrinks it without overwriting it. A region under 832 px has no handles. A handle has no line on the
+  column: it shows a short soft glow (`glow`) on hover, drag and keyboard focus.
 
 ## Turn activity
 

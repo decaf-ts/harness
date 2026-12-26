@@ -487,11 +487,12 @@
     </div>
   </div>
   @if (canResizeWidth()) {
-    <div [class]="theme.widthHandles" [style.width.px]="handleWidth() + 32" data-testid="workspace-width-handles">
+    <div [class]="theme.widthHandles" [style.width.px]="handleWidth() + 30" data-testid="workspace-width-handles">
       @for (edge of widthEdges; track edge) {
         <app-shell-resize-handle
           class="pointer-events-auto"
           [edge]="edge"
+          [glow]="true"
           [scale]="2"
           [min]="minWidth"
           [max]="widthLimit()"

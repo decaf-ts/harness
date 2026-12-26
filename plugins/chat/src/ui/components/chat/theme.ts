@@ -8,7 +8,6 @@ import type { IChatMessageActionsTheme } from '../message-actions/theme';
 import type { IChatMessageTheme } from '../message/theme';
 import type { IChatThinkingMessageTheme } from '../thinking-message/theme';
 import type { IChatToolTheme } from '../tool/theme';
-import { shellResizeBorder } from '@harness/ui';
 
 /**
  * @module harness-chat/ui/components/chat/theme
@@ -88,8 +87,8 @@ export const harnessWorkspaceChatTheme = {
   transcriptAreaEmpty: 'relative flex min-h-0 flex-none flex-col',
   conversation: 'min-h-0 flex-1',
   conversationEmpty: 'min-h-0',
-  // Centred frame around the column; its side borders light up with the handle on that side.
-  widthHandles: `pointer-events-none absolute inset-y-0 left-1/2 z-10 -translate-x-1/2 border-x border-transparent ${shellResizeBorder}`,
+  // Centred frame around the column; it only places the two handles on its sides.
+  widthHandles: 'pointer-events-none absolute inset-y-0 left-1/2 z-10 -translate-x-1/2',
   messageColumn:
     'mx-auto flex w-full max-w-[var(--dcf-chat-width,48rem)] min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
   userTurn: 'group/message flex min-w-0 flex-col gap-1',

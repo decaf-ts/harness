@@ -12,11 +12,14 @@ export type ShellResizeEdge = 'start' | 'end' | 'top' | 'bottom' | 'corner';
  * so an outward offset would leave only half of the handle grabbable. Each edge entry carries its own cursor and size; colors come from
  * the palette with the `dark:` pair in the same string.
  * @property {Record<ShellResizeEdge, string>} edge - Placement and cursor per edge.
+ * @property {string} glow - Added to a `start`/`end` handle with `glow`: a 2px bar centred in the hit area, a primary
+ * gradient 72px long around `--dcf-resize-glow-y` (the pointer height; the middle without a pointer), shown on hover, drag and keyboard focus.
  * @interface IShellResizeHandleTheme
  * @memberOf module:components/root-shell/resize-handle/theme
  */
 export interface IShellResizeHandleTheme {
   readonly edge: Readonly<Record<ShellResizeEdge, string>>;
+  readonly glow: string;
 }
 
 const base =
@@ -46,4 +49,5 @@ export const shellResizeHandleTheme = {
     bottom: `${base} inset-x-0 bottom-0 h-2 cursor-row-resize`,
     corner: `${base} bottom-0 end-0 z-20 size-4 rounded-sm cursor-nwse-resize`,
   },
+  glow: 'after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-[2px] after:text-primary-500 after:bg-[linear-gradient(to_bottom,transparent_calc(var(--dcf-resize-glow-y,50%)_-_36px),currentColor_calc(var(--dcf-resize-glow-y,50%)_-_8px),currentColor_calc(var(--dcf-resize-glow-y,50%)_+_8px),transparent_calc(var(--dcf-resize-glow-y,50%)_+_36px))] after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100',
 } as const satisfies IShellResizeHandleTheme;

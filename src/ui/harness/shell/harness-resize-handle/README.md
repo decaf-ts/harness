@@ -17,6 +17,7 @@ Put it inside a `relative` region, on the edge it moves:
 | `scale` | input | size change per pixel dragged (1); 2 for a centred region |
 | `crossValue`, `crossMin`, `crossMax` | model, inputs | the height, only for `corner` |
 | `label` | input | accessible name, already translated |
+| `glow` | input | `start`/`end` only: a short soft primary glow on hover, drag and focus; it stays at the pointer height, in the middle without a pointer |
 | `commitEvent` | output | the final size, once per drag or key press: save here, not on `value` |
 
 Keyboard: the arrows of its axis step, Home and End go to the bounds. The change follows the edge: a handle on `end` or `bottom` grows its
