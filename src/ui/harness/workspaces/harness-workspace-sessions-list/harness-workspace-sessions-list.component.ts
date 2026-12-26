@@ -42,8 +42,8 @@ import {
   generateRandomValue,
   getNgxToast,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
-import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
 import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
 import { DcfHarnessModalSectionComponent } from "../../modal/harness-modal-section/harness-modal-section.component";
