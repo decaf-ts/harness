@@ -610,6 +610,164 @@ describe("running delegated descendants in session archive admission", () => {
     }
   });
 
+  it("does not report a child that ends while the rest of the activity read awaits", async () => {
+    const parent = await sessions.createSession({
+      title: "Parent with child ending during next",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "workflow",
+      title: "Ending during next",
+      model: "mock-model",
+    });
+    const controller = new AbortController();
+    const release = sessions.beginTurn(child.sessionId, controller);
+    let releaseNext!: () => void;
+    const nextGate = new Promise<void>((resolve) => (releaseNext = resolve));
+    let markNext!: () => void;
+    const nextStarted = new Promise<void>((resolve) => (markNext = resolve));
+    const disposeNext = bus.register<{ sessionId: string; activity: unknown[] }>(
+      WORKSPACE_SESSION_ACTIVITY_CHANNEL,
+      "waterfall",
+      async (payload, next) => {
+        markNext();
+        await nextGate;
+        return next();
+      }
+    );
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const pending = bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      await nextStarted;
+      sessions.cancelRunningTurns(child.sessionId, "finished");
+      release();
+      releaseNext();
+      const activity = await pending;
+      expect(sessions.isTurnRunning(child.sessionId)).toBe(false);
+      expect(activity.activity).toEqual([]);
+    } finally {
+      releaseNext();
+      disposeNext();
+      release();
+      dispose();
+    }
+  });
+
+  it("rejects a pre-step below an archived grandparent at depth two", async () => {
+    const root = await sessions.createSession({
+      title: "Archived root",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: root.sessionId,
+      origin: "workflow",
+      title: "Workflow child",
+      model: "mock-model",
+    });
+    const grandchild = await sessions.createSession({
+      sessionId: `workflow-grandchild-${randomUUID()}`,
+      parentSessionId: child.sessionId,
+      origin: "workflow",
+      title: "Workflow grandchild",
+      model: "mock-model",
+    });
+    const archived = new Set([root.sessionId]);
+    const dispose = registerSessionArchiveAdmission(bus, sessions, {
+      isArchived: (id: string) => archived.has(id),
+    });
+    try {
+      const childStep = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: child.sessionId, marker: "child" }
+      );
+      expect(childStep).toEqual({ kind: "reject" });
+      const grandchildStep = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: grandchild.sessionId, marker: "grandchild" }
+      );
+      expect(grandchildStep).toEqual({ kind: "reject" });
+    } finally {
+      dispose();
+    }
+  });
+
+  it("terminates on a cycle before refusing a pre-step", async () => {
+    const cycleAId = `cycle-a-${randomUUID()}`;
+    const cycleBId = `cycle-b-${randomUUID()}`;
+    await sessions.createSession({
+      sessionId: cycleAId,
+      parentSessionId: cycleBId,
+      origin: "workflow",
+      title: "Cycle A",
+      model: "mock-model",
+    });
+    await sessions.createSession({
+      sessionId: cycleBId,
+      parentSessionId: cycleAId,
+      origin: "workflow",
+      title: "Cycle B",
+      model: "mock-model",
+    });
+    const originalGet = sessions.getSession.bind(sessions);
+    let reads = 0;
+    sessions.getSession = (async (sessionId: string, ...args: unknown[]) => {
+      reads += 1;
+      if (reads > 20) throw new Error("cycle guard missing");
+      return originalGet(sessionId, ...(args as never[]));
+    }) as typeof sessions.getSession;
+    const dispose = registerSessionArchiveAdmission(bus, sessions, {
+      isArchived: () => false,
+    });
+    try {
+      const step = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: cycleAId, marker: "cycle" }
+      );
+      expect(step).toMatchObject({ marker: "cycle" });
+      expect(reads).toBeLessThanOrEqual(4);
+    } finally {
+      sessions.getSession = originalGet;
+      dispose();
+    }
+  });
+
+  it("removes the pre-step refusal when the admission is disposed", async () => {
+    const parent = await sessions.createSession({
+      title: "Archived parent for disposal",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "workflow",
+      title: "Child for disposal",
+      model: "mock-model",
+    });
+    const archived = new Set([parent.sessionId]);
+    const dispose = registerSessionArchiveAdmission(bus, sessions, {
+      isArchived: (id: string) => archived.has(id),
+    });
+    const rejected = await bus.dispatch<Record<string, unknown>>(
+      "agent/pre-step",
+      { sessionId: child.sessionId, marker: "before-dispose" }
+    );
+    expect(rejected).toEqual({ kind: "reject" });
+    dispose();
+    const passed = await bus.dispatch<Record<string, unknown>>(
+      "agent/pre-step",
+      { sessionId: child.sessionId, marker: "after-dispose" }
+    );
+    expect(passed).toMatchObject({ marker: "after-dispose" });
+  });
+
   it("keeps stopping the other descendants when one cancel fails and logs it", async () => {
     const localBus = new EventBus();
     localBus.clear();

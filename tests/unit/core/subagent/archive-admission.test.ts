@@ -7,6 +7,7 @@ import {
   WORKSPACE_SESSION_ACTIVITY_CHANNEL,
   WORKSPACE_SESSION_STOP_CHANNEL,
 } from "../../../../src/backend/core/workspace";
+import type { WorkspaceActivityScope } from "../../../../src/backend/core/workspace/types";
 import {
   AbortAwareLlm,
   bootSubagentGraph,
@@ -74,6 +75,53 @@ describe("running subagents in session archive admission", () => {
             event.payload.reason === "session archived"
         )
       ).toBe(true);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("does not name a core subagent that ended during the same activity pass", async () => {
+    const parent = await graph.sessions.createSession({
+      title: "archive parent with ending core child",
+      model: "mock-model",
+    });
+    const childSessionId = `subagent-ending-${randomUUID()}`;
+    const run = graph.subagents.start({
+      parentSessionId: parent.sessionId,
+      prompt: "review this",
+      label: "Ending helper",
+      childSessionId,
+    });
+    await waitUntil(() => graph.subagents.isActive(childSessionId));
+    await llm.started;
+    const dispose = registerSubagentArchiveAdmission(graph.bus, graph.subagents);
+    const scope: WorkspaceActivityScope = { cache: new Map() };
+    try {
+      const first = await graph.bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+        scope,
+      });
+      expect(first.activity).toEqual([
+        {
+          kind: "subagent",
+          items: [{ id: childSessionId, label: "Ending helper" }],
+        },
+      ]);
+      await graph.subagents.cancel(childSessionId, "finished");
+      const result = await run;
+      expect(result.cancelled).toBe(true);
+      await waitUntil(() => !graph.subagents.isActive(childSessionId));
+      const second = await graph.bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+        scope,
+      });
+      expect(second.activity).toEqual([]);
     } finally {
       dispose();
     }

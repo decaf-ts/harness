@@ -25,6 +25,8 @@ export interface SubagentArchiveAdmission {
   activeDescendants(parentSessionId: string): { id: string; label: string }[];
   /** Optional batch map of descendants by ancestor, built once per activity read. */
   activeDescendantMap?(): Map<string, { id: string; label: string }[]>;
+  /** Whether a child is still active, used to filter a cached batch map. */
+  isActive?(childSessionId: string): boolean;
   /** Cancels one running child and returns whether it was cancelled. */
   cancel(childSessionId: string, reason?: string): Promise<boolean>;
 }
@@ -50,7 +52,10 @@ async function descendantsFor(
       });
     scope.cache.set(ACTIVE_DESCENDANTS_KEY, pending);
   }
-  return (await pending).get(parentSessionId) ?? [];
+  const descendants = (await pending).get(parentSessionId) ?? [];
+  return descendants.filter(
+    (child) => subagents.isActive?.(child.id) ?? true
+  );
 }
 
 /**
@@ -76,8 +81,11 @@ export function registerSubagentArchiveAdmission(
       const scope: WorkspaceActivityScope = payload.scope ?? {
         cache: new Map(),
       };
-      const running = await descendantsFor(subagents, payload.sessionId, scope);
+      const found = await descendantsFor(subagents, payload.sessionId, scope);
       const rest = await next();
+      const running = found.filter(
+        (child) => subagents.isActive?.(child.id) ?? true
+      );
       if (running.length === 0) return rest;
       const own: WorkspaceSessionActivity = {
         kind: "subagent",
