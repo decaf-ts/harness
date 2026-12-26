@@ -675,6 +675,48 @@ describe("remote control on the server", () => {
     expect((await entryCall(again.port, "GET", "/api/sessions", { cookie })).status).toBe(200);
   });
 
+  it("C43 the statuses of the S1 surface routes answer as written", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Surface phone");
+    // Sign-in page and its routes; nobody is signed in.
+    expect((await entryCall(entryPort, "GET", "/sign-in")).status).toBe(200);
+    const long = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "x".repeat(41) }, headers: { "x-forwarded-for": "100.64.1.1" } });
+    expect(long.status).toBe(400);
+    const asked = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Wait" }, headers: { "x-forwarded-for": "100.64.1.2" } });
+    expect(asked.status).toBe(202);
+    expect((await entryCall(entryPort, "GET", `/sign-in/ask/${asked.body.id}`)).status).toBe(200);
+    expect((await entryCall(entryPort, "GET", "/sign-in/ask/unknown")).status).toBe(404);
+    for (let i = 0; i < 4; i++) {
+      expect(
+        (await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: `W${i}` }, headers: { "x-forwarded-for": `100.64.1.${10 + i}` } })).status
+      ).toBe(202);
+    }
+    const over = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Over" }, headers: { "x-forwarded-for": "100.64.1.99" } });
+    expect(over.status).toBe(429);
+    expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
+
+    // Remote control on this computer only.
+    expect((await mainJson("GET", "/remote/state")).status).toBe(200);
+    expect((await entryCall(entryPort, "GET", "/api/remote/state", { cookie })).status).toBe(403);
+    expect((await mainJson("GET", "/remote/settings")).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/settings", { way: "nope" })).status).toBe(400);
+    expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
+    expect((await entryCall(entryPort, "PUT", "/api/remote/settings", { cookie, body: { terminal: false } })).status).toBe(403);
+    expect((await mainJson("POST", "/remote/start", { accepted: false })).status).toBe(400);
+    expect((await entryCall(entryPort, "POST", "/api/remote/start", { cookie, body: { accepted: true } })).status).toBe(403);
+    expect((await mainJson("POST", "/remote/requests/unknown", { admit: true })).status).toBe(404);
+    expect((await entryCall(entryPort, "POST", "/api/remote/requests/unknown", { cookie, body: { admit: true } })).status).toBe(403);
+    expect((await mainJson("DELETE", `/remote/devices/${cookie.length ? "unknown" : ""}`)).status).toBe(404);
+    expect((await entryCall(entryPort, "DELETE", "/api/devices", { cookie })).status).toBe(404);
+    expect((await entryCall(entryPort, "DELETE", "/api/remote/devices", { cookie })).status).toBe(403);
+    expect((await mainJson("DELETE", "/remote/devices")).status).toBe(200);
+    for (const request of (await state()).requests as Array<{ id: string }>) {
+      expect((await mainJson("POST", `/remote/requests/${request.id}`, { admit: false })).status).toBe(200);
+    }
+    expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    await startDeviceBoot();
+  });
+
   it("C15 the cookie comes once with its flags; the row has its hash; no generated route reaches it", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const id = await askToEnter(entryPort, "Tablet");
