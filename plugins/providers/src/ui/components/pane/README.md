@@ -6,7 +6,7 @@ position of the providers section. It reads the state of `PROVIDERS_STATE` (`ser
 
 - Inputs: `part` (`header` or `status`), `theme`, `className`, `uid`.
 - `header`: name (renamed in place: Enter or leaving saves, Escape cancels), switch, connection test and its
-  result, menu (Rename, Delete) with the library confirmation that names the sessions of the provider; it makes the
+  result, menu (`ngx-decaf-harness-menu`: Rename, Delete) with the library confirmation that names the sessions of the provider; it makes the
   section around it the `tabpanel` of the tabs.
 - `status`: save notice, failed save with retry, failure of an action.
 - A list of installed programs (`state.program`, the CLIs): the header has no test and no menu; it has what is

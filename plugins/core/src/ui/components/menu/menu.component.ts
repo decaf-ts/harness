@@ -92,6 +92,8 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   readonly items = input.required<readonly IHarnessMenuItem[]>();
   /** Translation key of the name of the menu. */
   readonly label = input.required<string>();
+  /** Values of the translation of `label` (and of the search placeholder). */
+  readonly labelParams = input<Readonly<Record<string, string>> | undefined>(undefined);
   /** Opens here (right click). */
   readonly point = input<IHarnessMenuPoint | null>(null);
   /** Opens under this trigger when there is no `point`. */

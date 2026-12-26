@@ -4,7 +4,7 @@
       [isOpen]="true"
       [id]="uid()"
       [anchor]="mark"
-      [ariaLabel]="label() | translate"
+      [ariaLabel]="label() | translate: (labelParams() ?? {})"
       [baseClassName]="resolvedTheme().panel + ' ' + place.side"
       [className]="className()"
       [attr.data-testid]="testId()"
@@ -20,8 +20,8 @@
           aria-expanded="true"
           [class]="resolvedTheme().search"
           [value]="query()"
-          [placeholder]="label() | translate"
-          [attr.aria-label]="label() | translate"
+          [placeholder]="label() | translate: (labelParams() ?? {})"
+          [attr.aria-label]="label() | translate: (labelParams() ?? {})"
           [attr.aria-controls]="uid() + '-list'"
           [attr.aria-activedescendant]="rows()[active()] ? uid() + '-option-' + active() : null"
           [attr.data-testid]="testId() + '-search'"
@@ -32,7 +32,7 @@
           [class]="resolvedTheme().list"
           role="listbox"
           [id]="uid() + '-list'"
-          [attr.aria-label]="label() | translate"
+          [attr.aria-label]="label() | translate: (labelParams() ?? {})"
         >
           <ng-container [ngTemplateOutlet]="rowsTpl" [ngTemplateOutletContext]="{ $implicit: rows(), level: 0 }" />
         </div>

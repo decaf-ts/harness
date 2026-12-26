@@ -60,14 +60,14 @@
               {{ "harness.ai.providers.cancel" | translate }}
             </ngx-decaf-button>
           }
-          <div [class]="resolvedTheme().menuAnchor">
+          <div #menuAnchor>
             <ngx-decaf-button
               type="button"
               fill="clear"
               color="medium"
               size="small"
               data-testid="provider-menu"
-              [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
+              [ariaLabel]="'harness.ai.providers.menu' | translate: (menuLabelParams() ?? {})"
               [ariaHasPopup]="'menu'"
               [ariaExpanded]="menuOpen()"
               [ariaControls]="uid() + '-menu'"
@@ -75,23 +75,17 @@
             >
               <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
             </ngx-decaf-button>
-            <ngx-decaf-dropdown
-              [isOpen]="menuOpen()"
-              [id]="uid() + '-menu'"
-              [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
-              [baseClassName]="resolvedTheme().menu"
+            <ngx-decaf-harness-menu
+              [open]="menuOpen()"
+              [anchor]="menuAnchor"
+              [uid]="uid() + '-menu'"
+              label="harness.ai.providers.menu"
+              [labelParams]="menuLabelParams()"
+              testId="provider"
+              [items]="menuItems()"
+              (selectEvent)="handleMenuItem($event)"
               (closeEvent)="closeMenu()"
-            >
-              <button type="button" role="menuitem" data-testid="provider-rename" [class]="resolvedTheme().item" (click)="startRename()">
-                <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
-                {{ "harness.ai.providers.rename" | translate }}
-              </button>
-              <div [class]="resolvedTheme().divider" role="separator"></div>
-              <button type="button" role="menuitem" data-testid="provider-delete" [class]="resolvedTheme().item + ' ' + resolvedTheme().danger" (click)="askRemoval()">
-                <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
-                {{ "harness.ai.providers.remove" | translate }}
-              </button>
-            </ngx-decaf-dropdown>
+            />
           </div>
       </div>
       }

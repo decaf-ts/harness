@@ -25,7 +25,6 @@ import {
   DcfAlertComponent,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfDropdownComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfSpinnerComponent,
@@ -37,7 +36,8 @@ import {
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessMenuComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import { HarnessInnerAriaDirective } from "@harness/ui";
 import { copyText } from "../../helpers/clipboard";
 import { followTheme } from "../../helpers/theme";
@@ -45,6 +45,11 @@ import { textOf } from "../../helpers/values";
 import { DRAFT_PROVIDER } from "../../services/providers.service";
 import { PROVIDERS_STATE } from "../../services/state";
 import { harnessProvidersPaneTheme, type IHarnessProvidersPaneTheme } from "./theme";
+
+/** A row of the provider menu, with what it does. */
+interface MenuItem extends IHarnessMenuItem {
+  readonly run: () => void;
+}
 
 /**
  * @description Provider pane (`ngx-decaf-harness-providers-pane`)
@@ -59,7 +64,7 @@ import { harnessProvidersPaneTheme, type IHarnessProvidersPaneTheme } from "./th
     DcfAlertComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfDropdownComponent,
+    DcfHarnessMenuComponent,
     DcfHarnessSettingsItemComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
@@ -96,6 +101,26 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
   private readonly translate = inject(TranslateService);
   protected readonly draftId = DRAFT_PROVIDER;
   protected readonly menuOpen = signal(false);
+  /** Values of the translated name of the menu: the provider it belongs to. */
+  protected readonly menuLabelParams = computed<Readonly<Record<string, string>>>(() => ({
+    provider: this.state.current()?.label ?? "",
+  }));
+  /** Rows of the provider menu. */
+  protected readonly menuItems = computed<readonly MenuItem[]>(() =>
+    this.state.current()
+      ? [
+          { id: "rename", icon: "pencil", label: "harness.ai.providers.rename", run: () => this.startRename() },
+          {
+            id: "delete",
+            icon: "trash",
+            label: "harness.ai.providers.remove",
+            danger: true,
+            separatorBefore: true,
+            run: () => void this.askRemoval(),
+          },
+        ]
+      : []
+  );
   /** The name being typed; `null` while the title is not an input. */
   protected readonly renaming = signal<string | null>(null);
   /** Command copied last. */
@@ -127,17 +152,17 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
     if (provider && enabled !== provider.enabled) this.state.patch({ enabled });
   }
 
-  /** Closes the menu; the focus goes back to its button unless it went elsewhere. */
+  /** Closes the menu; the menu gives the focus back to its button. */
   protected closeMenu(): void {
-    if (!this.menuOpen()) return;
     this.menuOpen.set(false);
-    const active = this.host.nativeElement.ownerDocument.activeElement;
-    if (!active || active === this.host.nativeElement.ownerDocument.body || this.host.nativeElement.contains(active))
-      this.focus('[data-testid="provider-menu"] button');
+  }
+
+  /** Runs the chosen row. */
+  protected handleMenuItem(item: IHarnessMenuItem): void {
+    void (item as MenuItem).run?.();
   }
 
   protected startRename(): void {
-    this.menuOpen.set(false);
     this.renaming.set(this.state.current()?.label ?? "");
     this.focus("[data-rename] input", true);
   }
@@ -168,7 +193,6 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
 
   /** Asks with the sessions that run on the provider, and removes only on confirm. */
   protected async askRemoval(): Promise<void> {
-    this.menuOpen.set(false);
     await this.state.askRemoval();
     const pending = this.state.removal();
     // A draft is just discarded; a failed read left nothing to confirm.

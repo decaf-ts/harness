@@ -30,6 +30,7 @@ const items: IHarnessMenuItem[] = [
 | `open` | whether it is shown; the caller sets it back on `closeEvent` |
 | `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action` |
 | `label` | text key of the name of the menu; also the placeholder of the search field |
+| `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |
 | `anchor` | else opens under this trigger |
 | `searchable` | field on top that filters the rows: a combobox and a list |
