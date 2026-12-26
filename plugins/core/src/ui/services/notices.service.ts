@@ -319,7 +319,8 @@ export class DcfHarnessNoticesService {
 
   /**
    * Subscribes to the notices of the tab.
-   * @param {(notice: HarnessNotice) => void} listener - called once per notice, after the debounce.
+   * @param {(notice: HarnessNotice) => void} listener - called after the debounce, once per notice; once for all the
+   * `plugins` notices of a burst.
    * @return {() => void} disposer that removes the listener.
    * @method
    */
@@ -490,15 +491,19 @@ export class DcfHarnessNoticesService {
     }, Math.min(NOTICE_DEBOUNCE_MS, remainingMax));
   }
 
-  /** Delivers the buffered notices and reads the plugins once when one of them names them. */
+  /**
+   * Delivers the buffered notices and reads the plugins once when one of them names them. Turning a plugin on
+   * sends a `plugins` notice for each thing it adds: they say nothing more than the first, which goes alone.
+   */
   private flushNotices(): void {
-    const batch = this.buffered;
+    const first = this.buffered.find((notice) => notice.type === "plugins");
+    const batch = this.buffered.filter((notice) => notice.type !== "plugins" || notice === first);
     this.buffered = [];
     if (!batch.length) return;
     for (const notice of batch) {
       for (const listener of [...this.listeners]) listener(notice);
     }
-    if (batch.some((notice) => notice.type === "plugins")) {
+    if (first) {
       void this.refreshAfterPluginNotice();
     }
   }

@@ -8,7 +8,7 @@ import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPluginActive, setActivePlugins } from "@harness/ui";
 import { HARNESS_UI_API_BASE } from "@harness/ui";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import { HarnessError, type HarnessNotice } from "@decaf-ts/harness/shared";
 import {
   DcfHarnessNoticesService,
   NOTICE_DEBOUNCE_MS,
@@ -246,9 +246,22 @@ describe("DcfHarnessNoticesService", () => {
     await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS - 1);
     expect(seen).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
-    expect(seen).toEqual(["plugins", "plugins", "session-title"]);
+    expect(seen).toEqual(["plugins", "session-title"]);
     expect(countOf(harness, "/plugins")).toBe(statusReads + 1);
     expect(countOf(harness, "/plugins/ui-contributions")).toBe(sectionReads + 1);
+  });
+
+  it("tells the listeners once of the many plugins notices that turning one plugin on sends", async () => {
+    const service = configure(visibility.doc);
+    const seen: HarnessNotice["type"][] = [];
+    service.onNotice((notice) => seen.push(notice.type));
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    for (let tool = 0; tool < 26; tool += 1) harness.push({ type: "plugins" });
+    harness.push({ type: "session-removed", sessionId: "s1" });
+    harness.push({ type: "session-removed", sessionId: "s2" });
+    await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
+    expect(seen).toEqual(["plugins", "session-removed", "session-removed"]);
   });
 
   it("closes the stream after hiding and reopens it reading once when visible again", async () => {
