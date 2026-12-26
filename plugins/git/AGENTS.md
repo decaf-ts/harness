@@ -25,6 +25,9 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   A late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
   `../shared`, the harness UI entries, the `ui/shell` of the core, files and providers plugins and `@decaf-ts/harness-plugin-sdk/utils`, never `../backend`.
+- The session info box gets from this plugin the branch line in Environment (`workspace.info.environment`) and the
+  Changes group (`workspace.info.group`), both declared in `src/ui/panels.ts`. `helpers/info.service.ts`
+  (`DcfHarnessGitInfoService`) reads the workspace status once for both and reads it again on `GIT_WORKSPACE_UPDATES`.
 - The plugin registers its own UI. `src/ui/plugin.ts` (`GitPlugin`, in the light `ui/shell` entry, which never
   imports a component) lists the panels of `src/ui/panels.ts`, the texts, the settings model and the providers.
   `src/ui/helpers/host.service.ts` lives in the plugin's injector and is never imported by a component: the screens

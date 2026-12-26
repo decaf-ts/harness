@@ -10,6 +10,10 @@ on by default).
   (`readers/`). The package entry exports only the bundle: it imports the rest on a server, so that a host
   without one never loads Nest.
 - `src/ui/` holds the two screens and their host (`components/`); it never imports `../backend`.
+- `src/ui/components/account/` (`ngx-decaf-harness-usage-account`) and its `@panel` in `src/ui/panels.ts` give the
+  session info box its Account group (`workspace.info.group`), for the provider of the conversation: plan, balance or
+  quotas with their renewal and age, from `GET /usage/accounts/:id` and never with `refresh`. Known quota names
+  (`week`, `window`, `quota`) are translated; a long quota or model name is cut before the number.
 - The saved calls and `/ai/cost` belong to core and answer with this plugin off.
 
 ## Rules

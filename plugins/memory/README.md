@@ -52,6 +52,8 @@ Composable, layered memory for the decaf harness, ported from upstream
   turn.
 - **Skills:** `MemorySkillProvider` catalogues project and cross-session skill
   entries through `SkillRegistryService`; `save()` writes them back to memory.
+- **Session info line:** the session info box shows whether memory is on, with a link to its settings (slot
+  `workspace.info.environment`, no component); the line follows the plugin switch without a reload.
 
 Configuration is `Environment.accumulate` under the `memory` group. Loading is
 allowlist-gated by `PluginLoaderService`; see `AGENTS.md` for the binding

@@ -268,6 +268,7 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 - At `1280px` and below: three columns; the inspector becomes a fixed end-side overlay (`min(336px, 92vw)`) with its own backdrop; the sidebar track reads `minmax(220px, 248px)`.
 - At `1024px` and below: the rail becomes `56px`; at `768px` and below the shell is a single column (topbar, main, rail) with sidebar, inspector and dock hidden and an inspector toggle visible.
 - Workspace bottom part (shell `footer` region, holds the terminal): hidden at first; the `layout-bottombar` button between Open with and the right sidebar button shows it, with the same `32px` box, colours and focus ring as that one. It shortens only the main column: `260px` at first, resizable from `120px` to half the window; height and visibility are remembered. Not available at `768px` and below.
+- Workspace top bar, at the end: bottom part, **session info** (`info-circle`), side panel. The session info opens a floating box (`320px`, look of the menu) with groups separated by a thin line: Environment, Connectors, Changes, Background tasks, Conversation, Cost, Account. It is no longer a tab of the right panel.
 - Breakpoints are expressed by the shell as inclusive `1280px`, `1024px` and `768px` boundaries; the Tailwind max-variants carry one extra pixel (`max-[1281px]:`, `max-[1025px]:`, `max-[769px]:`) because the variant is strict.
 
 ### Sidebar menu (library `ngx-decaf-imenu`)

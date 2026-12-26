@@ -88,3 +88,7 @@ created only when the first message is sent and the checkbox is checked; a failu
 draft in place and shows the reason. The `+` action creates no worktree on click. `discard` removes
 only a worktree this provider just created and registered, with no accepted losses: a worktree with
 changes is left for the user and its workspace registration stays.
+
+The session info box gets from this plugin the branch line of Environment (`workspace.info.environment`) and the
+Changes group (`workspace.info.group`): files, lines added and removed, one read of
+`GET /workspaces/:workspaceId/git/status` shared by both, read again when `GitWorkspace` says the workspace changed.

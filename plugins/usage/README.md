@@ -53,6 +53,9 @@ that is not installed is `unavailable`, one that is signed out is `unauthorized`
   model.
 - **Usage widget** `usage.by-agent` — cost and token totals grouped by agent or
   persona.
+- **Account group** of the session info box (slot `workspace.info.group`) — what is left at the provider of the
+  conversation, read from `GET /usage/accounts/:id` with no `refresh`: plan, balance or quotas with their renewal and
+  age. Known quota names (`week`, `window`, `quota`) are translated; a long label is cut before the number.
 
 The client collects these open `usageWidget` contributions through
 `byKind.usageWidget` and renders them on the same screen. The live

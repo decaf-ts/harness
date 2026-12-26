@@ -25,7 +25,10 @@ allowlist.
   for the imperative seams.
 - `src/ui/` — the client-facing entry; re-exports the shared decorated models
   so the client contribution plane can resolve `memory.settings` and the entry
-  model by manifest id.
+  model by manifest id. `src/ui/plugin.ts` is the `HarnessPlugin` (settings form
+  and texts) and `src/ui/panels.ts` gives the session info box one line in
+  `workspace.info.environment` (`settingsKey: "memory"`, no component): the box
+  says whether memory is on and links to its settings.
 - Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `defaults.ts`,
   `errors.ts`, `models/`, `providers/`, `services/`, `skill/`, `strategies/`,
   and `tools/` are thin re-export shims kept for existing deep-import
@@ -38,8 +41,9 @@ allowlist.
   memory-backed skill provider, config, and errors.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `SystemPromptService`, `ToolRegistry`, `SkillRegistryService`,
-  `agent/pre-step`, the tool guard). The Angular surface is out of scope for
-  this port.
+  `agent/pre-step`, the tool guard). The Angular surface is limited to the
+  plugin shell (settings form, texts) and the session info line; it draws no
+  memory screen of its own.
 - `harness/upstream/plugins/memory/**` is reference-only. Never modify it,
   never import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
