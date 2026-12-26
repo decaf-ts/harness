@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request } from "./server-support";
+import { libService } from "./terminal-server-support";
 import {
   bearer,
   bootGitServer,
   createWorkspace,
   gitCommand,
+  GIT_PLUGIN,
 } from "./git-server-support";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
@@ -267,5 +269,142 @@ describe("harness server integration: git pull request", () => {
       url: "https://github.com/o/r/pull/5",
       created: true,
     });
+  });
+
+  test("PR22 suggests the texts of a pull request", async () => {
+    interface CapturedRequest {
+      provider?: string;
+      model?: string;
+      messages?: Array<{ role?: string; content?: string }>;
+    }
+    const requests: CapturedRequest[] = [];
+    let nextText = "";
+    const fakeLlm = {
+      resolveSelection: () => ({ provider: "mock", model: "mock-model" }),
+      async stream(
+        captured: CapturedRequest,
+        onChunk: (chunk: Record<string, unknown>) => void
+      ): Promise<{ message: { content: string }; finishReason: string }> {
+        requests.push(captured);
+        if (nextText !== "") onChunk({ type: "text-delta", text: nextText });
+        onChunk({ type: "finish", reason: "stop" });
+        return { message: { content: nextText }, finishReason: "stop" };
+      },
+    };
+    const messageService = await libService<any>("harness-git-message");
+    messageService.useLlm(fakeLlm);
+    const headers = bearer(TOKEN);
+    const repo = join(rootDir, "suggest");
+    const { main } = seedRepo(repo);
+    writeFileSync(join(repo, "big.txt"), `${"x".repeat(13000)}\n`);
+    gitCommand(repo, "add", "big.txt");
+    gitCommand(repo, "commit", "-q", "-m", "second commit");
+    const head = gitCommand(repo, "rev-parse", "HEAD").trim();
+    const workspaceId = await createWorkspace(baseUrl, repo, TOKEN);
+    const url = (suffix: string) =>
+      `${baseUrl}/workspaces/${workspaceId}/git/${suffix}`;
+    const body = {
+      from: main,
+      head,
+      description: "Some given description",
+    };
+
+    nextText = "feat: two commits\n\nBody of the PR";
+    requests.length = 0;
+    const suggested = await postJson<Record<string, any>>(
+      url("pull-request/suggest"),
+      body,
+      headers
+    );
+    expect(suggested.status).toBe(201);
+    expect(suggested.body).toEqual({
+      title: "feat: two commits",
+      description: "Body of the PR",
+      provider: "mock",
+      model: "mock-model",
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.provider).toBe("mock");
+    expect(requests[0]!.model).toBe("mock-model");
+    const prompt = String(requests[0]!.messages?.[0]?.content);
+    expect(prompt).toContain("- feat: b");
+    expect(prompt).toContain("- second commit");
+    expect(prompt).toContain("+b");
+    expect(prompt).toContain("Some given description");
+    expect(prompt).toContain("...(diff truncated)");
+    expect(prompt).not.toContain("x".repeat(12500));
+
+    expect(
+      (
+        await postJson<Record<string, any>>(
+          url("pull-request/suggest"),
+          { ...body, from: "abcdef1234567" },
+          headers
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await postJson<Record<string, any>>(
+          url("pull-request/suggest"),
+          { ...body, from: "--all" },
+          headers
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await postJson<Record<string, any>>(
+          url("pull-request/suggest"),
+          body
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await postJson<Record<string, any>>(
+          `${baseUrl}/workspaces/missing/git/pull-request/suggest`,
+          body,
+          headers
+        )
+      ).status
+    ).toBe(404);
+
+    nextText = "";
+    const empty = await postJson<Record<string, any>>(
+      url("pull-request/suggest"),
+      body,
+      headers
+    );
+    expect(empty.status).toBe(502);
+
+    messageService.useLlm(undefined);
+    const noModel = await postJson<Record<string, any>>(
+      url("pull-request/suggest"),
+      body,
+      headers
+    );
+    expect(noModel.status).toBe(503);
+    messageService.useLlm(fakeLlm);
+
+    const off = await postJson<Record<string, any>>(
+      `${baseUrl}/plugins/${encodeURIComponent(GIT_PLUGIN)}/config`,
+      { commitAiEnabled: false },
+      headers
+    );
+    expect(off.status).toBe(201);
+    requests.length = 0;
+    const disabled = await postJson<Record<string, any>>(
+      url("pull-request/suggest"),
+      body,
+      headers
+    );
+    expect(disabled.status).toBe(403);
+    expect(requests).toHaveLength(0);
+    await postJson<Record<string, any>>(
+      `${baseUrl}/plugins/${encodeURIComponent(GIT_PLUGIN)}/config`,
+      { commitAiEnabled: true },
+      headers
+    );
   });
 });

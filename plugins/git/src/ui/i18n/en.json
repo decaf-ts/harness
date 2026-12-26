@@ -26,11 +26,11 @@
           "description": "Register the model-facing git_worktree tool; off keeps git off the model-visible surface."
         },
         "commitAiEnabled": {
-          "label": "Generate commit messages with AI",
-          "description": "Shows the Generate button in the Git commit box; when off, no model is ever called."
+          "label": "Generate commit messages and pull request texts with AI",
+          "description": "Shows the Generate buttons in the Git commit box and the pull request dialog; when off, no model is ever called."
         },
         "commitModel": {
-          "label": "Model for commit messages",
+          "label": "Model for commit messages and pull request texts",
           "description": "Lists the models the harness has registered; \"Harness default\" uses the default model of the harness.",
           "options": {
             "default": "Harness default"

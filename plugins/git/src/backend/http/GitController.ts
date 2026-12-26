@@ -12,6 +12,7 @@ import type {
   GitMessageSuggestion,
   GitPreviewAddress,
   GitPullRequestCreateResult,
+  GitPullRequestSuggestion,
   GitPullRequestView,
   GitShowResult,
   GitStatusResult,
@@ -710,6 +711,34 @@ export class GitController {
     return pullRequests().create(
       workspaceId,
       body,
+      targetOf(body),
+      this.context
+    );
+  }
+
+  /**
+   * @description Suggest a title and description for the pull request
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `from`, `head`, optional `description`, `repo` and `worktree`.
+   * @return {Promise<GitPullRequestSuggestion>} the split texts and the model used.
+   * @method
+   */
+  @Post("pull-request/suggest")
+  suggestPullRequest(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitPullRequestSuggestion> {
+    requireLocal(request);
+    const body = objectBody(request);
+    const from = requiredString(body.from, "from");
+    const head = requiredString(body.head, "head");
+    const description = body.description;
+    if (description !== undefined && typeof description !== "string") {
+      throw new GitValidationError("description must be a string");
+    }
+    return messages().suggestPullRequest(
+      workspaceId,
+      { from, head, description: (description as string | undefined) ?? "" },
       targetOf(body),
       this.context
     );

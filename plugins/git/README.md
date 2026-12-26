@@ -41,6 +41,10 @@ submodules, sets an upstream only when there was none, and creates the pull
 request through `gh api repos/<owner>/<name>/pulls` with the texts on standard
 input. Errors of git and `gh` never leave as text: only stable codes do, and
 the log holds codes only. Nothing about a pull request is stored.
+`POST pull-request/suggest` sends the subjects of `from..head`, the diff of
+`from...head` cut at 12,000 characters and the present description to the same
+model and switch as the commit message (`commitAiEnabled`, `commitModel`), and
+splits the answer into a title of one line and a description.
 
 `gh` runs from the home of the person, never the repository, through the same
 managed start as git (30 s, started in a session of its own), with the command

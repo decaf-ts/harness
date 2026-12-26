@@ -26,11 +26,11 @@
           "description": "Registra a ferramenta git_worktree para o modelo; desligada, o git fica fora da superfície visível ao modelo."
         },
         "commitAiEnabled": {
-          "label": "Gerar mensagem de commit com IA",
-          "description": "Mostra o botão Gerar na caixa de commit do Git; desligado, nenhum modelo é chamado."
+          "label": "Gerar mensagens de commit e textos de pull request com IA",
+          "description": "Mostra os botões Gerar na caixa de commit do Git e no diálogo de pull request; desligado, nenhum modelo é chamado."
         },
         "commitModel": {
-          "label": "Modelo para mensagens de commit",
+          "label": "Modelo para mensagens de commit e textos de pull request",
           "description": "Lista os modelos registrados no harness; \"Padrão do harness\" usa o modelo padrão do harness.",
           "options": {
             "default": "Padrão do harness"

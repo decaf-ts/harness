@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   GIT_SUGGEST_DIFF_LIMIT,
+  isGitHash,
   type GitMessageSuggestion,
+  type GitPullRequestSuggestion,
   type GitSuggestInfo,
 } from "../../shared/contracts.js";
 import {
@@ -14,6 +16,16 @@ import {
   GitValidationError,
 } from "../../shared/errors.js";
 import type { GitTargetOptions } from "../workspace-gate.js";
+import { resolveTarget } from "../workspace-gate.js";
+import {
+  rangeDiffArgv,
+  rangeSubjectsArgv,
+  verifyCommitArgv,
+} from "../git-parsers.js";
+import {
+  buildPullRequestPrompt,
+  splitPullRequestSuggestion,
+} from "../pull-request.js";
 import type { GitRepositoryService } from "./GitRepositoryService.js";
 import type { GitSettingsService } from "./GitSettingsService.js";
 
@@ -138,11 +150,12 @@ function defaultRouteOf(llm: LlmLike): CommitModelRoute | undefined {
 }
 
 /**
- * @description Suggest a commit message from the pending git changes
+ * @description Suggest a commit message or a pull request text
  * @summary Registered as `harness-git-message`. Reads the server LLM selector
  * through `ctx.llm` semantics (`Service.get("harness-llm")`), never sets a
  * session id, offers no tools, cuts the diff at 12000 characters and limits the
- * call to 60000 ms. It never commits.
+ * call to 60000 ms. Both the commit message and the pull request texts use the
+ * same switch and model; it never commits and creates nothing.
  * @class GitCommitMessageService
  * @extends Service
  */
@@ -228,22 +241,7 @@ export class GitCommitMessageService extends Service {
     if (!settings.commitAiEnabled) {
       throw new GitForbiddenError("commit message generation is turned off");
     }
-    const llm = this.llm();
-    if (llm === undefined || typeof llm.stream !== "function") {
-      throw new GitUnavailableError("the harness LLM service is unavailable");
-    }
-    const route = parseModelRoute(settings.commitModel) ?? defaultRouteOf(llm);
-    if (
-      route === undefined ||
-      typeof route.provider !== "string" ||
-      route.provider === "" ||
-      typeof route.model !== "string" ||
-      route.model === ""
-    ) {
-      throw new GitUnavailableError(
-        "cannot resolve a model for commit messages"
-      );
-    }
+    const { llm, route } = this.model(settings.commitModel);
     const repository = this.repository();
     const status = await repository.status(workspaceId, options, ...args);
     if (!status.isRepo) {
@@ -292,6 +290,144 @@ export class GitCommitMessageService extends Service {
       focus.files.map((entry) => entry.path),
       focus.diff
     );
+    const text = await this.streamPrompt(llm, route, prompt);
+    const message = cleanMessage(text);
+    if (message === "") {
+      throw new GitUpstreamError("the model returned no message");
+    }
+    log.info("Suggested a git commit message", { model: route.model });
+    return { message, provider: route.provider, model: route.model };
+  }
+
+  /**
+   * @description Generate a pull request title and description from the branch
+   * @summary Uses the same model and switch as the commit message: refuses
+   * with 403 when `commitAiEnabled` is off, before any call. Sends the
+   * subjects of `from..head`, the unified diff of `from...head` (cut at 12000
+   * characters) and the present description as the form to fill, and splits
+   * the answer into a title of one line and a description.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {GitPullRequestSuggestRequest} request - `from`, `head` and the present description.
+   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitPullRequestSuggestion>} the split texts and the model used.
+   * @throws {GitForbiddenError} (403) when `commitAiEnabled` is off.
+   * @throws {GitUnavailableError} (503) when no model is reachable or configured.
+   * @throws {GitValidationError} (400) for a hash that is not the form of a commit or is not here.
+   * @throws {GitNotFoundError} (404) outside a repository or for an unknown workspace.
+   * @throws {GitUpstreamError} (502) when the model fails or answers nothing.
+   * @method
+   */
+  async suggestPullRequest(
+    workspaceId: string,
+    request: { from: string; head: string; description: string },
+    options: GitTargetOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GitPullRequestSuggestion> {
+    const { log } = (await this.logCtx(args, "suggestPullRequest", true)).for(
+      this.suggestPullRequest
+    );
+    const settings = await this.settingsService().get(...args);
+    if (!settings.commitAiEnabled) {
+      throw new GitForbiddenError("commit message generation is turned off");
+    }
+    const { llm, route } = this.model(settings.commitModel);
+    if (!isGitHash(request.from) || !isGitHash(request.head)) {
+      throw new GitValidationError("from and head must be commit hashes");
+    }
+    const repository = this.repository();
+    const runner = repository.gitRunner;
+    const target = await resolveTarget(runner, workspaceId, options);
+    if (target === null) {
+      throw new GitNotFoundError("The workspace is not a git repository");
+    }
+    const [fromResult, headResult] = await Promise.all([
+      runner.run(verifyCommitArgv(request.from), target.checkoutRoot, {
+        read: true,
+        ...(options.signal !== undefined ? { signal: options.signal } : {}),
+      }),
+      runner.run(verifyCommitArgv(request.head), target.checkoutRoot, {
+        read: true,
+        ...(options.signal !== undefined ? { signal: options.signal } : {}),
+      }),
+    ]);
+    if (fromResult.exitCode !== 0 || headResult.exitCode !== 0) {
+      throw new GitValidationError("from and head must be commits of this repository");
+    }
+    const [subjectsResult, diffResult] = await Promise.all([
+      runner.run(
+        rangeSubjectsArgv(request.from, request.head),
+        target.checkoutRoot,
+        {
+          read: true,
+          ...(options.signal !== undefined ? { signal: options.signal } : {}),
+        }
+      ),
+      runner.run(
+        rangeDiffArgv(request.from, request.head),
+        target.checkoutRoot,
+        {
+          read: true,
+          ...(options.signal !== undefined ? { signal: options.signal } : {}),
+        }
+      ),
+    ]);
+    if (subjectsResult.exitCode !== 0 || diffResult.exitCode !== 0) {
+      throw new GitUpstreamError("the branch could not be read");
+    }
+    const subjects = subjectsResult.stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    const prompt = buildPullRequestPrompt(
+      subjects,
+      truncateDiff(diffResult.stdout),
+      request.description
+    );
+    const text = await this.streamPrompt(llm, route, prompt);
+    const split = splitPullRequestSuggestion(text);
+    if (split.title === "") {
+      throw new GitUpstreamError("the model returned no text");
+    }
+    log.info("Suggested a pull request text", { model: route.model });
+    return {
+      title: split.title,
+      description: split.description,
+      provider: route.provider,
+      model: route.model,
+    };
+  }
+
+  /** Choose the LLM seam and the model route, or refuse with 503. */
+  private model(commitModel: string): {
+    llm: LlmLike & { stream: NonNullable<LlmLike["stream"]> };
+    route: CommitModelRoute;
+  } {
+    const llm = this.llm();
+    if (llm === undefined || typeof llm.stream !== "function") {
+      throw new GitUnavailableError("the harness LLM service is unavailable");
+    }
+    const route = parseModelRoute(commitModel) ?? defaultRouteOf(llm);
+    if (
+      route === undefined ||
+      typeof route.provider !== "string" ||
+      route.provider === "" ||
+      typeof route.model !== "string" ||
+      route.model === ""
+    ) {
+      throw new GitUnavailableError(
+        "cannot resolve a model for commit messages"
+      );
+    }
+    return { llm: llm as LlmLike & { stream: NonNullable<LlmLike["stream"]> }, route };
+  }
+
+  /** Call the model once over one prompt and return the raw text. */
+  private async streamPrompt(
+    llm: LlmLike & { stream: NonNullable<LlmLike["stream"]> },
+    route: CommitModelRoute,
+    prompt: string
+  ): Promise<string> {
     let text = "";
     try {
       const response = await llm.stream(
@@ -327,11 +463,6 @@ export class GitCommitMessageService extends Service {
         error instanceof Error ? error.message : String(error)
       );
     }
-    const message = cleanMessage(text);
-    if (message === "") {
-      throw new GitUpstreamError("the model returned no message");
-    }
-    log.info("Suggested a git commit message", { model: route.model });
-    return { message, provider: route.provider, model: route.model };
+    return text;
   }
 }

@@ -55,12 +55,12 @@ export const GIT_SETTINGS_TABLE = "harness_git_settings";
 // reads the title and the order of the section. `decaf.plugin.settings` of package.json repeats them for when the
 // plugin is off.
 @table(GIT_SETTINGS_TABLE)
-@panel({ id: "git.settings", pluginId: "git", slot: "sidebar.settings", title: "Git", description: "Worktree isolation, the agent worktree tool and AI commit messages.", order: 10 })
+@panel({ id: "git.settings", pluginId: "git", slot: "sidebar.settings", title: "Git", description: "Worktree isolation, the agent worktree tool, AI commit messages and pull request texts.", order: 10 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-git-settings-model" })
 @model()
 export class GitSettings extends Model {
   static readonly description =
-    "Persisted git plugin settings for worktrees, the agent tool and commit messages.";
+    "Persisted git plugin settings for worktrees, the agent tool, commit messages and pull request texts.";
 
   constructor(data?: ModelArg<GitSettings>) {
     super(data);
@@ -135,7 +135,7 @@ export class GitSettings extends Model {
   })
   agentTool!: boolean;
 
-  /** Show Generate in the Git commit box; when off, no model is ever called. */
+  /** Show Generate in the Git commit box and the pull request dialog; when off, no model is ever called. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
@@ -146,7 +146,7 @@ export class GitSettings extends Model {
   commitAiEnabled!: boolean;
 
   /**
-   * `provider/model` for commit messages; `default` uses the server default model.
+   * `provider/model` for commit messages and pull request texts; `default` uses the server default model.
    * Hidden while the commit-message switch is off (evaluated against the form values).
    */
   @prop()
