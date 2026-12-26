@@ -497,4 +497,20 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
 
     expect(picked).toEqual(['q']);
   });
+
+  it('says CLI beside the settings button only for a CLI provider', () => {
+    const models = [
+      { id: 'm', name: 'm', provider: 'Claude', providerId: 'claude-cli' },
+      { id: 'n', name: 'n', provider: 'Other', providerId: 'p' },
+    ];
+    const fixture = mount({ variant: 'panel', models, model: models[0] });
+    open(fixture);
+    const badge = () => element(fixture).querySelector('[data-slot="cli"]');
+    expect(normalize(badge()?.textContent)).toBe('harness.workspace.composer.cli');
+    expect(badge()?.nextElementSibling?.getAttribute('data-action')).toBe('manage-providers');
+
+    element(fixture).querySelectorAll<HTMLButtonElement>('[data-provider]')[1].click();
+    fixture.detectChanges();
+    expect(badge()).toBeNull();
+  });
 });

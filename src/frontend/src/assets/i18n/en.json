@@ -389,6 +389,7 @@
         "attachmentsUnavailable": "Some draft attachments are no longer available; add them again",
         "queueAttachmentsUnavailable": "A queued message lost its attachment after the reload; add it again before sending.",
         "queued": "Queued message",
+        "cli": "CLI",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",
         "removeFavourite": "Remove from favourites"

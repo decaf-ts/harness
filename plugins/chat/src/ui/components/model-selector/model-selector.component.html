@@ -123,6 +123,11 @@
               </button>
             }
           </div>
+          @if (activeIsCli()) {
+            <ngx-decaf-badge class="shrink-0" size="small" shape="rounded" fill="light" color="light" data-slot="cli">
+              {{ 'harness.workspace.composer.cli' | translate }}
+            </ngx-decaf-badge>
+          }
           <button
             type="button"
             [class]="resolvedTheme().trayManage"

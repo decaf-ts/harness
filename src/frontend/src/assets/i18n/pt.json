@@ -389,6 +389,7 @@
         "attachmentsUnavailable": "Alguns anexos do rascunho não estão mais disponíveis; adicione-os novamente",
         "queueAttachmentsUnavailable": "Uma mensagem na fila perdeu o anexo após o recarregamento; adicione-o novamente antes de enviar.",
         "queued": "Mensagem na fila",
+        "cli": "CLI",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",
         "removeFavourite": "Remover dos favoritos"

@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import {
   AngularEngineKeys,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
@@ -33,7 +34,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatModel, AgentChatModelEffort, AgentChatModelFavorite } from '../../../shared/types';
 import { modelKey } from '../../../shared/modelKey';
-import { resolveProviderMark } from '../../../shared/providerMark';
+import { isCliProvider, resolveProviderMark } from '../../../shared/providerMark';
 import type { ProviderMark } from '../../../shared/providerMark';
 import { HarnessInnerAriaDirective } from '@harness/ui';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
@@ -47,6 +48,7 @@ import type { IChatModelSelectorTheme } from './theme';
   standalone: true,
   imports: [
     CommonModule,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
@@ -183,6 +185,11 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   });
   /** Key of the provider the single panel shows: its id, else its label. */
   readonly activeProvider = signal<string | null>(null);
+  /** Whether the provider selected in the tray is a CLI of the computer. */
+  protected readonly activeIsCli = computed(() => {
+    const active = this.providers().find((entry) => entry.key === this.activeProvider());
+    return !!active && isCliProvider(active.providerId, active.baseUrl);
+  });
   /** Whether the Effort choices are expanded inside the single panel. */
   readonly effortOpen = signal(false);
   /** Models of the active provider, favourites first in starring order then catalogue order. */

@@ -107,3 +107,13 @@ export function resolveProviderMark(
   if (mark) return imageMark(mark);
   return { kind: 'icon', label: 'cloud-code', name: 'cloud-code' };
 }
+
+/**
+ * Whether a provider is a CLI of the computer: its id ends in `-cli` and it has no address.
+ * @param providerId - stable provider id, when known.
+ * @param baseUrl - provider base URL, when known.
+ * @return {boolean} `true` for a CLI.
+ */
+export function isCliProvider(providerId: string | undefined, baseUrl?: string): boolean {
+  return !baseUrl && (providerId ?? '').trim().toLowerCase().endsWith(CLI_SUFFIX);
+}
