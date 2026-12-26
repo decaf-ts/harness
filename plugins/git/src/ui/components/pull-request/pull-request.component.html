@@ -26,6 +26,10 @@
     } @else if (form(); as view) {
       <div [class]="theme.summary" data-testid="git-pr-summary">
         <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.host' | translate }}</span>
+          <span data-testid="git-pr-host">{{ view.host }}</span>
+        </div>
+        <div [class]="theme.row">
           <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.repository' | translate }}</span>
           <span data-testid="git-pr-repository">{{ view.baseRepository ?? view.repository }}</span>
         </div>
@@ -49,6 +53,8 @@
           [ariaDescribedBy]="baseErrorText() ? ids.baseError : undefined"
           data-testid="git-pr-base"
           (inputEvent)="handleBaseInput($event.value)"
+          (changeEvent)="flushBase()"
+          (blurEvent)="flushBase()"
         />
         @if (baseErrorText(); as error) {
           <p [class]="theme.error" role="alert" [id]="ids.baseError" data-testid="git-pr-base-error">{{ error }}</p>

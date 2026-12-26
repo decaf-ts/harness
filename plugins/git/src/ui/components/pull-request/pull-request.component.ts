@@ -30,6 +30,9 @@ import {
 import { DcfHarnessGitPullRequestStore } from "../../helpers/pull-request.service";
 import { harnessGitPullRequestTheme } from "./theme";
 
+/** How long after the last key typed into the base field the state is read. */
+export const PULL_REQUEST_BASE_DEBOUNCE_MS = 400;
+
 /**
  * @description Pull-request dialog (`ngx-decaf-harness-git-pull-request`)
  * @summary Opened by the store: it reads the state again on mount, shows a blocking code or the ready
@@ -72,6 +75,8 @@ export class DcfHarnessGitPullRequestComponent {
   protected readonly suggesting = signal(false);
   protected readonly suggestInfo = signal<GitSuggestInfo | undefined>(undefined);
   protected readonly baseError = signal<string | null>(null);
+  /** Base text typed and not read yet; the confirm button stays off while it is pending. */
+  protected readonly pendingBase = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly changed = signal(false);
   protected readonly refusal = signal<{ readonly code: string; readonly pushed: boolean } | null>(null);
@@ -96,11 +101,14 @@ export class DcfHarnessGitPullRequestComponent {
   private destroyed = false;
   private generation = 0;
   private baseRead = 0;
+  private baseTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastBaseRequest: string | undefined;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       this.generation++;
+      this.clearBaseTimer();
     });
     effect(() => {
       const view = this.store.view();
@@ -123,19 +131,18 @@ export class DcfHarnessGitPullRequestComponent {
     void this.refresh();
   }
 
-  /** The state seen now, when the form is drawn: ready, or `base-not-found` once the form was already open. */
+  /** The state seen now, when the form is drawn: ready, or blocked once the form was already open. */
   protected readonly form = computed<GitPullRequestView | null>(() => {
     const view = this.store.view();
     if (!view) return null;
     if (!view.blocked) return view;
-    return view.blocked === "base-not-found" && this.formSeen() ? view : null;
+    return this.formSeen() ? view : null;
   });
 
-  /** Blocking code to say in words; `base-not-found` after the form showed is said at the base field. */
+  /** Blocking code to say in words; once the form was open, any blocking code is said at the base field. */
   protected readonly blockedCode = computed<string | null>(() => {
     const view = this.store.view();
-    if (!view?.blocked) return null;
-    if (view.blocked === "base-not-found" && this.formSeen()) return null;
+    if (!view?.blocked || this.form()) return null;
     return view.blocked;
   });
 
@@ -151,8 +158,8 @@ export class DcfHarnessGitPullRequestComponent {
 
   /** Error at the base field, from the state read for it or from a refused read. */
   protected readonly baseErrorText = computed<string | null>(() => {
-    const view = this.store.view();
-    if (view?.blocked === "base-not-found" && this.formSeen()) return this.codeText("base-not-found");
+    const view = this.form();
+    if (view?.blocked) return this.codeText(view.blocked);
     return this.baseError();
   });
 
@@ -172,7 +179,9 @@ export class DcfHarnessGitPullRequestComponent {
   /** Whether the confirm button is off. */
   protected readonly confirmDisabled = computed(() => {
     const view = this.form();
-    if (!view || view.blocked || this.loading() || this.readingBase() || this.sending()) return true;
+    if (!view || view.blocked || this.loading() || this.readingBase() || this.pendingBase() !== null || this.sending()) {
+      return true;
+    }
     if (this.title().trim() === "") return true;
     return !!this.titleError() || !!this.descriptionError();
   });
@@ -264,12 +273,35 @@ export class DcfHarnessGitPullRequestComponent {
     }
   }
 
-  /** Reads the state again whenever the base changes; title and description stay. */
+  /**
+   * Keeps the base typed and reads the state once the person stops typing; title and description stay.
+   * @param {unknown} value - text of the base field.
+   */
   protected handleBaseInput(value: unknown): void {
     const text = String(value ?? "");
     this.base.set(text);
     if (this.sending()) return;
+    this.baseError.set(null);
+    this.pendingBase.set(text);
+    this.clearBaseTimer();
+    this.baseTimer = setTimeout(() => this.flushBase(), PULL_REQUEST_BASE_DEBOUNCE_MS);
+  }
+
+  /** Reads the state for the base typed at once, when the field is left or its value committed. */
+  protected flushBase(): void {
+    this.clearBaseTimer();
+    const text = this.pendingBase();
+    if (text === null) return;
+    this.pendingBase.set(null);
+    const base = text.trim() || undefined;
+    if (base === this.lastBaseRequest) return;
+    this.lastBaseRequest = base;
     void this.loadBase(text);
+  }
+
+  private clearBaseTimer(): void {
+    if (this.baseTimer !== undefined) clearTimeout(this.baseTimer);
+    this.baseTimer = undefined;
   }
 
   /** Updates the title and marks it as touched, to show the required text. */

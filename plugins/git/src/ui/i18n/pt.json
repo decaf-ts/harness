@@ -270,6 +270,7 @@
           "title": "Criar um pull request",
           "description": "Reveja o que será enviado e para onde antes de criar o pull request.",
           "loading": "Lendo o ramo…",
+          "host": "Host",
           "repository": "Repositório",
           "branch": "Ramo",
           "base": "Ramo base",

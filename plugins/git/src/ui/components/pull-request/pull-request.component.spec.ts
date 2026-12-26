@@ -142,6 +142,10 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     tick();
   };
+  const leave = (testid: string): void => {
+    control(testid).dispatchEvent(new Event("change", { bubbles: true }));
+    tick();
+  };
   const buttonDisabled = (testid: string): boolean => nativeButton(testid).disabled;
 
   function configure(options: { workspace?: boolean; imports?: unknown[] } = {}): void {
@@ -343,6 +347,7 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     transport = fakeTransport();
     const store = await open(READY);
     await until(() => expect(one("git-pr-title")).not.toBeNull());
+    expect(text(one("git-pr-host"))).toBe("github.com");
     expect(text(one("git-pr-repository"))).toBe("o/r");
     expect(text(one("git-pr-branch"))).toBe("feature/x");
     expect(text(one("git-pr-uncommitted"))).toBe("2");
@@ -364,6 +369,7 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     const baseRead = deferred<GitPullRequestView>();
     transport.pullRequest.mockReturnValueOnce(baseRead.promise);
     typeInto("git-pr-base", "develop");
+    leave("git-pr-base");
     await until(() => expect(buttonDisabled("git-pr-confirm")).toBe(true));
     baseRead.resolve({ ...READY, base: "develop" });
     await until(() => expect(buttonDisabled("git-pr-confirm")).toBe(false));
@@ -405,6 +411,7 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     typeInto("git-pr-description", "Keep description");
     transport.pullRequest.mockResolvedValue({ ...READY, base: "missing", blocked: "base-not-found" });
     typeInto("git-pr-base", "missing");
+    leave("git-pr-base");
     await until(() => expect(one("git-pr-base-error")).not.toBeNull());
     expect(text(one("git-pr-base-error"))).toBe(enPr.code["base-not-found"]);
     const baseInput = control("git-pr-base");
@@ -436,6 +443,56 @@ describe("DcfHarnessGitPullRequestComponent", () => {
     await store.open();
     await until(() => expect(text(one("git-pr-confirm"))).toBe("Create PR"));
     close();
+  });
+
+  it("PR27 a base that does not serve says so at its field and keeps the form", async () => {
+    transport = fakeTransport();
+    await open(READY);
+    await until(() => expect(control("git-pr-title").value).toBe("Initial title"));
+    typeInto("git-pr-title", "Keep title");
+    typeInto("git-pr-description", "Keep description");
+    let index = 0;
+    for (const code of GIT_PULL_REQUEST_BLOCKING_CODES) {
+      const badBase = `base-${index++}`;
+      transport.pullRequest.mockResolvedValue({ ...READY, base: badBase, blocked: code });
+      typeInto("git-pr-base", badBase);
+      leave("git-pr-base");
+      await until(() => expect(text(one("git-pr-base-error"))).toBe(enPr.code[code]));
+      expect(one("git-pr-title")).not.toBeNull();
+      expect(control("git-pr-title").value).toBe("Keep title");
+      expect(control("git-pr-description").value).toBe("Keep description");
+      expect(one("git-pr-base")).not.toBeNull();
+      expect(one("git-pr-check-again")).toBeNull();
+      expect(buttonDisabled("git-pr-confirm")).toBe(true);
+    }
+    transport.pullRequest.mockResolvedValue(READY);
+    typeInto("git-pr-base", "main");
+    leave("git-pr-base");
+    await until(() => expect(one("git-pr-base-error")).toBeNull());
+    await until(() => expect(buttonDisabled("git-pr-confirm")).toBe(false));
+  });
+
+  it("PR27 typing a base reads once when the person stops or leaves the field", async () => {
+    transport = fakeTransport();
+    await open(READY);
+    await until(() => expect(one("git-pr-title")).not.toBeNull());
+    expect(transport.pullRequest).toHaveBeenCalledTimes(1);
+    transport.pullRequest.mockResolvedValue({ ...READY, base: "develop" });
+    for (const prefix of ["d", "de", "dev", "deve", "devel", "develo", "develop"]) {
+      typeInto("git-pr-base", prefix);
+    }
+    expect(transport.pullRequest).toHaveBeenCalledTimes(1);
+    await until(() => expect(transport.pullRequest).toHaveBeenCalledTimes(2));
+    expect(transport.pullRequest).toHaveBeenLastCalledWith("w1", "develop");
+
+    transport.pullRequest.mockResolvedValue(READY);
+    typeInto("git-pr-base", "m");
+    typeInto("git-pr-base", "main");
+    leave("git-pr-base");
+    await until(() => expect(transport.pullRequest).toHaveBeenCalledTimes(3));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    tick();
+    expect(transport.pullRequest).toHaveBeenCalledTimes(3);
   });
 
   it("PR28 tells the result and drops late answers", async () => {

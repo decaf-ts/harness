@@ -53,11 +53,13 @@ the lines added and removed: "Open PR #n" as a link when the branch has an open
 pull request, "Create PR" otherwise, also with a clean tree. `Create PR` opens
 one dialog outside the box (`DcfHarnessGitPullRequestStore` attaches it to the
 document): a blocking code is said in words with the command to copy and "Check
-again"; a ready state shows the repository, the base, the branch, the commits to
-push, the files not committed, title, description and draft, with "Generate"
-when `commitAiEnabled` is on. Confirming sends the eight confirmed fields and
-the texts exactly as shown; a refusal keeps what was typed, and `changed` reads
-again and asks again. The dialog closes when the active workspace or
+again"; a ready state shows the host, the repository, the base, the branch, the
+commits to push, the files not committed, title, description and draft, with
+"Generate" when `commitAiEnabled` is on. The base field reads the state once
+after the person stops typing or leaves the field; a base that does not serve,
+whatever the code, is said at the base field and the form with what was typed
+stays. Confirming sends the eight confirmed fields and the texts the dialog
+shows; a refusal keeps what was typed, and `changed` reads again and asks again. The dialog closes when the active workspace or
 conversation changes and returns the focus to the session info icon.
 
 `gh` runs from the home of the person, never the repository, through the same

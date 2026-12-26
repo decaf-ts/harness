@@ -270,6 +270,7 @@
           "title": "Create a pull request",
           "description": "Review what will be pushed and where before the pull request is created.",
           "loading": "Reading the branch…",
+          "host": "Host",
           "repository": "Repository",
           "branch": "Branch",
           "base": "Base branch",
