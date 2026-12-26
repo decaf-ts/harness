@@ -68,7 +68,15 @@
         "deleteModel": "Excluir modelo",
         "deleteModelNamed": "Excluir o modelo {model}",
         "deleteModelTitle": "Excluir modelo",
-        "deleteModelMessage": "Excluir {model} deste provedor?"
+        "deleteModelMessage": "Excluir {model} deste provedor?",
+        "apiKeyLabel": "Chave API",
+        "remove": "Remover",
+        "removeNoPinned": "Nenhuma sessão está fixada neste provedor.",
+        "removeTitle": "Remover o provedor “{provider}”?",
+        "submitError": "Não foi possível salvar o provedor: {message}",
+        "testFailure": "Falha na conexão · {reason}",
+        "testSuccess": "Conectado · {models} modelos · {latency} ms",
+        "testTimeout": "A conexão expirou — verifique a URL base e a rede."
       },
       "cli": {
         "tab": "CLIs",

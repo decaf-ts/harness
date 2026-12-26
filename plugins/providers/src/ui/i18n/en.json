@@ -68,7 +68,15 @@
         "deleteModel": "Delete model",
         "deleteModelNamed": "Delete model {model}",
         "deleteModelTitle": "Delete model",
-        "deleteModelMessage": "Delete {model} from this provider?"
+        "deleteModelMessage": "Delete {model} from this provider?",
+        "apiKeyLabel": "API key",
+        "remove": "Remove",
+        "removeNoPinned": "No sessions are pinned to this provider.",
+        "removeTitle": "Remove provider “{provider}”?",
+        "submitError": "The provider could not be saved: {message}",
+        "testFailure": "Connection failed · {reason}",
+        "testSuccess": "Connected · {models} models · {latency} ms",
+        "testTimeout": "Connection timed out — check the base URL and network."
       },
       "cli": {
         "tab": "CLIs",
