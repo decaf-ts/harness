@@ -9,6 +9,8 @@ export const voiceSectionTheme = {
   actions: "flex flex-wrap items-center justify-end gap-2 px-6 py-3",
   side: "flex min-w-0 flex-wrap items-center justify-end gap-2",
   note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
+  /** What the plugin does, under the switch row of the card drawn while it is off (`main.theme.offText`, with the bottom inset the row above gave it). */
+  about: "m-0 px-6 pt-4 pb-4 text-[var(--dcf-harness-fg)]",
   cardNote: "m-0 px-6 py-4 text-xs text-[var(--dcf-harness-fg-muted)]",
   text: "m-0 text-sm text-[var(--dcf-harness-fg)]",
   error: "m-0 text-xs text-error-600 dark:text-error-400",

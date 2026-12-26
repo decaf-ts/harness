@@ -1,5 +1,7 @@
 @if (!on()) {
-  <ngx-decaf-harness-settings-card data-testid="voice-off" />
+  <ngx-decaf-harness-settings-card data-testid="voice-off">
+    <p [class]="theme.about">{{ "settings.off.about.voice" | translate }}</p>
+  </ngx-decaf-harness-settings-card>
 } @else if (store.values()) {
   <ngx-decaf-harness-voice-health />
   <ngx-decaf-harness-voice-recognition />

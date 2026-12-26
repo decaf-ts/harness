@@ -3,7 +3,7 @@
  * @description The cards of the voice section, in one column.
  */
 import { ChangeDetectionStrategy, Component, computed, inject } from "@angular/core";
-import { Dynamic } from "@decaf-ts/for-angular";
+import { DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
 import { VOICE_ENGINE_CARDS } from "../../../shared/models/VoiceSettings";
 import { DcfHarnessVoiceSettingsService } from "../../services/settings.service";
@@ -28,6 +28,7 @@ import { voiceSectionTheme } from "../theme";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfHarnessSettingsCardComponent,
+    DcfTranslatePipe,
     DcfHarnessVoiceAccelerationComponent,
     DcfHarnessVoiceHealthComponent,
     DcfHarnessVoiceMicrophoneComponent,

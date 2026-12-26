@@ -170,6 +170,7 @@ describe("voice section of the settings", () => {
     const row = all('[data-testid="settings-active"]');
     expect(row).toHaveLength(1);
     expect(row[0]!.closest('[data-testid="voice-off"]')).not.toBeNull();
+    expect(text('[data-testid="voice-off"]')).toContain(pt.settings.off.about.voice);
     expect(find<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(false);
     for (const call of [api.settings, api.status, api.health, api.models, api.gpu]) expect(call).not.toHaveBeenCalled();
     expect(browser.getUserMedia).not.toHaveBeenCalled();
