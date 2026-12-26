@@ -40,6 +40,7 @@ import type {
   TerminalEmulatorResizeEvent,
 } from "@decaf-ts/for-angular/terminal";
 import { DEFAULT_PALETTE_ID } from "@decaf-ts/harness/shared";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { ThemePaletteService, WorkspaceService } from "@harness/ui";
 import { TERMINAL_PTY_TRANSPORT } from "../../transport/terminal-pty.transport";
 import {
@@ -135,6 +136,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   readonly transport = input<TerminalPtyTransport | undefined>(undefined);
 
   private readonly appTransport = inject(TERMINAL_PTY_TRANSPORT, { optional: true });
+  private readonly updates = inject(HARNESS_UPDATES);
   private readonly media = inject(NgxMediaService);
   private readonly palettes = inject(ThemePaletteService, { optional: true });
   private readonly workspaces = optional(() => inject(WorkspaceService, { optional: true }));
@@ -313,6 +315,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
         `terminal-${Math.random().toString(36).slice(2)}`));
     const connection = terminalConnectionFor(
       this.transport() ?? this.appTransport,
+      this.updates,
       this.apiBaseUrl(),
       this.apiToken()
     );

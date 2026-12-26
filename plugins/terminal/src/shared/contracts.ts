@@ -227,11 +227,6 @@ export interface TerminalBundleContext {
    * @returns {function(): void} disposer that unmounts the controller.
    */
   registerController?(controller: any, options?: { always?: boolean }): () => void;
-  /**
-   * @param {any} stream - live stream offered on the WebSocket of each browser tab.
-   * @returns {function(): void} disposer that ends the stream in every page.
-   */
-  registerLive?(stream: any): () => void;
 }
 
 /**
@@ -350,19 +345,19 @@ export interface TerminalPtyAckFrame {
 /**
  * @description Transport the terminal panel drives a PTY session through
  * @summary Implement it to give the terminal another backend. The live methods drive the
- * `/terminal/live/:client` routes (one event stream per page plus ordered commands).
+ * `/terminal/live/:client` routes (one updates item per page plus ordered commands).
  * @interface TerminalPtyTransport
  * @category Plugins
  * @memberOf module:harness-terminal
  */
 export interface TerminalPtyTransport {
   /**
-   * @description Open one event stream for a page client
-   * @summary Holds `GET /terminal/live/:client` open and dispatches every parsed event to
-   * `options.onEvent` until `options.signal` aborts or the stream closes.
+   * @description Follows the terminals of one page client
+   * @summary Observes the `Terminal` updates item of the page and dispatches every piece to
+   * `options.onEvent` until `options.signal` aborts or the connection is lost.
    * @param {string} client - page client id.
    * @param {TerminalStreamOptions} options - callbacks and abort signal.
-   * @returns {Promise<void>} resolves when the stream ends.
+   * @returns {Promise<void>} resolves when the stream ends; rejects with the reason of a loss.
    */
   stream(client: string, options: TerminalStreamOptions): Promise<void>;
   /**

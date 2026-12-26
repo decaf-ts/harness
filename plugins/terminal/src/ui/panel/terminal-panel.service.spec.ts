@@ -11,6 +11,7 @@ import {
   WORKSPACE_BOTTOM_KEY,
   WorkspaceService,
 } from "@harness/ui";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
 import {
   DcfHarnessSidePanelStateService,
@@ -146,6 +147,7 @@ describe("terminal tabs of the right panel", () => {
         { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
+        { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },
         DcfHarnessTerminalPanelService,
       ],
     });
@@ -308,5 +310,37 @@ describe("terminal tabs of the right panel", () => {
     all("harness-right-panel-tab-close")[alias].click();
     await settle();
     expect(server.liveClose).toHaveBeenCalledExactlyOnceWith(expect.any(String), id);
+  });
+});
+
+describe("terminal panel service: plugin injector", () => {
+  it("C50 the panel service follows the Terminal item through the injected updates entry", async () => {
+    const observe = vi.fn(() => () => undefined);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        { provide: WorkspaceService, useValue: page },
+        { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
+        { provide: HARNESS_UPDATES, useValue: { observe } },
+        DcfHarnessTerminalPanelService,
+      ],
+    });
+    try {
+      TestBed.inject(DcfHarnessTerminalPanelService);
+      for (let turn = 0; turn < 3; turn += 1) {
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      expect(observe).toHaveBeenCalledWith(
+        "Terminal",
+        expect.any(String),
+        expect.any(Function),
+        expect.objectContaining({ lost: expect.any(Function) })
+      );
+    } finally {
+      resetTerminalConnections();
+      resetTerminalTabs();
+    }
   });
 });

@@ -69,6 +69,10 @@ describe("BrowserPlugin", () => {
     await expect(plugin.saveSettings(api, { viewportWidth: "0" })).rejects.toThrow("bad width");
   });
 
+  it("C50 declares a WebSocket connection of its own for the live image", () => {
+    expect(new BrowserPlugin().connection).toEqual({ type: "websocket", own: true });
+  });
+
   it("says the same things in both languages", () => {
     const keys = (value: object, path = ""): string[] =>
       Object.entries(value).flatMap(([key, child]) =>

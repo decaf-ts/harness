@@ -1,11 +1,12 @@
 /**
  * @module harness-terminal/ui/transport/terminal-live.connection
  * @description One connection of the page to the live terminals.
- * @summary Holds the single event stream of the page for every terminal tab, sends the typed keys in
- * order, counts the views of each terminal and connects again when the stream is lost. A browser
- * opens few connections per server, so tabs never open a stream of their own.
+ * @summary Follows the `Terminal` updates item of the page for every terminal tab, sends the typed
+ * keys in order, counts the views of each terminal and connects again when the item is lost. A
+ * browser opens few connections per server, so tabs never open a stream of their own.
  */
 import { signal } from "@angular/core";
+import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import type { TerminalPtyTransport } from "../../shared/contracts";
 import { TerminalPtyClient } from "./terminal-pty.client";
 import type {
@@ -248,7 +249,6 @@ export class TerminalLiveConnection {
       this.abort = new AbortController();
       const lost = (error: unknown): void => this.error.set(errorText(error));
       await this.transport
-                // PERSISTENT-CONNECTION: the single terminal stream of the page, open for the whole life of the page while the terminal plugin is on, whether or not the terminal panel shows (BUG-23-12-2026-11 remains open).
         .stream(this.client, {
           signal: this.abort.signal,
           onEvent: (event) => {
@@ -361,7 +361,7 @@ const connections = new Map<unknown, TerminalLiveConnection>();
 
 /**
  * @description The page's connection for one backend
- * @param {unknown} key - the transport, or the base URL and token of the default client.
+ * @param {unknown} key - the transport, or the updates entry of the default client.
  * @param {function(): TerminalPtyTransport} create - builds the transport on first use.
  * @returns {TerminalLiveConnection} the shared connection.
  */
@@ -379,20 +379,24 @@ export function terminalConnection(
 
 /**
  * @description The page's connection for the backend a component or the panel was given
+ * @summary The updates entry comes from whoever calls: the `HARNESS_UPDATES` of the plugin's
+ * injector, never the root one, which would share the connection of the stored type in silence.
  * @param {TerminalPtyTransport | null | undefined} own - transport that wins over the default client.
+ * @param {HarnessUpdates} updates - the updates entry of the plugin's injector.
  * @param {string} [apiBaseUrl] - harness API base URL of the default client.
  * @param {string} [token] - bearer token of the default client.
  * @returns {TerminalLiveConnection} the shared connection.
  */
 export function terminalConnectionFor(
   own: TerminalPtyTransport | null | undefined,
+  updates: HarnessUpdates,
   apiBaseUrl?: string,
   token?: string
 ): TerminalLiveConnection {
   const base = (apiBaseUrl ?? "").trim();
   return terminalConnection(
-    own ?? `${base}\n${token ?? ""}`,
-    () => own ?? new TerminalPtyClient(base, { token })
+    own ?? updates,
+    () => own ?? new TerminalPtyClient(base, { token, updates })
   );
 }
 

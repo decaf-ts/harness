@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { UpdateSourceService } from "../../../../src/backend/core/updates/UpdateSourceService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
 import { TerminalSettingsService } from "../../../../plugins/terminal/src/backend/services/TerminalSettingsService";
 import { SandboxPolicyService } from "../../../../src/backend/core/tools/SandboxPolicy";
@@ -331,6 +332,7 @@ describe("terminal agent tools", () => {
       registerController: () => () => undefined,
       enableSse: () => () => undefined,
     } as unknown as TerminalBundleContext;
+    new UpdateSourceService();
     await terminalBundle.register(fakeContext);
     expect(registered.has("terminal_create")).toBe(false);
 

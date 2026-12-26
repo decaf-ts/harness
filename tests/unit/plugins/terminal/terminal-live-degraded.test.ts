@@ -2,6 +2,7 @@ import { loadNodePtyModule } from "../../../../plugins/terminal/src/backend/pty/
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { UpdateSourceService } from "../../../../src/backend/core/updates/UpdateSourceService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
 import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
@@ -76,6 +77,7 @@ describe("terminal backend degraded mode", () => {
       registerController: () => () => undefined,
       enableSse: () => () => undefined,
     } as unknown as TerminalBundleContext;
+    new UpdateSourceService();
     await expect(terminalBundle.register(fakeContext)).resolves.toBeUndefined();
     expect(
       Service.get<TerminalLiveService>("harness-terminal-live")

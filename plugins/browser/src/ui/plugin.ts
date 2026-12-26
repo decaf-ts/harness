@@ -3,6 +3,7 @@
  * @description The browser plugin in the browser.
  */
 import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
+import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
 import { DcfHarnessComposerInsertService } from "@harness/ui";
 import { BrowserSettings } from "../shared/models/BrowserSettings.js";
 import en from "./i18n/en.json";
@@ -29,6 +30,11 @@ export class BrowserPlugin extends HarnessPlugin {
   override readonly texts = { en, pt };
   /** The picked page elements go to the composer of the application. */
   override readonly providers = [{ provide: BROWSER_PICK_CHAT, useExisting: DcfHarnessComposerInsertService }];
+
+  /** Images keep arriving: a connection of its own, by WebSocket so it is not one of the browser's six and the entry can tell when a page is behind. */
+  constructor() {
+    super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } });
+  }
 
   /** `GET /browser/settings` answers `{ settings, defaults, display }`; the form takes the settings. */
   override async loadSettings(api: HarnessPluginApi): Promise<HarnessPluginSettings> {

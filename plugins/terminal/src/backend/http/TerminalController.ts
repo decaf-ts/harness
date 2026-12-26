@@ -8,7 +8,6 @@ import {
   Param,
   Post,
   Query,
-  Req,
   Res,
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
@@ -32,11 +31,7 @@ import type {
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
 } from "../../shared/interactions";
-import {
-  TerminalLiveService,
-  TerminalSseWriter,
-  type TerminalSseResponse,
-} from "../services/TerminalLiveService";
+import { TerminalLiveService } from "../services/TerminalLiveService";
 interface ApprovalAccessServiceLike {
   verify(headers?: ApprovalAccessHeaders): Promise<ApprovalAccessGrant>;
 }
@@ -51,44 +46,6 @@ function pty(): TerminalPtyService {
 
 function live(): TerminalLiveService {
   return Service.get<TerminalLiveService>("harness-terminal-live");
-}
-
-interface StreamRequest {
-  method?: string;
-  headers?: { origin?: string; host?: string };
-}
-
-/**
- * Whether a browser of another origin asked. The server's host guard checks the
- * `Origin` of writing methods only, so the stream checks its own: the request's
- * host, or an origin the CORS middleware already allowed.
- */
-function isForeignOrigin(
-  request: StreamRequest,
-  response: TerminalSseResponse
-): boolean {
-  const origin = request?.headers?.origin;
-  if (!origin) return false;
-  if (response.getHeader?.("access-control-allow-origin") === origin) {
-    return false;
-  }
-  try {
-    return new URL(origin).host !== request.headers?.host?.toLowerCase();
-  } catch {
-    return true;
-  }
-}
-
-function refuse(
-  response: TerminalSseResponse,
-  status: number,
-  message: string
-): void {
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-  });
-  response.write(JSON.stringify({ statusCode: status, message }));
-  response.end();
 }
 
 interface LiveHttpResponse {
@@ -287,36 +244,6 @@ export class TerminalController {
     const authorization =
       current.kind === "approval" ? await verifyApproval(headers) : undefined;
     return surface().cancel(id, body?.reason, authorization, this.context);
-  }
-
-  /**
-   * @description Open the multiplexed event stream of one page client
-   * @summary Sends `ready`, the current settings when loaded, a replay of every
-   * terminal already attached to this client and list updates, then follows live
-   * output until the client disconnects or the plugin stops. A foreign `Origin`
-   * answers `403`, as on the writing routes. A second stream of one client id replaces the first:
-   * the id is made per page and cannot be guessed, and every route asks the same token.
-   * @param {string} client - page client id.
-   * @param {object} request - raw request; a HEAD request ends without a stream.
-   * @param {TerminalSseResponse} response - raw response receiving the stream.
-   * @returns {void}
-   */
-  @Get("live/:client")
-  liveStream(
-    @Param("client") client: string,
-    @Req() request: StreamRequest,
-    @Res() response: TerminalSseResponse
-  ): void {
-    if (request?.method === "HEAD") {
-      response.writeHead(200, { "content-type": "text/event-stream" });
-      response.end();
-      return;
-    }
-    if (isForeignOrigin(request, response)) {
-      return refuse(response, 403, "Forbidden Origin header");
-    }
-    const writer = new TerminalSseWriter(response);
-    live().connect(client, writer, this.context);
   }
 
   /**

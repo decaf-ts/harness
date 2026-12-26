@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
 import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { UpdateSourceService } from "../../../../src/backend/core/updates/UpdateSourceService";
 import { commandEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import {
   normalizePluginCapabilities,
@@ -29,6 +30,7 @@ describe("terminal bundle under the capabilities of its manifest", () => {
 
   beforeEach(async () => {
     resetTerminalServices();
+    new UpdateSourceService();
     vi.stubEnv("FAKE_PROVIDER_API_KEY", "fake-provider-key");
     const { bus, sessions } = await bootTerminalUnit(`terminal-bundle-${randomUUID()}`);
     full = {

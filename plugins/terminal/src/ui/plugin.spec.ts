@@ -1,6 +1,6 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessConnectionService, provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { HARNESS_UI_API_BASE, WorkspaceService, setActivePlugins } from "@harness/ui";
 import { rightPanelEntries, rightPanelGuests } from "@decaf-ts/harness-side-panel/ui/shell";
@@ -23,6 +23,9 @@ describe("TerminalPlugin", () => {
   });
 
   it("holds the stream and the tabs of the server only while it is on", async () => {
+    const connection = vi.fn((_connection: unknown, _plugin: string) => ({
+      observe: vi.fn(() => () => undefined),
+    }));
     const agent = { id: "agent-1", kind: "agent", title: "build", sessionId: "s1", workspaceId: "w1" } as TerminalInfo;
     const signals: AbortSignal[] = [];
     const server = {
@@ -42,6 +45,7 @@ describe("TerminalPlugin", () => {
         { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
         { provide: WorkspaceService, useValue: { activeSessionId: signal("s1"), draftSessionId: signal(null), activeWorkspaceId: signal("w1"), activeWorkspace: signal(null), sessions: signal([]) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
+        { provide: DcfHarnessConnectionService, useValue: { for: connection } },
         provideHarnessPlugins([new TerminalPlugin(), new WorkspacesPlugin()]),
       ],
     });
@@ -57,11 +61,13 @@ describe("TerminalPlugin", () => {
 
     await turn("terminal");
     expect([opens(), guests()]).toEqual([true, ["agent-1"]]);
+    expect(connection).toHaveBeenCalledWith({ type: "websocket", own: true }, "terminal");
     await turn();
     expect([opens(), guests()]).toEqual([false, []]);
     expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
     await turn("terminal");
     expect([opens(), guests()]).toEqual([true, ["agent-1"]]);
+    expect(connection).toHaveBeenCalledWith({ type: "websocket", own: true }, "terminal");
     expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
   });
 

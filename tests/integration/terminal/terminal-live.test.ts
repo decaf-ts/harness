@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import "@angular/compiler";
+import "zone.js";
 import {
   existsSync,
   mkdtempSync,
@@ -8,17 +10,37 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { IncomingMessage } from "node:http";
+import WebSocketClient from "ws";
 import { TerminalLiveService } from "../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import type { TerminalStreamSink } from "../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import { NodePtyBackend, resetNodePtyLoad } from "../../../plugins/terminal/src/backend/pty/NodePtyBackend";
+import { TERMINAL_UPDATES } from "../../../plugins/terminal/src/shared/live";
 import type {
   TerminalInfo,
   TerminalStreamEvent,
 } from "../../../plugins/terminal/src/shared/live";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import type { HarnessUpdates } from "../../../plugins/core/src/ui/connection/connection.service";
+import {
+  TerminalLiveConnection,
+} from "../../../plugins/terminal/src/ui/transport/terminal-live.connection";
+import { TerminalPtyClient } from "../../../plugins/terminal/src/ui/transport/terminal-pty.client";
+import { TerminalPlugin } from "../../../plugins/terminal/src/ui/plugin";
+import { BrowserPlugin } from "../../../plugins/browser/src/ui/plugin";
+import { BROWSER_VIEW_UPDATES } from "../../../plugins/browser/src/shared/constants";
+import { browserViewId } from "../../../plugins/browser/src/shared/view-source";
+import {
+  CONNECTION_TYPE,
+  UPDATES_LIMITS,
+  connectionKey,
+  connectionType,
+  updateTopic,
+} from "../../../src/shared/updates";
 import {
   resetTerminalServices,
 } from "../../unit/plugins/terminal/support";
-import { bootHarnessFromLib } from "../server/terminal-server-support";
+import { bootHarnessFromLib, libService } from "../server/terminal-server-support";
 import {
   postJson,
   request,
@@ -579,19 +601,44 @@ describeLive("terminal live service with real shells", () => {
   });
 });
 
+
 const TOKEN = "terminal-live-http-token";
 const configuredRoot = mkdtempSync(join(tmpdir(), "terminal-live-http-root-"));
 
 describeLive("terminal live routes over HTTP", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
   let baseUrl = "";
+  let port = 0;
   const bearer = { authorization: `Bearer ${TOKEN}` };
   const jsonBearer = { "content-type": "application/json", ...bearer };
   const previousEnv: Record<string, string | undefined> = {};
+  const stops: Array<() => void> = [];
+  let upgrades = 0;
+  let streams = 0;
 
   function setEnv(name: string, value: string): void {
     if (!(name in previousEnv)) previousEnv[name] = process.env[name];
     process.env[name] = value;
+  }
+
+  async function startServer(): Promise<void> {
+    server = await bootHarnessFromLib({
+      persistence: { adapter: "ram", alias: "terminal-live-http" },
+      port,
+      host: "127.0.0.1",
+      patchPath: false,
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: ["@decaf-ts/harness-terminal"],
+    });
+    baseUrl = serverUrl(server);
+    port = Number(new URL(baseUrl).port);
+    const http = server.app.getHttpServer();
+    http.on("upgrade", (incoming: IncomingMessage) => {
+      if (incoming.url?.startsWith("/updates")) upgrades += 1;
+    });
+    http.on("request", (incoming: IncomingMessage) => {
+      if (incoming.method === "GET" && incoming.url?.startsWith("/updates")) streams += 1;
+    });
   }
 
   beforeAll(async () => {
@@ -602,15 +649,11 @@ describeLive("terminal live routes over HTTP", () => {
     setEnv("HARNESS__TOOLS__WORKSPACE_ROOT", configuredRoot);
     setEnv("HARNESS__X__Y", "http-secret");
     setEnv("ENCRYPTION_KEY", "http-encryption-secret");
-    server = await bootHarnessFromLib({
-      persistence: { adapter: "ram", alias: "terminal-live-http" },
-      port: 0,
-      host: "127.0.0.1",
-      patchPath: false,
-      pluginRoots: [join(process.cwd(), "node_modules")],
-      enabledPlugins: ["@decaf-ts/harness-terminal"],
-    });
-    baseUrl = serverUrl(server);
+    await startServer();
+  });
+
+  afterEach(() => {
+    while (stops.length) stops.pop()!();
   });
 
   afterAll(async () => {
@@ -622,93 +665,73 @@ describeLive("terminal live routes over HTTP", () => {
     await removeDir(configuredRoot);
   });
 
-  interface LocalStream {
-    response: Response;
-    frames: Array<{ event: string; data: any }>;
-    close(): Promise<void>;
+  interface EntryPage {
+    readonly client: string;
+    readonly pieces: TerminalStreamEvent[];
+    readonly changed: () => number;
+    readonly lost: () => number;
+    readonly stop: () => void;
   }
 
-  async function openStream(clientId: string): Promise<LocalStream> {
-    const controller = new AbortController();
-    const response = await fetch(
-      `${baseUrl}/terminal/live/${encodeURIComponent(clientId)}`,
+  /** One page of the real updates entry, following the `Terminal` item of its client id. */
+  function openPage(client: string, url = baseUrl): EntryPage {
+    const adapter = new ConnectionAdapter(CONNECTION_TYPE.WEBSOCKET, {
+      baseUrl: url,
+      token: () => TOKEN,
+    });
+    const pieces: TerminalStreamEvent[] = [];
+    let changedCount = 0;
+    let lostCount = 0;
+    const stop = adapter.item(
+      TERMINAL_UPDATES,
+      client,
+      (piece) => {
+        if (piece === undefined) {
+          changedCount += 1;
+          return;
+        }
+        pieces.push(piece as TerminalStreamEvent);
+      },
       {
-        headers: { accept: "text/event-stream", ...bearer },
-        signal: controller.signal,
+        lost: () => {
+          lostCount += 1;
+        },
       }
     );
-    const frames: Array<{ event: string; data: any }> = [];
-    if (response.body) {
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      const pump = (async () => {
-        try {
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            buffer = buffer.replace(/\r\n/g, "\n");
-            let boundary = buffer.indexOf("\n\n");
-            while (boundary >= 0) {
-              const raw = buffer.slice(0, boundary);
-              buffer = buffer.slice(boundary + 2);
-              let event = "";
-              const dataLines: string[] = [];
-              for (const line of raw.split("\n")) {
-                if (line.startsWith("event:")) event = line.slice(6).trim();
-                else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
-              }
-              if (event || dataLines.length) {
-                frames.push({
-                  event,
-                  data: dataLines.length ? JSON.parse(dataLines.join("\n")) : undefined,
-                });
-              }
-              boundary = buffer.indexOf("\n\n");
-            }
-          }
-        } catch {
-          // aborted
-        }
-      })();
-      void pump;
-    }
+    const closing = (): void => stop();
+    stops.push(closing);
     return {
-      response,
-      frames,
-      async close(): Promise<void> {
-        controller.abort();
-      },
+      client,
+      pieces,
+      changed: () => changedCount,
+      lost: () => lostCount,
+      stop: closing,
     };
   }
 
-  async function waitFrame(
-    stream: LocalStream,
-    predicate: (frame: { event: string; data: any }) => boolean,
-    label: string,
-    timeoutMs = 15000
-  ): Promise<{ event: string; data: any }> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      const found = stream.frames.find(predicate);
-      if (found) return found;
-      if (Date.now() >= deadline) {
-        throw new Error(`timed out waiting for ${label}`);
-      }
-      await delay(25);
-    }
+  async function ready(page: EntryPage): Promise<void> {
+    await pollUntil(
+      () => page.changed() > 0 || page.pieces.some((piece) => piece.type === "ready"),
+      "the terminal item to open"
+    );
   }
 
-  function outputOf(stream: LocalStream, id: string): string {
-    return stream.frames
+  function outputOf(page: EntryPage, id: string): string {
+    return page.pieces
       .filter(
-        (frame) =>
-          (frame.data?.type === "replay" || frame.data?.type === "data") &&
-          frame.data?.id === id
+        (event) =>
+          (event.type === "replay" || event.type === "data") &&
+          event.id === id
       )
-      .map((frame) => frame.data.data as string)
+      .map((event) => (event as { data: string }).data)
       .join("");
+  }
+
+  function latestList(page: EntryPage) {
+    const lists = page.pieces.filter((piece) => piece.type === "list");
+    return lists[lists.length - 1] as
+      | { type: "list"; terminals: TerminalInfo[] }
+      | undefined;
   }
 
   async function post(path: string, body: unknown) {
@@ -736,39 +759,21 @@ describeLive("terminal live routes over HTTP", () => {
     return created.body.sessionId as string;
   }
 
-  it("the stream refuses a foreign origin and replaces the one of the same page id", async () => {
-    const foreign = new AbortController();
-    const refused = await fetch(`${baseUrl}/terminal/live/origin`, {
-      headers: { ...bearer, origin: "http://evil.example" },
-      signal: foreign.signal,
+  it("C52 the old stream route is gone", async () => {
+    const old = await fetch(`${baseUrl}/terminal/live/c52`, {
+      headers: bearer,
     });
-    expect(refused.status).toBe(403);
-    foreign.abort();
-
-    const first = await openStream("twin");
-    const second = new AbortController();
-    try {
-      await waitFrame(first, (frame) => frame.event === "ready", "ready");
-      const again = await fetch(`${baseUrl}/terminal/live/twin`, {
-        headers: bearer,
-        signal: second.signal,
-      });
-      // It takes the first one's place: the same page came back.
-      expect(again.status).toBe(200);
-    } finally {
-      second.abort();
-      await first.close();
-    }
+    expect(old.status).toBe(404);
+    await old.text();
   });
 
   it("C1 a program sees a real terminal of the workspace", async () => {
     const workspacePath = mkdtempSync(join(tmpdir(), "terminal-live-ws-"));
     const workspaceId = await createWorkspace(workspacePath, "terminal ws");
     const sessionId = await createSession("terminal session", workspaceId);
-    const stream = await openStream("c1");
+    const page = openPage("c1");
     try {
-      expect(stream.response.status).toBe(200);
-      await waitFrame(stream, (frame) => frame.event === "ready", "ready");
+      await ready(page);
 
       const attached = await post("/terminal/live/c1/attach", {
         id: "tab-1",
@@ -798,12 +803,11 @@ describeLive("terminal live routes over HTTP", () => {
         data: `${probe}\r`,
       });
       expect(input.status).toBe(200);
-      await waitFrame(
-        stream,
-        () => outputOf(stream, "tab-1").includes("KEY=unset"),
+      await pollUntil(
+        () => outputOf(page, "tab-1").includes("KEY=unset"),
         "probe output"
       );
-      const output = outputOf(stream, "tab-1");
+      const output = outputOf(page, "tab-1");
       expect(output).toContain("TTY=yes");
       expect(output).toContain("TERM=xterm-256color");
       expect(output).toContain("COLORTERM=truecolor");
@@ -824,9 +828,8 @@ describeLive("terminal live routes over HTTP", () => {
         id: "tab-1",
         data: `echo AFTER=$(stty size); echo SIZE_DONE\r`,
       });
-      await waitFrame(
-        stream,
-        () => outputOf(stream, "tab-1").includes("AFTER=50 1024"),
+      await pollUntil(
+        () => outputOf(page, "tab-1").includes("AFTER=50 1024"),
         "resized size output"
       );
 
@@ -850,10 +853,9 @@ describeLive("terminal live routes over HTTP", () => {
         id: "tab-plain",
         data: `echo PLAIN=$(pwd -P); echo PLAIN_DONE\r`,
       });
-      await waitFrame(
-        stream,
+      await pollUntil(
         () =>
-          outputOf(stream, "tab-plain").includes(
+          outputOf(page, "tab-plain").includes(
             `PLAIN=${realpathSync(configuredRoot)}`
           ),
         "configured root output"
@@ -884,7 +886,7 @@ describeLive("terminal live routes over HTTP", () => {
       expect((await post("/terminal/live/c1/close", { id: "tab-plain" })).status).toBe(200);
       await post("/terminal/live/c1/close", { id: "tab-1" });
     } finally {
-      await stream.close();
+      page.stop();
       rmSync(workspacePath, { recursive: true, force: true });
     }
   });
@@ -895,7 +897,6 @@ describeLive("terminal live routes over HTTP", () => {
       path: string;
       body?: unknown;
     }> = [
-      { method: "GET", path: "/terminal/live/noauth" },
       { method: "POST", path: "/terminal/live/noauth/attach", body: { id: "x" } },
       { method: "POST", path: "/terminal/live/noauth/input", body: { id: "x", data: "a" } },
       { method: "POST", path: "/terminal/live/noauth/resize", body: { id: "x", cols: 80, rows: 24 } },
@@ -933,16 +934,16 @@ describeLive("terminal live routes over HTTP", () => {
     const sessionA1 = await createSession("pin a1", workspaceA);
     const sessionA2 = await createSession("pin a2", workspaceA);
     const sessionB1 = await createSession("pin b1", workspaceB);
-    const c1 = await openStream("pin-c1");
-    const c2 = await openStream("pin-c2");
-    const c3 = await openStream("pin-c3");
+    const c1 = openPage("pin-c1");
+    const c2 = openPage("pin-c2");
+    const c3 = openPage("pin-c3");
     try {
-      await waitFrame(c1, (f) => f.event === "ready", "c1 ready");
-      await waitFrame(c2, (f) => f.event === "ready", "c2 ready");
-      await waitFrame(c3, (f) => f.event === "ready", "c3 ready");
-      await post("/terminal/live/pin-c1/watch", ({ workspaceId: workspaceA, sessionId: sessionA1 }));
-      await post("/terminal/live/pin-c2/watch", ({ workspaceId: workspaceA, sessionId: sessionA2 }));
-      await post("/terminal/live/pin-c3/watch", ({ workspaceId: workspaceB, sessionId: sessionB1 }));
+      await ready(c1);
+      await ready(c2);
+      await ready(c3);
+      await post("/terminal/live/pin-c1/watch", { workspaceId: workspaceA, sessionId: sessionA1 });
+      await post("/terminal/live/pin-c2/watch", { workspaceId: workspaceA, sessionId: sessionA2 });
+      await post("/terminal/live/pin-c3/watch", { workspaceId: workspaceB, sessionId: sessionB1 });
 
       const attached = await post("/terminal/live/pin-c1/attach", {
         id: "pinned-tab",
@@ -952,17 +953,20 @@ describeLive("terminal live routes over HTTP", () => {
       expect(attached.status).toBe(200);
       const pid = attached.body.pid;
 
-      const listHas = (stream: LocalStream, id: string): boolean => {
-        const lists = stream.frames.filter((f) => f.event === "list");
-        const latest = lists[lists.length - 1];
+      const listHas = (page: EntryPage, id: string): boolean => {
+        const latest = latestList(page);
         return Boolean(
-          latest?.data?.terminals?.some((terminal: { id: string }) => terminal.id === id)
+          latest?.terminals?.some((terminal: { id: string }) => terminal.id === id)
         );
       };
-      await waitFrame(
-        c1,
-        (f) => f.event === "list" && f.data.terminals.some((t: any) => t.id === "pinned-tab"),
-        "c1 initial list"
+      const waitList = (page: EntryPage, label: string, check: (latest: { terminals: TerminalInfo[] } | undefined) => boolean) =>
+        pollUntil(() => {
+          const latest = latestList(page);
+          return check(latest);
+        }, label);
+
+      await waitList(c1, "c1 initial list", (latest) =>
+        Boolean(latest?.terminals.some((t) => t.id === "pinned-tab"))
       );
       expect(listHas(c2, "pinned-tab")).toBe(false);
       expect(listHas(c3, "pinned-tab")).toBe(false);
@@ -974,10 +978,8 @@ describeLive("terminal live routes over HTTP", () => {
       });
       expect(pinned.status).toBe(200);
       expect(pinned.body.pinned).toBe("workspace");
-      await waitFrame(
-        c2,
-        (f) => f.event === "list" && f.data.terminals.some((t: any) => t.id === "pinned-tab"),
-        "c2 sees workspace pin"
+      await waitList(c2, "c2 sees workspace pin", (latest) =>
+        Boolean(latest?.terminals.some((t) => t.id === "pinned-tab"))
       );
       await delay(100);
       expect(listHas(c3, "pinned-tab")).toBe(false);
@@ -998,10 +1000,8 @@ describeLive("terminal live routes over HTTP", () => {
         scope: "global",
       });
       expect(globalPin.body.pinned).toBe("global");
-      await waitFrame(
-        c3,
-        (f) => f.event === "list" && f.data.terminals.some((t: any) => t.id === "pinned-tab"),
-        "c3 sees global pin"
+      await waitList(c3, "c3 sees global pin", (latest) =>
+        Boolean(latest?.terminals.some((t) => t.id === "pinned-tab"))
       );
 
       // Unpin takes it away from the other sessions.
@@ -1010,15 +1010,11 @@ describeLive("terminal live routes over HTTP", () => {
         scope: null,
       });
       expect(unpinned.body.pinned).toBeNull();
-      await waitFrame(
-        c3,
-        (f) => f.event === "list" && !f.data.terminals.some((t: any) => t.id === "pinned-tab"),
-        "c3 list without unpinned terminal"
+      await waitList(c3, "c3 list without unpinned terminal", (latest) =>
+        Boolean(latest && !latest.terminals.some((t) => t.id === "pinned-tab"))
       );
-      await waitFrame(
-        c2,
-        (f) => f.event === "list" && !f.data.terminals.some((t: any) => t.id === "pinned-tab"),
-        "c2 list without unpinned terminal"
+      await waitList(c2, "c2 list without unpinned terminal", (latest) =>
+        Boolean(latest && !latest.terminals.some((t) => t.id === "pinned-tab"))
       );
       const badScope = await post("/terminal/live/pin-c1/pin", {
         id: "pinned-tab",
@@ -1032,11 +1028,183 @@ describeLive("terminal live routes over HTTP", () => {
       expect(missing.status).toBe(404);
       await post("/terminal/live/pin-c1/close", { id: "pinned-tab" });
     } finally {
-      await c1.close();
-      await c2.close();
-      await c3.close();
+      c1.stop();
+      c2.stop();
+      c3.stop();
       rmSync(wsA, { recursive: true, force: true });
       rmSync(wsB, { recursive: true, force: true });
     }
   });
+
+  it("C44 a page that stops reading comes back: dropped by the entry, the program goes on, the replay once", async () => {
+    const client = "c44";
+    const id = "t44";
+    const topic = `${updateTopic(TERMINAL_UPDATES, client)}.*`;
+    const raw = new WebSocketClient(`${baseUrl.replace(/^http/, "ws")}/updates`);
+    const closed = new Promise<number>((resolve) => raw.on("close", (code) => resolve(code)));
+    try {
+      await new Promise<void>((resolve, reject) => {
+        raw.once("open", () => resolve());
+        raw.once("error", reject);
+      });
+      raw.send(JSON.stringify({ token: TOKEN, topics: [topic] }));
+      await delay(100);
+      // The page stops reading what the server sends.
+      const socket = (raw as unknown as { _socket: { pause(): void; resume(): void } })._socket;
+      socket.pause();
+      const attached = await post(`/terminal/live/${client}/attach`, { id });
+      expect(attached.status).toBe(200);
+      await post(`/terminal/live/${client}/input`, {
+        id,
+        data: `stty -echo; ${bigWriterCommand(20 * 1024 * 1024)}`,
+      });
+      // The program goes on: its output reaches the kept transcript while no page reads.
+      await pollUntil(
+        async () => {
+          const answer = await request<any>(`${baseUrl}/terminal/live/${client}/transcript/${id}`, { headers: bearer });
+          return answer.status === 200 && String(answer.body?.transcript ?? "").includes("DONE");
+        },
+        "the program to finish while no page reads",
+        40000
+      );
+      // The entry dropped the page: its socket ended for good.
+      socket.resume();
+      const code = await Promise.race([closed, delay(5000).then(() => -1)]);
+      expect(code).not.toBe(-1);
+      // The page comes back: it attaches again and receives the replay once.
+      const back = openPage(client);
+      await ready(back);
+      const again = await post(`/terminal/live/${client}/attach`, { id });
+      expect(again.status).toBe(200);
+      await pollUntil(
+        () => back.pieces.some((piece) => piece.type === "replay" && piece.id === id),
+        "the replay"
+      );
+      const replays = back.pieces.filter((piece) => piece.type === "replay" && piece.id === id);
+      expect(replays).toHaveLength(1);
+      expect((replays[0] as { data: string }).data).toContain("DONE");
+      back.stop();
+    } finally {
+      raw.terminate();
+    }
+  });
+
+  it("C12 the connection comes back", async () => {
+    const connection = liveConnection();
+    const view = {
+      replay: vi.fn(),
+      data: vi.fn(),
+      exit: vi.fn(),
+      reconnected: vi.fn(),
+      inputFailed: vi.fn(),
+    };
+    try {
+      connection.watch({ sessionId: "s45" });
+      connection.subscribe("t45", view);
+      await connection.attach({ id: "t45", sessionId: "s45" });
+      await pollUntil(() => connection.state() === "open", "the terminal stream to open");
+      connection.input("t45", `echo BEFORE-$((40+2))\r`);
+      const seen = (): string => view.data.mock.calls.map((call) => String(call[0])).join("");
+      await pollUntil(() => seen().includes("BEFORE-42"), "the first output");
+
+      await server.close();
+      resetHarnessProcessState();
+      await pollUntil(() => connection.state() === "reconnecting", "the state reconnecting", 10000);
+      await startServer();
+      await pollUntil(() => connection.state() === "open", "the state open again", 20000);
+      await pollUntil(() => view.reconnected.mock.calls.length >= 1, "the views to be told");
+      await connection.attach({ id: "t45", sessionId: "s45" });
+      connection.input("t45", `echo AFTER-$((40+2))\r`);
+      await pollUntil(() => seen().includes("AFTER-42"), "the output after the return");
+    } finally {
+      connection.stop();
+    }
+  });
+
+  it("the shell ends when the page is gone for longer than the grace", async () => {
+    const live = await libService<any>("harness-terminal-live");
+    live.configure({ graceMs: 250 });
+    const connection = liveConnection();
+    const view = { replay: vi.fn(), data: vi.fn(), exit: vi.fn(), reconnected: vi.fn(), inputFailed: vi.fn() };
+    try {
+      connection.subscribe("tG", view);
+      const first = await connection.attach({ id: "tG", sessionId: "sG" });
+      await pollUntil(() => connection.state() === "open", "the stream to open");
+      connection.stop();
+      await delay(900);
+      const back = liveConnection();
+      const secondView = { replay: vi.fn(), data: vi.fn(), exit: vi.fn(), reconnected: vi.fn(), inputFailed: vi.fn() };
+      back.subscribe("tG", secondView);
+      const again = await back.attach({ id: "tG", sessionId: "sG" });
+      expect(again.pid).not.toBe(first.pid);
+      back.stop();
+    } finally {
+      connection.stop();
+    }
+  });
+
+  it("after three failures in a row, failed with its reason", async () => {
+    const limits = UPDATES_LIMITS as unknown as { helloMs: number };
+    const original = limits.helloMs;
+    limits.helloMs = 200;
+    const deadBase = baseUrl;
+    await server.close();
+    resetHarnessProcessState();
+    const connection = liveConnection(80, deadBase);
+    try {
+      connection.subscribe("tF", {
+        replay: vi.fn(),
+        data: vi.fn(),
+        exit: vi.fn(),
+        reconnected: vi.fn(),
+        inputFailed: vi.fn(),
+      });
+      await pollUntil(() => connection.state() === "failed", "the stream to fail", 15000);
+      expect(connection.error() ?? "").toMatch(/lost/i);
+    } finally {
+      connection.stop();
+      limits.helloMs = original;
+      port = Number(new URL(baseUrl).port);
+      await startServer();
+    }
+  });
+
+  it("C50 one WebSocket of its own", async () => {
+    const before = { upgrades, streams };
+    const adapterFor = (connection: { type?: CONNECTION_TYPE; own?: boolean } | undefined, plugin: string) => {
+      const type = connectionType(connection?.type, CONNECTION_TYPE.SSE);
+      const key = connectionKey(type, plugin, connection?.own);
+      return { key, type, adapter: new ConnectionAdapter(type, { baseUrl, token: () => TOKEN }) };
+    };
+    const terminalPlugin = new TerminalPlugin();
+    const browserPlugin = new BrowserPlugin();
+    expect(terminalPlugin.connection).toEqual({ type: CONNECTION_TYPE.WEBSOCKET, own: true });
+    expect(browserPlugin.connection).toEqual({ type: CONNECTION_TYPE.WEBSOCKET, own: true });
+    const terminal = adapterFor(terminalPlugin.connection, "terminal");
+    const browser = adapterFor(browserPlugin.connection, "browser");
+    const shared = adapterFor({}, "other");
+    expect([terminal.key, browser.key, shared.key]).toEqual(["websocket:terminal", "websocket:browser", "sse"]);
+    const stopTerminal = terminal.adapter.item(TERMINAL_UPDATES, "c50-term", () => undefined);
+    const stopBrowser = browser.adapter.item(BROWSER_VIEW_UPDATES, browserViewId("c50-view"), () => undefined);
+    const stopShared = shared.adapter.item(TERMINAL_UPDATES, "c50-shared", () => undefined);
+    stops.push(stopTerminal, stopBrowser, stopShared);
+    await pollUntil(
+      () => upgrades - before.upgrades === 2 && streams - before.streams === 1,
+      "two WebSockets and the shared SSE stream",
+      10000
+    );
+    expect([upgrades - before.upgrades, streams - before.streams]).toEqual([2, 1]);
+  });
+
+  function liveConnection(reconnectMs?: number, url = baseUrl): TerminalLiveConnection {
+    const adapter = new ConnectionAdapter(CONNECTION_TYPE.WEBSOCKET, {
+      baseUrl: url,
+      token: () => TOKEN,
+    });
+    const updates: HarnessUpdates = {
+      observe: (name, id, changed, options) => adapter.item(name, id, changed, options),
+    };
+    const transport = new TerminalPtyClient(url, { token: TOKEN, updates });
+    return new TerminalLiveConnection(transport, reconnectMs);
+  }
 });

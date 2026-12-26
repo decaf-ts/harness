@@ -11,6 +11,12 @@ export const BROWSER_PANEL_ID = "browser.panel";
 export const BROWSER_PANEL_ORDER = 100;
 /** Persisted settings table name. */
 export const BROWSER_SETTINGS_TABLE = "harness_browser_settings";
+/** Update item of one browser view; the item is its JSON `[viewId, sessionId]` (session `null` for none). */
+export const BROWSER_VIEW_UPDATES = "BrowserView";
+/** Update item of the browser install job; the item is `all`. */
+export const BROWSER_INSTALL_UPDATES = "BrowserInstall";
+/** Longest view id, which is a path segment chosen by the panel. */
+export const BROWSER_VIEW_ID_MAX = 128;
 
 /** Accepted approval modes. */
 export const BROWSER_APPROVAL_MODES = ["off", "mutating", "always"] as const;

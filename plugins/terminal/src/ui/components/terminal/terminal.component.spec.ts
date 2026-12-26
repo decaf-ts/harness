@@ -6,6 +6,7 @@ import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideTranslateService } from "@ngx-translate/core";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspaceService } from "@harness/ui";
 import { TerminalComponent } from "./terminal.component";
 import {
@@ -58,10 +59,12 @@ const page = {
 };
 
 let sized = false;
+let observeUpdates: ReturnType<typeof vi.fn>;
 
 describe("TerminalComponent", () => {
   beforeEach(() => {
     sized = false;
+    observeUpdates = vi.fn(() => () => undefined);
     StubTerminal.instances = [];
     page.activeSessionId.set("s1");
     for (const name of ["clientWidth", "clientHeight"]) {
@@ -72,7 +75,11 @@ describe("TerminalComponent", () => {
     }
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideTranslateService(), { provide: WorkspaceService, useValue: page }],
+      providers: [
+        provideTranslateService(),
+        { provide: WorkspaceService, useValue: page },
+        { provide: HARNESS_UPDATES, useValue: { observe: observeUpdates } },
+      ],
     });
   });
 
@@ -308,5 +315,39 @@ describe("TerminalComponent", () => {
     closed.attach.mockRejectedValue(new HarnessTerminalHttpError('"t1" was closed while it started', 409));
     const second = mount(closed);
     await settle(second, () => expect(status(second)).toContain("terminal.failed"));
+  });
+
+  it("C49 shows the reason of a Node without a WebSocket, with no repair command", async () => {
+    const reason = "Node v22.17.0 cannot filter WebSocket upgrades; the terminal and the live image need Node ^22.21.0 || >=24.9.0";
+    const fake = fakeTransport();
+    fake.status.mockResolvedValue({ available: false, cause: reason, shell: "/bin/bash", shellName: "bash" });
+    fake.attach.mockRejectedValue(new HarnessTerminalHttpError("unavailable", 503));
+    const fixture = mount(fake);
+    await settle(fixture, () =>
+      expect(fixture.nativeElement.querySelector('[data-testid="terminal-alert"]')?.textContent).toContain(reason)
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="terminal-command"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="terminal-copy"]')).toBeNull();
+  });
+
+  it("C50 the terminal component follows the item through the injected updates entry", async () => {
+    const fixture = TestBed.createComponent(TerminalComponent);
+    for (const [name, value] of Object.entries({
+      sessionId: "s1",
+      workspaceId: "w1",
+      instanceKey: "t1",
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(observeUpdates).toHaveBeenCalledWith(
+        "Terminal",
+        expect.any(String),
+        expect.any(Function),
+        expect.objectContaining({ lost: expect.any(Function) })
+      )
+    );
+    fixture.destroy();
   });
 });

@@ -1,14 +1,15 @@
 /**
  * @module harness-terminal/ui/transport/terminal-pty.client
  * @description Fetch client of the live terminal routes.
- * @summary Implements {@link TerminalPtyTransport} over `/terminal/live/:client`, `/terminal/status`
- * and `/terminal/settings`. Every request carries the `Authorization: Bearer <token>` header when a
- * token is configured. Failures surface as {@link HarnessError} subclasses that keep the HTTP status
- * in `code`.
+ * @summary Implements {@link TerminalPtyTransport} over the terminal commands, the `Terminal`
+ * updates item of the page and `/terminal/settings`. Every request carries the
+ * `Authorization: Bearer <token>` header when a token is configured. Failures surface as
+ * {@link HarnessError} subclasses that keep the HTTP status in `code`.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
-import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
+import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import type { TerminalPtyTransport } from "../../shared/contracts";
+import { TERMINAL_UPDATES } from "../../shared/live";
 import type {
   TerminalAttachRequest,
   TerminalInfo,
@@ -25,12 +26,14 @@ import type {
 } from "../../shared/live";
 import { TERMINAL_FONT_DEFAULT } from "../../shared/models/TerminalSettings";
 
-/** Optional overrides for {@link TerminalPtyClient}. */
+/** Options of {@link TerminalPtyClient}. */
 export interface TerminalPtyClientOptions {
   /** Bearer token; no `Authorization` header when absent. */
   token?: string;
   /** Fetch implementation of the commands; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** The updates entry of the plugin's injector, which carries the `Terminal` item of the page. */
+  updates: HarnessUpdates;
 }
 
 /**
@@ -102,37 +105,90 @@ export class TerminalPtyClient implements TerminalPtyTransport {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly updates: HarnessUpdates;
 
   /**
    * @param {string} baseUrl - Harness API base URL (trailing slashes stripped).
-   * @param {TerminalPtyClientOptions} [options] - Optional token and fetch overrides.
+   * @param {TerminalPtyClientOptions} options - The updates entry of the plugin's injector and optional token and fetch overrides.
    */
-  constructor(baseUrl: string, options: TerminalPtyClientOptions = {}) {
+  constructor(baseUrl: string, options: TerminalPtyClientOptions) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.token = options.token || undefined;
     this.fetchImpl =
       options.fetchImpl ??
       ((input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
         globalThis.fetch(input, init));
+    this.updates = options.updates;
   }
 
   /**
-   * @description Holds the event stream of one page open
+   * @description Follows the `Terminal` updates item of one page
+   * @summary `changed()` opens the stream and emits a `ready` event; each piece is an event,
+   * also one that came before the first `changed()`. `lost` stops observing and ends the promise
+   * with the reason: `unavailable` of the status route when this Node takes no WebSocket, else a
+   * lost connection.
    * @param {string} client - page client id.
    * @param {TerminalStreamOptions} options - callbacks and abort signal.
-   * @returns {Promise<void>} resolves when the stream ends, also after a failure.
+   * @returns {Promise<void>} resolves when the stream ends or `signal` aborts; rejects with the reason of a loss.
    */
   stream(client: string, options: TerminalStreamOptions): Promise<void> {
-        // PERSISTENT-CONNECTION: one terminal stream per page client, open for the whole life of the page while the terminal plugin is on, even with the terminal panel hidden (BUG-23-12-2026-11 remains open).
-    return readSseStream(`${this.baseUrl}${this.live(client)}`, {
-      signal: options.signal,
-      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
-      onOpen: options.onOpen,
-      onError: options.onError,
-      onClose: options.onClose,
-      onFrame: ({ event, data }) =>
-        options.onEvent({ type: event, ...data } as unknown as TerminalStreamEvent),
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let leaving = false;
+      let opened = false;
+      let stop: (() => void) | undefined;
+      const finish = (error?: unknown): void => {
+        if (settled) return;
+        settled = true;
+        options.signal.removeEventListener("abort", abort);
+        stop?.();
+        stop = undefined;
+        if (error === undefined) return resolve();
+        options.onError?.(error);
+        reject(error);
+      };
+      const abort = (): void => finish();
+      if (options.signal.aborted) return finish();
+      options.signal.addEventListener("abort", abort, { once: true });
+      const lost = (): void => {
+        if (settled || leaving) return;
+        leaving = true;
+        stop?.();
+        stop = undefined;
+        void this.lostReason().then((reason) => finish(options.signal.aborted ? undefined : reason));
+      };
+      stop = this.updates.observe(
+        TERMINAL_UPDATES,
+        client,
+        (piece) => {
+          if (settled || leaving) return;
+          if (piece === undefined) {
+            options.onOpen?.();
+            if (opened) return;
+            opened = true;
+            options.onEvent({ type: "ready", client });
+            return;
+          }
+          const event = piece as TerminalStreamEvent;
+          if (event.type === "ready") opened = true;
+          options.onEvent(event);
+        },
+        { lost }
+      );
     });
+  }
+
+  /** Why a lost stream ended: the status reason when the backend reports unavailable, else a lost connection. */
+  private async lostReason(): Promise<HarnessError> {
+    try {
+      const status = await this.status();
+      if (!status.available && status.cause) {
+        return new HarnessError(status.cause, "TerminalStreamError", 503);
+      }
+    } catch {
+      // The status route did not answer; keep the generic reason.
+    }
+    return new HarnessError("The terminal connection was lost", "TerminalStreamError", 503);
   }
 
   /** @see TerminalPtyTransport.attach */

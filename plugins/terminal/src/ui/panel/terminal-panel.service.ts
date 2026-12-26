@@ -12,6 +12,7 @@ import {
   HARNESS_UI_API_TOKEN,
   WorkspaceService,
 } from "@harness/ui";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import {
   DcfHarnessSidePanelStateService,
   setRightPanelGuests,
@@ -63,6 +64,7 @@ export class DcfHarnessTerminalPanelService {
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly transport = inject(TERMINAL_PTY_TRANSPORT, { optional: true });
+  private readonly updates = inject(HARNESS_UPDATES);
   private readonly translate = inject(TranslateService, { optional: true });
   /** Guest tabs by panel key; the panel drops any guest that is left out. */
   private readonly guests = new Map<string, readonly RightPanelGuest[]>();
@@ -166,7 +168,7 @@ export class DcfHarnessTerminalPanelService {
   }
 
   private connection(): TerminalLiveConnection {
-    const connection = terminalConnectionFor(this.transport, this.apiBaseUrl, this.apiToken?.());
+    const connection = terminalConnectionFor(this.transport, this.updates, this.apiBaseUrl, this.apiToken?.());
     this.live = connection;
     bindTerminalTabs(connection, (sessionId) => this.panels.ended.has(sessionId));
     return connection;

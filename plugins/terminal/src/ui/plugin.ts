@@ -4,6 +4,7 @@
  */
 import { inject } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
+import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
 import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import { TERMINAL_FONT_DEFAULT, TerminalSettings, setTerminalFontOptions } from "../shared/models/TerminalSettings";
 import { defaultTerminalFont, installedTerminalFonts } from "./helpers/font-list";
@@ -20,6 +21,11 @@ export class TerminalPlugin extends HarnessPlugin {
   override readonly panels = [TerminalPanel, TerminalBottomPanel];
   override readonly texts = { en, pt };
   override readonly providers = [DcfHarnessTerminalPanelService];
+
+  /** Terminals keep writing for the life of the page: a connection of its own, by WebSocket so it is not one of the browser's six and the entry can tell when a page is behind. */
+  constructor() {
+    super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } });
+  }
 
   /** Settings the form was filled with; a save sends only what differs. */
   private loaded: HarnessPluginSettings = {};

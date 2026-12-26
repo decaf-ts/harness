@@ -7,6 +7,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { PtySessionService } from "@decaf-ts/integrations";
+import { websocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
 import { TerminalEnvironment } from "../config";
 import type {
   TerminalEnvironmentBuilder,
@@ -56,23 +57,6 @@ import {
   unquotePath,
 } from "../pty/shell";
 
-/** Response surface the SSE writer needs. */
-export interface TerminalSseResponse {
-  writeHead(status: number, headers: Record<string, string>): unknown;
-  getHeader?(name: string): unknown;
-  flushHeaders?(): void;
-  write(chunk: string): boolean;
-  end(): unknown;
-  on(event: "close" | "drain", listener: () => void): unknown;
-  destroy?(): unknown;
-  /** Node's socket timeout: it starts again while queued bytes are still leaving. */
-  setTimeout?(ms: number, listener?: () => void): unknown;
-  off?(event: "close" | "drain", listener: () => void): unknown;
-  removeListener?(event: "close" | "drain", listener: () => void): unknown;
-  readonly writableEnded?: boolean;
-  readonly destroyed?: boolean;
-}
-
 /** Sink the live service writes stream events into. */
 export interface TerminalStreamSink {
   /** Sends one event; `false` when the client should drain first. */
@@ -92,95 +76,6 @@ export interface TerminalStreamSink {
   destroy?(): void;
   /** Calls the listener once nothing leaves for `ms`; returns its disposer. */
   watchStall?(ms: number, listener: () => void): () => void;
-}
-
-/**
- * @description Server-sent events writer for one terminal stream
- * @summary Writes the SSE headers once, names each event after its `type`
- * field, sends a keep-alive comment every 15 s and exposes the response's
- * drain and close signals so the live service can pause slow readers.
- * @class TerminalSseWriter
- * @implements TerminalStreamSink
- * @category Plugins
- * @memberOf module:harness-terminal
- */
-export class TerminalSseWriter implements TerminalStreamSink {
-  private readonly ping: ReturnType<typeof setInterval>;
-  private ended = false;
-
-  constructor(private readonly response: TerminalSseResponse) {
-    response.writeHead(200, {
-      "content-type": "text/event-stream",
-      "cache-control": "no-cache, no-store, no-transform",
-      connection: "keep-alive",
-      "x-accel-buffering": "no",
-    });
-    response.flushHeaders?.();
-    this.ping = setInterval(() => this.write(": ping\n\n"), 15_000);
-    if (typeof this.ping === "object" && "unref" in this.ping) {
-      this.ping.unref();
-    }
-    response.on("close", () => clearInterval(this.ping));
-  }
-
-  send(event: TerminalStreamEvent): boolean {
-    return this.write(
-      `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
-    );
-  }
-
-  onClose(listener: () => void): void {
-    this.response.on("close", listener);
-  }
-
-  onDrain(listener: () => void): () => void {
-    this.response.on("drain", listener);
-    return () => {
-      if (typeof this.response.off === "function") {
-        this.response.off("drain", listener);
-      } else if (typeof this.response.removeListener === "function") {
-        this.response.removeListener("drain", listener);
-      }
-    };
-  }
-
-  end(): void {
-    if (this.ended) return;
-    this.ended = true;
-    clearInterval(this.ping);
-    if (!this.response.writableEnded) this.response.end();
-  }
-
-  watchStall(ms: number, listener: () => void): () => void {
-    if (!this.response.setTimeout) {
-      const timer = setTimeout(listener, ms);
-      if (typeof timer === "object" && "unref" in timer) timer.unref();
-      return () => clearTimeout(timer);
-    }
-    this.response.setTimeout(ms, listener);
-    return () => {
-      this.response.off?.("timeout" as "close", listener);
-      this.response.setTimeout!(0);
-    };
-  }
-
-  destroy(): void {
-    if (!this.response.destroy) return this.end();
-    this.ended = true;
-    clearInterval(this.ping);
-    this.response.destroy();
-  }
-
-  private write(chunk: string): boolean {
-    if (
-      this.ended ||
-      this.response.writableEnded ||
-      this.response.destroyed
-    ) {
-      return false;
-    }
-    return this.response.write(chunk);
-  }
 }
 
 /** One active agent wait record. */
@@ -560,12 +455,13 @@ export class TerminalLiveService extends Service {
 
   /**
    * @description Report native terminal availability, shell and repair command
+   * @summary Without a Node that filters WebSocket upgrades the terminal cannot stream, so it
+   * answers `available: false` with that reason and no repair command, even when node-pty loads.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalStatus>} backend status.
    */
   async status(...args: MaybeContextualArg<any>): Promise<TerminalStatus> {
     const { log } = (await this.logCtx(args, "status", true)).for(this.status);
-    const { backend } = this.engine();
     const { settings } = await this.shellSettings(...args);
     const explicit =
       typeof settings.shell === "string"
@@ -573,6 +469,12 @@ export class TerminalLiveService extends Service {
         : "";
     const shell = defaultShell({ explicit: explicit || undefined });
     const shellName = shellDisplayName(shell);
+    const unsupported = websocketSupport();
+    if (unsupported !== undefined) {
+      log.debug("Terminal backend status", { available: false, shellName, cause: unsupported });
+      return { available: false, shell, shellName, cause: unsupported };
+    }
+    const { backend } = this.engine();
     const loaded = await backend.probe();
     log.debug("Terminal backend status", { available: loaded.ok, shellName });
     if (loaded.ok) return { available: true, shell, shellName };

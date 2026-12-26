@@ -3,13 +3,9 @@ import { Service } from "@decaf-ts/core";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer, get } from "node:http";
-import type { IncomingMessage } from "node:http";
-import {
-  TerminalLiveService,
-  TerminalSseWriter,
-} from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import type { TerminalStreamSink } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { UpdateSourceService } from "../../../../src/backend/core/updates/UpdateSourceService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
 import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
 import { childEnvironment, environmentWithoutInternalNames } from "../../../../src/backend/core/tools/childEnvironment";
@@ -87,6 +83,7 @@ describe("terminal live review", () => {
 
   beforeEach(() => {
     resetTerminalServices();
+    new UpdateSourceService();
     const fake = fakeNodePty();
     ptys = fake.ptys;
     live = new TerminalLiveService();
@@ -202,45 +199,47 @@ describe("terminal live review", () => {
 
   it("C3 a page that reads slowly keeps its stream; one that reads nothing loses it", async () => {
     live.configure({ stallMs: 400, stallBytes: 64 << 20 });
-    const server = createServer((request, response) => {
-      live.connect(request.url!.slice(1), new TerminalSseWriter(response));
-    });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    const port = (server.address() as { port: number }).port;
-    const open = (client: string) =>
-      new Promise<IncomingMessage>((done) => get(`http://127.0.0.1:${port}/${client}`, done));
-    try {
-      const slow = await open("slow");
-      let read = 0;
-      let ended = false;
-      slow.on("close", () => (ended = true));
-      slow.on("data", (chunk: Buffer) => {
-        read += chunk.length;
-        slow.pause();
-        setTimeout(() => slow.resume(), 5);
-      });
-      await live.attach("slow", { id: "t" });
-      // One write that takes many times the bound to leave.
-      ptys[0].data("x".repeat(24 << 20));
-      await delay(1500);
-      expect(read).toBeLessThan(24 << 20);
-      expect(ended).toBe(false);
-      slow.destroy();
-
-      const dead = await open("dead");
-      dead.pause();
-      await live.attach("dead", { id: "t2" });
-      let cut = false;
-      const drop = vi.spyOn(live as any, "drop").mockImplementation(() => (cut = true));
-      ptys[1].data("x".repeat(24 << 20));
-      await delay(2000);
-      expect(cut).toBe(true);
-      drop.mockRestore();
-      dead.destroy();
-    } finally {
-      server.closeAllConnections();
-      server.close();
+    /** A sink with the back-pressure contract of the updates entry: full while it does not drain. */
+    class PacedSink implements TerminalStreamSink {
+      events: TerminalStreamEvent[] = [];
+      blocked = false;
+      private readonly drains = new Set<() => void>();
+      send(event: TerminalStreamEvent): boolean {
+        this.events.push(event);
+        return !this.blocked;
+      }
+      onDrain(listener: () => void): () => void {
+        this.drains.add(listener);
+        return () => this.drains.delete(listener);
+      }
+      onClose(): void {
+        // The stream of the test ends with the service; nothing to wait for.
+      }
+      drain(): void {
+        this.blocked = false;
+        for (const listener of [...this.drains]) listener();
+      }
     }
+    const slow = new PacedSink();
+    live.connect("slow", slow);
+    await live.attach("slow", { id: "t" });
+    slow.blocked = true;
+    // One write that takes many times the bound to leave, with a reader that waits and closes.
+    ptys[0].data("x".repeat(24 << 20));
+    await delay(50);
+    slow.drain();
+    await delay(600);
+    expect(slow.events.some((event) => event.type === "data")).toBe(true);
+
+    const dead = new PacedSink();
+    live.connect("dead", dead);
+    await live.attach("dead", { id: "t2" });
+    dead.blocked = true;
+    const drop = vi.spyOn(live as any, "drop");
+    ptys[1].data("x".repeat(24 << 20));
+    await delay(700);
+    expect(drop).toHaveBeenCalled();
+    drop.mockRestore();
   });
 
   it("C6 a stream with the same client id replaces the old one", async () => {

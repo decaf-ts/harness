@@ -1,14 +1,17 @@
 /**
  * @module harness-terminal/shared/live
- * @description Contracts of the live terminal routes, the multiplexed event stream and the terminal tab settings.
+ * @description Contracts of the live terminal routes, the updates item and the terminal tab settings.
  * @summary Shared by the server routes and the Angular client. Every live terminal has its own id (the
- * tab id minted by the page), lives in the server's in-memory table and streams its raw output over one
- * event stream per page. This module declares the requests, responses and stream events without any
- * Node, Nest or Angular dependency.
+ * tab id minted by the page), lives in the server's in-memory table and sends its raw output as pieces
+ * of the `Terminal` updates item of its page. This module declares the requests, responses and stream
+ * events without any Node, Nest or Angular dependency.
  */
 import type { Model } from "@decaf-ts/decorator-validation";
 import { TERMINAL_DEFAULTS } from "./constants/defaults";
 import type { TerminalSettings } from "./models/TerminalSettings";
+
+/** Update item of the live terminals of one page; the item is the page client id. */
+export const TERMINAL_UPDATES = "Terminal";
 
 /**
  * @description Limits and defaults of the live terminal surface
@@ -241,7 +244,7 @@ export interface TerminalSettingsEvent {
   settings: TerminalSettingsData;
 }
 
-/** Every event carried by the `GET /terminal/live/:client` stream. */
+/** Every event carried as a piece of the `Terminal` updates item of a page. */
 export type TerminalStreamEvent =
   | TerminalReadyEvent
   | TerminalReplayEvent
@@ -259,13 +262,13 @@ export type TerminalStreamEvent =
  * @memberOf module:harness-terminal
  */
 export interface TerminalStreamOptions {
-  /** Aborts the stream request. */
+  /** Aborts the stream: it stops observing the item and settles. */
   signal: AbortSignal;
-  /** Called for every parsed stream event. */
+  /** Called for every piece of the item. */
   onEvent: (event: TerminalStreamEvent) => void;
-  /** Called once the stream response is open. */
+  /** Called when the item is followed (the entry's `changed()`). */
   onOpen?: () => void;
-  /** Called on a transport or non-OK response failure. */
+  /** Called on a lost connection, with its reason. */
   onError?: (error: unknown) => void;
   /** Called when the stream ends without cancellation. */
   onClose?: () => void;
