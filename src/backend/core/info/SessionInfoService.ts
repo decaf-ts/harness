@@ -98,7 +98,7 @@ export class SessionInfoService extends Service {
 
   /**
    * @description Attach the live parts of the session info
-   * @param {SessionInfoParts} parts - connectors and the session log.
+   * @param {SessionInfoParts} parts - the connectors answer, instruction files, subagents, jobs, session log and folder resolver.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {function(): void} detaches the parts.
    */
@@ -239,7 +239,8 @@ export class SessionInfoService extends Service {
    * @description Read the instruction files whose text entered the prompt
    * @summary The answer keeps the loader's order. A file really inside the conversation folder
    * (links followed) gets its name and its path relative to that folder; every other file gets
-   * only its name, saying where it is, with the home folder shown as `~`.
+   * only its name, saying where it is, with the home folder shown as `~`. When the conversation
+   * folder cannot be resolved no file gets a path.
    * @param {string} sessionId - the conversation id.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionInstructionsAnswer>} the instruction files.
@@ -256,7 +257,10 @@ export class SessionInfoService extends Service {
     const source = this.parts.instructions;
     if (!source) return { files: [] };
     const folder = await this.conversationFolder(session, source);
-    const realFolder = await realTarget(folder).catch(() => folder);
+    const realFolder =
+      folder === undefined
+        ? undefined
+        : await realTarget(folder).catch(() => folder);
     const realHome = source.homeDir
       ? await realTarget(source.homeDir).catch(() => source.homeDir)
       : undefined;
@@ -265,7 +269,7 @@ export class SessionInfoService extends Service {
       const realFile = await realTarget(file.absolutePath).catch(
         () => file.absolutePath
       );
-      if (isPathInside(realFolder, realFile)) {
+      if (realFolder !== undefined && isPathInside(realFolder, realFile)) {
         files.push({
           name: basename(realFile),
           path: toPosix(relative(realFolder, realFile)),
@@ -281,12 +285,12 @@ export class SessionInfoService extends Service {
   private async conversationFolder(
     session: Session,
     source: SessionInstructionsSource
-  ): Promise<string> {
+  ): Promise<string | undefined> {
     if (!this.parts.folderOf) return source.workspaceRoot;
     try {
       return await this.parts.folderOf(session);
     } catch {
-      return source.workspaceRoot;
+      return undefined;
     }
   }
 

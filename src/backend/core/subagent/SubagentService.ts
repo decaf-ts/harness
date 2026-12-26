@@ -132,7 +132,7 @@ export class SubagentService extends Service {
   private maxStepsRef?: number;
   private readonly providers = new Map<string, SubagentProvider>();
   private readonly active = new Map<string, ActiveChild>();
-  private readonly changeListeners = new Set<() => void>();
+  private readonly changeListeners = new Set<(conversations: string[]) => void>();
 
   constructor() {
     super();
@@ -372,7 +372,7 @@ export class SubagentService extends Service {
       startedAt: Date.now(),
       detach,
     });
-    this.notifyChange();
+    this.notifyChange(parentSessionId);
 
     log.info(`Started ${provider.name} subagent child`, {
       childSessionId,
@@ -447,7 +447,7 @@ export class SubagentService extends Service {
     } finally {
       this.active.delete(childSessionId);
       detach?.();
-      this.notifyChange();
+      this.notifyChange(parentSessionId);
     }
   }
 
@@ -531,7 +531,7 @@ export class SubagentService extends Service {
       startedAt: Date.now(),
       detach,
     });
-    this.notifyChange();
+    this.notifyChange(descriptor.parentSessionId);
 
     log.info(`Continuing ${provider.name} subagent child`, {
       childSessionId,
@@ -627,7 +627,7 @@ export class SubagentService extends Service {
     } finally {
       this.active.delete(childSessionId);
       detach?.();
-      this.notifyChange();
+      this.notifyChange(descriptor.parentSessionId);
     }
   }
 
@@ -648,7 +648,7 @@ export class SubagentService extends Service {
     if (!active) return false;
     const detail = nonEmpty(reason) ?? "cancelled through the subagent control surface";
     active.controller.abort(detail);
-    this.notifyChange();
+    this.notifyChange(active.parentSessionId);
     await this.sessionLog
       .append(id, SUBAGENT_CANCELLED_EVENT_TYPE, { reason: detail }, ...args)
       .catch(() => undefined);
@@ -667,12 +667,13 @@ export class SubagentService extends Service {
   /**
    * @description Subscribe to changes of the running child set
    * @summary The listener is called when a child starts, is continued, starts
-   * being stopped or leaves the active set. A failing listener never interrupts
-   * the child it reports.
-   * @param {function(): void} listener - called after each change.
+   * being stopped or leaves the active set, with the ids of its parent session
+   * and every active ancestor (the conversations whose task lists include it).
+   * A failing listener never interrupts the child it reports.
+   * @param {function(string[]): void} listener - called with the affected session ids after each change.
    * @return {function(): void} how to stop listening.
    */
-  onChange(listener: () => void): () => void {
+  onChange(listener: (conversations: string[]) => void): () => void {
     this.changeListeners.add(listener);
     return () => {
       this.changeListeners.delete(listener);
@@ -730,10 +731,17 @@ export class SubagentService extends Service {
     return [...found];
   }
 
-  private notifyChange(): void {
+  private notifyChange(parentSessionId: string): void {
+    const conversations = new Set<string>();
+    let cursor: string | undefined = parentSessionId;
+    while (cursor && !conversations.has(cursor)) {
+      conversations.add(cursor);
+      cursor = this.active.get(cursor)?.parentSessionId;
+    }
+    const ids = [...conversations];
     for (const listener of [...this.changeListeners]) {
       try {
-        listener();
+        listener(ids);
       } catch {
         // A listener failure must not break the child lifecycle.
       }

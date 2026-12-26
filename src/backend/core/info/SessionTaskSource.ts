@@ -16,7 +16,7 @@ export interface SessionTaskSourceDependencies {
   sessions: Pick<SessionLogService, "getSession">;
   /** Subscribes to the job events of one owner. */
   jobs: Pick<HarnessJobService, "subscribe">;
-  /** Notified when a subagent starts, is continued, is stopped or ends. */
+  /** Notified with the affected session ids when a subagent starts, is continued, is stopped or ends. */
   subagents: Pick<SubagentService, "onChange">;
 }
 
@@ -24,8 +24,9 @@ export interface SessionTaskSourceDependencies {
  * @description The background tasks of a conversation as a source of updates
  * @summary An item is a conversation id. `check` refuses an unknown conversation;
  * `open` listens to the job events of that owner, ignoring the `output` and
- * `progress` events, and to every change of the running subagents. It has the
- * shape of the `UpdateSource` of `@decaf-ts/harness/shared`.
+ * `progress` events, and to changes of running subagents whose parent chain
+ * contains that conversation. It has the shape of the `UpdateSource` of
+ * `@decaf-ts/harness/shared`.
  * @class SessionTaskSource
  * @category Core
  */
@@ -63,7 +64,10 @@ export class SessionTaskSource {
       if (event.type === "output" || event.type === "progress") return;
       changed();
     });
-    const stopAgents = this.deps.subagents.onChange(() => changed());
+    const stopAgents = this.deps.subagents.onChange((conversations) => {
+      if (!conversations.includes(id)) return;
+      changed();
+    });
     let closed = false;
     return () => {
       if (closed) return;

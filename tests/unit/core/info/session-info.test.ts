@@ -511,6 +511,26 @@ describe("session info service (unit)", () => {
     expect(tools.has("mcp__ok__echo")).toBe(true);
   });
 
+  it("N4 tells apart two connectors with the same name", async () => {
+    const tools = registry();
+    const duplicate = {
+      args: [FIXTURE],
+      env: { MCP_FIXTURE_ID: "dup" },
+      toolCallTimeoutMs: 15_000,
+    };
+    const bundle = registerMcpBundle(tools, {
+      configs: [serverConfig("dup", duplicate), serverConfig("dup", duplicate)],
+      loader: loadPackagedMcpModule,
+    });
+    cleanups.push(() => bundle.dispose());
+    await bundle.ready;
+    expect(bundle.connectors().connectors).toEqual([
+      { name: "dup", state: "connected" },
+      { name: "dup", state: "failed", reason: "unknown" },
+    ]);
+    expect(tools.has("mcp__dup__echo")).toBe(true);
+  });
+
   it("C3 neither the answer nor the log holds a secret", async () => {
     const token = `secret-token-${randomUUID()}`;
     const address = `https://mcp.example.invalid/${token}`;
@@ -1007,6 +1027,89 @@ describe("session info service (unit)", () => {
     expect(await answerFor(noneWs)).toEqual([]);
   });
 
+  it("N3 tells only the conversation of the agent and its ancestors", async () => {
+    const fixture = await setupTasks({ maxDepth: 2 });
+    const closes: Array<() => void> = [];
+    try {
+      const { graph, jobs, llm, runs } = fixture;
+      const parentP = await graph.sessions.createSession({
+        title: "notify P",
+        model: "mock-model",
+      });
+      const parentQ = await graph.sessions.createSession({
+        title: "notify Q",
+        model: "mock-model",
+      });
+      const source = new SessionTaskSource({
+        sessions: graph.sessions,
+        jobs,
+        subagents: graph.subagents,
+      });
+      let pChanges = 0;
+      let qChanges = 0;
+      closes.push(
+        await source.open(parentP.sessionId, () => {
+          pChanges += 1;
+        })
+      );
+      closes.push(
+        await source.open(parentQ.sessionId, () => {
+          qChanges += 1;
+        })
+      );
+
+      const qAgentId = `subagent-q-${randomUUID()}`;
+      const qRun = graph.subagents.start({
+        parentSessionId: parentQ.sessionId,
+        prompt: "Q_AGENT",
+        label: "q agent",
+        childSessionId: qAgentId,
+      });
+      runs.push(qRun);
+      await waitUntil(() => graph.subagents.isActive(qAgentId));
+      await waitUntil(() => llm.has("Q_AGENT"));
+      expect(pChanges).toBe(0);
+      expect(qChanges).toBeGreaterThan(0);
+      const qOwn = qChanges;
+
+      const pAgentId = `subagent-p-${randomUUID()}`;
+      const pRun = graph.subagents.start({
+        parentSessionId: parentP.sessionId,
+        prompt: "P_AGENT",
+        label: "p agent",
+        childSessionId: pAgentId,
+      });
+      runs.push(pRun);
+      await waitUntil(() => graph.subagents.isActive(pAgentId));
+      await waitUntil(() => llm.has("P_AGENT"));
+      expect(pChanges).toBeGreaterThan(0);
+      expect(qChanges).toBe(qOwn);
+
+      const pBeforeNested = pChanges;
+      const nestedId = `subagent-nested-${randomUUID()}`;
+      const nestedRun = graph.subagents.start({
+        parentSessionId: pAgentId,
+        prompt: "NESTED_AGENT",
+        label: "nested agent",
+        childSessionId: nestedId,
+      });
+      runs.push(nestedRun);
+      await waitUntil(() => graph.subagents.isActive(nestedId));
+      await waitUntil(() => llm.has("NESTED_AGENT"));
+      expect(pChanges).toBeGreaterThan(pBeforeNested);
+      expect(qChanges).toBe(qOwn);
+
+      const pBeforeCancel = pChanges;
+      await graph.subagents.cancel(qAgentId);
+      expect(qChanges).toBeGreaterThan(qOwn);
+      expect(pChanges).toBe(pBeforeCancel);
+      await qRun.catch(() => undefined);
+    } finally {
+      while (closes.length) closes.pop()!();
+      await fixture.cleanup();
+    }
+  });
+
   it("C12 gives a path only inside the folder", async () => {
     const root = await tempDir("harness-info-paths-");
     cleanups.push(() => removeDir(root));
@@ -1067,5 +1170,32 @@ describe("session info service (unit)", () => {
     const linkedFile = files.find((file) => file.name === realOutsideFile);
     expect(linkedFile).toBeDefined();
     expect(linkedFile && "path" in linkedFile).toBe(false);
+
+    const failingInfo = new SessionInfoService();
+    const failingDetach = failingInfo.initialize({
+      sessions: loaded.sessions,
+      instructions: {
+        files: loaded.files,
+        workspaceRoot: ws,
+        homeDir: home,
+      },
+      folderOf: async () => {
+        throw new Error("conversation folder is gone");
+      },
+    });
+    try {
+      const unresolved = (await failingInfo.instructions(session.sessionId))
+        .files;
+      expect(unresolved).toHaveLength(4);
+      expect(unresolved.some((file) => "path" in file)).toBe(false);
+      const realConversationFile = posix(
+        await realTarget(join(sub, "AGENTS.md"))
+      );
+      expect(
+        unresolved.find((file) => file.name === realConversationFile)
+      ).toBeDefined();
+    } finally {
+      failingDetach();
+    }
   });
 });

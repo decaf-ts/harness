@@ -497,8 +497,8 @@ export function connectorFailureMessage(failure: McpConnectorFailure): string {
  * @description Register MCP tools from the environment and return a handle
  * @summary Loads the packaged manager lazily and connects each configured server by itself: a failure
  * goes on to the next server and is kept on the handle, in `lastError()` and in the connector answer.
- * A failure is answered before any fallback, and a configured server joins its manager view by the
- * trimmed name the manager uses. Each server's tools are registered on the supplied registry. With no
+ * A failure is recorded per configured entry and answered before any fallback; a configured server
+ * joins its manager view by the trimmed name the manager uses. Each server's tools are registered on the supplied registry. With no
  * configured servers this is a cheap no-op. An invalid setting or a manager that cannot be loaded is
  * captured on the handle instead of rejecting unhandled.
  * @param {ToolRegistry} tools - the harness registry to register tools on.
@@ -529,7 +529,7 @@ export function registerMcpBundle(
   let configurationFailed = false;
   let unavailable = false;
   let manager: McpManagerLike | undefined;
-  const serverFailures = new Map<string, unknown>();
+  const serverFailures = new Map<number, unknown>();
   const localDisposers: Array<() => void> = [];
   const ready = (async () => {
     try {
@@ -588,13 +588,14 @@ export function registerMcpBundle(
     localDisposers.push(() => {
       void bridge.dispose();
     });
-    for (const config of configs) {
+    for (let index = 0; index < configs.length; index += 1) {
       if (disposed) return;
+      const config = configs[index];
       try {
         await bridge.addServer(config);
       } catch (error: unknown) {
         failure = error;
-        serverFailures.set(config.serverName, error);
+        serverFailures.set(index, error);
         options.onFailure?.({
           name: config.serverName,
           ...describeConnectorFailure(error),
@@ -610,12 +611,15 @@ export function registerMcpBundle(
       (manager?.listServers() ?? []).map((view) => [view.name, view])
     );
     return {
-      connectors: (configs ?? []).map((config): SessionConnectorInfo => {
+      connectors: (configs ?? []).map((config, index): SessionConnectorInfo => {
         const name = config.serverName;
         if (config.enabled === false) return { name, state: "off" };
-        const failure = serverFailures.get(name);
-        if (failure !== undefined) {
-          return { name, state: "failed", ...describeConnectorFailure(failure) };
+        if (serverFailures.has(index)) {
+          return {
+            name,
+            state: "failed",
+            ...describeConnectorFailure(serverFailures.get(index)),
+          };
         }
         const view = views.get(name.trim());
         if (view) {
@@ -625,7 +629,7 @@ export function registerMcpBundle(
             return {
               name,
               state: "failed",
-              ...describeConnectorFailure(serverFailures.get(name)),
+              ...describeConnectorFailure(serverFailures.get(index)),
             };
           }
           return { name, state: "off" };
