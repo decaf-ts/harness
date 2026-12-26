@@ -10,7 +10,8 @@ import type { ConnectionAdapter } from "./ConnectionAdapter";
  * @description The WebSocket side of {@link ConnectionAdapter}
  * @summary One socket for all the items of the adapter. The first message carries the token and the
  * list of topics, the next ones the list only. After a drop it connects again, waiting 1 s, doubled
- * up to 10 s.
+ * up to 10 s until the server says something: a socket that opens and is refused (token) keeps
+ * the wait growing.
  * @class WebSocketDispatcher
  * @extends Dispatch
  */
@@ -75,11 +76,12 @@ export class WebSocketDispatcher extends Dispatch<ConnectionAdapter> {
     const socket = new WebSocket(url);
     this.socket = socket;
     this.sent = undefined;
-    socket.onopen = () => {
+    socket.onopen = () => this.send();
+    socket.onmessage = (message) => {
+      // Not on open: the token is judged after it.
       this.wait = UPDATES_LIMITS.retryMinMs;
-      this.send();
+      void this.deliver(String(message.data));
     };
-    socket.onmessage = (message) => void this.deliver(String(message.data));
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = undefined;

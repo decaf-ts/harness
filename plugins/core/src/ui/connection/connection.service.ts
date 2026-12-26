@@ -4,6 +4,7 @@
  */
 import { Injectable, InjectionToken, inject } from "@angular/core";
 import { connectionType, type ConnectionType } from "@decaf-ts/harness/shared";
+import { Logging } from "@decaf-ts/logging";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessPreferencesService } from "@harness/ui";
 import type { ConnectionAdapter } from "./ConnectionAdapter";
 
@@ -75,6 +76,10 @@ export class DcfHarnessConnectionService {
 
   private run(task: () => Promise<void>): void {
     // A connection that could not be made leaves the screen as it was read.
-    this.queue = this.queue.then(task).catch(() => undefined);
+    this.queue = this.queue.then(task).catch((error: unknown) => {
+      Logging.for("DcfHarnessConnectionService").error(
+        `Updates not observed: ${error instanceof Error ? error.message : String(error)}`
+      );
+    });
   }
 }
