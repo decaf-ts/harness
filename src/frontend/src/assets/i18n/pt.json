@@ -488,6 +488,94 @@
           "hint": "Edite a cadeia de modelos principal, económica e de fallback no editor de encaminhamento.",
           "open": "Abrir editor de encaminhamento"
         }
+      },
+      "runners": {
+        "assign": "Atribuir",
+        "assigned": "Atribuído",
+        "assigning": "Atribuindo…",
+        "assignment": "Atribuição",
+        "authState": {
+          "authenticated": "Autenticado",
+          "missing": "Credenciais ausentes",
+          "notRequired": "Nenhuma credencial necessária",
+          "unknown": "Desconhecido"
+        },
+        "capabilities": "Capacidades",
+        "count": "Executores",
+        "credentials": "Credenciais",
+        "empty": "Nenhum executor de agentes está registrado.",
+        "error": "Não foi possível carregar os executores.",
+        "health": "Integridade",
+        "healthState": {
+          "degraded": "Degradado",
+          "healthy": "Íntegro",
+          "unavailable": "Indisponível"
+        },
+        "loading": "Carregando executores…",
+        "missingCredentials": "Credencial ausente",
+        "noCapabilities": "Nenhuma capacidade declarada",
+        "notAssigned": "Não atribuído",
+        "notRegistered": "Não registrado",
+        "order": "Ordem",
+        "plugin": "Plugin",
+        "presentCredentials": "Credencial presente",
+        "refresh": "Atualizar",
+        "refreshing": "Atualizando…",
+        "register": "Registrar",
+        "registered": "Registrado",
+        "registering": "Registrando…",
+        "registration": "Registro",
+        "retry": "Tentar novamente",
+        "routing": {
+          "agent": "Definição do agente",
+          "board": "Cartão do quadro / sessão",
+          "model": "Encaminhamento de modelo",
+          "runner": "Seleção de executor",
+          "stream": "Fluxo de eventos → transcrição",
+          "tools": "Ferramentas e espaço de trabalho"
+        },
+        "routingHint": "O executor é escolhido por sessão, tarefa ou bloco de fluxo",
+        "routingTitle": "Como uma execução é encaminhada",
+        "spec": {
+          "mode": "Modo",
+          "modeCli": "CLI",
+          "modeNative": "No processo",
+          "no": "Não",
+          "resume": "Retomada",
+          "streaming": "Streaming",
+          "tools": "Ferramentas",
+          "yes": "Sim"
+        },
+        "subtitle": "Executores de agentes disponíveis para a execução de tarefas.",
+        "test": {
+          "check": {
+            "auth": "Credenciais",
+            "plugin": "Plugin",
+            "registration": "Registro"
+          },
+          "hint": "Verificação ao vivo de cada executor a partir do plugin, credencial e registro",
+          "state": {
+            "fail": "Bloqueado",
+            "pass": "Pronto",
+            "pending": "Não registrado",
+            "warn": "Degradado"
+          },
+          "title": "Prontidão do executor",
+          "value": {
+            "authMissing": "ausente",
+            "authReady": "pronto",
+            "authUnknown": "desconhecido",
+            "notRegistered": "não registrado",
+            "pluginDisabled": "desativado",
+            "pluginEnabled": "ativo",
+            "pluginMissing": "não instalado",
+            "pluginUnknown": "desconhecido",
+            "registered": "registrado"
+          }
+        },
+        "title": "Executores",
+        "unassign": "Desatribuir",
+        "unassigning": "Desatribuindo…"
       }
     },
     "app": {
@@ -632,6 +720,13 @@
         "workspace": "Workspace",
         "pickProject": "Selecione um projeto",
         "pickWorkspace": "Selecione um workspace"
+      },
+      "decisions": {
+        "chosen": "Escolhido",
+        "discuss": "Discutir",
+        "empty": "Sem decisões para esta sessão.",
+        "recommended": "recomendado",
+        "title": "Decisões"
       }
     },
     "composer": {
@@ -972,6 +1067,89 @@
         "updatedAt": {
           "label": "Atualizado em"
         }
+      },
+      "skills": {
+        "blocker": {
+          "eval": "Confirme a etapa de avaliação antes de aplicar.",
+          "evolution": "Reconheça a saída da evolução antes de aplicar.",
+          "invalid-name": "Informe um nome de habilidade kebab-case válido.",
+          "no-sources": "Selecione ao menos uma habilidade para combinar.",
+          "preview": "A operação está bloqueada; resolva os avisos da pré-visualização.",
+          "root": "Reconheça a raiz personalizada antes de aplicar.",
+          "scope": "Revise os limites de escopo antes de aplicar.",
+          "unchanged-name": "O novo nome é igual ao atual."
+        },
+        "cancel": "Cancelar",
+        "close": "Fechar",
+        "col": {
+          "actions": "Ações",
+          "layer": "Camada",
+          "links": "Links",
+          "name": "Habilidade",
+          "root": "Raiz",
+          "version": "Versão"
+        },
+        "empty": "Nenhuma habilidade de memória foi descoberta ainda.",
+        "error": "Habilidades de memória indisponíveis: {message}",
+        "evolution": {
+          "hint": "Desativar opta todas as habilidades de memória por sair da evolução. Habilidades individuais ainda podem declarar disable-evolution.",
+          "optOutBadge": "evolução desativada",
+          "toggle": "Permitir que habilidades de memória evoluam"
+        },
+        "hint": "Renomeie ou combine habilidades de memória com uma pré-visualização de reescrita de links, reveja o escopo e escolha onde elas vivem.",
+        "history": {
+          "action": "Histórico",
+          "empty": "Sem histórico de renomeação ou combinação para esta habilidade.",
+          "from": "de",
+          "title": "Histórico de {name}",
+          "undo": "Desfazer"
+        },
+        "merge": {
+          "action": "Combinar",
+          "apply": "Combinar habilidades",
+          "confirmEval": "Confirmei a etapa de avaliação da habilidade combinada.",
+          "confirmEvolution": "Reconheço que uma habilidade afetada optou por sair da evolução.",
+          "confirmScope": "Revisei os limites de escopo combinados.",
+          "evalCount": "{count} casos de avaliação salvos",
+          "evalTitle": "Etapa de avaliação",
+          "inScope": "No escopo",
+          "noScope": "Nenhum limite de escopo declarado.",
+          "noSources": "Não há outras habilidades para combinar.",
+          "outOfScope": "Fora do escopo",
+          "scopeTitle": "Escopo",
+          "sources": "Habilidades a combinar nesta",
+          "title": "Combinar em {name}"
+        },
+        "preview": {
+          "after": "Depois",
+          "before": "Antes",
+          "changed": "Vai mudar",
+          "noLinks": "Nenhum link de descoberta aponta para estas habilidades.",
+          "readOnly": "Somente leitura",
+          "state": "Estado",
+          "summary": "{changed} alterados · {unchanged} inalterados · {readOnly} somente leitura",
+          "title": "Reescrita de links antes / depois",
+          "unchanged": "Inalterado"
+        },
+        "refresh": "Atualizar descoberta",
+        "rename": {
+          "action": "Renomear",
+          "apply": "Renomear habilidade",
+          "hint": "Letras minúsculas, dígitos e hífens simples (por exemplo, release-checklist).",
+          "label": "Novo nome da habilidade",
+          "title": "Renomear {name}"
+        },
+        "root": {
+          "button": "Raiz das habilidades",
+          "deduped": "Raízes deduplicadas",
+          "hint": "Um caminho absoluto ou ~/. O plugin o deduplica contra as raízes internas com realpath; links simbólicos e escapes são rejeitados.",
+          "invalid": "Informe um caminho absoluto ou ~/ sem caracteres NUL.",
+          "label": "Raiz personalizada",
+          "save": "Salvar raiz",
+          "title": "Raiz personalizada de habilidades"
+        },
+        "tableCaption": "Habilidades de memória com camada, raiz, número de links e versão.",
+        "title": "Habilidades de memória"
       }
     },
     "workflow": {
@@ -1002,18 +1180,150 @@
           "tools": "Ferramentas (separadas por vírgulas)",
           "runner": "Executor",
           "persona": "Persona"
-        }
+        },
+        "agent": "Agente",
+        "command": "Comando",
+        "condition": "Condição",
+        "empty": "Selecione um bloco para editar",
+        "label": "Etiqueta",
+        "message": "Mensagem",
+        "model": "Modelo",
+        "options": "Opções de decisão (separadas por vírgulas)",
+        "pickAgent": "Selecione um agente",
+        "prompt": "Prompt",
+        "remove": "Remover bloco",
+        "title": "Inspetor de blocos"
       },
       "stage": {
         "tone": {
-          "branch": "Ramificação"
-        }
+          "branch": "Ramificação",
+          "agent": "Agente",
+          "deterministic": "Determinístico",
+          "human": "Humano",
+          "llm": "LLM"
+        },
+        "gate": "portão",
+        "held": "portão",
+        "label": "Tela do fluxo de trabalho",
+        "legend": "Tipos de bloco",
+        "scrollHint": "Desloque a tela na horizontal e na vertical para alcançar todos os blocos.",
+        "selectNode": "selecionar este bloco",
+        "selected": "selecionado"
       },
       "meta": {
         "nodes": "nós",
         "gates": "portões humanos",
         "cap": "teto",
         "perRun": "/ execução"
+      },
+      "action": {
+        "new": "Novo fluxo",
+        "publish": "Publicar",
+        "save": "Guardar",
+        "validate": "Validar"
+      },
+      "badge": {
+        "deterministic": "Determinístico",
+        "llm": "LLM",
+        "mixed": "Misto"
+      },
+      "class": {
+        "control": "Controlo",
+        "deterministic": "Determinístico",
+        "llm": "LLM"
+      },
+      "edges": {
+        "add": "Ligar",
+        "always": "Sempre",
+        "from": "Bloco de origem",
+        "remove": "Remover",
+        "title": "Ligações",
+        "to": "Bloco de destino"
+      },
+      "field": {
+        "name": "Nome"
+      },
+      "palette": {
+        "add": "Adicionar bloco",
+        "agent": {
+          "description": "Delegar a um agente Studio",
+          "label": "Agente"
+        },
+        "branch": {
+          "description": "Encaminhamento condicional",
+          "label": "Ramificação"
+        },
+        "command": {
+          "description": "Comando determinístico",
+          "label": "Comando"
+        },
+        "hint": "Escolha um bloco para o adicionar à tela.",
+        "human": {
+          "description": "Pausar para decisão humana",
+          "label": "Portão humano"
+        },
+        "llm": {
+          "description": "Uma chamada ao modelo",
+          "label": "LLM"
+        },
+        "merge": {
+          "description": "Juntar caminhos paralelos",
+          "label": "Junção"
+        },
+        "notify": {
+          "description": "Emitir uma notificação",
+          "label": "Notificar"
+        },
+        "parallel": {
+          "description": "Dividir em paralelo",
+          "label": "Paralelo"
+        },
+        "title": "Paleta de blocos",
+        "trigger": {
+          "description": "Ponto de entrada do fluxo",
+          "label": "Gatilho"
+        }
+      },
+      "run": {
+        "block": "Bloco",
+        "cancel": "Cancelar",
+        "cancelling": "A cancelar…",
+        "cost": "Custo",
+        "duration": "Duração",
+        "elapsed": "Decorrido",
+        "error": "Erro",
+        "finished": "Fim",
+        "gate": "À espera de decisão em",
+        "input": "Entrada da execução",
+        "live": "Em direto",
+        "logs": "Registos dos blocos",
+        "output": "Saída",
+        "start": "Executar",
+        "started": "Início",
+        "starting": "A iniciar…",
+        "status": "Estado",
+        "title": "Execução",
+        "tokens": "Tokens",
+        "total": "Custo total",
+        "waiting": "À espera do primeiro bloco…"
+      },
+      "runs": {
+        "empty": "Ainda não há execuções",
+        "hint": "Selecione uma execução para inspecionar blocos, custo e registos",
+        "load": "Carregar",
+        "title": "Execuções"
+      },
+      "title": "Fluxos de trabalho",
+      "toolbar": {
+        "addBlock": "Adicionar bloco",
+        "addLabel": "Bloco a adicionar",
+        "hint": "Adicione um bloco aqui ou a partir da paleta e selecione qualquer bloco para o editar no inspetor.",
+        "noSelection": "Nenhum bloco selecionado",
+        "selectLabel": "Selecionar bloco"
+      },
+      "validation": {
+        "invalid": "O fluxo tem problemas",
+        "valid": "O fluxo é válido"
       }
     },
     "creator": {
@@ -1276,7 +1586,102 @@
       "promptWorkspace": "Área de comparação de prompts",
       "back": "Voltar às avaliações",
       "verdict": "Veredito",
-      "variant": "Variante"
+      "variant": "Variante",
+      "aOutput": "Saída base",
+      "aVsB": "Comparação de variantes",
+      "actual": "Real",
+      "addVariant": "Adicionar variante",
+      "adopt": "adotar",
+      "avgScore": "Pontuação média",
+      "bOutput": "Saída da variante",
+      "basePrompt": "Prompt base",
+      "baseline": "Base",
+      "candidate": "candidato",
+      "case": "Caso",
+      "caseInput": "Entrada do caso (dados fixos)",
+      "cases": "Casos",
+      "comparison": "Comparação de modelo / prompt",
+      "control": "controlo",
+      "costDelta": "Delta de custo",
+      "costPerRun": "Custo / execução",
+      "dataset": "Dados",
+      "definition": "Definição do conjunto",
+      "delta": "Δ vs base",
+      "distribution": "Distribuição de pontuação",
+      "duplicate": "Duplicar",
+      "duration": "Duração",
+      "expected": "Esperado",
+      "export": "Exportar relatório",
+      "fail": "falhou",
+      "failingCases": "Casos com falha",
+      "failuresByGrader": "Falhas por avaliador",
+      "fixed": "corrigiu",
+      "gateNoDrop": "nenhuma métrica caiu além do limite",
+      "gatePolicy": "Gate de regressão",
+      "graders": "Avaliadores",
+      "groundTruth": "Verdade de referência",
+      "leadingVariant": "Variante líder",
+      "loading": "Carregando avaliações…",
+      "model": "Modelo",
+      "modelOutput": "Saída do modelo",
+      "models": "Modelo(s)",
+      "newRun": "Nova execução",
+      "noComparison": "Ainda sem linhas de comparação.",
+      "noFailures": "Sem casos com falha.",
+      "noRegressions": "Sem regressões.",
+      "noResults": "Ainda sem resultados de casos.",
+      "noRuns": "Ainda sem execuções.",
+      "noTrend": "Ainda sem execuções.",
+      "openResults": "Resultados",
+      "p50": "p50",
+      "pass": "aprovado",
+      "passRate": "Taxa de aprovação",
+      "playground": "playground",
+      "promote": "Promover",
+      "promoteTarget": "Promover → alvo",
+      "recentRuns": "Execuções recentes",
+      "regressionGate": "Gate de regressão",
+      "rerunFailed": "Reexecutar falhas",
+      "results": "Resultados",
+      "run": "Execução",
+      "runComparison": "Executar comparação",
+      "runHint": "Execute a comparação para ver as pontuações das variantes.",
+      "runner": "Executor",
+      "running": "A executar…",
+      "sameDataset": "Mesmos dados fixos · mesmos avaliadores",
+      "saveAsSuite": "Guardar como conjunto",
+      "schedule": "Agendamento",
+      "score": "Pontuação",
+      "scoring": "Pontuação",
+      "search": "Procurar conjuntos, dados…",
+      "selectCase": "Selecione um caso para inspecionar o seu rasto.",
+      "selectSuite": "Selecione um conjunto para ver a visão geral.",
+      "sideBySide": "lado a lado estilo promptmetheus",
+      "status": "Estado",
+      "stillFailing": "ainda falha",
+      "stop": "Parar",
+      "tab": {
+        "cases": "Casos",
+        "datasets": "Dados",
+        "graders": "Avaliadores",
+        "overview": "Visão geral",
+        "runs": "Execuções",
+        "settings": "Definições"
+      },
+      "tabHint": {
+        "cases": "Casos fixos da revisão de dados fixada.",
+        "datasets": "Dados versionados; uma execução fixa a sua revisão.",
+        "graders": "Avaliadores exato, esquema, regex, contém e juiz LLM.",
+        "runs": "Todas as execuções deste conjunto, execução e resultados.",
+        "settings": "Alvo, modelo em teste, gate e agendamento."
+      },
+      "target": "Alvo",
+      "trend": "Tendência de pontuação (últimas 10 execuções)",
+      "variants": "Variantes",
+      "vsBaseline": "vs base",
+      "weightedScore": "Pontuação ponderada",
+      "when": "Quando",
+      "whereRegressed": "Onde a variante regrediu"
     },
     "integrations": {
       "title": "Integrações",
@@ -1476,7 +1881,30 @@
         "routed": "Encaminhada para",
         "status": "Estado",
         "child": "{title} — {status}"
-      }
+      },
+      "action": {
+        "done": "Marcar como concluída",
+        "resume": "Retomar",
+        "review": "Enviar para revisão",
+        "run": "Executar",
+        "start": "Iniciar"
+      },
+      "empty": "Ainda não há tarefas neste quadro.",
+      "intake": "Importar de",
+      "loading": "Carregando quadro…",
+      "moveRejected": "Não foi possível mover a tarefa: {reason}",
+      "selection": "Tarefa selecionada",
+      "sources": "Fontes do quadro",
+      "status": {
+        "backlog": "Backlog",
+        "blocked": "Bloqueada",
+        "cancelled": "Cancelada",
+        "done": "Concluída",
+        "in_progress": "Em andamento",
+        "in_review": "Em revisão",
+        "todo": "A fazer"
+      },
+      "title": "Quadro"
     },
     "projects": {
       "workspace": {
@@ -1541,12 +1969,87 @@
       "card": {
         "current": "atual",
         "running": "a executar",
-        "spend": "custo"
+        "spend": "custo",
+        "noBranch": "Sem branch",
+        "noDescription": "Sem descrição",
+        "noWorkspace": "Sem workspace",
+        "openTasks": "Tarefas abertas",
+        "workspace": "Workspace"
+      },
+      "createTitle": "Criar projeto",
+      "editNamed": "Editar {name}",
+      "editTitle": "Editar projeto",
+      "empty": "Ainda não há projetos.",
+      "field": {
+        "branch": "Branch",
+        "description": "Descrição",
+        "key": "Chave",
+        "name": "Nome",
+        "project": "Projeto",
+        "visibility": "Visibilidade",
+        "workspace": "Workspace"
+      },
+      "loading": "Carregando projetos…",
+      "new": "Novo projeto",
+      "settingsTitle": "Configurações do projeto",
+      "summary": {
+        "blocked": "Bloqueadas",
+        "done": "Concluídas",
+        "open": "Tarefas abertas",
+        "projects": "Projetos",
+        "title": "Resumo de projetos"
+      },
+      "title": "Projetos",
+      "visibility": {
+        "private": "Privado",
+        "public": "Público",
+        "team": "Equipe"
       }
     },
     "workspaces": {
       "session": {
-        "priceUnknown": "Preço desconhecido"
+        "priceUnknown": "Preço desconhecido",
+        "assistant": "Agente",
+        "back": "Todos os workspaces",
+        "changedFiles": "Ficheiros alterados",
+        "changedFilesEmpty": "Nenhuma alteração de ficheiros está registada para esta sessão.",
+        "checks": "Verificações",
+        "checksEmpty": "Nenhuma verificação está registada para esta sessão.",
+        "cost": "Custo desta sessão",
+        "costEmpty": "Nenhum custo está registado para esta sessão.",
+        "diff": "Diferenças",
+        "inspector": "Inspetor",
+        "loading": "A carregar sessão…",
+        "new": "Nova sessão",
+        "openChat": "Abrir no chat",
+        "pending": "Em curso",
+        "reasoning": "Raciocínio",
+        "select": "Selecione uma sessão para ler a transcrição.",
+        "sessionTotal": "Total da sessão",
+        "sessions": "Sessões",
+        "sessionsEmpty": "Nenhuma sessão está registada para este workspace.",
+        "tab": {
+          "checks": "Verificações",
+          "files": "Ficheiros",
+          "graph": "Grafo da execução",
+          "usage": "Utilização"
+        },
+        "title": "Workspace",
+        "tokens": {
+          "input": "Entrada",
+          "output": "Saída",
+          "reasoning": "Raciocínio"
+        },
+        "tool": {
+          "done": "concluído",
+          "error": "falhou",
+          "pending": "a executar"
+        },
+        "toolInput": "Entrada da ferramenta",
+        "toolOutput": "Saída da ferramenta",
+        "transcript": "Transcrição",
+        "transcriptEmpty": "Esta sessão ainda não tem mensagens.",
+        "user": "Você"
       },
       "resources": "Recursos do workspace",
       "projects": {
@@ -1612,14 +2115,56 @@
       },
       "field": {
         "titlePlaceholder": "ex.: Meu projeto",
-        "pathRequired": "Informe o caminho da pasta do workspace."
+        "pathRequired": "Informe o caminho da pasta do workspace.",
+        "browse": "Procurar pastas",
+        "create": "Criar workspace",
+        "createFolder": "Criar pasta",
+        "newFolder": "Nome da nova pasta",
+        "noProject": "Sem projeto",
+        "path": "Caminho da pasta",
+        "pathPlaceholder": "/caminho/absoluto/para/pasta",
+        "project": "Projeto",
+        "title": "Nome do workspace",
+        "useFolder": "Usar esta pasta"
       },
       "fileLoading": "Carregando arquivo…",
       "preview": {
         "image": "Pré-visualização da imagem",
         "contents": "Sumário",
         "invalidRecord": "Registro inválido"
-      }
+      },
+      "activity": {
+        "archive": "Arquivar",
+        "archiveSelected": "Arquivar selecionadas",
+        "archiveStop": "Parar atividade e arquivar",
+        "archived": "Arquivadas",
+        "archivedNotice": "Sessões arquivadas.",
+        "empty": "Nenhuma sessão ativa neste workspace.",
+        "indexComplete": "Indexado",
+        "indexing": "A indexar",
+        "open": "Abrir",
+        "restore": "Restaurar",
+        "state": {
+          "archived": "Arquivada",
+          "idle": "Inativa",
+          "running": "Em execução",
+          "waiting": "A aguardar"
+        },
+        "title": "Sessões ativas"
+      },
+      "createHint": "Um workspace é uma pasta neste computador a que os agentes podem aceder.",
+      "createTitle": "Criar workspace",
+      "created": "Workspace “{title}” criado.",
+      "editor": "Editor de arquivos",
+      "editorPlaceholder": "Selecione um arquivo para abri-lo aqui.",
+      "empty": "Nenhum workspace disponível.",
+      "filesEmpty": "Esta pasta está vazia.",
+      "filesLoading": "Carregando arquivos…",
+      "loading": "Carregando workspaces…",
+      "new": "Novo workspace",
+      "pick": "Selecione um workspace para navegar pelos arquivos.",
+      "terminal": "Terminal",
+      "title": "Workspaces"
     },
     "credentials": {
       "title": "Credenciais",
@@ -1656,8 +2201,11 @@
       },
       "validation": {
         "key": "É necessária uma chave de credencial.",
-        "secretRef": "Use uma referência como secretRef:NOME ou ${credential:NOME}; segredos em bruto são rejeitados."
-      }
+        "secretRef": "Use uma referência como secretRef:NOME ou ${credential:NOME}; segredos em bruto são rejeitados.",
+        "keyFormat": "As chaves só podem conter letras, dígitos, ponto, sublinhado, dois-pontos e hífen, até 120 caracteres.",
+        "provider": "Os ids de fornecedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
+      },
+      "removeConfirm": "Remover a associação de credencial “{key}” deste âmbito?"
     },
     "intBindings": {
       "title": "Integrações",
@@ -1683,14 +2231,18 @@
         "workspaceOverride": "Substituição do workspace"
       },
       "validation": {
-        "provider": "É necessário um id de fornecedor."
-      }
+        "provider": "É necessário um id de fornecedor.",
+        "providerFormat": "Os ids de fornecedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
+      },
+      "removeConfirm": "Remover a associação de integração “{provider}” deste âmbito?"
     },
     "studio": {
       "list": {
         "filter": "Filtrar agentes",
         "agents": "Agentes",
-        "note": "Os agentes são reutilizáveis entre sessões e fluxos."
+        "note": "Os agentes são reutilizáveis entre sessões e fluxos.",
+        "empty": "Ainda sem agentes",
+        "label": "Biblioteca de agentes"
       },
       "panel": {
         "identity": "Identidade",
@@ -1704,7 +2256,16 @@
         "description": "Descrição",
         "temperature": "Temperatura",
         "maxTokens": "Tokens máximos",
-        "costCap": "Limite de custo"
+        "costCap": "Limite de custo",
+        "cheapModel": "Modelo económico",
+        "fallbackModel": "Modelo de recurso",
+        "handoff": "Transferência",
+        "memory": "Memória",
+        "model": "Modelo principal",
+        "name": "Nome",
+        "persona": "Persona",
+        "provider": "Fornecedor",
+        "tools": "Ferramentas (separadas por vírgulas)"
       },
       "tools": {
         "empty": "Sem ferramentas ativas."
@@ -1720,12 +2281,208 @@
       },
       "test": {
         "dryRun": "execução de teste",
-        "sample": "Tarefa de exemplo — o agente corre isolado, sem escrever no workspace."
+        "sample": "Tarefa de exemplo — o agente corre isolado, sem escrever no workspace.",
+        "placeholder": "Envie uma mensagem ao agente",
+        "run": "Executar teste",
+        "title": "Banco de testes"
       },
       "agentic": {
         "status": {
-          "stopped": "Interrompido"
+          "stopped": "Interrompido",
+          "cancelled": "Cancelado",
+          "done": "Concluído",
+          "error": "Erro",
+          "idle": "Inativo",
+          "interrupted": "Interrompido",
+          "running": "Em execução"
+        },
+        "action": {
+          "run": "Executar",
+          "stop": "Parar"
+        },
+        "back": "Agentes",
+        "budget": {
+          "exceeded": "Orçamento de tokens excedido"
+        },
+        "child": {
+          "status": "Estado do subagente"
+        },
+        "conversation": {
+          "empty": "Ainda sem mensagens.",
+          "loading": "A carregar conversa…",
+          "title": "Conversa"
+        },
+        "delegation": {
+          "marker": "Delegado a"
+        },
+        "error": {
+          "title": "Não foi possível concluir a execução"
+        },
+        "field": {
+          "orchestrator": "Agente orquestrador",
+          "orchestratorPlaceholder": "Escolha um agente",
+          "request": "Pedido"
+        },
+        "hierarchy": "Hierarquia",
+        "noAgents": "Não há agentes disponíveis. Crie um agente no Estúdio primeiro.",
+        "placeholder": {
+          "request": "Descreva o que a equipa deve fazer"
+        },
+        "role": {
+          "assistant": "Agente",
+          "system": "Sistema",
+          "tool": "Ferramenta",
+          "user": "Você"
+        },
+        "stream": {
+          "closed": "Fluxo fechado",
+          "connecting": "A ligar…",
+          "error": "Erro no fluxo",
+          "idle": "Sem ligação",
+          "live": "Ao vivo"
+        },
+        "subtitle": "Peça ao orquestrador para distribuir trabalho pela equipa de agentes.",
+        "title": "Execução em equipa",
+        "tool": {
+          "call": "Chamada de ferramenta",
+          "result": "Resultado da ferramenta"
+        },
+        "tree": {
+          "depth": "profundidade",
+          "empty": "Execute um pedido para ver o agente principal e as suas delegações.",
+          "title": "Árvore de delegação"
+        },
+        "usage": {
+          "input": "entrada",
+          "label": "Tokens",
+          "output": "saída"
         }
+      },
+      "action": {
+        "new": "Novo agente",
+        "publish": "Publicar",
+        "save": "Guardar"
+      },
+      "editor": {
+        "draft": "rascunho",
+        "editTitle": "Editar agente",
+        "newTitle": "Novo agente",
+        "published": "publicado"
+      },
+      "hierarchy": {
+        "action": {
+          "cancel": "Cancelar",
+          "create": "Criar hierarquia",
+          "delete": "Eliminar hierarquia",
+          "new": "Nova hierarquia",
+          "save": "Guardar alterações"
+        },
+        "add": {
+          "agent": "Subagente",
+          "agentPlaceholder": "Escolha um agente",
+          "button": "Adicionar subagente",
+          "parent": "Adicionar sob",
+          "root": "Raiz"
+        },
+        "agents": "Agentes",
+        "delete": {
+          "aria": "Confirmação de eliminação da hierarquia",
+          "confirm": "Eliminar hierarquia",
+          "prompt": "Eliminar \"{name}\" e todos os seus nós? Esta ação é irreversível."
+        },
+        "discard": {
+          "aria": "Descartar alterações não guardadas",
+          "cancel": "Continuar a editar",
+          "confirm": "Descartar alterações",
+          "prompt": "Tem alterações não guardadas. Descartá-las?"
+        },
+        "empty": {
+          "text": "Crie uma hierarquia para escolher um orquestrador e delegar em subagentes.",
+          "title": "Ainda não existem hierarquias"
+        },
+        "field": {
+          "description": "Descrição",
+          "instructions": "Substituição de instruções",
+          "label": "Etiqueta",
+          "maxDepth": "Profundidade máxima de delegação",
+          "maxNodes": "Máximo de nós",
+          "name": "Nome",
+          "root": "Orquestrador (agente raiz)",
+          "rootPlaceholder": "Escolha o orquestrador"
+        },
+        "issues": {
+          "title": "Esta alteração foi rejeitada"
+        },
+        "list": {
+          "depth": "profundidade",
+          "nodes": "nós",
+          "title": "Hierarquias"
+        },
+        "metadata": {
+          "unsaved": "Alterações não guardadas"
+        },
+        "nav": {
+          "label": "Navegação de hierarquias"
+        },
+        "new": {
+          "title": "Nova hierarquia"
+        },
+        "noAgents": "Ainda não existem perfis de agente. Crie um agente no Studio primeiro e depois construa uma hierarquia.",
+        "remove": {
+          "aria": "Confirmação de remoção do nó",
+          "confirm": "Remover",
+          "prompt": "Remover este nó e toda a sua subárvore?"
+        },
+        "resolved": {
+          "detail": {
+            "agent": "Agente",
+            "depth": "Profundidade",
+            "empty": "Selecione um agente no grafo para o inspecionar.",
+            "instructions": "Instruções",
+            "label": "Agente selecionado",
+            "model": "Modelo",
+            "provider": "Fornecedor",
+            "tools": "Ferramentas"
+          },
+          "empty": "Ainda não existem nós resolvidos.",
+          "hint": "Cada cartão é um agente. Clique ou pressione Enter num cartão para o inspecionar; desloque a área para alcançar níveis mais profundos.",
+          "label": "Hierarquia resolvida",
+          "loading": "A resolver a árvore…",
+          "noInstructions": "Sem substituição de instruções",
+          "refresh": "Atualizar",
+          "run": "Executar esta hierarquia",
+          "title": "Árvore resolvida"
+        },
+        "select": {
+          "text": "Escolha uma hierarquia na lista ou crie uma nova.",
+          "title": "Selecione uma hierarquia"
+        },
+        "status": {
+          "created": "Hierarquia criada",
+          "deleted": "Hierarquia eliminada",
+          "nodeAdded": "Subagente adicionado",
+          "nodeRemoved": "Nó removido",
+          "nodeSaved": "Nó atualizado",
+          "saved": "Hierarquia guardada"
+        },
+        "subtitle": "Construa a árvore orquestrador → subagentes, defina instruções por agente e o limite de profundidade, e depois execute-a.",
+        "teamRun": "Execução em equipa",
+        "title": "Hierarquias de agentes",
+        "tree": {
+          "empty": "O agente raiz está pronto. Adicione subagentes para construir a árvore.",
+          "instructions": "Instruções",
+          "instructionsBadge": "instruções",
+          "label": "Nós da hierarquia",
+          "moveDown": "Mover nó para baixo",
+          "moveUp": "Mover nó para cima",
+          "remove": "Remover",
+          "root": "raiz",
+          "title": "Árvore da hierarquia"
+        }
+      },
+      "title": "Studio de Agentes",
+      "versions": {
+        "title": "Versões publicadas"
       }
     },
     "sessionsList": {
@@ -1839,6 +2596,76 @@
         "months": "{n} mês",
         "years": "{n}s"
       }
+    },
+    "common": {
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "confirm": "Confirmar",
+      "dismiss": "Dispensar",
+      "edit": "Editar",
+      "retry": "Tentar novamente",
+      "save": "Salvar",
+      "saved": "Salvo"
+    },
+    "graph": {
+      "announce": {
+        "dropped": "Tarefa {title} solta na nova posição.",
+        "edge": "{title} já está na borda da sua camada.",
+        "movedDown": "Tarefa {title} movida para baixo.",
+        "movedUp": "Tarefa {title} movida para cima.",
+        "picked": "Tarefa {title} selecionada. Use as setas para reordenar e Enter para soltar.",
+        "released": "Tarefa {title} liberada."
+      },
+      "canvas": "Grafo de dependências de tarefas",
+      "cycle": "Ciclo de dependências detectado",
+      "empty": "Nenhuma tarefa para exibir.",
+      "fullTitle": "Título completo",
+      "help": "Use Tab para focar uma tarefa, Espaço para selecioná-la, as setas para reordenar, Enter para soltá-la e Escape para liberá-la.",
+      "helpToggle": "Ajuda de teclado",
+      "inspector": {
+        "children": "Subtarefas",
+        "close": "Fechar inspetor",
+        "dependents": "Bloqueia",
+        "dependsOn": "Depende de",
+        "layer": "Camada",
+        "owner": "Responsável",
+        "parent": "Tarefa pai",
+        "priority": "Prioridade",
+        "status": "Situação",
+        "title": "Inspetor da tarefa"
+      },
+      "legend": {
+        "decomposes": "Linha contínua: decompõe",
+        "depends": "Linha tracejada: depende",
+        "title": "Legenda das arestas"
+      },
+      "loading": "Carregando grafo…",
+      "miniSummary": "{nodes} nós, {edges} arestas",
+      "miniTitle": "Grafo de tarefas",
+      "nodeLabel": "{title}, situação {status}",
+      "priority": {
+        "critical": "Crítica",
+        "high": "Alta",
+        "low": "Baixa",
+        "medium": "Média"
+      },
+      "status": {
+        "backlog": "Backlog",
+        "blocked": "Bloqueada",
+        "cancelled": "Cancelada",
+        "done": "Concluída",
+        "in_progress": "Em andamento",
+        "in_review": "Em revisão",
+        "todo": "A fazer"
+      },
+      "title": "Grafo de tarefas",
+      "validate": "Validar grafo",
+      "zoom": {
+        "group": "Zoom do canvas",
+        "in": "Ampliar",
+        "out": "Reduzir",
+        "reset": "Redefinir zoom"
+      }
     }
   },
   "at": {
@@ -1884,7 +2711,12 @@
         "remove": "Remover {name}",
         "restoreDefaults": "Restaurar predefinições",
         "clearWorkspace": "Limpar este espaço de trabalho",
-        "saving": "A guardar…"
+        "saving": "A guardar…",
+        "error": {
+          "duplicate": "Este filtro já existe.",
+          "pathSeparator": "Um filtro de nome de ficheiro não pode conter um separador de caminho.",
+          "regex": "Expressão regular inválida. Verifique o padrão e tente novamente."
+        }
       }
     }
   },
@@ -2487,5 +3319,8 @@
   },
   "errors": {
     "not_found": "Não foram encontrados registos com <span class=\"font-bold\">{0}: {1} em {2}</span>."
+  },
+  "theme": {
+    "toggle": "Alternar tema"
   }
 }
