@@ -39,8 +39,19 @@ describe("HarnessPlugin", () => {
       readonly id = "bare";
     }
     expect(new Bare()).toMatchObject({ id: "bare", panels: [], providers: [], texts: {} });
+    expect(new Bare().connection).toEqual({ own: false });
     expect(new Bare().settings).toBeUndefined();
     expect(new Bare().layout).toBeUndefined();
+  });
+
+  it("keeps the connection its constructor gives", () => {
+    class Heavy extends HarnessPlugin {
+      readonly id = "heavy";
+      constructor() {
+        super({ connection: { type: "websocket", own: true } });
+      }
+    }
+    expect(new Heavy().connection).toEqual({ type: "websocket", own: true });
   });
 
   it("keeps the loader of its layout for when the section opens", async () => {

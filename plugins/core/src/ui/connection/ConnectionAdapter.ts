@@ -75,7 +75,7 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   override Dispatch(): ReturnType<AxiosHttpAdapter["Dispatch"]> {
     return this.type === CONNECTION_TYPE.WEBSOCKET
       ? (new WebSocketDispatcher() as unknown as ReturnType<AxiosHttpAdapter["Dispatch"]>)
-      : // PERSISTENT-CONNECTION: decaf's event stream of the updates entry, one for each page that asks for this type.
+      : // PERSISTENT-CONNECTION: decaf's event stream of the updates entry, one for each page that asks for this type, and one for each plugin with its own.
         super.Dispatch();
   }
 

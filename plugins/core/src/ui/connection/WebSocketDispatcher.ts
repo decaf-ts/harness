@@ -72,7 +72,7 @@ export class WebSocketDispatcher extends Dispatch<ConnectionAdapter> {
     if (!adapter) return;
     const { protocol, host, eventsListenerPath } = adapter.config;
     const url = `${protocol === "https" ? "wss" : "ws"}://${host}${eventsListenerPath}`;
-    // PERSISTENT-CONNECTION: the WebSocket of the updates entry, one for each page that asks for this type.
+    // PERSISTENT-CONNECTION: the WebSocket of the updates entry, one for each page that asks for this type, and one for each plugin with its own.
     const socket = new WebSocket(url);
     this.socket = socket;
     this.sent = undefined;

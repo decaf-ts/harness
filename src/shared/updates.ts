@@ -19,6 +19,17 @@ export function connectionType(declared: ConnectionType | undefined, stored?: un
   return declared ?? CONNECTION_TYPES.find((type) => type === stored) ?? CONNECTION_TYPE.SSE;
 }
 
+/**
+ * @description The key of the connection a plugin observes through
+ * @param {ConnectionType} type - its type.
+ * @param {string} plugin - its id.
+ * @param {boolean} [own] - whether no other plugin may use it.
+ * @return {string} the type when it shares, `<type>:<plugin>` when it is its own.
+ */
+export function connectionKey(type: ConnectionType, plugin: string, own?: boolean): string {
+  return own ? `${type}:${plugin}` : type;
+}
+
 /** Path of the updates entry, the same for every type. */
 export const UPDATES_PATH = "/updates";
 

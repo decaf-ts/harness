@@ -22,6 +22,19 @@ export interface HarnessPluginApi {
   readonly pluginStatuses?: () => Promise<readonly HarnessPluginStatusView[]>;
 }
 
+/** How the updates of a plugin travel; both optional. */
+export interface HarnessPluginConnection {
+  /** The type, whatever the stored setting says; without it the setting holds. */
+  readonly type?: ConnectionType;
+  /** A connection that no other plugin uses, for a continuous heavy flow. Default: it shares. */
+  readonly own?: boolean;
+}
+
+/** What a plugin gives to the constructor of its base; a plugin with nothing special writes none. */
+export interface HarnessPluginOptions {
+  readonly connection?: HarnessPluginConnection;
+}
+
 /** Values of a settings form, by field. */
 export type HarnessPluginSettings = Record<string, unknown>;
 
@@ -45,17 +58,22 @@ export abstract class HarnessPlugin {
    * is drawn and `settings` only names the fields `saveSettings` sends.
    */
   readonly layout?: () => Promise<new () => Model>;
-  /**
-   * The type of connection of the updates this plugin observes (`HARNESS_UPDATES`), whatever the
-   * stored setting says. Without it the setting holds.
-   */
-  readonly connection?: ConnectionType;
+  /** How the updates this plugin observes (`HARNESS_UPDATES`) travel; given to the constructor. */
+  readonly connection: HarnessPluginConnection;
   /** Classes with `@panel`; a slot the application does not have is ignored. */
   readonly panels: readonly PluginPanelClass[] = [];
   /** Texts by language, under those of the application. They stay while the plugin is off. */
   readonly texts: Readonly<Record<string, TranslationObject>> = {};
   /** Providers of the injector of the plugin, which lives while the plugin is on. */
   readonly providers: readonly (Provider | EnvironmentProviders)[] = [];
+
+  /**
+   * @param {HarnessPluginOptions} [options] - `connection`: the type of its updates whatever the setting says,
+   * and `own` for a connection that no other plugin uses. Without it the plugin shares, by the stored type.
+   */
+  constructor({ connection }: HarnessPluginOptions = {}) {
+    this.connection = { own: false, ...connection };
+  }
 
   /** Runs each time the plugin is turned on, inside its injector. */
   start(): void {}

@@ -3,9 +3,10 @@
  * @description The one place of the page that chooses what carries the updates.
  */
 import { Injectable, InjectionToken, inject } from "@angular/core";
-import { connectionType, type ConnectionType } from "@decaf-ts/harness/shared";
+import { connectionKey, connectionType, type ConnectionType } from "@decaf-ts/harness/shared";
 import { Logging } from "@decaf-ts/logging";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessPreferencesService } from "@harness/ui";
+import type { HarnessPluginConnection } from "../plugin/plugin";
 import type { ConnectionAdapter } from "./ConnectionAdapter";
 
 /** How a screen asks to be told when something changes; it knows no address and no type. */
@@ -20,12 +21,12 @@ export interface HarnessUpdates {
   observe(name: string, id: string, changed: () => void): () => void;
 }
 
-/** Provided in the injector of each plugin, with the type of that plugin. */
+/** Provided in the injector of each plugin, with the connection of that plugin. */
 export const HARNESS_UPDATES = new InjectionToken<HarnessUpdates>("HARNESS_UPDATES");
 
 /**
- * @description One connection for each type, shared by the plugins of the page
- * @summary The type is the one the plugin declares, else the stored setting as it was when the page
+ * @description One connection for each type, shared by the plugins of the page, and one for each plugin with its own
+ * @summary The type is the one the plugin gives, else the stored setting as it was when the page
  * loaded, else SSE. The connection code is loaded on the first item.
  * @class DcfHarnessConnectionService
  */
@@ -35,22 +36,25 @@ export class DcfHarnessConnectionService {
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly stored = this.preferences.loaded.then(() => this.preferences.general().connection);
-  private readonly adapters = new Map<ConnectionType, ConnectionAdapter>();
+  /** By {@link connectionKey}. */
+  private readonly adapters = new Map<string, ConnectionAdapter>();
   /** Asks and leaves run in the order they were made, so a new item starts before an old one ends. */
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
-   * @param {ConnectionType} [declared] - the type the plugin declares.
+   * @param {HarnessPluginConnection} connection - what the plugin asks for.
+   * @param {string} plugin - its id, which names a connection of its own.
    * @returns {HarnessUpdates} the entry of one plugin.
    */
-  for(declared?: ConnectionType): HarnessUpdates {
+  for(connection: HarnessPluginConnection, plugin: string): HarnessUpdates {
     return {
       observe: (name, id, changed) => {
         let stop: (() => void) | undefined;
         let left = false;
         this.run(async () => {
           if (left) return;
-          const adapter = await this.adapter(connectionType(declared, await this.stored));
+          const type = connectionType(connection.type, await this.stored);
+          const adapter = await this.adapter(type, connectionKey(type, plugin, connection.own));
           if (!left) stop = adapter.item(name, id, changed);
         });
         return () => {
@@ -61,15 +65,15 @@ export class DcfHarnessConnectionService {
     };
   }
 
-  private async adapter(type: ConnectionType): Promise<ConnectionAdapter> {
-    let adapter = this.adapters.get(type);
+  private async adapter(type: ConnectionType, key: string): Promise<ConnectionAdapter> {
+    let adapter = this.adapters.get(key);
     if (!adapter) {
       const { ConnectionAdapter } = await import("./ConnectionAdapter");
       adapter = new ConnectionAdapter(type, {
         baseUrl: this.baseUrl,
         ...(this.token ? { token: this.token } : {}),
       });
-      this.adapters.set(type, adapter);
+      this.adapters.set(key, adapter);
     }
     return adapter;
   }

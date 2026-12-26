@@ -20,7 +20,7 @@ import type { HarnessPlugin } from "./plugin";
 
 /**
  * @description Registers the plugins in the application
- * @summary A plugin that is on has its own injector, with `HARNESS_UPDATES` of its connection type, its panels in
+ * @summary A plugin that is on has its own injector, with `HARNESS_UPDATES` of its connection, its panels in
  * their slots and its `start` run. Turned off,
  * its screens leave and the injector is destroyed, with everything it created. What stays is what turns it on again:
  * what the owner of each slot keeps of a panel that is off, and the texts, which the settings section needs too.
@@ -46,7 +46,7 @@ export function provideHarnessPlugins(plugins: readonly HarnessPlugin[]): Enviro
             [
               {
                 provide: HARNESS_UPDATES,
-                useFactory: () => inject(DcfHarnessConnectionService).for(plugin.connection),
+                useFactory: () => inject(DcfHarnessConnectionService).for(plugin.connection, plugin.id),
               },
               ...plugin.providers,
             ],

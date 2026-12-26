@@ -340,6 +340,24 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     expect(opened() - before).toBe(2);
   });
 
+  it("C32 a connection of its own receives the same item, and closing it leaves the other open", async () => {
+    const before = opened();
+    const one = page(type);
+    const shared = listen(one, ids.w1, ".");
+    await shared.until(1);
+    const own = listen(page(type), ids.w1, ".");
+    await own.until(1);
+    expect([opened() - before, seen.open.size]).toEqual([2, 2]);
+    const [first, second] = [shared.times(), own.times()];
+    write(paths.w1);
+    await Promise.all([shared.until(first + 1), own.until(second + 1)]);
+    own.stop();
+    await waitFor(async () => seen.open.size, (size) => size === 1, 5_000, 10);
+    const told = shared.times();
+    write(paths.w1);
+    await shared.until(told + 1);
+  });
+
   it("C19 after a drop the server did not see, each item is told again; the old connection ends alone", async () => {
     const net = await network();
     try {

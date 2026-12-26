@@ -6,7 +6,12 @@
  * lands in the first load of the client. Nothing here may import a component.
  */
 export { HarnessPlugin } from "./plugin/plugin";
-export type { HarnessPluginApi, HarnessPluginSettings } from "./plugin/plugin";
+export type {
+  HarnessPluginApi,
+  HarnessPluginConnection,
+  HarnessPluginOptions,
+  HarnessPluginSettings,
+} from "./plugin/plugin";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";
