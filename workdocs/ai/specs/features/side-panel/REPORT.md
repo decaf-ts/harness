@@ -152,4 +152,14 @@ Full JSDoc comments on `RightPanelPage`, `rightPanelPage`, `registerRightPanelPa
 
 The working tree held other sessions' uncommitted changes (`plugins/chat/src/shared/providerMark.ts`, `tests/unit/ui/provider-mark.test.ts`, untracked `workdocs/ai/specs/features/shell-wrap/`); they were not touched, staged or committed.
 
-STATUS: IMPLEMENTED
+## Fix round 1
+
+Fixes the two refusing findings and the planner note of `REVIEW.md`, each with a test seen failing first. Only `plugins/side-panel/src/ui/components/tabs/tabs.component.ts` and `tabs.hooks.spec.ts` changed.
+
+- **Finding 1 (workspace change under the same session):** the first effect reads `rightPanelPage()?.workspaceId()`, so the effect runs again when the workspace changes under the same session and `showPanel` -> `enter` -> `touch` records the workspace as used. Test `keeps the tabs of a workspace when the session stays and the workspace changes` (new describe `the page and the workspace` in `tabs.hooks.spec.ts`): before the fix it failed with `expected [] to deeply equal [ 'k' ]`; it passes after.
+- **Finding 2 (hidden tab takes another page's folder):** `fillPath` fills a tab with no workspace only when its own key is on screen, the rule `inputsFor` already has. Test `fills the folder of a tab with no workspace only while its own page is on screen`: before the fix it failed with `expected 't1|/other' to be 't1|'`; it passes after.
+- **Planner note (`applyUpdate` and `mayLeave` across pages with no workspace):** `ofWorkspace` compares a tab by its page (its context key against the key on screen) when the workspace is absent; `applyUpdate` and `mayLeave` both go through it, with no contract change. Test `keeps the tabs of a page with no workspace out of the updates and leave question of another page` covers both (a rename through `updateRightPanelTabs` and a `mayLeaveRightPanelWorkspace` question): before the fix it failed with `expected [ 'a', 'b' ] to deeply equal [ 'b' ]`; it passes after.
+
+Gates run after the fix: `npx tsc -p tsconfig.json --noEmit`, `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`, `npx eslint tests/unit/structure`, `npx tsc -p plugins/side-panel/tsconfig.json --noEmit && npx eslint plugins/side-panel`: exit 0 each. Screen run: 4 files, 44 passed. C3, C4, C5, C10, C12, C15: exit 0. C8: old 38, new 44, none lost. Tokens: not available.
+
+STATUS: FIXED 1

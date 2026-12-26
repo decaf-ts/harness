@@ -242,7 +242,8 @@ export class DcfHarnessSidePanelTabsComponent {
   constructor() {
     effect(() => {
       const key = this.store.key();
-      rightPanelPage();
+      // Read so that a change of workspace under the same session still records that workspace.
+      rightPanelPage()?.workspaceId();
       this.store.state(key);
       untracked(() => this.showPanel(key));
     });
@@ -888,8 +889,12 @@ export class DcfHarnessSidePanelTabsComponent {
       | undefined;
   }
 
-  /** Whether a tab belongs to the workspace on screen: keys such as file paths repeat across them. */
+  /**
+   * Whether a tab belongs to the workspace on screen: keys such as file paths repeat across them.
+   * With no workspace, a tab belongs to the page on screen alone.
+   */
   private ofWorkspace(tab: RightPanelTab, workspaceId = rightPanelPage()?.workspaceId() ?? undefined): boolean {
+    if (workspaceId === undefined) return !tab.context?.workspaceId && tab.context?.key === this.store.key();
     return tab.context?.workspaceId === workspaceId;
   }
 
@@ -939,7 +944,12 @@ export class DcfHarnessSidePanelTabsComponent {
   }
 
   private fillPath(workspacePath: string): void {
-    const empty = (tab: RightPanelTab): boolean => !!tab.context && !tab.context.workspacePath && this.ofWorkspace(tab);
+    const key = this.store.key();
+    const empty = (tab: RightPanelTab): boolean =>
+      !!tab.context &&
+      !tab.context.workspacePath &&
+      this.ofWorkspace(tab) &&
+      (!!tab.context.workspaceId || tab.context.key === key);
     if (!this.tabs().some(empty)) return;
     this.tabs.update((tabs) =>
       tabs.map((tab) => (empty(tab) ? { ...tab, context: { ...tab.context!, workspacePath } } : tab))

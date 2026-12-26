@@ -1,13 +1,14 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HARNESS_UI_API_BASE, HarnessPreferencesService } from '@harness/ui';
-import { DcfHarnessSidePanelStateService } from '../../services/state.service';
+import { DcfHarnessSidePanelStateService, PANEL_WORKSPACES_MAX } from '../../services/state.service';
 import { DcfHarnessSidePanelTabsComponent } from './tabs.component';
 import {
   forgetRightPanelSession,
+  mayLeaveRightPanelWorkspace,
   registerRightPanelEntry,
   registerRightPanelPage,
   requestRightPanelEntry,
@@ -519,6 +520,110 @@ describe('closing several tabs and changes that answer late', () => {
     await settle(fixture);
     expect(store().tabs().filter((tab) => tab.instance).map((tab) => tab.instance!.key)).toEqual(['new-b']);
     expect(store().closedTabs()['s1'].map((tab) => tab.instance!.key)).toEqual(['new-a']);
+    fixture.destroy();
+  });
+});
+
+describe('the page and the workspace', () => {
+  beforeEach(() => {
+    activeWorkspaceId.set('w1');
+    activeSessionId.set('s1');
+    activeWorkspace.set(null);
+    sessions.set([{ sessionId: 's1' }, { sessionId: 's2' }]);
+  });
+
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+    disposePage?.();
+    disposePage = undefined;
+    TestBed.resetTestingModule();
+    activeWorkspaceId.set('w1');
+    activeSessionId.set('s1');
+    activeWorkspace.set(null);
+    sessions.set([{ sessionId: 's1' }, { sessionId: 's2' }]);
+    closed.length = 0;
+    sequence = 0;
+  });
+
+  const store = () => TestBed.inject(DcfHarnessSidePanelStateService);
+
+  it('keeps the tabs of a workspace when the session stays and the workspace changes', async () => {
+    register();
+    activeSessionId.set(null as unknown as string);
+    activeWorkspaceId.set('w2');
+    const fixture = mount();
+    for (let index = 3; index <= PANEL_WORKSPACES_MAX; index += 1) {
+      activeWorkspaceId.set(`w${index}`);
+      await settle(fixture);
+    }
+    activeWorkspaceId.set('w1');
+    await settle(fixture);
+    activeSessionId.set('s1');
+    await settle(fixture);
+    activeWorkspaceId.set('w2');
+    await settle(fixture);
+    requestRightPanelEntry('test.term', undefined, { key: 'k', title: 'k' });
+    await settle(fixture);
+    activeSessionId.set(null as unknown as string);
+    activeWorkspaceId.set(`w${PANEL_WORKSPACES_MAX + 1}`);
+    await settle(fixture);
+    activeSessionId.set('s1');
+    activeWorkspaceId.set('w2');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['k']);
+    fixture.destroy();
+  });
+
+  it('fills the folder of a tab with no workspace only while its own page is on screen', async () => {
+    register();
+    activeWorkspaceId.set(null as unknown as string);
+    const fixture = mount();
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toContain('t1|');
+    const dispose = registerRightPanelPage({
+      sessionId: () => 'p2',
+      workspaceId: () => null,
+      workspacePath: () => '/other',
+    });
+    disposers.push(dispose);
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toBe('t1|');
+    fixture.destroy();
+  });
+
+  it('keeps the tabs of a page with no workspace out of the updates and leave question of another page', async () => {
+    const asked: string[] = [];
+    @Component({ standalone: true, template: '' })
+    class TestLeaveComponent {
+      readonly instanceKey = input<string>();
+      confirmClose(): boolean {
+        asked.push(this.instanceKey()!);
+        return true;
+      }
+    }
+    register({ component: TestLeaveComponent, hostInputs: ['instanceKey'] });
+    activeWorkspaceId.set(null as unknown as string);
+    const fixture = mount();
+    requestRightPanelEntry('test.term', undefined, { key: 'a', title: 'a' });
+    await settle(fixture);
+    const dispose = registerRightPanelPage({
+      sessionId: () => 'p2',
+      workspaceId: () => null,
+      workspacePath: () => '/other',
+    });
+    disposers.push(dispose);
+    await settle(fixture);
+    requestRightPanelEntry('test.term', undefined, { key: 'b', title: 'b' });
+    await settle(fixture);
+    expect(await mayLeaveRightPanelWorkspace()).toBe(true);
+    expect(asked).toEqual(['b']);
+    updateRightPanelTabs({
+      id: 'test.term',
+      map: (key) => ({ instance: { key: `new-${key}`, title: `new-${key}` } }),
+    });
+    await settle(fixture);
+    expect(store().tabs().filter((tab) => tab.instance).map((tab) => tab.instance!.key)).toEqual(['a', 'new-b']);
     fixture.destroy();
   });
 });
