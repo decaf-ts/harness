@@ -17,7 +17,7 @@ Contracts (do not regress):
 
 - Without `showHeader`, equal texts still draw their lines.
 - Each added or removed line says so to a screen reader. The texts are the `component.agent.artifact_diff` keys of
-  the library catalogue.
+  the application catalogue (`en.json`, `pt.json`).
 - Over 250,000 cells the comparison is skipped and the whole block is shown as replaced.
 
 Spec: `artifact-diff.component.spec.ts`.

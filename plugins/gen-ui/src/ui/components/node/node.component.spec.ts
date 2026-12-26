@@ -404,6 +404,14 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(root.querySelector(hand), hand).toBeNull();
   });
 
+  it('keeps the dark code surface and one number column in the diff', async () => {
+    const code = (await drawn({ type: 'code', code: 'a()', lang: 'ts' })).querySelector('figure')!;
+    expect(code.classList).toContain('bg-neutral-950');
+    expect(code.classList).not.toContain('bg-[var(--dcf-harness-alias-code-bg)]');
+    const diff = await drawn({ type: 'diff', diffs: [{ path: 'a.ts', oldText: 'a', newText: 'b' }] });
+    expect(diff.querySelector('[data-line-kind="added"]')!.classList).toContain('grid-cols-[3rem_1rem_minmax(0,1fr)]');
+  });
+
   it('aligns header, values and total of a numeric column to the same right edge', () => {
     const table = {
       type: 'table',

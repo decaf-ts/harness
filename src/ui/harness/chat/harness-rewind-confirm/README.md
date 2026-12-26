@@ -67,7 +67,7 @@ untranslated key renders the fallback text, never a raw key.
 - The root carries the stable non-BEM `dcf-harness-rewind-confirm` selector; the spec
   selects the title, body and facts through `data-testid` (`rewind-confirm-title`,
   `rewind-confirm-body`, `rewind-confirm-facts`). No BEM/rw-* hook remains.
-- The `translateFallback` pipe comes from `@decaf-ts/for-angular/agent`; it resolves through
+- The `translateFallback` pipe comes from the chat plugin (`helpers/agent-translate-fallback.pipe`); it resolves through
   `GraphTranslateService`, which degrades to the supplied fallback when no `TranslateService`
   is provided (unit-test and embedded contexts).
 
