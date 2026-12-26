@@ -5,6 +5,13 @@
 export interface IMainTheme {
   /** Cards of the section, one under the other. */
   readonly cards: string;
+  /** Holds the settings screen and what covers it while a plugin is turned on or off. */
+  readonly screen: string;
+  /** Cover of the locked screen, with its loading state. */
+  readonly busy: string;
+  /** The same region while nothing is locked: empty, kept so that its text is announced. */
+  readonly idle: string;
+  readonly busyBox: string;
   readonly body: string;
   /** Content of a section drawn by a component of its own, which has no space over it. */
   readonly component: string;
@@ -18,6 +25,10 @@ export interface IMainTheme {
 
 export const mainTheme = {
   cards: 'flex w-full flex-col gap-6',
+  screen: 'relative',
+  busy: 'absolute inset-0 z-10 flex items-start justify-center bg-gray-50/60 dark:bg-gray-950/60',
+  idle: 'sr-only',
+  busyBox: 'sticky top-1/2 mt-[30vh] flex flex-col items-center gap-2',
   body: 'flex w-full flex-col',
   component: 'w-full pt-6',
   offRow: 'border-b-0!',

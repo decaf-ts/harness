@@ -18,11 +18,13 @@ import {
   afterEveryRender,
   computed,
   effect,
+  forwardRef,
   inject,
   input,
   linkedSignal,
   untracked,
   viewChild,
+  viewChildren,
 } from "@angular/core";
 import type { Type } from "@angular/core";
 import { Model } from "@decaf-ts/decorator-validation";
@@ -463,6 +465,17 @@ export class MainComponent {
     return !!plugin && !!this.pageService.select<boolean>(TOGGLING, plugin.name)();
   });
 
+  /** The sections of the tabs this component draws. */
+  private readonly sections = viewChildren(forwardRef(() => MainComponent));
+
+  /** Whether a toggle of a plugin shown on this screen waits for its result: nothing in it can be used then. */
+  protected readonly locked = computed<boolean>(
+    () => this.toggling() || this.sections().some((section) => section.toggling())
+  );
+
+  /** Section whose switch gets the focus back once its toggle ends. */
+  private refocusToggle: { section: string | undefined } | undefined;
+
   /** Whether the section may be changed: off only with the plugin it belongs to, not with one its form switches. */
   private readonly pluginOn = computed(() => !this.published<boolean>("switchable") || this.resolvedPlugin()?.enabled !== false);
 
@@ -505,6 +518,7 @@ export class MainComponent {
       write: () => {
         this.gateSubmit();
         this.syncFieldVisibility();
+        this.restoreSwitchFocus();
       },
     });
   }
@@ -512,7 +526,24 @@ export class MainComponent {
   /** Turns the plugin of the section on or off, one change at a time. */
   protected toggle(on: boolean): void {
     const plugin = this.resolvedPlugin();
-    if (plugin && !this.pageService.select<boolean>(TOGGLING, plugin.name)()) void this.applyPluginEnabled(plugin, on);
+    if (!plugin || this.pageService.select<boolean>(TOGGLING, plugin.name)()) return;
+    // Locking the screen takes the focus away.
+    if (document.activeElement === this.switchControl()) this.refocusToggle = { section: this.resolvedSection() };
+    void this.applyPluginEnabled(plugin, on);
+  }
+
+  /** The switch of the plugin, when it is on screen. */
+  private switchControl(): HTMLInputElement | null {
+    return this.host.nativeElement.querySelector<HTMLInputElement>('input[name="enabled"]');
+  }
+
+  /** Gives the focus back to the switch once the screen is released, unless the user focused something else. */
+  private restoreSwitchFocus(): void {
+    if (!this.refocusToggle || this.toggling()) return;
+    const control = this.switchControl();
+    if (!control || control.disabled) return;
+    if (this.refocusToggle.section === this.resolvedSection() && document.activeElement === document.body) control.focus();
+    this.refocusToggle = undefined;
   }
 
   /**
@@ -778,8 +809,10 @@ export class MainComponent {
   }
 
   /**
-   * Calls the toggle endpoint and shows the resulting status in the `enabled` field; a failure moves
-   * only that field back. The other fields keep what the user typed.
+   * Calls the toggle endpoint and shows the resulting status in the `enabled` field, which is the
+   * one of the answer, or of a new read when there is no answer; a failure moves only that field.
+   * The other fields keep what the user typed. The screen stays locked until this ends, which each
+   * request limits to {@link withinLimit}.
    */
   private async applyPluginEnabled(
     plugin: HarnessPluginStatus,
@@ -787,25 +820,39 @@ export class MainComponent {
   ): Promise<void> {
     const section = this.resolvedSection();
     this.pageService.set(TOGGLING, { [plugin.name]: true });
-    let status = plugin;
+    let status: HarnessPluginStatus | undefined;
+    let reason = "";
     try {
       // The shared notices service updates its statuses and publishes the active plugins at once:
       // no second read of `/plugins` is needed here.
-      const result = await withinLimit(
-        this.api.setPluginEnabled(plugin.name, enabled)
-      );
-      status = result ?? { ...plugin, enabled };
-      this.handler.notify({
-        kind: "saved",
-        text: enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",
-        values: { name: plugin.id },
-      });
+      status = (await withinLimit(this.api.setPluginEnabled(plugin.name, enabled))) ?? { ...plugin, enabled };
     } catch (error) {
-      this.handler.notify({ kind: "failed", text: "main.pluginToggleError", values: { reason: settingsFailureReason(error) } });
+      reason = settingsFailureReason(error);
+      status = await this.currentStatus(plugin.name);
     }
+    // A server that does not answer either leaves what was there, and holds the screen no longer.
+    const unanswered = !status;
+    status ??= plugin;
+    // What is true is announced, never what was asked for.
+    this.handler.notify(
+      status.enabled === enabled
+        ? { kind: "saved", text: enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast", values: { name: plugin.id } }
+        : { kind: "failed", text: "main.pluginToggleError", values: { reason: reason || (status.error ?? "") } }
+    );
     // The switch keeps the position the user chose until the page shows the result.
-    await withinLimit(Promise.resolve(this.publishToggle(section, status))).catch(() => undefined);
+    const shown = withinLimit(Promise.resolve(this.publishToggle(section, status))).catch(() => undefined);
+    if (!unanswered) await shown;
     this.pageService.clear(TOGGLING, plugin.name);
+  }
+
+  /** What the server says of a plugin now, or nothing when it does not answer. */
+  private async currentStatus(name: string): Promise<HarnessPluginStatus | undefined> {
+    try {
+      const statuses = await withinLimit(this.api.pluginStatuses());
+      return statuses.find((status) => status.name === name);
+    } catch {
+      return undefined;
+    }
   }
 
   /**

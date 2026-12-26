@@ -1,29 +1,42 @@
 @if (embedded()) {
   <ng-container [ngTemplateOutlet]="content" />
 } @else {
-  <ngx-decaf-harness-settings-page
-    [title]="resolvedTitle()"
-    [page]="page()"
-    [bare]="ownCard()"
-    [tabs]="resolvedTabs()"
-    [(activeIndex)]="activeTab"
-  >
-    <ng-template let-tab>
-      @if (tab) {
-        @for (section of tab.pages; track section) {
-          <app-main
-            [embedded]="true"
-            [quiet]="!$first"
-            [model]="section"
-            [title]="section"
-            [plugin]="section"
-          />
-        }
-      } @else {
-        <ng-container [ngTemplateOutlet]="content" />
+  <div [class]="theme.screen">
+    <div [attr.inert]="locked() ? '' : null" data-testid="settings-screen">
+      <ngx-decaf-harness-settings-page
+        [title]="resolvedTitle()"
+        [page]="page()"
+        [bare]="ownCard()"
+        [tabs]="resolvedTabs()"
+        [(activeIndex)]="activeTab"
+      >
+        <ng-template let-tab>
+          @if (tab) {
+            @for (section of tab.pages; track section) {
+              <app-main
+                [embedded]="true"
+                [quiet]="!$first"
+                [model]="section"
+                [title]="section"
+                [plugin]="section"
+              />
+            }
+          } @else {
+            <ng-container [ngTemplateOutlet]="content" />
+          }
+        </ng-template>
+      </ngx-decaf-harness-settings-page>
+    </div>
+    <!-- Outside what is locked: `inert` hides its content from a screen reader. -->
+    <div role="status" [class]="locked() ? theme.busy : theme.idle" data-testid="settings-busy">
+      @if (locked()) {
+        <div [class]="theme.busyBox">
+          <ngx-decaf-spinner name="crescent" color="primary" aria-hidden="true" />
+          <p [class]="theme.stateText">{{ "main.loading" | translate }}</p>
+        </div>
       }
-    </ng-template>
-  </ngx-decaf-harness-settings-page>
+    </div>
+  </div>
 }
 
 <ng-template #content>
