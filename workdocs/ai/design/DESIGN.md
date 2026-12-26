@@ -209,7 +209,7 @@ components:
 
 Harness is a technical tool for running and inspecting AI agent sessions. The interface is quiet, compact and dense: neutral surfaces, a single dark primary colour, thin hairline borders and restrained motion. The application shell is the frame; chat, workspace, project and settings surfaces sit inside it.
 
-The values above mirror the running app. Their source is `src/ui/harness/styles/tokens.css` (the `--dcf-harness-*` value catalogue), `src/ui/harness/styles/variables.css` (the mapping onto the for-angular and Tailwind tokens), `src/ui/harness/styles/menu.css` (sidebar/menu overrides) and `src/frontend/src/theme/variables.scss` (brand font override). Change those files and this document together.
+The values above mirror the running app. Their source is `src/ui/harness/styles/tokens.css` (the `--dcf-harness-*` value catalogue), `src/ui/harness/styles/variables.css` (the mapping onto the for-angular and Tailwind tokens) and `src/frontend/src/theme/variables.scss` (brand font override). Change those files and this document together.
 
 ## Colors
 
@@ -272,14 +272,12 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 
 ### Sidebar menu (library `ngx-decaf-imenu`)
 
-`menu.css` scopes the sidebar to the library `ngx-decaf-imenu` and its `ion-menu.dcf-imenu` child:
+The look of the sidebar is the library's; the harness sets only two colour tokens (`variables.css`) and no rule on it.
 
-- Expanded panel `240px`, collapsed rail `48px`, mobile drawer `288px` below `1200px`; panel background `--dcf-harness-color-bg-sidebar`, right border `1px solid --dcf-harness-sidebar-border`.
-- Header: one shell, the library's (`ngx-decaf-shell`), for every page. The logo row and the collapse button are the library's, on Home, Settings and Workspace alike; below `1200px` the header (menu button, search) is the library's too. No bottom divider, brand title `16px` semibold with `-0.015em` tracking, subtitle muted; header buttons `36px` square icon targets with `0.625rem` radius.
-- Nav: `12px`/`8px` padding, `2px` list gap; items `32px` high, `10px` inline padding, `8px` gap, `14px` medium text, `0.625rem` radius; item/chevron icons `14px` at `stroke-width: 1.5`; nested lists indent with `14px` margin + `10px` padding and a `1px` left divider.
-- Active item uses `--dcf-harness-interactive-active` with foreground text; child-active uses `--dcf-harness-sidebar-accent`; section rows share the `32px` rhythm and muted `14px` medium label, not uppercase.
-- Collapsed rail: `47px` content box with `36px` controls centred on x = 23.5 and glyphs centred in their `24px` icon host; `4px` gaps (nav top/bottom `4px`, footer toolbar `4px`); footer rows/actions use `36px` targets, including the language toggle (its library `!w-10 !h-10` classes are replaced by the footer `theme` override).
-- Workspace page-left part (`menuMain`): in the middle of the menu, not in its header: the actions first, then the workspace selector, the filter and the sessions list, which alone scrolls; the footer stays at the bottom. In `icons` mode the actions are Home, Search, Refresh and New session (up to four inline) as icon buttons with translated `aria-label` and tooltip; in `list` mode a vertical list of labelled rows with right-aligned shortcut keys only when a bound lookup returns them and no overflow button. The collapsed rail keeps Home and draws no list; `list` mode falls back to icons.
+- Expanded panel `240px`, collapsed rail `48px`, mobile drawer `288px` below `1200px` (library tokens); panel background `--dcf-menu-background` = `--dcf-harness-color-bg-sidebar`, right border the library's `gray-200` / `gray-800`; text `--dcf-menu-text` = `--dcf-harness-fg`, resting rows `72%` of it over the background, hover `5%`, active `9%`.
+- Header: one shell, the library's (`ngx-decaf-shell`), for every page. The logo row and the collapse button are the library's, on Home, Settings and Workspace alike; below `1200px` the header (menu button, search) is the library's too. No line under the logo and one above the footer (`borders: 'bottom'`).
+- Nav and footer: rows are fractions of `--dcf-control-height` (`32px` rows with `14px` icons, `36px` footer controls), `8px` corners, inset `2px` focus ring in the menu text colour, the library's scrollbar shown on hover; no guide line in nested lists.
+- Workspace page-left part (`menuMain`): in the middle of the menu, not in its header: the actions first, then the workspace selector, the filter and the sessions list, which alone scrolls; the footer stays at the bottom. In `icons` mode the actions are Home, Search, Refresh and New session (up to four inline) as icon buttons with translated `aria-label` and tooltip; in `list` mode a vertical list of labelled rows with right-aligned shortcut keys only when a bound lookup returns them and no overflow button. The collapsed rail keeps Home and draws no list; `list` mode falls back to icons. The area is inset `8px` in the open menu and the drawer; its list rows are `32px` with `14px` icons, its icon buttons `36px` with `16px` icons.
 - Collapsed sidebar modes (Workspace only): `icons` keeps the 48px rail; `hidden` draws no menu while it is collapsed, gives its width to the content and shows a 36px icon-only “Expand sidebar” button, first in the top bar (top-left corner on a page without one; `aria-label` translated, library tooltip), that opens the menu and stores it open. It has no effect while “Side menu” is `open`. Switching the setting while collapsed updates without a reload.
 - Settings menu: the settings page lists General first, then the other sections. Every page is a column of cards: the tabs, when there are any, are at the top and outside the cards; each group of fields is one card, with its title above it (`14px`, medium, muted) and a line between rows, none after the last; `24px` between groups. A section without groups has its heading above one card; with tabs that heading is only for screen readers. General has two tabs: Generals (Preferences, Workspace, File mentions and Extras) and Theme (Appearance: palette and mode on one row and the font size; Branding: harness name, logo and favicon; Application texts: hero headline, hero badge and application title); `/settings/workspace` and `/settings/files` open the first, `/settings/appearance` and `/settings/branding` the second (`/settings/general#theme`). General saves each change on its own, with no Update button: switches and lists at once, text and numbers when the field is left or on Enter; an invalid value is not saved and shows its error, and a failed save stays on screen with Retry. The other sections keep the Update button (Providers renders the read-only `GET /ai/providers` catalogue through the existing providers page with `providerManagement` off). Each settings page renders the decorated crud form with row labels and helper descriptions; unknown sections show the translated not-found state, failed loads show the translated error state with a Retry button, and server validation errors render as an alert inside the card / row.
 - Commands settings (`/settings/commands`): one toolbar row (scope select, `Commands n`, search), a heading row (`Installed n`, Import, refresh, New), rows with `/name`, argument hint, description, origin badge, switch (or `Overridden by`) and edit pencil; the form and the import dialog use the shared harness modal.
@@ -296,7 +294,7 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 
 ## Spacing
 
-Base unit is `4px` (`--dcf-harness-spacing`). The token scale is `2px` (`space-0_5`), `3px` (`0_75`), `4px` (`space-1`), `6px` (`1_5`), `8px` (`space-2`), `10px` (`2_5`), `12px` (`space-3`, `margin-small`, `padding-small`), `14px` (`3_5`), `16px` (`space-4`, `padding`), `18px` (`4_5`), `20px` (`5`), `24px` (`6`), `32px` (`8`), `40px` (`10`). Common component padding is `8px`–`16px`; page roots use `12px`–`16px`.
+Base unit is `4px` (`--dcf-harness-spacing`). The token scale is `3px` (`0_75`), `4px` (`space-1`), `8px` (`space-2`), `12px` (`space-3`, `margin-small`, `padding-small`), `16px` (`space-4`, `padding`), `18px` (`4_5`), `20px` (`5`), `24px` (`6`), `32px` (`8`), `40px` (`10`). Common component padding is `8px`–`16px`; page roots use `12px`–`16px`.
 
 ## Elevation & Depth
 
@@ -319,11 +317,11 @@ Elevation is token-driven and restrained:
 - Durations: fast `120ms`, normal/base `150ms`; press scale `0.97`.
 - Easing: `--dcf-harness-ease-out` (`cubic-bezier(0.23, 1, 0.32, 1)`) and the alias easing of the same curve.
 - Tokens: modal in `120ms cubic-bezier(0.23, 1, 0.32, 1)`, modal out `70ms cubic-bezier(0.4, 0, 1, 1)`, overlay in `80ms ease-out`, overlay out `60ms ease-in`, popover in `150ms ease-out`, popover out `100ms cubic-bezier(0.4, 0, 1, 1)`, status pulse `1.8s ease-in-out infinite`.
-- App enter/leave keyframes: `dcfh-fade-in` (opacity), `dcfh-fade-rise` (`translateY(6px)` to `0`), `dcfh-fade-out` (`translateY(4px)`); the library sidebar panel animates width only (its `transition-all duration-300` is restricted to width, nothing sets `[data-menu-instant]` any more). Animations respect `motion-reduce` where provided (for example the chat streaming caret uses `motion-reduce:animate-none`).
+- App enter/leave keyframes: `dcfh-fade-in` (opacity), `dcfh-fade-rise` (`translateY(6px)` to `0`), `dcfh-fade-out` (`translateY(4px)`); the library sidebar animates only its width, margin and transform. Animations respect `motion-reduce` where provided (for example the chat streaming caret uses `motion-reduce:animate-none`).
 
 ## Iconography
 
-Icons are the library `ngx-decaf-icon`/Tabler set (inline SVG, `stroke-width: 1.5` in menu controls). Sizes from `tokens.css`: `9px` (`size-icon-xs`), `12px` (`2xs`), `13px` (`sm`), `14px` (`md`), `15px` (`lg`), `16px` (`base`), `18px` (`xl`). Menu items and chevrons use `14px`; collapsed rail and collapsed footer controls use `16px`; header controls use `16px`. Icon-only controls carry accessible names and `ngx-decaf-tooltip` titles.
+Icons are the library `ngx-decaf-icon`/Tabler set (inline SVG, `stroke-width: 1.5`). Sizes from `tokens.css`: `9px` (`size-icon-xs`), `12px` (`2xs`), `13px` (`sm`), `15px` (`lg`), `18px` (`xl`). Menu items and chevrons use `14px`; collapsed rail and collapsed footer controls use `16px`; header controls use `16px` (fractions of `--dcf-control-height`). Icon-only controls carry accessible names and `ngx-decaf-tooltip` titles.
 
 ## Components
 
@@ -440,7 +438,7 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
 
 ### Menu/sidebar
 
-The `ngx-decaf-imenu` sidebar is styled by `src/ui/harness/styles/menu.css` under the rules in Layout. From 1200 px the `ion-menu` box itself follows the 240 px default and 48 px collapsed width tokens (the shell grid reserves the same 48 px when collapsed), and the 36 px header-button/icon rules apply only to the brand-row buttons, not to the sessions list in the middle of the menu (rows stretch to the list width through the `hostFull` slot). Item states: default muted; hover `--dcf-harness-interactive-hover` with foreground; active `--dcf-harness-interactive-active` with foreground; child-active `--dcf-harness-sidebar-accent`; keyboard focus `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px` plus the hover wash. Footer controls are `36px` icon targets; `[aria-pressed="true"]` uses the active wash.
+The `ngx-decaf-imenu` sidebar is the library's (see Layout). Ours inside it, sized as its rows: the actions, the sessions list rows and the footer controls (theme mode, language, Settings, Log out), which rest in `text-menu-muted`, hover `bg-menu-hover`, show the pressed mode with `bg-menu-active` and focus with the inset `ring-menu-text`.
 
 ### Buttons
 
@@ -507,5 +505,5 @@ Light is the default on `:root` whatever the OS scheme. Dark values apply under 
 - Do keep the `dcf-` prefix for classes/hooks; never `dsw-`, `dcfh-`, or BEM names.
 - Do use `styleUrl` only: no `styles:` metadata and no inline `style` attributes.
 - Do keep every colour utility paired with its `dark:` value in the same string, and check WCAG 2.2 AA contrast (focus ring included).
-- Do keep the sidebar/menu geometry in `menu.css` scoped under `ngx-decaf-imenu`; add a token to `tokens.css` only when no existing token carries the value.
-- Don't invent values: copy real values from `tokens.css`, `variables.css`, `menu.css`, `theme.ts` files and `src/frontend/src/theme/variables.scss`. Update this file together with any token, menu or shell-geometry change.
+- Don't restyle the library menu: change a colour or a width by its `--dcf-menu-*` / `--dcf-sidebar-width*` token.
+- Don't invent values: copy real values from `tokens.css`, `variables.css`, `theme.ts` files and `src/frontend/src/theme/variables.scss`. Update this file together with any token, menu or shell-geometry change.

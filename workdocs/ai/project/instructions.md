@@ -50,7 +50,7 @@ subject is `DECAF-895 <summary>`.
     terminal and live image; then the old WebSocket goes away.
   - Refused: one stream class per kind, the type chosen by the front end, names with "Live", repeated code, the design of AD-088 to AD-090.
 - Workspace sidebar (2026-12-26, owner). Home, Settings and Workspace wrap the shell of for-angular (`menuMain`, `main`), never copy it; our panels stay.
-  `menu.css` waits for the look to arrive in the library; no CSS written over CSS. How the menu opens is `GeneralSettings.sideMenu`, for every page,
+  The look of the menu is the library's (only `--dcf-menu-*` tokens here, no `menu.css`); no CSS written over CSS. How the menu opens is `GeneralSettings.sideMenu`, for every page,
   apart from `sidebarCollapse`, of the Workspace only. Not decided: conversations as items of the library menu; ask first.
 - One menu (2026-12-26, owner). Every menu of the harness is `ngx-decaf-harness-menu` (`plugins/core/src/ui/components/menu`): the caller gives the list, the component draws it;
   search is an option and makes it a selector. A submenu opens a new box at the right with the first still open; the content of a box is never replaced. Files uses it;

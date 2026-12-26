@@ -14,7 +14,6 @@
 @import url("@decaf-ts/for-angular/assets/main.no-core.scss");
 @import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");
 @import "./tokens.css";
-@import "./menu.css";
 /* ==========================================================================
    Palette: Tailwind and for-angular theme tokens behind the utilities our
    components use (src/tailwind.theme.css, node_modules/tailwindcss/theme.css)
@@ -106,6 +105,16 @@ body.dark {
   /* Declared again here so a dark element nested in a light page recomputes
      the ring from its own channels. */
   --dcf-focus-ring: 0 0 0 3px rgba(var(--dcf-color-primary-rgb), 0.25);
+}
+
+/* Side menu: the two tones of the library menu where the harness wants another colour than the page (surface) and
+   the Tailwind greys (text). Declared for the dark palette again so that a nested dark element resolves its own. */
+:root,
+.dcf-palette-dark,
+.dark,
+body.dark {
+  --dcf-menu-background: var(--dcf-harness-color-bg-sidebar);
+  --dcf-menu-text: var(--dcf-harness-fg);
 }
 
 /* ==========================================================================

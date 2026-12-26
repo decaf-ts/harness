@@ -3,7 +3,7 @@
      `z-auto`: Ionic gives the content a layer below the menu, and a dialog drawn in a page would not cover it. -->
 <ngx-decaf-shell className="z-auto" [model]="shellModel()">
   @if (menuMain(); as part) {
-    <div menuMain [class]="shellTheme.menuMain" data-testid="root-shell-menu-main">
+    <div menuMain [class]="shellTheme.menuMain + (menuRail() ? '' : ' ' + shellTheme.menuMainInset)" data-testid="root-shell-menu-main">
       <app-shell-menu-actions [collapsed]="menuRail()" />
       @if (!menuRail()) {
         <ng-container [ngComponentOutlet]="part" />

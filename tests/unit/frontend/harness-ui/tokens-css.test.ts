@@ -580,8 +580,8 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
   });
 });
 
-describe("[C2] variables.css starts with the four imports in order", () => {
-  it("has the for-angular sheets first, then tokens.css and menu.css, as the first non-comment statements", () => {
+describe("[C2] variables.css starts with the three imports in order", () => {
+  it("has the for-angular sheets first, then tokens.css, as the first non-comment statements", () => {
     const clean = stripComments(varsCss).trimStart();
     const imports = Array.from(clean.matchAll(/^@import\s+[^;]+;/gm), (m) =>
       normalize(m[0])
@@ -590,7 +590,6 @@ describe("[C2] variables.css starts with the four imports in order", () => {
       '@import url("@decaf-ts/for-angular/assets/main.no-core.scss");',
       '@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");',
       '@import "./tokens.css";',
-      '@import "./menu.css";',
     ]);
     expect(clean.indexOf(imports[0])).toBe(0);
     expect(clean.indexOf(imports[1])).toBeGreaterThan(
@@ -598,9 +597,6 @@ describe("[C2] variables.css starts with the four imports in order", () => {
     );
     expect(clean.indexOf(imports[2])).toBeGreaterThan(
       clean.indexOf(imports[1])
-    );
-    expect(clean.indexOf(imports[3])).toBeGreaterThan(
-      clean.indexOf(imports[2])
     );
   });
 });
@@ -842,11 +838,11 @@ describe("[C14] owner precondition and token rename state", () => {
     expect(status).toBe("");
   });
 
-  it("renames tokens.css to 139 distinct --dcf-harness-* names with no legacy declarations", () => {
+  it("renames tokens.css to 119 distinct --dcf-harness-* names with no legacy declarations", () => {
     expect(tokensCss.includes("--dcfh-")).toBe(false);
-    expect(lightTokens.size).toBe(139);
+    expect(lightTokens.size).toBe(119);
     const allNames = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
-    expect(allNames.size).toBe(139);
+    expect(allNames.size).toBe(119);
     for (const name of allNames) {
       expect(name.startsWith("--dcf-harness-")).toBe(true);
     }
@@ -916,10 +912,10 @@ describe("[C26] declared and referenced harness names join", () => {
   });
 });
 
-describe("[C27] tokens.css declares the 139 harness names from Tables A and B", () => {
+describe("[C27] tokens.css declares the 119 harness names from Tables A and B", () => {
   it("matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*", () => {
-    expect(tableB).toHaveLength(96);
-    expect(expectedTokens.size).toBe(139);
+    expect(tableB).toHaveLength(76);
+    expect(expectedTokens.size).toBe(119);
     expect(new Set(lightTokens.keys())).toEqual(new Set(expectedTokens.keys()));
     for (const [name, expected] of expectedTokens) {
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));

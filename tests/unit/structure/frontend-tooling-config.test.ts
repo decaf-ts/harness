@@ -60,7 +60,7 @@ describe("frontend tooling configuration", () => {
     );
     expect(tokensTest).not.toContain(".history/");
     expect(tokensTest).not.toContain("specs/features/harness-ui-tokens-and-elements");
-    expect(tokensTest).toContain('@import "./menu.css";');
+    expect(tokensTest).toContain('@import "./tokens.css";');
     const stylesReadme = read("src/ui/harness/styles/README.md");
     expect(stylesReadme).toContain("TOKEN-MAP.md");
     expect(stylesReadme).not.toContain("specs/features/harness-ui-tokens-and-elements");

@@ -38,8 +38,7 @@ variable. Families:
 - spacing: `--spacing` -> `--dcf-harness-spacing`, `--dcf-padding` ->
   `--dcf-harness-padding`, `--dcf-alias-space-1` -> `--dcf-harness-alias-space-1`;
 - typography: `--font-mono` -> `--dcf-harness-font-mono`,
-  `--font-weight-medium` -> `--dcf-harness-font-weight-medium`, `--leading-normal` ->
-  `--dcf-harness-leading-normal`, `--tracking-wide` -> `--dcf-harness-tracking-wide`;
+  `--tracking-wide` -> `--dcf-harness-tracking-wide`;
 - shadow: `--shadow-theme-sm` -> `--dcf-harness-shadow-theme-sm`,
   `--shadow-theme-xs` -> `--dcf-harness-shadow-theme-xs`;
 - motion: `--ease-out` -> `--dcf-harness-ease-out`.
@@ -159,7 +158,7 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-tracking-wide-xl` | `--dcf-harness-tracking-widest` | `--tracking-widest` | `0.12em` | `0.12em` | `--dcf-tracking-wide-xl` tokens.css:352 |
 | `--dcf-elevation-sm` | `--dcf-harness-shadow-theme-xs` | `--shadow-theme-xs` | `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` | `0 1px 0 color-mix(in oklch, oklch(0.210 0.002 250) 35%, transparent)` | `--dcf-elevation-sm` tokens.css:362, 624 |
 
-## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 96 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 76 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
@@ -185,9 +184,6 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `—` | `--dcf-harness-color-brand-secondary` | — (new harness token) | `#338ad3` | `#338ad3` | the brand blue, legible on every focus surface |
 | `—` | `--dcf-harness-color-brand-tertiary` | — (new harness token) | `#2f6da4` | `#66a4de` | the readable blue for links and text |
 | `—` | `--dcf-harness-color-brand-logo` | — (new harness token) | `var(--dcf-harness-color-brand-secondary)` | `var(--dcf-harness-color-brand-secondary)` | alias kept for plugins/providers (another session's files) until it renames |
-| `--dcf-font-weight-medium` | `--dcf-harness-font-weight-medium` | — (new harness token) | `500` | `500` | menu.css reads the token directly since 4a |
-| `--dcf-font-weight-semibold` | `--dcf-harness-font-weight-semibold` | — (new harness token) | `600` | `600` | menu.css reads the token directly since 4a |
-| `--dcf-line-height-normal` | `--dcf-harness-leading-normal` | — (new harness token) | `1.5` | `1.5` | menu.css reads the token directly since 4a |
 | `--dcf-bg` | `--dcf-harness-bg` | — (new harness token) | `#fafafa` | `#18191a` | `--dcf-bg` tokens.css:36 |
 | `--dcf-bg-1` | `--dcf-harness-bg-1` | — (new harness token) | `oklch(1 0 0)` | `oklch(0.250 0.002 250)` | `--dcf-bg-1` tokens.css:38 |
 | `--dcf-bg-2` | `--dcf-harness-bg-2` | — (new harness token) | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | `--dcf-bg-2` tokens.css:39 |
@@ -242,26 +238,9 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-radius-chat-composer` | `--dcf-harness-radius-chat-composer` | — (new harness token) | `20px` | `20px` | `--dcf-radius-chat-composer` tokens.css:264 |
 | `--dcf-shadow-chat-composer` | `--dcf-harness-shadow-chat-composer` | — (new harness token) | `0 0 0 1px color-mix(in oklch, var(--dcf-harness-fg) 8%, transparent), 0 1px 2px color-mix(in oklch, var(--dcf-harness-fg) 4%, transparent), 0 8px 24px -10px color-mix(in oklch, var(--dcf-harness-fg) 10%, transparent)` | `none` | `--dcf-shadow-chat-composer` tokens.css:554, 1163 |
 | `--dcf-shadow-popover` | `--dcf-harness-shadow-popover` | — (new harness token) | `0 4px 12px -4px color-mix(in oklch, oklch(0.18 0 0) 5%, transparent)` | `0 4px 12px -4px oklch(0 0 0 / 14%)` | `--dcf-shadow-popover` tokens.css:367, 626 |
-| `--dcf-sidebar-accent` | `--dcf-harness-sidebar-accent` | — (new harness token) | `oklch(0.94 0 0)` | `oklch(0.295 0.002 250)` | `--dcf-sidebar-accent` tokens.css:248, 614 |
-| `--dcf-sidebar-accent-foreground` | `--dcf-harness-sidebar-accent-foreground` | — (new harness token) | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcf-sidebar-accent-foreground` tokens.css:249, 615 |
-| `--dcf-sidebar-border` | `--dcf-harness-sidebar-border` | — (new harness token) | `oklch(0 0 0 / 8%)` | `oklch(1 0 0 / 7%)` | `--dcf-sidebar-border` tokens.css:250 |
-| `--dcf-sidebar-foreground` | `--dcf-harness-sidebar-foreground` | — (new harness token) | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcf-sidebar-foreground` tokens.css:251, 616 |
-| `--dcf-size-control-board` | `--dcf-harness-size-control-board` | — (new harness token) | `36px` | `36px` | `--dcf-size-control-board` tokens.css:416 |
-| `--dcf-size-control-form` | `--dcf-harness-size-control-form` | — (new harness token) | `32px` | `32px` | `--dcf-size-control-form` tokens.css:418 |
-| `--dcf-size-icon-base` | `--dcf-harness-size-icon-base` | — (new harness token) | `16px` | `16px` | `--dcf-size-icon-base` tokens.css:436 |
-| `--dcf-size-icon-md` | `--dcf-harness-size-icon-md` | — (new harness token) | `14px` | `14px` | `--dcf-size-icon-md` tokens.css:438 |
 | `--dcf-size-session-topbar` | `--dcf-harness-size-session-topbar` | — (new harness token) | `calc(36px + (2 * 4px))` | `calc(36px + (2 * 4px))` | `--dcf-size-session-topbar` tokens.css:470 |
 | `--dcf-size-shell-tab-max` | `--dcf-harness-size-shell-tab-max` | — (new harness token) | `180px` | `180px` | `--dcf-size-shell-tab-max` tokens.css:502 |
-| `--dcf-size-sidebar-default` | `--dcf-harness-size-sidebar-default` | — (new harness token) | `240px` | `240px` | `--dcf-size-sidebar-default` tokens.css:505 |
-| `--dcf-size-sidebar-icon` | `--dcf-harness-size-sidebar-icon` | — (new harness token) | `48px` | `48px` | `--dcf-size-sidebar-icon` tokens.css:506 |
-| `--dcf-size-sidebar-mobile` | `--dcf-harness-size-sidebar-mobile` | — (new harness token) | `288px` | `288px` | `--dcf-size-sidebar-mobile` tokens.css:507 |
-| `--dcf-space-0_5` | `--dcf-harness-space-0_5` | — (new harness token) | `2px` | `2px` | `--dcf-space-0_5` tokens.css:285 |
-| `--dcf-space-1_5` | `--dcf-harness-space-1_5` | — (new harness token) | `6px` | `6px` | `--dcf-space-1_5` tokens.css:289 |
-| `--dcf-space-2_5` | `--dcf-harness-space-2_5` | — (new harness token) | `10px` | `10px` | `--dcf-space-2_5` tokens.css:294 |
-| `--dcf-space-3_5` | `--dcf-harness-space-3_5` | — (new harness token) | `14px` | `14px` | `--dcf-space-3_5` tokens.css:298 |
 | `--dcf-space-4_5` | `--dcf-harness-space-4_5` | — (new harness token) | `18px` | `18px` | `--dcf-space-4_5` tokens.css:301 |
-| `--dcf-tracking-tight` | `--dcf-harness-tracking-tight` | — (new harness token) | `-0.01em` | `-0.01em` | `--dcf-tracking-tight` tokens.css:345 |
-| `--dcf-tracking-tight-lg` | `--dcf-harness-tracking-tight-lg` | — (new harness token) | `-0.015em` | `-0.015em` | `--dcf-tracking-tight-lg` tokens.css:346 |
 
 ## Table C — for-angular variables left unchanged (no harness token, 12 names)
 

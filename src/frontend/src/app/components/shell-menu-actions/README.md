@@ -38,7 +38,8 @@ keeps Home.
 
 ## Gotchas
 
-- The 48px rail's content box is 47px; rail controls are 36px squares centred on x 23.5, and
-  `menu.css` normalises the collapsed header/nav/footer horizontal inset so nothing overflows.
+- The menu belongs to the library: rows, icons and rail items are sized here as fractions of `--dcf-control-height`, as
+  its own are, and no stylesheet of the harness restyles the menu. The inline inset of this area is the shell's
+  (`menuMainInset`).
 - The collapsed rail does not mount the page left part, so the workspace sidebar host is
   destroyed there and its three actions are disposed; the rail shows Home only.

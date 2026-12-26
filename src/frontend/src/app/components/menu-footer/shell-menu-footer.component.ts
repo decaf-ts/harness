@@ -31,6 +31,7 @@ import type { IShellMenuFooterTheme } from "./theme";
 import {
   shellMenuFooterLangToggleTheme,
   shellMenuFooterTheme,
+  shellMenuFooterThemeModeTheme,
 } from "./theme";
 
 /**
@@ -56,6 +57,8 @@ export class ShellMenuFooterComponent {
   readonly theme: IShellMenuFooterTheme = shellMenuFooterTheme;
   /** Theme override for the library language toggle (drops the `!w-10 !h-10` icon classes). */
   readonly langToggleTheme = shellMenuFooterLangToggleTheme;
+  /** Look of the theme mode group inside the menu. */
+  readonly themeModeTheme = shellMenuFooterThemeModeTheme;
   /** Shared menu state; `collapsed()` drives the icon-only rail presentation. */
   private readonly menuService = inject(NgxMenuService);
   private readonly router = inject(Router);

@@ -27,6 +27,8 @@ export interface IShellMenuActionsTheme {
   readonly listAction: string;
   readonly listLabel: string;
   readonly listShortcut: string;
+  readonly icon: string;
+  readonly listIcon: string;
 }
 
 /**
@@ -37,17 +39,19 @@ export interface IShellMenuActionsTheme {
  */
 export const shellMenuActionsTheme = {
   root: 'flex items-center gap-1',
-  rootRail: 'flex flex-col items-center gap-1',
+  rootRail: 'flex w-full flex-col items-center gap-1',
   action:
-    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'inline-flex size-(--dcf-control-height) shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   actionRail:
-    'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'inline-flex size-(--dcf-control-height) shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   overflowItem:
     'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   listRoot: 'flex w-full min-w-0 flex-col gap-0.5',
   listAction:
-    'flex min-h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-theme-sm font-medium text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'flex min-h-[calc(var(--dcf-control-height)*8/9)] w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-theme-sm font-medium text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   listLabel: 'min-w-0 flex-1 truncate whitespace-nowrap',
   listShortcut:
     'ml-auto shrink-0 whitespace-nowrap text-xs font-normal text-[var(--dcf-harness-fg-muted)]',
+  icon: 'shrink-0 text-[length:calc(var(--dcf-control-height)*4/9)]',
+  listIcon: 'shrink-0 text-[length:calc(var(--dcf-control-height)*7/18)]',
 } as const satisfies IShellMenuActionsTheme;

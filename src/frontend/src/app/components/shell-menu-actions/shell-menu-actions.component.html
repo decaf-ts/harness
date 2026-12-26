@@ -15,7 +15,7 @@
         [attr.data-testid]="'shell-menu-action-row-' + action.id"
         (clickEvent)="handleAction(action)"
       >
-        <ngx-decaf-icon [name]="action.icon" size="small" aria-hidden="true" />
+        <ngx-decaf-icon [name]="action.icon" [class]="theme.listIcon" size="1em" aria-hidden="true" />
         <span [class]="theme.listLabel">{{ action.labelKey | translate }}</span>
         @if (shortcutText(action); as keys) {
           <span [class]="theme.listShortcut">{{ keys }}</span>
@@ -40,7 +40,7 @@
       [attr.data-testid]="'shell-menu-action-' + action.id"
       (clickEvent)="handleAction(action)"
     >
-      <ngx-decaf-icon [name]="action.icon" size="small" aria-hidden="true" />
+      <ngx-decaf-icon [name]="action.icon" [class]="theme.icon" size="1em" aria-hidden="true" />
     </ngx-decaf-button>
   }
   @if (overflowActions().length > 0) {
@@ -57,7 +57,7 @@
         data-testid="shell-menu-actions-overflow"
         (clickEvent)="handleOverflowToggle()"
       >
-        <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+        <ngx-decaf-icon name="dots" [class]="theme.icon" size="1em" aria-hidden="true" />
       </ngx-decaf-button>
       <ngx-decaf-dropdown
         [id]="overflowMenuId"
@@ -73,7 +73,7 @@
             [attr.data-testid]="'shell-menu-action-overflow-' + action.id"
             (clickEvent)="handleAction(action)"
           >
-            <ngx-decaf-icon [name]="action.icon" size="small" aria-hidden="true" />
+            <ngx-decaf-icon [name]="action.icon" [class]="theme.icon" size="1em" aria-hidden="true" />
             <span>{{ action.labelKey | translate }}</span>
           </ngx-decaf-dropdown-item>
         }

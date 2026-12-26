@@ -7,6 +7,7 @@
   @if (themeShown()) {
     <ngx-decaf-harness-theme-mode
       [collapsed]="collapsed()"
+      [theme]="themeModeTheme"
       data-testid="shell-menu-footer-theme"
     />
   }
@@ -24,12 +25,13 @@
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
+      [class]="collapsed() ? '' : theme.actionHost"
       [className]="collapsed() ? theme.actionCollapsed : theme.action"
       [ariaLabel]="'shell.menuFooter.settings' | translate"
       data-testid="shell-menu-footer-settings"
       (clickEvent)="handleSettings()"
     >
-      <ngx-decaf-icon name="settings" size="small" aria-hidden="true" />
+      <ngx-decaf-icon name="settings" [class]="collapsed() ? theme.iconCollapsed : theme.icon" size="1em" aria-hidden="true" />
       @if (!collapsed()) {
         <span>{{ "shell.menuFooter.settings" | translate }}</span>
       }
@@ -38,12 +40,13 @@
   <ngx-decaf-button
     type="button"
     [unstyled]="true"
+    [class]="collapsed() ? '' : theme.actionHost"
     [className]="collapsed() ? theme.actionCollapsed : theme.action"
     [ariaLabel]="'shell.menuFooter.logout' | translate"
     data-testid="shell-menu-footer-logout"
     (clickEvent)="handleLogout()"
   >
-    <ngx-decaf-icon name="logout" size="small" aria-hidden="true" />
+    <ngx-decaf-icon name="logout" [class]="collapsed() ? theme.iconCollapsed : theme.icon" size="1em" aria-hidden="true" />
     @if (!collapsed()) {
       <span>{{ "shell.menuFooter.logout" | translate }}</span>
     }

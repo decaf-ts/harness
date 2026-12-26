@@ -146,10 +146,6 @@
   --dcf-harness-decaf-on-accent-color: oklch(0.97 0 0);
   --dcf-harness-alias-text-on-danger: oklch(0.97 0 0);
   --dcf-harness-alias-border-focus: oklch(0.64 0 0);
-  --dcf-harness-sidebar-accent: oklch(0.94 0 0);
-  --dcf-harness-sidebar-accent-foreground: oklch(0.18 0 0);
-  --dcf-harness-sidebar-border: oklch(0 0 0 / 8%);
-  --dcf-harness-sidebar-foreground: oklch(0.18 0 0);
 
   /* Radius */
   --dcf-harness-radius: 0.625rem;
@@ -161,16 +157,12 @@
   --dcf-harness-radius-sm: calc(0.625rem * 0.6);
 
   /* Spacing */
-  --dcf-harness-space-0_5: 2px;
   --dcf-harness-spacing: 4px;
   --dcf-harness-alias-space-1: 4px;
-  --dcf-harness-space-1_5: 6px;
   --dcf-harness-padding-xsmall: 8px;
   --dcf-harness-alias-space-2: 8px;
-  --dcf-harness-space-2_5: 10px;
   --dcf-harness-margin-small: 12px;
   --dcf-harness-padding-small: 12px;
-  --dcf-harness-space-3_5: 14px;
   --dcf-harness-padding: 16px;
   --dcf-harness-space-4_5: 18px;
 
@@ -182,13 +174,8 @@
     "JetBrainsMono Nerd Font", "FiraCode Nerd Font Mono", "FiraCode Nerd Font",
     "MesloLGS NF", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
-  --dcf-harness-font-weight-medium: 500;
-  --dcf-harness-font-weight-semibold: 600;
-  --dcf-harness-leading-normal: 1.5;
   --dcf-harness-leading-relaxed: 1.6;
   --dcf-harness-leading-snug: 1.42;
-  --dcf-harness-tracking-tight: -0.01em;
-  --dcf-harness-tracking-tight-lg: -0.015em;
   --dcf-harness-tracking-wide: 0.06em;
   --dcf-harness-tracking-wider: 0.09em;
   --dcf-harness-tracking-widest: 0.12em;
@@ -210,15 +197,8 @@
   --dcf-harness-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Layout */
-  --dcf-harness-size-control-board: 36px;
-  --dcf-harness-size-control-form: 32px;
-  --dcf-harness-size-icon-base: 16px;
-  --dcf-harness-size-icon-md: 14px;
   --dcf-harness-size-session-topbar: calc(36px + (2 * 4px));
   --dcf-harness-size-shell-tab-max: 180px;
-  --dcf-harness-size-sidebar-default: 240px;
-  --dcf-harness-size-sidebar-icon: 48px;
-  --dcf-harness-size-sidebar-mobile: 288px;
 
   /* Mapped formula aliases */
   --dcf-harness-decaf-muted-strong-color: var(--dcf-harness-decaf-muted-color);
@@ -351,10 +331,6 @@
   --dcf-harness-decaf-on-accent-color: oklch(0.21 0.002 250);
   --dcf-harness-alias-text-on-danger: oklch(0.21 0.002 250);
   --dcf-harness-alias-border-focus: oklch(0.62 0.002 250);
-  --dcf-harness-sidebar-accent: oklch(0.295 0.002 250);
-  --dcf-harness-sidebar-accent-foreground: oklch(0.97 0.002 250);
-  --dcf-harness-sidebar-border: oklch(1 0 0 / 7%);
-  --dcf-harness-sidebar-foreground: oklch(0.97 0.002 250);
 
   /* Shadow */
   --dcf-harness-shadow-theme-xs: 0 1px 0

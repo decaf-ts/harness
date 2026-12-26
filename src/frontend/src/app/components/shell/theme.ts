@@ -15,6 +15,8 @@
  * @description Tailwind class slots rendered by the root shell.
  * @property {string} root - Regions grid: fills the content of the library shell, page surface and the tracks.
  * @property {string} menuMain - Column of the actions row and of the left part of a page; fills the menu, so only the list scrolls.
+ * @property {string} menuMainInset - Inline inset of that column in the open menu and the drawer, as the library insets its
+ * own items; the rail has none.
  * @property {string} backdrop - Narrow drawer dismiss layer.
  * @property {string} expandSidebarButton - Logo button, without a box, shown while the collapsed sidebar is hidden.
  * @property {string} expandSidebarFloating - Cell of that button on a page without a top bar: alone at the top-left corner.
@@ -25,6 +27,7 @@
 export interface IRootShellTheme {
   readonly root: string;
   readonly menuMain: string;
+  readonly menuMainInset: string;
   readonly backdrop: string;
   readonly expandSidebarButton: string;
   readonly expandSidebarFloating: string;
@@ -42,6 +45,7 @@ export interface IRootShellTheme {
 export const rootShellTheme = {
   root: 'relative grid h-full min-w-0 overflow-hidden bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)] transition-[grid-template-columns] duration-300 ease-in-out has-[[role=separator]:active]:transition-none',
   menuMain: 'flex h-full min-h-0 w-full flex-col gap-3',
+  menuMainInset: 'px-2',
   backdrop: 'fixed inset-0 z-[999] bg-[var(--dcf-harness-alias-surface-scrim)]',
   expandSidebarButton:
     'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',

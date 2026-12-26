@@ -103,13 +103,13 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
   const groups: ReadonlyArray<readonly [string, string]> = [
     [p.bg, "bg content-background alias-surface-canvas"],
     [p.panel, "bg-1 card-background decaf-surface-color color-bg-secondary"],
-    [p.element, "bg-2 alias-code-bg sidebar-accent"],
+    [p.element, "bg-2 alias-code-bg"],
     [popover, "color-bg-elevated color-bg-settings-menu decaf-surface-alt"],
     [p.sidebar, "color-bg-sidebar"],
-    [p.text, "fg alias-text-primary alias-code-text decaf-text-color card-foreground sidebar-foreground sidebar-accent-foreground"],
+    [p.text, "fg alias-text-primary alias-code-text decaf-text-color card-foreground"],
     [p.muted, "fg-muted decaf-muted-color color-medium"],
     [mix(dark ? p.bg : p.text, dark ? 85 : 45), "alias-surface-scrim"],
-    [border, "color-border color-border-overlay decaf-border-color alias-border-default sidebar-border"],
+    [border, "color-border color-border-overlay decaf-border-color alias-border-default"],
     [hover, "interactive-hover decaf-hover-color border-1"],
     [active, "interactive-active"],
     // The harness brand colours (the decaf primary/secondary/tertiary are other

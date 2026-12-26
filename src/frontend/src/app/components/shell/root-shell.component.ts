@@ -166,7 +166,7 @@ export class RootShellComponent {
     const logo = this.preferences.logoUrl() ?? undefined;
     const hover = this.sideMenu() === 'hover';
     return new ShellModel({
-      menu: new ShellMenu({ hoverable: hover, glassEffect: hover, fixedOnly: this.sideMenu() === 'open', borders: 'none' }),
+      menu: new ShellMenu({ hoverable: hover, glassEffect: hover, fixedOnly: this.sideMenu() === 'open', borders: 'bottom' }),
       header: new ShellHeader({ mobileOnly: true, showThemeButton: false, showLangButton: false }),
       logo: new ShellLogo({
         title: this.preferences.branding().harnessName.trim(),
