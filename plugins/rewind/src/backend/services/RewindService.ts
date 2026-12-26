@@ -173,6 +173,7 @@ export class RewindService extends Service {
       sessionId,
       retractedUserMessageId,
       log,
+      request?.deviceOrigin === true,
       ...args
     ).finally(() => {
       if (this.inFlight.get(sessionId)?.promise === task) {
@@ -204,6 +205,7 @@ export class RewindService extends Service {
       debug: (message: string, meta?: unknown) => void;
       warn: (message: string, error?: unknown) => void;
     },
+    deviceOrigin: boolean,
     ...args: MaybeContextualArg<any>
   ): Promise<RewindResult> {
     const source = await this.sessions.getSession(sessionId, ...args);
@@ -244,6 +246,7 @@ export class RewindService extends Service {
           retractedUserMessageId
         ),
         origin: "rewind",
+        ...(deviceOrigin ? { deviceOrigin: true } : {}),
       },
       ...args
     );

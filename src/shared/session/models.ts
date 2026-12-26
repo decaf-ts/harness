@@ -232,6 +232,13 @@ export class Session extends Model {
    */
   @prop()
   inheritedEventCount?: number;
+
+  /**
+   * True when a remote device opened the conversation. Such a conversation,
+   * and every child it has, stays at the highest mode a device may use.
+   */
+  @prop()
+  deviceOrigin?: boolean;
 }
 
 /**

@@ -28,7 +28,15 @@ import {
   interactionEventType,
 } from "../events/interaction-events";
 import { SessionSecretService } from "./SessionSecretService";
-import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
+import {
+  ComputerOnlyError,
+  asHarnessError,
+  SessionNotFoundError,
+} from "../../../shared/errors";
+import {
+  DEVICE_APPROVAL_WAIT_MESSAGE,
+  approvalWidensPastDevice,
+} from "./PermissionPresetService";
 import { SERVER_CLOSING, type SessionLogService } from "../session/SessionLogService";
 import { DELEGATED_SESSION_ORIGINS, type SessionEvent } from "../../../shared/session/models";
 import { notifySessionLive } from "../session/liveState";
@@ -408,9 +416,16 @@ export class InteractionService extends Service {
           `Approval interaction "${id}" requires a boolean answer.approved`
         );
       }
+      const authorization = submission?.authorization;
+      if (
+        answer.approved &&
+        authorization?.credentialSource === "device" &&
+        approvalWidensPastDevice(row.payload?.toolName, row.payload?.arguments)
+      ) {
+        throw new ComputerOnlyError(DEVICE_APPROVAL_WAIT_MESSAGE);
+      }
       status = answer.approved ? "approved" : "rejected";
       storedAnswer = { approved: answer.approved };
-      const authorization = submission?.authorization;
       if (authorization) {
         const actor = authorization.actor.trim();
         if (!actor) {

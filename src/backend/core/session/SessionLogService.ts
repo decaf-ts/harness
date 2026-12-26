@@ -132,6 +132,8 @@ export interface CreateSessionInput {
   origin?: string;
   /** Number of events inherited from the parent before the child's live writes. */
   inheritedEventCount?: number;
+  /** True when the session was opened from a remote device. */
+  deviceOrigin?: boolean;
 }
 
 /**
@@ -1148,6 +1150,9 @@ export class SessionLogService extends Service {
           parentSessionId: input.parentSessionId ?? sourceSessionId,
           origin: input.origin ?? "fork",
           inheritedEventCount: prefix.length,
+          ...(input.deviceOrigin === true || source.deviceOrigin === true
+            ? { deviceOrigin: true }
+            : {}),
         },
         ...args
       );
@@ -1306,6 +1311,7 @@ export class SessionLogService extends Service {
         title: input.title,
         origin: input.origin ?? "rewind",
         metadata: input.metadata,
+        ...(input.deviceOrigin === true ? { deviceOrigin: true } : {}),
       },
       ...args
     );
@@ -1722,6 +1728,7 @@ export class SessionLogService extends Service {
       parentSessionId: input.parentSessionId,
       origin: input.origin,
       inheritedEventCount: input.inheritedEventCount,
+      ...(input.deviceOrigin === true ? { deviceOrigin: true } : {}),
     });
     try {
       const created = await this.sessions!.create(session, ...args);

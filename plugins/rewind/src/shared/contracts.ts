@@ -78,6 +78,8 @@ export interface RewindForkInput {
   title?: string;
   origin?: string;
   cancelSourceTurns?: boolean;
+  /** True when a remote device asked for the rewind. */
+  deviceOrigin?: boolean;
 }
 
 /**
@@ -203,6 +205,8 @@ export interface RewindHarnessBundle {
  */
 export interface RewindRequest {
   retractedUserMessageId: string;
+  /** True when a remote device asked for the rewind (set by the controller). */
+  deviceOrigin?: boolean;
 }
 
 /**

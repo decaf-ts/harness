@@ -56,6 +56,8 @@ export interface ForkSessionInput {
   parentSessionId?: string;
   /** Extra lineage metadata stored on the child session. */
   metadata?: Record<string, unknown>;
+  /** True when a remote device asked for the fork. */
+  deviceOrigin?: boolean;
 }
 
 /**
@@ -78,6 +80,8 @@ export interface ForkBeforeMessageInput {
   metadata?: Record<string, unknown>;
   /** Abort turns still running on the source; defaults to true. */
   cancelSourceTurns?: boolean;
+  /** True when a remote device asked for the rewind. */
+  deviceOrigin?: boolean;
 }
 
 /**

@@ -371,6 +371,23 @@ export class TerminalInteractionService extends Service {
           400
         );
       }
+      if (answer.approved && authorization?.credentialSource === "device") {
+        const permissions = Service.get<any>("harness-permissions");
+        if (
+          typeof permissions?.countsAsDeviceWidening === "function" &&
+          permissions.countsAsDeviceWidening(
+            row.payload?.toolName,
+            row.payload?.arguments
+          ) === true
+        ) {
+          throw new TerminalError(
+            permissions.deviceApprovalWaitMessage ??
+              "This approval would let the conversation go past the mode a device may use. Wait for the person at the computer to approve it.",
+            "ComputerOnlyError",
+            403
+          );
+        }
+      }
       status = answer.approved ? "approved" : "rejected";
     } else {
       if (

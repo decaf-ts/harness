@@ -177,8 +177,12 @@ export class RewindController {
         );
       }
       const body = await readJsonBody(request);
+      const device = Boolean(
+        request?.headers?.[Symbol.for("decaf.harness.remote-visitor")]
+      );
       const result = await this.service.rewind(sessionId, {
         retractedUserMessageId: body.retractedUserMessageId as string,
+        ...(device ? { deviceOrigin: true } : {}),
       });
       writeJson(response, 200, {
         newSessionId: result.newSessionId,

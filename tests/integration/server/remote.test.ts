@@ -521,6 +521,106 @@ describe("remote control on the server", () => {
     await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
   });
 
+  it("C45 a device cannot go past auto by an approval, a setting or a child conversation", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Mode phone");
+    const broker = Service.get<any>("harness-approval-broker");
+    const sessions = Service.get<any>("harness-sessions");
+    const presets = Service.get<any>("harness-permissions");
+    const createDeviceSession = async (): Promise<string> => {
+      const res = await entryCall(entryPort, "POST", "/api/sessions", { cookie, body: {} });
+      expect(res.status).toBeLessThan(300);
+      return res.body.sessionId ?? res.body.id;
+    };
+    const pendingFor = (tool: string, sessionId: string): Promise<{ id: string }> =>
+      until(() =>
+        (broker.pending() as Array<{ id: string; tool: string; sessionId?: string }>).find(
+          (row) => row.tool === tool && row.sessionId === sessionId
+        )
+      );
+    const modeOf = async (sessionId: string): Promise<string> =>
+      (await mainJson("GET", `/sessions/${sessionId}/permission`)).body.mode;
+
+    // A device approval of a widening to full is refused and waits; the place that applies
+    // the mode never lets a conversation opened from a device go past auto.
+    const sessionId = await createDeviceSession();
+    expect(await modeOf(sessionId)).toBe("edits");
+    void broker
+      .request({
+        tool: { name: "permission_preset", description: "set preset", parameters: { type: "object" } },
+        call: { id: "c45-full", name: "permission_preset", args: { action: "set", preset: "danger-full-access" } },
+        sessionId,
+      })
+      .catch(() => undefined);
+    const fullPending = await pendingFor("permission_preset", sessionId);
+    const deviceFull = await entryCall(entryPort, "POST", `/api/approvals/${fullPending.id}`, {
+      cookie,
+      body: { approved: true },
+    });
+    expect(deviceFull.status).toBe(403);
+    expect(String(deviceFull.body?.message ?? deviceFull.text)).toMatch(/person at the computer/i);
+    expect((await mainJson("GET", `/approvals/${fullPending.id}`)).body.status).toBe("pending");
+    expect(await modeOf(sessionId)).toBe("edits");
+    // The person at the computer may answer it, but this conversation stays below full.
+    const computer = await mainJson("POST", `/approvals/${fullPending.id}`, { approved: true });
+    expect([200, 201]).toContain(computer.status);
+    await expect(presets.select(sessionId, "danger-full-access")).rejects.toThrow();
+    expect(await modeOf(sessionId)).toBe("edits");
+
+    // A widening within the device range still takes the device approval.
+    void broker
+      .request({
+        tool: { name: "permission_preset", description: "set preset", parameters: { type: "object" } },
+        call: { id: "c45-auto", name: "permission_preset", args: { action: "set", preset: "auto" } },
+        sessionId,
+      })
+      .catch(() => undefined);
+    const autoPending = await pendingFor("permission_preset", sessionId);
+    const deviceAuto = await entryCall(entryPort, "POST", `/api/approvals/${autoPending.id}`, {
+      cookie,
+      body: { approved: true },
+    });
+    expect(deviceAuto.status).toBe(201);
+    await presets.select(sessionId, "auto");
+    expect(await modeOf(sessionId)).toBe("auto");
+
+    // A wider sandbox escalation approved by a device also waits.
+    void broker
+      .request({
+        tool: { name: "shell", description: "run a command", parameters: { type: "object" } },
+        call: { id: "c45-escalate", name: "shell", args: { command: "id", sandbox_permissions: "danger-full-access" } },
+        sessionId,
+      })
+      .catch(() => undefined);
+    const escalation = await pendingFor("shell", sessionId);
+    const deviceEscalation = await entryCall(entryPort, "POST", `/api/approvals/${escalation.id}`, {
+      cookie,
+      body: { approved: true },
+    });
+    expect(deviceEscalation.status).toBe(403);
+    expect((await mainJson("GET", `/approvals/${escalation.id}`)).body.status).toBe("pending");
+    await mainJson("POST", `/approvals/${escalation.id}`, { approved: false });
+
+    // A child conversation of a device conversation stays at the device range.
+    const child = await sessions.createSession({ parentSessionId: sessionId, origin: "fork" });
+    expect((await mainJson("GET", `/sessions/${child.sessionId}/permission`)).body.mode).not.toBe("full");
+    const childFull = await mainJson("POST", `/sessions/${child.sessionId}/permission`, { mode: "full" });
+    expect(childFull.status).toBe(403);
+    await expect(presets.select(child.sessionId, "danger-full-access")).rejects.toThrow();
+    expect(await modeOf(child.sessionId)).not.toBe("full");
+
+    // A full server default does not reach a conversation opened from a device.
+    const previousDefault = presets.defaultPreset as string;
+    presets.setDefaultPreset("danger-full-access");
+    try {
+      const defaulted = await createDeviceSession();
+      expect(await modeOf(defaulted)).toBe("auto");
+      expect((await presets.effective(defaulted)).preset).toBe("auto");
+    } finally {
+      presets.setDefaultPreset(previousDefault);
+    }
+  });
+
   it("C12 terminal routes and jobs are refused to a device while Terminal on devices is off", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const { cookie } = await addDevice(entryPort, "Phone");

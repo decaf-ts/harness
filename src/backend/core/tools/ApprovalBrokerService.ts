@@ -2,7 +2,11 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
-import { HarnessError } from "../../../shared/errors";
+import { ComputerOnlyError, HarnessError } from "../../../shared/errors";
+import {
+  DEVICE_APPROVAL_WAIT_MESSAGE,
+  approvalWidensPastDevice,
+} from "../interaction/PermissionPresetService";
 import { withHarnessContext } from "../context";
 import { notifySessionLive } from "../session/liveState";
 import type {
@@ -301,6 +305,14 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
       );
     }
     const actor = decision.actor.trim();
+    if (
+      decision.approved &&
+      typeof decision.via === "string" &&
+      decision.via.trim() === "device" &&
+      approvalWidensPastDevice(record.request.tool, record.request.args)
+    ) {
+      throw new ComputerOnlyError(DEVICE_APPROVAL_WAIT_MESSAGE);
+    }
     const resolved: ApprovalDecision = {
       id,
       approved: decision.approved,

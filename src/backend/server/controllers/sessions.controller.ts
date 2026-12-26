@@ -68,7 +68,6 @@ import {
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import { ComputerOnlyError } from "../../../shared/errors";
 import type { ApprovalAccessService } from "../auth/approval-access";
 
 function permissionService(): PermissionPresetService {
@@ -112,8 +111,16 @@ export class SessionsController {
    * @memberOf SessionsController
    */
   @Post()
-  create(@Body() body: CreateSessionBody = {}): Promise<Session> {
-    return this.sessions.create(body ?? {}, this.context);
+  create(
+    @Body() body: CreateSessionBody = {},
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<Session> {
+    const input = body ?? {};
+    const device = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
+    return this.sessions.create(
+      device ? { ...input, deviceOrigin: true } : input,
+      this.context
+    );
   }
 
   /**
@@ -173,9 +180,16 @@ export class SessionsController {
   @HttpCode(200)
   fork(
     @Param("id") id: string,
-    @Body() body: Partial<ForkSessionBody> = {}
+    @Body() body: Partial<ForkSessionBody> = {},
+    @Headers() headers?: ApprovalAccessHeaders
   ): Promise<ForkSessionView> {
-    return this.sessions.forkSession(id, body ?? {}, this.context);
+    const input = body ?? {};
+    const device = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
+    return this.sessions.forkSession(
+      id,
+      device ? { ...input, deviceOrigin: true } : input,
+      this.context
+    );
   }
 
   /**
@@ -273,19 +287,17 @@ export class SessionsController {
         400
       );
     }
-    if (mode === "full" && remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> })) {
-      throw new ComputerOnlyError(
-        "A device may not use the full approval mode"
-      );
-    }
     const presets = permissionService();
     const preset = PERMISSION_MODE_PRESETS[mode];
+    const device =
+      remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> }) !== undefined;
+    await presets.assertDeviceAllowed(id, preset, device);
     if (await presets.widens(id, preset)) {
       await CoreService.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
         headers ?? {}
       );
     }
-    await presets.select(id, preset);
+    await presets.selectBy(id, preset, device);
     return this.permission(id);
   }
 

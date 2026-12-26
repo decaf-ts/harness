@@ -21,6 +21,7 @@ import {
 } from "../events/interaction-events";
 import { asHarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
+import type { Session } from "../../../shared/session/models";
 import { ESCALATING_TOOLS, judgeEscalation } from "../tools/escalation";
 import {
   SandboxPolicyService,
@@ -103,6 +104,46 @@ export const DEFAULT_PERMISSION_PRESET_CONFIG: Required<
   presets: DEFAULT_PERMISSION_PRESETS,
   defaultPreset: "workspace-write",
 };
+
+/** Highest rank a remote device may use: `auto` (workspace-write, no full access). */
+export const DEVICE_MAX_RANK = 3;
+
+/** Message shown when a device asks for a mode above its ceiling. */
+export const DEVICE_MODE_REFUSAL =
+  "A device cannot use a mode above auto; only a person at the computer may widen this conversation past auto.";
+
+/** Message shown when a device tries to approve a widening above its ceiling. */
+export const DEVICE_APPROVAL_WAIT_MESSAGE =
+  "This approval would let the conversation go past the mode a device may use. Wait for the person at the computer to approve it.";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * @description Whether one approval would widen a conversation past what a device may use
+ * @summary Read in the one place that owns the device ceiling: a preset above `auto`, or a
+ * sandbox escalation to full access. Both wait for a person at the computer.
+ * @param {unknown} toolName - tool the approval is for.
+ * @param {unknown} args - arguments of the call.
+ * @return {boolean} true when a device may not approve it.
+ * @function approvalWidensPastDevice
+ * @category Interaction
+ */
+export function approvalWidensPastDevice(
+  toolName: unknown,
+  args: unknown
+): boolean {
+  if (toolName === "permission_preset") {
+    if (!isRecord(args) || args.action !== "set") return false;
+    const spec = DEFAULT_PERMISSION_PRESETS[String(args.preset)];
+    return !!spec && rankOf(spec) > DEVICE_MAX_RANK;
+  }
+  if (toolName === "shell" || toolName === "job_create" || toolName === "bash_persistent") {
+    return isRecord(args) && args.sandbox_permissions === "danger-full-access";
+  }
+  return isRecord(args) && args.sandbox_permissions === "danger-full-access";
+}
 
 const FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
   "fs_write",
@@ -352,9 +393,22 @@ export class PermissionPresetService extends Service {
     const session = await this.sessions
       .getSession(sessionId)
       .catch(() => undefined);
+    const clamp = async (
+      result: { preset: string; selected: boolean }
+    ): Promise<{ preset: string; selected: boolean }> => {
+      const ceiling = this.deviceCeiling();
+      if (
+        !ceiling ||
+        rankOf(this.resolve(result.preset)) <= DEVICE_MAX_RANK ||
+        !(await this.deviceControlled(sessionId))
+      ) {
+        return result;
+      }
+      return { preset: ceiling, selected: true };
+    };
     const parentId = session?.parentSessionId;
     if (!parentId || seen.has(parentId)) {
-      return { preset: own ?? this.defaultPreset, selected: !!own };
+      return clamp({ preset: own ?? this.defaultPreset, selected: !!own });
     }
     const parent = await this.effective(parentId, seen);
     const detached = session.origin === "fork" || session.origin === "rewind";
@@ -362,7 +416,72 @@ export class PermissionPresetService extends Service {
       own &&
       (detached ||
         rankOf(this.resolve(own)) < rankOf(this.resolve(parent.preset)));
-    return keepOwn ? { preset: own, selected: true } : parent;
+    return clamp(keepOwn ? { preset: own, selected: true } : parent);
+  }
+
+  /**
+   * The highest preset of the catalog a device may use (rank at most {@link DEVICE_MAX_RANK}).
+   */
+  private deviceCeiling(): string | undefined {
+    let best: { name: string; rank: number } | undefined;
+    for (const [name, spec] of Object.entries(this.presets)) {
+      const rank = rankOf(spec);
+      if (rank > DEVICE_MAX_RANK) continue;
+      if (!best || rank > best.rank) best = { name, rank };
+    }
+    return best?.name;
+  }
+
+  /** Whether this session or any ancestor was opened from a remote device. */
+  private async deviceControlled(sessionId: string): Promise<boolean> {
+    const seen = new Set<string>();
+    let current: string | undefined = sessionId;
+    for (let depth = 0; current && depth < 64 && !seen.has(current); depth += 1) {
+      seen.add(current);
+      const session: Session | undefined = await this.sessions
+        .getSession(current)
+        .catch(() => undefined);
+      if (!session) return false;
+      if (session.deviceOrigin === true) return true;
+      current = session.parentSessionId;
+    }
+    return false;
+  }
+
+  /**
+   * @description Refuse a preset above the device ceiling for a device or a device-origin
+   * conversation
+   * @param {string} sessionId - session the preset applies to.
+   * @param {string} preset - preset about to be applied.
+   * @param {boolean} [device] - true when the caller is an admitted device.
+   * @return {Promise<void>} resolves when the preset is allowed.
+   * @throws {PermissionPresetError} status 403 when the ceiling would be crossed.
+   * @method
+   */
+  /** Whether one approval would widen a conversation past what a device may use. */
+  countsAsDeviceWidening(toolName: unknown, args: unknown): boolean {
+    return approvalWidensPastDevice(toolName, args);
+  }
+
+  /** Plain message shown when a device approval must wait for the person at the computer. */
+  get deviceApprovalWaitMessage(): string {
+    return DEVICE_APPROVAL_WAIT_MESSAGE;
+  }
+
+  async assertDeviceAllowed(
+    sessionId: string,
+    preset: string,
+    device: boolean = false
+  ): Promise<void> {
+    const spec = this.resolve(preset);
+    if (rankOf(spec) <= DEVICE_MAX_RANK) return;
+    if (device || (await this.deviceControlled(sessionId))) {
+      const ceiling = this.deviceCeiling() ?? "auto";
+      throw new PermissionPresetError(
+        `A device cannot use the "${preset}" mode; the most a device may use is "${ceiling}". Only a person at the computer may widen this conversation past "${ceiling}".`,
+        403
+      );
+    }
   }
 
   /**
@@ -553,6 +672,24 @@ export class PermissionPresetService extends Service {
     preset: string,
     ...args: MaybeContextualArg<any>
   ): Promise<PermissionSelectionSnapshot> {
+    return this.selectBy(sessionId, preset, false, ...args);
+  }
+
+  /**
+   * @description Select the preset of a session, refusing the device ceiling for a device call
+   * @param {string} sessionId - session to change.
+   * @param {string} preset - preset to select.
+   * @param {boolean} device - true when an admitted device asks.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<PermissionSelectionSnapshot>} the stored selection.
+   * @method
+   */
+  async selectBy(
+    sessionId: string,
+    preset: string,
+    device: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<PermissionSelectionSnapshot> {
     const { log } = (await this.logCtx(args, "select", true)).for(this.select);
     if (!isNonEmptyString(sessionId)) {
       throw new PermissionPresetError(
@@ -560,6 +697,7 @@ export class PermissionPresetService extends Service {
       );
     }
     const spec = this.resolve(preset);
+    await this.assertDeviceAllowed(sessionId, preset, device);
     await this.ensureReady();
     const now = Date.now();
     let row: PermissionSelection | undefined;
