@@ -8,8 +8,8 @@
  * folders first. The header keeps the search field on screen with the hidden
  * entries, rules, sort, refresh and upload controls;
  * search covers the whole workspace with exclusions, `.gitignore` respect and
- * match highlights; reachable folders follow the change stream and are listed
- * again when the window gets the focus. With the optional tabs host, `openInPlace`
+ * match highlights; reachable folders are observed through `HARNESS_UPDATES` and
+ * listed again when they change or the window gets the focus. With the optional tabs host, `openInPlace`
  * chooses between a tab per file (off, default) and opening in this tab. Installed
  * extras render Word, PowerPoint, spreadsheet and rich PDF documents in the
  * sandboxed frame, and name the missing extra when one is absent.
@@ -76,13 +76,14 @@ import type {
 import {
   WORKSPACE_FILES_CHANGE_LIMITS,
   WORKSPACE_FILES_UPLOAD_MAX_BYTES,
+  WORKSPACE_FOLDER_UPDATES,
+  workspaceFolderId,
   WorkspaceFilesRequestError,
 } from "../../../shared/workspace-files";
 import type {
   WorkspaceFilesListEntry,
   WorkspaceFilesOpenWithApp,
   WorkspaceFilesSearchResult,
-  WorkspaceFilesWatchHandlers,
 } from "../../../shared/workspace-files";
 import {
   canMentionPath,
@@ -121,6 +122,7 @@ import { WORKSPACE_FILES_CHAT } from "../../transport/chat";
 import { mediaTypeOf } from "../../helpers/markdown-media";
 import { WORKSPACE_FILES_TABS } from "../../transport/tabs";
 import { WORKSPACE_FILES_TRANSPORT } from "../../transport/workspace.transport";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { WORKSPACE_FILES_EXTRAS } from "../../transport/extras.transport";
 import { FILES_EXTRA_LABEL_KEYS } from "../../../shared/extras";
 import type { FilesExtraId } from "../../../shared/extras";
@@ -194,8 +196,6 @@ const ERROR_KINDS: Readonly<
 
 /** How long a folder waits for its listing before it opens with a loading line. */
 const OPEN_WAIT_MS = 2000;
-const RECONNECT_BASE_MS = 1000;
-const RECONNECT_MAX_MS = 30000;
 
 function isAbortError(error: unknown): boolean {
   return (
@@ -250,6 +250,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly transport = inject(WORKSPACE_FILES_TRANSPORT);
+  private readonly updates = inject(HARNESS_UPDATES);
   private readonly extrasTransport = inject(WORKSPACE_FILES_EXTRAS);
   private readonly chatReceiver = inject(WORKSPACE_FILES_CHAT, {
     optional: true,
@@ -433,12 +434,8 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   private searchController: AbortController | null = null;
   private fileController: AbortController | null = null;
   private appsController: AbortController | null = null;
-  private watchController: AbortController | null = null;
-  private watchKey = "";
-  private watchFailures = 0;
-  private reconnecting = false;
-  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private pendingDisabledCheck = false;
+  /** How to stop observing each folder, by its item. */
+  private readonly watched = new Map<string, () => void>();
   private listSeq = new Map<string, number>();
   private objectUrls = new Set<string>();
   private revealSeq = 0;
@@ -708,8 +705,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.fileController = null;
     this.appsController?.abort();
     this.appsController = null;
-    this.stopWatch();
-    this.stopReconnect();
     this.revokeAllObjectUrls();
     this.listSeq.clear();
     this.revealSeq += 1;
@@ -731,7 +726,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.newRuleText.set("");
     this.ruleErrorKey.set(null);
     this.filesPluginDisabled.set(false);
-    this.pendingDisabledCheck = false;
     this.openWithApps.set([]);
     this.openWithAvailable.set(false);
     this.currentFile.set(null);
@@ -765,7 +759,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.fileController?.abort();
     this.appsController?.abort();
     this.stopWatch();
-    this.stopReconnect();
     this.clearCopied();
     this.revokeAllObjectUrls();
     this.resizeCleanup?.();
@@ -892,11 +885,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
         truncated: result.truncated,
         error: null,
       });
-      if (path === "." && this.pendingDisabledCheck) {
-        this.pendingDisabledCheck = false;
-        this.watchKey = "";
-        this.filesPluginDisabled.set(true);
-      }
     } catch (error) {
       if (
         generation !== this.workspaceGeneration ||
@@ -913,30 +901,28 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
         truncated: previous?.truncated ?? false,
         error: classified,
       });
-      if (path === "." && this.pendingDisabledCheck) {
-        this.pendingDisabledCheck = false;
-        this.scheduleReconnect();
-      }
     }
   }
 
   /**
    * Lists one folder with the plugin tree route (excluded patterns, links); a
    * `404` falls back to the core list route, which works while the plugin is off.
+   * An answer of the core list after that `404` puts the tab in its reduced mode.
    */
   private async fetchLevel(
     workspaceId: string,
     path: string
   ): Promise<{ entries: readonly FilesTreeEntry[]; truncated: boolean }> {
     const signal = this.workspaceController.signal;
-    if (!this.filesPluginDisabled()) {
-      try {
-        return await this.transport.tree(workspaceId, path, signal);
-      } catch (error) {
-        if (this.errorStatus(error) !== 404) throw error;
-      }
+    if (this.filesPluginDisabled()) return this.transport.list(workspaceId, path, signal);
+    try {
+      return await this.transport.tree(workspaceId, path, signal);
+    } catch (error) {
+      if (this.errorStatus(error) !== 404) throw error;
     }
-    return this.transport.list(workspaceId, path, signal);
+    const listed = await this.transport.list(workspaceId, path, signal);
+    if (!signal.aborted) this.filesPluginDisabled.set(true);
+    return listed;
   }
 
   /** Entries of the sort menu, in their fixed order. */
@@ -1036,128 +1022,37 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     }
   }
 
+  /**
+   * Observes the shown folders, and none while hidden or without the plugin. New folders start
+   * before the old ones leave, so the connection stays open.
+   */
   private syncWatch(
     workspaceId: string | null,
     visible: boolean,
     disabled: boolean,
     dirs: readonly string[]
   ): void {
-    if (!workspaceId || !visible || disabled) {
-      this.stopWatch();
-      return;
-    }
-    const key = dirs.join("\u0000");
-    if (
-      key === this.watchKey &&
-      (this.watchController !== null ||
-        this.reconnectTimer !== null ||
-        this.pendingDisabledCheck)
-    ) {
-      return;
-    }
-    this.clearReconnectTimer();
-    this.openWatch(workspaceId, dirs);
-  }
-
-  private openWatch(
-    workspaceId: string,
-    dirs: readonly string[]
-  ): void {
-    const key = dirs.join("\u0000");
-    const controller = new AbortController();
-    const previous = this.watchController;
-    this.watchController = controller;
-    this.watchKey = key;
-    const generation = this.workspaceGeneration;
-    const handlers: WorkspaceFilesWatchHandlers = {
-      onReady: () => {
-        if (this.watchController !== controller) return;
-        if (this.reconnecting) {
-          this.reconnecting = false;
-          this.watchFailures = 0;
-          void this.reloadExpanded();
-        } else {
-          this.watchFailures = 0;
-        }
-      },
-      onChange: (changed) => {
-        if (
-          this.watchController !== controller ||
-          generation !== this.workspaceGeneration
-        ) {
-          return;
-        }
-        this.handleWatchChange(changed);
-      },
-    };
-    let promise: Promise<void>;
-    try {
-      promise = this.transport.watch(
-        workspaceId,
-        [...dirs],
-        handlers,
-        controller.signal
-      );
-    } catch (error) {
-      previous?.abort();
-      this.handleWatchFailure(controller, error);
-      return;
-    }
-    previous?.abort();
-    promise.then(
-      () => {
-        if (
-          this.watchController !== controller ||
-          controller.signal.aborted
-        ) {
-          return;
-        }
-        this.handleWatchFailure(
-          controller,
-          new WorkspaceFilesRequestError("The change stream closed")
-        );
-      },
-      (error) => {
-        if (
-          this.watchController !== controller ||
-          controller.signal.aborted
-        ) {
-          return;
-        }
-        this.handleWatchFailure(controller, error);
-      }
+    const wanted = new Map(
+      workspaceId && visible && !disabled
+        ? dirs.map((dir) => [workspaceFolderId(workspaceId, dir), dir])
+        : []
     );
-  }
-
-  private handleWatchChange(dirs: readonly string[]): void {
-    const shown = new Set(this.reachableDirs("."));
-    for (const dir of dirs) {
-      if (shown.has(dir)) {
-        void this.listPath(dir);
-      }
+    for (const [id, dir] of wanted) {
+      if (this.watched.has(id)) continue;
+      const changed = () => this.handleFolderChange(workspaceId as string, dir);
+      this.watched.set(id, this.updates.observe(WORKSPACE_FOLDER_UPDATES, id, changed));
+    }
+    for (const [id, stop] of this.watched) {
+      if (wanted.has(id)) continue;
+      stop();
+      this.watched.delete(id);
     }
   }
 
-  private handleWatchFailure(
-    controller: AbortController,
-    error: unknown
-  ): void {
-    if (this.watchController !== controller) return;
-    this.watchController = null;
-    const status = this.errorStatus(error);
-    if (status === 404) {
-      const root = this.entriesByPath()["."];
-      if (!root || root.status === "loading") {
-        this.pendingDisabledCheck = true;
-        return;
-      }
-      if (root.status === "ready") {
-        this.watchKey = "";
-        this.filesPluginDisabled.set(true);
-        return;
-      }
-    }
-    this.scheduleReconnect();
+  /** Lists a shown folder again; the server also says so once when it starts to watch it. */
+  private handleFolderChange(workspaceId: string, dir: string): void {
+    if (workspaceId !== this.workspaceId()) return;
+    if (this.reachableDirs(".").includes(dir)) void this.listPath(dir);
   }
 
   private errorStatus(error: unknown): number | undefined {
@@ -1173,42 +1068,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     return undefined;
   }
 
-  private scheduleReconnect(): void {
-    this.reconnecting = true;
-    this.clearReconnectTimer();
-    const delay = Math.min(
-      RECONNECT_BASE_MS * 2 ** Math.min(this.watchFailures, 10),
-      RECONNECT_MAX_MS
-    );
-    this.watchFailures += 1;
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      const workspaceId = this.workspaceId();
-      if (!workspaceId || !this.visible() || this.filesPluginDisabled()) {
-        return;
-      }
-      this.openWatch(workspaceId, this.watchedDirs());
-    }, delay);
-  }
-
-  private clearReconnectTimer(): void {
-    if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-  }
-
-  private stopReconnect(): void {
-    this.clearReconnectTimer();
-    this.reconnecting = false;
-    this.watchFailures = 0;
-  }
-
   private stopWatch(): void {
-    this.watchController?.abort();
-    this.watchController = null;
-    this.watchKey = "";
-    this.stopReconnect();
+    for (const stop of this.watched.values()) stop();
+    this.watched.clear();
   }
 
   protected handleSearchEvent(value: string | undefined): void {

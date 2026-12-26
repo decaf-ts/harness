@@ -110,7 +110,6 @@ const OLD_CLIENT_STREAMS = [
   "plugins/browser/src/ui/transport/install-feed.ts",
   "plugins/core/src/ui/services/notices.service.ts",
   "plugins/files/src/ui/transport/extras.client.ts",
-  "plugins/files/src/ui/transport/workspace.client.ts",
   "plugins/git/src/ui/transport/git.client.ts",
   "plugins/git/src/ui/transport/shared-events.ts",
   "plugins/terminal/src/ui/transport/terminal-pty.client.ts",

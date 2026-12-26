@@ -69,7 +69,7 @@ node bin/harness.cjs web
 | `harness-files-settings` (`FilesSettingsService`) | Persisted singleton settings row: `enabled`, `ignoreFiles`, `workspaceIgnoreFiles`, `ignorePastedMentions`, `excludedPatterns`, `compactFolders`, `gitGutter`, `pinnedApps`, `openInPlace`, `askUnsaved`. |
 | `GET /files/search?sessionId=` | `{ files: { path, relative, kind }[], truncated }`. The optional session must exist; no client agent/workspace identity is trusted. |
 | `GET /workspaces/:workspaceId/files/search` | Workspace search: required `q`, repeatable `exclude`, `hidden=false`, `gitignore=true`; budgets: 512 matches, 100000 entries, 30 s timeout (503). |
-| `GET /workspaces/:workspaceId/files/changes` | SSE stream of `ready` and coalesced `change { dirs }` frames for repeatable `dir` names (`.` root), at most 64 directories and 8 streams per workspace. |
+| `WorkspaceFolder` updates (`/updates`, not a route of the plugin) | A folder of a workspace as a source of `harness-update-sources`; item `[workspaceId, dir]`. The update says only that the folder changed; at most 1024 watched folders per workspace. |
 | `GET /workspaces/:workspaceId/files/download?path=` | Confined attachment download up to `files.download.maxBytes` (32 MiB), with `nosniff`, sandbox CSP and `no-store`. |
 | `POST /files/open` | Confined open/reveal; body `{ workspaceId, path, action }` uses the loopback rule and returns a workspace-relative path. |
 | `GET /files/settings` | Resolved settings. |
@@ -152,7 +152,7 @@ inputs `workspaceId`, `workspacePath`, `savedState`,
 `WORKSPACE_FILES_TABS` and the mermaid engine of the generated UI, with the plugin
 on or off. The "File mentions" settings group is `FILES_SECTION`. Its search preferences persist in
 `localStorage` key `dcf-harness-workspace-files-search.v1` per workspace root.
-When `files/changes` answers `404` while `files/list` works, the tab keeps the
+When `files/tree` answers `404` while `files/list` works, the tab keeps the
 tree and file view and hides search, reveal, add-to-chat, download and save-as.
 
 The core `@path` picker UI remains in `src/ui/files` of the harness

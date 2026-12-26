@@ -15,12 +15,12 @@ import type {
   WorkspaceFilesListResult,
   WorkspaceFilesSearchQuery,
   WorkspaceFilesSearchResult,
-  WorkspaceFilesWatchHandlers,
 } from "../../../shared/workspace-files";
 import { WorkspaceFilesRequestError } from "../../../shared/workspace-files";
 import { WORKSPACE_FILES_CHAT } from "../../transport/chat";
 import type { WorkspaceFilesChat } from "../../transport/chat";
 import { WORKSPACE_FILES_TABS } from "../../transport/tabs";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { WORKSPACE_FILES_TRANSPORT } from "../../transport/workspace.transport";
 import { WORKSPACE_FILES_EXTRAS } from "../../transport/extras.transport";
 import { SEARCH_PREFERENCES_STORAGE_KEY } from "../../helpers/search-preferences";
@@ -148,21 +148,6 @@ function createFakeTransport(): FakeTransport {
       incomplete: false,
     })
   );
-  const watch = vi.fn(
-    (
-      _workspaceId: string,
-      _dirs: readonly string[],
-      _handlers: WorkspaceFilesWatchHandlers,
-      signal?: AbortSignal
-    ): Promise<void> =>
-      new Promise<void>((resolve) => {
-        if (signal?.aborted) {
-          resolve();
-          return;
-        }
-        signal?.addEventListener("abort", () => resolve(), { once: true });
-      })
-  );
   const download = vi.fn(
     async () => new Blob(["download"], { type: "application/octet-stream" })
   );
@@ -223,7 +208,6 @@ function createFakeTransport(): FakeTransport {
     read,
     blob,
     search,
-    watch,
     download,
     reveal,
     launch,
@@ -276,6 +260,22 @@ function resizeViewport(width: number): void {
   for (const observer of [...MockResizeObserver.instances]) observer.emit();
 }
 
+/** Items observed now, each with what the tab gave to be called. */
+const observed = new Map<string, () => void>();
+const updates = {
+  observe: vi.fn((_name: string, id: string, changed: () => void) => {
+    observed.set(id, changed);
+    return () => void observed.delete(id);
+  }),
+};
+/** Folders observed now, as `workspace:dir`, in the order they started. */
+function observedFolders(): string[] {
+  return [...observed.keys()].map((id) => (JSON.parse(id) as string[]).join(":"));
+}
+function folderChanged(dir: string): void {
+  observed.get(JSON.stringify(["w1", dir]))?.();
+}
+
 function configureTestBed(
   fake: FakeTransport,
   chat: WorkspaceFilesChat | null = null
@@ -286,6 +286,7 @@ function configureTestBed(
     providers: [
       provideRouter([]),
       { provide: WORKSPACE_FILES_TRANSPORT, useValue: fake },
+      { provide: HARNESS_UPDATES, useValue: updates },
       {
         provide: WORKSPACE_FILES_EXTRAS,
         useValue: {
@@ -403,6 +404,8 @@ function entriesFixture(
 }
 
 beforeEach(() => {
+  observed.clear();
+  updates.observe.mockClear();
   resizeWidth = 800;
   MockResizeObserver.instances.clear();
   createdUrls = [];
@@ -889,48 +892,22 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
     fixture.destroy();
   });
 
-  it("C19 change frames refresh only expanded directories and the stream reconnects with backoff", async () => {
-    vi.useFakeTimers();
-    const calls: Array<{
-      dirs: readonly string[];
-      handlers: WorkspaceFilesWatchHandlers;
-      signal?: AbortSignal;
-      reject: (error: unknown) => void;
-      resolve: () => void;
-    }> = [];
-    transport.watch.mockImplementation(
-      (
-        _workspaceId: string,
-        dirs: readonly string[],
-        handlers: WorkspaceFilesWatchHandlers,
-        signal?: AbortSignal
-      ) => {
-        let resolve!: () => void;
-        let reject!: (error: unknown) => void;
-        const promise = new Promise<void>((res, rej) => {
-          resolve = res;
-          reject = rej;
-        });
-        calls.push({ dirs, handlers, signal, reject, resolve });
-        signal?.addEventListener("abort", () => resolve(), { once: true });
-        return promise;
-      }
-    );
+  it("C25 C19 the tab observes the folders it shows and lists again only a shown one", async () => {
     entriesFixture(transport, {
       ".": [dir("src"), dir("lib")],
       src: [entry("a.ts", "file", "src/a.ts")],
     });
     const fixture = mount({ workspaceId: "w1" });
     await flush(fixture);
-    expect(calls[0].dirs).toEqual(["."]);
+    expect(observedFolders()).toEqual(["w1:."]);
     rowButton(fixture, "src")?.click();
     await flush(fixture);
-    expect(calls.length).toBe(2);
-    expect(calls[1].dirs).toEqual([".", "src"]);
-    expect(calls[0].signal?.aborted).toBe(true);
+    expect(observedFolders()).toEqual(["w1:.", "w1:src"]);
+    // The root was observed once: opening a folder only adds it.
+    expect(updates.observe).toHaveBeenCalledTimes(2);
 
     const listCallsBeforeChange = transport.list.mock.calls.length;
-    calls[1].handlers.onChange(["src"]);
+    folderChanged("src");
     await flush(fixture);
     expect(transport.list.mock.calls.length).toBe(listCallsBeforeChange + 1);
     expect(transport.list).toHaveBeenLastCalledWith(
@@ -939,32 +916,13 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
       expect.any(AbortSignal)
     );
     const listCallsBeforeCollapsed = transport.list.mock.calls.length;
-    calls[1].handlers.onChange(["lib"]);
+    rowButton(fixture, "src")?.click();
+    await flush(fixture);
+    expect(observedFolders()).toEqual(["w1:."]);
+    folderChanged("lib");
+    folderChanged("src");
     await flush(fixture);
     expect(transport.list.mock.calls.length).toBe(listCallsBeforeCollapsed);
-
-    calls[1].reject(new WorkspaceFilesRequestError("stream lost", 500));
-    await flush(fixture);
-    const delays = [1000, 2000, 4000, 8000, 16000, 30000, 30000];
-    let index = 2;
-    for (const delay of delays) {
-      await vi.advanceTimersByTimeAsync(delay - 1);
-      expect(calls.length).toBe(index);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(calls.length).toBe(index + 1);
-      expect(calls[index].dirs).toEqual([".", "src"]);
-      if (index < 2 + delays.length - 1) {
-        calls[index].reject(new WorkspaceFilesRequestError("still lost", 500));
-        await flush(fixture);
-      }
-      index += 1;
-    }
-    const listCallsBeforeReady = transport.list.mock.calls.length;
-    calls[calls.length - 1].handlers.onReady?.();
-    await flush(fixture);
-    expect(transport.list.mock.calls.length).toBeGreaterThan(listCallsBeforeReady);
-    expect(transport.list).toHaveBeenCalledWith("w1", ".", expect.any(AbortSignal));
-    expect(transport.list).toHaveBeenCalledWith("w1", "src", expect.any(AbortSignal));
     fixture.destroy();
   });
 });
@@ -2108,25 +2066,7 @@ describe("HarnessWorkspaceFilesTab launch fallback and malformed preferences", (
 
 
 describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin", () => {
-  it("C37 a hidden tab keeps its state and holds no stream", async () => {
-    const watchCalls: Array<{ dirs: readonly string[]; signal?: AbortSignal }> = [];
-    transport.watch.mockImplementation(
-      (
-        _workspaceId: string,
-        dirs: readonly string[],
-        _handlers: WorkspaceFilesWatchHandlers,
-        signal?: AbortSignal
-      ): Promise<void> => {
-        watchCalls.push({ dirs, signal });
-        return new Promise<void>((resolve) => {
-          if (signal?.aborted) {
-            resolve();
-            return;
-          }
-          signal?.addEventListener("abort", () => resolve(), { once: true });
-        });
-      }
-    );
+  it("C25 C37 a hidden tab keeps its state and observes nothing", async () => {
     entriesFixture(transport, {
       ".": [dir("src"), dir("other"), entry("README.md")],
       src: [entry("b.ts", "file", "src/b.ts")],
@@ -2153,15 +2093,11 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     rowButton(fixture, "src/b.ts")?.click();
     await flush(fixture);
     expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
-    expect(watchCalls).toHaveLength(2);
-    const active = watchCalls[1];
-    expect(active.dirs).toEqual([".", "src"]);
-    expect(active.signal?.aborted).toBe(false);
+    expect(observedFolders()).toEqual(["w1:.", "w1:src"]);
 
     resizeViewport(0);
     await flush(fixture);
-    expect(active.signal?.aborted).toBe(true);
-    expect(watchCalls).toHaveLength(2);
+    expect(observedFolders()).toEqual([]);
     const searchInput = byTestId(fixture, "workspace-files-search")?.querySelector(
       "input"
     ) as HTMLInputElement;
@@ -2171,8 +2107,7 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     const listBeforeShow = transport.list.mock.calls.length;
     resizeViewport(800);
     await flush(fixture);
-    expect(watchCalls).toHaveLength(3);
-    expect(watchCalls[2].dirs).toEqual([".", "src"]);
+    expect(observedFolders()).toEqual(["w1:.", "w1:src"]);
     const relisted = transport.list.mock.calls
       .slice(listBeforeShow)
       .map((call) => call[1]);
@@ -2186,25 +2121,7 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     fixture.destroy();
   });
 
-  it("C38 a workspace switch restarts the tree and destroy releases everything", async () => {
-    const watchCalls: Array<{ dirs: readonly string[]; signal?: AbortSignal }> = [];
-    transport.watch.mockImplementation(
-      (
-        _workspaceId: string,
-        dirs: readonly string[],
-        _handlers: WorkspaceFilesWatchHandlers,
-        signal?: AbortSignal
-      ): Promise<void> => {
-        watchCalls.push({ dirs, signal });
-        return new Promise<void>((resolve) => {
-          if (signal?.aborted) {
-            resolve();
-            return;
-          }
-          signal?.addEventListener("abort", () => resolve(), { once: true });
-        });
-      }
-    );
+  it("C25 C38 a workspace switch restarts the tree and destroy releases everything", async () => {
     let resolveW1Search:
       | ((value: WorkspaceFilesSearchResult) => void)
       | undefined;
@@ -2263,8 +2180,7 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     const readSignal = readCall[3] as AbortSignal;
     expect(searchSignal.aborted).toBe(false);
     expect(readSignal.aborted).toBe(false);
-    const w1Watch = watchCalls[watchCalls.length - 1];
-    expect(w1Watch.signal?.aborted).toBe(false);
+    expect(observedFolders()).toEqual(["w1:.", "w1:src"]);
 
     fixture.componentRef.setInput("workspaceId", "w2");
     fixture.componentRef.setInput("workspacePath", "/repo/two");
@@ -2272,7 +2188,7 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     await flush(fixture);
     expect(searchSignal.aborted).toBe(true);
     expect(readSignal.aborted).toBe(true);
-    expect(w1Watch.signal?.aborted).toBe(true);
+    expect(observedFolders()).toEqual(["w2:."]);
     expect(transport.list).toHaveBeenCalledWith("w2", ".", expect.any(AbortSignal));
     expect(
       transport.list.mock.calls.some(
@@ -2311,19 +2227,18 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     await flush(fixture);
     expect(createdUrls.length).toBeGreaterThan(urlsBeforeW2);
     const w2Url = createdUrls[createdUrls.length - 1];
-    const w2Watch = watchCalls[watchCalls.length - 1];
-    expect(w2Watch.signal?.aborted).toBe(false);
+    expect(observedFolders()).toEqual(["w2:."]);
     fixture.destroy();
-    expect(w2Watch.signal?.aborted).toBe(true);
+    expect(observedFolders()).toEqual([]);
     expect(revokedUrls).toContain(w2Url);
   });
 
-  it("C38 null workspace shows the pick-a-workspace line and sends no request", async () => {
+  it("C25 C38 null workspace shows the pick-a-workspace line and sends no request", async () => {
     entriesFixture(transport, { ".": [entry("a.ts")] });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     await flush(fixture);
     const listCalls = transport.list.mock.calls.length;
-    const watchCalls = transport.watch.mock.calls.length;
+    const observeCalls = updates.observe.mock.calls.length;
     fixture.componentRef.setInput("workspaceId", null);
     fixture.componentRef.setInput("workspacePath", "");
     fixture.detectChanges();
@@ -2332,13 +2247,14 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       lookup(CATALOGUES.en, "harness.workspaces.files.pick")
     );
     expect(transport.list.mock.calls.length).toBe(listCalls);
-    expect(transport.watch.mock.calls.length).toBe(watchCalls);
+    expect(updates.observe.mock.calls.length).toBe(observeCalls);
+    expect(observedFolders()).toEqual([]);
     fixture.destroy();
   });
 
-  it("C40 without the files plugin routes the tree and the view keep working", async () => {
+  it("C25 C40 without the files plugin routes the tree and the view keep working", async () => {
     vi.useFakeTimers();
-    transport.watch.mockImplementation(() =>
+    transport.tree.mockImplementation(() =>
       Promise.reject(new WorkspaceFilesRequestError("not found", 404))
     );
     entriesFixture(transport, {
@@ -2351,7 +2267,8 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     });
     await flush(fixture, 12);
     expect(byTestId(fixture, "workspace-files-search-toggle")).toBeNull();
-    expect(transport.watch).toHaveBeenCalledTimes(1);
+    expect(observedFolders()).toEqual([]);
+    expect(transport.tree).toHaveBeenCalledTimes(1);
 
     expect(byTestId(fixture, "workspace-files-row-chat")).toBeNull();
     await openRowMenu(fixture, "a.ts");
@@ -2371,7 +2288,8 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
 
     await vi.advanceTimersByTimeAsync(30000);
     await flush(fixture);
-    expect(transport.watch).toHaveBeenCalledTimes(1);
+    expect(observedFolders()).toEqual([]);
+    expect(transport.tree).toHaveBeenCalledTimes(1);
     fixture.destroy();
   });
 

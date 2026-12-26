@@ -4,15 +4,14 @@
  * @summary `DcfHarnessWorkspaceFilesService` implements
  * {@link IWorkspaceFilesTransport} over the harness REST routes: the core
  * `files/list`, `files/read` and `files/raw` routes through `HarnessUiApi`,
- * and the files plugin routes `files/search`, `files/changes` (SSE),
+ * and the files plugin routes `files/search`,
  * `files/download`, `files/open` plus `open-with/apps` and
- * `open-with/launch-path` through `HttpClient` and `readSseStream`. Every
+ * `open-with/launch-path` through `HttpClient`. Every
  * request sends the bearer token when one is configured (AC 37, approved
  * doors 1 to 4).
  */
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
-import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -54,7 +53,6 @@ import type {
   WorkspaceFilesSearchQuery,
   WorkspaceFilesSearchResult,
   WorkspaceFilesText,
-  WorkspaceFilesWatchHandlers,
 } from "../../shared/workspace-files";
 
 /** Structural subscription shape shared by Angular observables. */
@@ -179,13 +177,6 @@ export class DcfHarnessWorkspaceFilesService
     };
   }
 
-  private streamHeaders(): Record<string, string> {
-    return {
-      Accept: "text/event-stream",
-      ...this.authHeaders(),
-    };
-  }
-
   private routeUrl(workspaceId: string, route: string): string {
     return this.url(`/workspaces/${encodeURIComponent(workspaceId)}/files/${route}`);
   }
@@ -297,81 +288,6 @@ export class DcfHarnessWorkspaceFilesService
       }),
       signal
     );
-  }
-
-  /**
-   * @description Follow the change stream of the named directories
-   * @summary Opens `GET /workspaces/:id/files/changes?dir=...` with the bearer
-   * token through {@link readSseStream}; resolves when the stream closes and
-   * rejects with {@link WorkspaceFilesRequestError} on failure.
-   * @param {string} workspaceId - registered workspace id.
-   * @param {readonly string[]} dirs - named workspace-relative directories.
-   * @param {WorkspaceFilesWatchHandlers} handlers - `ready` and `change` callbacks.
-   * @param {AbortSignal} [signal] - closes the stream.
-   * @returns {Promise<void>} resolves when the stream ends.
-   * @method
-   */
-  watch(
-    workspaceId: string,
-    dirs: readonly string[],
-    handlers: WorkspaceFilesWatchHandlers,
-    signal?: AbortSignal
-  ): Promise<void> {
-    if (signal?.aborted) return Promise.resolve();
-    const params = new URLSearchParams();
-    for (const dir of dirs) params.append("dir", dir);
-    const query = params.toString();
-    const url = `${this.url(
-      `/workspaces/${encodeURIComponent(workspaceId)}/files/changes`
-    )}${query ? `?${query}` : ""}`;
-    const streamSignal = signal ?? new AbortController().signal;
-    return new Promise<void>((resolve, reject) => {
-      let settled = false;
-      const finish = (action: () => void): void => {
-        if (settled) return;
-        settled = true;
-        signal?.removeEventListener("abort", onAbort);
-        action();
-      };
-      const onAbort = (): void => finish(() => resolve());
-      signal?.addEventListener("abort", onAbort, { once: true });
-            // PERSISTENT-CONNECTION: one, for the watched directories of the files panel, until the panel closes.
-      void readSseStream(url, {
-        signal: streamSignal,
-        headers: this.streamHeaders(),
-        onFrame: (frame) => {
-          if (frame.event === "ready") {
-            handlers.onReady?.();
-            return;
-          }
-          if (frame.event === "change") {
-            const changed = frame.data?.["dirs"];
-            if (Array.isArray(changed)) {
-              handlers.onChange(
-                changed.filter(
-                  (dir): dir is string => typeof dir === "string"
-                )
-              );
-            }
-          }
-        },
-        onError: (error) => {
-          const status =
-            typeof (error as { status?: unknown })?.status === "number"
-              ? ((error as { status: number }).status)
-              : undefined;
-          const message =
-            error instanceof Error ? error.message : String(error);
-          finish(() =>
-            reject(new WorkspaceFilesRequestError(message, status))
-          );
-        },
-        onClose: () => finish(() => resolve()),
-      }).catch((error: unknown) =>
-        finish(() => reject(toFilesRequestError(error)))
-      );
-      if (signal?.aborted) onAbort();
-    });
   }
 
   /**

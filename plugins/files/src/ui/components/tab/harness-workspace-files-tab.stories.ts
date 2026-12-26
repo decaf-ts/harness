@@ -10,6 +10,7 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 import { createHarnessStoryApi } from '@harness/stories/harness-story-data';
 import type { HarnessUiApi, WorkspaceDirectoryEntry } from '@harness/ui';
 import { WORKSPACE_FILES_TRANSPORT } from '../../transport/workspace.transport';
+import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { WORKSPACE_FILES_CHAT } from '../../transport/chat';
 import { WORKSPACE_FILES_EXTRAS } from '../../transport/extras.transport';
 import { WorkspaceFilesRequestError } from '../../../shared/workspace-files';
@@ -46,14 +47,6 @@ function workspaceProviders(
     content: async () => {
       throw new WorkspaceFilesRequestError('not found', 404);
     },
-    watch: (_workspaceId: string, _dirs: readonly string[], _handlers: unknown, signal?: AbortSignal) =>
-      new Promise<void>((resolve) => {
-        if (signal?.aborted) {
-          resolve();
-          return;
-        }
-        signal?.addEventListener('abort', () => resolve(), { once: true });
-      }),
     apps: async () => ({ apps }),
     settings: async () => ({ pinnedApps: [] }),
     blob: async () => new Blob(),
@@ -81,6 +74,7 @@ function workspaceProviders(
   };
   return [
     { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
+    { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
     { provide: WORKSPACE_FILES_EXTRAS, useValue: { list: async () => [], file: async () => new Blob([]) } },
   ];
 }

@@ -11,7 +11,7 @@ tree under a root row (name order with folders first, sort menu,
 chevrons, link marks, one state line per directory), a header with the search
 field, hidden-entry and rules controls, sort, refresh and the row menus,
 a workspace search with exclusions, `.gitignore` respect, highlights and a live
-count, live refresh from the change stream, file and folder context menus, a
+count, live refresh of the shown folders, file and folder context menus, a
 file view beside a resizable hideable tree, and keyboard navigation with the
 current file marked and revealed.
 
@@ -47,7 +47,7 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 
 `workspaceId` changes reset state; the component holds one listing record
 (`entries`, `truncated`, `status`, `error`) per listed directory keyed by
-relative path plus the expanded set. Rows, state lines and watched directories
+relative path plus the expanded set. Rows, state lines and observed folders
 are derived from the two.
 
 ### Tokens
@@ -55,10 +55,11 @@ are derived from the two.
 | Token | Contract |
 | --- | --- |
 | `WORKSPACE_FILES_TRANSPORT` | `InjectionToken<IWorkspaceFilesTransport>` with root default `DcfHarnessWorkspaceFilesService`. `provideWorkspaceFilesTransport(Class)` replaces it for the application. |
+| `HARNESS_UPDATES` | Required (`@decaf-ts/harness-core/ui/shell`, provided in the injector of the plugin): the tab calls `observe("WorkspaceFolder", id, changed)` for each shown folder. |
 | `WORKSPACE_FILES_CHAT` | Optional `InjectionToken<{ addReference(path: string): void }>`; no default. Without a provider the `Add to chat` item is omitted; with one, `addReference` receives the workspace-relative path once. |
 
 The transport interface (`plugins/files/src/shared/workspace-files.ts`) is
-promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
+promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
 `download`, `reveal`, `launch`, and an optional `apps` discovery method.
 
 ## Behaviour contracts
@@ -101,14 +102,13 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   sort and refresh. The
   eye changes the search only. Refresh and a window `focus` re-list the root
   and every expanded directory in place while keeping drawn rows, and reruns a
-  non-empty search. While visible the change stream names the root and expanded
-  directories in tree order (at most 64); a `change` frame re-lists only its
-  named expanded directories. Expanding a folder opens the new stream before
-  aborting the previous one. Stream errors reconnect with 1/2/4… s backoff
-  capped at 30 s and re-list expanded directories after `ready`. A 404 from the
-  change stream while `files/list` works marks the plugin disabled: search,
-  reveal, add-to-chat, download and save-as disappear and no reconnect is
-  scheduled.
+  non-empty search. While visible the tab observes the root and expanded
+  folders in tree order (at most 64) through `HARNESS_UPDATES`, and lists again
+  only a folder it is told about, once also when its watch starts. New folders
+  are observed before old ones are left. A `404` from the tree route while
+  `files/list` answers marks the plugin disabled: search, reveal, add-to-chat,
+  download and save-as disappear and nothing is observed. The connection and its
+  reconnection belong to the core plugin, not to the tab.
 - **Menus:** a file lists Open with default app, the pinned applications, Open
   with (the application list, each with a pin kept in `pinnedApps`), Show in
   file manager, Download, Open, Add to chat, Save as, Copy relative path and Copy
@@ -188,9 +188,9 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
 - **Rule edits save on close**; eye and `.gitignore` save at once without
   persisting pending rule edits. Only changed fields go to
   `dcf-harness-workspace-files-search.v1`.
-- **Watches are non-recursive per named directory** (root and expanded set, at
-  most 64). Never watch recursively; a collapsed directory receives no list
-  request on a change frame.
+- **Watches are non-recursive per folder** (root and expanded set, at most 64).
+  Never watch recursively; a collapsed folder is not observed and receives no
+  list request.
 - **Late answers:** every request is tied to its workspace and abort signal; an
   answer of an earlier workspace, query or listing draws nothing.
 - **`ngx-decaf-button` aria inputs:** `ariaExpanded`/`ariaPressed` land on the

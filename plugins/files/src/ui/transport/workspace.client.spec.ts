@@ -21,27 +21,11 @@ import { DcfHarnessWorkspaceFilesService } from "./workspace.client";
 import type {
   IWorkspaceFilesTransport,
   WorkspaceFilesListResult,
-  WorkspaceFilesWatchHandlers,
 } from "../../shared/workspace-files";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { HarnessWorkspaceFilesTab } from "../components/tab/tab.component";
 
 const BASE = "http://harness.test";
-
-function sseResponse(frames: string[]): Response {
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const frame of frames) {
-        controller.enqueue(encoder.encode(frame));
-      }
-      controller.close();
-    },
-  });
-  return new Response(stream, {
-    status: 200,
-    headers: { "content-type": "text/event-stream" },
-  });
-}
 
 const unused = (): Promise<never> => Promise.reject(new Error("unused"));
 
@@ -72,37 +56,6 @@ describe("DcfHarnessWorkspaceFilesService", () => {
   });
 
   it("C39 the default client authenticates every request and can be replaced", async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        calls.push({ url: String(input), init });
-        return sseResponse([
-          "event: ready\ndata: {}\n\n",
-          'event: change\ndata: {"dirs":["src"]}\n\n',
-        ]);
-      }
-    );
-    Object.defineProperty(globalThis, "fetch", {
-      value: fetchMock,
-      configurable: true,
-      writable: true,
-    });
-
-    const ready = vi.fn();
-    const changed = vi.fn();
-    await service.watch("w1", [".", "src"], {
-      onReady: ready,
-      onChange: changed,
-    });
-    expect(calls[0].url).toBe(
-      `${BASE}/workspaces/w1/files/changes?dir=.&dir=src`
-    );
-    const streamHeaders = calls[0].init?.headers as Record<string, string>;
-    expect(streamHeaders["Authorization"]).toBe("Bearer secret-token");
-    expect(streamHeaders["Accept"]).toBe("text/event-stream");
-    expect(ready).toHaveBeenCalledTimes(1);
-    expect(changed).toHaveBeenCalledWith(["src"]);
-
     const searchPromise = service.search("w1", {
       query: "app",
       exclude: ["node_modules", "src/gen"],
@@ -253,16 +206,6 @@ describe("DcfHarnessWorkspaceFilesService", () => {
       async search() {
         return { query: "", matches: [], count: 0, truncated: false, incomplete: false };
       }
-      async watch(
-        _workspaceId: string,
-        _dirs: readonly string[],
-        _handlers: WorkspaceFilesWatchHandlers,
-        signal?: AbortSignal
-      ): Promise<void> {
-        await new Promise<void>((resolve) => {
-          signal?.addEventListener("abort", () => resolve(), { once: true });
-        });
-      }
       async download() {
         return new Blob();
       }
@@ -300,6 +243,7 @@ describe("DcfHarnessWorkspaceFilesService", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideWorkspaceFilesTransport(FakeTransport),
+        { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
         { provide: HARNESS_UI_API_BASE, useValue: BASE },
         provideTranslateService(),
         {

@@ -92,7 +92,7 @@ export class TerminalPlugin extends HarnessPlugin {
 |:--|:--|
 | `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
 | `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
-| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()` and the settings section |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section and `connection` (the type of its updates whatever the setting says: `CONNECTION_TYPE` of `@decaf-ts/harness/shared`) |
 | `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 
@@ -277,6 +277,7 @@ Rules:
 | Session event type | `sessionEventTypes.register(def)` (`src/shared/session/models.ts`) |
 | LLM provider | `@llmProvider({ id, models })` on a class, or `ctx.registerLlmProvider(...)` |
 | Environment of a command | `ctx.commandEnvironment.childEnvironment(...)` / `.isolatedEnvironment(...)` (capability `services`) |
+| Tell a screen that something changed | server: `Service.get("harness-update-sources").register({ name, check(id), open(id, changed) })` inside `ctx.effect`; screen: `inject(HARNESS_UPDATES).observe(name, id, changed)` (`@decaf-ts/harness-core/ui/shell`), which returns how to stop. No data in the update: the screen reads the item by its route. The screen never opens a connection. Examples: `plugins/files/src/backend/updates/FolderUpdateSource.ts`, the Files tab. |
 | Panel/page/flow/theme/locale | decorators (preferred) or `ctx.registerPanel/Page/FlowStep/Theme/LocaleNamespace` |
 
 Boot-time limit: models and controllers must be registered before the Nest

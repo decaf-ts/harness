@@ -17,8 +17,6 @@ export type {
 } from "./components/tab/theme";
 export { harnessWorkspaceFilesTabTheme } from "./components/tab/theme";
 export { DcfHarnessWorkspaceFilesService } from "./transport/workspace.client";
-export { DcfHarnessFilesChangesStream } from "./transport/changes.stream";
-export type { FilesChangePayload } from "./transport/changes.stream";
 export { DcfHarnessFilesExtrasStream } from "./transport/extras.stream";
 export { DcfHarnessFileEditorComponent } from "./components/editor/editor.component";
 export type { FileEditorContent } from "./components/editor/editor.component";
@@ -51,7 +49,6 @@ export type {
   WorkspaceFilesSearchQuery,
   WorkspaceFilesSearchResult,
   WorkspaceFilesText,
-  WorkspaceFilesWatchHandlers,
 } from "../shared/workspace-files";
 export { WorkspaceFilesRequestError, dominantEol } from "../shared/workspace-files";
 export type {

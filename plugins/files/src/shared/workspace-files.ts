@@ -146,18 +146,6 @@ export interface WorkspaceFilesSearchResult {
 }
 
 /**
- * Callbacks of the change stream
- * @interface WorkspaceFilesWatchHandlers
- * @memberOf module:harness-files
- */
-export interface WorkspaceFilesWatchHandlers {
-  /** Called once when the server confirms the stream is active. */
-  onReady?(): void;
-  /** Called for each coalesced change frame naming the directories that changed. */
-  onChange(dirs: readonly string[]): void;
-}
-
-/**
  * Result of revealing a workspace path
  * @summary Wire shape of `POST /files/open` with `workspaceId` and
  * `action: "reveal"`; `path` is workspace-relative.
@@ -417,21 +405,6 @@ export interface IWorkspaceFilesTransport {
     query: WorkspaceFilesSearchQuery,
     signal?: AbortSignal
   ): Promise<WorkspaceFilesSearchResult>;
-
-  /**
-   * Follow the change stream of the named directories.
-   * @param {string} workspaceId - registered workspace id.
-   * @param {readonly string[]} dirs - workspace-relative directories (`.` is the root).
-   * @param {WorkspaceFilesWatchHandlers} handlers - `ready` and `change` callbacks.
-   * @param {AbortSignal} [signal] - closes the stream.
-   * @returns {Promise<void>} resolves when the stream ends; rejects when it fails.
-   */
-  watch(
-    workspaceId: string,
-    dirs: readonly string[],
-    handlers: WorkspaceFilesWatchHandlers,
-    signal?: AbortSignal
-  ): Promise<void>;
 
   /**
    * Download one workspace file as an attachment.

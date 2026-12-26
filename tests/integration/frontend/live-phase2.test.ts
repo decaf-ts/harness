@@ -3,7 +3,7 @@
  * @summary Phase 2 of the one live channel: git, folders, extras, browser view and install,
  * recovery, workflow run and agentic run, on both carriers over the real server, with the
  * configured token. Socket-only proofs follow: stream limit, plugin off and on, bad parameters,
- * the 64 folders limit, and the `after` cursor over a raw socket.
+ * and the `after` cursor over a raw socket.
  */
 import "reflect-metadata";
 import "@angular/compiler";
@@ -29,7 +29,6 @@ import {
   type LiveSink,
 } from "../../../plugins/core/src/ui/services/live.service";
 import { DcfHarnessGitChangesStream } from "../../../plugins/git/src/ui/transport/stream";
-import { DcfHarnessFilesChangesStream } from "../../../plugins/files/src/ui/transport/changes.stream";
 import { DcfHarnessFilesExtrasStream } from "../../../plugins/files/src/ui/transport/extras.stream";
 import { DcfHarnessBrowserViewStream } from "../../../plugins/browser/src/ui/transport/view.stream";
 import { DcfHarnessBrowserInstallStream } from "../../../plugins/browser/src/ui/transport/install.stream";
@@ -336,22 +335,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       }
     });
 
-    it("delivers folder changes and says opened", async () => {
-      const tab = openTab(baseUrl, transport);
-      const stream = tab.injector.get(DcfHarnessFilesChangesStream);
-      const rec = recorder<{ dirs: string[] }>();
-      const handle = stream.open({ workspaceId, dirs: ["src"] }, rec.sink);
-      try {
-        await handle.ready;
-        await until(() => rec.opened.length >= 1);
-        expect(rec.opened[0][0]).toBe(false);
-        writeFileSync(join(workspaceRoot, "src", `change-${transport}.ts`), "1\n");
-        await until(() => rec.items.some(({ data }) => data.dirs.includes("src")), 10_000);
-      } finally {
-        handle.close();
-      }
-    });
-
     it("starts the files extras with the present state, then sends the job", async () => {
       const dir = join(home, "externals", "files");
       rmSync(dir, { recursive: true, force: true });
@@ -571,34 +554,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     expect(await closed).toBe(4401);
   });
 
-  it("a workspace holds 64 folder change streams and refuses the 65th on the socket", async () => {
-    const first = openTab(baseUrl, "socket");
-    const second = openTab(baseUrl, "socket");
-    const firstStream = first.injector.get(DcfHarnessFilesChangesStream);
-    const secondStream = second.injector.get(DcfHarnessFilesChangesStream);
-    const handles: LiveHandle[] = [];
-    try {
-      for (let n = 0; n < 63; n++) {
-        const rec = recorder<{ dirs: string[] }>();
-        const handle = firstStream.open({ workspaceId, dirs: ["src"] }, rec.sink);
-        handles.push(handle);
-        await handle.ready;
-      }
-      const last = recorder<{ dirs: string[] }>();
-      const lastHandle = secondStream.open({ workspaceId, dirs: ["src"] }, last.sink);
-      handles.push(lastHandle);
-      await lastHandle.ready;
-      const over = recorder<{ dirs: string[] }>();
-      const overHandle = secondStream.open({ workspaceId, dirs: ["src"] }, over.sink);
-      handles.push(overHandle);
-      await expect(overHandle.ready).rejects.toMatchObject({ code: 429 });
-      expect(over.ended.at(-1)?.code).toBe(429);
-    } finally {
-      for (const handle of handles) handle.close();
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-  });
-
   it("a plugin turned off ends its streams with 404, and on again reopens on the same socket", async () => {
     const tab = openTab(baseUrl, "socket");
     const stream = tab.injector.get(DcfHarnessGitChangesStream);
@@ -643,9 +598,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     const git = tab.injector.get(DcfHarnessGitChangesStream);
     await codeOf(git, { workspaceId: "missing-workspace" }, 404);
     await codeOf(git, {}, 400);
-    const files = tab.injector.get(DcfHarnessFilesChangesStream);
-    await codeOf(files, { workspaceId, dirs: ["../x"] }, 400);
-    await codeOf(files, { workspaceId, dirs: ["escape-link"] }, 403);
     const view = tab.injector.get(DcfHarnessBrowserViewStream);
     await codeOf(view, { viewId: "v".repeat(129) }, 410);
     const workflow = tab.injector.get(DcfHarnessWorkflowRunStream);
@@ -719,11 +671,10 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     expect(new Set(agentic.seqs).size).toBe(agentic.seqs.length);
   });
 
-  it("lists the eight phase 2 streams with descriptions, read from the server catalogue", async () => {
+  it("lists the seven phase 2 streams with descriptions, read from the server catalogue", async () => {
     const live = await libService<{ find(name: string): { description?: string } | undefined }>("harness-live");
     const names = [
       "git.changes",
-      "files.changes",
       "files.extras",
       "browser.view",
       "browser.install",
@@ -739,7 +690,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     }
   });
 
-  it("keeps one socket for the eight phase 2 streams of one tab", async () => {
+  it("keeps one socket for the seven phase 2 streams of one tab", async () => {
     const workflowRunId = await startWorkflowRun(baseUrl, workflowId);
     const task = await postJson<Record<string, any>>(
       `${baseUrl}/tasks`,
@@ -758,7 +709,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     const rec = recorder<unknown>();
     const entries: Array<[{ open(p: unknown, s: LiveSink<any>): LiveHandle }, unknown]> = [
       [tab.injector.get(DcfHarnessGitChangesStream), { workspaceId }],
-      [tab.injector.get(DcfHarnessFilesChangesStream), { workspaceId, dirs: ["src"] }],
       [tab.injector.get(DcfHarnessFilesExtrasStream), undefined],
       [tab.injector.get(DcfHarnessBrowserViewStream), { viewId }],
       [tab.injector.get(DcfHarnessBrowserInstallStream), undefined],
@@ -771,7 +721,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       await Promise.all(handles.map((handle) => handle.ready));
       expect(tab.injector.get(DcfHarnessLiveService).transport).toBe("socket");
       expect(sockets).toHaveLength(1);
-      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(8);
+      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(7);
     } finally {
       for (const handle of handles) handle.close();
     }
