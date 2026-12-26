@@ -113,7 +113,7 @@ export const appConfig: ApplicationConfig = {
       openSkill: (name) => requestRightPanelEntry('skill.source', { name }),
     }),
     // Built at start, so the right panel knows which plugins are off before a card opens, and the
-    // one notice stream of the tab runs while it is visible.
+    // notices come through the updates entry, which rests while the tab is hidden.
     provideAppInitializer(() => {
       const notices = inject(DcfHarnessNoticesService);
       notices.start();
