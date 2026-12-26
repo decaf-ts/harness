@@ -10,8 +10,6 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessLiveService, LIVE_TRANSPORT, type LiveHandle, type LiveSink } from "./live.service";
 import { DcfHarnessLiveStream } from "./live-stream";
-import { DcfHarnessNoticesStream } from "./notices-stream";
-import { DcfHarnessNoticesService } from "./notices.service";
 
 type Frame = Record<string, unknown>;
 
@@ -471,36 +469,5 @@ describe("DcfHarnessLiveService", () => {
     view.dispatchEvent(new Event("online"));
     vi.advanceTimersByTime(60_000);
     expect(FakeSocket.all).toHaveLength(1);
-  });
-
-  it('notices on "sse" says opened before the first item, also when the stream is already open', () => {
-    const connected = new Set<() => void>();
-    const listeners = new Set<(notice: unknown) => void>();
-    const notices = {
-      start: vi.fn(),
-      isStreamOpen: () => true,
-      onConnected: (listener: () => void) => {
-        connected.add(listener);
-        return () => void connected.delete(listener);
-      },
-      onNotice: (listener: (notice: unknown) => void) => {
-        listeners.add(listener);
-        return () => void listeners.delete(listener);
-      },
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: DOCUMENT, useValue: tab },
-        { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:3999" },
-        { provide: DcfHarnessNoticesService, useValue: notices },
-      ],
-    });
-    const seen = sink();
-    TestBed.inject(DcfHarnessNoticesStream).open(undefined, seen);
-    expect(seen.log).toEqual([["opened", false, undefined]]);
-    for (const listener of listeners) listener({ type: "plugins" });
-    expect(seen.log).toEqual([["opened", false, undefined], { type: "plugins" }]);
-    for (const listener of connected) listener();
-    expect(seen.log.at(-1)).toEqual(["opened", true, undefined]);
   });
 });

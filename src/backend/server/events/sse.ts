@@ -20,11 +20,7 @@ import {
 import { GOAL_ACTIVATION_EVENT } from "../../core/goal/types";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import type { HarnessNotice } from "../../../shared/notices";
-import {
-  noticeOf,
-  sessionLiveNotice,
-  toNoticeMessageEvent,
-} from "./notices";
+import { noticeOf, sessionLiveNotice } from "./notices";
 import { HarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import {
@@ -261,26 +257,23 @@ export class SseBridgeService extends Service {
   }
 
   /**
-   * @description The live notice stream of the application
-   * @summary Streams only short {@link HarnessNotice} frames (the plugin
-   * catalogue changed, a session was created, removed, changed its title or goal,
-   * started or stopped running or waiting for the person, a workspace was removed)
-   * and never the data behind them. What a session does is read again after each
-   * change, whole and with its order, by the same reading `GET /workspaces`
-   * answers with. One stream per browser tab, kept open only while the tab is
-   * visible.
+   * @description The live notices of the application
+   * @summary Emits only short {@link HarnessNotice} frames (the plugin catalogue
+   * changed, a session was created, removed, changed its title or goal, started or
+   * stopped running or waiting for the person, a workspace was removed) and never the
+   * data behind them. What a session does is read again after each change, whole and
+   * with its order, by the same reading `GET /workspaces` answers with. The updates
+   * source for notices gives them to the pages that observe its item `all`.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Observable<MessageEvent>} the notice frame stream.
+   * @return {Observable<HarnessNotice>} the notices.
    * @throws {HarnessError} 503 when the bridge is disabled.
    * @method
    * @memberOf SseBridgeService
    */
-  noticeStream(
-    ...args: MaybeContextualArg<any>
-  ): Observable<MessageEvent> {
+  noticeStream(...args: MaybeContextualArg<any>): Observable<HarnessNotice> {
     const { log } = this.logCtx(withHarnessContext(args), this.noticeStream);
     this.assertEnabled();
-    log.debug("Opening notice SSE stream");
+    log.debug("Opening notice stream");
     const channels = [
       PLUGIN_CATALOG_CHANNEL,
       SESSION_CHANGE_CHANNEL,
@@ -304,7 +297,6 @@ export class SseBridgeService extends Service {
           )
         )
       );
-    let seq = 0;
     return merge(
       live,
       ...channels.map((channel) =>
@@ -313,7 +305,7 @@ export class SseBridgeService extends Service {
           filter((notice): notice is HarnessNotice => notice !== undefined)
         )
       )
-    ).pipe(map((notice) => toNoticeMessageEvent(notice, ++seq)));
+    );
   }
 
   /**

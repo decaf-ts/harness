@@ -178,7 +178,8 @@ import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { LiveDoor } from "./live/LiveDoor";
 import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
-import { AgenticRunStream, NoticesStream, WorkflowRunStream } from "./live/streams";
+import { AgenticRunStream, WorkflowRunStream } from "./live/streams";
+import { NoticeSource } from "./updates/NoticeSource";
 import type { LiveService } from "../core/live/LiveService";
 import type { LiveStreamLike } from "../../shared/live";
 import { sessionEventTypes } from "../../shared/session/models";
@@ -2402,6 +2403,7 @@ export async function bootstrapHarnessServer(
       context
     )
   );
+  const unregisterNoticeSource = updateSources.register(new NoticeSource(sse));
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -2524,7 +2526,6 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
-  unwinders.push(live.register(new NoticesStream(sse), context));
   unwinders.push(live.register(new SessionStream(sse), context));
   unwinders.push(live.register(new WorkflowRunStream(), context));
   unwinders.push(live.register(new AgenticRunStream(), context));
@@ -2630,6 +2631,7 @@ export async function bootstrapHarnessServer(
         }
       }
       unregisterTaskSource();
+      unregisterNoticeSource();
       updateSources.stop();
       while (coreSeamCleanups.length) {
         try {

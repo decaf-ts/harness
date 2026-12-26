@@ -116,7 +116,7 @@ describe("createStreamAuthGuard: CORS preflight is not this guard's job", () => 
     const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
     const result = run(
       guard,
-      fakeRequest({ url: "/sse/notices/stream", method: "OPTIONS" })
+      fakeRequest({ url: "/sse/events/stream", method: "OPTIONS" })
     );
     expect(result.status).toBe(401);
     expect(result.next).not.toHaveBeenCalled();
@@ -124,7 +124,7 @@ describe("createStreamAuthGuard: CORS preflight is not this guard's job", () => 
 
   it("rejects an unauthenticated GET on a stream path", () => {
     const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
-    const result = run(guard, fakeRequest({ url: "/sse/notices/stream" }));
+    const result = run(guard, fakeRequest({ url: "/sse/events/stream" }));
     expect(result.status).toBe(401);
     expect(result.next).not.toHaveBeenCalled();
   });

@@ -1,31 +1,25 @@
 /**
  * @module harness-core/ui/services/notices
- * @description The one notice stream and the shared plugin status of the browser tab.
+ * @description The notices of the tab and the shared plugin status of the browser tab.
  * @summary Holds the installed plugin statuses and the settings sections of the catalogue
  * (`GET /plugins`, `GET /plugins/ui-contributions`), reads them at start, on entering a page, on coming
  * back to the tab, on a notice and after a toggle, shares a read in flight between its callers and
  * publishes the active plugin ids. Status reads are guarded against a toggle that started before they
  * answered; a notice-triggered read that answers the same statuses reads once more so a slow turn-off
- * settles; errors carry the server's reason as `HarnessError`. It also keeps the single application
- * notice stream open, one connection per browser tab, only while the tab is visible: hiding the tab
- * closes it after a short delay, showing it opens it again, every open (the first one included)
- * resyncs once the stream is really open, a drop reconnects with backoff, and notices are joined for
- * at most {@link NOTICE_DEBOUNCE_MAX_MS}.
+ * settles; errors carry the server's reason as `HarnessError`. The notices arrive through the updates
+ * entry as pieces of the item `Notice` `all`; an update with no piece means "read the present state"
+ * (the item started, the connection came back, or another tab joined). Notices are joined for at most
+ * {@link NOTICE_DEBOUNCE_MAX_MS}.
  */
-import { DOCUMENT } from "@angular/common";
-import { DestroyRef, Injectable, inject, signal } from "@angular/core";
-import {
-  HarnessError,
-  NOTICE_SSE_EVENT,
-  NOTICE_STREAM_PATH,
-  type HarnessNotice,
-} from "@decaf-ts/harness/shared";
+import { DestroyRef, Injectable, Injector, inject, signal } from "@angular/core";
+import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   setActivePlugins,
 } from "@harness/ui";
+import { HARNESS_UPDATES } from "../connection/connection.service";
 
 /** One installed plugin as `GET /plugins` returns it. */
 export interface HarnessPluginStatusView {
@@ -58,15 +52,6 @@ export const NOTICE_DEBOUNCE_MS = 300;
 
 /** Longest a notice waits in the join before it is delivered. */
 export const NOTICE_DEBOUNCE_MAX_MS = 1_000;
-
-/** Wait after the tab hides before the notice stream closes, so fast switching does not flap it. */
-export const NOTICE_HIDE_DELAY_MS = 250;
-
-/** First wait before reconnecting a dropped notice stream. */
-export const NOTICE_RECONNECT_MIN_MS = 1_000;
-
-/** Longest wait before reconnecting a dropped notice stream. */
-export const NOTICE_RECONNECT_MAX_MS = 30_000;
 
 /** Ids one plugin status answers to: manifest id, package name and its `harness-<id>` suffix. */
 function idsOf(status: HarnessPluginStatusView): string[] {
@@ -117,42 +102,8 @@ function statusesKey(statuses: ReadonlyArray<HarnessPluginStatusView>): string {
     .join("\n");
 }
 
-/** Reads a notice SSE frame block; returns the notice carried by a `notice` event. */
-function noticeOfBlock(block: string): HarnessNotice | undefined {
-  let event = "message";
-  let data = "";
-  for (const line of block.split("\n")) {
-    if (line.startsWith("event:")) event = line.slice(6).trim();
-    else if (line.startsWith("data:")) data += line.slice(5);
-  }
-  if (event !== NOTICE_SSE_EVENT || !data.trim().length) return undefined;
-  try {
-    const parsed = JSON.parse(data) as HarnessNotice;
-    return parsed && typeof parsed.type === "string" ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Resolves after `ms`, or at once when the signal aborts. */
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(done, ms);
-    function done(): void {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    }
-    signal.addEventListener("abort", done, { once: true });
-  });
-}
-
 /**
- * @description Shared plugin status, settings sections, and the tab's single notice stream
+ * @description Shared plugin status, settings sections, and the notices of the tab
  * @class DcfHarnessNoticesService
  * @category Harness UI
  * @example
@@ -161,8 +112,8 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
  */
 @Injectable({ providedIn: "root" })
 export class DcfHarnessNoticesService {
-  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly baseUrl = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
 
@@ -173,14 +124,11 @@ export class DcfHarnessNoticesService {
 
   private statusesPromise: Promise<readonly HarnessPluginStatusView[]> | null = null;
   private sectionsPromise: Promise<void> | null = null;
-  private stream: AbortController | null = null;
-  private hideTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopUpdates: (() => void) | undefined;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private rereadTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectDelay = NOTICE_RECONNECT_MIN_MS;
   private buffered: HarnessNotice[] = [];
   private debounceFirstAt: number | null = null;
-  private streamOpen = false;
   private started = false;
   /**
    * Bumped when a toggle starts and again when it commits, so a status read
@@ -202,24 +150,31 @@ export class DcfHarnessNoticesService {
       () => undefined,
       () => undefined
     );
-    this.document.addEventListener("visibilitychange", this.onVisibility);
     this.destroyRef.onDestroy(() => {
       this.started = false;
-      this.document.removeEventListener("visibilitychange", this.onVisibility);
+      this.stopUpdates?.();
+      this.stopUpdates = undefined;
       this.clearTimers();
-      this.closeStream();
     });
   }
 
   /**
-   * Starts the notice stream when the tab is visible; idempotent.
+   * Starts observing the notices of the tab through the updates entry; idempotent.
+   * @summary The entry is taken from the injector here, never in a field: it needs the preferences
+   * service, which needs the API client, which needs this service. An update with no piece is the
+   * signal to read the present state; a piece is a notice.
    * @return {void}
    * @method
    */
   start(): void {
     if (this.started) return;
     this.started = true;
-    if (this.isVisible()) this.openStream();
+    // The entry needs HarnessPreferencesService, which needs HarnessApiClient, which needs this service.
+    const updates = this.injector.get(HARNESS_UPDATES);
+    this.stopUpdates = updates.observe(NOTICE_UPDATES, "all", (piece) => {
+      if (piece === undefined) this.resync();
+      else this.handleNotice(piece as HarnessNotice);
+    });
   }
 
   /**
@@ -330,8 +285,9 @@ export class DcfHarnessNoticesService {
   }
 
   /**
-   * Subscribes to the notice stream opening again after a return to the tab or a drop.
-   * @param {() => void} listener - called when the stream is open again.
+   * Subscribes to the item starting or the connection coming back.
+   * @param {() => void} listener - called when the entry tells that the present state is to be read,
+   * once it started, after a drop, after a hidden page is seen again, or when another tab joins.
    * @return {() => void} disposer that removes the listener.
    * @method
    */
@@ -340,138 +296,10 @@ export class DcfHarnessNoticesService {
     return () => void this.connectedListeners.delete(listener);
   }
 
-  /**
-   * Whether the notice stream of the tab is open now.
-   * @return {boolean} true while the notice stream is open.
-   * @method
-   */
-  isStreamOpen(): boolean {
-    return this.streamOpen;
-  }
-
-  /** Whether the tab is visible. */
-  private isVisible(): boolean {
-    return this.document.visibilityState !== "hidden";
-  }
-
-  private readonly onVisibility = (): void => {
-    if (!this.started) return;
-    if (!this.isVisible()) {
-      // A short delay avoids flapping when switching tabs fast.
-      if (this.hideTimer !== null) return;
-      this.hideTimer = setTimeout(() => {
-        this.hideTimer = null;
-        if (!this.isVisible()) this.closeStream();
-      }, NOTICE_HIDE_DELAY_MS);
-      return;
-    }
-    if (this.hideTimer !== null) clearTimeout(this.hideTimer);
-    this.hideTimer = null;
-    const alreadyOpen = this.streamOpen;
-    this.openStream();
-    // A stream that never closed resyncs now; a new one resyncs once it is open.
-    if (alreadyOpen) this.resync();
-  };
-
   /** Reads once and tells the listeners that the connection came back. */
   private resync(): void {
     void this.pageEntered();
     for (const listener of [...this.connectedListeners]) listener();
-  }
-
-  /** Opens the single notice stream of the tab, unless one is already open. */
-  private openStream(): void {
-    if (this.stream || !this.started) return;
-    const controller = new AbortController();
-    this.stream = controller;
-    void this.connect(controller);
-  }
-
-  /** Closes the notice stream of the tab. */
-  private closeStream(): void {
-    const stream = this.stream;
-    this.stream = null;
-    this.streamOpen = false;
-    stream?.abort();
-  }
-
-  /** Reads the stream until it drops or the client leaves, then reconnects with backoff. */
-  private async connect(controller: AbortController): Promise<void> {
-    while (this.stream === controller && !controller.signal.aborted) {
-      try {
-        await this.readStream(controller);
-      } catch {
-        // A refused or dropped stream reconnects below.
-      }
-      if (this.stream !== controller || controller.signal.aborted) return;
-      await wait(this.reconnectDelay, controller.signal);
-      if (this.stream !== controller || controller.signal.aborted) return;
-      this.reconnectDelay = Math.min(this.reconnectDelay * 2, NOTICE_RECONNECT_MAX_MS);
-    }
-  }
-
-  /** Opens `GET /notices/stream` and dispatches every notice frame until it ends. */
-  private async readStream(controller: AbortController): Promise<void> {
-    const headers: Record<string, string> = { Accept: "text/event-stream" };
-    const token = this.token?.();
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-    // PERSISTENT-CONNECTION: the one notice stream of the browser tab, open only while the tab is visible.
-    let response: Response;
-    try {
-      response = await fetch(`${this.trimmedBase()}${NOTICE_STREAM_PATH}`, {
-        headers,
-        signal: controller.signal,
-        cache: "no-store",
-      });
-    } catch (error) {
-      if (controller.signal.aborted) throw error;
-      throw new HarnessError(
-        error instanceof Error && error.message
-          ? error.message
-          : "Notice stream did not answer",
-        "NoticeStreamError",
-        503
-      );
-    }
-    if (!response.ok || response.body === null) {
-      const text = await response.text().catch(() => "");
-      let body: unknown;
-      try {
-        body = text ? JSON.parse(text) : undefined;
-      } catch {
-        body = undefined;
-      }
-      throw new HarnessError(
-        failureReason(body) ?? `Notice stream did not answer (${response.status})`,
-        "NoticeStreamError",
-        response.status
-      );
-    }
-    this.reconnectDelay = NOTICE_RECONNECT_MIN_MS;
-    this.streamOpen = this.stream === controller;
-    // A connection that is really open reads once, including the first one.
-    this.resync();
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let rest = "";
-    try {
-      for (
-        let part = await reader.read();
-        !part.done && !controller.signal.aborted;
-        part = await reader.read()
-      ) {
-        const blocks = (rest + decoder.decode(part.value, { stream: true }))
-          .replace(/\r\n/gu, "\n")
-          .split("\n\n");
-        rest = blocks.pop() ?? "";
-        for (const block of blocks) {
-          const notice = noticeOfBlock(block);
-          if (notice) this.handleNotice(notice);
-        }
-      }
-    } finally {
-      if (this.stream === controller) this.streamOpen = false;
-    }
   }
 
   /** Buffers one notice; a burst of notices runs its listeners and reads once after the debounce. */
@@ -529,10 +357,8 @@ export class DcfHarnessNoticesService {
   }
 
   private clearTimers(): void {
-    if (this.hideTimer !== null) clearTimeout(this.hideTimer);
     if (this.debounceTimer !== null) clearTimeout(this.debounceTimer);
     if (this.rereadTimer !== null) clearTimeout(this.rereadTimer);
-    this.hideTimer = null;
     this.debounceTimer = null;
     this.rereadTimer = null;
     this.debounceFirstAt = null;

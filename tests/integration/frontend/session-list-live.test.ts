@@ -22,14 +22,18 @@ import { TranslateService } from "@ngx-translate/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   DcfHarnessNoticesService,
-  NOTICE_HIDE_DELAY_MS,
 } from "../../../plugins/core/src/ui/services/notices.service";
+import { generalSettingsValues } from "../../../plugins/core/src/shared/settings";
+import { workspaceSettingsValues } from "../../../plugins/workspaces/src/shared/settings";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import type { InteractionService } from "../../../src/backend/core/interaction/InteractionService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { ApprovalBrokerService } from "../../../src/backend/core/tools/ApprovalBrokerService";
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace";
 import { HARNESS_UI_API_BASE, HarnessUiApi } from "../../../src/ui/harness/api/harness-api.service";
+import { HARNESS_PREFERENCES_API } from "../../../src/ui/harness/settings/harness-preferences-api";
+import { HARNESS_PROVIDERS_API } from "../../../src/ui/harness/settings/harness-providers-api";
+import { UPDATES_LIMITS } from "../../../src/shared/updates";
 import { HarnessWorkspaceSessionsList } from "../../../src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
 import { HARNESS_WORKSPACE_NOTICES } from "../../../src/ui/harness/workspaces/workspace-notices";
 import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
@@ -104,9 +108,14 @@ describe("marks of the session list, over a real server", () => {
     return created.body.sessionId;
   }
 
-  /** Opens the list as a browser tab does; `ready` ends once it is loaded with the stream open. */
+  /** Opens the list as a browser tab does; `ready` ends once it is loaded with the entry open. */
   async function openTab() {
-    const tab = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    const visible = { on: true };
+    const tab = new EventTarget();
+    Object.defineProperties(tab, {
+      visibilityState: { get: () => (visible.on ? "visible" : "hidden") },
+      hidden: { get: () => !visible.on },
+    });
     const injector: EnvironmentInjector = createEnvironmentInjector(
       [
         { provide: INJECTOR_SCOPE, useValue: "root" },
@@ -116,6 +125,17 @@ describe("marks of the session list, over a real server", () => {
         { provide: DOCUMENT, useValue: tab },
         { provide: HARNESS_UI_API_BASE, useValue: baseUrl },
         { provide: HarnessUiApi, useClass: HarnessUiApi },
+        {
+          provide: HARNESS_PREFERENCES_API,
+          useValue: {
+            generalDefaults: generalSettingsValues(),
+            workspaceDefaults: workspaceSettingsValues(),
+            settings: async () => ({ values: {} }),
+            workspaceSettings: async () => workspaceSettingsValues(),
+            generalSettings: async () => generalSettingsValues(),
+          },
+        },
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
         { provide: DcfHarnessNoticesService, useClass: DcfHarnessNoticesService },
         { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
         { provide: ElementRef, useValue: new ElementRef(null) },
@@ -139,7 +159,7 @@ describe("marks of the session list, over a real server", () => {
       return row && { running: row.running, waiting: row.waiting };
     };
     const turn = (visibilityState: string): void => {
-      tab.visibilityState = visibilityState;
+      visible.on = visibilityState !== "hidden";
       tab.dispatchEvent(new Event("visibilitychange"));
     };
     return {
@@ -154,7 +174,7 @@ describe("marks of the session list, over a real server", () => {
       },
       async hide(): Promise<void> {
         turn("hidden");
-        await sleep(NOTICE_HIDE_DELAY_MS + 150);
+        await sleep(UPDATES_LIMITS.hiddenMs + 150);
       },
       async show(): Promise<void> {
         const before = connected;

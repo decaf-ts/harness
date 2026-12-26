@@ -1,20 +1,29 @@
 /**
  * @module harness-core/ui/services/notices.spec
- * @summary The tab's shared plugin status and its single notice stream: shared reads, the one
- * connection while visible, reconnect with backoff, debounced notices, and the toggle.
+ * @summary The tab's shared plugin status and its notices through the updates entry: shared reads,
+ * joined pieces, a present-state signal that resyncs, the slow turn-off guard, the toggle, and the
+ * real API client, notices and entry in one injector.
  */
 import { DOCUMENT } from "@angular/common";
+import { provideHttpClient } from "@angular/common/http";
+import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPluginActive, setActivePlugins } from "@harness/ui";
-import { HARNESS_UI_API_BASE } from "@harness/ui";
-import { HarnessError, type HarnessNotice } from "@decaf-ts/harness/shared";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
+import {
+  DcfHarnessConnectionService,
+  HARNESS_UPDATES,
+  type HarnessUpdates,
+} from "../connection/connection.service";
+import { HarnessApiClient } from "../../../../../src/frontend/src/app/services/harness-api.client";
+import { HARNESS_PREFERENCES_API } from "../../../../../src/ui/harness/settings/harness-preferences-api";
+import { HARNESS_PROVIDERS_API } from "../../../../../src/ui/harness/settings/harness-providers-api";
 import {
   DcfHarnessNoticesService,
   NOTICE_DEBOUNCE_MS,
   NOTICE_DEBOUNCE_MAX_MS,
-  NOTICE_HIDE_DELAY_MS,
-  NOTICE_RECONNECT_MIN_MS,
   applyPluginStatuses,
   type HarnessPluginStatusView,
 } from "./notices.service";
@@ -30,39 +39,29 @@ function status(id: string, enabled: boolean): HarnessPluginStatusView {
   };
 }
 
-function fakeDocument(initial: "visible" | "hidden" = "visible") {
-  let state = initial;
-  const listeners = new Set<() => void>();
-  const doc = {
-    get visibilityState() {
-      return state;
-    },
-    addEventListener: (type: string, listener: () => void) => {
-      if (type === "visibilitychange") listeners.add(listener);
-    },
-    removeEventListener: (type: string, listener: () => void) => {
-      if (type === "visibilitychange") listeners.delete(listener);
-    },
+interface EntryCall {
+  readonly name: string;
+  readonly id: string;
+  readonly changed: (data?: unknown) => void;
+  stopped: boolean;
+}
+
+function fakeEntry() {
+  const calls: EntryCall[] = [];
+  const updates = {
+    observe: vi.fn((name: string, id: string, changed: (data?: unknown) => void): (() => void) => {
+      const call: EntryCall = { name, id, changed, stopped: false };
+      calls.push(call);
+      return () => void (call.stopped = true);
+    }),
   };
-  return {
-    doc,
-    set(next: "visible" | "hidden") {
-      state = next;
-      for (const listener of [...listeners]) listener();
-    },
-  };
+  return { calls, updates };
 }
 
 interface FetchHarness {
   readonly fetch: ReturnType<typeof vi.fn>;
   readonly requests: Array<{ url: string; method: string }>;
-  readonly signals: AbortSignal[];
-  readonly controllers: ReadableStreamDefaultController<Uint8Array>[];
-  push(notice: unknown): void;
-  closeLast(): void;
 }
-
-const ENCODER = new TextEncoder();
 
 function createFetchHarness(handlers: {
   statuses: () => HarnessPluginStatusView[];
@@ -70,32 +69,10 @@ function createFetchHarness(handlers: {
   onToggle?: (url: string, enabled: boolean) => HarnessPluginStatusView | undefined;
 }): FetchHarness {
   const requests: Array<{ url: string; method: string }> = [];
-  const signals: AbortSignal[] = [];
-  const controllers: ReadableStreamDefaultController<Uint8Array>[] = [];
   const fetchMock = vi.fn(async (input: unknown, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     const method = (init?.method ?? "GET").toUpperCase();
     requests.push({ url, method });
-    if (url.includes("/notices/stream")) {
-      const signal = init?.signal as AbortSignal | undefined;
-      if (signal) signals.push(signal);
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controllers.push(controller);
-          signal?.addEventListener("abort", () => {
-            try {
-              controller.error(new DOMException("aborted", "AbortError"));
-            } catch {
-              // already closed
-            }
-          });
-        },
-      });
-      return new Response(stream, {
-        status: 200,
-        headers: { "content-type": "text/event-stream" },
-      });
-    }
     if (/\/plugins\/[^/]+\/(enable|disable)$/.test(url) && method === "POST") {
       const enabled = url.endsWith("/enable");
       const status = handlers.onToggle?.(url, enabled);
@@ -119,35 +96,16 @@ function createFetchHarness(handlers: {
     return new Response(JSON.stringify({ message: "not found" }), { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return {
-    fetch: fetchMock,
-    requests,
-    signals,
-    controllers,
-    push(notice: unknown) {
-      const controller = controllers.at(-1);
-      if (!controller) throw new Error("notice stream is not open");
-      controller.enqueue(
-        ENCODER.encode(`event: notice\ndata: ${JSON.stringify(notice)}\n\n`)
-      );
-    },
-    closeLast() {
-      try {
-        controllers.at(-1)?.close();
-      } catch {
-        // already closed
-      }
-    },
-  };
+  return { fetch: fetchMock, requests };
 }
 
-function configure(document: unknown) {
+function configure(entry: ReturnType<typeof fakeEntry>) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       DcfHarnessNoticesService,
-      { provide: DOCUMENT, useValue: document },
       { provide: HARNESS_UI_API_BASE, useValue: "http://api" },
+      { provide: HARNESS_UPDATES, useValue: entry.updates },
     ],
   });
   return TestBed.inject(DcfHarnessNoticesService);
@@ -160,13 +118,12 @@ describe("DcfHarnessNoticesService", () => {
   let harness: FetchHarness;
   let statuses: HarnessPluginStatusView[];
   let sections: unknown[];
-  let visibility: ReturnType<typeof fakeDocument>;
+  let entry: ReturnType<typeof fakeEntry>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     statuses = [status("git", true), status("browser", false)];
     sections = [];
-    visibility = fakeDocument();
     applyPluginStatuses([]);
     setActivePlugins(null);
     harness = createFetchHarness({
@@ -178,6 +135,7 @@ describe("DcfHarnessNoticesService", () => {
         return current ? { ...current, enabled } : undefined;
       },
     });
+    entry = fakeEntry();
   });
 
   afterEach(() => {
@@ -188,7 +146,7 @@ describe("DcfHarnessNoticesService", () => {
   });
 
   it("reads the statuses at start and publishes the enabled plugins", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
     await service.ready;
     expect(isPluginActive("git")).toBe(true);
@@ -198,7 +156,7 @@ describe("DcfHarnessNoticesService", () => {
   });
 
   it("shares one read between concurrent callers", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
     const before = countOf(harness, "/plugins");
     const reads = await Promise.all([
@@ -215,7 +173,7 @@ describe("DcfHarnessNoticesService", () => {
       statuses: () => statuses,
       sections: () => ({ settings: [{ pluginId: "git", id: "git.settings", title: "Git", enabled: true }] }),
     });
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
     await Promise.all([service.readSettingsSections(), service.readSettingsSections()]);
     expect(countOf(harness, "/plugins/ui-contributions")).toBe(1);
@@ -229,20 +187,21 @@ describe("DcfHarnessNoticesService", () => {
     expect(service.settingsSections()).toHaveLength(1);
   });
 
-  it("opens one stream for the whole tab, joins notices and reads once after them", async () => {
-    const service = configure(visibility.doc);
+  it("observes the notices item once, joins pieces and reads once after them", async () => {
+    const service = configure(entry);
     service.start();
     service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(harness.signals).toHaveLength(1);
+    expect(entry.updates.observe).toHaveBeenCalledTimes(1);
+    expect(entry.updates.observe).toHaveBeenCalledWith(NOTICE_UPDATES, "all", expect.any(Function));
+    const changed = entry.calls[0].changed;
     const statusReads = countOf(harness, "/plugins");
     const sectionReads = countOf(harness, "/plugins/ui-contributions");
 
     const seen: string[] = [];
     service.onNotice((notice) => seen.push(notice.type));
-    harness.push({ type: "plugins" });
-    harness.push({ type: "plugins" });
-    harness.push({ type: "session-title", sessionId: "s1" });
+    changed({ type: "plugins" });
+    changed({ type: "plugins" });
+    changed({ type: "session-title", sessionId: "s1" });
     await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS - 1);
     expect(seen).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
@@ -252,88 +211,56 @@ describe("DcfHarnessNoticesService", () => {
   });
 
   it("tells the listeners once of the many plugins notices that turning one plugin on sends", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
+    service.start();
+    const changed = entry.calls[0].changed;
     const seen: HarnessNotice["type"][] = [];
     service.onNotice((notice) => seen.push(notice.type));
-    service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    for (let tool = 0; tool < 26; tool += 1) harness.push({ type: "plugins" });
-    harness.push({ type: "session-removed", sessionId: "s1" });
-    harness.push({ type: "session-removed", sessionId: "s2" });
+    for (let tool = 0; tool < 26; tool += 1) changed({ type: "plugins" });
+    changed({ type: "session-removed", sessionId: "s1" });
+    changed({ type: "session-removed", sessionId: "s2" });
     await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
     expect(seen).toEqual(["plugins", "session-removed", "session-removed"]);
   });
 
-  it("closes the stream after hiding and reopens it reading once when visible again", async () => {
-    const service = configure(visibility.doc);
+  it("reads once and tells the connected listeners when the entry says the present state is to be read; several close together make one read", async () => {
+    const service = configure(entry);
     const connected = vi.fn();
     service.onConnected(connected);
     service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(harness.signals).toHaveLength(1);
-    expect(harness.signals[0]?.aborted).toBe(false);
-
-    visibility.set("hidden");
-    await vi.advanceTimersByTimeAsync(NOTICE_HIDE_DELAY_MS - 1);
-    expect(harness.signals[0]?.aborted).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(harness.signals[0]?.aborted).toBe(true);
-
+    const changed = entry.calls[0].changed;
+    changed();
+    expect(connected).toHaveBeenCalledTimes(1);
     const statusReads = countOf(harness, "/plugins");
     const sectionReads = countOf(harness, "/plugins/ui-contributions");
-    visibility.set("visible");
+    changed(undefined);
+    changed(undefined);
     await vi.advanceTimersByTimeAsync(0);
-    expect(harness.signals).toHaveLength(2);
-    // once on the first connection and once when the stream opened again
-    expect(connected).toHaveBeenCalledTimes(2);
+    expect(connected).toHaveBeenCalledTimes(3);
     expect(countOf(harness, "/plugins")).toBe(statusReads + 1);
     expect(countOf(harness, "/plugins/ui-contributions")).toBe(sectionReads + 1);
   });
 
-  it("does not tell a listener that subscribes while the stream is open, and lets it ask", async () => {
-    const service = configure(visibility.doc);
+  it("does not tell a listener that subscribes later of what already happened, and lets it ask", async () => {
+    const service = configure(entry);
     service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(service.isStreamOpen()).toBe(true);
+    const changed = entry.calls[0].changed;
+    changed(undefined);
     const late = vi.fn();
     service.onConnected(late);
     expect(late).not.toHaveBeenCalled();
-    visibility.set("hidden");
-    await vi.advanceTimersByTimeAsync(NOTICE_HIDE_DELAY_MS);
-    expect(service.isStreamOpen()).toBe(false);
-  });
-
-  it("resyncs only once the stream is really open, including the first connection", async () => {
-    let release: (() => void) | undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const baseFetch = harness.fetch.getMockImplementation()!;
-    harness.fetch.mockImplementation(async (input: unknown, init?: RequestInit) => {
-      if (String(input).includes("/notices/stream")) {
-        await gate;
-      }
-      return (baseFetch as (input: unknown, init?: RequestInit) => Promise<Response>)(input, init);
-    });
-    const service = configure(visibility.doc);
-    const connected = vi.fn();
-    service.onConnected(connected);
-    service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(connected).not.toHaveBeenCalled();
-    release?.();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(connected).toHaveBeenCalledTimes(1);
+    changed(undefined);
+    expect(late).toHaveBeenCalledTimes(1);
   });
 
   it("delivers notices within the maximum wait even when more keep arriving", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     service.start();
-    await vi.advanceTimersByTimeAsync(0);
+    const changed = entry.calls[0].changed;
     const seen: string[] = [];
     service.onNotice((notice) => seen.push(notice.type));
     for (let index = 0; index < 6; index += 1) {
-      harness.push({ type: "session-title", sessionId: `s${index}` });
+      changed({ type: "session-title", sessionId: `s${index}` });
       await vi.advanceTimersByTimeAsync(200);
     }
     expect(seen.length).toBeGreaterThan(0);
@@ -343,7 +270,7 @@ describe("DcfHarnessNoticesService", () => {
   });
 
   it("does not let a status read that started before a toggle undo it", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
     await service.ready;
     let releaseRead: ((response: Response) => void) | undefined;
@@ -374,11 +301,12 @@ describe("DcfHarnessNoticesService", () => {
   });
 
   it("reads once more when a plugins notice answers the same statuses during a slow turn-off", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     service.start();
+    const changed = entry.calls[0].changed;
     await vi.advanceTimersByTimeAsync(0);
     const before = countOf(harness, "/plugins");
-    harness.push({ type: "plugins" });
+    changed({ type: "plugins" });
     await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
     expect(countOf(harness, "/plugins")).toBe(before + 1);
     // Still on in the server answer, as during unwinding; the reread sees the committed off state.
@@ -400,7 +328,7 @@ describe("DcfHarnessNoticesService", () => {
       }
       return (baseFetch as (input: unknown, init?: RequestInit) => Promise<Response>)(input, init);
     });
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
     const error = await service.setPluginEnabled("git", false).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(HarnessError);
@@ -408,61 +336,8 @@ describe("DcfHarnessNoticesService", () => {
     expect((error as HarnessError).code).toBe(409);
   });
 
-  it("reconnects a dropped stream with backoff and reads once", async () => {
-    const service = configure(visibility.doc);
-    const connected = vi.fn();
-    service.onConnected(connected);
-    service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(harness.signals).toHaveLength(1);
-
-    harness.closeLast();
-    await vi.advanceTimersByTimeAsync(NOTICE_RECONNECT_MIN_MS - 1);
-    expect(harness.signals).toHaveLength(1);
-    const statusReads = countOf(harness, "/plugins");
-    await vi.advanceTimersByTimeAsync(1);
-    expect(harness.signals).toHaveLength(2);
-    // once on the first connection and once when the stream came back
-    expect(connected).toHaveBeenCalledTimes(2);
-    expect(countOf(harness, "/plugins")).toBe(statusReads + 1);
-
-    // A stream that opened resets its backoff: the next drop waits the minimum again.
-    harness.closeLast();
-    await vi.advanceTimersByTimeAsync(NOTICE_RECONNECT_MIN_MS);
-    expect(harness.signals).toHaveLength(3);
-  });
-
-  it("doubles the wait while the stream cannot be opened", async () => {
-    harness = createFetchHarness({
-      statuses: () => statuses,
-      sections: () => ({ settings: [] }),
-    });
-    const baseFetch = harness.fetch.getMockImplementation()!;
-    let streamAttempts = 0;
-    harness.fetch.mockImplementation(async (input: unknown, init?: RequestInit) => {
-      if (String(input).includes("/notices/stream")) {
-        streamAttempts += 1;
-        return new Response("down", { status: 500 });
-      }
-      return (baseFetch as (input: unknown, init?: RequestInit) => Promise<Response>)(input, init);
-    });
-    const service = configure(visibility.doc);
-    service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(streamAttempts).toBe(1);
-    await vi.advanceTimersByTimeAsync(NOTICE_RECONNECT_MIN_MS - 1);
-    expect(streamAttempts).toBe(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(streamAttempts).toBe(2);
-    // The second failure waits twice as long.
-    await vi.advanceTimersByTimeAsync(NOTICE_RECONNECT_MIN_MS * 2 - 1);
-    expect(streamAttempts).toBe(2);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(streamAttempts).toBe(3);
-  });
-
   it("updates the statuses at once after a toggle without another read", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
     const before = countOf(harness, "/plugins");
     const updated = await service.setPluginEnabled("@decaf-ts/harness-browser", true);
@@ -481,13 +356,14 @@ describe("DcfHarnessNoticesService", () => {
   });
 
   it("updates plugins turned off by the agent without changing page", async () => {
-    const service = configure(visibility.doc);
+    const service = configure(entry);
     service.start();
+    const changed = entry.calls[0].changed;
     await vi.advanceTimersByTimeAsync(0);
     expect(isPluginActive("git")).toBe(true);
     // The agent toggled git off in the chat: the server sends a plugins notice and the next read says so.
     statuses = [status("git", false), status("browser", true)];
-    harness.push({ type: "plugins" });
+    changed({ type: "plugins" });
     await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
     await vi.advanceTimersByTimeAsync(0);
     expect(isPluginActive("git")).toBe(false);
@@ -495,15 +371,57 @@ describe("DcfHarnessNoticesService", () => {
     expect(service.statuses().find((row) => row.id === "git")?.enabled).toBe(false);
   });
 
-  it("is one service instance with one stream for every consumer of the tab", async () => {
-    configure(visibility.doc);
+  it("is one service instance with one observation for every consumer of the tab", async () => {
+    configure(entry);
     const first = TestBed.inject(DcfHarnessNoticesService);
     const second = TestBed.inject(DcfHarnessNoticesService);
     expect(second).toBe(first);
     first.start();
     second.start();
-    await vi.advanceTimersByTimeAsync(0);
+    expect(entry.updates.observe).toHaveBeenCalledTimes(1);
+    expect(entry.updates.observe).toHaveBeenCalledWith(NOTICE_UPDATES, "all", expect.any(Function));
     await second.pageEntered();
-    expect(harness.signals).toHaveLength(1);
+  });
+
+  it("C24 the real HarnessApiClient, the notices and the entry in one injector make no circle, and start() observes Notice once", async () => {
+    TestBed.resetTestingModule();
+    const tab = Object.assign(new EventTarget(), { visibilityState: "visible", hidden: false });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => {
+        const url = String(input);
+        if (url.endsWith("/plugins/ui-contributions")) {
+          return new Response(JSON.stringify({ settings: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        const body = url.endsWith("/plugins") ? [] : {};
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      })
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: DOCUMENT, useValue: tab },
+        { provide: HARNESS_UI_API_BASE, useValue: "http://api" },
+        { provide: HARNESS_UI_API_TOKEN, useValue: () => undefined },
+        { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
+        HarnessApiClient,
+        DcfHarnessNoticesService,
+      ],
+    });
+    const notices = TestBed.inject(DcfHarnessNoticesService);
+    const updates = TestBed.inject<HarnessUpdates>(HARNESS_UPDATES);
+    const observe = vi.spyOn(updates, "observe");
+    notices.start();
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(observe).toHaveBeenCalledWith(NOTICE_UPDATES, "all", expect.any(Function));
+    expect(TestBed.inject(DcfHarnessConnectionService)).toBeInstanceOf(DcfHarnessConnectionService);
   });
 });

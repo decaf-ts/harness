@@ -1,7 +1,6 @@
 /**
  * @module shared/notices
- * @description Short notices one browser tab receives over its single notice
- * stream.
+ * @description Short notices one browser tab receives through the updates entry.
  * @summary A notice names a change; it never carries the content of a session.
  * Whoever receives a notice reads what it needs through the regular,
  * access-checked routes. The server maps its event channels onto this vocabulary
@@ -10,18 +9,12 @@
  */
 
 /**
- * @description SSE event name of one notice frame
- * @const NOTICE_SSE_EVENT
+ * @description Name of the update source of the notices
+ * @summary Its one item is `all`: a page that observes it receives every notice as a piece.
+ * @const NOTICE_UPDATES
  * @category Notices
  */
-export const NOTICE_SSE_EVENT = "notice";
-
-/**
- * @description Path of the notice stream, without the `/sse` prefix
- * @const NOTICE_STREAM_PATH
- * @category Notices
- */
-export const NOTICE_STREAM_PATH = "/notices/stream";
+export const NOTICE_UPDATES = "Notice";
 
 /**
  * @description Notice that the plugin catalogue changed

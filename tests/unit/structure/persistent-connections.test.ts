@@ -114,9 +114,6 @@ const OLD_LIVE_STREAMS = [
   "agentic.run",
   "browser.install",
   "browser.view",
-  "files.extras",
-  "genui.engines",
-  "notices",
   "recovery",
   "session",
   "terminal",
@@ -132,8 +129,6 @@ const OLD_CLIENT_STREAMS = [
   "plugins/browser/src/ui/helpers/event-stream.ts",
   "plugins/browser/src/ui/transport/feed.ts",
   "plugins/browser/src/ui/transport/install-feed.ts",
-  "plugins/core/src/ui/services/notices.service.ts",
-  "plugins/files/src/ui/transport/extras.client.ts",
   "plugins/terminal/src/ui/transport/terminal-pty.client.ts",
   "src/frontend/src/app/services/harness-api.client.ts",
   "src/frontend/src/app/services/harness-recovery.service.ts",
@@ -151,7 +146,6 @@ const OLD_CLIENT_STREAMS = [
 const OLD_SERVER_STREAMS = [
   "harness-plugin-sdk/src/shared/sse.ts",
   "plugins/browser/src/backend/screencast/sse-sink.ts",
-  "plugins/files/src/backend/http/FilesExtrasController.ts",
   "plugins/terminal/src/backend/http/TerminalController.ts",
   "plugins/terminal/src/backend/services/TerminalLiveService.ts",
   "src/backend/plugins/PluginHttpRegistry.ts",
@@ -439,7 +433,7 @@ describe("one live channel", () => {
 
   it("each stream has its class on both sides", () => {
     const names = streamNames(server, "LiveStream");
-    expect(names).toContain("notices");
+    expect(names).toContain("session");
     expect(new Set(names).size).toBe(names.length);
     expect(streamNames(client, "DcfHarnessLiveStream")).toEqual(names);
   });

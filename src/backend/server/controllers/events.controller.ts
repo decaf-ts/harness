@@ -72,17 +72,6 @@ export class SseController {
   }
 
   /**
-   * @description Stream short application notices
-   * @return {Observable<MessageEvent>} the `notice` frame stream.
-   * @method
-   * @memberOf SseController
-   */
-  @Sse("notices/stream")
-  notices(): Observable<MessageEvent> {
-    return this.bridge.noticeStream(this.context);
-  }
-
-  /**
    * @description Stream human-input interaction events
    * @param {string} [sessionId] - optional session filter.
    * @return {Observable<MessageEvent>} the interaction event stream.
@@ -138,17 +127,6 @@ export class RootSseController {
     @Query("sessionId") sessionId?: string
   ): Observable<MessageEvent> {
     return this.bridge.stream(sessionId, this.context);
-  }
-
-  /**
-   * @description Stream short application notices
-   * @return {Observable<MessageEvent>} the `notice` frame stream.
-   * @method
-   * @memberOf RootSseController
-   */
-  @Sse("notices/stream")
-  notices(): Observable<MessageEvent> {
-    return this.bridge.noticeStream(this.context);
   }
 
   /**

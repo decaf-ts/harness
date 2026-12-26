@@ -17,7 +17,8 @@ import { Subject, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 
 import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
-import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
+import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
+import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
 import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
 import type { SessionSummary, WorkspaceView } from '../../api/types';
 import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
@@ -218,13 +219,9 @@ describe('HarnessWorkspaceSessionsList', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reads the workspaces and sessions once when it mounts while the notice stream is open', async () => {
-    const stream = new ReadableStream<Uint8Array>({ start() {} });
+  it('reads the workspaces and sessions once when it mounts after the entry told the present state', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
       const url = String(input);
-      if (url.includes('/notices/stream')) {
-        return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
-      }
       if (url.endsWith('/plugins/ui-contributions')) {
         return new Response(JSON.stringify({ settings: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
@@ -233,6 +230,13 @@ describe('HarnessWorkspaceSessionsList', () => {
       }
       return new Response('{}', { status: 404 });
     }));
+    const listeners: Array<(data?: unknown) => void> = [];
+    const updates = {
+      observe: vi.fn((_name: string, _id: string, changed: (data?: unknown) => void) => {
+        listeners.push(changed);
+        return () => undefined;
+      }),
+    };
     api = createFakeHarnessApi({
       workspaces: vi.fn(() => of(WORKSPACES)),
       sessions: vi.fn(() => of(SESSIONS)),
@@ -245,12 +249,14 @@ describe('HarnessWorkspaceSessionsList', () => {
         mediaProvider(),
         { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:3999' },
         { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
+        { provide: HARNESS_UPDATES, useValue: updates },
       ],
     });
     const notices = TestBed.inject(DcfHarnessNoticesService);
     notices.start();
+    expect(updates.observe).toHaveBeenCalledWith(NOTICE_UPDATES, 'all', expect.any(Function));
+    for (const listener of listeners) listener();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(notices.isStreamOpen()).toBe(true);
     mount({ workspaceId: 'ws-1' });
     await Promise.resolve();
     expect(api.workspaces).toHaveBeenCalledTimes(1);

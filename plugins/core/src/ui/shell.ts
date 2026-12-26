@@ -25,9 +25,6 @@ export {
   applyPluginStatuses,
   NOTICE_DEBOUNCE_MS,
   NOTICE_DEBOUNCE_MAX_MS,
-  NOTICE_HIDE_DELAY_MS,
-  NOTICE_RECONNECT_MAX_MS,
-  NOTICE_RECONNECT_MIN_MS,
 } from "./services/notices.service";
 export type {
   HarnessPluginStatusView,

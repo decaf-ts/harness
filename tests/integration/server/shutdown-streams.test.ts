@@ -108,10 +108,9 @@ describe("harness server integration: shutdown with open event streams", () => {
     const streams = await Promise.all(
       [
         "/sse/events/stream",
-        "/notices/stream",
+        "/updates",
         "/interactions/stream",
         "/sse/jobs/stream",
-        "/files/extras/events",
       ].map((path) => open(`${base}${path}`))
     );
 

@@ -17,7 +17,7 @@ import {
   ɵChangeDetectionScheduler as ChangeDetectionScheduler,
   ɵINJECTOR_SCOPE as INJECTOR_SCOPE,
 } from "@angular/core";
-import { LIVE_LIMITS, type HarnessError, type HarnessNotice } from "@decaf-ts/harness/shared";
+import { LIVE_LIMITS, type HarnessError } from "@decaf-ts/harness/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import type { AddressInfo } from "node:net";
@@ -27,7 +27,6 @@ import {
   type LiveSink,
 } from "../../../plugins/core/src/ui/services/live.service";
 import { DcfHarnessLiveStream } from "../../../plugins/core/src/ui/services/live-stream";
-import { DcfHarnessNoticesStream } from "../../../plugins/core/src/ui/services/notices-stream";
 import { DcfHarnessTerminalStream } from "../../../plugins/terminal/src/ui/transport/stream";
 import type { TerminalStreamEvent } from "../../../plugins/terminal/src/shared/live";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
@@ -191,41 +190,28 @@ export const bundles = [{ name: "tick", register: (ctx) => ctx.effect(ctx.regist
     resetHarnessProcessState();
   });
 
-  async function newSession(title: string): Promise<string> {
-    const created = await postJson<{ sessionId: string }>(
-      `${baseUrl}/sessions`,
-      { title },
-      { Authorization: `Bearer ${TOKEN}` }
-    );
-    expect(created.status).toBe(201);
-    return created.body.sessionId;
-  }
-
-  const names = (notices: HarnessNotice[], sessionId: string) =>
-    notices.filter((notice) => "sessionId" in notice && notice.sessionId === sessionId).map(({ type }) => type);
-
-  it("a hidden tab keeps its socket and still receives notices", async () => {
+  it("a hidden tab keeps its socket and still receives the items of its stream", async () => {
     const tab = openTab(baseUrl);
-    const seen = recorder<HarnessNotice>();
-    await tab.injector.get(DcfHarnessNoticesStream).open(undefined, seen.sink).ready;
+    const live = tab.injector.get(DcfHarnessLiveService);
+    const seen = recorder<number>();
+    await new TickStream(live).open({ every: 20 }, seen.sink).ready;
     tab.document.visibilityState = "hidden";
     tab.document.dispatchEvent(new Event("visibilitychange"));
     await new Promise((resolve) => setTimeout(resolve, 600));
-    const sessionId = await newSession("while hidden");
-    await until(() => names(seen.items, sessionId).includes("session-created"));
+    await until(() => seen.items.length > 10);
     expect(sockets).toHaveLength(1);
     expect(sockets[0].readyState).toBe(1);
     expect(seen.opened).toEqual([false]);
   });
 
-  it("eight tabs hold one socket each and all hear the same notice", async () => {
+  it("eight tabs hold one socket each and all hear the same items", async () => {
     const all = Array.from({ length: 8 }, () => {
-      const seen = recorder<HarnessNotice>();
-      return { seen, handle: openTab(baseUrl).injector.get(DcfHarnessNoticesStream).open(undefined, seen.sink) };
+      const live = openTab(baseUrl).injector.get(DcfHarnessLiveService);
+      const seen = recorder<number>();
+      return { seen, handle: new TickStream(live).open({ every: 20 }, seen.sink) };
     });
     await Promise.all(all.map(({ handle }) => handle.ready));
-    const sessionId = await newSession("eight");
-    await until(() => all.every(({ seen }) => names(seen.items, sessionId).includes("session-created")));
+    await until(() => all.every(({ seen }) => seen.items.length > 2));
     expect(sockets).toHaveLength(8);
   });
 
@@ -260,31 +246,32 @@ export const bundles = [{ name: "tick", register: (ctx) => ctx.effect(ctx.regist
 
   it("opens every stream again after the server restarts", async () => {
     const tab = openTab(baseUrl);
-    const [notices, ticks] = [recorder<HarnessNotice>(), recorder<number>()];
-    await tab.injector.get(DcfHarnessNoticesStream).open(undefined, notices.sink).ready;
-    await new TickStream(tab.injector.get(DcfHarnessLiveService)).open({ every: 20 }, ticks.sink).ready;
+    const live = tab.injector.get(DcfHarnessLiveService);
+    const [ticks, twice] = [recorder<number>(), recorder<number>()];
+    await new TickStream(live).open({ every: 20 }, ticks.sink).ready;
+    await new TickStream(live).open({ every: 30 }, twice.sink).ready;
     const { port } = new URL(baseUrl);
     await server.close();
     expect(ticks.ended).toEqual([]);
     resetHarnessProcessState();
     server = await boot(Number(port));
-    await until(() => notices.opened.length === 2 && ticks.opened.length === 2, 20_000);
-    expect([notices.opened, ticks.opened]).toEqual([[false, true], [false, true]]);
-    expect([notices.ended, ticks.ended]).toEqual([[], []]);
-    const sessionId = await newSession("after the restart");
-    await until(() => names(notices.items, sessionId).includes("session-created"));
-    expect(names(notices.items, sessionId).filter((type) => type === "session-created")).toHaveLength(1);
+    await until(() => ticks.opened.length === 2 && twice.opened.length === 2, 20_000);
+    expect([ticks.opened, twice.opened]).toEqual([[false, true], [false, true]]);
+    expect([ticks.ended, twice.ended]).toEqual([[], []]);
+    await until(() => ticks.items.length > 1 && twice.items.length > 1);
   });
 
   it("a page that leaves takes its subscription with it", async () => {
     const tab = openTab(baseUrl);
-    const seen = recorder<HarnessNotice>();
-    const handle = tab.injector.get(DcfHarnessNoticesStream).open(undefined, seen.sink);
+    const live = tab.injector.get(DcfHarnessLiveService);
+    const seen = recorder<number>();
+    const handle = new TickStream(live).open({ every: 20 }, seen.sink);
     await handle.ready;
+    await until(() => seen.items.length > 0);
     handle.close();
-    const sessionId = await newSession("after the close");
+    const count = seen.items.length;
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(names(seen.items, sessionId)).toEqual([]);
+    expect(seen.items).toHaveLength(count);
     expect(sockets[0].readyState).toBe(1);
   });
 });

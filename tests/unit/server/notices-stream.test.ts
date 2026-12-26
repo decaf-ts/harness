@@ -1,7 +1,7 @@
 /**
  * @module harness/tests/unit/server/notices-stream.test
  * @summary Unit coverage for the notice vocabulary map and the bridge's notice
- * stream: one frame per mapped event, nothing for other events, and the
+ * stream: one notice per mapped event, nothing for other events, and the
  * subscription released when the client leaves.
  */
 import "reflect-metadata";
@@ -20,10 +20,9 @@ import {
   sessionChangeNotice,
   sessionEventNotice,
   sessionLiveNotice,
-  toNoticeMessageEvent,
 } from "../../../src/backend/server/events/notices";
 import { SseBridgeService } from "../../../src/backend/server/events/sse";
-import { NOTICE_SSE_EVENT, type HarnessNotice } from "../../../src/shared/notices";
+import type { HarnessNotice } from "../../../src/shared/notices";
 
 const session = (type: string, status?: string) => ({
   id: `s:1`,
@@ -149,14 +148,6 @@ describe("noticeOf: the notice vocabulary map", () => {
     expect(Number.isSafeInteger(second)).toBe(true);
   });
 
-  it("serializes a notice as one notice SSE message without the data behind it", () => {
-    const frame = toNoticeMessageEvent({ type: "session-title", sessionId: "s" }, 3);
-    expect(frame).toEqual({
-      id: "session-title:s:3",
-      type: NOTICE_SSE_EVENT,
-      data: { type: "session-title", sessionId: "s" },
-    });
-  });
 });
 
 describe("SseBridgeService.noticeStream", () => {
@@ -177,7 +168,7 @@ describe("SseBridgeService.noticeStream", () => {
   it("emits one notice per mapped event and ignores the others", async () => {
     const { bus, bridge, dispose } = bridgeWithBus();
     const notices: HarnessNotice[] = [];
-    const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
+    const subscription = bridge.noticeStream().subscribe((notice) => notices.push(notice));
     await bus.dispatch(PLUGIN_CATALOG_CHANNEL, { rev: 1 });
     await bus.dispatch(SESSION_EVENT_CHANNEL, session("assistant/message"));
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
@@ -200,7 +191,7 @@ describe("SseBridgeService.noticeStream", () => {
   it("reads the state of a session after each change, and goes on after a reading that failed", async () => {
     const { bus, bridge, dispose, states } = bridgeWithBus();
     const notices: HarnessNotice[] = [];
-    const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
+    const subscription = bridge.noticeStream().subscribe((notice) => notices.push(notice));
     const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
     notifySessionLive(bus, "missing");
     await settle();
@@ -221,7 +212,7 @@ describe("SseBridgeService.noticeStream", () => {
   it("releases the subscription when the client leaves", async () => {
     const { bus, bridge, dispose } = bridgeWithBus();
     const notices: HarnessNotice[] = [];
-    const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
+    const subscription = bridge.noticeStream().subscribe((notice) => notices.push(notice));
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBeGreaterThan(0);

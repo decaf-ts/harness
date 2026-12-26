@@ -69,7 +69,7 @@ describe("harness server integration: CORS preflight ordering", () => {
     async () => {
       const report = newReport();
 
-      const preflight = await fetch(`${baseUrl}/sse/notices/stream`, {
+      const preflight = await fetch(`${baseUrl}/sse/events/stream`, {
         method: "OPTIONS",
         headers: {
           origin: CORS_ORIGIN,
@@ -114,7 +114,7 @@ describe("harness server integration: CORS preflight ordering", () => {
     async () => {
       const report = newReport();
 
-      const unauthenticated = await fetch(`${baseUrl}/sse/notices/stream`, {
+      const unauthenticated = await fetch(`${baseUrl}/sse/events/stream`, {
         headers: { origin: CORS_ORIGIN },
       });
       report.assertToBe(

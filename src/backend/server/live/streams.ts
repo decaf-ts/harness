@@ -6,12 +6,10 @@ import {
   type LiveMessage,
   type LiveSource,
 } from "@decaf-ts/harness-plugin-sdk/backend";
-import type { HarnessNotice } from "../../../shared/notices";
 import type { AgenticRunEventFrame } from "../../core/agentic/types";
 import { AgenticRunService } from "../../core/agentic/AgenticRunService";
 import type { WorkflowRunEventView } from "../../core/workflow/types";
 import { WorkflowService } from "../../core/workflow/WorkflowService";
-import type { SseBridgeService } from "../events/sse";
 
 /** What the base class reads: any Observable of values. */
 interface ObservableLike<T> {
@@ -36,29 +34,6 @@ function messagesOf<T>(source: ObservableLike<T>, typeOf?: (value: T) => string 
       });
     },
   };
-}
-
-/**
- * @description The short notices of the application (`notices`)
- * @summary The same source as `GET /notices/stream`.
- * @class NoticesStream
- * @category Server
- */
-export class NoticesStream extends LiveStream<void, HarnessNotice> {
-  readonly name = "notices";
-  override readonly description = "Live notices of sessions, plugins and workspace state.";
-
-  constructor(private readonly bridge: SseBridgeService) {
-    super();
-  }
-
-  params(): void {
-    return undefined;
-  }
-
-  connect(_: void, link: LiveLink<HarnessNotice>, ...args: unknown[]): () => void {
-    return this.follow(this.bridge.noticeStream(...(args as any[])) as unknown as LiveSource<HarnessNotice>, link);
-  }
 }
 
 /**

@@ -1,10 +1,5 @@
 import "reflect-metadata";
-import type { MessageEvent } from "@nestjs/common";
-import {
-  NOTICE_SSE_EVENT,
-  type HarnessNotice,
-  type SessionNoticeScope,
-} from "../../../shared/notices";
+import { type HarnessNotice, type SessionNoticeScope } from "../../../shared/notices";
 import {
   SESSION_CHANGE_CHANNEL,
   type SessionChange,
@@ -136,27 +131,4 @@ export function noticeOf(channel: string, data: unknown): HarnessNotice | undefi
     return sessionEventNotice(data as SessionEvent);
   }
   return undefined;
-}
-
-/**
- * @description Serialize one notice into a Nest SSE message
- * @param {HarnessNotice} notice - the notice.
- * @param {number} [seq] - stream-local frame counter, so every frame has an id.
- * @return {MessageEvent} the `{ id, type, data }` message.
- * @function toNoticeMessageEvent
- * @category Server
- */
-export function toNoticeMessageEvent(
-  notice: HarnessNotice,
-  seq = 0
-): MessageEvent {
-  const sessionId =
-    "sessionId" in notice && typeof notice.sessionId === "string"
-      ? notice.sessionId
-      : "";
-  return {
-    id: `${notice.type}:${sessionId}:${seq}`,
-    type: NOTICE_SSE_EVENT,
-    data: notice,
-  };
 }

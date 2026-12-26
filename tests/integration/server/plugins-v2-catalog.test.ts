@@ -9,6 +9,7 @@ import {
   removeDir,
   sleep,
   submitReport,
+  waitFor,
 } from "../../unit/core/tools/support";
 import {
   openSseStream,
@@ -18,6 +19,9 @@ import {
   waitForSseFrame,
 } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { CONNECTION_TYPE } from "../../../src/shared/updates";
+import { NOTICE_UPDATES, type HarnessNotice } from "../../../src/shared/notices";
 import {
   CATALOG_FIXTURE,
   CATALOG_UPDATE_FIXTURE,
@@ -139,28 +143,23 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
     "STEP 2 - disable emits removed frames and enable emits added frames on both catalog and merged SSE streams",
     async () => {
       const report = newReport();
-      const catalogStream = await openSseStream(
-        `${baseUrl}/sse/notices/stream`
-      );
+      const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, { baseUrl });
+      const notices: HarnessNotice[] = [];
+      let opened = 0;
+      const stopNotices = adapter.item(NOTICE_UPDATES, "all", (data) => {
+        if (data === undefined) opened += 1;
+        else notices.push(data as HarnessNotice);
+      });
       const eventsStream = await openSseStream(
         `${baseUrl}/sse/events/stream`
       );
       try {
         report.assertToBe(
           200,
-          catalogStream.response.status,
-          "catalog SSE status"
-        );
-        report.assertToContain(
-          catalogStream.response.headers.get("content-type") ?? "",
-          "text/event-stream",
-          "catalog SSE content type"
-        );
-        report.assertToBe(
-          200,
           eventsStream.response.status,
           "events SSE status"
         );
+        await waitFor(async () => opened, (count) => count >= 1, 8_000, 20);
         await sleep(100);
 
         const beforeDisable = (
@@ -172,13 +171,15 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         );
         report.assertToBe(201, disabled.status, "disable status");
 
-        const pluginNotice = await waitForSseFrame(
-          catalogStream.frames,
-          (frame) => frame.event === "notice" && frame.data?.type === "plugins"
+        const pluginNotice = await waitFor(
+          async () => notices.find((notice) => notice.type === "plugins"),
+          (found) => Boolean(found),
+          8_000,
+          20
         );
         report.assertToBe(
           "plugins",
-          pluginNotice.data?.type,
+          pluginNotice?.type,
           "disable emits a short plugins notice"
         );
         const removed = await waitForSseFrame(
@@ -307,7 +308,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           },
         });
       } finally {
-        await catalogStream.close();
+        stopNotices();
         await eventsStream.close();
       }
     }
