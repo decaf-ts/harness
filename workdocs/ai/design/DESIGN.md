@@ -399,6 +399,17 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   the last segment with the full name in `title` and the `Branch: <name>` accessible name; it
   comes from `GET /workspaces/:workspaceId/branch` (`WorkspaceRegistry` + lazy `GitService`),
   absent for non-repos/unreadable branches.
+- Goal strip: when the open conversation has an incomplete goal, one compact `ngx-decaf-card` strip sits
+  above the composer stack (inside the composer column, same 768 px column minus 16 px and centred; the
+  new-conversation strip and message box keep their layout). It carries a 14 px `target` glyph, the
+  13 px/24 px medium phase label (`Ongoing Goal`, `Inactive Goal`, `Paused Goal`, `Blocked Goal`), the
+  truncated 13 px muted objective and 28 px icon actions in order edit, clear and pause or resume
+  (`pencil`, `trash`, `pause`/`play`). A blocked goal shows its blocker reason as the strip title; the
+  active-unknown state keeps pause disabled; the edit form swaps the strip for a linked `sr-only` label
+  and `ngx-decaf-text-area` with check and x actions; a rejected mutation shows a 12 px danger alert
+  inline; a complete, absent or cleared goal renders nothing. All colours and radii are `--dcf-harness-*`
+  tokens and library card/button surfaces in both palettes; 28 px actions keep the `dcf-touch-target-hit`
+  hit area. The strip truncates the objective so it never scrolls horizontally at 390 px.
 - Turn activity (placement A): between the user message and the assistant message a 28 px header
   button (8 px padding-bottom, 1 px column divider, 14 px muted text to foreground on hover in
   100 ms, chevron) reads `Working for Ns` while live (1 s tick), `Completed in <duration>`

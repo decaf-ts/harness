@@ -70,3 +70,47 @@ plugin statuses once per page entered, and the plugins and the application ask i
 `@decaf-ts/harness-core/ui/shell`.
 
 An implementation attempt of 2026-12-24 was discarded by the owner before review; nothing of it was committed.
+
+## Resolution (2026-12-24)
+
+- One short notice stream per browser tab replaces `/catalog/stream` and the second catalogue stream of the
+  command menu: `GET /notices/stream` (and `/sse/notices/stream`), `SseBridgeService.noticeStream`,
+  `src/backend/server/events/notices.ts` and `src/shared/notices.ts`. It carries only short notices (plugins
+  changed, session created/removed/title, turn start/end/failed/cancelled, waiting/resolved), follows the
+  server's token/loopback rules, and emits nothing for events a client could not read. `catalog/stream` and
+  `SseBridgeService.catalogStream` are removed; `plugin.catalog` stays on the merged `/events/stream`.
+- `DcfHarnessNoticesService` (`plugins/core/src/ui/services/notices.service.ts`, exported from
+  `@decaf-ts/harness-core/ui/shell`) holds the plugin statuses and settings sections, shares a read in flight,
+  publishes the active plugins, updates at once after a toggle, reads on start, page entry, tab return, a
+  notice and after a toggle, and keeps the single notice stream open only while the tab is visible: hidden
+  closes it after 250 ms, visible opens it and reads once, and a drop reconnects with backoff and reads once.
+  Notices are joined over 300 ms.
+- Consumers read the shared service: `HarnessApiClient.pluginStatuses`/`setPluginEnabled` delegate to it,
+  `settings-menu.component.ts`, `main.component.ts`, `plugins/files` (through the settings API facade),
+  the two hooks components and the webhook client. The command menu opens no stream: it reads when the menu
+  opens and on a plugin notice. `plugin-activity.provider.ts` is gone; `src/frontend` only wires the service
+  and the router.
+- The session list (`src/ui/harness/workspaces/harness-workspace-sessions-list`) applies notices live: running
+  and waiting marks from turn/waiting notices, created/title from one `GET /sessions/:id` read (no list
+  reload), removed drops the row, and a reconnect reads the list once. The list has no `failed` mark; a failed
+  turn clears the running/waiting mark like an ended one.
+- Every persistent client connection carries `PERSISTENT-CONNECTION` with its reason (notices, session turn,
+  approvals, recovery, workflow run, browser views, files extras/changes, git events, terminal), enforced by
+  `tests/unit/structure/persistent-connections.test.ts`.
+- The terminal stream (`/terminal/live/:client`) is not changed; it stays one stream per page while the
+  terminal panel is open (see the report for its cost and the open question).
+- Evidence, commands and counts: `workdocs/ai/reports/REPORT-one-notice-stream.md`.
+
+## Remaining (opened again on 2026-12-24, round 2)
+
+The bug is open again because the terminal stream was not moved in this change. `DcfHarnessTerminalPanelService`
+starts on plugin `start()` and calls `connection.retry(); connection.watch(scope)` from an effect, so with the
+terminal plugin on every page still opens `/terminal/live/:client` for the life of the page, even when the
+terminal panel is hidden or the tab is in the background. The two `PERSISTENT-CONNECTION` tags in
+`plugins/terminal/src/ui/transport/` were corrected to say so (they falsely said "while the terminal panel is
+open"). Moving the terminal stream is tracked apart:
+
+- open the stream only when a terminal view or the terminal panel actually shows, or make terminal output
+  pull-based/notices-driven and decide where the per-terminal snapshot replay moves off the stream;
+- keep closing the stream when the tab hides, returning to the tab reading once, and when the plugin turns off;
+- prove the connection count with the terminal plugin on and real tab switching.

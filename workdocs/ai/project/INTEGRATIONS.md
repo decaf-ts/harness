@@ -7,11 +7,9 @@
 
 | System | Type | Purpose | Auth model | Criticality | Evidence |
 |--------|------|---------|------------|-------------|----------|
-| LLM provider APIs | HTTPS streaming API (OpenAI-style frames) | model completions | API key via credential seam; per-request scoped, fail closed | high | LlmService.ts:1851-1919, 1641-1686; bootstrap.ts:1533-1551 |
-| DeepSeek | LLM provider | default code provider | API key | high | DeepSeekLlmService.ts:69-116; .env.template:68-81 |
-| custom (OpenAI-compatible) | LLM provider | first-class custom provider | API key + base URL | high | OpenAiCompatibleLlmService.ts:27-56; .env.template:68-81 |
-| openai | LLM provider | OpenAI direct (code-level service class) | API key | med | OpenAiLlmService.ts:52 |
-| mock | in-process provider | deterministic tests | none | med | MockLlmService.ts:27 |
+| LLM provider APIs | HTTPS streaming API (protocols `openai-completions`, `openai-responses`, `anthropic-messages`, `google-generative-ai`) | model completions | API key via credential seam; per-request scoped, fail closed | high | `src/backend/core/llm/LlmService.ts`; `plugins/providers/src/backend/adapters.ts`; `plugins/providers/src/backend/llm/sdk-client.ts` |
+| registered providers | LLM provider | providers added in Settings, AI providers, or set by `HARNESS__LLM__PROVIDER`, `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL` | API key sent only to that provider address | high | `plugins/providers/src/backend/adapters.ts`; `src/backend/core/llm/LlmSelector.ts`; README.md |
+| mock | in-process provider | deterministic tests and offline boot | none | med | `src/backend/core/llm/MockLlmService.ts` |
 | Angular client | HTTP/SSE consumer | REST + GET /events/stream + jobs stream | bearer token (loopback-trusted when unset) | high | harness-agent-chat.transport.ts:39-76; events.controller.ts:39-158 |
 | ghcr.io | container registry | Docker image publish | CI credentials | low | package.json scripts.docker:* |
 | GitHub Actions | CI | jest-coverage, CodeQL, Snyk, Trivy, parity, docker | GitHub auth | low | .github/workflows/ |
@@ -26,9 +24,9 @@
 
 ### 3. Secrets and Credentials Handling
 
-- Credential sources: env file (.env.local, gitignored) + harness secret store; ${credential:...} references in provider config resolve at boot or per request scope; unresolved scoped lookups fail closed (bootstrap.ts:1533-1551; LlmService.ts:1641-1686)
-- Providers plugin stores submitted API keys encrypted at rest; only credentialRef + hasCredential are returned (README.md:48)
-- Hardcoding checks: keys are never logged; base URLs redacted (redactUrl) and hasApiKey boolean only (LlmService.ts:1610-1614); env/token/key patterns gitignored (.gitignore:22-25, 124-143)
+- Credential sources: env file (.env.local, gitignored) + harness secret store; `${credential:...}` references in provider config resolve at boot or per request scope; unresolved scoped lookups fail closed (`src/backend/core/llm/LlmSelector.ts`; `src/backend/core/llm/LlmService.ts`; `src/backend/server/bootstrap.ts`)
+- Providers plugin stores submitted API keys encrypted at rest; only credentialRef + hasCredential are returned (`plugins/providers/src/backend/services/`; README.md:47)
+- Hardcoding checks: keys are never logged; base URLs redacted (`src/backend/core/llm/redaction.ts`) and hasApiKey boolean only; env/token/key patterns gitignored (.gitignore:22-25, 124-143)
 - Rotation: [TODO]
 
 ### 4. Reliability and Failure Behavior
@@ -45,5 +43,6 @@
 
 ### 6. Evidence
 
-- src/backend/core/llm/ (LlmService.ts, DeepSeekLlmService.ts, OpenAiCompatibleLlmService.ts, OpenAiLlmService.ts, MockLlmService.ts, LlmSelector.ts)
-- src/backend/server/bootstrap.ts; .env.template; .github/workflows/; package.json
+- `src/backend/core/llm/` (LlmService.ts, MockLlmService.ts, LlmSelector.ts, LlmRetryPolicy.ts, TokenMeterService.ts, redaction.ts, public.ts)
+- `plugins/providers/src/backend/` (adapters.ts, llm/sdk-client.ts, llm/prompt.ts, llm/replay.ts); `plugins/providers/src/shared/address.ts`
+- `src/backend/server/bootstrap.ts`; `README.md`; `.github/workflows/`; `package.json`
