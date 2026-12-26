@@ -30,7 +30,7 @@ export const harnessChatGoalBarTheme = {
   error: 'min-w-0 flex-1 truncate text-[length:calc(var(--dcf-font-size)*12/14)] leading-5 text-[var(--dcf-harness-color-text-danger)]',
   actions: 'flex shrink-0 items-center gap-1.5',
   action:
-    'dcf-touch-target-hit inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-40 forced-colors:forced-color-adjust-auto',
+    'dcf-touch-target-hit inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-40 forced-colors:forced-color-adjust-auto',
   editorWrap: 'min-w-0 flex-1',
   editorLabel: 'sr-only',
   editor:

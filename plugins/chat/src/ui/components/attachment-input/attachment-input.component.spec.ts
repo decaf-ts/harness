@@ -591,12 +591,12 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     const fixture = mount();
     const trigger = triggerOf(fixture);
     trigger.focus();
-    expect(trigger.className).toContain('focus-visible:ring-3');
+    expect(trigger.className).toContain('focus-visible:outline-2');
     expect(trigger.className).toContain('h-10');
     expect(trigger.className).toContain('w-10');
     expect(trigger.querySelector('.sr-only')?.textContent).toContain('Attach');
     expect(trigger.querySelector('ngx-decaf-harness-chat-icon[name=plus]')).not.toBeNull();
-    expect(chatAttachmentInputTheme.trigger).toContain('focus-visible:ring-[var(--dcf-harness-alias-border-focus)]');
+    expect(chatAttachmentInputTheme.trigger).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
     expect(compiledRule('h-10')).toContain('height:calc(var(--spacing) * 10)');
   });
 });

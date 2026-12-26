@@ -95,7 +95,7 @@ The sections below that name the server or the workspace service describe what t
   card wrapper overlaps it by `composerCardOverlap` (`-mt-[var(--dcf-harness-radius-chat-composer)]`,
   one badge radius) and paints the card (`composerCard` / `harnessWorkspaceComposerTheme.root`)
   with its own surface, border and four rounded corners in front. The strip shows behind the top
-  corners; the card's focus border and ring cover only the card. The strip holds only the page's
+  corners; the card's focus border covers only the card. The strip holds only the page's
   row, vertically centred in its visible part with equal padding above and below (the bottom
   padding includes the overlap hidden behind the card); the row items are centred between
   themselves. A wrapped row grows the strip and the card stays below it with the same overlap.

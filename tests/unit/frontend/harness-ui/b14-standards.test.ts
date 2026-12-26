@@ -189,7 +189,7 @@ describe("batch B14 standards", () => {
       "root: 'dcf-chat-attachment-input relative inline-flex items-center gap-2'"
     );
     expect(attachment).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    expect(attachment).toContain("focus-visible:ring-[var(--dcf-harness-alias-border-focus)]");
+    expect(attachment).not.toContain("focus-visible:ring-");
     expect(
       read("plugins/chat/src/ui/components/code-block/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
     ).toHaveLength(2);

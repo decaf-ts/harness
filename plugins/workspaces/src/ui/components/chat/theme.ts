@@ -41,13 +41,13 @@ export const harnessWorkspaceChatTheme = {
   footerCounterValue: 'hidden whitespace-nowrap @max-[469px]:inline',
   footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
   composerRow:
-    'flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1',
+    'flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[2.5px]',
   composerRowStart: 'flex min-w-0 flex-1 flex-wrap items-center gap-1',
   composerRowEnd: 'flex shrink-0 items-center gap-2',
   workspaceSelector: 'relative flex min-w-0 items-center',
   workspaceTriggerHost: 'flex min-w-0 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-1',
   workspaceTrigger:
-    'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-transparent px-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-none text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
+    'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-transparent px-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-none text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   workspaceFolder:
     'flex size-3.5 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   workspaceTitle:
@@ -57,7 +57,7 @@ export const harnessWorkspaceChatTheme = {
   workspaceMenu:
     'absolute bottom-full left-0 z-40 mb-1 flex max-h-72 w-72 max-w-[min(18rem,80vw)] flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
   workspaceItem:
-    'flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-left text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-left text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   workspaceItemLabel: 'min-w-0 flex-1 truncate',
   workspaceItemCheck: 'flex size-3.5 shrink-0 items-center justify-center',
   worktreeStatus:

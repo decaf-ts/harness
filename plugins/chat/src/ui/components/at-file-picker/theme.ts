@@ -79,7 +79,7 @@ export const harnessAtFilePickerTheme = {
   drillHint:
     'inline-flex items-center rounded-sm bg-[var(--dcf-harness-interactive-hover)] px-1 text-[length:calc(var(--dcf-font-size)*10/14)] leading-4 text-[var(--dcf-harness-fg-muted)]',
   drill:
-    'inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   status: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
   error: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-color-text-danger)]',
   empty: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',

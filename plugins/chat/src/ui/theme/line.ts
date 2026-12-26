@@ -8,11 +8,11 @@
 
 /** Borderless line that opens and closes a card. */
 export const chatLine =
-  'flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border-0 py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg-muted)] transition-colors hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none disabled:cursor-default disabled:hover:text-[var(--dcf-harness-fg-muted)]';
+  'flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border-0 py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg-muted)] transition-colors hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none disabled:cursor-default disabled:hover:text-[var(--dcf-harness-fg-muted)]';
 
 /** Monospace text block, scrolling inside a bounded height. Each user adds the text colour. */
 export const chatBlock =
-  'm-0 max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere px-4 pb-3 font-mono text-sm leading-[1.5] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]';
+  'm-0 max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere px-4 pb-3 font-mono text-sm leading-[1.5] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)]';
 
 /** Host of the card: the application stylesheet forces full height on cards of the chat page. */
 export const chatCardHost = 'h-auto! w-full min-w-0';

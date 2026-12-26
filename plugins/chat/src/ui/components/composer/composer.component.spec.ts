@@ -470,7 +470,7 @@ describe('DcfHarnessChatComposerComponent', () => {
     expect(textarea.classList.contains('focus-visible:outline-none!')).toBe(true);
     expect(textarea.classList.contains('disabled:border-0!')).toBe(true);
     expect(textarea.classList.contains('focus:ring-0!')).toBe(true);
-    expect(element(fixture).querySelector('form')?.className).toContain('focus-within:ring-3');
+    expect(element(fixture).querySelector('form')?.className).not.toContain('focus-within:ring');
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {
@@ -504,12 +504,12 @@ describe('DcfHarnessChatComposerComponent', () => {
     const fixture = mount({ value: 'hello' });
     textareaOf(fixture).focus();
     const form = element(fixture).querySelector('form')!;
-    expect(form.className).toContain('focus-within:ring-3');
+    expect(form.className).not.toContain('focus-within:ring');
     expect(form.className).toContain('focus-within:border-[var(--dcf-harness-alias-border-focus)]');
     expect(actionButton(fixture, 'send')?.className).toContain('h-10');
     expect(actionButton(fixture, 'send')?.className).toContain('w-10');
     expect(actionButton(fixture, 'send')?.className).toContain('focus-visible:ring-3');
-    expect(chatComposerTheme.root).toContain('focus-within:ring-[var(--dcf-harness-alias-border-focus)]');
+    expect(chatComposerTheme.root).toContain('focus-within:border-[var(--dcf-harness-alias-border-focus)]');
     expect(chatComposerTheme.send).toContain('focus-visible:ring-[var(--dcf-harness-alias-border-focus)]');
   });
 

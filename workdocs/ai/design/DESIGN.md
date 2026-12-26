@@ -241,7 +241,7 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `danger` | `#9d0006` | `#fb4934` | Errors, destructive actions (`--dcf-harness-color-danger`). |
 | `danger-text` | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action, such as the Bypass permissions mode (`--dcf-harness-color-text-danger`); contrast >= 4.5:1 on the elevated panel, its hover and active rows and the composer in both palettes. |
 | `info` | `#2563eb` | `#60a5fa` | Working/info states (`--dcf-harness-color-info`). |
-| `brand-primary` | `#9c67d2` | `#9c67d2` | The brand purple: focus outlines and the chat context-window ring (`--dcf-harness-color-brand-primary`); every theme replaces all three brand colours from its own palette. |
+| `brand-primary` | `#9c67d2` | `#9c67d2` | The brand purple: focus outlines and the chat context-window ring (`--dcf-harness-color-brand-primary`); the composer area of the Workspace page draws its focus with `--dcf-harness-alias-border-focus` instead; every theme replaces all three brand colours from its own palette. |
 | `brand-primary-shade` | `color-mix(in oklch, var(--dcf-harness-color-brand-primary) 87%, black)` | `color-mix(in oklch, var(--dcf-harness-color-brand-primary) 84%, white)` | Readable `@` mention links in the composer draft, sent message and user bubble (`--dcf-harness-color-brand-primary-shade`): one step darker in light, lighter in dark, derived from brand-primary; >=4.5:1 on the composer, sent-message and user-bubble (composited `interactive-active` over `bg`) surfaces. The context meter keeps `brand-primary`. |
 | `brand-secondary` | `#338ad3` | `#338ad3` | The brand blue, kept legible on every focus surface (`--dcf-harness-color-brand-secondary`). |
 | `brand-tertiary` | `#2f6da4` | `#66a4de` | The readable blue of links and text (`--dcf-harness-color-brand-tertiary`). |
@@ -382,7 +382,7 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   made from existing tokens (`color-mix` between the card surface and the page surface, no new hex,
   no border, no shadow), rounded on top, while the card sits in front with its own surface, border
   and four rounded corners, overlapping the strip by the composer radius (`20px`) so the strip shows
-  behind the two top corners. The card's focus border and ring cover only the card. Keyboard order
+  behind the two top corners. The card's focus border covers only the card. Keyboard order
   is row controls then prompt. On the first message the strip disappears, the footer returns, the
   composer settles to its bottom place with a short motion (none under reduced motion) and the
   prompt keeps focus; an already-loaded conversation never shows the empty layout. A narrow page

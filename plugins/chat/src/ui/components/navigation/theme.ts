@@ -34,7 +34,7 @@ export const chatNavigationTheme = {
   rail: 'pointer-events-auto flex flex-col items-end opacity-50 transition-opacity duration-150 ease-out hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none',
   markWrap: 'relative flex h-2.5 items-center justify-end',
   markButton:
-    'flex h-2.5 w-5 min-h-0 shrink-0 cursor-pointer items-center justify-end rounded-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] forced-colors:focus-visible:outline-[Highlight]',
+    'flex h-2.5 w-5 min-h-0 shrink-0 cursor-pointer items-center justify-end rounded-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:focus-visible:outline-[Highlight]',
   markBase:
     'block h-0.5 w-5 origin-right rounded-full transition-[transform,background-color] duration-150 ease-out motion-reduce:transition-none',
   markInactive: 'scale-x-[0.6] bg-[var(--dcf-harness-fg-muted)]',

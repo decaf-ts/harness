@@ -24,9 +24,9 @@ export const harnessCommandPopupSelectTheme = {
     'w-full border-0! bg-transparent! p-0! shadow-none!',
   list: 'm-0 flex max-h-72 list-none flex-col overflow-y-auto p-1',
   option:
-    'flex min-h-6 w-full cursor-pointer items-start gap-2 rounded-sm bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'flex min-h-6 w-full cursor-pointer items-start gap-2 rounded-sm bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   optionActive:
-    'flex min-h-6 w-full cursor-pointer items-start gap-2 rounded-sm bg-[var(--dcf-harness-interactive-active)] px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'flex min-h-6 w-full cursor-pointer items-start gap-2 rounded-sm bg-[var(--dcf-harness-interactive-active)] px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   optionBody: 'flex min-w-0 flex-1 flex-col gap-0.5',
   optionLabel: 'text-xs font-medium text-[var(--dcf-harness-fg)]',
   optionDetail: 'text-[length:calc(var(--dcf-font-size)*11/14)] leading-snug text-[var(--dcf-harness-fg-muted)]',

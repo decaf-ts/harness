@@ -7,6 +7,7 @@
       [disabled]="busy()"
       [label]="'harness.git.selector.worktree.toggle.label' | translate"
       [translatable]="false"
+      [theme]="theme.checkbox"
       [ariaDescribedBy]="descriptionId()"
       data-testid="git-worktree-checkbox"
       (changeEvent)="handleChange($event)"

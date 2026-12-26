@@ -21,7 +21,7 @@ export interface IHarnessComposerReferenceChipTheme {
 }
 
 const focus =
-  'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]';
+  'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]';
 const button = `inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] ${focus}`;
 const detail = 'col-start-2 truncate font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]';
 
@@ -36,7 +36,7 @@ export const harnessComposerReferenceChipTheme = {
   chip: `inline-flex min-h-6 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent py-0.5 pl-2.5 pr-0 text-xs text-[var(--dcf-harness-fg)] ${focus}`,
   label: 'min-w-0 truncate',
   pillRemove:
-    'inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   drop: 'absolute bottom-full left-0 z-[5] w-max min-w-40 max-w-[min(360px,80vw)] pb-2',
   list: 'm-0 max-h-[300px] list-none overflow-y-auto rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-1 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*17.6/14)] text-[var(--dcf-harness-fg)] shadow-lg',
   row: 'grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 rounded-lg py-2 pl-2.5 pr-1.5 hover:bg-[var(--dcf-harness-interactive-hover)]',

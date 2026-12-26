@@ -25,7 +25,7 @@ export interface IChatComposerTheme {
 }
 
 export const chatComposerTheme = {
-  root: 'dcf-chat-composer flex w-full flex-col gap-4 rounded-[var(--dcf-harness-radius-chat-composer)] border border-[var(--dcf-harness-color-border)] p-4 shadow-theme-xs transition-colors focus-within:border-[var(--dcf-harness-alias-border-focus)] focus-within:ring-3 focus-within:ring-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none',
+  root: 'dcf-chat-composer flex w-full flex-col gap-4 rounded-[var(--dcf-harness-radius-chat-composer)] border border-[var(--dcf-harness-color-border)] p-4 shadow-theme-xs transition-colors focus-within:border-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none',
   label: 'sr-only',
   input:
     'min-h-20 max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-sm leading-relaxed text-[var(--dcf-harness-fg)] shadow-none! ring-0! outline-none! focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed',

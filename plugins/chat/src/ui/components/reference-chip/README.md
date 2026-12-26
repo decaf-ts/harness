@@ -19,7 +19,7 @@ The pill has `min-w-0 max-w-full`, the chip button shrinks and the label truncat
 inside the pill, so a long file name keeps the remove button on screen at 390 px. The title, the
 chip's accessible name and the remove button's name carry `fullLabel` when given (the files writer
 passes the whole path so two chips with the same file name in different folders stay distinct).
-Both buttons have a `focus-visible:outline-solid` ring in the brand colour.
+Both buttons have a `focus-visible:outline-solid` ring in the focus colour (`--dcf-harness-alias-border-focus`).
 
 The remove button sits at the end of the pill, always visible (not only on hover, so touch works),
 and copies the look of the staged-attachment pill button: a 24x24 px touch target with the same 12 px X drawing, the space between the label and the X matches the icon-label gap, and the space right of the X matches the space left of the icon (the attachment pill uses the same target and spacing). It emits `removeEvent` without
