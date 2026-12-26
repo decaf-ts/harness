@@ -120,6 +120,7 @@ describe("harness server integration: WP2 dependsOn graph, service providers, an
         PROVIDER_FIXTURE,
         DEPENDENT_FIXTURE,
         INJECT_FIXTURE,
+        DIRECT_INJECT_FIXTURE,
       ],
     });
     baseUrl = serverUrl(server);
@@ -376,27 +377,45 @@ describe("harness server integration: WP2 dependsOn graph, service providers, an
   );
 
   void itReportsOnFailure(
-    "STEP 2 - direct registry.provide reactivates a pending inject plugin, dispose flips it to pending, re-provide restores it once, and an explicit disable keeps it down",
+    "STEP 2 - a plugin that is on by configuration waits for its service and the enable route refuses it; registry.provide reactivates it, dispose flips it to pending, re-provide restores it once, and an explicit disable keeps it down",
     async () => {
       const report = newReport();
       const tools = await libService<ToolsLike>("harness-tools");
       const prompts = await libService<PromptsLike>("harness-prompts");
       const registry = await libService<RegistryLike>("harness-registry");
 
-      const enabledPending = await postJson<Record<string, any>>(
-        `${baseUrl}/plugins/${encodeURIComponent(DIRECT_INJECT_FIXTURE)}/enable`
-      );
-      report.assertToBe(201, enabledPending.status, "enable pending direct inject plugin HTTP status");
-      report.assertToBe(false, enabledPending.body.enabled, "direct inject plugin pending when enabled");
-      report.assertToBe("pending", enabledPending.body.state, "direct inject plugin state pending");
+      const waiting = statusOf(await server.loader.status(), DIRECT_INJECT_FIXTURE);
+      report.assertToBe(false, waiting?.enabled, "direct inject plugin waits while it is on by configuration");
+      report.assertToBe("pending", waiting?.state, "direct inject plugin state pending at boot");
       report.assertToEqual(
         [DIRECT_SERVICE_KEY],
-        enabledPending.body.missingServices ?? [],
-        "direct inject plugin lists missing service"
+        waiting?.missingServices ?? [],
+        "direct inject plugin lists missing service at boot"
       );
       report.assertToBe(false, tools.has("wp2_direct_tool"), "direct tool absent while pending");
       report.assertToBe(false, sectionNames(prompts).includes("wp2:direct"), "direct prompt absent while pending");
       report.assertToBe(undefined, state.activations.direct, "direct plugin never registered while pending");
+
+      const enabledPending = await postJson<Record<string, any>>(
+        `${baseUrl}/plugins/${encodeURIComponent(DIRECT_INJECT_FIXTURE)}/enable`
+      );
+      report.assertToBe(409, enabledPending.status, "enable pending direct inject plugin HTTP status");
+      report.assertToContain(
+        String(enabledPending.body?.error ?? ""),
+        `it waits for: ${DIRECT_SERVICE_KEY}`,
+        "refusal names the service the plugin waits for"
+      );
+      const afterRefusal = statusOf(await server.loader.status(), DIRECT_INJECT_FIXTURE);
+      report.assertToBe(false, afterRefusal?.enabled, "refused enable keeps the direct inject plugin pending");
+      report.assertToBe("pending", afterRefusal?.state, "refused enable keeps the pending state");
+      report.assertToEqual(
+        [DIRECT_SERVICE_KEY],
+        afterRefusal?.missingServices ?? [],
+        "refused enable keeps the missing service listed"
+      );
+      report.assertToBe(false, tools.has("wp2_direct_tool"), "direct tool still absent after refusal");
+      report.assertToBe(false, sectionNames(prompts).includes("wp2:direct"), "direct prompt still absent after refusal");
+      report.assertToBe(undefined, state.activations.direct, "direct plugin still never registered after refusal");
 
       const disposeFirst = registry.provide(
         DIRECT_SERVICE_KEY,
