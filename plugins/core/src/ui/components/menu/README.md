@@ -40,7 +40,7 @@ const items: IHarnessMenuItem[] = [
 | `uid` | id of the first box, for the `aria-controls` of the trigger |
 | `testId` | starts the `data-testid` of the box, of each row (`<testId>-<id>`) and action (`…-action`) |
 | `panelTestId` | `data-testid` of the box when it is not `testId` |
-| `theme`, `className` | classes |
+| `theme`, `className` | classes; `harnessMenuTheme` is the default class map, exported for a slot override |
 
 `selectEvent` (the row; `closeEvent` comes first), `actionEvent` (the row whose second action was used; the
 menu stays), `closeEvent`. `harnessMenuPoint(event)` gives the `point` of a `contextmenu` event and of

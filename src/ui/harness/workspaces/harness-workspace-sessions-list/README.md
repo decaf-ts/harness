@@ -103,13 +103,13 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
 - **All-workspaces mode**: host workspace order, foldable group headers (folder/chevron hover
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.
-- **Archive and archived view**: each session row has a `...` actions menu (`ngx-decaf-dropdown`)
+- **Archive and archived view**: each session row has a `...` actions menu (`ngx-decaf-harness-menu`)
   offering `Archive session` or `Unarchive session`. The action stays hidden until the row is
   hovered, focused, its menu is open or the pointer is coarse (touch); while it shows, the relative
   time hides and the action takes its own space in the row flow so the title truncates before it.
   At rest the row keeps the previous list geometry (`px-2`, full title and time; no width is
   reserved while the action is hidden). The header view options trigger renders
-  even with `headerActions=false`; its menu lists `Hide archived` (default), `All conversations
+  even with `headerActions=false`; its `ngx-decaf-harness-menu` lists `Hide archived` (default), `All conversations
   (show archived)` and `Archived only`. Archived rows are grayed, drop their pin, keep their
   status slot empty and cannot be opened (clicking shows `archivedNotOpenable`). `Archived only`
   hides Pinned and renders the empty state (`archived.empty`, `archived.viewOthers` returns to
