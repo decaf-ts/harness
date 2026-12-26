@@ -27,6 +27,7 @@ import {
   CATALOG_UPDATE_FIXTURE,
   CHAT_SKILL_SOURCE_PANEL,
   PLUGIN_FIXTURES_ROOT,
+  SIDE_PANEL_SETTINGS_PANEL,
   type CatalogBody,
   type ContributionChange,
 } from "./plugins-v2-support";
@@ -230,9 +231,9 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
         report.assertToEqual(
-          [CHAT_SKILL_SOURCE_PANEL],
+          [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
           afterDisable.panels,
-          "panels unwound on disable; the locked chat plugin keeps its own"
+          "panels unwound on disable; the locked chat and side-panel plugins keep their own"
         );
         report.assertToEqual(
           ["workspaces"],

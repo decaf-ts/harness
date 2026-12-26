@@ -16,6 +16,7 @@ import {
   EXISTING_PLUGINS,
   MEMORY_PLUGIN,
   MODLENS_PLUGIN,
+  SIDE_PANEL_SETTINGS_PANEL,
   TERMINAL_PLUGIN,
   WORKFLOW_PLUGIN,
   type CatalogBody,
@@ -105,14 +106,19 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        8,
+        9,
         catalog.body.panels.length,
-        "the six plugin panels plus the skill source of the locked chat plugin are the only panel contributors"
+        "the seven plugin panels, the skill source of the locked chat plugin and the settings of the locked side-panel plugin are the only panel contributors"
       );
       report.assertToEqual(
         CHAT_SKILL_SOURCE_PANEL,
         catalog.body.panels.find((entry) => entry.id === "skill.source"),
         "the locked chat plugin keeps its skill source panel"
+      );
+      report.assertToEqual(
+        SIDE_PANEL_SETTINGS_PANEL,
+        catalog.body.panels.find((entry) => entry.id === "side-panel.settings"),
+        "the locked side-panel plugin keeps its settings panel"
       );
 
       const filesPanel = catalog.body.panels.find(

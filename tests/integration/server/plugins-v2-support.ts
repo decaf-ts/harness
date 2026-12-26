@@ -69,6 +69,18 @@ export const CHAT_SKILL_SOURCE_PANEL = {
   component: "ChatSkillSourcePanel",
 };
 
+/** The settings panel the locked side-panel plugin contributes to the catalog. */
+export const SIDE_PANEL_SETTINGS_PANEL = {
+  id: "side-panel.settings",
+  pluginId: "side-panel",
+  slot: "sidebar",
+  title: "sidePanel.settings.title",
+  description: "sidePanel.settings.description",
+  order: 55,
+  kind: "panel",
+  component: "SidePanelSettings",
+};
+
 export interface CatalogBody {
   catalogRevision: number;
   panels: Array<Record<string, any>>;

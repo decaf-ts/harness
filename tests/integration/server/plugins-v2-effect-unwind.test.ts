@@ -16,6 +16,7 @@ import {
   CHAT_SKILL_SOURCE_PANEL,
   EFFECT_FIXTURE,
   PLUGIN_FIXTURES_ROOT,
+  SIDE_PANEL_SETTINGS_PANEL,
   libEventBus,
   type CatalogBody,
 } from "./plugins-v2-support";
@@ -81,9 +82,9 @@ describe("harness server integration: plugin v2 effect unwind on disable", () =>
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [CHAT_SKILL_SOURCE_PANEL],
+        [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
         emptyCatalog.panels,
-        "only the locked chat plugin panel is in the catalog before the effect plugin activates"
+        "only the locked chat and side-panel plugin panels are in the catalog before the effect plugin activates"
       );
 
       const enabled = await postJson(
