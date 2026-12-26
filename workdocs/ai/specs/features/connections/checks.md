@@ -79,7 +79,7 @@ Proof: run entry | ✓ updates.test.ts C03
 Proof: run entry | ✓ updates.test.ts C06
 
 **C16** - The streams not moved yet still work, and the Git ones are in no list of the structure test (regression)
-Proof: run git | ✓ live-phase2.test.ts lists the six phase 2 streams
+Proof: run git | ✓ live-phase2.test.ts lists the two browser streams (step 4 moved recovery and the run streams to C40–C42 and `run-updates.test.ts`)
 Proof: run zero | ✓ persistent-connections.test.ts each stream has its class on both sides
 
 ### S2 - notices, extras and the engine install

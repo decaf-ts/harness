@@ -55,20 +55,23 @@ canvas a resolved model; the canvas reads the raw param.
 
 ## Run lifecycle
 
-`runWorkflow()` posts `{ input, wait: false }`, seeds the live state from the returned run and opens
-the SSE stream when the run is not terminal. Streamed `workflow/*` events fold into `live` through
-`applyWorkflowRunEvent`; a terminal status stops the ticker and streaming and reconciles against
-`workflowRun`. `cancelRun()` calls `cancelWorkflowRun` and reconciles; `resume(decision)` reopens
-the stream and calls `resumeWorkflowRun`; `openRun(id)` loads a recorded run, replays its event
-history and resumes streaming when the run is still active. Events for another run are ignored.
+`runWorkflow()` posts `{ input, wait: false }`, seeds the live state from the returned run and
+follows the `WorkflowRun` item through `HARNESS_PAGE_UPDATES` when the run is not terminal. At each
+`changed()` it reads `GET /workflows/runs/:id/events?after=<lastSeq>` and applies the events that
+waited meanwhile; `applyWorkflowRunEvent` ignores what it already has. A failed read shows its
+reason and tries again, a refusal ends the follow, and a terminal status stops the ticker and
+streaming and reconciles against `workflowRun`; a run at a human gate goes on. `cancelRun()` calls
+`cancelWorkflowRun` and reconciles; `resume(decision)` follows the run again and calls
+`resumeWorkflowRun`; `openRun(id)` loads a recorded run and follows it, the first read replaying
+its event history. Events for another run are ignored.
 
 ## API calls
 
 `workflows`, `agents`, `workflow`, `createWorkflow`, `updateWorkflow`, `validateWorkflowDocument`,
 `publishWorkflow`, `workflowRuns`, `workflowRun`, `workflowRunEvents`, `runWorkflow`,
-`cancelWorkflowRun`, `resumeWorkflowRun` and `streamWorkflowRun`, with the request bodies the
-component declares. The canvas never fetches directly; the `HarnessUiApi` token supplies the
-client.
+`cancelWorkflowRun` and `resumeWorkflowRun`, with the request bodies the component declares. The
+canvas never fetches directly; the `HarnessUiApi` token supplies the client, and
+`HARNESS_PAGE_UPDATES` the updates entry.
 
 ## i18n
 

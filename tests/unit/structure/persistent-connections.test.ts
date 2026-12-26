@@ -117,12 +117,9 @@ const INSTEAD =
 
 /** The names of the streams of the old live channel. The list only gets shorter. */
 const OLD_LIVE_STREAMS = [
-  "agentic.run",
   "browser.install",
   "browser.view",
-  "recovery",
   "terminal",
-  "workflow.run",
 ];
 
 /**
@@ -135,10 +132,6 @@ const OLD_CLIENT_STREAMS = [
   "plugins/browser/src/ui/transport/feed.ts",
   "plugins/browser/src/ui/transport/install-feed.ts",
   "plugins/terminal/src/ui/transport/terminal-pty.client.ts",
-  "src/frontend/src/app/services/harness-api.client.ts",
-  "src/frontend/src/app/services/harness-recovery.service.ts",
-  "src/ui/harness/api/harness-api.service.ts",
-  "src/ui/harness/studio/harness-agentic-sse.ts",
 ];
 
 /**

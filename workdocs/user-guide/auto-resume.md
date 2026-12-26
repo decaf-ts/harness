@@ -134,7 +134,11 @@ The routes mount at `/session-auto-resume` only while the plugin is enabled:
 |:--|:--|:--|
 | `GET` | `/session-auto-resume` | Current `SessionAutoResumeView`. |
 | `POST` | `/session-auto-resume/decide` | Apply one decision; returns the next view. |
-| `GET` | `/session-auto-resume/stream` | SSE stream of whole view frames. |
+| `GET` | `/session-auto-resume/stream` | SSE stream of whole view frames, for programs outside the page. |
+
+The recovery card follows the `Recovery` item of the updates entry (item `all`):
+at each event it reads `GET /session-auto-resume` again. The `/stream` route
+stays for programs outside the page.
 
 Decision body:
 
