@@ -170,7 +170,7 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
     const item: Followed = { source, id, pages: new Set(), gone: false, ready: Promise.resolve(false) };
     this.items.set(key, item);
     item.ready = Promise.resolve()
-      .then(() => source.open(decodeUpdateId(id), () => this.publish(item)))
+      .then(() => source.open(decodeUpdateId(id), (piece?: unknown) => this.publish(item, piece)))
       .then((close) => {
         if (item.gone) {
           close();
@@ -201,13 +201,26 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
     }
   }
 
-  private publish(item: Followed): void {
-    if (item.gone) return;
+  /**
+   * Publishes one update, with or without a piece.
+   * @param {Followed} item - the item that changed.
+   * @param {unknown} [piece] - what the pages receive with the update; none means "read the present state".
+   * @return {Promise<void>} ends when the adapter refreshed, which for WebSocket is when the pages
+   * took the update or were dropped. By SSE it ends at once: decaf tells nothing about the reader.
+   * Never rejects.
+   */
+  private publish(item: Followed, piece?: unknown): Promise<void> {
+    if (item.gone) return Promise.resolve();
     const adapter = this.adapter();
-    void adapter
+    return adapter
       // An update is of no model.
       .context(UPDATE_EVENT, {}, undefined as never)
-      .then((context) => adapter.refresh(item.source.name, UPDATE_EVENT, item.id, context))
+      .then((context) =>
+        piece === undefined
+          ? adapter.refresh(item.source.name, UPDATE_EVENT, item.id, context)
+          : adapter.refresh(item.source.name, UPDATE_EVENT, item.id, { data: piece }, context)
+      )
+      .then(() => undefined)
       .catch((error: unknown) => {
         // Nobody listening yet is not a failure.
         this.log.for(this.publish).debug(`Update of "${item.source.name}" not sent: ${describeError(error)}`);

@@ -10,6 +10,7 @@ import {
   CONNECTION_TYPE,
   UPDATES_LIMITS,
   UPDATES_PATH,
+  updatePiece,
   updateTopic,
   type ConnectionType,
 } from "@decaf-ts/harness/shared";
@@ -117,13 +118,14 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
    * @description Tells when one item changed
    * @param {string} name - what is listened to.
    * @param {string} id - the item.
-   * @param {function(): void} changed - called once when the item is watched, then on each change.
+   * @param {function(unknown=): void} changed - called once when the item is watched, then on each
+   * change, with the piece the update carried or with nothing.
    * @return {function(): void} stops, once.
    */
-  item(name: string, id: string, changed: () => void): () => void {
+  item(name: string, id: string, changed: (data?: unknown) => void): () => void {
     const topic = updateTopic(name, id);
     const encoded = topic.slice(topic.lastIndexOf(".") + 1);
-    const observer: ObservedItem = { class: topic, refresh: async () => changed() };
+    const observer: ObservedItem = { class: topic, refresh: async (...args: unknown[]) => changed(updatePiece(args[3])) };
     this.observe(observer, (table, _event, ...[key]) => table === name && key === encoded);
     let observed = true;
     return () => {

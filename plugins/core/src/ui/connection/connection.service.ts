@@ -15,15 +15,22 @@ export interface HarnessUpdates {
   /**
    * @param {string} name - what is listened to.
    * @param {string} id - the item.
-   * @param {function(): void} changed - called once when the item is watched, then on each change;
-   * the screen reads the item by its own route.
+   * @param {function(unknown=): void} changed - called once when the item is watched, then on each
+   * change. With no argument or `undefined`, the screen reads the present state by its own route;
+   * with a piece, the update carries that value.
    * @returns {function(): void} stops.
    */
-  observe(name: string, id: string, changed: () => void): () => void;
+  observe(name: string, id: string, changed: (data?: unknown) => void): () => void;
 }
 
-/** Provided in the injector of each plugin, with the connection of that plugin. */
-export const HARNESS_UPDATES = new InjectionToken<HarnessUpdates>("HARNESS_UPDATES");
+/**
+ * Provided in the injector of each plugin, with the connection of that plugin; in the root it
+ * shares the connection of the stored type, as a part of the application that is not a plugin.
+ */
+export const HARNESS_UPDATES = new InjectionToken<HarnessUpdates>("HARNESS_UPDATES", {
+  providedIn: "root",
+  factory: () => inject(DcfHarnessConnectionService).for({}, "app"),
+});
 
 /**
  * @description One connection for each type, shared by the plugins of the page, and one for each plugin with its own

@@ -1,8 +1,9 @@
 /**
  * @module harness/shared/updates
  * @description What the two sides of the updates entry agree on
- * @summary A screen asks to be told when one item changes; an update says only that, never the data.
- * The connection types, the path, the limits and how an item is written in a topic.
+ * @summary A screen asks to be told when one item changes; an update says that it changed and may
+ * carry one piece of data given to `changed(data)`. The connection types, the path, the limits,
+ * how an item is written in a topic, and how a piece is told from decaf's own context.
  */
 
 import { CONNECTION_TYPE, CONNECTION_TYPES, type ConnectionType } from "@decaf-ts/harness-plugin-sdk/utils";
@@ -39,7 +40,8 @@ export const UPDATE_EVENT = "update";
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.
- * `hiddenMs` is how long a hidden SSE page waits before it closes its stream.
+ * `hiddenMs` is how long a hidden SSE page waits before it closes its stream. `stalledMs` is how
+ * long a WebSocket page may take nothing before it is dropped.
  * @const UPDATES_LIMITS
  * @category Shared
  */
@@ -52,6 +54,7 @@ export const UPDATES_LIMITS = {
   retryMinMs: 1_000,
   retryMaxMs: 10_000,
   hiddenMs: 250,
+  stalledMs: 10_000,
 } as const;
 
 /** Close codes of the updates WebSocket. */
@@ -79,10 +82,12 @@ export interface UpdateSource {
   /**
    * Starts telling the changes of one item. Called once for all the pages that listen to it.
    * @param {string} id - the item.
-   * @param {function(): void} changed - to call when the item changed.
+   * @param {function(unknown=): Promise<void>} changed - to call when the item changed; with a
+   * piece of data each page receives, or with none to say "read the present state". The promise
+   * ends when the pages took it, or were dropped; by SSE it ends at once.
    * @returns {Promise<function(): void>} how to stop.
    */
-  open(id: string, changed: () => void): Promise<() => void>;
+  open(id: string, changed: (data?: unknown) => Promise<void>): Promise<() => void>;
 }
 
 /** What a plugin sees of the `harness-update-sources` service. */
@@ -140,4 +145,21 @@ const TOPIC = /^([A-Za-z]\w*)\.\*\.([^.*]+)(?:\.\*)?$/;
 export function parseUpdateTopic(topic: unknown): UpdateItem | undefined {
   const match = typeof topic === "string" ? TOPIC.exec(topic) : null;
   return match ? { name: match[1], id: match[2] } : undefined;
+}
+
+/**
+ * @description The piece of data an update carried, taken out of what decaf handed over
+ * @summary On the wire a piece always travels inside `{ data }`, before decaf's context. For
+ * `changed()` alone decaf puts its own context in the fourth place: by SSE that is written as
+ * `{}`, and in the page it may be the context object itself. So a piece is only a plain object
+ * with its own key `data`; anything else means the update carried none.
+ * @param {unknown} value - the fourth argument decaf gave the observer.
+ * @return {unknown} the piece, or `undefined` when the update carried none.
+ */
+export function updatePiece(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(value, "data")) return undefined;
+  return (value as { data?: unknown }).data;
 }

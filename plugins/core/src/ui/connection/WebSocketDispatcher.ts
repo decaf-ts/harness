@@ -94,8 +94,9 @@ export class WebSocketDispatcher extends Dispatch<ConnectionAdapter> {
     if (!this.adapter) return;
     const { log, ctxArgs } = (await this.logCtx([] as never, UPDATE_EVENT, true)).for(this.deliver);
     try {
-      const [name, event, id] = JSON.parse(text) as [string, string, string];
-      await this.updateObservers(name, event, id, ...ctxArgs);
+      const [name, event, id, value] = JSON.parse(text) as [string, string, string, unknown?];
+      if (value === undefined) await this.updateObservers(name, event, id, ...ctxArgs);
+      else await this.updateObservers(name, event, id, value, ...ctxArgs);
     } catch (error: unknown) {
       log.error(`Could not deliver an update: ${error instanceof Error ? error.message : String(error)}`);
     }

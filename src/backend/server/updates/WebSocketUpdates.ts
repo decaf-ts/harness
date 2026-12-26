@@ -5,7 +5,7 @@ import type { ObserverFilter } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { WebSocketServer, type ServerOptions, type WebSocket } from "ws";
 import { describeError } from "../../../shared/errors";
-import { UPDATES_CODE, UPDATES_LIMITS, UPDATES_PATH } from "../../../shared/updates";
+import { UPDATES_CODE, UPDATES_LIMITS, UPDATES_PATH, updatePiece } from "../../../shared/updates";
 import type { UpdateSourceService } from "../../core/updates/UpdateSourceService";
 import type { DoorEntry } from "../live/LiveDoor";
 import type { UpdateSubscriptions } from "./UpdateSubscriptions";
@@ -36,8 +36,10 @@ function readMessage(text: string): { token?: string; topics: unknown[] } | unde
 /**
  * @description The updates entry over one WebSocket
  * @summary `GET /updates` (upgrade). `LiveDoor` judges the Host and the Origin before it. The page
- * sends `{ token?, topics }`, later `{ topics }`, and receives `[name, "update", id]`. The token is
- * never in the address, and no message is logged.
+ * sends `{ token?, topics }`, later `{ topics }`, and receives `[name, "update", id]`, with
+ * `{ data }` in the fourth place when the update carried a piece. The token is never in the
+ * address, and no message is logged. A page more than `behindBytes` behind is dropped before a
+ * send; so is a page that takes nothing for `stalledMs`.
  * @class WebSocketUpdates
  * @category Server
  */
@@ -67,11 +69,61 @@ export class WebSocketUpdates implements DoorEntry {
     const { sources, subscriptions, tokenAllowed } = this.options;
     const page = `ws:${randomUUID()}`;
     const adapter = sources.adapter();
+    /** Resolvers of the sends whose callback has not come yet. */
+    const sending = new Set<() => void>();
+    /** Smallest buffered amount seen since it last got smaller, and when it did. */
+    let lastBuffered = socket.bufferedAmount;
+    let movedAt = Date.now();
+    const finishSends = (): void => {
+      for (const settle of [...sending]) settle();
+    };
+    // The promise ends in the callback of the send, or when the socket closes.
+    const send = (text: string): Promise<void> =>
+      new Promise<void>((resolve) => {
+        if (socket.readyState !== socket.OPEN) return resolve();
+        let done = false;
+        const settle = (): void => {
+          if (done) return;
+          done = true;
+          sending.delete(settle);
+          resolve();
+        };
+        const idle = sending.size === 0;
+        sending.add(settle);
+        socket.send(text, (error?: Error) => {
+          if (error) socket.terminate();
+          settle();
+        });
+        if (idle) {
+          movedAt = Date.now();
+          lastBuffered = socket.bufferedAmount;
+        }
+      });
+    // A page that takes nothing for `stalledMs` is dropped; one that is slow and still takes
+    // something is left alone, because its buffered amount gets smaller.
+    const watch = setInterval(() => {
+      if (!sending.size) {
+        lastBuffered = socket.bufferedAmount;
+        movedAt = Date.now();
+        return;
+      }
+      const buffered = socket.bufferedAmount;
+      if (buffered < lastBuffered) {
+        lastBuffered = buffered;
+        movedAt = Date.now();
+        return;
+      }
+      if (Date.now() - movedAt >= UPDATES_LIMITS.stalledMs) {
+        socket.terminate();
+        finishSends();
+      }
+    }, Math.min(500, Math.max(10, Math.floor(UPDATES_LIMITS.stalledMs / 10))));
     const observer = {
-      async refresh(...[name, event, id]: unknown[]): Promise<void> {
+      async refresh(...[name, event, id, value]: unknown[]): Promise<void> {
         // A page that stopped reading is dropped instead of kept in memory.
-        if (socket.bufferedAmount > UPDATES_LIMITS.behindBytes) return socket.terminate();
-        socket.send(JSON.stringify([name, event, id]));
+        if (socket.bufferedAmount > UPDATES_LIMITS.behindBytes) return void socket.terminate();
+        const piece = updatePiece(value);
+        await send(JSON.stringify(piece === undefined ? [name, event, id] : [name, event, id, { data: piece }]));
       },
     };
     let release: (() => boolean) | undefined;
@@ -115,6 +167,8 @@ export class WebSocketUpdates implements DoorEntry {
     socket.on("close", () => {
       clearTimeout(hello);
       clearInterval(beat);
+      clearInterval(watch);
+      finishSends();
       this.sockets.delete(socket);
       if (!release) return;
       adapter.unObserve(observer);

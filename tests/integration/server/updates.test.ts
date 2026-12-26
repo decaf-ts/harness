@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import WebSocketClient from "ws";
 import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
 import {
   WORKSPACE_FOLDER_UPDATES as FOLDER,
@@ -19,6 +20,7 @@ import {
 } from "../../../plugins/files/src/shared/workspace-files";
 import {
   CONNECTION_TYPE,
+  UPDATES_LIMITS,
   UPDATE_EVENT,
   updateTopic,
   type ConnectionType,
@@ -34,6 +36,9 @@ const TOKEN = "fake-test-token-not-a-secret";
 const LISTED = "http://localhost:4210";
 const { SSE, WEBSOCKET } = CONNECTION_TYPE;
 const bearer = { authorization: `Bearer ${TOKEN}` };
+
+/** Name of the source the tests of pieces register in `harness-update-sources`. */
+const PIECES = "TestPieces";
 
 const root = mkdtempSync(join(tmpdir(), "harness-updates-"));
 const outside = mkdtempSync(join(tmpdir(), "harness-updates-outside-"));
@@ -59,6 +64,32 @@ let files = 0;
 const ids = { w1: "", w2: "" };
 const adapters: Array<() => void> = [];
 
+/** A source of the tests: it keeps the `changed` of each item, so a test sends the pieces. */
+const pieces = {
+  opened: 0,
+  changed: new Map<string, (data?: unknown) => Promise<void>>(),
+  takeBack: undefined as (() => void) | undefined,
+  register(): void {
+    this.takeBack?.();
+    const updates = Service.get<{ register(source: unknown): () => void }>("harness-update-sources");
+    this.takeBack = updates.register({
+      name: PIECES,
+      check: async () => undefined,
+      open: async (id: string, changed: (data?: unknown) => Promise<void>) => {
+        pieces.opened++;
+        pieces.changed.set(id, changed);
+        return () => void pieces.changed.delete(id);
+      },
+    });
+  },
+};
+
+function piece(id: string): (data?: unknown) => Promise<void> {
+  const change = pieces.changed.get(id);
+  if (!change) throw new Error(`The test source has no item "${id}"`);
+  return change;
+}
+
 async function boot(): Promise<void> {
   server = await bootHarness({
     persistence: { adapter: "fs", alias: "updates", root: join(root, "data") } as any,
@@ -69,6 +100,8 @@ async function boot(): Promise<void> {
     enabledPlugins: [FILES_PLUGIN],
   });
   baseUrl = serverUrl(server);
+  pieces.changed.clear();
+  pieces.register();
   port = Number(new URL(baseUrl).port);
   server.app.getHttpServer().on("request", (incoming: IncomingMessage, response: any) => {
     seen.urls.push(incoming.url ?? "");
@@ -432,6 +465,152 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     write(paths.w1, "src.d");
     await resting.until(2);
     expect(heard.times()).toBe(3);
+  });
+
+  it("C34 an update carries the piece given to changed, and changed() alone carries none", async () => {
+    const adapter = page(type);
+    const got: unknown[] = [];
+    const stop = adapter.item(PIECES, "values", (data) => got.push(data));
+    adapters.push(stop);
+    await waitFor(async () => got.length, (count) => count >= 1, 5_000, 10);
+    got.length = 0;
+    const change = piece("values");
+    const values: unknown[] = [{ a: 1 }, [1, "x"], "123", "", 0, null, {}];
+    for (const value of values) await change(value);
+    await change();
+    await waitFor(async () => got.length, (count) => count >= values.length + 1, 5_000, 10);
+    expect(got.slice(0, values.length)).toEqual(values);
+    expect(got.slice(0, values.length).map((value) => typeof value)).toEqual(values.map((value) => typeof value));
+    expect(got[values.length]).toBeUndefined();
+  });
+
+  it("C35 pieces arrive all and in order, paced one each 5 ms and in a burst", async () => {
+    const adapter = page(type);
+    const got: unknown[] = [];
+    const stop = adapter.item(PIECES, "order", (data) => got.push(data));
+    adapters.push(stop);
+    await waitFor(async () => got.length, (count) => count >= 1, 5_000, 10);
+    got.length = 0;
+    const change = piece("order");
+    for (let i = 0; i < 500; i++) {
+      await change(i);
+      await wait(5);
+    }
+    const burst = 5_000;
+    await Promise.all(Array.from({ length: burst }, (_, i) => change(500 + i)));
+    await waitFor(async () => got.length, (count) => count >= 500 + burst, 20_000, 20);
+    expect(got).toEqual(Array.from({ length: 500 + burst }, (_, i) => i));
+  });
+
+  it("C36 a second page of an item: opened once, both told changed(), later pieces once to each", async () => {
+    const before = pieces.opened;
+    const one = page(type);
+    const two = page(type);
+    const first: unknown[] = [];
+    const second: unknown[] = [];
+    const stopOne = one.item(PIECES, "two", (data) => first.push(data));
+    adapters.push(stopOne);
+    await waitFor(async () => first.length, (count) => count >= 1, 5_000, 10);
+    const stopTwo = two.item(PIECES, "two", (data) => second.push(data));
+    adapters.push(stopTwo);
+    await waitFor(async () => second.length, (count) => count >= 1, 5_000, 10);
+    expect(pieces.opened - before).toBe(1);
+    await wait(200);
+    first.length = 0;
+    second.length = 0;
+    const change = piece("two");
+    await change("piece");
+    await waitFor(async () => [first.length, second.length], ([a, b]) => a >= 1 && b >= 1, 5_000, 10);
+    await wait(200);
+    expect(first).toEqual(["piece"]);
+    expect(second).toEqual(["piece"]);
+  });
+
+  it.runIf(type === WEBSOCKET)("C37 the promise waits for a slow page, ends when a page takes nothing and drops it", async () => {
+    const limit = 400;
+    const limits = UPDATES_LIMITS as unknown as { stalledMs: number };
+    const original = limits.stalledMs;
+    limits.stalledMs = limit;
+    const big = "x".repeat(900_000);
+    let tick: ReturnType<typeof setInterval> | undefined;
+    const clients: WebSocketClient[] = [];
+    const paused = (id: string) => {
+      const client = new WebSocketClient(`${baseUrl.replace(/^http/, "ws")}/updates`);
+      clients.push(client);
+      const control = () =>
+        (client as unknown as { _socket?: { pause(): void; resume(): void } })._socket;
+      const closed = new Promise<void>((resolve) => client.on("close", () => resolve()));
+      client.on("open", () => {
+        client.send(JSON.stringify({ token: TOKEN, topics: [`${updateTopic(PIECES, id)}.*`] }));
+        control()?.pause();
+      });
+      return {
+        client,
+        closed,
+        pause: () => control()?.pause(),
+        resume: () => control()?.resume(),
+      };
+    };
+    try {
+      // A page that reads a little at a time: the promise waits and the page is not dropped.
+      const slow = paused("slow");
+      let slowClosed = false;
+      void slow.closed.then(() => (slowClosed = true));
+      await waitFor(async () => pieces.changed.has("slow"), (has) => has, 5_000, 10);
+      tick = setInterval(() => {
+        slow.resume();
+        setTimeout(() => slow.pause(), 20);
+      }, 100);
+      const changeSlow = piece("slow");
+      let longest = 0;
+      for (let i = 0; i < 40; i++) {
+        const begin = Date.now();
+        await changeSlow(`${i}:${big}`);
+        longest = Math.max(longest, Date.now() - begin);
+      }
+      clearInterval(tick);
+      await wait(50);
+      expect(longest).toBeGreaterThanOrEqual(50);
+      expect(slowClosed).toBe(false);
+      slow.resume();
+      slow.client.close();
+      await slow.closed;
+
+      // A page that takes nothing: the promise resolves when the limit passes and that page is dropped.
+      const stopped = paused("dead");
+      const live = page(WEBSOCKET);
+      const heard: unknown[] = [];
+      const stopLive = live.item(PIECES, "dead", (data) => heard.push(data));
+      adapters.push(stopLive);
+      await waitFor(async () => pieces.changed.has("dead"), (has) => has, 5_000, 10);
+      await waitFor(async () => heard.length, (count) => count >= 1, 5_000, 10);
+      heard.length = 0;
+      const changeDead = piece("dead");
+      let pending: { sent: Promise<void>; began: number } | undefined;
+      for (let i = 0; i < 200 && !pending; i++) {
+        const began = Date.now();
+        const sent = changeDead(`${i}:${big}`);
+        const outcome = await Promise.race([sent.then(() => "done"), wait(limit / 2).then(() => "waiting")]);
+        if (outcome === "waiting") pending = { sent, began };
+      }
+      expect(pending).toBeDefined();
+      const finished = await pending!.sent.then(() => Date.now());
+      expect(finished - pending!.began).toBeGreaterThanOrEqual(limit);
+      // The server dropped the page; the paused client learns of it when it reads again.
+      await waitFor(async () => seen.open.size, (open) => open === 1, 5_000, 10);
+      stopped.resume();
+      await stopped.closed;
+      expect(stopped.client.readyState).toBe(WebSocketClient.CLOSED);
+      // Another page of the item goes on.
+      const told = heard.length;
+      await changeDead("after");
+      await waitFor(async () => heard.length, (count) => count > told, 5_000, 10);
+      expect(heard.at(-1)).toBe("after");
+    } finally {
+      clearInterval(tick);
+      for (const client of clients) client.terminate();
+      limits.stalledMs = original;
+    }
   });
 });
 
