@@ -1,3 +1,9 @@
+---
+author: claude-code/claude-opus-5-6
+session: 0ec9bf36-c546-4579-8271-b4a19dbaafc2
+date: 2026-12-26
+---
+
 # BUG-26-12-2026-03: a plugin the server keeps off is announced as turned on
 
 - **Date**: 2026-12-26
@@ -34,3 +40,7 @@ Holds for every plugin, turning on and turning off:
 ## Reproduce
 
 Start a server with the variable above, open `/settings/browser`, and turn the switch on.
+
+## Closing
+
+**The agent that resolves this MUST move this file to `<bugs-history-dir>` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.**
