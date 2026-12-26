@@ -2,6 +2,7 @@
  * @module harness-usage/ui
  * @description Client entry of the usage plugin (`@decaf-ts/harness-usage/ui`).
  */
+export { DcfHarnessUsageAccountComponent } from "./components/account/account.component";
 export { DcfHarnessUsageAttributionComponent } from "./components/attribution/attribution.component";
 export type {
   HarnessBudgetGuardrails,

@@ -86,7 +86,7 @@ describe("usage plugin structure", () => {
   });
 
   it("C47 the components follow the names of the repository", () => {
-    expect(names.sort()).toEqual(["attribution", "screens", "summary"]);
+    expect(names.sort()).toEqual(["account", "attribution", "screens", "summary"]);
     const entry = read(join(SRC, "ui/public-api.ts"));
     for (const name of names) {
       expect(readdirSync(join(COMPONENTS, name)).filter((file) => !isStory(file)).sort()).toEqual(

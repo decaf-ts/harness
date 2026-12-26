@@ -1,0 +1,43 @@
+import { TestBed } from "@angular/core/testing";
+import { provideTranslateService } from "@ngx-translate/core";
+import { afterEach, expect, it, vi } from "vitest";
+import { DcfHarnessUsageAccountComponent } from "./account.component";
+
+afterEach(() => vi.unstubAllGlobals());
+
+async function mount(answer: object, status = 200) {
+  const fetch = vi.fn().mockResolvedValue({ ok: status === 200, status, json: async () => answer });
+  vi.stubGlobal("fetch", fetch);
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+  const fixture = TestBed.createComponent(DcfHarnessUsageAccountComponent);
+  fixture.componentRef.setInput("apiBaseUrl", "http://x");
+  fixture.componentRef.setInput("provider", "my vendor");
+  for (let turn = 0; turn < 3; turn++) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  fixture.detectChanges();
+  return { fetch, text: (fixture.nativeElement as HTMLElement).textContent!.trim() };
+}
+
+const base = { id: "p", label: "P", kind: "key", alert: "normal", stale: false };
+
+it("C33 account of the provider", async () => {
+  const full = await mount({
+    ...base,
+    status: "ok",
+    plan: "Pro",
+    balance: { remaining: 12.5, currency: "USD" },
+    windows: [{ kind: "5h", usedPercent: 40, remainingPercent: 60, resetsAt: "2026-01-02T03:00:00Z" }],
+  });
+  expect(full.fetch.mock.calls[0]![0]).toBe("http://x/usage/accounts/my%20vendor");
+  for (const part of ["Pro", "$12.50", "5h", "account.left", "account.resets"]) expect(full.text).toContain(part);
+  expect(full.text).not.toContain("account.readAt");
+  expect((await mount({ ...base, status: "timeout", stale: true, fetchedAt: 1_700_000_000_000 })).text).toContain("account.readAt");
+  for (const status of ["unauthorized", "rate-limited", "timeout", "blocked", "unreadable", "unavailable"]) {
+    expect((await mount({ ...base, status })).text).toContain(`account.status.${status}`);
+  }
+  expect((await mount({ ...base, status: "unsupported" })).text).toBe("");
+  expect((await mount({}, 404)).text).toBe("");
+});

@@ -18,3 +18,20 @@ export class UsageProvidersPanel {
       import("./components/screens/screens.component").then((m) => m.DcfHarnessUsageScreensComponent),
   };
 }
+
+/** What is left at the provider of the conversation, a group of the session info box. */
+@panel({
+  id: "usage.info.account",
+  pluginId: "usage",
+  slot: "workspace.info.group",
+  title: "harness.ai.usage.account.title",
+  order: 70,
+  component: "DcfHarnessUsageAccountComponent",
+  props: { hostInputs: ["provider", "apiBaseUrl", "apiToken"] },
+})
+export class UsageInfoAccountPanel {
+  static readonly components = {
+    DcfHarnessUsageAccountComponent: () =>
+      import("./components/account/account.component").then((m) => m.DcfHarnessUsageAccountComponent),
+  };
+}

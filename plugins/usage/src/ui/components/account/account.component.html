@@ -1,0 +1,35 @@
+@if (failed() || shown()) {
+  <ngx-decaf-harness-info-group title="harness.ai.usage.account.title" data-testid="info-account" [failed]="failed()" (retryEvent)="load()">
+    @if (shown(); as account) {
+      <div [class]="theme.rows">
+        @if (statusKey(); as status) {
+          <div [class]="rows.muted">{{ status | translate }}</div>
+        }
+        @if (account.plan) {
+          <div [class]="rows.row">
+            <span [class]="rows.label">{{ 'harness.ai.usage.account.plan' | translate }}</span>
+            <span [class]="rows.value">{{ account.plan }}</span>
+          </div>
+        }
+        @if (account.balance; as balance) {
+          <div [class]="rows.row">
+            <span [class]="rows.label">{{ 'harness.ai.usage.account.balance' | translate }}</span>
+            <span [class]="rows.value">{{ money(balance.remaining, balance) }}</span>
+          </div>
+        }
+        @for (window of account.windows ?? []; track $index) {
+          <div [class]="rows.row">
+            <span [class]="rows.label">{{ window.model ? window.kind + ' · ' + window.model : window.kind }}</span>
+            <span [class]="account.alert === 'critical' ? theme.critical : account.alert === 'warning' ? theme.warning : rows.value">{{ 'harness.ai.usage.account.left' | translate: { percent: window.remainingPercent } }}</span>
+          </div>
+          @if (date(window.resetsAt); as resets) {
+            <div [class]="rows.muted">{{ 'harness.ai.usage.account.resets' | translate: { date: resets } }}</div>
+          }
+        }
+        @if (account.stale && date(account.fetchedAt)) {
+          <div [class]="rows.muted">{{ 'harness.ai.usage.account.readAt' | translate: { date: date(account.fetchedAt) } }}</div>
+        }
+      </div>
+    }
+  </ngx-decaf-harness-info-group>
+}

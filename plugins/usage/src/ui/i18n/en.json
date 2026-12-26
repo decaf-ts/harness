@@ -73,7 +73,23 @@
         "tab": "Usage",
         "tokensIn": "in",
         "tokensOut": "out",
-        "tokensShort": "tok"
+        "tokensShort": "tok",
+        "account": {
+          "title": "Account",
+          "plan": "Plan",
+          "balance": "Balance",
+          "left": "{percent}% left",
+          "resets": "Renews {date}",
+          "readAt": "Numbers read {date}",
+          "status": {
+            "unauthorized": "The provider refused the key.",
+            "rate-limited": "The provider asked to wait before asking again.",
+            "timeout": "The provider took too long to answer.",
+            "blocked": "The provider address is not allowed.",
+            "unreadable": "The answer of the provider could not be read.",
+            "unavailable": "The account is not available now."
+          }
+        }
       }
     }
   }
