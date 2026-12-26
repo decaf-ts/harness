@@ -10,7 +10,9 @@ skill `harness-settings`.
   status view, the piece of each engine (`VOICE_PIECE_SECONDS`), the cards and health rows of each
   engine (`VOICE_ENGINE_CARDS`), its languages (`VOICE_ENGINE_LANGUAGES`), the engines of each option
   (`VOICE_OPTION_ENGINES`) and the `VoiceError` hierarchy. No `node:*`, Nest or Angular import.
-- `src/backend/`: `bundle.ts` registers the model, the controller and the service; `loopback.ts`
+- `src/backend/`: `bundle.ts` registers the model, the controllers and the service, and `registerAlways`
+  keeps `VoiceSettings` and `VoiceSettingsController` (`GET`/`PUT /voice/settings`) answering while the
+  plugin is off; `loopback.ts`
   holds the machine-only decision (same rule as `plugins/open-with/src/backend/loopback.ts`);
   `engines/` holds the for-os transcription, the resolver, the
   child process of Whisper and Parakeet and the remote request; `install/` the plans; `services/`

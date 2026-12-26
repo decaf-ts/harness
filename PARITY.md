@@ -1474,6 +1474,8 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   change of the catalogue never rebuilds an open form. Layout sections (providers) and the ones written by hand do not come from it yet.
 - **Changed (terminal):** `TerminalSettingsController` (`registerAlways`) keeps `/terminal/settings` answering after the plugin is turned off; a server that starts
   with the plugin off does not have the route.
+- **Changed (voice):** `VoiceSettingsController` and its `VoiceSettings` model (`registerAlways`) keep `GET`/`PUT /voice/settings` answering after the plugin is
+  turned off; the recording routes stay in `register` and stop with the plugin.
 - **Changed (dummy, no upstream counterpart):** its panel left the server catalogue (slot `dock`, which nothing drew) for a tab of the Workspace right panel
   declared in `plugins/dummy/src/ui`; the bundle is in `src/backend/bundle.ts`. It is now only a reference: `decaf.plugin.reference` in its manifest keeps it out of
   every scanned folder (`PluginLoaderService.scanRoot`, `compiledSourcePluginDirs`, `bin/plugin-list.mjs`, `bin/mmpm.cjs`), and it left the root dependencies and the
