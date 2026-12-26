@@ -149,7 +149,7 @@ Proof: run ui | ✓ C34 creates a branch, refuses an invalid name and closes the
 ## Handoff
 
 - **Implementer:** the one of the team, by the score of `REPORT.md`
-- **Settled mid-build:** none
+- **Settled mid-build:** S1 to S3 delivered (`7f78549`, `643a88d`, `8becf93`, proof completion `5b3c8b6`): C1 to C18 proven by `run unit`, C19, C20, C22 by `run routes`, C21 by `run rules`, C30 by the existing `run routes`/`run unit`/`run ui` lines, all at the final head; S4 (C23 to C29) waits for S6 of `session-info` in another dispatch.
 - **Dispatched:** none
 - **Boundary:** none yet
 - **Abandoned:** none

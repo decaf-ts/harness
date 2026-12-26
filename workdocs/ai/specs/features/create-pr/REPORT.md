@@ -76,6 +76,19 @@ Not measured, by order of the request: no suite runs in this step. **The first s
 | `validate_plan.py` | 0 errors, 6 warnings: names in the drawing, all marked in the list |
 | `validate_checks.py`, without `--execute` | 0 errors |
 
+### Implementer baseline (2026-12-26, before the first edit, at base `a2ed787a`)
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| `npx tsc -p plugins/git/tsconfig.json --noEmit` | exit 0 |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0 |
+| `npx eslint plugins/git/src tests/unit/plugins/git tests/integration/server` | exit 0 |
+| Run unit (`tests/unit/plugins/git`) | 9 files, 71 tests passed |
+| Run routes (`git-commit-message.test.ts`, `git-write.test.ts`; `git-pull-request.test.ts` did not exist yet) | 2 files, 5 tests passed |
+| Run rules (`tests/unit/structure`) | 33 files, 387 tests passed |
+| Run ui (`npm run test:frontend -- '../../../plugins/git/src/ui/**/*.spec.ts'`) | 10 files, 65 tests passed |
+
 ## Complexity
 
 7 - it sends code outside with the account of the person: a wrong destination, a commit not shown or a secret in an error cannot be undone; two external programs, 18 codes, a dialog and a dependency on work in progress. Nothing is stored.
@@ -87,7 +100,150 @@ required: `tests/integration/server/git-commit-message.test.ts` (existing), whic
 ## Tokens
 
 - planner: not available
+- implementer: not available (the harness exposes no token count for this run)
 
 ## Files
 
 This run created only this folder: `plan.md`, `checks.md`, `REPORT.md`, `IMPLEMENTER-PROMPT.md`, `REVIEWER-PROMPT.md`. No product code, no commit.
+
+## Implementation (S1 to S3)
+
+Delivered on branch `refactoring`; S4 (the button and the dialog) is not part of this dispatch and waits for S6 of `session-info`, as the prompt says.
+
+### Commits
+
+| Commit | Slice | Summary |
+| --- | --- | --- |
+| `7f78549` | S1 | `DECAF-895 feat(git): say whether a branch can become a pull request` |
+| `643a88d` | S2 | `DECAF-895 feat(git): push a branch and create its pull request` |
+| `8becf93` | S3 | `DECAF-895 feat(git): suggest the texts of a pull request` |
+| `5b3c8b6` | S1–S3 proof | `DECAF-895 test(git): prove the pull request routes over a bare remote and the gh home folder` |
+
+### What was built
+
+- **Shared contracts** (`plugins/git/src/shared/contracts.ts`): `GitPullRequestView`, `GitPullRequestRequest`, `GitPullRequestCreateResult`, `GitPullRequestSuggestRequest`, `GitPullRequestSuggestion`, `GitPullRequestCode` with `GIT_PULL_REQUEST_CODES` (18 codes) and `GIT_PULL_REQUEST_BLOCKING_CODES` (11, in table order); limits `GIT_PUSH_TIMEOUT_MS` 300000, `GIT_PR_TITLE_MAX` 256, `GIT_PR_DESCRIPTION_MAX` 65536, `GIT_PR_COMMITS_MAX` 50. `GitErrorCode` is untouched.
+- **Runners**: `runManagedCommand` in `git-runner.ts` (one managed start and error mapping shared by `ManagedGitRunner` and `GhRunner`; `ManagedGitRunner` behaviour unchanged) and `GitRunOptions.env` for per-call variables applied after inherited `GIT_*` are removed. `gh-runner.ts` runs `gh` from the home of the person with the plugin's environment builders, `GH_PROMPT_DISABLED=1`, `GH_NO_UPDATE_NOTIFIER=1`, `NO_COLOR=1`, and `GH_REPO`, `GH_HOST`, `GH_DEBUG`, `DEBUG` removed; no token is touched; spawn failure, timeout and stop are distinct errors.
+- **Pure rules** (`pull-request.ts`): remote address parser, block order, branch-in-words and proposed texts, request validation, push and create error tables, "already exists" detection, https-only URL check, answer split, prompt builder.
+- **Service** (`GitPullRequestService`, `harness-git-pull-request`): `view` (branch/head, push remote, push address, optional `gh auth status --hostname`, one GraphQL call by standard input, `from`, push list with the GitHub-given exclusions, uncommitted count, texts, one blocking code); `create` (validate, re-read view for the base, existing, compare seven fields, push `--porcelain --no-follow-tags --recurse-submodules=no <remote> <head>:refs/heads/<branch>` with `GIT_TERMINAL_PROMPT=0` and `LC_ALL=C`, upstream only when none, create through `gh api repos/<owner>/<name>/pulls --input -`, late/duplicate re-read). Confirmations are serialized per workspace and checkout. Answers and logs carry codes only.
+- **Suggestion**: `GitCommitMessageService.suggestPullRequest` shares the model choice and stream call with `suggest` (`model` and `streamPrompt` private); subjects of `from..head`, diff of `from...head` cut by `truncateDiff`, present description as form to fill; output split in one-line title and description.
+- **Routes** (`GitController`): `GET pull-request`, `POST pull-request`, `POST pull-request/suggest`, all `requireLocal` first.
+- **Bundle**: `GitPullRequestService` configured with `ctx.commandEnvironment`, runner reset, disposed with the plugin.
+- **Labels**: `commitAiEnabled` and `commitModel` in `en.json`/`pt.json`, `GitSettings` doc comments/view description, manifest settings description say they also rule pull request texts.
+- **Docs**: `plugins/git/AGENTS.md`, `README.md`, `PARITY.md` §14, `STATE.md` AD-108 and AD-109.
+
+### Files changed
+
+- `plugins/git/src/shared/contracts.ts`
+- `plugins/git/src/shared/models/GitSettings.ts`
+- `plugins/git/src/backend/gh-runner.ts` (new)
+- `plugins/git/src/backend/git-runner.ts`
+- `plugins/git/src/backend/git-parsers.ts`
+- `plugins/git/src/backend/pull-request.ts` (new)
+- `plugins/git/src/backend/bundle.ts`
+- `plugins/git/src/backend/index.ts`
+- `plugins/git/src/backend/http/GitController.ts`
+- `plugins/git/src/backend/services/GitPullRequestService.ts` (new)
+- `plugins/git/src/backend/services/GitCommitMessageService.ts`
+- `plugins/git/src/ui/i18n/en.json`, `plugins/git/src/ui/i18n/pt.json`
+- `plugins/git/package.json` (manifest settings description)
+- `plugins/git/AGENTS.md`, `plugins/git/README.md`
+- `tests/unit/plugins/git/git-support.ts`
+- `tests/unit/plugins/git/pull-request.test.ts` (new)
+- `tests/integration/server/git-pull-request.test.ts` (new)
+- `tests/integration/server/git-write.test.ts`
+- `tests/unit/structure/git-plugin-structure.test.ts`
+- `tests/unit/structure/child-environment.test.ts`
+- `PARITY.md`, `workdocs/ai/specs/STATE.md`
+- `workdocs/ai/specs/features/create-pr/REPORT.md`, `checks.md`, `evidence/after-routes.txt`
+
+### Proofs at the final head (`5b3c8b6`)
+
+Build line:
+
+- `npx tsc -p tsconfig.json --noEmit` → exit 0
+- `npx tsc -p plugins/git/tsconfig.json --noEmit` → exit 0
+- `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` → exit 0
+- `npx eslint plugins/git/src tests/unit/plugins/git tests/integration/server` → 0 issues
+- `npm --prefix plugins/git run build` → exit 0 (dist rebuilt for the route runs)
+
+Run unit (`tests/unit/plugins/git`): 10 files, 89 tests passed. Lines:
+
+```
+✓ PR1 one code for each state of the branch
+✓ PR2 the remote is one repository of a host
+✓ PR3 asks nothing of a host gh does not know
+✓ PR4 missing, signed out and silent gh
+✓ PR5 a fork proposes to its parent
+✓ PR6 finds the pull request of this branch only
+✓ PR7 never proposes over commits that are not here
+✓ PR8 lists what will be pushed
+✓ PR9 proposes title and description
+✓ PR10 neither the answer nor the log holds a secret
+✓ PR11 refuses what is not what was shown
+✓ PR12 pushes the confirmed commit and nothing else
+✓ PR13 a push that fails creates nothing
+✓ PR14 sets an upstream only when there is none
+✓ PR15 texts go by standard input
+✓ PR16 a second try does not push again
+✓ PR17 finds the one that already exists
+✓ PR18 refuses a request that is not valid
+✓ C3 the argument list never goes through a shell
+```
+
+Run routes (`git-pull-request.test.ts`, `git-commit-message.test.ts`, `git-write.test.ts`): 3 files, 7 tests passed. Lines:
+
+```
+✓ PR19 creates a pull request by the routes
+✓ PR22 suggests the texts of a pull request
+✓ C19 the message comes from the pending changes
+✓ C11 writes change the repository and commits run hooks
+✓ C12 changes are local only
+```
+
+Run rules (`tests/unit/structure`): 33 files, 532 tests passed. Lines:
+
+```
+✓ PR21 the agent gets no tool for a pull request
+```
+
+Run ui (`npm run test:frontend -- '../../../plugins/git/src/ui/**/*.spec.ts'`): 12 files, 67 tests passed. Lines include `✓ C34` of the branch selector (unchanged behaviour).
+
+Evidence: `evidence/after-routes.txt` is the verbose output of `tests/integration/server/git-pull-request.test.ts` at the head (PR19 and PR22 green), with home-folder paths removed.
+
+### Deviations and difficulties
+
+- `GitPullRequestService.create` was written in the S1 file but not routed nor tested until S2; the S1 commit therefore includes the service method unused, and S2 adds the route and its tests.
+- A fourth commit (`5b3c8b6`) completes the proofs: the integration PR19 pushes to a bare remote beside the false `gh` (wrapped runner, `pushInsteadOf` plus protocol limits) and the unit PR10 asserts `gh` ran from the user home.
+- S4 is not part of this dispatch, by the prompt: `plugins/git/src/ui/components/changes-summary/` (S6 of `session-info`) was not touched and the button, dialog and their checks C23 to C29 remain for the S4 dispatch.
+- While the slices ran, other agents' unfinished work made two unrelated gates red at moments (`usage-plugin-structure` C47 and the Angular compile of `notices.service.spec.ts`); both were green again at the final head and nothing of them was touched.
+
+### Flagged decisions
+
+- `DECISION FLAGGED FOR REVIEW`: `ssh.github.com` on port 443 parses as host `github.com` vs keeping `ssh.github.com` — C2 expects host `github.com` for that SSH form, and `gh` speaks to the API host.
+- `DECISION FLAGGED FOR REVIEW`: several remotes without `origin` answer `no-remote` vs `remote-not-github` or taking the first — the plan says `origin`, else the only one; no unique choice means the branch has no destination.
+- `DECISION FLAGGED FOR REVIEW`: `view.remoteHead` is `null` when GitHub answered and the branch is absent, a string when present, absent when blocked before the read vs always omitting — the confirmation body needs `null` while the branch is not on GitHub.
+- `DECISION FLAGGED FOR REVIEW`: on confirmation, a re-read blocked by `base-not-found` answers `changed` vs answering `base-not-found` — C11 expects `changed` when the base differs from what was shown, and `changed` makes the dialog re-read and show the base error at its field.
+- `DECISION FLAGGED FOR REVIEW`: confirmations are serialized per workspace and checkout in-process vs letting concurrent confirmations push in parallel — AC 17 asks two confirmations at once to end in one pull request; the second waits and reads the existing one.
+- `DECISION FLAGGED FOR REVIEW`: `tests/unit/structure/child-environment.test.ts` gained ACCEPTED entries for `runManagedCommand` (start and spawn-error factory) and its users (`gh-runner.ts` via `runManagedCommand`; `GitBranchService` and `GitRepositoryService` via `ManagedGitRunner`) vs keeping the per-runner inline start — the shared start is the plan's requirement and the rule's own path for a call that hands the builder-built environment on.
+- `DECISION FLAGGED FOR REVIEW`: `plugins/git/package.json` settings description updated vs leaving the manifest — the structure rule `manifest repeats the @panel` requires it once the panel description mentions pull request texts.
+
+### Documented symbols (doc comments added or updated)
+
+- `plugins/git/src/shared/contracts.ts`: `GIT_PUSH_TIMEOUT_MS`, `GIT_PR_TITLE_MAX`, `GIT_PR_DESCRIPTION_MAX`, `GIT_PR_COMMITS_MAX`, `GIT_PULL_REQUEST_BLOCKING_CODES`, `GIT_PULL_REQUEST_CODES`, `GitPullRequestCode`, `GitPullRequestCommit`, `GitPullRequestPush`, `GitPullRequestExisting`, `GitPullRequestView`, `GitPullRequestRequest`, `GitPullRequestCreateResult`, `GitPullRequestSuggestRequest`, `GitPullRequestSuggestion`.
+- `plugins/git/src/backend/git-runner.ts`: `GitRunOptions.env`, `ManagedCommandErrors`, `ManagedCommandSpec`, `runManagedCommand`.
+- `plugins/git/src/backend/gh-runner.ts`: `GH_TIMEOUT_MS`, `GhRunOptions`, `GhRunner`, `GhMissingError`, `GhTimeoutError`, `GhFailedError`, `ghEnvironment`, `ManagedGhRunnerOptions`, `ManagedGhRunner.run`, `ManagedGhRunner.dispose`.
+- `plugins/git/src/backend/git-parsers.ts`: `currentBranchArgv`, `pushRemoteArgv`, `remotesArgv`, `remotePushUrlsArgv`, `verifyCommitArgv`, `isAncestorArgv`, `revListNotArgv`, `prPushListArgv`, `prRangeCommitsArgv`, `prPushDetailArgv`, `pushArgv`, `setUpstreamArgv`, `rangeCountArgv`, `rangeDiffArgv`, `rangeSubjectsArgv`.
+- `plugins/git/src/backend/pull-request.ts`: `PullRequestRemote`, `parseRemoteAddress`, `isGitHubHost`, `firstBlockingCode`, `branchInWords`, `PullRequestCommitText`, `suggestPullRequestTexts`, `validatePullRequestRequest`, `classifyPushFailure`, `classifyCreateFailure`, `saysAlreadyExists`, `isPullRequestUrl`, `splitPullRequestSuggestion`, `buildPullRequestPrompt`.
+- `plugins/git/src/backend/services/GitPullRequestService.ts`: class `GitPullRequestService`, `GitPullRequestOptions`, `GitPullRequestTimeouts`, `configureEnvironment`, `resetRunner`, `useGhRunner`, `useTimeouts`, `dispose`, `view`, `create`.
+- `plugins/git/src/backend/services/GitCommitMessageService.ts`: class summary updated; `suggestPullRequest`; private `model`, `streamPrompt`.
+- `plugins/git/src/backend/http/GitController.ts`: `pullRequest`, `createPullRequest`, `suggestPullRequest`.
+- `plugins/git/src/shared/models/GitSettings.ts`: class description, `commitAiEnabled`, `commitModel` comments.
+- `tests/unit/plugins/git/git-support.ts`: `GITHUB_REMOTE_URL`, `GhAnswer`, `GhCall`, `FakeGh`, `installFakeGh`, `installGitOnlyPath`, `pushWrappedRunner`, `pullRequestService`.
+
+### What the screen (S4) needs to know
+
+- Route contracts are final: `GET /workspaces/:workspaceId/git/pull-request?base=&repo=&worktree=` → `GitPullRequestView`; `POST .../git/pull-request` with the seven confirmed fields plus `title`, `description`, `draft` (and optional `repo`/`worktree`) → HTTP 201 with `{ ok: true, number, url, created }` or `{ ok: false, code, pushed }`; `POST .../git/pull-request/suggest` with `{ from, head, description }` (plus optional `repo`/`worktree`) → HTTP 201 `{ title, description, provider, model }`. Validation errors are 400, non-loopback 403 before any lookup, unknown workspace 404, missing token 401.
+- `remoteHead` is `null` while the branch is not on GitHub; the confirmation must send the same seven fields the view showed (`remote`, `repository`, `baseRepository`, `branch`, `base`, `head`, `remoteHead`). After a refusal with `pushed: true` or a `changed` answer, read the state again: the next confirmation sends the new `remoteHead`.
+- 18 codes of `GitPullRequestCode` (`GIT_PULL_REQUEST_CODES`): 11 blocking (`detached`, `no-remote`, `remote-not-github`, `gh-missing`, `gh-signed-out`, `github-unreachable`, `repository-not-found`, `base-not-found`, `on-base`, `behind`, `no-commits`) and 7 of confirmation (`changed`, `push-signed-out`, `push-refused`, `push-timeout`, `draft-unsupported`, `not-allowed`, `create-failed`).
+- `view.push` absent only when GitHub already has the same head; otherwise `{ total, commits }` with at most 50 newest-first rows. `uncommitted` never blocks.
+- `host` is present when the push address parsed (`git.example.test` included) and absent for an unparseable or doubled address (copy command only for `host` values returned by the server).
