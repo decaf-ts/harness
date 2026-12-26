@@ -32,6 +32,8 @@ import { type IBrowserToolRegistries, registerBrowserTools } from "./tools/regis
 
 /** Channel the harness announces an archived session on. */
 export const SESSION_ARCHIVED_CHANNEL = "workspace/session-archived";
+/** Channel the harness announces a session deleted for good on. */
+export const SESSION_DELETED_CHANNEL = "workspace/session-deleted";
 
 /** Part of the harness bundle context the browser plugin uses. */
 export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus"> {
@@ -206,6 +208,28 @@ export async function activateBrowser(
       },
       ctx.context,
       { description: "Closes the browser of an archived session." }
+    )
+  );
+  const tabs = Service.get<BrowserTabService>("harness-browser-tabs");
+  ctx.effect(
+    ctx.bus.register(
+      SESSION_DELETED_CHANNEL,
+      "parallel",
+      async ({ sessionId }: { sessionId?: unknown }) => {
+        if (typeof sessionId !== "string" || sessionId.length === 0) return;
+        calls.forget(sessionId);
+        void runtime.cleanupSession(sessionId);
+        try {
+          await tabs.removeSession(sessionId, ctx.context);
+        } catch (error: unknown) {
+          Logging.for("HarnessBrowserPlugin").warn(
+            "browser: could not remove the tabs of a deleted conversation",
+            { sessionId, error: error instanceof Error ? error.message : String(error) }
+          );
+        }
+      },
+      ctx.context,
+      { description: "Removes the stored tabs of a deleted conversation." }
     )
   );
   if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));

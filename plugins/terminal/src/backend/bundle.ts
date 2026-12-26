@@ -171,6 +171,27 @@ export const terminalBundle: TerminalHarnessBundle = {
       );
       ctx.effect(
         ctx.bus.register(
+          "workspace/session-deleted",
+          "parallel",
+          async (payload: { sessionId?: unknown }) => {
+            if (typeof payload?.sessionId !== "string" || !payload.sessionId) return;
+            const sessionId = payload.sessionId;
+            void live.closeSessionTerminals(sessionId);
+            try {
+              await interactions.deleteSession(sessionId, ctx.context);
+            } catch (error: unknown) {
+              log.warn("terminal: could not remove the interactions of a deleted conversation", {
+                sessionId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }
+          },
+          ctx.context,
+          { description: "Removes the stored interactions of a deleted conversation." }
+        )
+      );
+      ctx.effect(
+        ctx.bus.register(
           "workspace/registry",
           "emit",
           (frame: { type?: unknown; workspaceId?: unknown }) => {
