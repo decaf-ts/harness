@@ -175,12 +175,12 @@ body.dark {
     --dcf-font-size: max(1rem, var(--dcf-font-size-narrow, 1rem));
   }
 }
-@media (min-width: 1400px) {
+@media (min-width: 2560px) {
   :root {
     --dcf-font-size: var(--dcf-font-size-wide, 1rem);
   }
 }
-@media (min-width: 1400px) and (pointer: coarse) {
+@media (min-width: 2560px) and (pointer: coarse) {
   :root {
     --dcf-font-size: max(1rem, var(--dcf-font-size-wide, 1rem));
   }

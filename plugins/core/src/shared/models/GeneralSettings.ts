@@ -133,7 +133,7 @@ export class GeneralSettings extends Model {
   })
   commandEnvFilter!: string[];
 
-  /** Text size of the application in windows narrower than 1400px, in pixels. */
+  /** Text size of the application in windows narrower than 2560px, in pixels. */
   @required()
   @min(MIN_CONVERSATION_FONT_SIZE)
   @max(MAX_CONVERSATION_FONT_SIZE)
@@ -145,7 +145,7 @@ export class GeneralSettings extends Model {
   })
   fontSize!: number;
 
-  /** Text size of the application in windows of 1400px or more, in pixels. */
+  /** Text size of the application in windows of 2560px or more, in pixels. */
   @required()
   @min(MIN_CONVERSATION_FONT_SIZE)
   @max(MAX_CONVERSATION_FONT_SIZE)

@@ -46,18 +46,18 @@ describe("the base text size in the stylesheet of the application", () => {
   };
   const both = { "--dcf-font-size-narrow": 12 / 16, "--dcf-font-size-wide": 20 / 16 };
 
-  it("is 14px, and 16px from 1400px on or with a finger, while the settings are the defaults", () => {
-    expect([size(1399), size(1400), size(800, {}, true), size(1400, {}, true)]).toEqual([14, 16, 16, 16]);
+  it("is 14px, and 16px from 2560px on or with a finger, while the settings are the defaults", () => {
+    expect([size(2559), size(2560), size(800, {}, true), size(2560, {}, true)]).toEqual([14, 16, 16, 16]);
   });
 
   it("takes each setting only in its own range of widths", () => {
-    expect([size(1399, both), size(1400, both)]).toEqual([12, 20]);
-    expect(size(1400, { "--dcf-font-size-narrow": 12 / 16 })).toBe(16);
-    expect(size(1399, { "--dcf-font-size-wide": 20 / 16 })).toBe(14);
+    expect([size(2559, both), size(2560, both)]).toEqual([12, 20]);
+    expect(size(2560, { "--dcf-font-size-narrow": 12 / 16 })).toBe(16);
+    expect(size(2559, { "--dcf-font-size-wide": 20 / 16 })).toBe(14);
   });
 
   it("never goes under 16px with a finger", () => {
     const small = { "--dcf-font-size-narrow": 12 / 16, "--dcf-font-size-wide": 12 / 16 };
-    expect([size(1399, small, true), size(1400, small, true), size(1400, both, true)]).toEqual([16, 16, 20]);
+    expect([size(2559, small, true), size(2560, small, true), size(2560, both, true)]).toEqual([16, 16, 20]);
   });
 });
