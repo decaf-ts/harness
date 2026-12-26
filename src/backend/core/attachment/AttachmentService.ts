@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import { randomUUID } from "node:crypto";
-import { chmod, constants, copyFile, mkdir, rm } from "node:fs/promises";
+import { chmod, constants, copyFile, mkdir, rm, stat, utimes } from "node:fs/promises";
+import type { Stats } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
   Adapter,
@@ -56,6 +57,28 @@ class AdapterBoundModelService<
   constructor(clazz: Constructor<M>, repository: Repo<M>) {
     super(clazz);
     this._repository = repository;
+  }
+}
+
+/**
+ * @description Whether a conversation view copy still matches its stored blob
+ * @summary Compares the copy's size and modification time with the stored
+ * blob's; copies are stamped with the blob's time when made, so an untouched
+ * copy matches and a changed or missing one does not.
+ * @param {Stats} source - stat of the stored content-addressed blob.
+ * @param {string} target - absolute path of the conversation view copy.
+ * @return {Promise<boolean>} true when the copy exists and is unchanged.
+ */
+async function copyIsCurrent(source: Stats, target: string): Promise<boolean> {
+  try {
+    const current = await stat(target);
+    return (
+      current.isFile() &&
+      current.size === source.size &&
+      Math.round(current.mtimeMs) === Math.round(source.mtimeMs)
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -251,14 +274,15 @@ export class AttachmentService extends Service {
 
   /**
    * @description Read-only path of one stored attachment inside a conversation view
-   * @summary Makes a fresh copy of the stored blob in the conversation's own
-   * attachment directory and returns its absolute path. `copyFile` uses a
-   * reflink where the filesystem supports it and falls back to a byte copy;
-   * the stored original is never hard-linked, modified or chmodded. A copy that
-   * was changed or removed is recreated from the original on the next call.
-   * The copy lives under the conversation's view and leaves when the
-   * conversation is archived. Returns undefined when the service has no local
-   * filesystem store (an injected memory blob store).
+   * @summary Keeps the conversation's copy of the stored blob and returns its
+   * absolute path, making a fresh copy only when the copy is missing or its
+   * size or modification time no longer matches the stored blob. `copyFile`
+   * uses a reflink where the filesystem supports it and falls back to a byte
+   * copy; the stored original is never hard-linked, modified or chmodded. A
+   * copied view keeps the blob's modification time so a later turn can tell an
+   * untouched copy from a changed one. The copy lives under the conversation's
+   * view and leaves when the conversation is archived. Returns undefined when
+   * the service has no local filesystem store (an injected memory blob store).
    * @param {string} sessionId - conversation that cites the attachment.
    * @param {string} id - attachment id.
    * @param {...MaybeContextualArg} args - request context carrying the owner.
@@ -287,17 +311,26 @@ export class AttachmentService extends Service {
     const folder = dirname(target);
     try {
       await mkdir(folder, { recursive: true });
-      await rm(target, { force: true });
-      await copyFile(source, target, constants.COPYFILE_FICLONE);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException)?.code;
-      if (code === "ENOENT") return undefined;
-      try {
+      const sourceStat = await stat(source);
+      if (!(await copyIsCurrent(sourceStat, target))) {
         await rm(target, { force: true });
-        await copyFile(source, target);
-      } catch {
-        return undefined;
+        try {
+          await copyFile(source, target, constants.COPYFILE_FICLONE);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return undefined;
+          await rm(target, { force: true });
+          await copyFile(source, target);
+        }
+        // Stamp the copy with the blob's modification time so the next call
+        // can tell an untouched copy from a changed one without reading it.
+        await utimes(
+          target,
+          sourceStat.atime,
+          new Date(Math.round(sourceStat.mtimeMs))
+        );
       }
+    } catch {
+      return undefined;
     }
     await chmod(target, 0o444).catch(() => undefined);
     log.debug(`Resolved read-only copy of attachment "${record.id}"`);
