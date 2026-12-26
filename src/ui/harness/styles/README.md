@@ -50,3 +50,15 @@ The look of the side menu is the library's (`ngx-decaf-imenu`): no stylesheet he
 active and widths are the library's. A set background makes the glass of the `hover` mode a 60% mix of it. The parts of
 ours inside the menu (actions, sessions list, footer controls) style themselves in their `theme.ts`. The scrollbar skin of
 `src/frontend/src/global.scss` leaves the two menu scrollers to the library.
+
+## Adding a variable later
+
+Add the value as `--dcf-harness-<slug>` in `tokens.css` (light on `:root`,
+dark on `.dcf-palette-dark` only when it differs). When the value overrides a
+for-angular variable, also declare `--<for-angular-name>:
+var(--dcf-harness-<slug>);` in `variables.css` and add a row to `TOKEN-MAP.md`.
+A theme preset that changes the value needs a group in `paletteTokens`
+(`theme-palette.service.ts`) — that service is the only place that decides
+which colour of a palette each token takes. Never declare bare `--dcf-*` or
+`--dcfh-*` names in `tokens.css`, and never inline a value literal in
+`variables.css`.
