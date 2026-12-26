@@ -471,6 +471,72 @@ describe('opening, closing and reopening tabs', () => {
     await settle(fixture);
     expect(store().isOpen('s1')).toBe(false);
     expect(store().tabs().filter((tab) => tab.context?.key === 's1')).toEqual([]);
+
+    const closeTab = (title: string) => {
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '[data-testid="harness-right-panel-tab"]'
+        )
+      ).find((candidate) => candidate.textContent?.trim() === title)!;
+      (button.nextElementSibling as HTMLButtonElement).click();
+    };
+
+    // Off, only the server had opened the panel: the server ends its tab, one "New tab" stays.
+    activeSessionId.set('s3');
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g3', title: 'guest3', sessionId: 's3' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest3']);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s3')).toBe(true);
+
+    // Off, the person opened the panel and closed its "New tab": the server ends the last tab, one "New tab" stays.
+    activeSessionId.set('s4');
+    await settle(fixture);
+    store().patch('s4', { open: true });
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g4', title: 'guest4', sessionId: 's4' }]);
+    await settle(fixture);
+    closeTab('harness.workspace.rightPanel.newTab');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest4']);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s4')).toBe(true);
+
+    // Default options: a panel the person had open closes when the server ends its last tab.
+    store().settings.set({ ...store().settings(), closeWithLastTab: true });
+    activeSessionId.set('s5');
+    await settle(fixture);
+    store().patch('s5', { open: true });
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g5', title: 'guest5', sessionId: 's5' }]);
+    await settle(fixture);
+    closeTab('harness.workspace.rightPanel.newTab');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest5']);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('s5')).toBe(false);
+
+    // Default options, only the server had opened the panel: it closes, and the next guest opens it again.
+    activeSessionId.set('s6');
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g6', title: 'guest6', sessionId: 's6' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest6']);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().state('s6')).toBeUndefined();
+    setRightPanelGuests('test.term', [{ key: 'g6b', title: 'guest6b', sessionId: 's6' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest6b']);
+    setRightPanelGuests('test.term', []);
     fixture.destroy();
   });
 

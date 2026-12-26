@@ -24,25 +24,31 @@ export class SidePanelPlugin extends HarnessPlugin {
   override readonly texts = { en, pt };
 
   private store?: DcfHarnessSidePanelStateService;
-  private api?: HarnessPluginApi;
+  private baseUrl = "";
+  private token?: () => string | undefined;
   private asked = false;
 
   /** Reads the settings once the key stops being `draft:` alone; a failed read asks again with the next key. */
   override start(): void {
     const store = inject(DcfHarnessSidePanelStateService);
-    const token = inject(HARNESS_UI_API_TOKEN, { optional: true });
     this.store = store;
-    this.api = { baseUrl: inject(HARNESS_UI_API_BASE), token: token?.() };
+    this.baseUrl = inject(HARNESS_UI_API_BASE);
+    this.token = inject(HARNESS_UI_API_TOKEN, { optional: true }) ?? undefined;
     effect(() => {
       const key = store.key();
       if (this.asked || key === LOADING_KEY) return;
       untracked(() => {
         this.asked = true;
-        void this.loadSettings(this.api!).catch(() => {
+        void this.loadSettings(this.api()).catch(() => {
           this.asked = false;
         });
       });
     });
+  }
+
+  /** Address and the token as it is now: a login does not reload the page. */
+  private api(): HarnessPluginApi {
+    return { baseUrl: this.baseUrl, token: this.token?.() };
   }
 
   /**

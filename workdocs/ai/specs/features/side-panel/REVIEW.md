@@ -179,3 +179,69 @@ Type checks (root, frontend, plugin) and lint: exit 0. Structure 423, side panel
 My tests ran on a copy of the committed head, outside the repository. Tokens: not available.
 
 APPROVED
+
+---
+
+# Step B, slices 1 and 2
+
+Commits: `0a3d269f` and `e64e40e4`, base `90032492`. The switch (slices 3 and 4) is not built and was not judged. My tests ran in a copy of `e64e40e4` outside the repository.
+
+## Findings that refuse
+
+### 1. Major: after a login the settings are never read (criterion 9)
+
+`plugins/side-panel/src/ui/plugin.ts:35`: `start()` runs when the application starts and keeps the value of the token (`token: token?.()`) for ever. The login form stores the token and
+goes to `/home` with no reload (`src/frontend/src/app/handlers/LoginHandler.ts`). So on a server with a token, every read after the login goes without it, is refused, and is asked again
+with the same missing token. The saved values are ignored until the page is loaded again.
+
+How to see it: a test of `plugin.spec.ts` with a token that is `undefined` at `start` and `"tok"` after it, a server that answers 401 without it, and three conversations.
+
+| | Requests | Settings |
+| --- | --- | --- |
+| required | `Bearer tok` in the first read after the login | the saved ones, `closedTabs` 3 |
+| printed | `P1 sent [null,null,null]` | `{"closedTabs":8,"openInNewConversation":false,"closeWithLastTab":true}`; `expected 8 to be 3` |
+
+Smallest correction: keep the function, and call it in the effect, at each read. Add this test.
+
+### 2. Major: with "close with the last tab" off, a last tab ended by the server leaves no "New tab" (criterion 7)
+
+`plugins/side-panel/src/ui/components/tabs/tabs.component.ts:816`: `showGuests` takes the tab out with `store.remove` and never reaches `shutIfEmpty`, the owner of this decision. The criterion
+says "WHEN the last tab of the session on screen closes ... also when only the server had opened it". The test of C11 closes the guest with the cross, so it passes with the criterion false.
+
+| Setting off, one guest tab, the server drops it | Required | Printed |
+| --- | --- | --- |
+| nothing stored (only the server opened the panel) | open, one "New tab" | `P2a open= false titles= []`: the panel closes |
+| opened by the person, who closed "New tab" | open, one "New tab" | `P2b open= true titles= []`: open and empty |
+
+Smallest correction: after that removal, when the setting is off, call `shutIfEmpty` with the key of the tab. Not when it is on: it would store `open: false`, and the next guest would no longer open the panel, which it
+does today. Add both cases to C11.
+If the planner meant only a close by the person, criterion 7 has to say so; the second case would still leave an empty panel.
+
+## Notes
+
+- Already so at the base, with the default settings: the second case above also leaves the panel open and empty (`P2c default open= true titles= []`). Outside this work; it deserves a BUG file, which this dispatch does not let me write.
+- `recentlyClosed` cuts by `settings().closedTabs` again, although `remember` and `keepClosed` of the state service already keep the list within it. One of the two is enough.
+- The three flagged decisions are right: trimming what is remembered (the plan asks "at once, for what is already remembered too"), `applySettings` as the one place that converts, and the two extra texts, which the model names.
+- The scripts of `code-reviewer` say BLOCK, 75/100, for a "hardcoded secret" in `plugin.spec.ts`: it is the made-up word `tok` of a test. No sensitive data, private path or name of an AI in the two commits.
+
+## Looked at and right, by my own tests
+
+Close all in two panes with the setting off; a file of a hidden session deleted, with the other session closed; a guest of a session in another workspace with the panel closed (`w2`, `/two`, still closed); a draft closed by the person stays closed with its first message, and an existing conversation keeps its state.
+By reading: one owner for "whose tab is it" (`belongsTo`), no constant left beside the settings, the light entry reaches no component, no structure rule changed.
+
+## Gates
+
+| Gate | Result |
+| --- | --- |
+| Type checks: root, plugin, frontend | exit 0 |
+| `npm run lint` | exit 1, 2 errors and 44 warnings, as in the baseline of the report; `npx eslint plugins/side-panel` exit 0 |
+| Run screen (C1 to C4, C8, C9, C11, C12) | the 55 tests of the delivery pass; 3 of my 8 fail (findings 1 and 2) |
+| Run settings (C5 to C7) | 15 passed |
+| Run structure (C13) and the check of the titles | 678 passed; exit 0 |
+| C22, `lock.mjs --check` | exit 0 |
+| `npm ci --dry-run --legacy-peer-deps --offline` | exit 0, the lock file unchanged |
+| C10, C14 to C21 | come with the switch |
+
+Tokens: not available.
+
+CHANGES REQUESTED

@@ -812,9 +812,11 @@ export class DcfHarnessSidePanelTabsComponent {
       }
       for (const tab of this.tabs()) {
         if (!tab.guest || tab.entryId !== entryId || !tab.instance) continue;
-        if (!listed.has(this.guestKey(tab.context?.key ?? current, entryId, tab.instance.key))) {
-          this.store.remove(tab.id);
-        }
+        const key = tab.context?.key ?? current;
+        if (listed.has(this.guestKey(key, entryId, tab.instance.key))) continue;
+        this.store.remove(tab.id);
+        // The server ended the tab: with the setting off the panel stays on "New tab"; with it on, a panel the person had open closes.
+        if (!this.store.settings().closeWithLastTab || this.store.state(key)?.open) this.shutIfEmpty(key);
       }
       for (const { sessionId, ...instance } of guests) {
         const key = sessionId ?? current;
@@ -967,14 +969,12 @@ export class DcfHarnessSidePanelTabsComponent {
     if (key === this.store.key()) this.handleAddTab();
   }
 
-  /** Closed tabs of the session on screen whose entry can open, at most the setting says. */
+  /** Closed tabs of the session on screen whose entry can open; the state service keeps them within the setting. */
   protected readonly recentlyClosed = computed(() =>
-    (this.store.closedTabs()[this.store.key()] ?? [])
-      .slice(0, this.store.settings().closedTabs)
-      .flatMap((tab) => {
-        const entry = this.entries().find((candidate) => candidate.id === tab.entryId);
-        return entry && this.isEntryAvailable(entry) ? [{ tab, entry }] : [];
-      })
+    (this.store.closedTabs()[this.store.key()] ?? []).flatMap((tab) => {
+      const entry = this.entries().find((candidate) => candidate.id === tab.entryId);
+      return entry && this.isEntryAvailable(entry) ? [{ tab, entry }] : [];
+    })
   );
 
   /** Opens a closed tab again; an entry that opens per tab gets a new one. */

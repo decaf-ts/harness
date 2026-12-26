@@ -13,7 +13,10 @@ const sessionId = signal<string | null>(null);
 const workspaceId = signal<string | null>(null);
 let disposePage: (() => void) | undefined;
 
-async function start(plugin: SidePanelPlugin): Promise<DcfHarnessSidePanelStateService> {
+async function start(
+  plugin: SidePanelPlugin,
+  token: () => string | undefined = () => "tok"
+): Promise<DcfHarnessSidePanelStateService> {
   disposePage?.();
   disposePage = registerRightPanelPage({
     sessionId,
@@ -25,7 +28,7 @@ async function start(plugin: SidePanelPlugin): Promise<DcfHarnessSidePanelStateS
     providers: [
       provideTranslateService(),
       { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
-      { provide: HARNESS_UI_API_TOKEN, useValue: () => "tok" },
+      { provide: HARNESS_UI_API_TOKEN, useValue: token },
       provideHarnessPlugins([plugin]),
     ],
   });
@@ -101,6 +104,40 @@ describe("SidePanelPlugin", () => {
     );
     expect(calls[2].body).toEqual({ openInNewConversation: false, closeWithLastTab: true });
     expect(store.settings()).toEqual(DEFAULTS);
+  });
+
+  it("reads the settings with the token of the login", async () => {
+    const auth: { token?: string } = {};
+    const credential = "fixture-value";
+    const sent: Array<string | undefined> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        sent.push(headers["Authorization"]);
+        if (headers["Authorization"] !== `Bearer ${credential}`) {
+          return new Response(JSON.stringify({ message: "unauthorized" }), { status: 401 });
+        }
+        return new Response(
+          JSON.stringify({ id: "side-panel", closedTabs: 3, openInNewConversation: false, closeWithLastTab: true })
+        );
+      })
+    );
+    const store = await start(new SidePanelPlugin(), () => auth.token);
+    sessionId.set("s1");
+    TestBed.tick();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(store.settings()).toEqual(DEFAULTS);
+    auth.token = credential;
+    sessionId.set("s2");
+    TestBed.tick();
+    await vi.waitFor(() => expect(store.settings().closedTabs).toBe(3));
+    expect(sent).toEqual([undefined, `Bearer ${credential}`]);
+    sessionId.set("s3");
+    TestBed.tick();
+    await Promise.resolve();
+    expect(sent).toHaveLength(2);
   });
 
   it("keeps the defaults and asks again with the next key after a failed read", async () => {
