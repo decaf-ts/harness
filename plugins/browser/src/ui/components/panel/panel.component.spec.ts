@@ -12,6 +12,7 @@ import type { Observable } from 'rxjs';
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NgxMediaService } from '@decaf-ts/for-angular';
+import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { BROWSER_PERMISSIONS } from '../../../shared/permissions.js';
 import type {
   BrowserClientCommand,
@@ -149,7 +150,11 @@ function permState(overrides: Partial<IBrowserPermStateEvent> = {}): IBrowserPer
 describe('BrowserPanelComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [mediaProvider(), { provide: TranslateService, useValue: createTranslateStub() }],
+      providers: [
+        mediaProvider(),
+        { provide: TranslateService, useValue: createTranslateStub() },
+        { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },
+      ],
     });
   });
 
@@ -195,17 +200,12 @@ describe('BrowserPanelComponent', () => {
   });
 
   it('does not ship fake data as default behaviour and never shows a no-session restriction', async () => {
-    // A server without the plugin, over the real feed.
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
-    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    const { fixture } = await mount();
     fixture.detectChanges();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(byTestId(fixture, 'browser-blocked')).toBeTruthy();
-    });
-    expect(byTestId(fixture, 'browser-blocked')?.textContent).not.toContain('browser.noSession');
+    expect(byTestId(fixture, 'browser-toolbar')).toBeTruthy();
+    expect(byTestId(fixture, 'browser-blocked')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('browser.noSession');
     expect(byTestId(fixture, 'browser-tabs')).toBeNull();
-    expect(byTestId(fixture, 'browser-stage')).toBeNull();
   });
 
   it('works without a session: toolbar and address bar stay enabled and navigation sends commands', async () => {
@@ -526,6 +526,41 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(third.fixture, 'browser-blocked')?.textContent).toContain('browser.screencastLaunchFailed');
   });
 
+  it('C49 shows the reason of a Node without a WebSocket in place of the lost notice, and stops trying', async () => {
+    vi.useFakeTimers();
+    const reason =
+      'Node v22.17.0 cannot filter WebSocket upgrades; the terminal and the live image need Node ^22.21.0 || >=24.9.0';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ state: 'ready', chrome: {}, activeSessions: 0, cause: reason }), {
+            status: 200,
+          })
+      )
+    );
+    try {
+      const { fixture, feed } = await mount();
+      for (const delay of [500, 1000, 2000, 4000, 8000, 8000, 8000, 8000]) {
+        feed.emitClose(1006);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(delay);
+        fixture.detectChanges();
+      }
+      feed.emitClose(1006);
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(byTestId(fixture, 'browser-lost-reason')?.textContent).toBe(reason);
+      });
+      expect(feed.openCount).toBe(9);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(feed.openCount).toBe(9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('[C69] offers the download when the server has no browser and opens the view again once it is ready', async () => {
     const { fixture, feed } = await mount();
     const noChrome: IBrowserNoChromeInfo = {
@@ -667,6 +702,7 @@ describe('BrowserPanelComponent: show browser window', () => {
         mediaProvider(),
         { provide: TranslateService, useValue: createTranslateStub() },
         { provide: BROWSER_SETTINGS_CLIENT, useValue: { read: async () => host, writeHeadless } },
+        { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },
       ],
     });
   });
@@ -764,6 +800,7 @@ describe('BrowserPanelComponent: picked elements', () => {
         mediaProvider(),
         { provide: TranslateService, useValue: createTranslateStub() },
         ...(provideChat ? [{ provide: BROWSER_PICK_CHAT, useValue: chat }] : []),
+        { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },
       ],
     });
     const feed = new TestFeed();
@@ -816,7 +853,11 @@ describe('BrowserPanelComponent: picked elements', () => {
       resized();
     };
     TestBed.configureTestingModule({
-      providers: [mediaProvider(), { provide: TranslateService, useValue: createTranslateStub() }],
+      providers: [
+        mediaProvider(),
+        { provide: TranslateService, useValue: createTranslateStub() },
+        { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },
+      ],
     });
     const feed = new TestFeed();
     const fixture = TestBed.createComponent(BrowserPanelComponent);

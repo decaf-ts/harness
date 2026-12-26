@@ -33,7 +33,7 @@ const TREE: Record<string, readonly string[]> = {
     "models/",
     "http/",
     "services/",
-    "live/",
+    "updates/",
     "install/",
     "browser/",
     "cdp/",
@@ -53,7 +53,7 @@ const TREE: Record<string, readonly string[]> = {
     "BrowserTabService.ts",
   ],
   "backend/models/": ["BrowserTabRecord.ts"],
-  "backend/live/": ["BrowserInstallStream.ts", "BrowserViewStream.ts"],
+  "backend/updates/": ["BrowserSources.ts"],
   "backend/install/": ["installer.ts", "playwright-installer.ts", "privilege-runner.ts"],
   "ui/": [
     "public-api.ts",
@@ -71,10 +71,8 @@ const TREE: Record<string, readonly string[]> = {
   "ui/transport/": [
     "feed.ts",
     "install-feed.ts",
-    "install.stream.ts",
     "pick-chat.ts",
     "settings-client.ts",
-    "view.stream.ts",
   ],
 };
 

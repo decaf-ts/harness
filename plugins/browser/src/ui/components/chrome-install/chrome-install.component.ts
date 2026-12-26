@@ -30,6 +30,7 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { IBrowserInstallEvent, IBrowserNoChromeInfo } from "../../../shared/protocol.js";
 import { createInstallFlow, installView } from "../../helpers/install-flow.js";
 import type { IInstallFlow, IInstallView } from "../../helpers/install-flow.js";
@@ -63,6 +64,7 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly createFeed = inject(BROWSER_INSTALL_FEED);
+  private readonly updates = inject(HARNESS_UPDATES);
 
   /** What the server searched and what it can download. */
   readonly info = input.required<IBrowserNoChromeInfo>();
@@ -135,10 +137,13 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
   protected handleDownload(): void {
     const flow =
       this.flow() ??
-      createInstallFlow(this.createFeed({ baseUrl: this.apiBaseUrl(), token: this.apiToken() }), {
-        onEvent: (event) => this.installEvent.set(event),
-        onReady: () => this.readyEvent.emit(),
-      });
+      createInstallFlow(
+        this.createFeed({ baseUrl: this.apiBaseUrl(), token: this.apiToken(), updates: this.updates }),
+        {
+          onEvent: (event) => this.installEvent.set(event),
+          onReady: () => this.readyEvent.emit(),
+        }
+      );
     this.flow.set(flow);
     flow.download();
   }

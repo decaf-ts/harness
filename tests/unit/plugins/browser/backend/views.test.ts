@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { BrowserManager } from "../../../../../plugins/browser/src/backend/browser/manager";
 import { BrowserController } from "../../../../../plugins/browser/src/backend/http/BrowserController";
+import { BrowserViewSource } from "../../../../../plugins/browser/src/backend/updates/BrowserSources";
 import { FramePacer } from "../../../../../plugins/browser/src/backend/screencast/core";
 import {
   type IScreencastRegistryOptions,
@@ -16,6 +17,7 @@ import {
   type IBrowserNoChromeInfo,
   type IBrowserViewSink,
   type IBrowserViewSource,
+  browserViewId,
 } from "../../../../../plugins/browser/src/shared/index";
 import { eventually, FakeDriver, type FakePage, type FakeSession, launchConfig, type Reply } from "./fakes";
 import { describe, it, expect, afterEach, vi, type Mocked } from "vitest";
@@ -71,7 +73,8 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
   });
   const attach = (viewId: string, sessionId?: string): Viewer => {
     const viewer = new Viewer();
-    registry.attach(viewId, viewer, { harnessPort: HARNESS_PORT, ...(sessionId ? { sessionId } : {}) });
+    registry.attach(viewId, viewer, { ...(sessionId ? { sessionId } : {}) });
+    registry.setHarnessPort(viewId, HARNESS_PORT);
     return viewer;
   };
   /** Opens a view of its own and returns its page and protocol session. */
@@ -238,7 +241,7 @@ describe("commands", () => {
         status: (code: number) => ((answer[0] = code), response),
         json: (json: unknown) => (answer[1] = json),
       };
-      await routes.command(viewId, command, body, response as never);
+      await routes.command(viewId, command, body, { socket: { localPort: HARNESS_PORT } }, response as never);
       return answer;
     };
   }
@@ -253,7 +256,7 @@ describe("commands", () => {
   });
 
   it("[C32] refuses a malformed or unknown command without reaching the view", async () => {
-    const source = { command: vi.fn(), open: vi.fn() } as unknown as Mocked<IBrowserViewSource>;
+    const source = { command: vi.fn(), open: vi.fn(), setHarnessPort: vi.fn() } as unknown as Mocked<IBrowserViewSource>;
     const post = controller(source);
     const bad: [string, unknown][] = [
       ["explode", { t: "explode" }],
@@ -313,21 +316,14 @@ describe("commands", () => {
     expect(own.browsers[0]!.pages[0]!.goto).toHaveBeenCalledTimes(1);
   });
 
-  it("answers 410 for a view id that cannot exist, so the panel reports it gone", async () => {
+  it("refuses a view id that cannot exist with 410, so the panel reports it gone", async () => {
     const source = { attach: vi.fn() } as unknown as IBrowserViewSource;
-    class TestController extends BrowserController {
-      protected override views(): IBrowserViewSource {
-        return source;
-      }
-    }
-    const answer: [number, any] = [0, undefined];
-    const response = {
-      status: (code: number) => ((answer[0] = code), response),
-      json: (body: unknown) => (answer[1] = body),
-    };
-    new TestController(undefined as never).stream("x".repeat(129), undefined, {}, response as never);
-    expect(answer[0]).toBe(410);
-    expect(answer[1]).toMatchObject({ statusCode: 410, message: "The browser view does not exist" });
+    const items = new BrowserViewSource(source);
+    await expect(items.check(browserViewId("x".repeat(129)))).rejects.toMatchObject({
+      code: 410,
+    });
+    await expect(items.check(browserViewId("v1"))).resolves.toBeUndefined();
+    await expect(items.check("not a view")).rejects.toMatchObject({ code: 410 });
     expect(source.attach).not.toHaveBeenCalled();
   });
 
@@ -903,9 +899,13 @@ describe("carrier seam", () => {
   it("[C63] drives the transport through a source with no Chromium behind it", async () => {
     const sinks = new Map<string, IBrowserViewSink>();
     const seen: string[] = [];
+    const ports: Array<number | undefined> = [];
     const source: IBrowserViewSource = {
       attach: (viewId, sink) => void sinks.set(viewId, sink),
-      detach: (viewId) => void sinks.delete(viewId),
+      detach: (viewId, sink) => {
+        if (!sink || sinks.get(viewId) === sink) sinks.delete(viewId);
+      },
+      setHarnessPort: (_viewId, port) => void ports.push(port),
       open: async () => undefined,
       command: async (viewId, command) => {
         seen.push(command.t);
@@ -922,34 +922,27 @@ describe("carrier seam", () => {
         return source;
       }
     }
-    const written: string[] = [];
-    const closing: (() => void)[] = [];
+    const pieces: unknown[] = [];
+    const items = new BrowserViewSource(source);
+    const stop = await items.open(browserViewId("v1"), async (piece) => void pieces.push(piece));
+    const answer: [number, any] = [0, undefined];
     const response = {
-      writableEnded: false,
-      destroyed: false,
-      writeHead: vi.fn(),
-      write: (chunk: string) => (written.push(chunk), true),
-      end: () => ((response.writableEnded = true), closing.forEach((listener) => listener())),
-      on: (event: string, listener: () => void) => event === "close" && closing.push(listener),
-      off: () => undefined,
-      status: () => response,
-      json: vi.fn(),
+      status: (code: number) => ((answer[0] = code), response),
+      json: (body: unknown) => ((answer[1] = body), response),
     };
     const routes = new CarrierController(undefined as never);
-    routes.stream("v1", undefined, { socket: { localPort: 1 } }, response as never);
-    expect(response.writeHead).toHaveBeenCalledWith(
-      200,
-      expect.objectContaining({ "content-type": "text/event-stream" })
-    );
-    await routes.command("v1", "open", OPEN, response as never);
-    await routes.command("v1", "back", { t: "back" }, response as never);
-    expect(response.json).toHaveBeenLastCalledWith({ ok: true });
+    const request = { socket: { localPort: 1 } };
+    await routes.command("v1", "open", OPEN, request, response as never);
+    await routes.command("v1", "back", { t: "back" }, request, response as never);
+    expect(answer).toEqual([200, { ok: true }]);
     await source.close("v1");
+    stop();
     expect(seen).toEqual(["open", "back"]);
-    expect(written[0]).toBe(
-      `event: state\ndata: {"t":"state","url":"http://site.test/","title":"","loading":false,"canBack":false,"canForward":false}\n\n`
-    );
-    expect(written[1]).toBe('event: close\ndata: {"t":"close","code":1012,"reason":"done"}\n\n');
+    expect(ports).toEqual([1, 1]);
+    expect(pieces).toEqual([
+      { t: "state", url: "http://site.test/", title: "", loading: false, canBack: false, canForward: false },
+      { t: "close", code: 1012, reason: "done" },
+    ]);
     expect(sinks.size).toBe(0);
   });
 });

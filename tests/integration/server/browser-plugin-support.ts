@@ -3,6 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { CONNECTION_TYPE } from "../../../src/shared/updates";
+import {
+  BROWSER_INSTALL_UPDATES,
+  BROWSER_VIEW_UPDATES,
+} from "../../../plugins/browser/src/shared/constants";
+import { browserViewId } from "../../../plugins/browser/src/shared/view-source";
 
 export const BROWSER_PLUGIN = "@decaf-ts/harness-browser";
 export const CHROME = "/usr/bin/google-chrome";
@@ -78,46 +85,65 @@ export async function pretendHost(externalsDir: string, launching: string[] = []
   return host;
 }
 
-/** One event read from a stream. */
-export interface ReceivedEvent {
-  event: string;
-  data: Record<string, any>;
+/** One event read from an updates item of the mock server. */
+export interface ItemReader<T = Record<string, any>> {
+  readonly pieces: T[];
+  until(t: string, accept?: (piece: any) => boolean): Promise<any>;
+  readonly lost: () => number;
+  close(): void;
 }
 
-/** Reads the events of a plugin stream until it is closed. */
-export async function openStream(url: string) {
-  const abort = new AbortController();
-  const response = await fetch(url, { signal: abort.signal });
-  const events: ReceivedEvent[] = [];
-  let ended = false;
-  void (async () => {
-    let buffer = "";
-    const decoder = new TextDecoder();
-    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-      buffer += decoder.decode(chunk, { stream: true });
-      const blocks = buffer.split("\n\n");
-      buffer = blocks.pop()!;
-      for (const block of blocks) {
-        const field = (name: string) => new RegExp(`^${name}: (.*)$`, "m").exec(block)?.[1];
-        if (field("event")) events.push({ event: field("event")!, data: JSON.parse(field("data")!) });
-      }
+/** Observes one item through the real updates entry of the page, by WebSocket. */
+export function openItem<T = Record<string, any>>(
+  baseUrl: string,
+  name: string,
+  id: string,
+  token?: string
+): ItemReader<T> {
+  const adapter = new ConnectionAdapter(CONNECTION_TYPE.WEBSOCKET, {
+    baseUrl,
+    ...(token ? { token: () => token } : {}),
+  });
+  const pieces: T[] = [];
+  let lostCount = 0;
+  const stop = adapter.item(
+    name,
+    id,
+    (piece) => {
+      if (piece !== undefined) pieces.push(piece as T);
+    },
+    {
+      lost: () => {
+        lostCount += 1;
+      },
     }
-    ended = true;
-  })().catch(() => (ended = true));
-  const until = async (
-    name: string,
-    accept: (data: Record<string, any>) => boolean = () => true
-  ): Promise<Record<string, any>> => {
+  );
+  const until = async (t: string, accept: (piece: any) => boolean = () => true): Promise<any> => {
     const deadline = Date.now() + 10_000;
     for (;;) {
-      const found = events.find((entry) => entry.event === name && accept(entry.data));
-      if (found) return found.data;
+      const found = pieces.find((piece: any) => piece?.t === t && accept(piece));
+      if (found) return found;
       if (Date.now() > deadline)
-        throw new Error(`No "${name}" event among: ${events.map((entry) => entry.event).join()}`);
+        throw new Error(`No "${t}" event among: ${pieces.map((piece: any) => piece?.t).join()}`);
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   };
-  return { response, events, until, close: () => abort.abort(), ended: () => ended };
+  return { pieces, until, lost: () => lostCount, close: () => stop() };
+}
+
+/** Observes the `BrowserView` item of one view. */
+export function openView(
+  baseUrl: string,
+  viewId: string,
+  sessionId?: string,
+  token?: string
+): ItemReader {
+  return openItem(baseUrl, BROWSER_VIEW_UPDATES, browserViewId(viewId, sessionId ?? null), token);
+}
+
+/** Observes the `BrowserInstall` item `all`. */
+export function openInstall(baseUrl: string, token?: string): ItemReader {
+  return openItem(baseUrl, BROWSER_INSTALL_UPDATES, "all", token);
 }
 
 export { libService };

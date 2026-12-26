@@ -173,7 +173,8 @@ const unresolvedResolver: BrowserHostResolver = async () => {
  * @param {string} raw - candidate URL.
  * @param {string} allowedLoopback - comma-separated loopback allowlist.
  * @param {BrowserHostResolver} [resolve] - DNS resolver (fail-closed when absent).
- * @param {number} [harnessPort] - running harness server port.
+ * @param {number|null} [harnessPort] - running harness server port; `null` when it is not known,
+ * so every loopback address counts as the harness.
  * @returns {Promise<BrowserUrlVerdict>} verdict.
  * @function urlPolicy
  */
@@ -181,7 +182,7 @@ export async function urlPolicy(
   raw: string,
   allowedLoopback: string,
   resolve: BrowserHostResolver = unresolvedResolver,
-  harnessPort?: number
+  harnessPort?: number | null
 ): Promise<BrowserUrlVerdict> {
   let parsed: URL;
   try {
@@ -210,7 +211,7 @@ export async function urlPolicy(
   }
   if (classes.some((entry) => entry.kind === "link-local")) return { ok: false, reason: "link-local" };
   if (classes.some((entry) => entry.kind === "loopback")) {
-    if (harnessPort !== undefined && effectivePortOf(parsed) === harnessPort) {
+    if (harnessPort === null || (harnessPort !== undefined && effectivePortOf(parsed) === harnessPort)) {
       return { ok: false, reason: "harness" };
     }
     if (ipVersion(host) !== 0) return { ok: true, url: parsed.toString() };

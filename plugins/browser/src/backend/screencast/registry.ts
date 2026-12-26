@@ -122,8 +122,13 @@ export class ScreencastRegistry implements IBrowserViewSource {
     clearTimeout(entry.grace);
     entry.sessionId = options.sessionId;
     entry.usedAt = Date.now();
-    entry.harnessPort = options.harnessPort;
     entry.view.setSink(sink);
+  }
+
+  setHarnessPort(viewId: string, harnessPort?: number): void {
+    const entry = this.entries.get(viewId);
+    if (entry === undefined) return;
+    entry.harnessPort = harnessPort;
   }
 
   detach(viewId: string, sink?: IBrowserViewSink): void {
@@ -232,7 +237,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
           url,
           [this.options.allowedLoopback, entry.allowedLoopback].filter((list) => list.trim() !== "").join(","),
           this.options.resolveHost ?? resolveHost,
-          entry.harnessPort
+          entry.harnessPort ?? null
         ),
       permissions: () => this.permissionsOf(entry),
       log: (message) => this.options.log?.(message),

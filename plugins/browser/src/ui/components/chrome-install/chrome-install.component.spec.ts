@@ -9,6 +9,7 @@ import { of } from "rxjs";
 import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NgxMediaService } from "@decaf-ts/for-angular";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type {
   IBrowserInstallEvent,
   IBrowserInstallFeed,
@@ -78,6 +79,7 @@ describe("DcfHarnessBrowserChromeInstallComponent", () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: BROWSER_INSTALL_FEED, useValue: createFeed },
+        { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },
         {
           provide: NgxMediaService,
           useValue: {
@@ -153,7 +155,13 @@ describe("DcfHarnessBrowserChromeInstallComponent", () => {
   it("[C69] follows the install and reports ready once", () => {
     button("browser-download-chrome").focus();
     click("browser-download-chrome");
-    expect(createFeed).toHaveBeenCalledWith({ baseUrl: "http://harness.test", token: undefined });
+    expect(createFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseUrl: "http://harness.test",
+        token: undefined,
+        updates: expect.objectContaining({ observe: expect.any(Function) }),
+      })
+    );
     expect(feed.start).toHaveBeenCalledTimes(1);
     expect(button("browser-download-chrome").disabled).toBe(true);
     expect(document.activeElement).toBe(button("browser-download-cancel"));

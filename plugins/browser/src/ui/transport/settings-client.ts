@@ -4,7 +4,7 @@
  */
 import { InjectionToken } from "@angular/core";
 import type { IBrowserHostSettings } from "../../shared/protocol.js";
-import { authorization } from "../helpers/event-stream.js";
+import { authorization } from "./feed.js";
 
 /** Server address and token of one call. */
 export interface IBrowserSettingsRequest {

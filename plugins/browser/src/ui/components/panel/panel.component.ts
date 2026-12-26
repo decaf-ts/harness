@@ -58,8 +58,9 @@ import type {
   IBrowserStateEvent,
   IBrowserTab,
 } from "../../../shared/protocol.js";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { IBrowserFeed, IBrowserFeedHandlers } from "../../transport/feed.js";
-import { createHttpBrowserFeed } from "../../transport/feed.js";
+import { authorization, createHttpBrowserFeed } from "../../transport/feed.js";
 import { DcfHarnessBrowserChromeInstallComponent } from "../chrome-install/chrome-install.component.js";
 import { normalizeBrowserUrl } from "../../helpers/client-url-policy.js";
 import { devFixtureAllowed } from "../../helpers/dev-fixture.js";
@@ -151,6 +152,7 @@ export class BrowserPanelComponent implements IDecafComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly settingsClient = inject(BROWSER_SETTINGS_CLIENT);
   private readonly pickChat = inject(BROWSER_PICK_CHAT, { optional: true });
+  private readonly updates = inject(HARNESS_UPDATES);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -204,6 +206,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly message = signal<string | null>(null);
   /** Reason reported when no Chrome is available. */
   protected readonly noChromeReason = signal("");
+  /** Reason reported when the connection was lost, for example a Node that takes no WebSocket. */
+  protected readonly lostReason = signal("");
   /** Last state of the in-app install, kept until a page shows. */
   protected readonly installEvent = signal<IBrowserInstallEvent>({ t: "install", state: "idle" });
   /** What the server says about the missing browser; absent from older servers. */
@@ -573,6 +577,7 @@ export class BrowserPanelComponent implements IDecafComponent {
     }
     this.feedFactory = () => this.resolveFeed(config);
     this.status.set("connecting");
+    this.lostReason.set("");
     // A hidden panel opens its stream when it is shown.
     if (!this.suspended) void this.startFeed(generation);
   }
@@ -616,6 +621,7 @@ export class BrowserPanelComponent implements IDecafComponent {
       ...(config.sessionId ? { sessionId: config.sessionId } : {}),
       viewId: config.viewId,
       token: config.token,
+      updates: this.updates,
     });
   }
 
@@ -701,6 +707,8 @@ export class BrowserPanelComponent implements IDecafComponent {
     }
     if (plan.kind === "lost") {
       this.status.set("lost");
+      this.lostReason.set("");
+      void this.readLostReason(this.feedGeneration);
       return;
     }
     if (plan.notice === "gone") {
@@ -720,6 +728,25 @@ export class BrowserPanelComponent implements IDecafComponent {
       this.status.update((current) =>
         current === "no-chrome" ? current : "launch-failed"
       );
+    }
+  }
+
+  /**
+   * Asks the server why the connection is lost, and shows its reason: a Node that takes no
+   * WebSocket says so with the range that works, in the place of the generic lost notice.
+   */
+  private async readLostReason(generation: number): Promise<void> {
+    try {
+      const base = (this.apiBaseUrl() ?? "").replace(/\/$/u, "");
+      const response = await fetch(`${base}/browser/chrome/status`, {
+        headers: authorization(this.apiToken()),
+      });
+      if (!response.ok) return;
+      const body = (await response.json()) as { cause?: unknown };
+      if (this.destroyed || generation !== this.feedGeneration || this.status() !== "lost") return;
+      if (typeof body.cause === "string" && body.cause.length > 0) this.lostReason.set(body.cause);
+    } catch {
+      // Without the status route the lost notice stays as it was.
     }
   }
 

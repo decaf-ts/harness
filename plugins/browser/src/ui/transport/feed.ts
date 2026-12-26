@@ -1,15 +1,17 @@
 /**
  * @module harness-browser/ui/transport/feed
- * @description Feed contract and HTTP/SSE feed factory used by the browser panel.
+ * @description Feed contract and HTTP feed factory used by the browser panel.
  */
+import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import {
   BROWSER_BACKEND_UNAVAILABLE_CODE,
   BROWSER_SESSIONS_PATH,
   BROWSER_UNAUTHORIZED_CODE,
   BROWSER_VIEW_PATH,
+  BROWSER_VIEW_UPDATES,
 } from "../../shared/constants.js";
 import type { BrowserClientCommand, BrowserServerEvent } from "../../shared/protocol.js";
-import { authorization, readEventStream } from "../helpers/event-stream.js";
+import { browserViewId } from "../../shared/view-source.js";
 
 /** Handlers a panel passes to a browser feed. */
 export interface IBrowserFeedHandlers {
@@ -21,7 +23,7 @@ export interface IBrowserFeedHandlers {
   onClose?(code: number, reason?: string): void;
 }
 
-/** Transport used by the browser panel (SSE + REST in production, fake feed in dev/specs). */
+/** Transport used by the browser panel (updates entry + REST in production, fake feed in dev/specs). */
 export interface IBrowserFeed {
   /** Opens the feed and registers its handlers. */
   open(handlers: IBrowserFeedHandlers): void;
@@ -39,8 +41,15 @@ export interface IHttpBrowserFeedOptions {
   readonly sessionId?: string;
   /** View id of the view. */
   readonly viewId: string;
-  /** Optional bearer token of the stream and of the commands, sent as a header. */
+  /** Optional bearer token of the commands, sent as a header. */
   readonly token?: string;
+  /** The updates entry of the plugin's injector, carrying the `BrowserView` item of the view. */
+  readonly updates: HarnessUpdates;
+}
+
+/** The headers that authenticate a request. */
+export function authorization(token: string | undefined): Record<string, string> {
+  return token ? { authorization: `Bearer ${token}` } : {};
 }
 
 /**
@@ -85,12 +94,14 @@ export function closeCodeForServerCode(code: string): number | undefined {
 }
 
 /**
- * @description Create the HTTP/SSE feed of the browser panel.
- * @summary URLs are view-scoped: `/browser/view/:viewId/stream` and
- * `/browser/view/:viewId/:command`, with an optional `?sessionId=...` query parameter when the
- * view is associated with a session. The feed reports the end of the stream once and does not
- * connect again: the panel does, unless the server refused the token or has no backend.
- * @param {IHttpBrowserFeedOptions} options - endpoint coordinates.
+ * @description Create the feed of the browser panel
+ * @summary Observes the `BrowserView` updates item of the view, whose id is its JSON
+ * `[viewId, sessionId]`; commands go to `/browser/view/:viewId/:command`, with an optional
+ * `?sessionId=...` query parameter when the view is associated with a session. `changed()` or the
+ * first piece opens the feed (`onOpen`); a `close` piece, an `error` piece with a close reason or
+ * `lost` close it once with its code, and the feed does not connect again: the panel does, unless
+ * the server refused the token or has no backend.
+ * @param {IHttpBrowserFeedOptions} options - endpoint coordinates and updates entry.
  * @returns {IBrowserFeed} feed instance.
  * @function createHttpBrowserFeed
  */
@@ -101,14 +112,21 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
     ...(options.sessionId ? { sessionId: options.sessionId } : {}),
   }).toString();
   const query = params ? `?${params}` : "";
-  /** Leaves the stream being read. */
-  let reading: AbortController | undefined;
+  /** Stops following the item. */
+  let stop: (() => void) | undefined;
   let closed = false;
+  let opened = false;
   let handlers: IBrowserFeedHandlers | undefined;
 
   const leave = (): void => {
-    reading?.abort();
-    reading = undefined;
+    stop?.();
+    stop = undefined;
+  };
+
+  const open = (next: IBrowserFeedHandlers): void => {
+    if (closed || opened) return;
+    opened = true;
+    next.onOpen();
   };
 
   const emitClose = (code: number, reason?: string): void => {
@@ -118,15 +136,14 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
     handlers?.onClose?.(code, reason);
   };
 
-  const handleServerEvent = (name: string, next: IBrowserFeedHandlers, data: unknown): void => {
-    if (data === null || typeof data !== "object") return;
-    const record = data as Record<string, unknown>;
-    if (name === "close") {
+  const handlePiece = (piece: unknown, next: IBrowserFeedHandlers): void => {
+    if (piece === null || typeof piece !== "object") return;
+    const record = piece as Record<string, unknown>;
+    if (record["t"] === "close") {
       const numeric = typeof record["code"] === "number" ? (record["code"] as number) : undefined;
       const mapped =
         numeric ??
         closeCodeForServerCode(String(record["reason"] ?? record["code"] ?? "")) ??
-        (typeof record["t"] === "string" ? closeCodeForServerCode(record["t"]) : undefined) ??
         1006;
       const reason =
         typeof record["reason"] === "string"
@@ -137,9 +154,9 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
       emitClose(mapped, reason);
       return;
     }
-    const event = typeof record["t"] === "string" ? record : name === "message" ? record : { ...record, t: name };
-    next.onEvent(event as unknown as BrowserServerEvent);
-    if (name === "error" && typeof record["code"] === "string") {
+    open(next);
+    next.onEvent(piece as BrowserServerEvent);
+    if (record["t"] === "error" && typeof record["code"] === "string") {
       const mapped = closeCodeForServerCode(record["code"]);
       if (mapped !== undefined) {
         const reason = typeof record["message"] === "string" ? record["message"] : undefined;
@@ -153,17 +170,21 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
       leave();
       handlers = next;
       closed = false;
-      const { signal } = (reading = new AbortController());
-            // PERSISTENT-CONNECTION: one, for the browser view, until the panel closes.
-      void readEventStream(`${view}/stream${query}`, {
-        token: options.token,
-        signal,
-        onOpen: () => next.onOpen(),
-        onEvent: (name, data) => handleServerEvent(name, next, data),
-      }).then(({ status }) => {
-        if (signal.aborted) return;
-        emitClose(status === undefined ? 1006 : (closeCodeForHttpStatus(status) ?? 1011));
-      });
+      opened = false;
+      // PERSISTENT-CONNECTION: the updates entry item of one browser view, through its own connection of the plugin, until the panel closes.
+      stop = options.updates.observe(
+        BROWSER_VIEW_UPDATES,
+        browserViewId(options.viewId, options.sessionId ?? null),
+        (piece) => {
+          if (closed) return;
+          if (piece === undefined) {
+            open(next);
+            return;
+          }
+          handlePiece(piece, next);
+        },
+        { lost: () => emitClose(1006) }
+      );
     },
     send(command: BrowserClientCommand): void {
       if (closed || typeof fetch === "undefined") return;

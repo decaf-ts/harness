@@ -248,6 +248,9 @@
       @if (status() === 'unauthorized') {
         <div [class]="theme.blockedDesc">{{ 'browser.unauthorizedHint' | translate }}</div>
       }
+      @if (status() === 'lost' && lostReason() !== '') {
+        <div [class]="theme.blockedDesc" data-testid="browser-lost-reason">{{ lostReason() }}</div>
+      }
       @if (status() === 'unavailable') {
         <div [class]="theme.blockedDesc">
           {{ 'browser.backendUnavailableHint' | translate }}

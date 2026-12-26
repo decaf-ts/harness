@@ -12,7 +12,7 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 /** Every route of the plugin: method and path. */
 const ROUTES: [string, string][] = [
-  ["GET", "/browser/view/v1/stream"],
+  ["GET", "/browser/sessions/v1/tabs"],
   ["POST", "/browser/view/v1/back"],
   ["GET", "/browser/settings"],
   ["PUT", "/browser/settings"],

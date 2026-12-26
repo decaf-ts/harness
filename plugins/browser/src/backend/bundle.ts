@@ -14,8 +14,7 @@ import { BrowserManager, type IBrowserLaunchConfig } from "./browser/manager.js"
 import { PlaywrightDriver } from "./browser/playwright-driver.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
-import { BrowserInstallStream } from "./live/BrowserInstallStream.js";
-import { BrowserViewStream } from "./live/BrowserViewStream.js";
+import { BrowserInstallSource, BrowserViewSource } from "./updates/BrowserSources.js";
 import { BrowserSettingsController } from "./http/BrowserSettingsController.js";
 import { PlaywrightInstaller, resolvePlaywrightCli } from "./install/playwright-installer.js";
 import { PkexecRunner } from "./install/privilege-runner.js";
@@ -50,7 +49,6 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   };
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
-  registerLive?(stream: unknown): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
 }
 
@@ -232,10 +230,13 @@ export async function activateBrowser(
       { description: "Removes the stored tabs of a deleted conversation." }
     )
   );
-  if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
-  if (ctx.registerLive) {
-    ctx.effect(ctx.registerLive(new BrowserViewStream()));
-    ctx.effect(ctx.registerLive(new BrowserInstallStream()));
+  if (ctx.registerController) {
+    ctx.effect(ctx.registerController(BrowserController));
+    const updates = Service.get<
+      Service & { register(source: BrowserViewSource | BrowserInstallSource): () => void }
+    >("harness-update-sources");
+    ctx.effect(updates.register(new BrowserViewSource(views)));
+    ctx.effect(updates.register(new BrowserInstallSource(install)));
   }
   log.info("Registered browser harness bundle");
 }

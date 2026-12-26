@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { join } from "node:path";
 import { activateBrowser } from "../../../../../plugins/browser/src/backend/bundle";
+import { UpdateSourceService } from "../../../../../src/backend/core/updates/UpdateSourceService";
 import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend/config";
 import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { BrowserSettingsService } from "../../../../../plugins/browser/src/backend/services/BrowserSettingsService";
@@ -10,6 +11,7 @@ import { describe, it, expect } from "vitest";
 
 /** An activation over a pretended harness, with the stored settings given. */
 async function activate(stored: Partial<IBrowserSettings> = {}) {
+  new UpdateSourceService();
   let row: Partial<IBrowserSettings> | undefined = stored;
   const driver = new FakeDriver();
   const tools: string[] = [];

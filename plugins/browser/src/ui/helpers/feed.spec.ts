@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
+import { BROWSER_VIEW_UPDATES } from '../../shared/constants.js';
+import type { BrowserViewEvent } from '../../shared/protocol.js';
+import { browserViewId } from '../../shared/view-source.js';
 import {
   closeCodeForHttpStatus,
   closeCodeForServerCode,
@@ -9,37 +13,45 @@ import {
 
 const STARTED = { ok: true };
 
-/** A pretended server: streams stay open until the test ends them, commands are recorded. */
+/** A pretended server for the commands; the events arrive through the updates entry. */
 class FakeServer {
-  readonly streams: FakeStream[] = [];
   readonly calls: { method: string; url: string; authorization: string | null }[] = [];
-  /** Answers the next requests of a method with this instead of a stream or `202`. */
-  readonly answers = new Map<string, () => Response | Promise<Response>>();
   readonly fetch = vi.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? 'GET';
     this.calls.push({ method, url, authorization: new Headers(init.headers).get('authorization') });
-    const answer = this.answers.get(method);
-    if (answer) return answer();
-    if (method !== 'GET') return new Response(JSON.stringify(STARTED), { status: 202 });
-    const stream = new FakeStream(init.signal!);
-    this.streams.push(stream);
-    return stream.response;
+    return new Response(JSON.stringify(STARTED), { status: 202 });
   });
 }
 
-class FakeStream {
-  private controller!: ReadableStreamDefaultController<Uint8Array>;
-  readonly response = new Response(
-    new ReadableStream<Uint8Array>({ start: (controller) => void (this.controller = controller) }),
-    { headers: { 'content-type': 'text/event-stream' } }
-  );
-  constructor(readonly signal: AbortSignal) {}
-  emit(event: string, data: unknown): void {
-    this.controller.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-  }
-  end(): void {
-    this.controller.close();
-  }
+interface Observation {
+  name: string;
+  id: string;
+  changed: (piece?: unknown) => void;
+  options?: { lost?: () => void };
+  stopped: boolean;
+}
+
+/** The updates entry of the test: one item observed, and what the server would tell it. */
+function fakeUpdates() {
+  const observed: Observation[] = [];
+  const updates: HarnessUpdates = {
+    observe: (name, id, changed, options) => {
+      const entry: Observation = { name, id, changed, options, stopped: false };
+      observed.push(entry);
+      return () => {
+        entry.stopped = true;
+      };
+    },
+  };
+  const last = (): Observation => observed.at(-1)!;
+  return {
+    updates,
+    observed,
+    last,
+    read: () => last().changed(),
+    piece: (event: BrowserViewEvent) => last().changed(event),
+    lost: () => last().options?.lost?.(),
+  };
 }
 
 function handlers(): IBrowserFeedHandlers & { closed: Array<{ code: number; reason?: string }>; events: unknown[] } {
@@ -58,31 +70,21 @@ function handlers(): IBrowserFeedHandlers & { closed: Array<{ code: number; reas
 
 describe('http browser feed', () => {
   let server: FakeServer;
+  let entry: ReturnType<typeof fakeUpdates>;
   beforeEach(() => {
     server = new FakeServer();
+    entry = fakeUpdates();
     vi.stubGlobal('fetch', server.fetch);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  /** A feed whose stream is open. */
-  async function connect(options: Partial<IHttpBrowserFeedOptions> = {}) {
-    const feed = createHttpBrowserFeed({ viewId: 'v', ...options });
+  function connect(options: Partial<Omit<IHttpBrowserFeedOptions, 'updates'>> = {}) {
+    const feed = createHttpBrowserFeed({ viewId: 'v', updates: entry.updates, ...options });
     const h = handlers();
     feed.open(h);
-    await vi.waitFor(() => expect(h.onOpen).toHaveBeenCalledTimes(1));
-    return { feed, h, stream: server.streams.at(-1)! };
-  }
-
-  /** What a feed reports when the stream request gets this answer. */
-  async function refusedWith(answer: () => Response | Promise<Response>) {
-    server.answers.set('GET', answer);
-    const h = handlers();
-    createHttpBrowserFeed({ viewId: 'v' }).open(h);
-    await vi.waitFor(() => expect(h.closed).toHaveLength(1));
-    expect(h.onOpen).not.toHaveBeenCalled();
-    return h.closed[0];
+    return { feed, h };
   }
 
   it('maps HTTP statuses and server close reasons to close codes', () => {
@@ -102,71 +104,87 @@ describe('http browser feed', () => {
     expect(closeCodeForServerCode('url-blocked')).toBeUndefined();
   });
 
-  it('sends the token in the header of the stream and of the commands, never in the address', async () => {
-    const { feed } = await connect({ baseUrl: 'http://h/', sessionId: 's/1', token: 't0ken' });
+  it('observes the JSON item of the view and sends the token in the header of the commands, never in the address', () => {
+    const { feed } = connect({ baseUrl: 'http://h/', sessionId: 's/1', token: 't0ken' });
+    expect(entry.observed).toHaveLength(1);
+    expect(entry.last()).toMatchObject({ name: BROWSER_VIEW_UPDATES, id: browserViewId('v', 's/1') });
     feed.send({ t: 'reload' });
     expect(server.calls).toEqual([
-      { method: 'GET', url: 'http://h/browser/view/v/stream?sessionId=s%2F1', authorization: 'Bearer t0ken' },
       { method: 'POST', url: 'http://h/browser/view/v/reload?sessionId=s%2F1', authorization: 'Bearer t0ken' },
     ]);
   });
 
-  it('addresses a view without a session by its id, and sends no empty token', async () => {
-    const { feed } = await connect({ token: '' });
+  it('addresses a view without a session by its id, and sends no empty token', () => {
+    const { feed } = connect({ token: '' });
+    expect(entry.last().id).toBe(browserViewId('v', null));
     feed.send({ t: 'reload' });
     expect(server.calls).toEqual([
-      { method: 'GET', url: '/browser/view/v/stream', authorization: null },
       { method: 'POST', url: '/browser/view/v/reload', authorization: null },
     ]);
   });
 
-  it('delivers the events of the stream', async () => {
-    const { h, stream } = await connect();
-    stream.emit('agent', { t: 'agent', busy: true });
-    stream.emit('error', { t: 'error', code: 'url-blocked', message: 'harness' });
-    await vi.waitFor(() =>
-      expect(h.events).toEqual([
-        { t: 'agent', busy: true },
-        { t: 'error', code: 'url-blocked', message: 'harness' },
-      ])
-    );
+  it('opens on changed() or on the first piece, once', () => {
+    const { h } = connect();
+    expect(h.onOpen).not.toHaveBeenCalled();
+    entry.read();
+    expect(h.onOpen).toHaveBeenCalledTimes(1);
+    entry.read();
+    expect(h.onOpen).toHaveBeenCalledTimes(1);
+    const second = connect();
+    entry.piece({ t: 'agent', busy: true });
+    expect(second.h.onOpen).toHaveBeenCalledTimes(1);
+    expect(second.h.events).toEqual([{ t: 'agent', busy: true }]);
+  });
+
+  it('delivers the pieces of the item', () => {
+    const { h } = connect();
+    entry.read();
+    entry.piece({ t: 'agent', busy: true });
+    entry.piece({ t: 'error', code: 'url-blocked', message: 'harness' });
+    expect(h.events).toEqual([
+      { t: 'agent', busy: true },
+      { t: 'error', code: 'url-blocked', message: 'harness' },
+    ]);
     expect(h.closed).toEqual([]);
   });
 
-  it('reports 1006 when the server does not answer or the stream ends', async () => {
-    expect(await refusedWith(() => Promise.reject(new TypeError('network down')))).toEqual({ code: 1006 });
-    server.answers.clear();
-    const { h, stream } = await connect();
-    stream.end();
-    await vi.waitFor(() => expect(h.closed).toEqual([{ code: 1006, reason: undefined }]));
-  });
-
-  it('tells a refused token and a missing backend from a lost connection', async () => {
-    expect(await refusedWith(() => new Response('{}', { status: 401 }))).toMatchObject({ code: 4401 });
-    // A disabled plugin answers 404 with or without a body.
-    expect(await refusedWith(() => new Response(null, { status: 404 }))).toMatchObject({ code: 4504 });
-    expect(await refusedWith(() => new Response(null, { status: 418 }))).toMatchObject({ code: 1011 });
+  it('reports 1006 when the connection is lost', () => {
+    const { h } = connect();
+    entry.read();
+    entry.lost();
+    expect(h.closed).toEqual([{ code: 1006, reason: undefined }]);
+    expect(entry.last().stopped).toBe(true);
   });
 
   it.each([
-    ['close', { code: 4503, reason: 'missing chrome' }, 4503, 'missing chrome', 0],
-    ['error', { t: 'error', code: 'restarted', message: 'browser restarted' }, 1012, 'browser restarted', 1],
+    ['close', { t: 'close', code: 4503, reason: 'missing chrome' }, 4503, 'missing chrome', 0],
+    [
+      'error',
+      { t: 'error', code: 'restarted', message: 'browser restarted' },
+      1012,
+      'browser restarted',
+      1,
+    ],
     ['error', { t: 'error', code: 'no-chrome', message: 'none', noChrome: {} }, 4503, 'none', 1],
-  ])('honours the server %s event %o and leaves the stream', async (name, data, code, reason, events) => {
-    const { h, stream } = await connect();
-    stream.emit(name, data);
-    await vi.waitFor(() => expect(h.closed).toEqual([{ code, reason }]));
+  ])('honours the server %s piece %o and leaves the item', (name, data, code, reason, events) => {
+    const { h } = connect();
+    entry.read();
+    entry.piece(data as BrowserViewEvent);
+    expect(h.closed).toEqual([{ code, reason }]);
     expect(h.events).toHaveLength(events);
-    expect(stream.signal.aborted).toBe(true);
+    expect(entry.last().stopped).toBe(true);
   });
 
-  it('leaves the previous stream on reopen and on close, without reporting it', async () => {
-    const { feed, h, stream } = await connect();
+  it('leaves the previous item on reopen and on close, without reporting it', () => {
+    const { feed, h } = connect();
+    const first = entry.last();
     feed.open(h);
-    expect(stream.signal.aborted).toBe(true);
-    await vi.waitFor(() => expect(h.onOpen).toHaveBeenCalledTimes(2));
+    expect(first.stopped).toBe(true);
+    expect(h.onOpen).not.toHaveBeenCalled();
+    entry.read();
+    expect(h.onOpen).toHaveBeenCalledTimes(1);
     feed.close();
-    expect(server.streams[1]!.signal.aborted).toBe(true);
+    expect(entry.last().stopped).toBe(true);
     expect(h.closed).toEqual([]);
   });
 });
