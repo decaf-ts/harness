@@ -47,6 +47,12 @@ export interface HarnessSessionFollowerHandle {
   readonly ready: Promise<void>;
   /** Last durable order handed on (or the initial cursor before the first one). */
   readonly cursor: number | undefined;
+  /**
+   * Reads the history once more.
+   * @return {Promise<boolean>} resolves `true` after a read that started after this call, or `false`
+   * when the follower is closed or ended first.
+   */
+  read(): Promise<boolean>;
   close(): void;
 }
 
@@ -72,10 +78,11 @@ function isRefusal(error: unknown): boolean {
  * the entry. The read hands on the durable events above the last `seq`, then the text of `partial`
  * that was not handed on yet of that step (by the length of text and of reasoning already handed
  * on, remembering `pieces`), then what waited meanwhile: events above the last `seq`, pieces of the
- * step above `pieces`. A piece of a step that has its message is dropped; a new `step/start` begins
- * the count again. A signal during a read asks for one more read after it. A failed read tries
- * again (1 s, doubled up to 10 s); a refusal is told to the caller and ends it. It never closes on
- * a turn end, so a conversation left open while idle sees a turn started by another tab.
+ * step above `pieces`. A piece of a step that has its message is dropped; a step whose
+ * `step/start` is before the cursor begins with its first piece. A signal during a read asks for one
+ * more read after it, and a failed read keeps what arrives waiting until a read succeeds. A failed
+ * read tries again (1 s, doubled up to 10 s); a refusal is told to the caller and ends it. It never
+ * closes on a turn end, so a conversation left open while idle sees a turn started by another tab.
  * @class HarnessSessionFollower
  * @category Harness UI
  */
@@ -99,7 +106,7 @@ export class HarnessSessionFollower {
   ): HarnessSessionFollowerHandle {
     let cursor = options.after ?? -1;
     let liveStep: unknown;
-    let answeredStep: unknown;
+    const answeredSteps = new Set<string>();
     let pieces = 0;
     let shownText = 0;
     let shownReasoning = 0;
@@ -108,6 +115,7 @@ export class HarnessSessionFollower {
     let reading = false;
     let again = false;
     let queue: SessionUpdate[] = [];
+    let readers: Array<(ok: boolean) => void> = [];
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let retryDelay: number = UPDATES_LIMITS.retryMinMs;
     let readySettled = false;
@@ -120,6 +128,12 @@ export class HarnessSessionFollower {
     // A caller may never look at `ready`; closing early must not raise an unhandled rejection.
     ready.catch(() => undefined);
     let stopObserving: () => void = () => undefined;
+
+    const settleReaders = (ok: boolean): void => {
+      const waiting = readers;
+      readers = [];
+      for (const settle of waiting) settle(ok);
+    };
 
     const durable = (raw: unknown): void => {
       const event = raw as Partial<HarnessSessionEvent> | undefined;
@@ -138,7 +152,9 @@ export class HarnessSessionFollower {
       cursor = event.seq;
       const full = event as HarnessSessionEvent;
       const payload = (full.payload ?? {}) as Record<string, unknown>;
-      if (full.type === "assistant/message") answeredStep = payload["stepId"];
+      if (full.type === "assistant/message" && typeof payload["stepId"] === "string") {
+        answeredSteps.add(payload["stepId"] as string);
+      }
       if (full.type === "step/start") {
         liveStep = payload["stepId"];
         pieces = 0;
@@ -152,7 +168,14 @@ export class HarnessSessionFollower {
       const data = raw as Record<string, any> | undefined;
       if (!data || typeof data !== "object") return;
       const stepId = data["stepId"];
-      if (typeof stepId !== "string" || stepId !== liveStep || stepId === answeredStep) return;
+      // A step whose `step/start` is before the cursor is not known yet: the first piece names it.
+      if (typeof stepId !== "string" || answeredSteps.has(stepId)) return;
+      if (stepId !== liveStep) {
+        liveStep = stepId;
+        pieces = 0;
+        shownText = 0;
+        shownReasoning = 0;
+      }
       const number =
         typeof data["piece"] === "number" && Number.isSafeInteger(data["piece"]) && data["piece"] > 0
           ? (data["piece"] as number)
@@ -180,7 +203,7 @@ export class HarnessSessionFollower {
     const takePartial = (partial: SessionPartialText | undefined): void => {
       if (!partial || typeof partial !== "object") return;
       const stepId = partial.stepId;
-      if (typeof stepId !== "string" || stepId === answeredStep) return;
+      if (typeof stepId !== "string" || answeredSteps.has(stepId)) return;
       if (stepId !== liveStep) {
         liveStep = stepId;
         pieces = 0;
@@ -277,32 +300,48 @@ export class HarnessSessionFollower {
 
     const runRead = async (): Promise<void> => {
       reading = true;
-      try {
-        do {
-          again = false;
+      while (!closed && !ended) {
+        const waiting = readers;
+        readers = [];
+        again = false;
+        try {
           await readOnce();
-          if (closed || ended) return;
-          retryDelay = UPDATES_LIMITS.retryMinMs;
-          if (!readySettled) {
-            readySettled = true;
-            settleReady();
+        } catch (error: unknown) {
+          if (closed || ended) {
+            for (const settle of waiting) settle(false);
+            return;
           }
-          handlers.onRead?.();
-          if (closed || ended) return;
-        } while (again);
-        reading = false;
-      } catch (error: unknown) {
-        reading = false;
-        if (closed || ended) return;
-        if (isRefusal(error)) {
-          end(error);
+          if (isRefusal(error)) {
+            for (const settle of waiting) settle(false);
+            reading = false;
+            end(error);
+            return;
+          }
+          // The read is still owed: what arrived meanwhile waits for the retry.
+          readers = waiting.concat(readers);
+          retryTimer = setTimeout(() => {
+            retryTimer = undefined;
+            void runRead();
+          }, retryDelay);
+          retryDelay = Math.min(UPDATES_LIMITS.retryMaxMs, retryDelay * 2);
           return;
         }
-        retryTimer = setTimeout(() => {
-          retryTimer = undefined;
-          startRead();
-        }, retryDelay);
-        retryDelay = Math.min(UPDATES_LIMITS.retryMaxMs, retryDelay * 2);
+        if (closed || ended) {
+          for (const settle of waiting) settle(false);
+          return;
+        }
+        retryDelay = UPDATES_LIMITS.retryMinMs;
+        if (!readySettled) {
+          readySettled = true;
+          settleReady();
+        }
+        for (const settle of waiting) settle(true);
+        handlers.onRead?.();
+        if (closed || ended) return;
+        if (!again) {
+          reading = false;
+          return;
+        }
       }
     };
 
@@ -324,6 +363,7 @@ export class HarnessSessionFollower {
         retryTimer = undefined;
       }
       queue = [];
+      settleReaders(false);
       if (!readySettled) {
         readySettled = true;
         failReady(error);
@@ -358,6 +398,21 @@ export class HarnessSessionFollower {
       get cursor() {
         return cursor;
       },
+      read() {
+        if (closed || ended) return Promise.resolve(false);
+        return new Promise<boolean>((resolve) => {
+          readers.push(resolve);
+          if (retryTimer !== undefined) {
+            clearTimeout(retryTimer);
+            retryTimer = undefined;
+            void runRead();
+          } else if (reading) {
+            again = true;
+          } else {
+            startRead();
+          }
+        });
+      },
       close() {
         if (closed) return;
         closed = true;
@@ -367,6 +422,7 @@ export class HarnessSessionFollower {
           retryTimer = undefined;
         }
         queue = [];
+        settleReaders(false);
         if (!readySettled) {
           readySettled = true;
           failReady(

@@ -52,7 +52,10 @@ const STOP_LOOK_MS = 250;
  * ids at once, with no wait for the connection: what is missed is in the log. The durable events
  * and text pieces are folded by `HarnessTurnFolder`; only the frames of the turn that answers the
  * sent message are delivered, which the durable `turn/start` whose `inputId` is that message tells.
- * The durable id of the sent user message comes from its durable `user/message` event.
+ * The durable id of the sent user message comes from its durable `user/message` event. After each
+ * read but the first, `send` asks the session once; nothing running or waiting twice in a row,
+ * judged only against a read of the log that started after that answer, ends the turn as
+ * interrupted.
  * `replay` reads the durable session log, re-streams it and, while the turn has no end, goes on
  * following the conversation from the last durable order; its turns behind and the calls of other
  * turns stay out. `detach` closes every follower and cancels nothing. `cancel` posts the
@@ -189,8 +192,8 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     let ownTurn = false;
     let reads = 0;
     let idleReads = 0;
-    let watching = false;
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    let checking = false;
+    let follower!: HarnessSessionFollowerHandle;
     const guarded = (fn: () => void): void => {
       if (held) held.push(fn);
       else fn();
@@ -220,43 +223,47 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       ownTurn ||= startsTurnOf(event, messageId);
       if (ownTurn) consumeFolded(folder.foldSessionEvent(event));
     };
-    /** Asks the session after a read: nothing running or waiting twice in a row ends the turn as interrupted. */
-    const askSession = async (): Promise<void> => {
-      if (active.terminal) return;
-      // Before the message left there is no turn to have lost.
-      if (!active.messageId) {
-        watchdog = setTimeout(() => {
-          watchdog = undefined;
-          void askSession();
-        }, STOP_LOOK_MS);
-        return;
-      }
-      try {
-        const { running, pendingMessages = [] } = (await this.api.getSession(sessionId)) as {
-          running?: boolean;
-          pendingMessages?: string[];
-        };
-        if (active.terminal) return;
-        if (running || pendingMessages.length > 0) {
-          idleReads = 0;
-        } else {
-          idleReads += 1;
-          if (idleReads > 1) {
-            const envelope = folder.failureEnvelope("harness.workspace.chat.error.interrupted");
-            this.consume(active, { envelopes: [envelope], terminal: envelope });
-            return;
+    /**
+     * Asks the session after a read. Nothing running or waiting twice in a row ends the turn as
+     * interrupted; the second time is judged only after a read of the log that started after the
+     * first answer, and no check runs without a read.
+     */
+    const askSoon = (): void => {
+      if (checking || active.terminal || !active.messageId) return;
+      checking = true;
+      void (async () => {
+        try {
+          for (;;) {
+            if (active.terminal) return;
+            let idle = false;
+            try {
+              const { running, pendingMessages = [] } = (await this.api.getSession(sessionId)) as {
+                running?: boolean;
+                pendingMessages?: string[];
+              };
+              if (active.terminal) return;
+              idle = !running && pendingMessages.length === 0;
+            } catch {
+              return;
+            }
+            if (!idle) {
+              idleReads = 0;
+              return;
+            }
+            idleReads += 1;
+            if (idleReads > 1) {
+              const envelope = folder.failureEnvelope("harness.workspace.chat.error.interrupted");
+              this.consume(active, { envelopes: [envelope], terminal: envelope });
+              return;
+            }
+            if (!(await follower.read()) || active.terminal) return;
           }
+        } finally {
+          checking = false;
         }
-      } catch {
-        // The session did not answer; the next look may.
-      }
-      if (active.terminal) return;
-      watchdog = setTimeout(() => {
-        watchdog = undefined;
-        void askSession();
-      }, STOP_LOOK_MS);
+      })();
     };
-    const follower = this.follower.follow(
+    follower = this.follower.follow(
       sessionId,
       {
         onDurable: (event) => {
@@ -276,9 +283,8 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         },
         onRead: () => {
           reads += 1;
-          if (reads <= 1 || watching || active.terminal) return;
-          watching = true;
-          void askSession();
+          if (reads <= 1) return;
+          askSoon();
         },
       },
       { after: this.workspace()?.lastSeqOf?.(sessionId) ?? -1 },
@@ -287,10 +293,6 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     active.controller.signal.addEventListener(
       "abort",
       () => {
-        if (watchdog !== undefined) {
-          clearTimeout(watchdog);
-          watchdog = undefined;
-        }
         follower.close();
       },
       { once: true },

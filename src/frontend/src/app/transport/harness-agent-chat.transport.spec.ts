@@ -325,7 +325,7 @@ describe('a session opened while its turn runs', () => {
     server.live('step/start', { stepId: STEP });
     server.live('agent/request', { request: {} });
     server.delta('The first half,');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await settle(() => expect(rows()[1]).toEqual(['assistant', 'The first half,']));
     server.drop();
     server.write(turn.slice(3, 5));
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', ANSWER]]));

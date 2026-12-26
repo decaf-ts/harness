@@ -1027,6 +1027,158 @@ describe.each(["sse", "websocket"] as const)("session follower on %s", (transpor
     assertDurableOnce(state);
   });
 
+  it("a failed read does not let a live event pass the ones it missed", async () => {
+    // One /history answer fails (502) after a cut, as behind a proxy or during a busy moment.
+    let failing = 0;
+    const inner = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (failing > 0 && url.includes("/history")) {
+        failing -= 1;
+        return new Response("busy", { status: 502 });
+      }
+      return inner(input as never, init);
+    }) as typeof fetch;
+    try {
+      const sessionId = await createSession(`failed read ${transport}`);
+      await sessions.append(sessionId, "user/message", { id: "u0", role: "user", content: "zero" });
+      const state = await follow(baseUrl, transport, sessionId);
+      await until(() => state.reads.length >= 2 && state.durable.length > 0);
+      const start = state.durable.at(-1)!.seq;
+      const opened = (): number =>
+        transport === "sse"
+          ? sseConnections.length
+          : sockets.filter((socket) => socket.readyState === 1).length;
+      failing = 1;
+      if (transport === "sse") {
+        for (const cut of [...sseConnections]) cut();
+      } else {
+        for (const socket of sockets) (socket as unknown as { cut?: () => void }).cut?.();
+      }
+      await sessions.append(sessionId, "user/message", { id: "u1", role: "user", content: "written during the cut" });
+      await until(() => failing === 0 && opened() > 0, 20_000);
+      await pause(50);
+      await sessions.append(sessionId, "user/message", { id: "u2", role: "user", content: "written after it" });
+      await pause(4_000);
+      const log = (
+        await request<{ records: HarnessSessionEvent[] }>(
+          `${baseUrl}/sessions/${sessionId}/history?after=${start}`,
+          { headers: auth() }
+        )
+      ).body.records.map((record) => record.seq);
+      const page = state.durable.map((event) => event.seq).filter((seq) => seq > start);
+      expect(log.length, "two events after the start").toBe(2);
+      expect(page).toEqual(log);
+    } finally {
+      globalThis.fetch = inner;
+    }
+  });
+
+  it("a tab opened before the first piece of a step shows its text", async () => {
+    const gate = deferred();
+    const end = deferred();
+    scriptStep({
+      parts: [{ text: "one ", wait: gate.promise }, { text: "two " }, { text: "three" }],
+      finishWait: end.promise,
+      finishReason: "stop",
+    });
+    const sessionId = await createSession(`opened before the first piece ${transport}`);
+    const first = await follow(baseUrl, transport, sessionId);
+    await startMessage(sessionId, "go");
+    await until(() => first.durable.some((event) => event.type === "step/start"));
+    await pause(200);
+    // What the screen does on a reload: replay() of the open turn.
+    const page = openPage(baseUrl, transport);
+    const seen = collector();
+    await page.transport.replay(
+      { runId: "r", eventsUrl: `/events/stream?sessionId=${sessionId}&after=-1` } as never,
+      seen.handlers
+    );
+    await pause(700);
+    gate.resolve();
+    await until(() => streamingText(first, "one two three"));
+    await pause(1_500);
+    const during = shownOf(seen.events);
+    end.resolve();
+    await until(() => seen.terminals.length === 1);
+    expect(during, "the reloaded tab shows the text while it is written").toEqual([
+      "one ",
+      "one two ",
+      "one two three",
+    ]);
+    expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+  });
+
+  it("the link is down while the turn ends", async () => {
+    const gate = await entryGate(baseUrl);
+    const realFetch = globalThis.fetch;
+    const RealSocket = globalThis.WebSocket;
+    let down = true;
+    try {
+      gate.open();
+      const wait = deferred();
+      scriptStep({
+        parts: [{ text: "half " }, { text: "and the rest", wait: wait.promise }],
+        finishReason: "stop",
+      });
+      const page = openPage(gate.url, transport);
+      const seen = collector();
+      const sessionId = `link-down-${randomUUID()}`;
+      await page.transport.send(sendRequest(sessionId), seen.handlers);
+      await until(() => shownOf(seen.events).includes("half "));
+      await pause(300);
+      // Only the connection of the updates falls, for 3 s; REST answers.
+      if (transport === "sse") {
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+          const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+          if (down && new URL(url).pathname === "/updates") throw new TypeError("network");
+          return realFetch(input as never, init);
+        }) as typeof fetch;
+        for (const cut of [...sseConnections]) cut();
+      } else {
+        for (const socket of sockets) (socket as unknown as { cut?: () => void }).cut?.();
+        vi.stubGlobal(
+          "WebSocket",
+          class extends TrackedWebSocket {
+            constructor(url: string | URL) {
+              super(down ? "ws://127.0.0.1:9/updates" : url);
+            }
+          }
+        );
+      }
+      wait.resolve();
+      await pause(3_000);
+      down = false;
+      await until(() => seen.terminals.length === 1, 25_000);
+      expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+      expect(JSON.stringify(seen.events)).toContain("half and the rest");
+    } finally {
+      down = false;
+      globalThis.fetch = realFetch;
+      vi.stubGlobal("WebSocket", RealSocket);
+      await gate.close();
+    }
+  });
+
+  it("asks the session once per read and reads the log before judging a turn gone", async () => {
+    const wait = deferred();
+    scriptStep({ parts: [{ text: "a", wait: wait.promise }], finishReason: "stop" });
+    const page = openPage(baseUrl, transport);
+    const seen = collector();
+    const sessionId = `quiet-${randomUUID()}`;
+    await page.transport.send(sendRequest(sessionId), seen.handlers);
+    await pause(1_000);
+    requests.length = 0;
+    await pause(5_000);
+    const asked = requests.filter(
+      (entry) => entry.method === "GET" && entry.path === `/sessions/${sessionId}`
+    ).length;
+    expect(asked, "one GET /sessions/:id in 5 s of a quiet turn").toBeLessThan(5);
+    wait.resolve();
+    await until(() => seen.terminals.length === 1);
+    expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+  });
+
   it("reload while a tool runs", async () => {
     const gate = deferred();
     gateTool = gate;

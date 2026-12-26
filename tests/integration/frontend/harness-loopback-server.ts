@@ -77,6 +77,8 @@ export class HarnessLoopbackServer {
   /** Resolvers waiting for a page to follow a session and read its history. */
   private readonly watching = new Map<string, Array<() => void>>();
   private readonly partials = new Map<string, PartialState>();
+  /** Sessions whose accepted message runs a turn that has not ended. */
+  private readonly running = new Set<string>();
   private listener?: AddressInfo | null;
 
   get baseUrl(): string {
@@ -108,6 +110,7 @@ export class HarnessLoopbackServer {
     this.streams.clear();
     this.topics.clear();
     this.followers.clear();
+    this.running.clear();
     for (const waiters of this.watching.values()) for (const resume of waiters) resume();
     this.watching.clear();
     for (const socket of this.sockets) socket.destroy();
@@ -181,6 +184,7 @@ export class HarnessLoopbackServer {
         const partial = this.partials.get(sessionId);
         if (partial && event.payload?.["stepId"] === partial.stepId) this.partials.delete(sessionId);
       }
+      if (event.type === "turn/end") this.running.delete(sessionId);
       this.publish(sessionId, { channel, data: event });
       return;
     }
@@ -352,6 +356,7 @@ export class HarnessLoopbackServer {
         );
         if (status < 300) {
           const frames = this.behavior.frames ?? [];
+          if (frames.length > 0) this.running.add(sessionId);
           void this.emit(sessionId, frames);
         }
         return;
@@ -362,7 +367,11 @@ export class HarnessLoopbackServer {
           respondJson(response, 404, { message: "session not found" });
           return;
         }
-        respondJson(response, 200, sessionRow(sessionId, "Fixture session"));
+        respondJson(response, 200, {
+          ...sessionRow(sessionId, "Fixture session"),
+          running: this.running.has(sessionId),
+          pendingMessages: [],
+        });
         return;
       }
     }
