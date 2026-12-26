@@ -38,6 +38,7 @@ import {
   HarnessWorkspaceSessionsList,
 } from "../../../plugins/workspaces/src/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
 import { HARNESS_WORKSPACE_NOTICES } from "../../../src/ui/harness/workspaces/workspace-notices";
+import { DcfHarnessWorkspacesListStore } from "../../../plugins/workspaces/src/ui/services/session-list.store";
 import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, serverUrl } from "../server/server-support";
 
@@ -140,6 +141,7 @@ describe("marks of the session list, over a real server", () => {
         { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
         { provide: DcfHarnessNoticesService, useClass: DcfHarnessNoticesService },
         { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
+        { provide: DcfHarnessWorkspacesListStore, useClass: DcfHarnessWorkspacesListStore },
         { provide: ElementRef, useValue: new ElementRef(null) },
         { provide: NgxMediaService, useValue: { isDarkModeSignal: signal(false), toggleClass: () => undefined } },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },

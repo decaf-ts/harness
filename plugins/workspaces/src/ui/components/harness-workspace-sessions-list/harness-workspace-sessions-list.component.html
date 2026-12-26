@@ -2,10 +2,10 @@
   [class]="elementClass()"
   role="region"
   [attr.aria-label]="'harness.sessionsList.aria' | translate"
-  [attr.aria-busy]="loading()"
+  [attr.aria-busy]="store.loading()"
   data-testid="sessions-list"
 >
-  @if (error(); as message) {
+  @if (store.error(); as message) {
     <ngx-decaf-empty-state
       [class]="theme.emptyState"
       [translatable]="false"
@@ -14,28 +14,28 @@
       [subtitle]="'harness.sessionsList.loadError' | translate"
       [buttonText]="'harness.workspace.common.retry' | translate"
       data-testid="sessions-list-error"
-      (buttonEvent)="refresh()"
+      (buttonEvent)="store.refresh()"
     />
-  } @else if (loading() && !workspaces().length && !sessions().length) {
+  } @else if (store.loading() && !store.workspaces().length && !store.sessions().length) {
     <div [class]="theme.state" role="status" aria-live="polite" data-testid="sessions-list-loading">
       <ngx-decaf-spinner name="crescent" color="primary" />
       <span>{{ 'harness.sessionsList.loading' | translate }}</span>
     </div>
   } @else {
-    @if (scopedGroup(); as group) {
+    @if (store.scopedGroup(); as group) {
       <div [ngClass]="[theme.header, theme.headerFixed]" data-testid="sessions-list-header">
         <div [class]="theme.workspaceSelector">
-          @if (canSwitchWorkspace()) {
+          @if (store.canSwitchWorkspace()) {
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
               [class]="theme.workspaceTriggerHost"
               [className]="theme.workspaceTrigger"
               [ariaLabel]="'harness.sessionsList.workspace.selector.aria' | translate"
-              [ariaExpanded]="workspaceMenuOpen()"
+              [ariaExpanded]="store.workspaceMenuOpen()"
               [ariaHasPopup]="'menu'"
               [harnessInnerAria]="{
-                'aria-controls': workspaceMenuOpen() ? workspaceMenuId() : null,
+                'aria-controls': store.workspaceMenuOpen() ? store.workspaceMenuId() : null,
                 title: group.title,
               }"
               [attr.title]="group.title"
@@ -51,12 +51,12 @@
               </span>
             </ngx-decaf-button>
             <ngx-decaf-dropdown
-              [id]="workspaceMenuId()"
-              [isOpen]="workspaceMenuOpen()"
+              [id]="store.workspaceMenuId()"
+              [isOpen]="store.workspaceMenuOpen()"
               [ariaLabel]="'harness.sessionsList.workspace.selector.aria' | translate"
               [baseClassName]="theme.workspaceMenu"
               data-testid="sessions-list-workspace-menu"
-              (closeEvent)="workspaceMenuOpen.set(false)"
+              (closeEvent)="store.workspaceMenuOpen.set(false)"
             >
               <div [class]="theme.workspaceSearchWrap">
                 <span [class]="theme.workspaceSearchIcon" aria-hidden="true">
@@ -68,22 +68,22 @@
                   name="workspace-search"
                   [className]="theme.workspaceSearchField"
                   [placeholder]="'harness.projects.workspace.search'"
-                  [value]="workspaceSearch()"
+                  [value]="store.workspaceSearch()"
                   [harnessInnerAria]="{ 'aria-label': ('harness.projects.workspace.search' | translate) }"
                   data-testid="sessions-list-workspace-search"
-                  (inputEvent)="workspaceSearch.set(($event.value ?? '').toString())"
+                  (inputEvent)="store.workspaceSearch.set(($event.value ?? '').toString())"
                   (keydown)="handleWorkspaceSearchKeydown($event)"
                 />
               </div>
               <div [class]="theme.workspaceDivider"></div>
               <div [class]="theme.workspaceList" (keydown)="handleWorkspaceListKeydown($event)">
-                @for (option of filteredWorkspaceOptions(); track option.workspaceId) {
+                @for (option of store.filteredWorkspaceOptions(); track option.workspaceId) {
                   <ngx-decaf-dropdown-item
                     [baseClassName]="theme.workspaceItem"
                     [checked]="option.workspaceId === group.workspaceId"
                     [ariaLabel]="option.label"
                     [attr.data-testid]="'sessions-list-workspace-option-' + option.workspaceId"
-                    (clickEvent)="handleSelectWorkspaceOption(option)"
+                    (clickEvent)="store.handleSelectWorkspaceOption(option)"
                   >
                     <span [class]="theme.workspaceItemLabel" [attr.title]="option.path">{{ option.label }}</span>
                     @if (option.workspaceId === group.workspaceId) {
@@ -112,7 +112,7 @@
             [unstyled]="true"
             [className]="theme.orchestrationButton"
             data-testid="sessions-list-orchestration"
-            (clickEvent)="handleOrchestrationClick(group.workspaceId)"
+            (clickEvent)="store.handleOrchestrationClick(group.workspaceId)"
           >
             {{ 'harness.sessionsList.orchestration' | translate }}
           </ngx-decaf-button>
@@ -124,24 +124,24 @@
               [unstyled]="true"
               [className]="theme.iconButton"
               [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-              [ariaExpanded]="viewMenuOpen()"
+              [ariaExpanded]="store.viewMenuOpen()"
               [ariaHasPopup]="'menu'"
-              [ariaControls]="viewMenuId()"
+              [ariaControls]="store.viewMenuId()"
               data-testid="sessions-list-view-options"
-              (clickEvent)="handleToggleViewMenu()"
+              (clickEvent)="store.handleToggleViewMenu()"
             >
               <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
             </ngx-decaf-button>
             <ngx-decaf-harness-menu
-              [open]="viewMenuOpen()"
+              [open]="store.viewMenuOpen()"
               [anchor]="viewMenuAnchor"
-              [uid]="viewMenuId()"
+              [uid]="store.viewMenuId()"
               label="harness.sessionsList.viewOptions.label"
               testId="sessions-list-archived-filter"
               panelTestId="sessions-list-view-menu"
-              [items]="viewMenuItems()"
-              (selectEvent)="handleMenuItem($event)"
-              (closeEvent)="viewMenuOpen.set(false)"
+              [items]="store.viewMenuItems()"
+              (selectEvent)="store.handleMenuItem($event)"
+              (closeEvent)="store.viewMenuOpen.set(false)"
             />
           </span>
           @if (headerActions()) {
@@ -150,8 +150,8 @@
               [unstyled]="true"
               [className]="theme.searchButton"
               [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
-              [ariaExpanded]="searchExpanded()"
-              [disabled]="searchDisabled()"
+              [ariaExpanded]="store.searchExpanded()"
+              [disabled]="store.searchDisabled()"
               data-testid="sessions-list-search"
               (clickEvent)="handleToggleSearch()"
             >
@@ -163,7 +163,7 @@
               [className]="theme.iconButton"
               [ariaLabel]="'harness.sessionsList.actions.refresh.aria' | translate"
               data-testid="sessions-list-refresh"
-              (clickEvent)="refresh()"
+              (clickEvent)="store.refresh()"
             >
               <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
             </ngx-decaf-button>
@@ -171,9 +171,9 @@
               type="button"
               [unstyled]="true"
               [className]="theme.iconButtonCompact"
-              [ariaLabel]="newSessionAria(group)"
+              [ariaLabel]="store.newSessionAria(group)"
               data-testid="sessions-list-new"
-              (clickEvent)="handleNewSession(group.workspaceId)"
+              (clickEvent)="store.handleNewSession(group.workspaceId)"
             >
               <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
             </ngx-decaf-button>
@@ -181,34 +181,34 @@
         </div>
       </div>
 
-      @if (searchExpanded()) {
+      @if (store.searchExpanded()) {
         <ng-container [ngTemplateOutlet]="searchBox" />
       }
 
       <div [class]="theme.list">
-        @if (searching()) {
+        @if (store.searching()) {
           <ng-container [ngTemplateOutlet]="searchResultsPanel" />
-        } @else if (archivedFilter() === 'only' && !group.rows.length) {
+        } @else if (store.archivedFilter() === 'only' && !group.rows.length) {
           <ng-container [ngTemplateOutlet]="archivedEmpty" />
         } @else {
-          @if (archivedFilter() !== 'only') {
+          @if (store.archivedFilter() !== 'only') {
             <div [class]="theme.sectionHeader">
               <ngx-decaf-button
                 type="button"
                 [unstyled]="true"
                 [class]="theme.hostFull"
                 [className]="theme.sectionHeaderButton"
-                [ariaExpanded]="!foldedPinned()"
+                [ariaExpanded]="!store.foldedPinned()"
                 data-testid="sessions-list-pinned-toggle"
-                (clickEvent)="handleTogglePinned()"
+                (clickEvent)="store.handleTogglePinned()"
               >
                 <span [class]="theme.sectionChevron" aria-hidden="true">
-                  <ngx-decaf-icon [name]="foldedPinned() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
+                  <ngx-decaf-icon [name]="store.foldedPinned() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
                 </span>
                 <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.pinned' | translate }}</span>
               </ngx-decaf-button>
             </div>
-            @if (!foldedPinned()) {
+            @if (!store.foldedPinned()) {
               @if (!group.pinnedRows.length) {
                 <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-pinned-empty">
                   {{ 'harness.sessionsList.pinned.empty' | translate }}
@@ -233,23 +233,23 @@
               [unstyled]="true"
               [class]="theme.hostFull"
               [className]="theme.sectionHeaderButton"
-              [ariaExpanded]="!foldedSessions()"
+              [ariaExpanded]="!store.foldedSessions()"
               data-testid="sessions-list-sessions-toggle"
-              (clickEvent)="handleToggleSessions()"
+              (clickEvent)="store.handleToggleSessions()"
             >
               <span [class]="theme.sectionChevron" aria-hidden="true">
-                <ngx-decaf-icon [name]="foldedSessions() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
+                <ngx-decaf-icon [name]="store.foldedSessions() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
               </span>
               <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.sessions' | translate }}</span>
             </ngx-decaf-button>
           </div>
-          @if (!foldedSessions()) {
-            @if (!sessionRowsFor(group).length) {
+          @if (!store.foldedSessions()) {
+            @if (!store.sessionRowsFor(group).length) {
               <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-sessions-empty">
                 {{ 'harness.sessionsList.sessions.empty' | translate }}
               </p>
             } @else {
-              @let state = collapseState(group);
+              @let state = store.collapseState(group);
               <div
                 role="list"
                 [attr.aria-label]="'harness.sessionsList.section.sessions' | translate"
@@ -265,12 +265,12 @@
                   [unstyled]="true"
                   [class]="theme.hostFull"
                   [className]="theme.overflowButton"
-                  [ariaExpanded]="isGroupExpanded(group)"
+                  [ariaExpanded]="store.isGroupExpanded(group)"
                   data-testid="sessions-list-overflow"
-                  (clickEvent)="handleToggleOverflow(group)"
+                  (clickEvent)="store.handleToggleOverflow(group)"
                 >
                   {{
-                    (isGroupExpanded(group)
+                    (store.isGroupExpanded(group)
                       ? 'harness.sessionsList.sessions.collapse'
                       : 'harness.sessionsList.sessions.expand'
                     ) | translate: { n: state.hiddenCount }
@@ -281,8 +281,8 @@
           }
         }
       </div>
-    } @else if (!groups().length) {
-      @if (archivedFilter() === 'only') {
+    } @else if (!store.groups().length) {
+      @if (store.archivedFilter() === 'only') {
         <ng-container [ngTemplateOutlet]="archivedEmpty" />
       } @else {
         <p [class]="theme.empty" role="status" aria-live="polite" data-testid="sessions-list-empty">
@@ -291,28 +291,28 @@
       }
     } @else {
       <div [class]="theme.list">
-        @for (group of groups(); track groupKey(group); let first = $first) {
-          @if (!searching() || first) {
-            <div [class]="theme.group" [attr.data-testid]="'sessions-list-group-' + groupKey(group)">
+        @for (group of store.groups(); track store.groupKey(group); let first = $first) {
+          @if (!store.searching() || first) {
+            <div [class]="theme.group" [attr.data-testid]="'sessions-list-group-' + store.groupKey(group)">
               <div [class]="theme.groupHeader">
                 <ngx-decaf-button
                   type="button"
                   [unstyled]="true"
                   [className]="theme.groupToggle"
-                  [ariaExpanded]="!isGroupFolded(group)"
-                  [attr.data-testid]="'sessions-list-group-toggle-' + groupKey(group)"
-                  (clickEvent)="handleGroupHeaderClick(group)"
+                  [ariaExpanded]="!store.isGroupFolded(group)"
+                  [attr.data-testid]="'sessions-list-group-toggle-' + store.groupKey(group)"
+                  (clickEvent)="store.handleGroupHeaderClick(group)"
                 >
                   <span [class]="[theme.folder, 'group-hover:hidden']" aria-hidden="true">
                     <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
                   </span>
                   <span
-                    [ngClass]="[theme.groupChevron, 'hidden group-hover:flex', isGroupFolded(group) ? '' : 'rotate-90']"
+                    [ngClass]="[theme.groupChevron, 'hidden group-hover:flex', store.isGroupFolded(group) ? '' : 'rotate-90']"
                     aria-hidden="true"
                   >
                     <ngx-decaf-icon name="chevron-right" [size]="14" aria-hidden="true" />
                   </span>
-                  <span [class]="theme.groupTitle" [attr.data-testid]="'sessions-list-group-title-' + groupKey(group)">
+                  <span [class]="theme.groupTitle" [attr.data-testid]="'sessions-list-group-title-' + store.groupKey(group)">
                     {{ group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title }}
                   </span>
                 </ngx-decaf-button>
@@ -321,8 +321,8 @@
                     type="button"
                     [unstyled]="true"
                     [className]="theme.orchestrationButton"
-                    [attr.data-testid]="'sessions-list-orchestration-' + groupKey(group)"
-                    (clickEvent)="handleOrchestrationClick(group.workspaceId)"
+                    [attr.data-testid]="'sessions-list-orchestration-' + store.groupKey(group)"
+                    (clickEvent)="store.handleOrchestrationClick(group.workspaceId)"
                   >
                     {{ 'harness.sessionsList.orchestration' | translate }}
                   </ngx-decaf-button>
@@ -335,24 +335,24 @@
                         [unstyled]="true"
                         [className]="theme.iconButton"
                         [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-                        [ariaExpanded]="viewMenuOpen()"
+                        [ariaExpanded]="store.viewMenuOpen()"
                         [ariaHasPopup]="'menu'"
-                        [ariaControls]="viewMenuId()"
+                        [ariaControls]="store.viewMenuId()"
                         data-testid="sessions-list-view-options"
-                        (clickEvent)="handleToggleViewMenu()"
+                        (clickEvent)="store.handleToggleViewMenu()"
                       >
                         <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
                       </ngx-decaf-button>
                       <ngx-decaf-harness-menu
-                        [open]="viewMenuOpen()"
+                        [open]="store.viewMenuOpen()"
                         [anchor]="viewMenuAnchor"
-                        [uid]="viewMenuId()"
+                        [uid]="store.viewMenuId()"
                         label="harness.sessionsList.viewOptions.label"
                         testId="sessions-list-archived-filter"
                         panelTestId="sessions-list-view-menu"
-                        [items]="viewMenuItems()"
-                        (selectEvent)="handleMenuItem($event)"
-                        (closeEvent)="viewMenuOpen.set(false)"
+                        [items]="store.viewMenuItems()"
+                        (selectEvent)="store.handleMenuItem($event)"
+                        (closeEvent)="store.viewMenuOpen.set(false)"
                       />
                     </span>
                     <ngx-decaf-button
@@ -360,8 +360,8 @@
                       [unstyled]="true"
                       [className]="theme.searchButton"
                       [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
-                      [ariaExpanded]="searchExpanded()"
-                      [disabled]="searchDisabled()"
+                      [ariaExpanded]="store.searchExpanded()"
+                      [disabled]="store.searchDisabled()"
                       data-testid="sessions-list-search"
                       (clickEvent)="handleToggleSearch()"
                     >
@@ -373,7 +373,7 @@
                       [className]="theme.iconButton"
                       [ariaLabel]="'harness.sessionsList.actions.refresh.aria' | translate"
                       data-testid="sessions-list-refresh"
-                      (clickEvent)="refresh()"
+                      (clickEvent)="store.refresh()"
                     >
                       <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
                     </ngx-decaf-button>
@@ -383,9 +383,9 @@
                       type="button"
                       [unstyled]="true"
                       [className]="theme.iconButtonCompact"
-                      [ariaLabel]="newSessionAria(group)"
-                      [attr.data-testid]="'sessions-list-new-' + groupKey(group)"
-                      (clickEvent)="handleNewSession(group.workspaceId)"
+                      [ariaLabel]="store.newSessionAria(group)"
+                      [attr.data-testid]="'sessions-list-new-' + store.groupKey(group)"
+                      (clickEvent)="store.handleNewSession(group.workspaceId)"
                     >
                       <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
                     </ngx-decaf-button>
@@ -397,7 +397,7 @@
                       [className]="theme.iconButton"
                       [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
                       data-testid="sessions-list-switch"
-                      (clickEvent)="handleWorkspaceSwitch(group.workspaceId)"
+                      (clickEvent)="store.handleWorkspaceSwitch(group.workspaceId)"
                     >
                       <ngx-decaf-icon name="switch-horizontal" [size]="16" aria-hidden="true" />
                     </ngx-decaf-button>
@@ -405,27 +405,27 @@
                 </div>
               </div>
 
-              @if (first && searchExpanded()) {
+              @if (first && store.searchExpanded()) {
                 <ng-container [ngTemplateOutlet]="searchBox" />
               }
 
-              @if (first && searching()) {
+              @if (first && store.searching()) {
                 <ng-container [ngTemplateOutlet]="searchResultsPanel" />
-              } @else if (!isGroupFolded(group)) {
-                @if (!sessionRowsFor(group).length) {
+              } @else if (!store.isGroupFolded(group)) {
+                @if (!store.sessionRowsFor(group).length) {
                   <p
                     [class]="theme.emptySection"
                     role="status" aria-live="polite"
-                    [attr.data-testid]="'sessions-list-group-empty-' + groupKey(group)"
+                    [attr.data-testid]="'sessions-list-group-empty-' + store.groupKey(group)"
                   >
                     {{ 'harness.sessionsList.sessions.empty' | translate }}
                   </p>
                 } @else {
-                  @let groupState = collapseState(group);
+                  @let groupState = store.collapseState(group);
                   <div
                     role="list"
                     [attr.aria-label]="group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title"
-                    [attr.data-testid]="'sessions-list-group-rows-' + groupKey(group)"
+                    [attr.data-testid]="'sessions-list-group-rows-' + store.groupKey(group)"
                   >
                     @for (row of groupState.visible; track row.sessionId) {
                       <ng-container [ngTemplateOutlet]="sessionRow" [ngTemplateOutletContext]="{ $implicit: row }" />
@@ -437,12 +437,12 @@
                       [unstyled]="true"
                       [class]="theme.hostFull"
                       [className]="theme.overflowButton"
-                      [ariaExpanded]="isGroupExpanded(group)"
-                      [attr.data-testid]="'sessions-list-group-overflow-' + groupKey(group)"
-                      (clickEvent)="handleToggleOverflow(group)"
+                      [ariaExpanded]="store.isGroupExpanded(group)"
+                      [attr.data-testid]="'sessions-list-group-overflow-' + store.groupKey(group)"
+                      (clickEvent)="store.handleToggleOverflow(group)"
                     >
                       {{
-                        (isGroupExpanded(group)
+                        (store.isGroupExpanded(group)
                           ? 'harness.sessionsList.sessions.collapse'
                           : 'harness.sessionsList.sessions.expand'
                         ) | translate: { n: groupState.hiddenCount }
@@ -462,24 +462,24 @@
 <ng-template #searchBox>
   <div [class]="theme.searchBox" data-testid="sessions-list-search-box">
     <ngx-decaf-label
-      [for]="searchInputId()"
+      [for]="store.searchInputId()"
       [label]="'harness.sessionsList.search.sessions.aria' | translate"
       className="sr-only"
     ></ngx-decaf-label>
     <ngx-decaf-input
-      [for]="searchInputId()"
+      [for]="store.searchInputId()"
       [name]="'sessions-list-search'"
       type="text"
       [className]="theme.searchInput"
       [placeholder]="'harness.sessionsList.search.placeholder'"
-      [value]="queryInput()"
+      [value]="store.queryInput()"
       [maxlength]="500"
       [harnessInnerAria]="{ 'aria-label': ('harness.sessionsList.search.sessions.aria' | translate) }"
       data-testid="sessions-list-search-input"
-      (inputEvent)="handleSearchInputValue(($event.value ?? '').toString())"
-      (keydown)="handleSearchKeydown($event)"
+      (inputEvent)="store.handleSearchInputValue(($event.value ?? '').toString())"
+      (keydown)="store.handleSearchKeydown($event)"
     ></ngx-decaf-input>
-    @if (queryInput().length > 0) {
+    @if (store.queryInput().length > 0) {
       <ngx-decaf-button
         type="button"
         [unstyled]="true"
@@ -495,7 +495,7 @@
 </ng-template>
 
 <ng-template #searchResultsPanel>
-  @let results = searchResults();
+  @let results = store.searchResults();
   <div data-testid="sessions-list-search-panel">
     @if (!results.results.length) {
       <p [class]="theme.searchEmpty" role="status" aria-live="polite" data-testid="sessions-list-search-empty">
@@ -527,7 +527,7 @@
               }"
               [attr.data-archived]="row.archived ? 'true' : null"
               [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
-              (clickEvent)="handleSelectSession(row)"
+              (clickEvent)="store.handleSelectSession(row)"
             >
               <span [class]="theme.searchResultHeading">
                 <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
@@ -546,7 +546,7 @@
                   [className]="theme.iconButtonCompact"
                   [ariaLabel]="'harness.sessionsList.session.unarchive' | translate"
                   [attr.data-testid]="'sessions-list-search-unarchive-' + row.sessionId"
-                  (clickEvent)="handleUnarchiveSession(row)"
+                  (clickEvent)="store.handleUnarchiveSession(row)"
                 >
                   <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
                 </ngx-decaf-button>
@@ -594,7 +594,7 @@
 <ng-template #sessionRow let-row>
   <div
     [class]="theme.sessionRowHost"
-    [attr.data-menu-open]="rowMenuSessionId() === row.sessionId ? 'true' : null"
+    [attr.data-menu-open]="store.rowMenuSessionId() === row.sessionId ? 'true' : null"
   >
     <ngx-decaf-button
       type="button"
@@ -613,11 +613,11 @@
         'aria-current': !row.archived && row.sessionId === activeSessionId() ? 'true' : null,
         'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
       }"
-      [ngStyle]="{ 'padding-inline-start': rowIndent(row) + 'px' }"
+      [ngStyle]="{ 'padding-inline-start': store.rowIndent(row) + 'px' }"
       [attr.data-depth]="row.depth"
       [attr.data-archived]="row.archived ? 'true' : null"
       [attr.data-testid]="'sessions-list-session-' + row.sessionId"
-      (clickEvent)="handleSelectSession(row)"
+      (clickEvent)="store.handleSelectSession(row)"
     >
       <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
@@ -626,7 +626,7 @@
       }}</span>
       @if (!row.blank) {
         <span [class]="theme.sessionTime" [attr.data-testid]="'sessions-list-session-time-' + row.sessionId">{{
-          relativeLabel(row.updatedAt)
+          store.relativeLabel(row.updatedAt)
         }}</span>
       }
     </ngx-decaf-button>
@@ -634,32 +634,32 @@
       <span
         #rowMenuAnchor
         [class]="theme.rowActions"
-        [attr.data-menu-open]="rowMenuSessionId() === row.sessionId ? 'true' : null"
+        [attr.data-menu-open]="store.rowMenuSessionId() === row.sessionId ? 'true' : null"
       >
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
           [className]="theme.iconButtonCompact"
-          [ariaLabel]="rowActionsLabel(row)"
-          [ariaExpanded]="rowMenuSessionId() === row.sessionId"
+          [ariaLabel]="store.rowActionsLabel(row)"
+          [ariaExpanded]="store.rowMenuSessionId() === row.sessionId"
           [ariaHasPopup]="'menu'"
-          [ariaControls]="rowMenuId(row)"
+          [ariaControls]="store.rowMenuId(row)"
           [attr.data-testid]="'sessions-list-session-menu-' + row.sessionId"
-          (clickEvent)="handleToggleRowMenu(row)"
+          (clickEvent)="store.handleToggleRowMenu(row)"
         >
           <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
         </ngx-decaf-button>
         <ngx-decaf-harness-menu
-          [open]="rowMenuSessionId() === row.sessionId"
+          [open]="store.rowMenuSessionId() === row.sessionId"
           [anchor]="rowMenuAnchor"
-          [uid]="rowMenuId(row)"
+          [uid]="store.rowMenuId(row)"
           label="harness.sessionsList.session.actions.aria"
-          [labelParams]="{ name: rowTitle(row) }"
+          [labelParams]="{ name: store.rowTitle(row) }"
           testId="sessions-list-session"
           [panelTestId]="'sessions-list-session-menu-panel-' + row.sessionId"
-          [items]="rowMenuItems(row)"
-          (selectEvent)="handleMenuItem($event)"
-          (closeEvent)="closeRowMenu()"
+          [items]="store.conversationMenu(row)"
+          (selectEvent)="store.handleMenuItem($event)"
+          (closeEvent)="store.closeRowMenu()"
         />
       </span>
     }
@@ -679,7 +679,7 @@
       [unstyled]="true"
       [className]="theme.archivedEmptyAction"
       data-testid="sessions-list-archived-view-others"
-      (clickEvent)="handleSelectArchivedFilter('default')"
+      (clickEvent)="store.handleSelectArchivedFilter('default')"
     >
       {{ 'harness.sessionsList.archived.viewOthers' | translate }}
     </ngx-decaf-button>
@@ -687,31 +687,31 @@
 </ng-template>
 
 <ngx-decaf-harness-modal
-  [open]="archiveDialog() !== null"
-  (closeEvent)="dismissArchiveDialog()"
+  [open]="store.archiveDialog() !== null"
+  (closeEvent)="store.dismissArchiveDialog()"
   [title]="'harness.sessionsList.archive.confirm.title' | translate"
-  [description]="archiveDescription()"
-  [closeOnEscape]="!archiveBusy()"
+  [description]="store.archiveDescription()"
+  [closeOnEscape]="!store.archiveBusy()"
   data-testid="sessions-list-archive-dialog"
 >
   <ngx-decaf-harness-modal-section>
-    @if (archiveActivityLines().length) {
+    @if (store.archiveActivityLines().length) {
       <ul
         [class]="theme.archiveActivity"
         [attr.aria-label]="'harness.sessionsList.archive.confirm.activity' | translate"
         data-testid="sessions-list-archive-activity"
       >
-        @for (line of archiveActivityLines(); track line.key) {
+        @for (line of store.archiveActivityLines(); track line.key) {
           <li>{{ line.text }}</li>
         }
       </ul>
     }
-    @if (archiveBusy()) {
+    @if (store.archiveBusy()) {
       <p [class]="theme.archiveStatus" role="status" aria-live="polite" data-testid="sessions-list-archive-pending">
         {{ 'harness.sessionsList.archive.confirm.pending' | translate }}
       </p>
     }
-    @if (archiveError(); as error) {
+    @if (store.archiveError(); as error) {
       <p [class]="theme.archiveError" role="alert" aria-live="assertive" data-testid="sessions-list-archive-error">
         {{ error }}
       </p>
@@ -723,8 +723,8 @@
       fill="outline"
       data-modal-autofocus
       data-testid="sessions-list-archive-cancel"
-      [disabled]="archiveBusy()"
-      (clickEvent)="dismissArchiveDialog()"
+      [disabled]="store.archiveBusy()"
+      (clickEvent)="store.dismissArchiveDialog()"
     >
       {{ 'harness.sessionsList.archive.confirm.cancel' | translate }}
     </ngx-decaf-button>
@@ -732,10 +732,10 @@
       type="button"
       color="danger"
       data-testid="sessions-list-archive-confirm"
-      [disabled]="archiveBusy()"
-      (clickEvent)="confirmArchiveDialog()"
+      [disabled]="store.archiveBusy()"
+      (clickEvent)="store.confirmArchiveDialog()"
     >
-      @if (archiveBusy()) {
+      @if (store.archiveBusy()) {
         <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
       }
       {{ 'harness.sessionsList.archive.confirm.action' | translate }}
