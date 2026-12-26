@@ -13,13 +13,36 @@ Smallest example, to copy: `plugins/dummy/src/ui/`. Rules: repository skills `ha
 
 | File in `src/ui/` | Holds |
 |:--|:--|
-| `plugin.ts` | one class that extends `HarnessPlugin`: `id`, `panels`, `settings`, `texts` |
+| `plugin.ts` | one class that extends `HarnessPlugin`: `id`, `panels`, `settings`, `texts`; a constructor only for a heavy flow |
 | `panels.ts` | one class with `@panel({ slot, component })` per place asked; `components` imports lazily |
 | `shell.ts` | exports the plugin class; imports no component |
 | `components/<name>/` | the Angular component |
 | `i18n/en.json`, `pt.json` | the texts |
 
 Then `npm run plugin-list` and rebuild the application. Never register the plugin by hand in the application.
+
+## What the screen receives by itself
+
+A screen never opens a connection (`WebSocket`, `EventSource`, an event stream). The server registers a source
+`{ name, check(id), open(id, changed) }` in the `harness-update-sources` service inside `ctx.effect` (`check` refuses what the caller
+may not see), and the screen calls `inject(HARNESS_UPDATES).observe(name, id, changed)`, which returns how to stop. The update only
+says "changed", also once at the start and after a drop: the screen reads the item by its route.
+
+A small notice (a change, a status, the progress of a job) shares the connection: write no constructor. A continuous heavy flow
+(output of a program, images) has its own:
+
+```ts
+import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
+
+// in the class of plugin.ts
+constructor() {
+  super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } });
+}
+```
+
+Both are optional; leave `type` out to keep the setting of the user. Wrong choice: `own` for a notice costs one more connection in each
+tab, and by SSE a browser gives only six to a server; a heavy flow that shares gets the connection cut (above 1 MiB not read), which
+stops everything on it. Never declare a `connection` property, and never poll what an update can tell.
 
 Slots today (`plugins/workspaces/src/ui/slots.ts`): `sidebar.right.pane.tab`, `sidebar.right.pane.tab.title`,
 `chat-region.footer.branch`, `workspace.dock.bottom`.

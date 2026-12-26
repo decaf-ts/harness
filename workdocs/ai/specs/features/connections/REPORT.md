@@ -81,6 +81,85 @@ required: `tests/integration/server/updates.test.ts` (existing), which guards th
 
 This run created only this folder: `plan.md`, `checks.md`, `REPORT.md`, `evidence/PROBE.md`, `IMPLEMENTER-PROMPT-0.md`, `IMPLEMENTER-PROMPT-1.md`, `REVIEWER-PROMPT.md`. No product code, no commit.
 
+## Step 0: implementation
+
+### What was built
+
+- `super({ connection: { type, own } })`: `HarnessPlugin` takes it in its constructor; `connection` is `{ own: false, ...given }`. `HarnessPlugin.connection?: ConnectionType` left.
+- `connectionKey(type, plugin, own)` in `src/shared/updates.ts`; `DcfHarnessConnectionService.for(connection, plugin)` keeps one adapter for each key. The server did not change.
+- `persistent-connections.test.ts`: closed list of the 11 old live classes, and no `connection` property in a `plugin.ts`.
+- New skill reference `harness-plugin/references/updates.md`; the other documents say the same or point there; AD-101 in `STATE.md`.
+
+Data shape, in memory only: `{ type?: ConnectionType; own?: boolean }`; adapters keyed `sse` or `sse:<plugin>`.
+
+Commits: `feat(core)` (constructor), `test(structure)` (guard), `docs(skills)` (documents).
+
+### Proofs
+
+C1, C2, C5, C6 (`Run zero`):
+
+```
+✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > no other client file opens an event stream, and a listed one still does
+✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > the old live classes only get fewer
+✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > writes its connection only in the constructor
+✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > each stream has its class on both sides
+✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C01 two plugins that share and one with its own make 2 connections; with no item, none
+✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C02 the given type is used whatever is stored; without it the stored one, also with its own
+```
+
+With the creator tests added, at the final head:
+
+```
+Test Files  47 passed (47)
+Tests  515 passed | 6 skipped (521)
+```
+
+C3 (`test:frontend` on `plugin.spec.ts`):
+
+```
+✓  harness-client  ../../plugins/core/src/ui/plugin/plugin.spec.ts > HarnessPlugin > needs only its id
+✓  harness-client  ../../plugins/core/src/ui/plugin/plugin.spec.ts > HarnessPlugin > keeps the connection its constructor gives
+Tests  7 passed (7)
+```
+
+C4 (`Run entry`, the real server and adapter):
+
+```
+✓ |main| tests/integration/server/updates.test.ts > sse > C32 a connection of its own receives the same item, and closing it leaves the other open
+✓ |main| tests/integration/server/updates.test.ts > websocket > C32 a connection of its own receives the same item, and closing it leaves the other open
+Tests  28 passed | 1 skipped (29)
+```
+
+C7: the command of `checks.md` exits 0. `Build`: both `tsc` and the `eslint` line exit 0.
+
+Before the change, C01/C02: `Tests  2 failed | 2 passed (4)`.
+
+The new rules, each broken once by hand and undone (`persistent-connections.test.ts`):
+
+| Break | Failed |
+| --- | --- |
+| a nameless client class of `DcfHarnessLiveStream` | the old live classes only get fewer (`expected 12 to be 11`) |
+| a new named server class of `LiveStream` | the old live classes only get fewer; each stream has its class on both sides |
+| `new WebSocket` and `new EventSource` | the three tests of client openers |
+| `readSseStream(...)` | no other client file opens an event stream |
+| `fetch` of an event stream | no other client file opens an event stream |
+| a `connection` property in the files `plugin.ts` | writes its connection only in the constructor |
+
+### What the owner must try (plan, "Owner validation", step 0)
+
+Network tab, filter `updates`: open Files and `touch` a file in the folder shown (the file appears, one `updates?cid=`). Then add the constructor of door 1 to `plugins/files/src/ui/plugin.ts`, wait for the
+rebuild, load again: the same, with an `updates` of status 101. Undo it after. No browser was used here.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: the guard counts class declarations by AST, on the server and the client vs the number of client files - it also catches a second class in one file, a nameless one and an aliased import.
+- DECISION FLAGGED FOR REVIEW: the skills say an update only says "changed" vs teaching `changed(data)` now - the piece lands in step 2; until then a heavy flow has no way through the entry, so step 2 must update `updates.md` and the creator skill.
+- DECISION FLAGGED FOR REVIEW: the `menu.css` sentence of "Workspace sidebar" in `instructions.md`, edited by another session, stayed out of my commit vs committing the whole file - it belongs with that session's work and is still in the working tree.
+
+### Difficulties
+
+Other sessions were committing and testing in parallel. A wait that greps the command line for a test runner matches its own shell, so two sessions can wait on each other; one wait of mine was stopped for that.
+
 ## Tokens
 
 - planner: not available

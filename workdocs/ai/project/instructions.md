@@ -36,16 +36,16 @@ subject is `DECAF-895 <summary>`.
   broken: where it does not fit, ask the owner. The three steps: root `AGENTS.md`, "Creating or changing a plugin".
 - Live connection (2026-12-26, owner; replaces "One live channel" of 2026-12-25). One entry for what arrives by itself, for every plugin: a screen
   asks for an item (this folder, this conversation) with `observe()`, and no screen or plugin opens a connection by itself or knows what carries it.
-  - Types today: SSE and WebSocket. The type is stored (`GeneralSettings.connection`) and is the default. A plugin may override it once, in its class:
-    `override readonly connection = CONNECTION_TYPE.WEBSOCKET`; it then keeps its type whatever is stored. A page may hold one shared connection of each type,
-    opened only when used. A change of the stored type applies when the page is loaded again. A new type changes no caller.
+  - Types today: SSE and WebSocket. The type is stored (`GeneralSettings.connection`) and is the default. A page may hold one shared connection of each type,
+    and one for each plugin with its own, opened only when used. A change of the stored type applies when the page is loaded again. A new type changes no caller.
   - It is an adapter over decaf: `HttpAdapter` of for-http in the browser, the events module of for-nest in the server; only the WebSocket side is ours. No Angular inside.
     The names of types and routes are constants in `shared`. Read the newest code of the decaf repositories before writing anything new.
   - What is stored announces its own change; what is not (terminal, folders) is published by the adapter. After a drop the page receives the present state, not what it missed.
   - A small notice shares the connection; a continuous heavy flow has its own, so that it does not hold the queue of the others. Shared (the default): files, git,
     notices, files extras, conversation, workflow and agentic runs, recovery. Own: terminal and the live image of the browser.
-  - A plugin says its type and whether it wants a connection of its own by the constructor of the base class: `super({ connection: { type, own: true } })`, both optional.
-    It replaces the `override` above when step 0 of `workdocs/ai/specs/features/connections/` lands. The skills must let whoever makes a plugin decide this alone.
+  - A plugin says its type and whether it wants a connection of its own by the constructor of the base class: `super({ connection: { type, own: true } })`, both optional. A given type
+    holds whatever is stored; a plugin with nothing special writes no constructor. The skills must let whoever makes a plugin decide this alone
+    (skill `harness-plugin`, `references/updates.md`).
   - Order, one step at a time and each one tested by the owner: Files (done), Git, notices and files extras, conversation, workflow with agentic runs and recovery,
     terminal and live image; then the old WebSocket goes away.
   - Refused: one stream class per kind, the type chosen by the front end, names with "Live", repeated code, the design of AD-088 to AD-090.

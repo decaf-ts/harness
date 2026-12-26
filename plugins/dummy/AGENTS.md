@@ -14,6 +14,8 @@ and a settings page. What to delete in a copy: JSDoc of `DummyPlugin` (`src/ui/p
   (`@decaf-ts/harness-dummy/ui/shell`) with `plugin.ts` (the `HarnessPlugin` class) and `panels.ts` (`@panel`); nothing it reaches
   imports a component. `public-api.ts` is the full entry (`@decaf-ts/harness-dummy/ui`). `models/index.ts` is where the screens
   take the models of the database from.
+- `DummyPlugin` writes no constructor, so it shares the connection of its updates. When to write one: skill `harness-plugin`,
+  `references/updates.md`.
 - The skill quotes these files: change both together.
 
 ## Boundaries

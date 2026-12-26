@@ -35,3 +35,9 @@ private requireTransport(): TerminalPtyTransport {
 - An answer that arrives after the session, workspace or file changed is dropped.
 - An action (save, delete, rename) carries the workspace and session it started in, and its late answer changes only those,
   never the ones on screen. Test it: start the action, change workspace, then let the answer arrive.
+
+## What arrives by itself
+
+It never comes by the client of the component, and the component opens no connection: `inject(HARNESS_UPDATES).observe(name, id, changed)`
+says that the item changed, and the client above reads it. Who shares a connection, who has its own and the server side:
+skill `harness-plugin`, [updates](../../harness-plugin/references/updates.md) (`references/updates.md`).

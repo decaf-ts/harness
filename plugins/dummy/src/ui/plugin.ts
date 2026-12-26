@@ -28,6 +28,10 @@ import { DUMMY_SLOTS } from "./slots";
  * In both, the row that turns the plugin on and off is written by the application, in the first card, and only for a plugin that
  * can be turned off. While it is off the page is drawn disabled and nothing is read or saved. A plugin writes none of it.
  *
+ * It writes no constructor, so what its screens observe travels on the shared connection, of the stored type. Only a continuous
+ * heavy flow (output of a program, images) writes one, `super({ connection: { type, own: true } })`: skill `harness-plugin`,
+ * `references/updates.md`.
+ *
  * **To keep form A**, without the list of notes. Each step is all there is to change:
  * 1. Delete `layout/`, `handlers/`, `components/{notes,guest,ping-card}/`, `slots.ts` and `transport/notes.*` of `src/ui/`;
  *    `models/DummyNote.ts` and `notes.ts` of `src/shared/`; `notes.*` of `src/backend/`; `tests/unit/notes.test.ts`.

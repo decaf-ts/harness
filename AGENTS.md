@@ -235,7 +235,8 @@ src/
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (session streams and the one notice stream), the updates entry
                  (`updates/`, `/updates`: a screen is told when an item it asked for changed, by SSE or WebSocket as the
-                 `connection` general setting says; the page side is `plugins/core/src/ui/connection`), the live channel
+                 `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
+                 `plugins/core/src/ui/connection`), the old live channel, which takes nothing new
                  (`live/`, one WebSocket per browser tab at `/live`, unused while `LIVE_TRANSPORT` is `"sse"`), command dispatcher,
                  feedback and SessionExportService, bootstrap
     acp/         ACP JSON-RPC server/client over the SDK runtime

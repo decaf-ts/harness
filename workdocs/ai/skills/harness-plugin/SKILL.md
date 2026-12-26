@@ -92,7 +92,7 @@ export class TerminalPlugin extends HarnessPlugin {
 |:--|:--|
 | `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
 | `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
-| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section and `connection` (the type of its updates whatever the setting says: `CONNECTION_TYPE` of `@decaf-ts/harness/shared`) |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section, and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
 | `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 
@@ -134,6 +134,7 @@ naming a plugin: the import of the host by the page model needs an exception the
 | Extend something that exists | nothing new: change the plugin that owns it | its `AGENTS.md` and README |
 | Keep settings, or draw their page | a field of the plugin's one settings model, no component | skill `harness-settings` |
 | Keep a list of records | one `@table` model, one row per record | [persistence](./references/persistence.md) |
+| Receive something by itself (a change, output, images) | a source in the server, `observe` in the screen; the constructor only for a heavy flow | [updates](./references/updates.md) |
 | Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
 | Bring a feature from another application | the same behaviour in our structure | [porting](./references/porting.md) |
@@ -272,12 +273,12 @@ Rules:
 | Event listener | `ctx.bus.register(event, mode, handler)` |
 | REST controller | `ctx.registerController(Controller)` |
 | Persisted model + generated REST | `ctx.registerModel(Model)` |
-| Live SSE frames | `ctx.enableSse()` |
+| Live SSE frames | `ctx.enableSse()`: not for new code, use a source of updates (row below) |
 | Skill provider | `ctx.skills.registerProvider(provider)` |
 | Session event type | `sessionEventTypes.register(def)` (`src/shared/session/models.ts`) |
 | LLM provider | `@llmProvider({ id, models })` on a class, or `ctx.registerLlmProvider(...)` |
 | Environment of a command | `ctx.commandEnvironment.childEnvironment(...)` / `.isolatedEnvironment(...)` (capability `services`) |
-| Tell a screen that something changed | server: `Service.get("harness-update-sources").register({ name, check(id), open(id, changed) })` inside `ctx.effect`; screen: `inject(HARNESS_UPDATES).observe(name, id, changed)` (`@decaf-ts/harness-core/ui/shell`), which returns how to stop. No data in the update: the screen reads the item by its route. The screen never opens a connection. Examples: `plugins/files/src/backend/updates/FolderUpdateSource.ts`, the Files tab. |
+| Tell a screen that something changed | a source in `harness-update-sources` (server) and `HARNESS_UPDATES.observe` (screen); the update carries no data and the screen never opens a connection: [updates](./references/updates.md) |
 | Panel/page/flow/theme/locale | decorators (preferred) or `ctx.registerPanel/Page/FlowStep/Theme/LocaleNamespace` |
 
 Boot-time limit: models and controllers must be registered before the Nest
@@ -408,6 +409,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
    diff for `writeFile`, `.json`, `localStorage`, `ctx.config` and `interface .*Settings`
    before reporting done. Then prove it: save, restart the server, read it back.
 5. Add the package to `build:plugins`.
+   What arrives by itself comes by `HARNESS_UPDATES`; `connection` is given to the constructor, and only by a heavy flow
+   ([updates](./references/updates.md)).
 6. Build, add to `plugins.enabled`, check `GET /plugins` and look at the panel on its page, with the plugin on and off.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
 8. `tests/unit/structure/plugin-structure.test.ts` passes: files, entries, wiring, components and decorators of every plugin. A new

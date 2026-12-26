@@ -1522,7 +1522,8 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 
 - **Replaces** the folder change stream of upstream's files view: a screen asks `HARNESS_UPDATES.observe(name, id, changed)` and is told only that the item changed,
   then reads it by its own route. `/updates` carries it by server-sent events (decaf's stream module) or by one WebSocket; the type is the setting
-  `GeneralSettings.connection`, which a plugin may override (`HarnessPlugin.connection`). A plugin offers a source to `harness-update-sources`
+  `GeneralSettings.connection`; a plugin may give its own type, or ask for a connection that no other plugin uses, to the constructor of
+  `HarnessPlugin` (`super({ connection: { type, own } })`). A plugin offers a source to `harness-update-sources`
   (`src/backend/core/updates`); the files plugin offers the folder of a workspace.
 - **Different from upstream:** no data and no replay in the update; the server says each item once when it starts to be watched, which is how a page recovers.
 
