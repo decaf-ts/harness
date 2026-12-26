@@ -31,6 +31,7 @@ vi.mock("@nestjs/common", () => {
     Sse: methodDecorator,
     HttpCode: () => paramDecorator,
     Body: paramDecorator,
+    Inject: paramDecorator,
     Param: paramDecorator,
     Query: paramDecorator,
     Headers: paramDecorator,
@@ -68,6 +69,12 @@ vi.mock("@decaf-ts/for-nest", () => {
       },
     }),
     DecafRequestContext: class DecafRequestContext {},
+    // the updates entry of the server module extends and configures these
+    EventsController: class {},
+    EventsSubscriptionController: class {},
+    ObserverSubscriptionRegistry: class {},
+    DecafStreamModule: { forFlavours: () => ({ module: class {} }) },
+    OBSERVER_EVENTS_OPTIONS: "observer-events-options",
     // plugin models reached by the server module import use it as a decorator
     expose: () => () => undefined,
     Service,
