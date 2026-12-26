@@ -18,6 +18,11 @@ import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmServic
 import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { attachPartial, buildHistoryPage } from "../../../src/backend/server/events/frames";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
+import { Tool, type ToolOutput } from "../../../src/backend/core/tools/Tool";
+import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { SESSION_UPDATES } from "../../../src/shared/session/info";
+import { CONNECTION_TYPE, updateTopic } from "../../../src/shared/updates";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, request, resetHarnessProcessState, serverUrl } from "./server-support";
 
@@ -64,6 +69,7 @@ function abortable<T>(wait: Promise<T> | undefined, signal?: AbortSignal | null)
 
 interface ScriptPart {
   text?: string;
+  toolCalls?: Array<{ id: string; name: string; arguments: string }>;
   wait?: Promise<unknown>;
 }
 
@@ -105,6 +111,14 @@ async function* scriptedStream(
     if (options?.signal?.aborted) throw new Error("aborted");
     const delta: Record<string, unknown> = {};
     if (part.text !== undefined) delta["content"] = part.text;
+    if (part.toolCalls?.length) {
+      delta["tool_calls"] = part.toolCalls.map((call, index) => ({
+        index,
+        id: call.id,
+        type: "function",
+        function: { name: call.name, arguments: call.arguments },
+      }));
+    }
     if (Object.keys(delta).length > 0) yield openAiFrame(delta);
   }
   if (step.gate) await abortable(step.gate, options?.signal);
@@ -120,11 +134,25 @@ async function* scriptedStream(
   yield "[DONE]";
 }
 
+class UpdatesEchoTool extends Tool {
+  override readonly name = "updates_echo";
+  override readonly description = "Echoes its text argument";
+  override readonly parameters = {
+    type: "object",
+    properties: { text: { type: "string" } },
+  };
+
+  override async execute(args: Record<string, any>): Promise<ToolOutput> {
+    return { content: `echo:${String(args["text"] ?? "")}` };
+  }
+}
+
 let server: HarnessServer;
 let baseUrl = "";
 let llm: MockLlmService;
 let agents: AgentLoopService;
 let bus: EventBus;
+let disposeEcho: (() => void) | undefined;
 let originalStream: MockLlmService["mockClient"]["stream"] | undefined;
 const pieces: Array<{ stepId: string; piece: number }> = [];
 let stopPieces: (() => void) | undefined;
@@ -143,6 +171,7 @@ beforeAll(async () => {
   llm = Service.get<MockLlmService>("harness-llm-mock");
   agents = Service.get<AgentLoopService>("harness-agents");
   bus = Service.get<EventBus>("harness-event-bus");
+  disposeEcho = Service.get<ToolRegistry>("harness-tools").register(new UpdatesEchoTool());
   originalStream = llm.mockClient.stream;
   llm.mockClient.stream = (body, options) =>
     scriptedStream(originalStream!.bind(llm.mockClient), body, options);
@@ -156,6 +185,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  disposeEcho?.();
   if (llm && originalStream) llm.mockClient.stream = originalStream;
   await server?.close();
   resetHarnessProcessState();
@@ -388,3 +418,117 @@ describe("C42 the text so far in the history route", () => {
     }
   });
 });
+
+describe.each([CONNECTION_TYPE.SSE, CONNECTION_TYPE.WEBSOCKET])(
+  "session updates %s",
+  (type) => {
+    it("C40 a page receives each session/event once in order and llm/stream with piece from 1 in each step; nothing of another conversation", async () => {
+      const followed = await createSession("followed");
+      const other = await createSession("other");
+      const adapter = new ConnectionAdapter(type, { baseUrl, token: () => TOKEN });
+      const callbacks: unknown[] = [];
+      const got: Array<{ channel: string; data: any }> = [];
+      const stop = adapter.item(SESSION_UPDATES, followed, (piece) => {
+        callbacks.push(piece);
+        if (piece !== undefined && piece !== null) got.push(piece as { channel: string; data: any });
+      });
+      try {
+        await waitFor(async () => callbacks.length, (count) => count >= 1, 10_000, 20);
+        steps.push({
+          parts: [
+            { text: "one " },
+            { text: "two" },
+            {
+              toolCalls: [
+                {
+                  id: "call-updates",
+                  name: "updates_echo",
+                  arguments: JSON.stringify({ text: "hi" }),
+                },
+              ],
+            },
+          ],
+          finishReason: "tool_calls",
+        });
+        steps.push({ parts: [{ text: "three " }, { text: "four" }], finishReason: "stop" });
+        await send(followed, "answer in two steps");
+        await waitFor(
+          async () => (await historyOf(followed)).body.records.some((event) => event.type === "turn/end"),
+          (seen) => seen,
+          20_000,
+          25
+        );
+        await waitFor(
+          async () => got.filter((entry) => entry.channel === "llm/stream").length,
+          (count) => count >= 2,
+          20_000,
+          25
+        );
+        expect(got.every((entry) => entry.channel === "session/event" || entry.channel === "llm/stream")).toBe(true);
+        const durable = got.filter((entry) => entry.channel === "session/event");
+        expect(durable.every((entry) => entry.data.sessionId === followed)).toBe(true);
+        expect(durable.map((entry) => entry.data.seq)).toEqual(
+          (await historyOf(followed)).body.records.map((event) => event.seq)
+        );
+        const streams = got.filter((entry) => entry.channel === "llm/stream");
+        expect(streams.every((entry) => entry.data.sessionId === followed)).toBe(true);
+        const byStep = new Map<string, Array<{ piece: number; chunk: any }>>();
+        for (const entry of streams) {
+          const stepId = String(entry.data.stepId);
+          const list = byStep.get(stepId) ?? [];
+          list.push({ piece: entry.data.piece, chunk: entry.data.chunk });
+          byStep.set(stepId, list);
+        }
+        const stepIds = [...byStep.keys()].sort();
+        expect(stepIds.map((stepId) => stepId.slice(stepId.lastIndexOf(":")))).toEqual([":0", ":1"]);
+        for (const [, list] of byStep) {
+          expect(list.map((entry) => entry.piece)).toEqual(
+            Array.from({ length: list.length }, (_, index) => index + 1)
+          );
+        }
+        const texts = (stepId: string) =>
+          (byStep.get(stepId) ?? [])
+            .map((entry) => entry.chunk)
+            .filter((chunk) => chunk?.type === "text-delta")
+            .map((chunk) => chunk.text);
+        expect(texts(stepIds[0])).toEqual(["one ", "two"]);
+        expect(texts(stepIds[1])).toEqual(["three ", "four"]);
+
+        const beforeOther = got.length;
+        steps.push({ parts: [{ text: "elsewhere" }], finishReason: "stop" });
+        await send(other, "another conversation");
+        await waitFor(
+          async () => (await historyOf(other)).body.records.some((event) => event.type === "turn/end"),
+          (seen) => seen,
+          20_000,
+          25
+        );
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        expect(got.length).toBe(beforeOther);
+      } finally {
+        stop();
+      }
+    });
+
+    it("C41 an unknown conversation is refused and nothing is opened", async () => {
+      const unknown = `unknown-${randomUUID()}`;
+      const topic = `${updateTopic(SESSION_UPDATES, unknown)}.*`;
+      const answer = await postJson<{ topics?: string[] }>(
+        `${baseUrl}/updates/subscribe`,
+        { topics: [topic] },
+        bearer
+      );
+      expect([answer.status, answer.body.topics]).toEqual([201, []]);
+      await postJson(`${baseUrl}/updates/unsubscribe`, {}, bearer);
+      const adapter = new ConnectionAdapter(type, { baseUrl, token: () => TOKEN });
+      const callbacks: unknown[] = [];
+      const stop = adapter.item(SESSION_UPDATES, unknown, (piece) => callbacks.push(piece));
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        expect(callbacks).toEqual([]);
+      } finally {
+        stop();
+      }
+    });
+  }
+);

@@ -180,6 +180,7 @@ import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunStream, WorkflowRunStream } from "./live/streams";
 import { NoticeSource } from "./updates/NoticeSource";
+import { SessionSource } from "./updates/SessionSource";
 import type { LiveService } from "../core/live/LiveService";
 import type { LiveStreamLike } from "../../shared/live";
 import { sessionEventTypes } from "../../shared/session/models";
@@ -2404,6 +2405,9 @@ export async function bootstrapHarnessServer(
     )
   );
   const unregisterNoticeSource = updateSources.register(new NoticeSource(sse));
+  const unregisterSessionSource = updateSources.register(
+    new SessionSource({ sessions, bridge: sse }, context)
+  );
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -2632,6 +2636,7 @@ export async function bootstrapHarnessServer(
       }
       unregisterTaskSource();
       unregisterNoticeSource();
+      unregisterSessionSource();
       updateSources.stop();
       while (coreSeamCleanups.length) {
         try {

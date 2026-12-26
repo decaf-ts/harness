@@ -135,6 +135,16 @@ export interface SessionInstructionsAnswer {
 export const SESSION_TASKS_UPDATES = "SessionTasks";
 
 /**
+ * @description Item name of the updates entry for one conversation
+ * @summary The item id is the conversation id. A piece is `{ channel, data }`: the durable
+ * `session/event` carrying its event, or the `llm/stream` text piece carrying its payload with
+ * `piece`, numbered from 1 in each step.
+ * @const SESSION_UPDATES
+ * @category Shared
+ */
+export const SESSION_UPDATES = "Session";
+
+/**
  * @description One block of the text a running step wrote so far
  * @summary Text and reasoning deltas are joined into runs of the same kind.
  * @interface SessionPartialBlock
