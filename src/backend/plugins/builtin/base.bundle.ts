@@ -1,4 +1,8 @@
 import "reflect-metadata";
+import { expose } from "@decaf-ts/for-nest";
+import { Interaction, PermissionSelection } from "../../core/interaction/models";
+import { Schedule, ScheduleDelivery } from "../../core/schedule/models";
+import { WorkspaceRecord, WorkspaceRegistryState } from "../../core/workspace/models";
 import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
@@ -137,10 +141,24 @@ import {
 } from "../../core/config";
 import { HarnessError } from "../../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
+
 import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
 import { TurnTrackingService } from "../../core/session/turnTracking";
 import type { HarnessBundle, BundleContext } from "../types";
 import { resolveHarnessSourceRoot } from "./source";
+
+// These rows are written only by their services (mode, interactions, schedules, workspaces);
+// no screen uses their generated CRUD routes, so those routes stay closed.
+for (const model of [
+  Interaction,
+  PermissionSelection,
+  Schedule,
+  ScheduleDelivery,
+  WorkspaceRecord,
+  WorkspaceRegistryState,
+]) {
+  expose("never")(model);
+}
 
 // Registered here so the service key is available to plugins that recover
 // interrupted turns without importing harness internals.
