@@ -240,6 +240,15 @@
         "empty": "Ainda sem operações de arquivo nesta sessão",
         "filterEmpty": "Nenhuma operação deste tipo",
         "running": "em execução"
+      },
+      "info": {
+        "branch": "Ramo",
+        "branchFailed": "Não foi possível ler o ramo.",
+        "changes": "Alterações",
+        "clean": "Sem alterações",
+        "files": "Arquivos alterados: {count}",
+        "filesMoreThan": "Arquivos alterados: mais de {count}",
+        "moreThan": "mais de"
       }
     }
   }

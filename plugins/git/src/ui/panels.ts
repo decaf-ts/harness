@@ -100,5 +100,39 @@ export class GitWorktreeTogglePanel {
   };
 }
 
+/** The branch, a line of the Environment group of the session info box. */
+@panel({
+  id: "git.info.branch",
+  pluginId: "git",
+  slot: "workspace.info.environment",
+  title: "harness.git.info.branch",
+  order: 10,
+  component: "DcfHarnessGitBranchLineComponent",
+  props: { hostInputs: ["workspaceId"] },
+})
+export class GitInfoBranchPanel {
+  static readonly components = {
+    DcfHarnessGitBranchLineComponent: () =>
+      import("./components/branch-line/branch-line.component").then((m) => m.DcfHarnessGitBranchLineComponent),
+  };
+}
+
+/** The Changes group of the session info box. */
+@panel({
+  id: "git.info.changes",
+  pluginId: "git",
+  slot: "workspace.info.group",
+  title: "harness.git.info.changes",
+  order: 30,
+  component: "DcfHarnessGitChangesSummaryComponent",
+  props: { hostInputs: ["workspaceId"] },
+})
+export class GitInfoChangesPanel {
+  static readonly components = {
+    DcfHarnessGitChangesSummaryComponent: () =>
+      import("./components/changes-summary/changes-summary.component").then((m) => m.DcfHarnessGitChangesSummaryComponent),
+  };
+}
+
 /** What `GitPlugin` lists. */
-export const GIT_PANELS = [GitChangesPanel, GitChangesTitlePanel, GitDiffPanel, GitBranchPanel, GitWorktreeTogglePanel] as const;
+export const GIT_PANELS = [GitChangesPanel, GitChangesTitlePanel, GitDiffPanel, GitBranchPanel, GitWorktreeTogglePanel, GitInfoBranchPanel, GitInfoChangesPanel] as const;

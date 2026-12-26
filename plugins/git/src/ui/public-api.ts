@@ -20,3 +20,5 @@ export * from "./helpers/error-copy";
 export { DcfHarnessGitBranchComponent } from "./components/branch/branch.component";
 export { DcfHarnessGitWorktreeToggleComponent } from "./components/worktree-toggle/worktree-toggle.component";
 export * from "./helpers/auto-isolation";
+export { DcfHarnessGitBranchLineComponent } from "./components/branch-line/branch-line.component";
+export { DcfHarnessGitChangesSummaryComponent } from "./components/changes-summary/changes-summary.component";

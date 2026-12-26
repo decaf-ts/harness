@@ -240,6 +240,15 @@
         "empty": "No file operations in this session yet",
         "filterEmpty": "No operations of this kind",
         "running": "running"
+      },
+      "info": {
+        "branch": "Branch",
+        "branchFailed": "The branch could not be read.",
+        "changes": "Changes",
+        "clean": "No changes",
+        "files": "Files changed: {count}",
+        "filesMoreThan": "Files changed: more than {count}",
+        "moreThan": "more than"
       }
     }
   }

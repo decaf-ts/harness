@@ -1,0 +1,11 @@
+@if (info.failed()) {
+  <div [class]="rows.row" role="alert">
+    <span [class]="rows.label">{{ 'harness.git.info.branchFailed' | translate }}</span>
+    <button type="button" [class]="rows.link + ' ' + theme.retry" (click)="info.reload()">{{ 'harness.workspace.rightPanel.retry' | translate }}</button>
+  </div>
+} @else if (branch()) {
+  <div [class]="rows.row">
+    <span [class]="rows.label">{{ 'harness.git.info.branch' | translate }}</span>
+    <span [class]="rows.mono" [attr.title]="branch()">{{ branch() }}</span>
+  </div>
+}

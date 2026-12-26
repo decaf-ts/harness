@@ -8,6 +8,7 @@ import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
 import { providerModelOptions, SELECT_DEFAULT_VALUE } from "@decaf-ts/harness-plugin-sdk/utils";
 import { GitSettings, setGitCommitModelOptions } from "../shared/models/GitSettings";
 import { DcfHarnessGitHostService } from "./helpers/host.service";
+import { DcfHarnessGitInfoService } from "./helpers/info.service";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { GIT_PANELS } from "./panels";
@@ -23,13 +24,17 @@ const FORM_FIELDS = [
   "commitModel",
 ] as const;
 
-/** The Changes and Diff tabs, the branch selector, the isolation of new sessions and the settings section. */
+/** The Changes and Diff tabs, the branch selector, the isolation of new sessions, the branch and changes of the session info box and the settings section. */
 export class GitPlugin extends HarnessPlugin {
   readonly id = "git";
   override readonly settings = GitSettings;
   override readonly panels = GIT_PANELS;
   override readonly texts = { en, pt };
-  override readonly providers = [DcfHarnessGitHostService, { provide: GIT_HOST, useExisting: DcfHarnessGitHostService }];
+  override readonly providers = [
+    DcfHarnessGitHostService,
+    { provide: GIT_HOST, useExisting: DcfHarnessGitHostService },
+    DcfHarnessGitInfoService,
+  ];
 
   /** Builds the host: a new session asks it first, whether or not a git screen was opened. */
   override start(): void {

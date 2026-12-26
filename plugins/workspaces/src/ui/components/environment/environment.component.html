@@ -12,6 +12,7 @@
     } @else if (workspaceId()) {
       <span [class]="rows.mono">{{ workspaceId() }}</span>
     }
+    <ngx-decaf-harness-workspaces-info-entries place="environment" [values]="values()" />
     @if (!isCli()) {
       @if (failed()) {
         <div [class]="rows.row" role="alert">
@@ -33,6 +34,5 @@
         </ul>
       }
     }
-    <ngx-decaf-harness-workspaces-info-entries place="environment" [values]="values()" />
   </div>
 </ngx-decaf-harness-info-group>
