@@ -680,6 +680,32 @@ describe("pull-request view against GitHub (unit)", () => {
     }
   });
 
+  it("PR1 a base that is not known here does not hide a pushed branch", async () => {
+    const ctx = await setup();
+    try {
+      const repo = await githubRepo(ctx.workspaces, "base-unknown");
+      git(repo.repo, "checkout", "-q", "-b", "feature/x");
+      const head = commitFile(repo.repo, "b.txt", "b\n", "feat: b");
+      const unknownBase = "9".repeat(40);
+      await ctx.gh.setAnswers([
+        graphAnswer({
+          defaultBranchRef: { name: "main", target: { oid: repo.main } },
+          typedBaseRef: { target: { oid: unknownBase } },
+          headRef: { target: { oid: head } },
+        }),
+      ]);
+      const view = await pullRequestService().view(repo.workspaceId, {
+        base: "develop",
+      });
+      expect(view.base).toBe("develop");
+      expect(view.from).toBeUndefined();
+      expect(view.blocked).toBeUndefined();
+      expect(view.push).toBeUndefined();
+    } finally {
+      await teardown(ctx);
+    }
+  });
+
   it("PR1 a template that speaks of authentication does not sign the person out", async () => {
     const ctx = await setup();
     try {
@@ -1388,6 +1414,49 @@ describe("pull-request confirmation against GitHub (unit)", () => {
       }
     } finally {
       await teardown(ctx);
+    }
+  });
+
+  it("PR16 a second try creates when the base is not known here", async () => {
+    const s = await confirmSetup("second-try-base-unknown");
+    try {
+      const unknownBase = "8".repeat(40);
+      const graph = (remoteHead: string | null): GhAnswer =>
+        graphAnswer({
+          nameWithOwner: "o/r",
+          defaultBranchRef: { name: "main", target: { oid: s.main } },
+          typedBaseRef: { target: { oid: unknownBase } },
+          headRef: { target: { oid: remoteHead } },
+          pullRequests: { nodes: [] },
+        });
+      await s.gh.setAnswers([
+        graph(null),
+        {
+          exit: 1,
+          stdout: JSON.stringify({ message: "Server error" }),
+          stderr: "gh: Internal Server Error (HTTP 500)",
+        },
+      ]);
+      const first = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s, { base: "develop" })
+      );
+      expect(first).toEqual({ ok: false, code: "create-failed", pushed: true });
+
+      await s.gh.setAnswers([graph(s.head), createAnswer()]);
+      const second = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s, { base: "develop", remoteHead: s.head })
+      );
+      expect(second).toEqual({
+        ok: true,
+        number: 42,
+        url: "https://github.com/o/r/pull/42",
+        created: true,
+      });
+      expect(s.wrapper.calls.filter((argv) => argv[0] === "push")).toHaveLength(1);
+    } finally {
+      await teardown(s);
     }
   });
 

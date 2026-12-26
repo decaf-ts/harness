@@ -607,18 +607,17 @@ export class GitPullRequestService extends Service {
       };
     }
 
-    let branchCommits = 0;
-    if (head !== undefined) {
-      const countResult =
-        from !== undefined
-          ? await this.read(runner, rangeCountArgv(from, head), cwd, signal)
-          : await this.read(
-              runner,
-              revListNotArgv(head, excluded),
-              cwd,
-              signal
-            );
-      branchCommits = countOf(countResult);
+    // Without a base commit known here, commits cannot be counted against the
+    // base: the branch is not called empty; GitHub answers for it.
+    let noCommits = head === undefined;
+    if (head !== undefined && from !== undefined) {
+      const countResult = await this.read(
+        runner,
+        rangeCountArgv(from, head),
+        cwd,
+        signal
+      );
+      noCommits = countOf(countResult) === 0;
     }
 
     const template =
@@ -658,7 +657,7 @@ export class GitPullRequestService extends Service {
       signals["on-base"] = true;
     }
     if (behind) signals.behind = true;
-    if (head === undefined || branchCommits === 0) signals["no-commits"] = true;
+    if (noCommits) signals["no-commits"] = true;
     return verdict(view, signals);
   }
 
