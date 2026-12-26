@@ -147,6 +147,30 @@ export interface AgentTurnOptions {
    */
   reasoningEffort?: LlmReasoningRequest["effort"];
   /**
+   * @description Fallback models tried in order when the turn's model fails
+   * @summary The chain of the turn is the primary model followed by these
+   * provider/model pairs, in order and without repeating a pair already tried.
+   * Absent keeps the routing policy's role chain.
+   * @type {readonly Array<{ provider: string; model: string }>}
+   */
+  reserves?: readonly { provider: string; model: string }[];
+  /**
+   * @description Output token limit sent in each request of the turn
+   * @summary Applied to every request of the turn; when the caller already put
+   * a smaller limit on the request, the smaller one stays. Absent leaves the
+   * caller's request limit as it is.
+   * @type {number}
+   */
+  maxTokens?: number;
+  /**
+   * @description Wrapper applied to every provider client the turn uses
+   * @summary Lets a caller that counts tokens around the model wrap the
+   * clients the turn resolves itself (the primary client and each reserve
+   * client). Absent leaves the clients unwrapped.
+   * @type {function(LlmServiceLike): LlmServiceLike}
+   */
+  wrapClient?: (client: LlmServiceLike) => LlmServiceLike;
+  /**
    * @description Ask for the fast service tier on the turn's requests
    * @summary Explicit per-turn choice from the person's message; off when absent.
    * The loop re-gates it for every provider/model selection and never persists
@@ -1057,6 +1081,9 @@ export class AgentLoopService extends Service {
           ...(reasoningEffort
             ? { reasoning: { effort: reasoningEffort } }
             : {}),
+          ...(options.maxTokens !== undefined
+            ? { maxTokens: options.maxTokens }
+            : {}),
           ...(options.fastMode === true ? { fastMode: true } : {}),
           ...(credentialScope ? { credentialScope } : {}),
         };
@@ -1193,11 +1220,13 @@ export class AgentLoopService extends Service {
           prepared,
           ...args
         );
+        const maxTokens = maxTokensOf(contextual?.maxTokens, options.maxTokens);
         request = {
           ...contextual,
           model: contextual?.model ?? model.model,
           sessionId,
           signal: options.signal,
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
           ...(credentialScope ? { credentialScope } : {}),
         };
 
@@ -1263,6 +1292,8 @@ export class AgentLoopService extends Service {
             agent.id,
             recordRequestHeader,
             attachmentCache,
+            options.reserves,
+            options.wrapClient,
             ...args
           );
           response = streamed.response;
@@ -1674,8 +1705,12 @@ export class AgentLoopService extends Service {
     agentId: string,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
     attachmentCache: AttachmentTurnCache,
+    reserves?: readonly { provider: string; model: string }[],
+    wrapClient?: (client: LlmServiceLike) => LlmServiceLike,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
+    const wrap = (client: LlmServiceLike): LlmServiceLike =>
+      wrapClient ? wrapClient(client) : client;
     // A mock turn is answered by mock: no routing chain, and never by the
     // client the selector happens to have booted.
     if (primary.provider === "mock") {
@@ -1699,7 +1734,7 @@ export class AgentLoopService extends Service {
         ...args
       );
       return {
-        response: await client.stream(outbound, onChunk, ...args),
+        response: await wrap(client).stream(outbound, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1710,59 +1745,37 @@ export class AgentLoopService extends Service {
       llm.ready &&
       llm.hasProvider(primary.provider) &&
       (primary.provider !== llm.provider || llm.hasOverride(primary.provider))
-        ? await llm.clientFor(primary.provider, primary.model, ...args)
-        : llm;
+        ? wrap(await llm.clientFor(primary.provider, primary.model, ...args))
+        : wrap(llm);
+    const streamDirect = async (): Promise<{
+      response: LlmResponse;
+      selection?: LlmSelection;
+    }> => {
+      const scoped = this.requestForSelection(request, primary, llm);
+      await recordHeader(primary, scoped);
+      const outbound = await this.resolveAttachmentBlocks(
+        scoped,
+        primary,
+        llm,
+        sessionId,
+        attachmentCache,
+        ...args
+      );
+      return {
+        response: await direct.stream(outbound, onChunk, ...args),
+        selection: primary,
+      };
+    };
     const routing = this.routing;
-    if (!routing) {
-      const scoped = this.requestForSelection(request, primary, llm);
-      await recordHeader(primary, scoped);
-      const outbound = await this.resolveAttachmentBlocks(
-        scoped,
-        primary,
-        llm,
-        sessionId,
-        attachmentCache,
-        ...args
-      );
-      return {
-        response: await direct.stream(outbound, onChunk, ...args),
-        selection: primary,
-      };
-    }
-    let chain: LlmSelection[];
-    try {
-      chain = routing.chain("primary", { agentId }, primary);
-    } catch {
-      const scoped = this.requestForSelection(request, primary, llm);
-      await recordHeader(primary, scoped);
-      const outbound = await this.resolveAttachmentBlocks(
-        scoped,
-        primary,
-        llm,
-        sessionId,
-        attachmentCache,
-        ...args
-      );
-      return {
-        response: await direct.stream(outbound, onChunk, ...args),
-        selection: primary,
-      };
-    }
-    if (chain.length <= 1) {
-      const scoped = this.requestForSelection(request, primary, llm);
-      await recordHeader(primary, scoped);
-      const outbound = await this.resolveAttachmentBlocks(
-        scoped,
-        primary,
-        llm,
-        sessionId,
-        attachmentCache,
-        ...args
-      );
-      return {
-        response: await direct.stream(outbound, onChunk, ...args),
-        selection: primary,
-      };
+    if (!routing) return streamDirect();
+    if (reserves === undefined) {
+      let chain: LlmSelection[];
+      try {
+        chain = routing.chain("primary", { agentId }, primary);
+      } catch {
+        return streamDirect();
+      }
+      if (chain.length <= 1) return streamDirect();
     }
     const outcome = await routing.executeWithFallback<LlmResponse>(
       {
@@ -1771,6 +1784,7 @@ export class AgentLoopService extends Service {
         sessionId,
         agentId,
         selection: primary,
+        ...(reserves !== undefined ? { reserves } : {}),
         execute: (selection) =>
           this.executeSelection(
             request,
@@ -1780,14 +1794,38 @@ export class AgentLoopService extends Service {
             recordHeader,
             sessionId,
             attachmentCache,
+            wrapClient,
             ...args
-          ),
+          ).catch((error: unknown) => {
+            if (request.signal?.aborted) throw noFallbackError(error);
+            throw error;
+          }),
       },
       ...args
     );
     return { response: outcome.result, selection: outcome.selection };
   }
 
+  /**
+   * @description Stream one selection of the turn's chain on its own client
+   * @summary Never switches the active provider: the client comes from
+   * {@link clientForSelection} and is wrapped by `wrapClient` when supplied. An
+   * already-aborted turn fails before any call.
+   * @param {LlmRequest} request - the turn's request before model scoping.
+   * @param {LlmChunkHandler} onChunk - callback invoked for each stream chunk.
+   * @param {LlmServiceLike} llm - the turn's LLM service.
+   * @param {LlmSelection} selection - the provider and model to try.
+   * @param {function(LlmSelection, LlmRequest): Promise<void>} recordHeader -
+   * records the `request/header` and resets the partial text.
+   * @param {string} sessionId - the conversation of the turn.
+   * @param {AttachmentTurnCache} attachmentCache - per-turn attachment cache.
+   * @param {function(LlmServiceLike): LlmServiceLike} [wrapClient] - optional
+   * wrapper applied to the resolved client.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<LlmResponse>} the completed response from that selection.
+   * @throws {LlmServiceError} when the turn is already aborted.
+   * @private
+   */
   private async executeSelection(
     request: LlmRequest,
     onChunk: LlmChunkHandler,
@@ -1796,22 +1834,14 @@ export class AgentLoopService extends Service {
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
     sessionId: string,
     attachmentCache: AttachmentTurnCache,
+    wrapClient?: (client: LlmServiceLike) => LlmServiceLike,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
-    const scoped = this.requestForSelection(request, selection, llm);
-    if (llm instanceof LlmSelector) {
-      const active =
-        llm.ready &&
-        llm.provider === selection.provider &&
-        llm.modelName === selection.model;
-      if (!active) {
-        await llm.selectProvider(
-          selection.provider,
-          { model: selection.model },
-          ...args
-        );
-      }
+    if (request.signal?.aborted) {
+      throw noFallbackError(new LlmServiceError("LLM request was aborted"));
     }
+    const scoped = this.requestForSelection(request, selection, llm);
+    const client = await this.clientForSelection(llm, selection, ...args);
     await recordHeader(selection, scoped);
     const outbound = await this.resolveAttachmentBlocks(
       scoped,
@@ -1821,7 +1851,35 @@ export class AgentLoopService extends Service {
       attachmentCache,
       ...args
     );
-    return llm.stream(outbound, onChunk, ...args);
+    return (wrapClient ? wrapClient(client) : client).stream(
+      outbound,
+      onChunk,
+      ...args
+    );
+  }
+
+  /**
+   * @description The provider client that serves one selection
+   * @summary Uses the selector's active client when the selection is its own
+   * provider, or a separately booted client for another provider or an
+   * override, so a reserve never restarts the provider of other turns. A plain
+   * {@link LlmServiceLike} (a caller-supplied model) serves every selection.
+   * @param {LlmServiceLike} llm - the turn's LLM service.
+   * @param {LlmSelection} selection - the provider and model to serve.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<LlmServiceLike>} the client for this selection.
+   * @private
+   */
+  private async clientForSelection(
+    llm: LlmServiceLike,
+    selection: LlmSelection,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmServiceLike> {
+    if (llm instanceof LlmSelector) {
+      if (!llm.ready) await llm.ensureReady(...args);
+      return llm.clientFor(selection.provider, selection.model, ...args);
+    }
+    return llm;
   }
 
   /**
@@ -1906,6 +1964,40 @@ export class AgentLoopService extends Service {
       args: parseToolArguments(call.arguments),
     };
   }
+}
+
+/**
+ * @description The output token limit for one request of a turn
+ * @summary Keeps the smaller of the request's existing limit and the turn's
+ * limit; returns whichever is present when only one is set.
+ * @param {number} [requested] - the limit already on the request.
+ * @param {number} [limit] - the limit the turn's options named.
+ * @return {number | undefined} the limit to send, or `undefined` when neither
+ * limit is set.
+ */
+function maxTokensOf(
+  requested: number | undefined,
+  limit: number | undefined
+): number | undefined {
+  if (requested === undefined) return limit;
+  if (limit === undefined) return requested;
+  return Math.min(requested, limit);
+}
+
+/**
+ * @description Mark a failure so the routing chain does not try a reserve
+ * @summary Keeps an object error as it is, adding `noFallback: true`, and
+ * wraps a non-object failure in a {@link LlmServiceError} marked the same way.
+ * @param {unknown} error - the failure to mark.
+ * @return {unknown} the marked failure.
+ */
+function noFallbackError(error: unknown): unknown {
+  if (error && (typeof error === "object" || typeof error === "function")) {
+    return Object.assign(error as object, { noFallback: true });
+  }
+  return Object.assign(new LlmServiceError("LLM request was aborted"), {
+    noFallback: true,
+  });
 }
 
 function tryService<T>(key: string): T | undefined {

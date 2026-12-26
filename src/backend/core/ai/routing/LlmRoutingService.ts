@@ -80,6 +80,16 @@ export interface ExecuteWithFallbackOptions<T> {
   blockId?: string;
   reason?: LlmFallbackReason;
   selection?: LlmSelection;
+  /**
+   * @description Ordered fallback models tried after the primary selection
+   * @summary When present, it replaces the role resolution: the chain is the
+   * primary selection (given directly, or the requested role when absent)
+   * followed by each pair in order, without repeating a provider/model pair.
+   * The first reserve that is not skipped takes the `cheap` role and the rest
+   * the `fallback` role.
+   * @type {Array<{ provider: string; model: string }>}
+   */
+  reserves?: readonly { provider: string; model: string }[];
   execute: (selection: LlmSelection) => Promise<T>;
 }
 
@@ -345,14 +355,69 @@ export class LlmRoutingService extends Service {
   }
 
   /**
+   * @description Build the failover chain of an explicit primary and reserves
+   * @summary Starts at the primary selection (or the requested role when the
+   * caller gave none) and appends each reserve in order, assigning the first
+   * reserve that enters the chain the `cheap` role and the rest `fallback`.
+   * Provider/model pairs already in the chain are skipped.
+   * @param {LlmSelection} [primary] - the primary model; resolved from
+   * `requestedRole` when omitted.
+   * @param {readonly Array<{ provider: string; model: string }>} reserves - the
+   * reserve models in the order they are tried.
+   * @param {LlmRoutingScopesInput} scopes - the agent and block ids to resolve
+   * the requested role with.
+   * @param {LlmModelRole} requestedRole - the role used when `primary` is absent.
+   * @return {LlmSelection[]} the ordered, de-duplicated candidate chain.
+   * @throws {HarnessError} when neither the primary nor any reserve resolves.
+   * @private
+   */
+  private reserveChain(
+    primary: LlmSelection | undefined,
+    reserves: readonly { provider: string; model: string }[],
+    scopes: LlmRoutingScopesInput,
+    requestedRole: LlmModelRole
+  ): LlmSelection[] {
+    const chain: LlmSelection[] = [];
+    const seen = new Set<string>();
+    const push = (selection: LlmSelection): void => {
+      const key = `${selection.provider}::${selection.model}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      chain.push(selection);
+    };
+    if (primary) {
+      push({ ...primary, role: "primary" });
+    } else {
+      try {
+        push({ ...this.roleSelection(requestedRole, this.scopes(scopes)), role: requestedRole });
+      } catch {
+        // The reserves alone form the chain when the requested role is unresolved.
+      }
+    }
+    reserves.forEach((reserve) => {
+      const role: LlmModelRole =
+        chain.length === 0 ? "primary" : chain.length === 1 ? "cheap" : "fallback";
+      push({ provider: reserve.provider, model: reserve.model, role });
+    });
+    if (!chain.length) {
+      throw new HarnessError(
+        "No LLM selection is available for the requested routing chain"
+      );
+    }
+    return chain;
+  }
+
+  /**
    * @description Run an operation through the failover chain for a role
-   * @summary Tries each candidate in {@link chain} order. When a candidate
-   * fails, the next attempt records an {@link LlmFallbackTrigger} (on the event
-   * bus and, when `sessionId` is set, the session log) with a classified reason
-   * and redacted error detail before moving on. The first success returns its
-   * result, selection, and the triggers accumulated so far. An error with
-   * `noFallback: true` ends the chain at once and is thrown as it is: its provider
-   * already showed output or ran tools, and another one would do them again.
+   * @summary Tries each candidate in {@link chain} order, or the primary
+   * selection followed by `options.reserves` when reserves are given. When a
+   * candidate fails, the next attempt records an {@link LlmFallbackTrigger} (on
+   * the event bus and, when `sessionId` is set, the session log) with a
+   * classified reason and redacted error detail before moving on. The first
+   * success returns its result, selection, and the triggers accumulated so far.
+   * An error with `noFallback: true` ends the chain at once and is thrown as it
+   * is: its provider already showed output or ran tools, and another one would
+   * do them again.
    * @template T The value produced by a successful `execute` call.
    * @param {ExecuteWithFallbackOptions<T>} options - the operation and routing
    * selection options.
@@ -372,7 +437,9 @@ export class LlmRoutingService extends Service {
       agentId: options.agentId ?? options.scopes?.agentId,
       blockId: options.blockId ?? options.scopes?.blockId,
     };
-    const chain = this.chain(requestedRole, scopesInput, options.selection);
+    const chain = options.reserves
+      ? this.reserveChain(options.selection, options.reserves, scopesInput, requestedRole)
+      : this.chain(requestedRole, scopesInput, options.selection);
     const triggers: LlmFallbackTrigger[] = [];
     let previous: LlmSelection | undefined;
     let lastError: unknown;
