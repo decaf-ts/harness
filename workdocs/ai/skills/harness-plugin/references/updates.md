@@ -14,7 +14,8 @@
 page, is not possible through the entry: stop and ask the owner, and never fall back to the old classes.
 
 **`type`** goes only with `own: true`, as `WEBSOCKET`, so that the extra connection is outside the six; everywhere else leave it out
-and the setting of the user holds. A WebSocket needs Node 22.22 or later in the server: on an older one the page is told nothing.
+and the setting of the user holds. The constructor takes each one alone too. In the server a WebSocket needs Node 22.22 or a later 22, or
+24.9 or later: on another one the page is told nothing.
 
 **A wrong choice.** An own connection for a state costs one more in each tab, and by SSE a browser gives six to a server, for all its
 tabs: then pages stay loading. Such output on the shared connection costs little today, since an update has no data; once updates carry it

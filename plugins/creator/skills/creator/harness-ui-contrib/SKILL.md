@@ -45,7 +45,7 @@ constructor() {
 ```
 
 Give `type` only like this, with `own`: the extra connection is then outside the six that a browser gives to a server by SSE (the
-server needs Node 22.22 or later for it). An own connection for a state uses up those six and pages stay loading. Never declare a
+server needs Node 22.22 or a later 22, or 24.9 or later, for it). An own connection for a state uses up those six and pages stay loading. Never declare a
 `connection` property, and never poll what an update can tell.
 
 Slots today (`plugins/workspaces/src/ui/slots.ts`): `sidebar.right.pane.tab`, `sidebar.right.pane.tab.title`,

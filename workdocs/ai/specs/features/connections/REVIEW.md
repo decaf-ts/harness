@@ -66,3 +66,18 @@ Tokens of the reviewer: not available.
 REJECTED
 
 STATUS: DONE
+
+### Re-review of step 0
+
+Only `54e61230` and `d3c6c47c`. **Verdict: APPROVED.**
+
+- **F1 is closed.** Read again as a newcomer, `updates.md:7-21` alone: a badge is a state, no constructor, read the count by its route; the log of a build is in one row only, own WebSocket, read the output after the last position; a video is in the same row, read the last image, and ask the owner if each frame must be pushed. One rule for `type`, and the harm of today is apart from the one that comes with data in an update. The creator skill gives the same three answers.
+- **The guard refuses what it should.** In a copy: the adapter imported under another name, and a dynamic `import()` of its file, each fail (1 failed, 16 passed); a comment that names it and a class `GitConnectionAdapterView` pass (17 passed).
+- **`type` only together with `own`: contradicts neither the constructor nor the owner's rule.** The constructor still takes each one alone, and C02 proves it; "both optional" says what is accepted, and the skill says what to use. It is narrower than the rule, though: `updates.md` no longer says that `type` alone or `own` alone work. The flagged decision goes to the owner as it is.
+- **The documents agree**: `instructions.md`, `SKILL.md`, `transport.md`, the dummy, the creator skill and the six places of `enableSse`.
+- **Note, refuses nothing.** "Node 22.22 or later" (`updates.md:17`, creator skill line 48) is not exact: 23.11.0 has no `shouldUpgradeCallback` (22.22.0, 24.18.1 and 26.11.1 have it), and by `plan.md` the 24 line has it only from 24.9, which was not tried here. Better: "22.22 or later of the 22 line, or 24.9 or later".
+- Gate: `tests/unit/structure` in the tree, 33 files, 421 passed. Nothing else was run.
+
+APPROVED
+
+STATUS: DONE
