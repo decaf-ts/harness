@@ -2,6 +2,7 @@ import "reflect-metadata";
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -156,6 +157,32 @@ export class SessionsController {
     @Param("id") id: string
   ): Promise<Session & { graph?: SessionGraphSignal } & SessionActivity> {
     return this.sessions.getWithGraph(id, this.context);
+  }
+
+  /**
+   * @description Delete a conversation for good
+   * @summary `DELETE /sessions/:id?stopActivity=true` removes the conversation,
+   * its events and what belongs to it. It is refused with `403` while the
+   * workspace setting is off and for a remote device (the route is not in the
+   * device list), `409` with the activity when work runs and `stopActivity` is
+   * not given, and `404` when the conversation is unknown.
+   * @param {string} id - the session id.
+   * @param {string} [stopActivity] - `"true"` to stop what runs instead of refusing `409`.
+   * @return {Promise<{ sessionId: string; removed: string[] }>} the requested id and every removed conversation.
+   * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Delete(":id")
+  deleteSession(
+    @Param("id") id: string,
+    @Query("stopActivity") stopActivity?: string
+  ): Promise<{ sessionId: string; removed: string[] }> {
+    return this.sessions.deleteSession(
+      id,
+      { stopActivity: stopActivity === "true" },
+      this.context
+    );
   }
 
   /**
