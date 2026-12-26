@@ -68,7 +68,7 @@ export const harnessRightPanelTheme = {
   empty: 'flex h-full flex-col items-center justify-center gap-3 p-4',
   launcher: 'flex h-full min-h-0 flex-col gap-5 overflow-y-auto px-4 py-5',
   section: 'flex flex-col gap-3',
-  heading: 'text-sm',
+  heading: 'text-sm!',
   cards: 'grid grid-cols-1 gap-x-6 gap-y-1',
   card: 'flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-2 py-2.5 text-left transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   cardDisabled: 'flex w-full min-w-0 cursor-default items-center gap-3 rounded-xl px-2 py-2.5 text-left opacity-60',
