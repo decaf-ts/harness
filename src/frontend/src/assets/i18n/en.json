@@ -2266,11 +2266,11 @@
       },
       "fontSize": {
         "label": "Font size",
-        "description": "Text size of the whole application, in pixels, in windows narrower than 2560 pixels."
+        "description": "Text size of the whole application, in pixels, in windows narrower than 2500 pixels."
       },
       "wideFontSize": {
         "label": "Font size on wide screens",
-        "description": "Text size of the whole application, in pixels, in windows 2560 pixels wide or more."
+        "description": "Text size of the whole application, in pixels, in windows 2500 pixels wide or more."
       },
       "workDetail": {
         "label": "Work details",
