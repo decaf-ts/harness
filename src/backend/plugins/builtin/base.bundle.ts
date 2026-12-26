@@ -92,7 +92,11 @@ import { SubprocessService } from "../../core/tools/SubprocessService";
 import { scrubSensitivePatterns } from "../../core/llm/redaction";
 import { SpillStore } from "../../core/tools/SpillStore";
 import { ToolResultPruner } from "../../core/tools/ToolResultPruner";
-import { registerMcpBundle } from "../../core/tools/McpToolBridge";
+import {
+  connectorFailureMessage,
+  registerMcpBundle,
+} from "../../core/tools/McpToolBridge";
+import { SessionInfoService } from "../../core/info/SessionInfoService";
 import { registerLspBundle } from "../../core/tools/builtin/lsp.tool";
 import { InteractionService } from "../../core/interaction/InteractionService";
 import { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
@@ -1163,9 +1167,24 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       );
     }
 
-    const mcp = registerMcpBundle(tools);
+    const mcp = registerMcpBundle(tools, {
+      onFailure: (failure) => {
+        log.error(connectorFailureMessage(failure));
+      },
+    });
     ctx.effect(() => mcp.dispose());
     void mcp.ready.catch(() => undefined);
+
+    const sessionInfo = Service.get<SessionInfoService>("harness-session-info");
+    ctx.effect(
+      sessionInfo.initialize(
+        {
+          connectors: () => mcp.connectors(),
+          sessions: ctx.sessions,
+        },
+        ctx.context
+      )
+    );
 
     const lsp = registerLspBundle(tools);
     ctx.effect(() => lsp.dispose());

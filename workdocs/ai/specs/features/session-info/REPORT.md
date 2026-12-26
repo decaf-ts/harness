@@ -72,6 +72,16 @@ Not measured, by order of the request: other sessions were running their suites.
 | `validate_plan.py` | 0 errors |
 | `validate_checks.py`, without `--execute` | 0 errors |
 
+Implementer baseline, measured at `d4ad391e` on 2026-12-26 before the first edit (S1 to S3 only):
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0 |
+| `npx eslint src/shared src/backend/core src/backend/server src/backend/plugins plugins/core/src plugins/workspaces/src plugins/git/src plugins/usage/src plugins/memory/src` | exit 0 |
+| `npx vitest run tests/unit/core/info tests/unit/core/subagent tests/unit/core/context tests/integration/core/mcp tests/integration/jobs --reporter=verbose` | 13 files, 50 tests passed (`tests/unit/core/info` does not exist yet) |
+| `npx vitest run tests/unit/structure --reporter=verbose` | 33 files, 421 tests passed |
+
 ## Complexity
 
 6 - four services of the core and four plugins, a stop that must never reach another conversation and an answer that must never hold a secret; each part is small and has a model to copy, and nothing is stored.

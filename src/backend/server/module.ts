@@ -14,6 +14,7 @@ import { InteractionsController } from "./controllers/interactions.controller";
 import "../core/tools/ApprovalBrokerService";
 import "./auth/approval-access";
 import { SessionsController } from "./controllers/sessions.controller";
+import { SessionInfoController } from "./controllers/session-info.controller";
 import { SettingsController } from "./controllers/settings.controller";
 import { BrandingController } from "./controllers/branding.controller";
 import { SkillsController } from "./controllers/skills.controller";
@@ -219,6 +220,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     // same prefix, or Express matches the parameter route first.
     ...(includeWeb ? [RootSseController] : []),
     SessionsController,
+    SessionInfoController,
     SettingsController,
     BrandingController,
     SkillsController,

@@ -1,4 +1,9 @@
 import { HarnessError } from "../../../shared/errors";
+import type {
+  SessionConnectorInfo,
+  SessionConnectorReason,
+  SessionConnectorsAnswer,
+} from "../../../shared/session/info";
 import { childEnvironment, isolatedEnvironment } from "./childEnvironment";
 import {
   Tool,
@@ -68,6 +73,8 @@ export interface McpServerViewLike {
 export interface McpServerConfigLike {
   transport: "stdio" | "streamable-http";
   serverName: string;
+  /** `false` never connects; the connector is answered as `off`. */
+  enabled?: boolean;
   [key: string]: unknown;
 }
 
@@ -229,7 +236,7 @@ export class McpToolBridge {
 
   /**
    * @description Register and connect one server, then sync its tools
-   * @param {McpServerConfigLike} config - the server configuration.
+   * @param {McpServerConfigLike} config - the server configuration; `enabled: false` registers it off and never connects.
    * @param {...any} context - optional decaf context arguments.
    * @returns {Promise<McpServerViewLike[]>} the current server views.
    */
@@ -237,7 +244,7 @@ export class McpToolBridge {
     config: McpServerConfigLike,
     ...context: any[]
   ): Promise<McpServerViewLike[]> {
-    await this.manager.addServer(config);
+    await this.manager.addServer(config, { enabled: config.enabled !== false });
     this.sync(...context);
     return this.manager.listServers();
   }
@@ -401,14 +408,101 @@ export function parseMcpServerConfigs(
 }
 
 /**
- * @description Register MCP tools from the environment and return a disposer
- * @summary Loads the packaged manager lazily, connects each configured server,
- * and registers its tools on the supplied registry. With no configured servers
- * this is a cheap no-op. Async initialization failures are captured on the
- * returned handle instead of rejecting unhandled.
+ * @description One failure of a connector, without its message
+ * @summary `name` is absent when the manager could not be loaded or the setting could not be read.
+ * @interface McpConnectorFailure
+ * @category Tools
+ */
+export interface McpConnectorFailure {
+  /** The server name of the setting, when the failure belongs to one server. */
+  name?: string;
+  /** The closed reason, or `configuration` when the setting cannot be read. */
+  reason: SessionConnectorReason | "configuration";
+  /** HTTP number when the server answered one. */
+  status?: number;
+}
+
+const REASON_BY_MCP_CODE: Record<string, SessionConnectorReason> = {
+  MCP_TIMEOUT: "timeout",
+  MCP_PROTOCOL_ERROR: "protocol",
+  MCP_CONNECTION_ERROR: "connection",
+};
+
+function httpStatusOf(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const record = error as Record<string, unknown>;
+  const response = record.response as Record<string, unknown> | undefined;
+  for (const value of [
+    record.status,
+    record.statusCode,
+    response && typeof response === "object" ? response.status : undefined,
+  ]) {
+    if (typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599) {
+      return value;
+    }
+  }
+  const message = typeof record.message === "string" ? record.message : "";
+  const match = /\bresponded\s+(\d{3})\b/i.exec(message);
+  if (match) {
+    const status = Number(match[1]);
+    if (status >= 100 && status <= 599) return status;
+  }
+  return undefined;
+}
+
+/**
+ * @description Map a connector startup failure to the closed reason list
+ * @summary Reads only `mcpCode` and the HTTP number; the error message goes nowhere. `MCP_TIMEOUT`
+ * is `timeout`, `MCP_PROTOCOL_ERROR` is `protocol`, `MCP_CONNECTION_ERROR` is `connection` except
+ * for an HTTP 401 or 403 answer, which is `refused` with its status; every other failure is `unknown`.
+ * @param {unknown} error - the failure thrown by the MCP manager.
+ * @returns {{ reason: SessionConnectorReason, status?: number }} the reason and the HTTP number when there was one.
+ * @function describeConnectorFailure
+ * @category Tools
+ */
+export function describeConnectorFailure(error: unknown): {
+  reason: SessionConnectorReason;
+  status?: number;
+} {
+  const status = httpStatusOf(error);
+  if (status === 401 || status === 403) return { reason: "refused", status };
+  const code =
+    error && typeof error === "object"
+      ? (error as { mcpCode?: unknown }).mcpCode
+      : undefined;
+  const mapped =
+    typeof code === "string" && REASON_BY_MCP_CODE[code]
+      ? REASON_BY_MCP_CODE[code]
+      : status !== undefined
+        ? "connection"
+        : "unknown";
+  return status === undefined ? { reason: mapped } : { reason: mapped, status };
+}
+
+/**
+ * @description The log line of one connector failure
+ * @summary Names the server and its reason only; never a message, address, command or environment value.
+ * @param {McpConnectorFailure} failure - the failure.
+ * @returns {string} the line to log.
+ * @function connectorFailureMessage
+ * @category Tools
+ */
+export function connectorFailureMessage(failure: McpConnectorFailure): string {
+  return failure.name
+    ? `MCP connector "${failure.name}" failed: ${failure.reason}`
+    : `MCP connectors failed: ${failure.reason}`;
+}
+
+/**
+ * @description Register MCP tools from the environment and return a handle
+ * @summary Loads the packaged manager lazily and connects each configured server by itself: a failure
+ * goes on to the next server and is kept on the handle, in `lastError()` and in the connector answer.
+ * Each server's tools are registered on the supplied registry. With no configured servers this is a
+ * cheap no-op. An invalid setting or a manager that cannot be loaded is captured on the handle
+ * instead of rejecting unhandled.
  * @param {ToolRegistry} tools - the harness registry to register tools on.
- * @param {Object} [options] - config override, resolver, loader, and error hook.
- * @returns {Object} the bundle handle.
+ * @param {Object} [options] - config override, resolver, loader, and error hooks.
+ * @returns {Object} the bundle handle: disposer, `ready`, `lastError()` and `connectors()`.
  * @function registerMcpBundle
  * @category Tools
  */
@@ -420,20 +514,44 @@ export function registerMcpBundle(
     loader?: McpModuleLoader;
     env?: NodeJS.ProcessEnv;
     onError?: (error: unknown) => void;
+    onFailure?: (failure: McpConnectorFailure) => void;
   } = {}
 ): {
   dispose: () => void;
   ready: Promise<void>;
   lastError: () => unknown;
+  connectors: () => SessionConnectorsAnswer;
 } {
   let disposed = false;
   let failure: unknown;
+  let configs: McpServerConfigLike[] | undefined;
+  let configurationFailed = false;
+  let unavailable = false;
+  let manager: McpManagerLike | undefined;
+  const serverFailures = new Map<string, unknown>();
   const localDisposers: Array<() => void> = [];
   const ready = (async () => {
-    const configs =
-      options.configs ?? parseMcpServerConfigs(options.env ?? process.env);
+    try {
+      configs =
+        options.configs ?? parseMcpServerConfigs(options.env ?? process.env);
+    } catch (error: unknown) {
+      configurationFailed = true;
+      failure = error;
+      options.onFailure?.({ reason: "configuration" });
+      if (options.onError) options.onError(error);
+      throw error;
+    }
     if (configs.length === 0) return;
-    const module = await (options.loader ?? loadPackagedMcpModule)();
+    let module: McpModuleLike;
+    try {
+      module = await (options.loader ?? loadPackagedMcpModule)();
+    } catch (error: unknown) {
+      unavailable = true;
+      failure = error;
+      options.onFailure?.({ reason: "unavailable" });
+      if (options.onError) options.onError(error);
+      throw error;
+    }
     const baseFactory = module.defaultTransportFactory;
     const managerOptions: Record<string, unknown> = {
       ...(options.resolver ? { resolver: options.resolver } : {}),
@@ -459,24 +577,59 @@ export function registerMcpBundle(
           }
         : {}),
     };
-    const manager = new module.McpManager(managerOptions);
+    const created = new module.McpManager(managerOptions);
     if (disposed) {
-      if (typeof manager.dispose === "function") await manager.dispose();
+      if (typeof created.dispose === "function") await created.dispose();
       return;
     }
-    const bridge = new McpToolBridge(tools, manager);
+    manager = created;
+    const bridge = new McpToolBridge(tools, created);
     localDisposers.push(() => {
       void bridge.dispose();
     });
     for (const config of configs) {
       if (disposed) return;
-      await bridge.addServer(config);
+      try {
+        await bridge.addServer(config);
+      } catch (error: unknown) {
+        failure = error;
+        serverFailures.set(config.serverName, error);
+        options.onFailure?.({
+          name: config.serverName,
+          ...describeConnectorFailure(error),
+        });
+        if (options.onError) options.onError(error);
+      }
     }
   })();
-  ready.catch((error: unknown) => {
-    failure = error;
-    if (options.onError) options.onError(error);
-  });
+  ready.catch(() => undefined);
+  const connectors = (): SessionConnectorsAnswer => {
+    if (configurationFailed) return { connectors: [], failed: "configuration" };
+    const views = new Map(
+      (manager?.listServers() ?? []).map((view) => [view.name, view])
+    );
+    return {
+      connectors: (configs ?? []).map((config): SessionConnectorInfo => {
+        const name = config.serverName;
+        if (config.enabled === false) return { name, state: "off" };
+        const view = views.get(name);
+        if (view) {
+          if (view.status.state === "connected") return { name, state: "connected" };
+          if (view.status.state === "connecting") return { name, state: "connecting" };
+          if (view.status.state === "failed") {
+            return {
+              name,
+              state: "failed",
+              ...describeConnectorFailure(serverFailures.get(name)),
+            };
+          }
+          return { name, state: "off" };
+        }
+        if (unavailable) return { name, state: "failed", reason: "unavailable" };
+        return { name, state: "connecting" };
+      }),
+    };
+  };
   return {
     dispose: () => {
       disposed = true;
@@ -487,6 +640,7 @@ export function registerMcpBundle(
     },
     ready,
     lastError: () => failure,
+    connectors,
   };
 }
 
