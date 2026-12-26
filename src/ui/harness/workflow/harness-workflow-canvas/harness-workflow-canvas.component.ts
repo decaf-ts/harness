@@ -39,7 +39,10 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { firstValueFrom } from "rxjs";
+import { UPDATES_LIMITS, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
 import { harnessErrorMessage } from "../../api/errors";
+import { HARNESS_PAGE_UPDATES } from "../../api/page-updates";
 import {
   HarnessUiApi,
   type WorkflowValidationResponse,
@@ -63,7 +66,6 @@ import {
   isWorkflowRunTerminal,
   liveRunFromView,
   mergeWorkflowRunView,
-  replayWorkflowRunEvents,
   type WorkflowLiveRun,
 } from "../workflow-live-run";
 import { buildWorkflowStage } from "../workflow-stage";
@@ -80,6 +82,15 @@ import { harnessWorkflowCanvasTheme } from "./theme";
  * @memberOf module:harness-ui/workflow/harness-workflow-canvas
  */
 const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
+
+/** HTTP statuses of a read the server refused; reading again will not change the answer. */
+const REFUSED_STATUSES = new Set([400, 401, 403, 404]);
+
+/** Whether a read failure is a refusal that ends the follow. */
+function isRefusedRead(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  return typeof status === "number" && REFUSED_STATUSES.has(status);
+}
 
 /**
  * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).
@@ -161,6 +172,7 @@ export class HarnessWorkflowCanvas
   }
 
   private readonly api = inject(HarnessUiApi);
+  private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });
 
@@ -230,7 +242,7 @@ export class HarnessWorkflowCanvas
   readonly starting = signal(false);
   /** Whether the open run is being cancelled. */
   readonly cancelling = signal(false);
-  /** Whether the run SSE stream is currently open. */
+  /** Whether the run is being followed through the updates entry. */
   readonly streaming = signal(false);
   /** Edge-form source node id. */
   readonly edgeFrom = signal("");
@@ -240,7 +252,7 @@ export class HarnessWorkflowCanvas
   readonly edgeBranch = signal<"" | "true" | "false">("");
   private readonly requestedId = signal<string | undefined>(undefined);
   private readonly nowTick = signal(Date.now());
-  private streamAbort: AbortController | undefined;
+  private stopLive: (() => void) | undefined;
   private ticker: ReturnType<typeof setInterval> | undefined;
 
   /** Deterministic/LLM block mix used by the header badge. */
@@ -497,8 +509,9 @@ export class HarnessWorkflowCanvas
   }
 
   /**
-   * @description Open a recorded run and resume live streaming when it is not
-   * yet terminal.
+   * @description Open a recorded run and follow it through the updates entry.
+   * @summary The read at the first `changed()` replays its durable event log;
+   * a run that already reached a final status stops the follow after that read.
    * @param {string} runId - the run id to open.
    * @return {void}
    * @method
@@ -513,38 +526,9 @@ export class HarnessWorkflowCanvas
         next: (run) => {
           this.run.set(run);
           this.live.set(liveRunFromView(run));
-          this.loadRunEvents(run);
-          if (!isWorkflowRunTerminal(run.status)) this.beginLive(run.id);
+          this.beginLive(run.id);
         },
         error: (error: unknown) => this.error.set(harnessErrorMessage(error)),
-      });
-  }
-
-  /**
-   * @description Replay a run's durable event log into the live state.
-   * @summary A run predating the event log has no history; the persisted run
-   * view still renders its block results, so the error is swallowed.
-   * @param {WorkflowRunView} view - the run whose events to load.
-   * @return {void}
-   * @method
-   */
-  private loadRunEvents(view: WorkflowRunView): void {
-    this.api
-      .workflowRunEvents(view.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (events) => {
-          this.live.update((live) => {
-            const seed = live ?? liveRunFromView(view);
-            return mergeWorkflowRunView(
-              replayWorkflowRunEvents(seed, events ?? []),
-              view
-            );
-          });
-        },
-        // A run predating the event log has no history; the run view still
-        // renders its persisted block results.
-        error: () => undefined,
       });
   }
 
@@ -984,44 +968,139 @@ export class HarnessWorkflowCanvas
   }
 
   /**
-   * @description Open the SSE stream for a run and reconcile on close or error.
-   * @summary Aborts any previous stream, starts the elapsed-time ticker, and
-   * routes each event through {@link onRunEvent}.
-   * @param {string} runId - the run id to stream.
+   * @description Follow a run through the updates entry.
+   * @summary At each `changed()` reads `GET /workflows/runs/:id/events?after=<lastSeq>`, then
+   * applies the events that waited while the read was owed; `applyWorkflowRunEvent` ignores what
+   * it already has. A failed read keeps what arrives waiting and tries again; a refusal shows its
+   * reason and ends the follow. It stops at a final status; a run at a gate goes on. Starts the
+   * elapsed-time ticker and routes each event through {@link onRunEvent}.
+   * @param {string} runId - the run id to follow.
    * @return {void}
    * @method
    */
   private beginLive(runId: string): void {
-    this.streamAbort?.abort();
-    const controller = new AbortController();
-    this.streamAbort = controller;
+    this.stopStream();
     this.streaming.set(true);
     this.startTicking();
-    void Promise.resolve()
-      .then(() =>
-        this.api.streamWorkflowRun(runId, {
-          signal: controller.signal,
-          onEvent: (event) => this.onRunEvent(event),
-          onOpen: () => this.streaming.set(true),
-          onError: (error: unknown) => {
-            this.streaming.set(false);
-            if (!controller.signal.aborted) {
-              this.error.set(harnessErrorMessage(error));
-              this.reconcileRun(runId);
-            }
-          },
-          onClose: () => {
-            this.streaming.set(false);
-            if (!controller.signal.aborted) this.reconcileRun(runId);
-          },
-        })
-      )
-      .catch((error: unknown) => {
+    let closed = false;
+    let reading = false;
+    let again = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryDelay: number = UPDATES_LIMITS.retryMinMs;
+    let waiting: WorkflowRunEvent[] = [];
+    let stopObserving: () => void = () => undefined;
+
+    const close = (): void => {
+      if (closed) return;
+      closed = true;
+      if (retryTimer !== undefined) {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      waiting = [];
+      stopObserving();
+    };
+    this.stopLive = close;
+
+    const apply = (event: WorkflowRunEvent): void => {
+      if (closed) return;
+      this.onRunEvent(event);
+    };
+
+    const finishIfTerminal = (): void => {
+      if (closed) return;
+      if (this.live() && isWorkflowRunTerminal(this.live()!.status)) {
         this.streaming.set(false);
-        if (!controller.signal.aborted) {
+        close();
+      }
+    };
+
+    const isTerminal = (): boolean => {
+      const status = this.live()?.status ?? this.run()?.status;
+      return status !== undefined && isWorkflowRunTerminal(status);
+    };
+
+    const runRead = async (): Promise<void> => {
+      reading = true;
+      while (!closed) {
+        again = false;
+        let events: WorkflowRunEvent[];
+        try {
+          events = await firstValueFrom(
+            this.api.workflowRunEvents(runId, this.live()?.lastSeq ?? -1)
+          );
+        } catch (error: unknown) {
+          if (closed) return;
           this.error.set(harnessErrorMessage(error));
+          if (isRefusedRead(error)) {
+            this.streaming.set(false);
+            reading = false;
+            close();
+            return;
+          }
+          // The read is still owed: the events that arrive meanwhile wait for the retry.
+          retryTimer = setTimeout(() => {
+            retryTimer = undefined;
+            if (!closed) void runRead();
+          }, retryDelay);
+          retryDelay = Math.min(UPDATES_LIMITS.retryMaxMs, retryDelay * 2);
+          return;
         }
-      });
+        if (closed) return;
+        this.error.set(undefined);
+        for (const event of events ?? []) {
+          apply(event);
+          if (closed) return;
+        }
+        const pending = waiting;
+        waiting = [];
+        for (const event of pending) {
+          apply(event);
+          if (closed) return;
+        }
+        retryDelay = UPDATES_LIMITS.retryMinMs;
+        if (isTerminal()) {
+          this.streaming.set(false);
+          reading = false;
+          close();
+          return;
+        }
+        if (!again) {
+          reading = false;
+          return;
+        }
+      }
+    };
+
+    const requestRead = (): void => {
+      if (closed) return;
+      if (reading) {
+        again = true;
+        return;
+      }
+      if (retryTimer !== undefined) {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      void runRead();
+    };
+
+    stopObserving = this.updates.observe(WORKFLOW_RUN_UPDATES, runId, (piece) => {
+      if (closed) return;
+      if (piece === undefined) {
+        requestRead();
+        return;
+      }
+      const event = piece as WorkflowRunEvent;
+      if (reading) {
+        waiting.push(event);
+        return;
+      }
+      apply(event);
+      finishIfTerminal();
+    });
+    // The entry is silent about a refused item: the first read by its own route tells a refusal.
+    requestRead();
   }
 
   /**
@@ -1098,13 +1177,13 @@ export class HarnessWorkflowCanvas
   }
 
   /**
-   * @description Abort the live run stream and stop the ticker.
+   * @description End the follow of the open run and stop the ticker.
    * @return {void}
    * @method
    */
   private stopStream(): void {
-    this.streamAbort?.abort();
-    this.streamAbort = undefined;
+    this.stopLive?.();
+    this.stopLive = undefined;
     this.streaming.set(false);
     this.stopTicking();
   }

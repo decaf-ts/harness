@@ -88,7 +88,6 @@ import type {
   EvalSuiteView,
   EvalVariantResult,
 } from '../evals/types';
-import { readSseStream } from '@decaf-ts/harness-plugin-sdk/sse';
 
 /**
  * @description Result of validating an unsaved workflow document.
@@ -130,22 +129,6 @@ export const HARNESS_UI_API_TOKEN = new InjectionToken<() => string | undefined>
 
 function withParam(params: HttpParams, key: string, value?: string | null): HttpParams {
   return value === undefined || value === null || value === '' ? params : params.set(key, value);
-}
-
-/**
- * @description Handlers for {@link HarnessUiApi.streamWorkflowRun}.
- * @summary The stream replays a run's persisted events and then follows live
- * frames until a terminal `workflow/run-end` or until `signal` aborts.
- * @interface WorkflowRunStreamOptions
- * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
- */
-export interface WorkflowRunStreamOptions {
-  signal: AbortSignal;
-  onEvent: (event: WorkflowRunEvent) => void;
-  onOpen?: () => void;
-  onError?: (error: unknown) => void;
-  onClose?: () => void;
 }
 
 /**
@@ -863,19 +846,6 @@ export class HarnessUiApi {
   }
 
   /**
-   * @description Absolute (or same-origin) URL of the agentic run SSE channel.
-   * @summary The stream replays the persisted run then follows live frames; the
-   * component opens it with `fetch` to keep incremental frames.
-   * @param {string} runId - the run id.
-   * @return {string}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  agenticRunStreamUrl(runId: string): string {
-    return this.url(`/agents/runs/${encodeURIComponent(runId)}/stream`);
-  }
-
-  /**
    * @description List persisted harness sessions.
    * @summary Reads `GET /sessions`; the workspace session surface filters the
    * result to the active workspace's `sessionIds`.
@@ -1191,20 +1161,10 @@ export class HarnessUiApi {
   }
 
   /**
-   * @description Absolute (or same-origin) URL of a workflow run SSE channel.
-   * @param {string} runId - the run id.
-   * @return {string}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  workflowRunStreamUrl(runId: string): string {
-    return this.url(`/workflows/runs/${encodeURIComponent(runId)}/stream`);
-  }
-
-  /**
    * @description Read a run's persisted lifecycle events after a cursor.
-   * @summary Backs history replay: opening a past run re-renders its block
-   * status, streamed text, and logs from the durable event log.
+   * @summary Backs history replay and the read at each update of a followed
+   * run: opening a past run re-renders its block status, streamed text, and
+   * logs from the durable event log.
    * @param {string} runId - the run id.
    * @param {number} [after] - exclusive lower-bound `seq` cursor.
    * @return {Observable<WorkflowRunEvent[]>}
@@ -1214,31 +1174,6 @@ export class HarnessUiApi {
   workflowRunEvents(runId: string, after?: number): Observable<WorkflowRunEvent[]> {
     return this.http.get<WorkflowRunEvent[]>(this.url(`/workflows/runs/${encodeURIComponent(runId)}/events`), {
       params: typeof after === 'number' ? new HttpParams().set('after', String(after)) : new HttpParams(),
-    });
-  }
-
-  /**
-   * @description Open a workflow run's SSE channel and dispatch typed events.
-   * @summary Replays persisted events, then follows live frames; resolves when
-   * the server completes the stream on a terminal `workflow/run-end` or when the
-   * supplied signal aborts.
-   * @param {string} runId - the run id.
-   * @param {WorkflowRunStreamOptions} options - abort signal and event handlers.
-   * @return {Promise<void>} resolves when the stream ends.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  streamWorkflowRun(runId: string, options: WorkflowRunStreamOptions): Promise<void> {
-        // PERSISTENT-CONNECTION: one, for the watched workflow run, until it ends or the view leaves.
-    return readSseStream(this.workflowRunStreamUrl(runId), {
-      signal: options.signal,
-      onOpen: options.onOpen,
-      onError: options.onError,
-      onClose: options.onClose,
-      onFrame: (frame) => {
-        const event = asWorkflowRunEvent(frame.data);
-        if (event) options.onEvent(event);
-      },
     });
   }
 

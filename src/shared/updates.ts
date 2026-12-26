@@ -37,6 +37,12 @@ export const UPDATES_PATH = "/updates";
 /** The only operation an update names. */
 export const UPDATE_EVENT = "update";
 
+/** Update item of one workflow run; the item is the run id. */
+export const WORKFLOW_RUN_UPDATES = "WorkflowRun";
+
+/** Update item of one agentic run; the item is the run id. */
+export const AGENTIC_RUN_UPDATES = "AgenticRun";
+
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.

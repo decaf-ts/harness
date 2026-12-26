@@ -23,11 +23,13 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
+import { firstValueFrom } from "rxjs";
+import { AGENTIC_RUN_UPDATES, UPDATES_LIMITS } from "@decaf-ts/harness/shared";
 import { HarnessUiApi } from "../api/harness-api.service";
 import { harnessErrorMessage } from "../api/errors";
+import { HARNESS_PAGE_UPDATES } from "../api/page-updates";
 import type {
   AgentProfileView,
-  AgenticRunBudget,
   AgenticRunEventFrame,
   AgenticRunStatus,
   AgenticRunUsage,
@@ -42,16 +44,21 @@ import {
   flattenDelegations,
   type AgenticTranscriptEntry,
 } from "./harness-agentic-model";
-import {
-  readAgenticSseStream,
-  type AgenticSseFrame,
-} from "./harness-agentic-sse";
 import type { IHarnessAgenticTheme } from "./theme";
 import { harnessAgenticTheme } from "./theme";
 
 let nextAgenticRunId = 0;
 
 type StreamState = "idle" | "connecting" | "live" | "closed" | "error";
+
+/** HTTP statuses of a read the server refused; reading again will not change the answer. */
+const REFUSED_STATUSES = new Set([400, 401, 403, 404]);
+
+/** Whether a read failure is a refusal that ends the follow. */
+function isRefusedRead(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null | undefined)?.status;
+  return typeof status === "number" && REFUSED_STATUSES.has(status);
+}
 
 const ZERO_USAGE: AgenticRunUsage = {
   inputTokens: 0,
@@ -96,11 +103,12 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
   /** Theme slots of the team-run page. */
   readonly theme: IHarnessAgenticTheme = harnessAgenticTheme;
   private readonly api = inject(HarnessUiApi);
+  private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly destroyRef = inject(DestroyRef);
   private readonly uid = `harness-agentic-run-${nextAgenticRunId++}`;
   private readonly transcriptEl =
     viewChild<ElementRef<HTMLElement>>("transcriptEl");
-  private abortController: AbortController | undefined;
+  private stopLive: (() => void) | undefined;
 
   /** Optional run id bound from `/studio/team-run/:runId` for deep links. */
   readonly runId = input<string | undefined>(undefined);
@@ -202,26 +210,11 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
 
   private openRun(runId: string): void {
     this.streamState.set("connecting");
-    this.api
-      .agenticRun(runId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (view) => {
-          this.ingestRun(view);
-          const target = this.session() ?? view.rootSessionId;
-          this.selectedSessionId.set(target);
-          this.loadConversation(target);
-          this.beginStream(view.runId);
-        },
-        error: (error: unknown) => {
-          this.streamState.set("error");
-          this.error.set(harnessErrorMessage(error));
-        },
-      });
+    this.beginStream(runId);
   }
 
   ngOnDestroy(): void {
-    this.abort();
+    this.stopStream();
   }
 
   private loadAgents(): void {
@@ -359,54 +352,162 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
   private ingestRun(view: AgenticRunView): void {
     this.run.set(view);
     if (!this.selectedSessionId()) {
-      this.selectedSessionId.set(view.rootSessionId);
+      this.selectedSessionId.set(this.session() ?? view.rootSessionId);
     }
     if (view.error) this.error.set(view.error);
     if (view.status !== "running") {
       this.streamState.set("closed");
-      this.loadConversation(view.rootSessionId);
     }
   }
 
+  /**
+   * @description Follow an agentic run through the updates entry.
+   * @summary At each `changed()` reads the run, then the events of each conversation of it
+   * (`GET /sessions/:id/events`), then the frames that waited while the read was owed; entries
+   * are deduplicated by conversation and `seq`, so an event that comes by the read and by a piece
+   * is one line. A failed read keeps what arrives waiting and tries again; a refusal shows its
+   * reason and ends the follow. It stops at a final status.
+   * @param {string} runId - the run id to follow.
+   * @return {void}
+   * @method
+   */
   private beginStream(runId: string): void {
-    this.abort();
-    const controller = new AbortController();
-    this.abortController = controller;
-    void readAgenticSseStream(this.api.agenticRunStreamUrl(runId), {
-      signal: controller.signal,
-      onOpen: () => this.streamState.set("live"),
-      onFrame: (frame) => this.applyFrame(frame),
-      onError: (error: unknown) => {
-        this.streamState.set("error");
-        this.error.set(harnessErrorMessage(error));
-      },
-      onClose: () => {
-        const state = this.streamState();
-        if (state === "live" || state === "connecting") {
-          this.streamState.set("closed");
+    this.stopStream();
+    let closed = false;
+    let reading = false;
+    let again = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryDelay: number = UPDATES_LIMITS.retryMinMs;
+    let waiting: AgenticRunEventFrame[] = [];
+    let stopObserving: () => void = () => undefined;
+
+    const close = (): void => {
+      if (closed) return;
+      closed = true;
+      if (retryTimer !== undefined) {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      waiting = [];
+      stopObserving();
+    };
+    this.stopLive = close;
+
+    const apply = (frame: AgenticRunEventFrame): void => {
+      if (closed) return;
+      this.applyRunFrame(frame);
+    };
+
+    const finishIfTerminal = (): void => {
+      if (closed) return;
+      const status = this.run()?.status;
+      if (status && status !== "running") close();
+    };
+
+    const readOnce = async (): Promise<void> => {
+      this.loadingConversation.set(true);
+      const view = await firstValueFrom(this.api.agenticRun(runId));
+      if (closed) return;
+      this.ingestRun(view);
+      if (!view.error) this.error.set(undefined);
+      if (view.status === "running") this.streamState.set("live");
+      const sessions = new Set<string>();
+      for (const session of view.sessions ?? []) sessions.add(session.sessionId);
+      for (const session of this.run()?.sessions ?? []) {
+        sessions.add(session.sessionId);
+      }
+      for (const sessionId of sessions) {
+        const events = await firstValueFrom(this.api.sessionEvents(sessionId));
+        if (closed) return;
+        for (const event of events ?? []) {
+          const entry = entryFromSessionEvent(event);
+          if (entry) this.appendEntry(event.sessionId ?? sessionId, entry);
         }
-        this.reconcile(runId);
-      },
-    });
-  }
+      }
+      this.loadingConversation.set(false);
+    };
 
-  private abort(): void {
-    this.abortController?.abort();
-    this.abortController = undefined;
-  }
+    const runRead = async (): Promise<void> => {
+      reading = true;
+      while (!closed) {
+        again = false;
+        try {
+          await readOnce();
+        } catch (error: unknown) {
+          if (closed) return;
+          this.loadingConversation.set(false);
+          this.streamState.set("error");
+          this.error.set(harnessErrorMessage(error));
+          if (isRefusedRead(error)) {
+            reading = false;
+            close();
+            return;
+          }
+          // The read is still owed: the frames that arrive meanwhile wait for the retry.
+          retryTimer = setTimeout(() => {
+            retryTimer = undefined;
+            if (!closed) void runRead();
+          }, retryDelay);
+          retryDelay = Math.min(UPDATES_LIMITS.retryMaxMs, retryDelay * 2);
+          return;
+        }
+        if (closed) return;
+        retryDelay = UPDATES_LIMITS.retryMinMs;
+        const pending = waiting;
+        waiting = [];
+        for (const frame of pending) {
+          apply(frame);
+          if (closed) return;
+        }
+        const status = this.run()?.status;
+        if (status && status !== "running") {
+          reading = false;
+          close();
+          return;
+        }
+        if (!again) {
+          reading = false;
+          return;
+        }
+      }
+    };
 
-  private applyFrame(sse: AgenticSseFrame): void {
-    this.streamState.set("live");
-    const data = sse.data;
-    const type = typeof data["type"] === "string" ? data["type"] : sse.event;
-    if (!type) return;
-    const frame = this.toFrame(type, data);
-    switch (type) {
-      case "agentic/state": {
-        const view = this.toRunView(frame.payload);
-        if (view) this.ingestRun(view);
+    const requestRead = (): void => {
+      if (closed) return;
+      if (reading) {
+        again = true;
         return;
       }
+      if (retryTimer !== undefined) {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      void runRead();
+    };
+
+    stopObserving = this.updates.observe(AGENTIC_RUN_UPDATES, runId, (piece) => {
+      if (closed) return;
+      if (piece === undefined) {
+        requestRead();
+        return;
+      }
+      const frame = piece as AgenticRunEventFrame;
+      if (reading) {
+        waiting.push(frame);
+        return;
+      }
+      apply(frame);
+      finishIfTerminal();
+    });
+    // The entry is silent about a refused item: the first read by its own route tells a refusal.
+    requestRead();
+  }
+
+  private applyRunFrame(frame: AgenticRunEventFrame): void {
+    if (this.streamState() === "connecting" || this.streamState() === "idle") {
+      this.streamState.set("live");
+    }
+    switch (frame.type) {
       case "agentic/run-start": {
         this.run.update((current) =>
           current ? { ...current, status: "running" } : current
@@ -430,7 +531,6 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
       case "agentic/run-end": {
         this.completeRun(frame.payload);
         this.appendFrameEntry(frame);
-        this.abort();
         return;
       }
       case "agentic/cancel": {
@@ -461,33 +561,6 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
         this.appendFrameEntry(frame);
       }
     }
-  }
-
-  private toFrame(
-    type: string,
-    data: Record<string, unknown>
-  ): AgenticRunEventFrame {
-    const payload =
-      data["payload"] &&
-      typeof data["payload"] === "object" &&
-      !Array.isArray(data["payload"])
-        ? (data["payload"] as Record<string, unknown>)
-        : data;
-    return {
-      runId: this.stringValue(data["runId"]) ?? this.run()?.runId ?? "",
-      sessionId: this.stringValue(data["sessionId"]) ?? "",
-      parentSessionId: this.stringValue(data["parentSessionId"]) ?? null,
-      agentId: this.stringValue(data["agentId"]) ?? "",
-      label:
-        this.stringValue(data["label"]) ??
-        this.stringValue(data["sessionId"]) ??
-        "",
-      depth: this.numberValue(data["depth"]) ?? 0,
-      type,
-      payload,
-      seq: this.numberValue(data["seq"]),
-      ts: this.numberValue(data["ts"]) ?? Date.now(),
-    };
   }
 
   private appendFrameEntry(frame: AgenticRunEventFrame): void {
@@ -595,43 +668,14 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
     this.streamState.set("closed");
   }
 
-  private toRunView(
-    payload: Record<string, unknown>
-  ): AgenticRunView | undefined {
-    const runId = this.stringValue(payload["runId"]);
-    if (!runId) return undefined;
-    const sessions = Array.isArray(payload["sessions"])
-      ? (payload["sessions"] as AgenticSessionMeta[])
-      : [];
-    return {
-      runId,
-      rootSessionId: this.stringValue(payload["rootSessionId"]) ?? "",
-      rootAgentId: this.stringValue(payload["rootAgentId"]) ?? "",
-      status:
-        (this.stringValue(payload["status"]) as AgenticRunStatus) ?? "running",
-      hierarchyId: this.stringValue(payload["hierarchyId"]),
-      usage: (payload["usage"] as AgenticRunUsage | undefined) ?? ZERO_USAGE,
-      budget: payload["budget"] as AgenticRunBudget,
-      sessions,
-      budgetExceeded: Boolean(payload["budgetExceeded"]),
-      createdAt: this.numberValue(payload["createdAt"]) ?? Date.now(),
-      updatedAt: this.numberValue(payload["updatedAt"]) ?? Date.now(),
-      error: this.stringValue(payload["error"]),
-    };
-  }
-
-  private reconcile(runId: string): void {
-    if (!runId) return;
-    this.api
-      .agenticRun(runId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (view) => this.ingestRun(view),
-        error: () => {
-          // The stream already surfaced any transport failure; a reconcile
-          // miss must not replace a terminal status with an error.
-        },
-      });
+  /**
+   * @description End the follow of the open run.
+   * @return {void}
+   * @method
+   */
+  private stopStream(): void {
+    this.stopLive?.();
+    this.stopLive = undefined;
   }
 
   private loadConversation(sessionId: string): void {

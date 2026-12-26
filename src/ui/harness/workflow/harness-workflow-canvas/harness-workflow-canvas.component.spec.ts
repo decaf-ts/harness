@@ -12,7 +12,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessWorkflowCanvas } from '@harness/ui';
+import { HarnessWorkflowCanvas, HARNESS_PAGE_UPDATES } from '@harness/ui';
+import { WORKFLOW_RUN_UPDATES } from '@decaf-ts/harness/shared';
 import type { WorkflowRunStatus } from '../../api/types';
 import {
   agentProfileView,
@@ -126,13 +127,29 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
 
 describe('HarnessWorkflowCanvas', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
+  let updates: {
+    observed: Array<{ name: string; id: string; changed: (data?: unknown) => void }>;
+    stop: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     window.localStorage.removeItem(LAST_WORKFLOW_KEY);
     api = createFakeHarnessApi();
+    updates = {
+      observed: [],
+      stop: vi.fn(),
+      observe(name: string, id: string, changed: (data?: unknown) => void) {
+        updates.observed.push({ name, id, changed });
+        return updates.stop;
+      },
+    } as never;
     TestBed.configureTestingModule({
       imports: [HarnessWorkflowCanvas],
-      providers: [mediaProvider(), ...harnessTestProviders(api)],
+      providers: [
+        mediaProvider(),
+        ...harnessTestProviders(api),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+      ],
     });
   });
 
@@ -279,6 +296,7 @@ describe('HarnessWorkflowCanvas', () => {
       providers: [
         mediaProvider(),
         ...harnessTestProviders(api),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -579,27 +597,22 @@ describe('HarnessWorkflowCanvas', () => {
   }
 
   type StreamOptions = {
-    signal: AbortSignal;
     onEvent: (event: ReturnType<typeof workflowRunEvent>) => void;
-    onOpen?: () => void;
-    onError?: (error: unknown) => void;
-    onClose?: () => void;
   };
 
   function captureStream(): { current: StreamOptions | undefined } {
-    const captured: { current: StreamOptions | undefined } = {
-      current: undefined,
+    return {
+      get current() {
+        const entry = updates.observed.at(-1);
+        return entry
+          ? { onEvent: (event: ReturnType<typeof workflowRunEvent>) => entry.changed(event) }
+          : undefined;
+      },
     };
-    api.streamWorkflowRun.mockImplementation((_runId: string, options: StreamOptions) => {
-      captured.current = options;
-      return new Promise<void>(() => undefined);
-    });
-    return captured;
   }
 
   async function settleLive(fixture: ComponentFixture<HarnessWorkflowCanvas>): Promise<void> {
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
     fixture.detectChanges();
   }
 
@@ -629,7 +642,8 @@ describe('HarnessWorkflowCanvas', () => {
       input: '',
       wait: false,
     });
-    expect(api.streamWorkflowRun).toHaveBeenCalledWith('run-1', expect.objectContaining({ signal: expect.anything() }));
+    expect(api.workflowRunEvents).toHaveBeenCalledWith('run-1', -1);
+    expect(updates.observed.at(-1)).toMatchObject({ name: WORKFLOW_RUN_UPDATES, id: 'run-1' });
     expect(stream.current).toBeDefined();
 
     expect(normalizeText(byTestId(fixture, 'workflow-run-id')?.textContent)).toBe('run-1');
@@ -962,18 +976,21 @@ describe('HarnessWorkflowCanvas', () => {
     api.workflowRunEvents.mockReturnValue(
       of([
         workflowRunEvent({
+          runId: 'run-old',
           seq: 1,
           type: 'workflow/block-start',
           blockId: 'llm',
           payload: { nodeId: 'llm', kind: 'llm' },
         }),
         workflowRunEvent({
+          runId: 'run-old',
           seq: 2,
           type: 'workflow/log',
           blockId: 'llm',
           payload: { nodeId: 'llm', message: 'history note' },
         }),
         workflowRunEvent({
+          runId: 'run-old',
           seq: 3,
           type: 'workflow/run-end',
           payload: { status: 'succeeded' },
@@ -982,10 +999,10 @@ describe('HarnessWorkflowCanvas', () => {
     );
 
     chip.click();
-    await settleFixture(fixture);
+    await settleLive(fixture);
 
     expect(api.workflowRun).toHaveBeenCalledWith('run-old');
-    expect(api.workflowRunEvents).toHaveBeenCalledWith('run-old');
+    expect(api.workflowRunEvents).toHaveBeenCalledWith('run-old', -1);
     expect(byTestId(fixture, 'workflow-block-llm')?.dataset['status']).toBe('succeeded');
     expect(normalizeText(byTestId(fixture, 'workflow-log-output-llm')?.textContent)).toContain('historical answer');
     expect(normalizeText(harnessRoot(fixture).textContent)).toContain('history note');

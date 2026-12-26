@@ -126,13 +126,10 @@ export type HarnessApiMethod =
   | 'workflowRun'
   | 'resumeWorkflowRun'
   | 'cancelWorkflowRun'
-  | 'workflowRunStreamUrl'
   | 'workflowRunEvents'
-  | 'streamWorkflowRun'
   | 'startAgenticRun'
   | 'agenticRun'
   | 'cancelAgenticRun'
-  | 'agenticRunStreamUrl'
   | 'sessions'
   | 'session'
   | 'sessionEvents'
@@ -1037,15 +1034,10 @@ export function createHarnessApi<S = HarnessApiStub>(
     workflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     resumeWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     cancelWorkflowRun: spy(() => of({ runId: 'run-1', cancelled: true, status: 'cancelled' as const })),
-    workflowRunStreamUrl: spy((runId: string) => `/workflows/runs/${runId}/stream`),
     workflowRunEvents: spy(() => of([])),
-    // A live SSE connection stays open until the run terminates; a spec that
-    // drives frames overrides this with its own emitter.
-    streamWorkflowRun: spy(() => new Promise<void>(() => undefined)),
     startAgenticRun: spy(() => of(agenticRunView())),
     agenticRun: spy(() => of(agenticRunView())),
     cancelAgenticRun: spy(() => of({ runId: 'run-1', cancelled: true })),
-    agenticRunStreamUrl: spy((runId: string) => `/agents/runs/${runId}/stream`),
     sessions: spy(() => of([])),
     session: spy(() => of(sessionSummary({ sessionId: 'session' }))),
     sessionEvents: spy(() => of([])),

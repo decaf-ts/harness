@@ -18,11 +18,10 @@ describe('harness-fixtures (framework-agnostic core)', () => {
   it('defaults to plain functions returning synchronous of() values', () => {
     const api = createHarnessApi();
     expect(api.board()).toBeDefined();
-    expect(typeof api.workflowRunStreamUrl('r1')).toBe('string');
-    expect(api.workflowRunStreamUrl('r1')).toBe('/workflows/runs/r1/stream');
-    expect(typeof api.agenticRunStreamUrl).toBe('function');
-    expect(api.agenticRunStreamUrl('r2')).toBe('/agents/runs/r2/stream');
-    expect(api.workflowRunStreamUrl).not.toHaveProperty('mock');
+    expect(api.workflowRunEvents).not.toHaveProperty('mock');
+    expect(api.workflowRunEvents).not.toHaveProperty('workflowRunStreamUrl');
+    expect(api).not.toHaveProperty('streamWorkflowRun');
+    expect(api).not.toHaveProperty('agenticRunStreamUrl');
   });
 
   it('wraps every default implementation with the supplied spy', () => {

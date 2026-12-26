@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
-import { HarnessAgenticRunPage } from '@harness/ui';
+import { HARNESS_PAGE_UPDATES, HarnessAgenticRunPage } from '@harness/ui';
+import type { AgenticRunEventFrame, HarnessPageUpdates } from '@harness/ui';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
@@ -12,40 +13,66 @@ import { createHarnessStoryApi, harnessStoryProviders } from '@harness/stories/h
  * @module stories/harness-agentic-run-page
  * @description Storybook stories for `HarnessAgenticRunPage` (`ngx-decaf-harness-agentic-run`).
  * @summary Covers the `runId`, `session` and `hierarchy` inputs, the idle team-run surface, the
- * streamed SSE frames with the delegation tree, warning, usage and budget exceeded states, the
+ * streamed frames with the delegation tree, warning, usage and budget exceeded states, the
  * transcript from durable session events, starting and stopping a run, the no-agents, loading and
  * error states, and the closing `Dark mode` story.
  */
 
-const STREAM_BODY = [
-  'event: agentic/run-start',
-  'data: {"type":"agentic/run-start","runId":"run-agentic-1","sessionId":"session-ops-1"}',
-  '',
-  'event: agentic/delegate',
-  'data: {"type":"agentic/delegate","runId":"run-agentic-1","sessionId":"session-ops-1","payload":{"childSessionId":"session-ops-1-child-1","parentSessionId":"session-ops-1","agentId":"ops-triage","label":"Triage specialist","depth":1}}',
-  '',
-  'event: agentic/warning',
-  'data: {"type":"agentic/warning","runId":"run-agentic-1","message":"Budget guardrail at 80%."}',
-  '',
-  'event: agentic/run-end',
-  'data: {"type":"agentic/run-end","runId":"run-agentic-1","payload":{"status":"done","usage":{"inputTokens":1240,"outputTokens":480,"totalTokens":1720},"budgetExceeded":true}}',
-  '',
-  '',
-].join('\n');
+function frame(type: string, overrides: Partial<AgenticRunEventFrame> = {}): AgenticRunEventFrame {
+  return {
+    runId: 'run-agentic-1',
+    sessionId: 'session-ops-1',
+    parentSessionId: null,
+    agentId: 'ops-orchestrator',
+    label: 'Operations triage',
+    depth: 0,
+    type,
+    payload: {},
+    ts: Date.now(),
+    ...overrides,
+  };
+}
 
-const STREAM_URL = `data:text/event-stream,${encodeURIComponent(STREAM_BODY)}`;
+const STREAM_FRAMES: AgenticRunEventFrame[] = [
+  frame('agentic/run-start'),
+  frame('agentic/delegate', {
+    payload: {
+      childSessionId: 'session-ops-1-child-1',
+      parentSessionId: 'session-ops-1',
+      agentId: 'ops-triage',
+      label: 'Triage specialist',
+      depth: 1,
+    },
+  }),
+  frame('agentic/warning', { payload: { message: 'Budget guardrail at 80%.' } }),
+  frame('agentic/run-end', {
+    payload: {
+      status: 'done',
+      usage: { inputTokens: 1240, outputTokens: 480, totalTokens: 1720 },
+      budgetExceeded: true,
+    },
+  }),
+];
 
-const OPEN_STREAM_BODY = [
-  'event: agentic/run-start',
-  'data: {"type":"agentic/run-start","runId":"run-agentic-1","sessionId":"session-ops-1"}',
-  '',
-  '',
-].join('\n');
+const OPEN_FRAMES: AgenticRunEventFrame[] = [frame('agentic/run-start')];
 
-const OPEN_STREAM_URL = `data:text/event-stream,${encodeURIComponent(OPEN_STREAM_BODY)}`;
+function storyUpdates(frames: AgenticRunEventFrame[]): HarnessPageUpdates {
+  return {
+    observe: (_name, _id, changed) => {
+      queueMicrotask(() => {
+        changed();
+        for (const piece of frames) changed(piece);
+      });
+      return () => undefined;
+    },
+  };
+}
 
-function streamApi(url: string) {
-  return createHarnessStoryApi({ agenticRunStreamUrl: () => url });
+function streamProviders(frames: AgenticRunEventFrame[], overrides: Record<string, unknown> = {}) {
+  return [
+    ...harnessStoryProviders(createHarnessStoryApi(overrides as never)),
+    { provide: HARNESS_PAGE_UPDATES, useValue: storyUpdates(frames) },
+  ];
 }
 
 // `valueOf` is a method of the component and would clash with `Object.valueOf` in the typed args.
@@ -56,7 +83,7 @@ const meta: Meta<Args> = {
   component: HarnessAgenticRunPage,
   ...getStoryMeta(
     [DcfThemeToggleButtonComponent],
-    harnessStoryProviders(createHarnessStoryApi()),
+    streamProviders(OPEN_FRAMES),
     {
       argTypes: {
         runId: { control: 'text', description: 'Run id to open from a deep link' },
@@ -82,7 +109,7 @@ export const Streamed: Story = {
   },
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(streamApi(STREAM_URL)),
+      providers: streamProviders(STREAM_FRAMES),
     }),
   ],
   play: async ({ canvasElement }) => {
@@ -105,7 +132,7 @@ export const StartRun: Story = {
   name: 'Start run',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(streamApi(STREAM_URL)),
+      providers: streamProviders(STREAM_FRAMES),
     }),
   ],
   play: async ({ canvasElement }) => {
@@ -132,7 +159,7 @@ export const StopRun: Story = {
   },
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(streamApi(OPEN_STREAM_URL)),
+      providers: streamProviders(OPEN_FRAMES),
     }),
   ],
   play: async ({ canvasElement }) => {
@@ -168,7 +195,7 @@ export const NoAgents: Story = {
   name: 'No agents',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ agents: () => of([]) })),
+      providers: streamProviders(OPEN_FRAMES, { agents: () => of([]) }),
     }),
   ],
 };
@@ -177,7 +204,7 @@ export const Loading: Story = {
   name: 'Loading',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ agents: () => NEVER })),
+      providers: streamProviders(OPEN_FRAMES, { agents: () => NEVER }),
     }),
   ],
 };
@@ -189,12 +216,9 @@ export const RunError: Story = {
   },
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
-        createHarnessStoryApi({
-          agenticRun: () => throwError(() => new globalThis.Error('Agentic run unavailable.')),
-          agenticRunStreamUrl: () => STREAM_URL,
-        })
-      ),
+      providers: streamProviders(OPEN_FRAMES, {
+        agenticRun: () => throwError(() => new globalThis.Error('Agentic run unavailable.')),
+      }),
     }),
   ],
   play: async ({ canvasElement }) => {

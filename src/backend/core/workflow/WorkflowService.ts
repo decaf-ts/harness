@@ -860,13 +860,47 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description Follow the live events of a workflow run from now on
+   * @summary Emits each live `workflow/*` event of the run as it happens, without replaying the
+   * past. {@link WorkflowService.streamRun} composes the replay with it, and the updates source
+   * of the server follows a run through it.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Observable<WorkflowRunEventView>} the live events of the run.
+   * @throws {WorkflowRunNotFoundError} when the run id is empty.
+   * @category Workflow
+   */
+  liveRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Observable<WorkflowRunEventView> {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    return new Observable<WorkflowRunEventView>((subscriber) => {
+      const bus = tryService<EventBus>("harness-event-bus");
+      if (!bus) return;
+      return bus
+        .observable<Record<string, any>>(WORKFLOW_RUN_CHANNEL, ...args)
+        .subscribe({
+          next: (frame) => {
+            const event = runEventFromLive(frame);
+            if (!event || event.runId !== key) return;
+            subscriber.next(event);
+          },
+          error: (error: unknown) => subscriber.error(error),
+        });
+    });
+  }
+
+  /**
    * @description Stream a run's lifecycle events live, replaying history first.
-   * @summary Subscribes to the `workflow/run` channel first and buffers live
-   * frames while replaying the persisted event log after `after`, then flushes
-   * the buffer with a sequence-based dedupe. A client that returns with a cursor
-   * therefore resumes without loss or duplication. The stream completes on a
-   * terminal `workflow/run-end`; a paused `awaiting_human` run keeps the stream
-   * open so a later resume continues on the same subscription.
+   * @summary Subscribes to the live run through {@link WorkflowService.liveRun}
+   * first and buffers live frames while replaying the persisted event log after
+   * `after`, then flushes the buffer with a sequence-based dedupe. A client that
+   * returns with a cursor therefore resumes without loss or duplication. The
+   * stream completes on a terminal `workflow/run-end`; a paused `awaiting_human`
+   * run keeps the stream open so a later resume continues on the same
+   * subscription.
    * @param {string} runId - the run id.
    * @param {number} [after] - exclusive lower bound; omitted/`-1` replays all.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -884,7 +918,6 @@ export class WorkflowService extends Service {
     const lower =
       typeof after === "number" && Number.isFinite(after) ? after : -1;
     return new Observable<WorkflowRunEventView>((subscriber) => {
-      const bus = tryService<EventBus>("harness-event-bus");
       const seen = new Set<number>();
       const buffered: WorkflowRunEventView[] = [];
       let replaying = true;
@@ -911,22 +944,16 @@ export class WorkflowService extends Service {
         }
       };
 
-      const live = bus
-        ? bus
-            .observable<Record<string, any>>(WORKFLOW_RUN_CHANNEL)
-            .subscribe({
-              next: (frame) => {
-                const event = runEventFromLive(frame);
-                if (!event || event.runId !== key) return;
-                if (replaying) {
-                  buffered.push(event);
-                  return;
-                }
-                send(event);
-              },
-              error: (error: unknown) => subscriber.error(error),
-            })
-        : { unsubscribe: () => undefined };
+      const live = this.liveRun(key, ...args).subscribe({
+        next: (event) => {
+          if (replaying) {
+            buffered.push(event);
+            return;
+          }
+          send(event);
+        },
+        error: (error: unknown) => subscriber.error(error),
+      });
 
       void this.collectRunEvents(key, lower, ...args)
         .then(async (events) => {

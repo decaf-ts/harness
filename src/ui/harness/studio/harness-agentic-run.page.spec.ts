@@ -4,6 +4,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
 import { HarnessAgenticRunPage } from './harness-agentic-run.page';
+import { HARNESS_PAGE_UPDATES } from '../api/page-updates';
 import type { AgenticSessionMeta } from '../api/types';
 import { en, pt } from '../testing/catalogs';
 import {
@@ -56,16 +57,32 @@ const SESSIONS: AgenticSessionMeta[] = [
 
 describe('HarnessAgenticRunPage', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
-  const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+  let updates: {
+    observed: Array<{ name: string; id: string; changed: (data?: unknown) => void }>;
+    stop: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock);
     api = createFakeHarnessApi();
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Orchestrator' })]));
+    updates = {
+      observed: [],
+      stop: vi.fn(),
+      observe(name: string, id: string, changed: (data?: unknown) => void) {
+        updates.observed.push({ name, id, changed });
+        queueMicrotask(() => changed());
+        return updates.stop;
+      },
+    } as never;
 
     TestBed.configureTestingModule({
       imports: [HarnessAgenticRunPage],
-      providers: [...harnessTestProviders(api), provideTranslateService(), provideRouter([])],
+      providers: [
+        ...harnessTestProviders(api),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        provideTranslateService(),
+        provideRouter([]),
+      ],
     });
 
     const translate = TestBed.inject(TranslateService);
@@ -76,12 +93,17 @@ describe('HarnessAgenticRunPage', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
-    fetchMock.mockClear();
-    vi.unstubAllGlobals();
   });
 
   function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessAgenticRunPage> {
     return mountHarness(HarnessAgenticRunPage, inputs);
+  }
+
+  /** Lets the updates read settle, then runs change detection. */
+  async function settle(fixture: ComponentFixture<HarnessAgenticRunPage>): Promise<void> {
+    for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+    fixture.detectChanges();
+    await settleFixture(fixture);
   }
 
   function byTestId(fixture: ComponentFixture<HarnessAgenticRunPage>, id: string): HTMLElement | null {
@@ -127,7 +149,7 @@ describe('HarnessAgenticRunPage', () => {
     const run = button(fixture, 'agentic-run');
     expect(run.disabled).toBe(false);
     run.click();
-    await settleFixture(fixture);
+    await settle(fixture);
 
     expect(api.startAgenticRun).toHaveBeenCalledWith({
       rootAgentId: 'agent-1',
@@ -152,7 +174,7 @@ describe('HarnessAgenticRunPage', () => {
     );
 
     const fixture = mount({ runId: 'run-9' });
-    await settleFixture(fixture);
+    await settle(fixture);
 
     expect(api.agenticRun).toHaveBeenCalledWith('run-9');
     expect(byTestId(fixture, 'agentic-idle')).toBeNull();
@@ -232,13 +254,13 @@ describe('HarnessAgenticRunPage', () => {
     });
 
     const fixture = mount({ runId: 'run-9' });
-    await settleFixture(fixture);
+    await settle(fixture);
 
     expect(api.sessionEvents).toHaveBeenCalledWith('s-root');
     expect(normalizeText(byTestId(fixture, 'agentic-transcript')!.textContent)).toContain('Root question');
 
     delegationButton(fixture, 's-child-a').click();
-    await settleFixture(fixture);
+    await settle(fixture);
 
     expect(api.sessionEvents).toHaveBeenCalledWith('s-child-a');
     const meta = byTestId(fixture, 'agentic-conversation-meta');
@@ -259,12 +281,12 @@ describe('HarnessAgenticRunPage', () => {
     fixture.componentInstance.request.set('Do the work');
     fixture.detectChanges();
     button(fixture, 'agentic-run').click();
-    await settleFixture(fixture);
+    await settle(fixture);
 
     const stop = button(fixture, 'agentic-stop');
     expect(stop.disabled).toBe(false);
     stop.click();
-    await settleFixture(fixture);
+    await settle(fixture);
 
     expect(api.cancelAgenticRun).toHaveBeenCalledTimes(1);
     expect(api.cancelAgenticRun).toHaveBeenCalledWith('run-1', expect.stringContaining('cancelled'));
@@ -290,7 +312,7 @@ describe('HarnessAgenticRunPage', () => {
     );
 
     const fixture = mount({ runId: 'run-9' });
-    await settleFixture(fixture);
+    await settle(fixture);
     fixture.componentInstance.childStatus.set({ 's-child-a': 'cancelled' });
     fixture.detectChanges();
 
@@ -312,7 +334,7 @@ describe('HarnessAgenticRunPage', () => {
     );
 
     const fixture = mount({ runId: 'run-err' });
-    await settleFixture(fixture);
+    await settle(fixture);
 
     const alert = byTestId(fixture, 'agentic-error');
     expect(alert).not.toBeNull();
@@ -335,7 +357,7 @@ describe('HarnessAgenticRunPage', () => {
     );
 
     const fixture = mount({ runId: 'run-done' });
-    await settleFixture(fixture);
+    await settle(fixture);
 
     expect(byTestId(fixture, 'agentic-error')).toBeNull();
     expect(byTestId(fixture, 'agentic-status')?.getAttribute('data-status')).toBe('done');
@@ -346,7 +368,7 @@ describe('HarnessAgenticRunPage', () => {
 
   it('never renders a raw harness.studio.agentic translation key', async () => {
     const fixture = mount({ runId: 'run-9' });
-    await settleFixture(fixture);
+    await settle(fixture);
     const rendered = harnessRoot(fixture).textContent ?? '';
 
     expect(rendered).not.toContain('harness.studio.agentic.');

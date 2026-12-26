@@ -2,13 +2,8 @@ export { HarnessShellComponent } from "./shell/harness-shell/harness-shell.compo
 export { HarnessRailComponent } from "./shell/harness-rail/harness-rail.component";
 export { HarnessBreadcrumbComponent } from "./shell/harness-breadcrumb/harness-breadcrumb.component";
 export { HarnessCommandPaletteComponent } from "./command-palette/harness-command-palette.component";
-export { HARNESS_LIVE_STREAMS } from "./live/live-streams";
-export type {
-  HarnessLiveHandle,
-  HarnessLiveSink,
-  HarnessLiveStreamLike,
-  HarnessLiveStreams,
-} from "./live/live-streams";
+export { HARNESS_PAGE_UPDATES } from "./api/page-updates";
+export type { HarnessPageUpdates } from "./api/page-updates";
 export type {
   HarnessBreadcrumbItem,
   HarnessCommand,
@@ -23,7 +18,6 @@ export {
   HarnessUiApi,
   asWorkflowRunEvent,
 } from "./api/harness-api.service";
-export type { WorkflowRunStreamOptions } from "./api/harness-api.service";
 export { harnessErrorMessage } from "./api/errors";
 export type {
   AddAgentHierarchyNodeRequest,
@@ -212,6 +206,7 @@ export {
   HARNESS_RECOVERY_ROUTE,
   HARNESS_RECOVERY_STREAM_PATH,
   HARNESS_RECOVERY_VIEW_PATH,
+  RECOVERY_UPDATES,
   recoveryEffectivePolicy,
   recoveryHasWork,
   recoveryStatusLabel,
@@ -424,14 +419,6 @@ export type {
   AgenticTranscriptEntry,
   AgenticTranscriptKind,
 } from "./studio/harness-agentic-model";
-export {
-  parseAgenticSseChunk,
-  readAgenticSseStream,
-} from "./studio/harness-agentic-sse";
-export type {
-  AgenticSseFrame,
-  ReadAgenticSseOptions,
-} from "./studio/harness-agentic-sse";
 
 export { HarnessWorkflowCanvas } from "./workflow/harness-workflow-canvas/harness-workflow-canvas.component";
 export { HarnessBlockPalette } from "./workflow/harness-block-palette/harness-block-palette.component";

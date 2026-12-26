@@ -119,7 +119,8 @@ function blocksFromResults(results: WorkflowBlockResult[]): WorkflowLiveBlock[] 
 /**
  * @description Seed a live run from an authoritative run view.
  * @summary Used the moment a `wait: false` run is created (status `running`) and
- * when opening a past run before its event history is loaded.
+ * when opening a past run before its event history is loaded. The sequence
+ * cursor starts at `-1`, so the first run event (sequence `0`) is applied.
  * @param {WorkflowRunView} view - the run view.
  * @return {WorkflowLiveRun}
  * @function liveRunFromView
@@ -141,7 +142,7 @@ export function liveRunFromView(view: WorkflowRunView): WorkflowLiveRun {
     currency: view.currency,
     blocks: blocksFromResults(view.results ?? []),
     logs: [],
-    lastSeq: 0,
+    lastSeq: -1,
   };
 }
 

@@ -740,10 +740,106 @@ export class AgenticRunService extends Service {
   }
 
   /**
+   * @description Follow the live events of an agentic run from now on
+   * @summary Subscribes to the session events of the run first and seeds its conversations from
+   * the active run, or from the log when it has finished, so no event is missed. Each event of the
+   * root or of a child conversation is emitted once as a frame; a delegation event adds the child
+   * that begins later, so its conversation is followed too. `streamFrom` composes the replay with
+   * this, and the updates source of the server follows a run through it. The stream completes on
+   * `agentic/run-end`.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Observable<AgenticRunEventFrame>} the live frames of the run.
+   * @throws {AgenticRunError} when the run id is empty.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  liveRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Observable<AgenticRunEventFrame> {
+    const id = requiredText(runId, "runId", 200);
+    return new Observable<AgenticRunEventFrame>((subscriber) => {
+      const meta = new Map<string, AgenticSessionMeta>();
+      const buffered: SessionEvent[] = [];
+      let ready = false;
+      let closed = false;
+      let completed = false;
+
+      const finish = () => {
+        if (completed) return;
+        completed = true;
+        subscriber.complete();
+      };
+
+      const send = (event: SessionEvent, info: AgenticSessionMeta) => {
+        if (closed || completed) return;
+        subscriber.next(frameOf(id, event, info));
+        if (event.type === AGENTIC_RUN_END_EVENT) finish();
+      };
+
+      const handle = (event: SessionEvent) => {
+        if (closed || completed) return;
+        if (!ready) {
+          buffered.push(event);
+          return;
+        }
+        const info = meta.get(event.sessionId);
+        if (!info) return;
+        send(event, info);
+        if (event.type !== AGENTIC_DELEGATE_EVENT) return;
+        const childSessionId = optionalText(event.payload?.childSessionId);
+        if (!childSessionId || meta.has(childSessionId)) return;
+        meta.set(childSessionId, {
+          sessionId: childSessionId,
+          parentSessionId: event.sessionId,
+          agentId: optionalText(event.payload?.agentId) ?? "unknown",
+          label: optionalText(event.payload?.label) ?? childSessionId,
+          depth: Number.isFinite(event.payload?.depth)
+            ? Number(event.payload.depth)
+            : info.depth + 1,
+        });
+      };
+
+      const active = this.active.get(id);
+      if (active) {
+        for (const info of active.sessions.values()) meta.set(info.sessionId, info);
+        ready = true;
+      }
+      const live = this.bus
+        .observable<SessionEvent>(SESSION_EVENT_CHANNEL, ...args)
+        .subscribe({
+          next: (event) => handle(event),
+          error: (error: unknown) => subscriber.error(error),
+        });
+      if (!active) {
+        void this.loadRun(id, ...args)
+          .then((loaded) => {
+            if (closed) return;
+            for (const info of loaded.sessions) meta.set(info.sessionId, info);
+            ready = true;
+            const waiting = buffered.splice(0);
+            for (const event of waiting) handle(event);
+          })
+          .catch((error: unknown) => {
+            if (!closed) subscriber.error(error);
+          });
+      }
+
+      return () => {
+        closed = true;
+        live.unsubscribe();
+      };
+    });
+  }
+
+  /**
    * @description Stream a run's transcript from an exclusive event order
    * @summary Same frames as {@link AgenticRunService#stream}, with the present
    * state frame first and only persisted or live events whose `seq` is greater
    * than `after`; a reopening page does not receive the history it already has.
+   * The live frames come from {@link AgenticRunService#liveRun}, subscribed
+   * before the replay is read so nothing is lost in between.
    * @param {string} runId - the run id to stream.
    * @param {number} [after] - exclusive lower bound; omitted returns all.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -758,9 +854,8 @@ export class AgenticRunService extends Service {
   ): Observable<AgenticRunEventFrame> {
     const id = requiredText(runId, "runId", 200);
     return new Observable<AgenticRunEventFrame>((subscriber) => {
-      const meta = new Map<string, AgenticSessionMeta>();
       const seen = new Set<string>();
-      const buffered: SessionEvent[] = [];
+      const buffered: AgenticRunEventFrame[] = [];
       let replaying = true;
       let closed = false;
       let completed = false;
@@ -771,58 +866,30 @@ export class AgenticRunService extends Service {
         subscriber.complete();
       };
 
-      const send = (event: SessionEvent, info: AgenticSessionMeta) => {
+      const send = (frame: AgenticRunEventFrame) => {
         if (closed || completed) return;
-        if (seen.has(event.id)) return;
-        seen.add(event.id);
-        const frame = frameOf(id, event, info);
+        const key = `${frame.sessionId}:${frame.seq ?? ""}`;
+        if (seen.has(key)) return;
+        seen.add(key);
         if (after !== undefined && typeof frame.seq === "number" && frame.seq <= after) return;
         subscriber.next(frame);
-        if (event.type === AGENTIC_RUN_END_EVENT) finish();
+        if (frame.type === AGENTIC_RUN_END_EVENT) finish();
       };
 
-      const handle = (event: SessionEvent) => {
-        const info = meta.get(event.sessionId);
-        if (info) {
-          send(event, info);
-          return;
-        }
-        if (event.type === AGENTIC_DELEGATE_EVENT) {
-          const parent = meta.get(event.sessionId);
-          const childSessionId = optionalText(event.payload?.childSessionId);
-          if (parent && childSessionId) {
-            const childMeta: AgenticSessionMeta = {
-              sessionId: childSessionId,
-              parentSessionId: parent.sessionId,
-              agentId: optionalText(event.payload?.agentId) ?? "unknown",
-              label: optionalText(event.payload?.label) ?? childSessionId,
-              depth: Number.isFinite(event.payload?.depth)
-                ? Number(event.payload.depth)
-                : parent.depth + 1,
-            };
-            meta.set(childSessionId, childMeta);
-            send(event, parent);
+      const live = this.liveRun(id, ...args).subscribe({
+        next: (frame) => {
+          if (replaying) {
+            buffered.push(frame);
+            return;
           }
-        }
-      };
-
-      const live = this.bus
-        .observable<SessionEvent>(SESSION_EVENT_CHANNEL, ...args)
-        .subscribe({
-          next: (event) => {
-            if (replaying) {
-              buffered.push(event);
-              return;
-            }
-            handle(event);
-          },
-          error: (error: unknown) => subscriber.error(error),
-        });
+          send(frame);
+        },
+        error: (error: unknown) => subscriber.error(error),
+      });
 
       void this.loadRun(id, ...args)
         .then((loaded) => {
           if (closed) return;
-          for (const info of loaded.sessions) meta.set(info.sessionId, info);
           subscriber.next({
             runId: loaded.view.runId,
             sessionId: loaded.view.rootSessionId,
@@ -835,12 +902,13 @@ export class AgenticRunService extends Service {
             ts: Date.now(),
           });
           for (const entry of loaded.events) {
-            send(entry.event, entry.meta);
+            send(frameOf(id, entry.event, entry.meta));
             if (completed) break;
           }
           replaying = false;
           if (!completed) {
-            for (const event of buffered) handle(event);
+            for (const frame of buffered) send(frame);
+            buffered.length = 0;
           }
           if (!completed && loaded.view.status !== "running") finish();
         })

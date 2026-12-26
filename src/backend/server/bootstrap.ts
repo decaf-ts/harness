@@ -186,9 +186,11 @@ import { runWithDeviceOrigin } from "../core/context/device-origin";
 import { listExpressRoutes, type ServerRoute } from "./remote/inventory";
 import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
-import { AgenticRunStream, WorkflowRunStream } from "./live/streams";
+import { AgenticRunSource, WorkflowRunSource } from "./updates/RunSources";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
+import type { AgenticRunService } from "../core/agentic/AgenticRunService";
+import type { WorkflowService } from "../core/workflow/WorkflowService";
 import type { LiveService } from "../core/live/LiveService";
 import type { LiveStreamLike } from "../../shared/live";
 import { sessionEventTypes } from "../../shared/session/models";
@@ -2431,6 +2433,18 @@ export async function bootstrapHarnessServer(
   const unregisterSessionSource = updateSources.register(
     new SessionSource({ sessions, bridge: sse }, context)
   );
+  const unregisterWorkflowRunSource = updateSources.register(
+    new WorkflowRunSource(
+      Service.get<WorkflowService>("harness-workflows"),
+      context
+    )
+  );
+  const unregisterAgenticRunSource = updateSources.register(
+    new AgenticRunSource(
+      Service.get<AgenticRunService>("harness-agentic-runs"),
+      context
+    )
+  );
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -2572,8 +2586,6 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
-  unwinders.push(live.register(new WorkflowRunStream(), context));
-  unwinders.push(live.register(new AgenticRunStream(), context));
   const sources = createSourceRules(host, corsOrigins);
   const door = new LiveDoor({
     live,
@@ -2699,6 +2711,8 @@ export async function bootstrapHarnessServer(
       unregisterTaskSource();
       unregisterNoticeSource();
       unregisterSessionSource();
+      unregisterWorkflowRunSource();
+      unregisterAgenticRunSource();
       updateSources.stop();
       while (coreSeamCleanups.length) {
         try {

@@ -95,7 +95,7 @@ describe('workflow live-run reducer', () => {
         totalCost: 0.5,
         totalTokens: 42,
         currency: 'EUR',
-        lastSeq: 0,
+        lastSeq: -1,
         logs: [],
       });
       expect(live.blocks).toEqual([
