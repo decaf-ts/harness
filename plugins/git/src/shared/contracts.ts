@@ -130,6 +130,8 @@ export interface GitPullRequestView {
 
 /** Body of `POST .../git/pull-request`, as the person confirmed it. */
 export interface GitPullRequestRequest {
+  /** Host of the push address that was shown (`github.com` or an enterprise host). */
+  host: string;
   remote: string;
   repository: string;
   baseRepository: string;

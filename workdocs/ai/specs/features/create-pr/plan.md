@@ -74,7 +74,7 @@ All under `/workspaces/:workspaceId/git`, with the optional `repo` and `worktree
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
 | `GET pull-request` | `base?` | `GitPullRequestView`: `host?`, `remote?`, `repository?`, `baseRepository?`, `branch?`, `base?`, `head?`, `remoteHead?`, `from?`, `push?: { total, commits: [{ hash, subject }] }`, `uncommitted`, `title`, `description`, `existing?: { number, url }`, `blocked?` | `200`, `400`, `401`, `403`, `404` | `requireLocal`, the check of commit; the rest `403` |
-| `POST pull-request` | `remote`, `repository`, `baseRepository`, `branch`, `base`, `head`, `remoteHead`, `title`, `description`, `draft`; `remoteHead` is `null` while the branch is not on GitHub | `{ ok: true, number, url, created }` or `{ ok: false, code, pushed }` | `201`, `400`, `401`, `403`, `404` | same |
+| `POST pull-request` | `host`, `remote`, `repository`, `baseRepository`, `branch`, `base`, `head`, `remoteHead`, `title`, `description`, `draft`; `remoteHead` is `null` while the branch is not on GitHub | `{ ok: true, number, url, created }` or `{ ok: false, code, pushed }` | `201`, `400`, `401`, `403`, `404` | same |
 | `POST pull-request/suggest` | `from`, `head`, `description` | `{ title, description, provider, model }` | `201`, `400`, `401`, `403`, `404`, `502`, `503` | same, and `403` with `commitAiEnabled` off |
 
 `code` of a refusal: the codes of the table above, and `changed`, `push-signed-out`, `push-refused`, `push-timeout`, `draft-unsupported`, `not-allowed`, `create-failed`. No text of `git` or `gh` goes out.
@@ -113,7 +113,7 @@ All under `/workspaces/:workspaceId/git`, with the optional `repo` and `worktree
 
 **Acceptance Criteria**
 
-11. WHEN the person confirms THEN the system SHALL read the state again and, IF `remote`, `repository`, `baseRepository`, `branch`, `base`, `head` or `remoteHead` differs from what was sent, SHALL answer `changed`, push nothing and create nothing
+11. WHEN the person confirms THEN the system SHALL read the state again and, IF `host`, `remote`, `repository`, `baseRepository`, `branch`, `base`, `head` or `remoteHead` differs from what was sent, SHALL answer `changed`, push nothing and create nothing
 12. WHEN there is something to push THEN the system SHALL push exactly the confirmed commit to the branch of the same name on that remote, with no force, no tag and no submodule, whatever the upstream or the configuration says
     - upstream `origin/main`, `push.followTags=true`, `push.default=upstream` → only `refs/heads/feature/x` changes on the remote; a commit made after the confirmation stays out
 13. IF the push is refused THEN the system SHALL create nothing and answer `behind`, `push-signed-out`, `push-timeout` or `push-refused`

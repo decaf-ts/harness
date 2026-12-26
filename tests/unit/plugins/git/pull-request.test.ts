@@ -330,6 +330,7 @@ describe("pull-request rules (unit)", () => {
 
   it("PR18 refuses a request that is not valid", () => {
     const base = {
+      host: "github.com",
       remote: "origin",
       repository: "o/r",
       baseRepository: "o/r",
@@ -352,6 +353,8 @@ describe("pull-request rules (unit)", () => {
       { ...base, base: "-x" },
       { ...base, branch: "-x" },
       { ...base, remote: "--upload-pack=x" },
+      { ...base, host: "github.com;evil" },
+      { ...base, host: "" },
       { ...base, remoteHead: "--all" },
     ];
     for (const body of invalid) {
@@ -763,6 +766,7 @@ describe("pull-request view against GitHub (unit)", () => {
       gitService().useRunner(wrapper);
       await ctx.gh.setAnswers([forkGraph, createAnswer(7, "https://github.com/up/r/pull/7")]);
       const created = await pullRequestService().create(repo.workspaceId, {
+        host: "github.com",
         remote: "origin",
         repository: "me/r",
         baseRepository: "up/r",
@@ -1075,6 +1079,7 @@ describe("pull-request view against GitHub (unit)", () => {
       let pushedResult;
       try {
         pushedResult = await pullRequestService().create(repo.workspaceId, {
+          host: "github.com",
           remote: "origin",
           repository: "o/r",
           baseRepository: "o/r",
@@ -1192,6 +1197,7 @@ function confirmBody(
   overrides: Record<string, unknown> = {}
 ): Record<string, unknown> {
   return {
+    host: "github.com",
     remote: "origin",
     repository: "o/r",
     baseRepository: "o/r",
@@ -1212,6 +1218,7 @@ describe("pull-request confirmation against GitHub (unit)", () => {
     try {
       const before = refsOf(s.bare);
       const changes: Array<[string, Record<string, unknown>, string | null]> = [
+        ["host", { host: "git.example.test" }, "main"],
         ["remote", { remote: "upstream" }, "main"],
         ["repository", { repository: "me/r" }, "main"],
         ["baseRepository", { baseRepository: "up/r" }, "main"],
@@ -1252,6 +1259,44 @@ describe("pull-request confirmation against GitHub (unit)", () => {
       expect(refsOf(s.bare)).toBe(before);
     } finally {
       await teardown(s);
+    }
+  });
+
+  it("PR11 a host that changed since is refused as changed", async () => {
+    const ctx = await setup();
+    try {
+      const repo = await githubRepo(
+        ctx.workspaces,
+        "host-changed",
+        "https://other.ghe.com/o/r.git"
+      );
+      git(repo.repo, "checkout", "-q", "-b", "feature/x");
+      const head = commitFile(repo.repo, "b.txt", "b\n", "feat: b");
+      const wrapper = pushWrappedRunner(repo.bare, gitService().gitRunner);
+      gitService().useRunner(wrapper);
+      const before = refsOf(repo.bare);
+      await ctx.gh.setAnswers([
+        readyGraph({ main: repo.main, remoteHead: null }),
+      ]);
+      const result = await pullRequestService().create(repo.workspaceId, {
+        host: "github.com",
+        remote: "origin",
+        repository: "o/r",
+        baseRepository: "o/r",
+        branch: "feature/x",
+        base: "main",
+        head,
+        remoteHead: null,
+        title: "A title",
+        description: "A description",
+        draft: false,
+      });
+      expect(result).toEqual({ ok: false, code: "changed", pushed: false });
+      expect(await ctx.gh.calls()).toHaveLength(1);
+      expect(wrapper.calls.filter((argv) => argv[0] === "push")).toHaveLength(0);
+      expect(refsOf(repo.bare)).toBe(before);
+    } finally {
+      await teardown(ctx);
     }
   });
 

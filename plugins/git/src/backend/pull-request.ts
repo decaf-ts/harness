@@ -188,11 +188,12 @@ function fieldString(
 
 /**
  * @description Validate one confirmation against the limits before any command
- * @summary Refuses a missing or mistyped field, an empty title, a title with
- * a line break or past {@link GIT_PR_TITLE_MAX}, a description past
- * {@link GIT_PR_DESCRIPTION_MAX}, a non-boolean draft, a remote or branch
- * name that starts with `-` and anything but a commit hash for `head` or
- * `remoteHead` (`null` when the branch is not on GitHub).
+ * @summary Refuses a missing or mistyped field, a host outside letters,
+ * digits, dots and hyphens, an empty title, a title with a line break or past
+ * {@link GIT_PR_TITLE_MAX}, a description past {@link GIT_PR_DESCRIPTION_MAX},
+ * a non-boolean draft, a remote or branch name that starts with `-` and
+ * anything but a commit hash for `head` or `remoteHead` (`null` when the
+ * branch is not on GitHub).
  * @param {unknown} body - the request body.
  * @return {GitPullRequestRequest} the validated request, as typed.
  * @throws {GitValidationError} (400) for the first refused field.
@@ -205,6 +206,17 @@ export function validatePullRequestRequest(
     throw new GitValidationError("The request body must be a JSON object");
   }
   const record = body as Record<string, unknown>;
+  const host = fieldString(record, "host");
+  if (
+    !HOST_PATTERN.test(host) ||
+    host.startsWith(".") ||
+    host.endsWith(".") ||
+    host.includes("..")
+  ) {
+    throw new GitValidationError(
+      "host must be a host of letters, digits, dots and hyphens"
+    );
+  }
   const remote = fieldString(record, "remote");
   if (!REMOTE_NAME_PATTERN.test(remote)) {
     throw new GitValidationError("remote must be a configured remote name");
@@ -267,6 +279,7 @@ export function validatePullRequestRequest(
     throw new GitValidationError("draft must be a boolean");
   }
   return {
+    host,
     remote,
     repository,
     baseRepository,

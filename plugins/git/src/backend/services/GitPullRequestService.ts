@@ -680,7 +680,8 @@ export class GitPullRequestService extends Service {
    * @description Push the confirmed commit and create the pull request
    * @summary Validates the confirmation, reads the state again for the typed
    * base, answers an existing pull request, refuses `changed` when one of the
-   * seven confirmed fields differs from what is there now, pushes only when
+   * eight confirmed fields (`host`, `remote`, `repository`, `baseRepository`,
+   * `branch`, `base`, `head`, `remoteHead`) differs from what is there now, pushes only when
    * the branch head on GitHub is not the confirmed commit (never forced, no
    * tag, no submodule), sets an upstream only when there was none, and
    * creates the pull request with its texts on standard input. A late answer
@@ -760,6 +761,7 @@ export class GitPullRequestService extends Service {
       };
     }
     const same =
+      view.host === request.host &&
       view.remote === request.remote &&
       view.repository === request.repository &&
       view.baseRepository === request.baseRepository &&
@@ -774,7 +776,7 @@ export class GitPullRequestService extends Service {
 
     const head = view.head as string;
     const remoteHead = view.remoteHead ?? null;
-    const host = view.host as string;
+    const host = request.host;
     let pushed = false;
 
     if (remoteHead !== head) {

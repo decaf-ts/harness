@@ -49,7 +49,7 @@ Proof: run unit | ✓ PR10 neither the answer nor the log holds a secret
 
 ### S2 - push and create
 
-**C11** - Each of the seven fields, changed one at a time, gives `changed`; the bare remote has the same refs as before and `gh` got no creation (AC 11)
+**C11** - Each of the eight fields (`host`, `remote`, `repository`, `baseRepository`, `branch`, `base`, `head`, `remoteHead`), changed one at a time, gives `changed`; the bare remote has the same refs as before and `gh` got no creation (AC 11)
 Proof: run unit | ✓ PR11 refuses what is not what was shown
 
 **C12** - Upstream `origin/main`, `push.followTags=true`, an annotated tag, `push.default=upstream`: after the creation only `refs/heads/feature/x` is new in the bare remote, at the confirmed commit; a commit made between the read and the push, by a hook of the runner in the test, is not there; the arguments of the push hold no `--force`, no `-f` and no `+` before the reference (AC 12)
@@ -125,7 +125,7 @@ Proof: run ui | ✓ C34 creates a branch, refuses an invalid name and closes the
 | blocking codes (11) | `detached` C1 · `no-remote` C1 · `remote-not-github` C1 · `gh-missing` C1 · `gh-signed-out` C1 · `github-unreachable` C1 · `repository-not-found` C1 · `base-not-found` C1 · `on-base` C1 · `behind` C1 · `no-commits` C1 | - |
 | codes of the confirmation (7) | `changed` C11 · `push-signed-out` C13 · `push-refused` C13 · `push-timeout` C13 · `draft-unsupported` C16 · `not-allowed` C16 · `create-failed` C16 | - |
 | texts of the codes on screen (18) | C26 and C29, table-driven over all 18 | - |
-| fields of the confirmation (7) | C11, table-driven over all 7 | - |
+| fields of the confirmation (8) | C11, table-driven over all 8 | - |
 | `GET pull-request` statuses (5) | 200 C19 · 400 C19 · 401 C19 · 403 C20 · 404 C19 | - |
 | `POST pull-request` statuses (5) | 201 C19 · 400 C19 · 401 C19 · 403 C20 · 404 C19 | - |
 | `POST pull-request/suggest` statuses (7) | 201 C22 · 400 C22 · 401 C22 · 403 C22 · 404 C22 · 502 C22 · 503 C22 | - |

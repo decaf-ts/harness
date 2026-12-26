@@ -214,6 +214,7 @@ describe("harness server integration: git pull request", () => {
     expect(view.body.blocked).toBeUndefined();
 
     const confirm = {
+      host: "github.com",
       remote: "origin",
       repository: "o/r",
       baseRepository: "o/r",
