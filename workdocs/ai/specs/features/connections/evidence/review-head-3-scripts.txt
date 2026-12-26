@@ -1,0 +1,8 @@
+code-reviewer scripts on a synthetic repo holding only the 25 paths of the six commits (base 1bfccd99, head bd7126c0; PARITY.md and STATE.md heads include the later commits of other sessions)
+pr_analyzer: 25 files, +1418/-56, complexity 7 (Very Complex), commits 1
+  critical: hardcoded_secrets tests/integration/server/session-updates.test.ts (TOKEN = "session-updates-token", invented loopback test fixture; the other test token, "secret-token", is in plugins/gen-ui/src/ui/transport/engines.client.spec.ts and was not flagged)
+  medium: loose_type (3 any) and csharp_null_forgiving (4 !) in session-updates.test.ts
+code_quality_checker on the 11 changed product source files: no issue on the new or changed code; the high/medium items are the existing long-file/long-function heuristics (AgentLoopService, bootstrap.ts, sessions.controller.ts, ConnectionAdapter config); SessionSource 98/A, connection.service.ts 100/A, info.ts 100/A
+review_report_generator: 70/100 BLOCK, only by the critical test fixture
+No real secret, private name, path outside the repository or line naming an AI in the six commits (scanned the added lines of each commit).
+No workdocs/ai/project/secret-allowlist.md exists; the owner may list the two fixture paths there.

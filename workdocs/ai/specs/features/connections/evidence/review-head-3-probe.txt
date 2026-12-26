@@ -1,0 +1,22 @@
+Probe step 3 (reviewer): tests/integration/server/probe-review-3.test.ts, written only in the clean copy of bd7126c0 (not in the repository).
+Real server (profile web, fs adapter, mock provider with a scripted stream) and the real ConnectionAdapter (SSE).
+
+Probe 1 - the text so far while a turn finishes, mid-read write forced:
+25 turns; each streams "Hel", then pauses on a gate, two more pieces, then the gate releases while GET /sessions/:id/history is polled continuously from before the release until turn/end.
+Per response with the step/start visible: never assistant/message of the step AND partial of the step in one page; never neither once the text was written and before turn/end.
+PROBE RACE samples=207 twice=0 missing=0 partialOnly=31
+(partialOnly = responses that carried partial and no assistant/message of the step: the running step)
+
+Probe 2 - what the Session item hands the page compared with the history route:
+turn on a custom llm whose assistant message carries providerReplay = { encrypted: "signed-reasoning" }.
+PROBE PAYLOAD channels=["llm/stream","session/event"] replayLeaked=false historyReplayLeaked=false sameAsHistory=true pieces=1 durable=11 records=11
+- only the durable session/event and llm/stream channels reach the page;
+- the providerReplay marker appears in neither the pieces nor the history page;
+- every durable piece data equals its history record (deep JSON equal), no extra field.
+
+By reading:
+- no await between the log read and the text read: sessions.controller.ts:438-443 `await this.sessions.events(...)`, buildHistoryPage, attachPartial(page, events, this.agents?.partialText(...)) synchronously; attachPartial (frames.ts:436-459) refuses hasMore, empty blocks, startSeq after the last event read, and any assistant/message of that stepId.
+- the count goes on after a fall: resetPartial clears blocks only (AgentLoopService.ts:985-991); recordRequestHeader calls it per provider attempt; clearPartial runs in every step/end path and in runTurn's finally (AgentLoopService.ts:1598-1600).
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)

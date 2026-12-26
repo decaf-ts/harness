@@ -240,3 +240,51 @@ Tokens of the reviewer: not available.
 APPROVED
 
 STATUS: DONE
+
+## Step 3
+
+Commits judged: `bc3bfe0e`, `3a987144`, `35aa4bae`, `035585a2`, `54c35658`, `bd7126c0`, in a clean copy of `bd7126c0` (git archive, own `node_modules` and `angular-lib` hard-linked inside the copy, SDK/root/core/plugins built there, git metadata read-only afterwards). Other sessions' commits in the range (`2d78201b`, `34ba0bba`, `da598ba8`) and after `bd7126c0` are not of this step. No browser was used.
+
+**Verdict: APPROVED.** No refusing finding. Full report: `workdocs/ai/reports/REVIEW-connections-3.md`; evidence: `evidence/review-head-3-*`.
+
+### Questions of the prompt
+
+| Question | Answer |
+| --- | --- |
+| `await` between log read and text read; message written in the middle: twice or missing | No `await` (`sessions.controller.ts:438-443`); `attachPartial` (`frames.ts:436-459`) omits when answered/`hasMore`/empty/step after the log. Probe on the real route, 25 turns, 207 responses across the release: `twice=0 missing=0 partialOnly=31` |
+| Count after a fall; every turn end cleans it | `resetPartial` clears blocks only (`AgentLoopService.ts:987-991`); `clearPartial` before each `step/end` and in `finally` (`:1598`); agent-loop tests and C42 fall/cancel/failure pass |
+| What the page receives, against the history route, provider replay | Only `session/event` and `llm/stream`; `withoutProviderReplay` (`SessionSource.ts:77-80`); probe with a `providerReplay` marker: `replayLeaked=false`, `sameAsHistory=true` |
+| Deleted or emptied cases | None deleted; `updates.test.ts` gained two cases and tightened one assertion (`not.toContain(401)` -> `toEqual([])`); notes commit closes step 2 notes 1, 3 and 4 |
+| Later step touched, old reader left | None; no screen change; `SessionSource` registered/unregistered in `bootstrap.ts` |
+| Structure rule looser; unnamed class/option/file | None; `UpdateOptions` (`src/shared/updates.ts:110`) flagged and accepted |
+| Hidden item (C43) | `ConnectionAdapter.ts:99-171`; C43 both cases and the two token subscribe cases pass |
+
+### Notes, which refuse nothing
+
+1. `code-reviewer` scripts: 70/100 BLOCK by one critical `hardcoded_secrets` at `tests/integration/server/session-updates.test.ts:31` — invented loopback test token, not a credential (`engines.client.spec.ts:17` `"secret-token"` the same); no `secret-allowlist.md`; owner may list them. No structural issue on the changed source files; no real secret, private name, outside path or AI line.
+2. `src/frontend/src/app/app.config.ts:116-117` still has step 2 note 3's wording; prompt-3 forbids `src/frontend` (flagged by the implementer).
+3. `Run entry` in the plain archive failed until `npm run build:plugins` (plugins are booted from the builds on disk); green after.
+4. Flagged decisions accepted (shared `UpdateOptions`, snapshot copy from `partialText`, whole-log check in `attachPartial`, one sync from `rest(true)`, pure `attachPartial` cases complementing C42).
+5. Provider `llm/stream` frames without `sessionId` are dropped by `SessionSource`; only the loop's numbered pieces reach the page.
+
+### Gates
+
+| Gate | Result |
+| --- | --- |
+| `tsc` server, `tsc` application, `eslint` line | exit 0, exit 0, exit 0 (44 warnings) |
+| builds (`npm run build`, `plugins/core`, `build:plugins`) | exit 0 each |
+| `Run session` (C25–C27, C29) | 3 files, 17 passed |
+| `Run entry` (C28) | 1 file, 41 passed | 4 skipped |
+| Baseline unit (`structure`, `connection`, `core/updates`, `plugins/git`) | 45 files, 659 passed |
+| Unit of touched folders (`plugins/core`, `server`, `core`) | 204 files, 1629 passed | 1 expected fail |
+| Angular specs touched (notes commit) + baseline frontend | 4 files 27 passed; 17 files 97 passed |
+| Regression test | `updates.test.ts` passing; C40–C43 pass |
+| Scripts of `code-reviewer` | 70/100 BLOCK by the test fixture only |
+
+What the owner must try: restart the server; step 3 has no screen change (send a message, everything as before); the step's scenario is tried in 3B.
+
+Tokens of the reviewer: not available.
+
+APPROVED
+
+STATUS: DONE
