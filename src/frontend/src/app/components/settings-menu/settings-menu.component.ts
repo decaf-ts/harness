@@ -163,6 +163,8 @@ export class SettingsMenuService {
   private mainSeq = 0;
   /** Last load of each page-store key: a newer load of the same key replaces the one in flight. */
   private readonly loads = new Map<string, number>();
+  /** Read under way of a form drawn while its plugin was off, by page-store key. */
+  private readonly unreadLoads = new Map<string, { load: number; seq: number; done: Promise<void> }>();
 
   constructor() {
     this.router.events
@@ -202,7 +204,7 @@ export class SettingsMenuService {
       return;
     }
     if (enabled && this.pageService.select<boolean>(page, 'unread')()) {
-      void this.loadSection(entry, page, this.mainSeq, true);
+      void this.loadUnread(entry, page);
       return;
     }
     const model = this.pageService.select<Model>(page, 'model')();
@@ -314,8 +316,24 @@ export class SettingsMenuService {
   }
 
   /**
+   * Reads the values of a form drawn while its plugin was off. The toggle and the new list of active plugins
+   * both ask for it: they share one read, so the switch stays locked until that read ends.
+   */
+  private loadUnread(entry: PluginSettingsEntry, page: string): Promise<void> {
+    const running = this.unreadLoads.get(page);
+    if (running && running.seq === this.mainSeq && running.load === this.loads.get(page)) return running.done;
+    const seq = this.mainSeq;
+    const done = this.loadSection(entry, page, seq, true).finally(() => {
+      if (this.unreadLoads.get(page)?.done === done) this.unreadLoads.delete(page);
+    });
+    this.unreadLoads.set(page, { load: this.loads.get(page)!, seq, done });
+    return done;
+  }
+
+  /**
    * Loads one section, or one part of a tab, into its page-store key. A failed load is tried again only
-   * there, so the others keep what was typed. A `quiet` load leaves on screen what is there until it ends.
+   * there, so the others keep what was typed. A `quiet` load leaves on screen what is there until it ends; when
+   * it fails, the error takes the place of the form, which says that the plugin is off.
    */
   private async loadSection(
     entry: PluginSettingsEntry | undefined,
@@ -395,6 +413,7 @@ export class SettingsMenuService {
       });
     } catch (error) {
       if (stale()) return;
+      if (quiet) this.pageService.clear(page, 'model', 'unread');
       this.pageService.set(page, {
         state: 'error',
         error: settingsFailureReason(error),
@@ -418,7 +437,7 @@ export class SettingsMenuService {
     page: string
   ): Promise<void> {
     const model = this.pageService.select<Model>(page, 'model')();
-    if (this.pageService.select<boolean>(page, 'unread')()) return this.loadSection(entry, page, this.mainSeq, true);
+    if (this.pageService.select<boolean>(page, 'unread')()) return this.loadUnread(entry, page);
     if (!model) {
       void this.loadSection(entry, page, this.mainSeq);
       // The other tab of the same plugin was off too.

@@ -498,6 +498,51 @@ describe('settings form save', () => {
       await until(() => expect(success).toHaveBeenCalledTimes(2));
     });
 
+    /** Turns a plugin on whose settings answer after a wait, as a server does. */
+    async function turnOnSlowly(plugin: string, answer: () => Response): Promise<{ reads: Mock; positions: boolean[] }> {
+      await mount(plugin);
+      const reads = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        return answer();
+      });
+      vi.stubGlobal('fetch', reads);
+      api['setPluginEnabled'].mockResolvedValue(status(plugin, true));
+      api['pluginStatuses'].mockClear().mockResolvedValue([status(plugin, true)]);
+      active()!.click();
+      const positions: boolean[] = [];
+      for (let step = 0; step < 40; step += 1) {
+        // The notice of the server makes the tab read the statuses and the catalogue meanwhile.
+        if (step === 3) catalogueFrame();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        fixture.detectChanges();
+        const control = active();
+        if (control) positions.push(control.checked);
+      }
+      return { reads, positions };
+    }
+
+    it.each(FORMS)('keeps the switch of %s on, and reads its settings once, when they take a while to answer', async (plugin) => {
+      const { reads, positions } = await turnOnSlowly(plugin, () => new Response('{}'));
+      expect(new Set(positions)).toEqual(new Set([true]));
+      expect(active()!.disabled).toBe(false);
+      expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe('settings.active.on');
+      // The form asks for nothing twice.
+      const asked = reads.mock.calls.map((call) => String((call as unknown[])[0]));
+      expect(asked.filter((url) => url.endsWith('/settings') || url.endsWith('/preferences')).length).toBeLessThanOrEqual(1);
+      expect(api['pluginStatuses'].mock.calls.length).toBeLessThanOrEqual(2);
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+    });
+
+    it('says why, with a way to try again, when the settings of a plugin just turned on cannot be read', async () => {
+      await turnOnSlowly('browser', () => new Response('{"message":"not ready"}', { status: 500 }));
+      // Not the form of a plugin that is off: it is on.
+      expect(active()).toBeNull();
+      expect(root().querySelector('[data-testid="settings-error"]')!.textContent).toContain('not ready');
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+      root().querySelector<HTMLElement>('[data-testid="settings-retry"] button, button[data-testid="settings-retry"]')!.click();
+      await until(() => expect(active()?.checked).toBe(true));
+    });
+
     it('is disabled in place when it is turned off, keeps what was typed and does not save it', async () => {
       api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
       await open('workflow', 'budget', '100');
