@@ -9,6 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui';
 import { HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, WorkspaceService } from '@harness/ui';
+import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient, resolveHarnessApiBase } from '../services/harness-api.client';
 import { HarnessAgentChatTransport } from './harness-agent-chat.transport';
@@ -45,9 +46,6 @@ class SlowServer extends WorkspaceMockServer {
   readonly accepted = new Map<string, string[]>();
   /** What the server says runs; by default, the turn the log leaves open. */
   running: boolean | null = null;
-  /** Session streams opened so far. */
-  opened = 0;
-
   constructor() {
     super(resolveHarnessApiBase(), SESSIONS, ['terminal'], (async () => new Response('')) as typeof fetch);
     this.addSession({ ...this.sessionRow(A)!, sessionId: B, title: B });
@@ -58,11 +56,6 @@ class SlowServer extends WorkspaceMockServer {
       running: this.running ?? super.activityOf(sessionId).running,
       pendingMessages: [...(this.accepted.get(sessionId) ?? [])],
     };
-  }
-
-  protected override openPluginStream(path: string, url: URL, method: string, signal?: AbortSignal | null): Response | null {
-    if (/^\/sessions\/[^/]+\/stream$/.test(path)) this.opened += 1;
-    return super.openPluginStream(path, url, method, signal);
   }
 
   /** Every event goes at the end of the log, also the rest of a turn that another one overlaps. */
@@ -91,9 +84,18 @@ class SlowServer extends WorkspaceMockServer {
     return response;
   }
 
-  /** Session ids with a stream open now. */
+  /** Session items observed now. */
   get following(): string[] {
-    return [...this.streams].flatMap((entry) => (entry.sessionId ? [entry.sessionId] : []));
+    return this.followingSessions;
+  }
+
+  /** Session items observed so far. */
+  get opened(): number {
+    return this.sessionItemsObserved;
+  }
+
+  set opened(value: number) {
+    this.sessionItemsObserved = value;
   }
 
   logOf(sessionId: string): readonly HarnessSessionEvent[] {
@@ -138,6 +140,7 @@ describe('a conversation that opens while things happen in it', () => {
         { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
         { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => [], providerDefault: async () => null } },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        { provide: HARNESS_UPDATES, useValue: server.updates() },
         provideHarnessChat({
           transport: HarnessAgentChatTransport,
           commands: HarnessAgentCommandTransport,

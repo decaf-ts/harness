@@ -796,27 +796,6 @@ export interface HarnessApprovalResponseInput {
   at?: number;
 }
 
-/** Stream event published when an approval request is opened. */
-export interface HarnessApprovalRequestedEvent {
-  id: string;
-  request: HarnessApprovalRequest;
-  tool?: HarnessApprovalTool;
-}
-
-/** Stream event published when an approval request is resolved. */
-export interface HarnessApprovalResolvedEvent extends HarnessApprovalRequestedEvent {
-  decision: HarnessApprovalDecision;
-}
-
-/** Callback handlers accepted by {@link HarnessApiClient.startApprovalStream}. */
-export interface HarnessApprovalStreamHandlers {
-  onRequested?(event: HarnessApprovalRequestedEvent): void;
-  onResolved?(event: HarnessApprovalResolvedEvent): void;
-  onFrame?(frame: HarnessSseFrame): void;
-  onError(error: unknown): void;
-  onClose?(): void;
-}
-
 /**
  * Raised when the creator unlock endpoint rejects a key with `WRONG_KEY`.
  *
@@ -2727,127 +2706,6 @@ export class HarnessApiClient {
     );
   }
 
-  /**
-   * Open the live SSE frame stream for one session.
-   *
-   * When {@link resolveHarnessApiToken} returns a token, the fetch sends it as
-   * `Authorization: Bearer`; an authenticated server also requires the
-   * `sessionId` query parameter, which is omitted only for an unfiltered stream.
-   */
-    // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
-  startEventStream(
-    sessionId: string | undefined,
-    handlers: HarnessEventStreamHandlers,
-  ): HarnessEventStream {
-    const controller = new AbortController();
-    const params = new URLSearchParams();
-    if (sessionId) params.set("sessionId", sessionId);
-    const query = params.toString();
-    const url = `${this.baseUrl}/events/stream${query ? `?${query}` : ""}`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(url, controller, handlers, () => settle?.resolve(), (error) => settle?.reject(error));
-    return { controller, ready };
-  }
-
-  /**
-   * Open the live SSE stream for tool approval requested/resolved events.
-   * @param {HarnessApprovalStreamHandlers} handlers - event callbacks and abort hooks.
-   * @return {HarnessEventStream} stream controller and readiness promise.
-   * @method
-   */
-    // PERSISTENT-CONNECTION: one, for the open session, only while its approvals are watched.
-  startApprovalStream(
-    handlers: HarnessApprovalStreamHandlers,
-  ): HarnessEventStream {
-    const controller = new AbortController();
-    const url = `${this.baseUrl}/sse/approvals/stream`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(
-      url,
-      controller,
-      {
-        onFrame: (frame) => {
-          handlers.onFrame?.(frame);
-          if (frame.channel === "approval/resolved") {
-            const event = normalizeApprovalResolved(frame.data);
-            if (event) handlers.onResolved?.(event);
-            return;
-          }
-          if (frame.channel === "approval/requested") {
-            const event = normalizeApprovalRequested(frame.data);
-            if (event) handlers.onRequested?.(event);
-          }
-        },
-        onError: handlers.onError,
-        onClose: handlers.onClose,
-      },
-      () => settle?.resolve(),
-      (error) => settle?.reject(error),
-    );
-    return { controller, ready };
-  }
-
-  /**
-   * Open the reconnect-capable session SSE stream at an optional cursor.
-   *
-   * The server replays durable events after `after` and then follows live
-   * traffic, so a reconnecting client resumes without duplication or loss.
-   */
-    // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
-  async openSessionStream(
-    sessionId: string,
-    cursor: number | undefined,
-    signal: AbortSignal,
-  ): Promise<Response> {
-    const params = new URLSearchParams();
-    if (cursor !== undefined) params.set("after", String(cursor));
-    const query = params.toString();
-    const url = `${this.baseUrl}/sessions/${encodeURIComponent(sessionId)}/stream${query ? `?${query}` : ""}`;
-    const headers: Record<string, string> = {
-      Accept: "text/event-stream",
-    };
-    const token = resolveHarnessApiToken();
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-    if (cursor !== undefined) headers["Last-Event-ID"] = `${sessionId}:${cursor}`;
-    try {
-      // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
-      return await fetch(url, {
-        headers,
-        signal,
-        cache: "no-store",
-      });
-    } catch (error) {
-      throw this.mapError(error, "Failed to open the harness session stream");
-    }
-  }
 
   private async consumeStream(
     url: string,
@@ -3107,33 +2965,6 @@ function normalizeApprovalDecision(value: unknown): HarnessApprovalDecision | nu
     actor,
     ...(reason ? { reason } : {}),
     at,
-  };
-}
-
-function normalizeApprovalRequested(
-  data: Record<string, any> | undefined,
-): HarnessApprovalRequestedEvent | null {
-  if (!data) return null;
-  const request = normalizeApprovalRequest(data["request"] ?? data);
-  if (!request) return null;
-  const id = typeof data["id"] === "string" && data["id"] ? data["id"] : request.id;
-  return {
-    id,
-    request: { ...request, id },
-    tool: normalizeApprovalTool(data["tool"], request.tool),
-  };
-}
-
-function normalizeApprovalResolved(
-  data: Record<string, any> | undefined,
-): HarnessApprovalResolvedEvent | null {
-  const requested = normalizeApprovalRequested(data);
-  if (!requested) return null;
-  const decision = normalizeApprovalDecision(data?.["decision"]);
-  if (!decision) return null;
-  return {
-    ...requested,
-    decision: { ...decision, id: decision.id || requested.id },
   };
 }
 

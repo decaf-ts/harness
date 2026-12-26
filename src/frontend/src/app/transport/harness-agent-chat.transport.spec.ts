@@ -10,6 +10,7 @@ import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui';
 import type { HarnessNotice } from '@decaf-ts/harness/shared';
 import { GenuiActionEvents, HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, HARNESS_WORKSPACE_NOTICES, WorkspaceService } from '@harness/ui';
+import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient, resolveHarnessApiBase } from '../services/harness-api.client';
 import { HarnessAgentChatTransport } from './harness-agent-chat.transport';
@@ -18,58 +19,80 @@ import type { HarnessSessionEvent } from '../services/harness-api.client';
 import { turnEvents } from '../../../../ui/stories/pages/session-fixture';
 import { SESSIONS } from '../../../../ui/stories/pages/sessions';
 import { WorkspaceMockServer } from '../../../../ui/stories/pages/workspace-mock-server';
+import { json, type MockRoute } from '../../../../ui/stories/pages/mock-server';
 
 const PERMISSION = 'waiting-for-permission';
 const RUNNING = 'empty';
 const ANSWER = 'The first half, and the second half.';
 const STEP = `${RUNNING}:turn:0:0`;
 
-/** The story server, with a hand on the events and on the open session streams. */
+/** The story server, with a hand on the turns and on the session reads. */
 class TestServer extends WorkspaceMockServer {
   /** Method and path of every request. */
   readonly calls: string[] = [];
-  /** Session streams opened so far. */
-  opened = 0;
-  /** Runs before a session stream answers. */
-  beforeStream: (() => void) | null = null;
-  /** Runs when a session stream is open and nobody read it yet. */
-  afterStream: (() => void) | null = null;
-
-  protected override openPluginStream(
-    path: string,
-    url: URL,
-    method: string,
-    signal?: AbortSignal | null
-  ): Response | null {
-    if (/^\/sessions\/[^/]+\/stream$/.test(path)) {
-      this.opened += 1;
-      this.beforeStream?.();
-      const refusal = this.refusals.shift();
-      if (refusal) return new Response('', { status: refusal });
-    }
-    const response = super.openPluginStream(path, url, method, signal);
-    if (/^\/sessions\/[^/]+\/stream$/.test(path)) this.afterStream?.();
-    return response;
-  }
-
+  /** Runs before a session history read is answered. */
+  beforeRead: ((sessionId: string) => void) | null = null;
+  /** Runs when a session history read is answered. */
+  afterRead: ((sessionId: string) => void) | null = null;
+  /** Status of the next session history reads, before they answer. */
+  refusals: number[] = [];
+  /** The `after` cursor of every session history read, in order. */
+  readAfters: string[] = [];
   /** What the server says runs; by default, the turn the log leaves open. */
   running: boolean | null = null;
   /** Accepted messages whose turn has not settled. */
   accepted: string[] = [];
-  /** Status of the next session streams, before they open. */
-  refusals: number[] = [];
   /** Bodies of the cancel requests. */
   readonly cancelled: unknown[] = [];
   /** Takes the place of the cancel route when it returns something. */
   onCancel: () => Promise<Response> | undefined = () => undefined;
+  /** Sessions whose live updates are cut now. */
+  private readonly dropped = new Set<string>();
+
+  protected override routes(): MockRoute[] {
+    return [
+      {
+        method: 'GET',
+        pattern: /^\/sessions\/([^/]+)\/history$/,
+        handler: (match, { url }) => {
+          const id = decodeURIComponent(match[1] ?? '');
+          const raw = url.searchParams.get('after');
+          const requested = raw !== null && raw !== '' ? Number(raw) : -1;
+          const after = Number.isFinite(requested) ? requested : -1;
+          this.readAfters.push(raw ?? "");
+          this.beforeRead?.(id);
+          const refusal = this.refusals.shift();
+          if (refusal) return json({ message: 'session refused' }, refusal);
+          const answer = this.historyAnswer(id, after);
+          queueMicrotask(() => this.afterRead?.(id));
+          return answer;
+        },
+      },
+      ...super.routes(),
+    ];
+  }
+
+  protected override notifySession(sessionId: string, channel: string, data: unknown): void {
+    if (this.dropped.has(sessionId)) return;
+    super.notifySession(sessionId, channel, data);
+  }
 
   protected override activityOf(sessionId: string): { running?: boolean; pendingMessages?: string[] } {
     return { running: this.running ?? super.activityOf(sessionId).running, pendingMessages: this.accepted };
   }
 
-  /** Sessions with a stream open now. */
+  /** Session items observed now. */
   get following(): string[] {
-    return [...this.streams].flatMap((entry) => (entry.sessionId ? [entry.sessionId] : []));
+    return this.followingSessions;
+  }
+
+  /** Session items observed so far. */
+  get opened(): number {
+    return this.sessionItemsObserved;
+  }
+
+  set opened(value: number) {
+    this.sessionItemsObserved = value;
   }
 
   /** Ends the open turn of a session, as the server does with one that is stopped. */
@@ -100,10 +123,12 @@ class TestServer extends WorkspaceMockServer {
 
   /** The connection drops: what happens until the client is back is only in the log. */
   drop(): void {
-    for (const entry of [...this.streams]) {
-      this.streams.delete(entry);
-      entry.controller.close();
-    }
+    const ids = this.followingSessions;
+    for (const id of ids) this.dropped.add(id);
+    setTimeout(() => {
+      for (const id of ids) this.dropped.delete(id);
+      this.refreshItem('Session');
+    }, 10);
   }
 }
 
@@ -150,6 +175,7 @@ describe('a session opened while its turn runs', () => {
             onConnected: (listener: () => void) => ((reconnect = listener), () => undefined),
           },
         },
+        { provide: HARNESS_UPDATES, useValue: server.updates() },
         provideHarnessChat({
           transport: HarnessAgentChatTransport,
           commands: HarnessAgentCommandTransport,
@@ -222,8 +248,8 @@ describe('a session opened while its turn runs', () => {
     await settle(() => expect(server.following).toEqual([RUNNING]));
     server.delta(' and the second');
     await new Promise((resolve) => setTimeout(resolve, 30));
-    // The beginning of this text was sent before: the rest alone would be wrong.
-    expect(rows()).toEqual([['user', 'Go on'], ['assistant', '']]);
+    // The text so far is shown once, as it was before the page opened.
+    expect(rows()).toEqual([['user', 'Go on'], ['assistant', 'The first half, and the second']]);
 
     server.write(turn.slice(3, 5));
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', ANSWER]]));
@@ -250,8 +276,8 @@ describe('a session opened while its turn runs', () => {
 
   it('loses nothing that arrives between the read of the log and the stream, and draws it once', async () => {
     server.write(turn.slice(0, 2));
-    server.beforeStream = () => {
-      server.beforeStream = null;
+    server.beforeRead = () => {
+      server.beforeRead = null;
       server.write(turn.slice(2, 5));
     };
     await open(RUNNING);
@@ -269,21 +295,25 @@ describe('a session opened while its turn runs', () => {
     server.delta('The first half,');
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', 'The first half,']]));
 
+    const reads = server.historyReads;
     server.drop();
     // Lost with the connection; the rest of the step alone would leave a hole in the text.
     server.delta(' and');
     // Ready with the answer of the server, before anything else happens in the page.
-    server.afterStream = () => server.delta(' the second half.');
-    await settle(() => expect(server.following).toEqual([RUNNING]));
+    server.afterRead = () => {
+      server.afterRead = null;
+      server.delta(' the second half.');
+    };
+    await settle(() => expect(server.historyReads).toBeGreaterThan(reads));
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(rows()[1]).toEqual(['assistant', 'The first half,']);
+    // The text written during the cut comes back once with what was written after it.
+    expect(rows()[1]).toEqual(['assistant', ANSWER]);
     server.write(turn.slice(3, 5));
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', ANSWER]]));
     expect(chat.error()).toBeNull();
     expect(server.following).toEqual([RUNNING]);
     server.write(turn.slice(5));
     await settle(() => expect(chat.running()).toBe(false));
-    expect(server.opened).toBe(2);
     expect(rows()).toEqual([['user', 'Go on'], ['assistant', ANSWER]]);
   });
 
@@ -291,15 +321,16 @@ describe('a session opened while its turn runs', () => {
     server.write(turn.slice(0, 3));
     await open(RUNNING);
     await settle(() => expect(server.following).toEqual([RUNNING]));
-    // The server ends the id of a live frame with the time: `agent/request:1798152570681`.
+    // Live frames that are not durable say nothing about the step.
     server.live('step/start', { stepId: STEP });
     server.live('agent/request', { request: {} });
     server.delta('The first half,');
-    await settle(() => expect(rows()[1]).toEqual(['assistant', 'The first half,']));
+    await new Promise((resolve) => setTimeout(resolve, 30));
     server.drop();
     server.write(turn.slice(3, 5));
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', ANSWER]]));
     expect(chat.running()).toBe(true);
+    expect(server.readAfters.at(-1), 'asked from the last durable event of the log').toBe('2');
   });
 
   it('two quick switches leave one stream, of the open session, and cancel nothing', async () => {
@@ -420,8 +451,9 @@ describe('a session opened while its turn runs', () => {
     server.write(turn.slice(0, 3));
     await open(RUNNING);
     await settle(() => expect(server.following).toEqual([RUNNING]));
+    const reads = server.historyReads;
     server.drop();
-    await settle(() => expect(server.opened).toBe(2));
+    await settle(() => expect(server.historyReads).toBeGreaterThan(reads));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(chat.running()).toBe(true);
     expect(server.following).toEqual([RUNNING]);
@@ -629,16 +661,13 @@ describe('a session opened while its turn runs', () => {
       expect(chat.error()).toBeNull();
     });
 
-    it.each(['its session is created', 'its stream opens'])('never sends a message that had not left, while %s', async (phase) => {
+    it('never sends a message that had not left, while its session is created', async () => {
       await open('sales-report');
       await settle(() => expect(service.transcriptLoading()).toBe(false));
       let connect!: () => void;
       const held = new Promise<void>((resolve) => (connect = resolve));
       const api = TestBed.inject(HarnessApiClient);
-      const opening =
-        phase === 'its stream opens'
-          ? vi.spyOn(api, 'startEventStream').mockReturnValueOnce({ controller: new AbortController(), ready: held } as never)
-          : vi.spyOn(api, 'ensureSession').mockReturnValueOnce(held as never);
+      const opening = vi.spyOn(api, 'ensureSession').mockReturnValueOnce(held as never);
       await service.sendMessage('not this');
       await settle(() => expect(opening).toHaveBeenCalled());
       await settle(() => expect(chat.running()).toBe(true));
@@ -678,8 +707,8 @@ describe('a session opened while its turn runs', () => {
   it('draws once the text of a step whose live frames come after its message', async () => {
     server.write(turn.slice(0, 2));
     // The server replays the log first, and then the live frames it kept meanwhile.
-    server.beforeStream = () => server.write(turn.slice(2, 4));
-    server.afterStream = () => {
+    server.beforeRead = () => server.write(turn.slice(2, 4));
+    server.afterRead = () => {
       server.live('step/start', { stepId: STEP });
       server.delta(ANSWER);
     };

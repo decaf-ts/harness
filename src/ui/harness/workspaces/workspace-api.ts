@@ -15,20 +15,6 @@ import type {
   TerminalQuestionResult,
 } from '@decaf-ts/for-angular/terminal';
 import type { AtFileSettings } from '../../files/types';
-import type { WorkspaceLiveFrame } from './workspace-turn-state';
-
-/** Live frame stream handlers consumed by the workspace service. */
-export interface WorkspaceEventStreamHandlers {
-  onFrame(frame: WorkspaceLiveFrame): void;
-  onError(error: unknown): void;
-  onClose?(): void;
-}
-
-/** Started live frame stream returned by {@link HarnessWorkspaceApi.startEventStream}. */
-export interface WorkspaceEventStream {
-  controller: AbortController;
-  ready: Promise<void>;
-}
 
 /** One registered workspace as returned by `GET /workspaces`. */
 export interface WorkspaceSummary {
@@ -223,15 +209,6 @@ export interface HarnessWorkspaceApi {
   costTotals(sessionId?: string): Promise<CostTotals>;
   /** Read the effective budget/cap view. */
   aiBudget(options?: { scope?: HarnessBudgetScope; projectId?: string }): Promise<HarnessBudgetView>;
-  /**
-   * Open the live SSE frame stream for one session.
-   * @summary Mirrors `HarnessApiClient.startEventStream`; the returned
-   * controller aborts the stream and `ready` settles when connected.
-   */
-  startEventStream(
-    sessionId: string | undefined,
-    handlers: WorkspaceEventStreamHandlers
-  ): WorkspaceEventStream;
   /** Rewind a session before one of its user messages through the rewind plugin. */
   rewindSession(
     sessionId: string,

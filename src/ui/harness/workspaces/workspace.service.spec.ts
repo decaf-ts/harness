@@ -12,6 +12,7 @@ import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { GenuiActionEvents } from './genui-action-events';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_WORKSPACE_NOTICES } from './workspace-notices';
+import { HARNESS_SESSION_FOLLOWER } from './session-follower';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionIsolation } from './workspace-new-session.registry';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
@@ -1477,7 +1478,6 @@ describe('WorkspaceService and the chat engine', () => {
   };
   const api = {
     history: vi.fn(),
-    startEventStream: vi.fn(),
     branch: vi.fn(async () => ({ branch: null })),
     pendingInteractions: vi.fn(async () => []),
     answerInteraction: vi.fn(async () => ({})),
@@ -1487,6 +1487,15 @@ describe('WorkspaceService and the chat engine', () => {
     sessionApprovals: vi.fn(async () => []),
     listWorkspaces: vi.fn(async () => []),
     listSessions: vi.fn(async () => []),
+  };
+  const follower = {
+    follow: vi.fn(
+      (
+        _sessionId: string,
+        _handlers: { onDurable?: (event: unknown) => void; onError?: (error: unknown) => void },
+        _options?: { after?: number }
+      ) => ({ ready: Promise.resolve(), cursor: undefined, close: vi.fn() })
+    ),
   };
   let service: WorkspaceService;
 
@@ -1503,11 +1512,14 @@ describe('WorkspaceService and the chat engine', () => {
     };
     engine.running.set(false);
     engine.error.set(null);
+    follower.follow.mockReset();
+    follower.follow.mockImplementation(() => ({ ready: Promise.resolve(), cursor: undefined, close: vi.fn() }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: HARNESS_PROVIDERS_API, useValue: api },
+        { provide: HARNESS_SESSION_FOLLOWER, useValue: follower },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         { provide: HARNESS_CHAT_ENGINE, useValue: engine as unknown as HarnessChatEngine },
       ],
@@ -1539,12 +1551,13 @@ describe('WorkspaceService and the chat engine', () => {
   it('GU7: an accepted action makes the service follow the session of that action', async () => {
     api.history.mockResolvedValue(reopened);
     await service.openSession('s', 'Title', 'ws-1');
-    api.startEventStream.mockReset();
-    api.startEventStream.mockImplementation(() => ({ controller: new AbortController(), ready: Promise.resolve() }));
+    follower.follow.mockReset();
+    follower.follow.mockImplementation(() => ({ ready: Promise.resolve(), cursor: undefined, close: vi.fn() }));
     TestBed.inject(GenuiActionEvents).notify({ sessionId: 's', name: 'go', blockId: 'b', specId: 'p' });
     TestBed.tick();
-    await vi.waitFor(() => expect(api.startEventStream).toHaveBeenCalled());
-    expect(api.startEventStream.mock.calls[0]![0]).toBe('s');
+    await vi.waitFor(() => expect(follower.follow).toHaveBeenCalled());
+    expect(follower.follow.mock.calls[0]![0]).toBe('s');
+    expect(follower.follow.mock.calls[0]![2]).toEqual({ after: 1 });
   });
 
   it('C3 transcript writes: reopened session, command, generated UI action, running chat, no transcript', async () => {
@@ -1561,9 +1574,9 @@ describe('WorkspaceService and the chat engine', () => {
 
     before = messages;
     api.history.mockResolvedValue([...reopened, ...action]);
-    api.startEventStream.mockImplementation((_id: string, handlers: { onFrame: (frame: unknown) => void }) => {
-      queueMicrotask(() => handlers.onFrame({ channel: 'session/event', data: event(6, 'turn/end', {}) }) );
-      return { controller: new AbortController(), ready: Promise.resolve() };
+    follower.follow.mockImplementation((_id: string, handlers: { onDurable?: (event: unknown) => void }) => {
+      queueMicrotask(() => handlers.onDurable?.(event(6, 'turn/end', {})));
+      return { ready: Promise.resolve(), cursor: undefined, close: vi.fn() };
     });
     TestBed.inject(GenuiActionEvents).notify({ sessionId: 's' } as never);
     TestBed.tick();
@@ -1635,7 +1648,6 @@ describe('WorkspaceService transcript opening while a turn ends', () => {
   const api = {
     history: vi.fn(),
     getSession: vi.fn(),
-    startEventStream: vi.fn(),
     branch: vi.fn(async () => ({ branch: null })),
     pendingInteractions: vi.fn(async () => []),
     answerInteraction: vi.fn(async () => ({})),

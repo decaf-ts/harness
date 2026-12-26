@@ -10,6 +10,7 @@
  * `sessions/` plus one line in `SESSIONS`.
  */
 import { GENERAL_VALUES, WORKSPACE_VALUES } from '../../harness/testing/general-values';
+import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
 import { createHarnessStoryApi, harnessStoryValue } from '../harness-story-data';
 import { sessionEvents, turnEvents, type MockSession } from './session-fixture';
 import type { HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
@@ -62,6 +63,21 @@ interface ActiveTurn {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+/** One page that observes an item of the updates entry of the mock. */
+interface ItemListener {
+  name: string;
+  id: string;
+  changed: (data?: unknown) => void;
+}
+
+/** The text a running step wrote so far, as the history route hands it out. */
+interface PartialState {
+  stepId: string;
+  startSeq: number;
+  pieces: number;
+  blocks: Array<{ type: "text" | "reasoning"; text: string }>;
+}
+
 const DEFAULT_ANSWER = 'This is the mock environment. Try: report, trend, share or products.';
 const CHUNK_SIZE = 24;
 const CHUNK_DELAY_MS = 20;
@@ -111,6 +127,12 @@ export class MockServer implements MockServerContract {
   protected readonly streams = new Set<OpenStream>();
   protected readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly activeTurns = new Map<string, ActiveTurn>();
+  private readonly itemListeners = new Set<ItemListener>();
+  private readonly partials = new Map<string, PartialState>();
+  /** Number of `Session` items observed through {@link updates} since the server started. */
+  sessionItemsObserved = 0;
+  /** Number of times the `GET /sessions/:id/history` answer was asked for. */
+  historyReads = 0;
   private readonly baseRoutes: MockRoute[];
   private readonly settingsValues: Record<string, unknown> = {};
   private generalSettings: Record<string, unknown> = { ...GENERAL_VALUES, language: 'en' };
@@ -201,21 +223,148 @@ export class MockServer implements MockServerContract {
 
   /** Removes one session and its log. */
   protected removeSession(sessionId: string): boolean {
+    this.partials.delete(sessionId);
     return this.state.delete(sessionId);
   }
 
-  /** Appends one event to a session and sends its frames to the open streams of that session. */
+  /**
+   * What the page's `HARNESS_UPDATES` gives in the stories: one updates entry over the mock's own
+   * events. `Session` items tell `{ channel, data }` for the durable `session/event` events and the
+   * `llm/stream` pieces of that conversation; observing an item asks the pages once to read the
+   * present state, and again when another page joins it.
+   * @return {HarnessUpdates} the updates entry of the mock.
+   */
+  updates(): HarnessUpdates {
+    return {
+      observe: (name, id, changed, options) => {
+        const listener: ItemListener = { name, id, changed };
+        const previous = [...this.itemListeners].filter((entry) => entry.name === name && entry.id === id);
+        this.itemListeners.add(listener);
+        if (name === 'Session') this.sessionItemsObserved += 1;
+        void options;
+        queueMicrotask(() => {
+          for (const entry of previous) entry.changed();
+          if (this.itemListeners.has(listener)) changed();
+        });
+        return () => {
+          this.itemListeners.delete(listener);
+        };
+      },
+    };
+  }
+
+  /** Ids of the `Session` items observed now, in no fixed order. */
+  get followingSessions(): string[] {
+    return [
+      ...new Set(
+        [...this.itemListeners]
+          .filter((entry) => entry.name === 'Session')
+          .map((entry) => entry.id)
+      ),
+    ];
+  }
+
+  /** Tells the pages that observe one item, or all of its kind when `id` is omitted, to read its state. */
+  protected refreshItem(name: string, id?: string): void {
+    for (const entry of [...this.itemListeners]) {
+      if (entry.name === name && (id === undefined || entry.id === id)) entry.changed();
+    }
+  }
+
+  /** Tells the pages that observe one `Session` item one piece of its conversation. */
+  protected notifySession(sessionId: string, channel: string, data: unknown): void {
+    for (const entry of [...this.itemListeners]) {
+      if (entry.name === 'Session' && entry.id === sessionId) {
+        entry.changed({ channel, data });
+      }
+    }
+  }
+
+  /** Removes one session and its log. */
   protected appendEvent(sessionId: string, event: HarnessSessionEvent): void {
     this.state.get(sessionId)?.events.push(event);
+    if (event.type === 'assistant/message') {
+      const partial = this.partials.get(sessionId);
+      if (partial && event.payload?.['stepId'] === partial.stepId) this.partials.delete(sessionId);
+    }
     this.broadcast(sessionId, 'session/event', event);
     this.broadcast(sessionId, event.type, event.payload);
   }
 
-  /** Sends one SSE frame to every stream of a session. */
+  /** Sends one SSE frame to every stream of a session, and one piece to the pages of its item. */
   protected broadcast(sessionId: string, channel: string, data: unknown): void {
     for (const entry of this.streams) {
       if (entry.sessionId === sessionId) this.sendFrame(entry, channel, data);
     }
+    if (channel === 'session/event') this.notifySession(sessionId, channel, data);
+    else if (channel === 'llm/stream') {
+      const piece = this.recordPartial(sessionId, data as Record<string, any>);
+      const enriched =
+        piece !== undefined && (data as Record<string, any>)?.['piece'] === undefined
+          ? { ...(data as Record<string, unknown>), piece }
+          : data;
+      this.notifySession(sessionId, channel, enriched);
+    }
+  }
+
+  /** Joins one live delta into the text the running step wrote so far; returns its piece number. */
+  private recordPartial(sessionId: string, data: Record<string, any>): number | undefined {
+    const stepId = typeof data?.['stepId'] === 'string' ? (data['stepId'] as string) : undefined;
+    const chunk = data?.['chunk'];
+    if (!stepId || !chunk || typeof chunk !== 'object') return undefined;
+    let partial = this.partials.get(sessionId);
+    if (!partial || partial.stepId !== stepId) {
+      const start = this.sessionEventsOf(sessionId).find(
+        (event) => event.type === 'step/start' && event.payload?.['stepId'] === stepId
+      );
+      partial = { stepId, startSeq: start?.seq ?? 0, pieces: 0, blocks: [] };
+      this.partials.set(sessionId, partial);
+    }
+    partial.pieces =
+      typeof data['piece'] === 'number' && Number.isFinite(data['piece'])
+        ? (data['piece'] as number)
+        : partial.pieces + 1;
+    const type =
+      chunk.type === 'text-delta' ? 'text' : chunk.type === 'reasoning-delta' ? 'reasoning' : undefined;
+    if (type && typeof chunk.text === 'string' && chunk.text.length > 0) {
+      const last = partial.blocks.at(-1);
+      if (last && last.type === type) last.text += chunk.text;
+      else partial.blocks.push({ type, text: chunk.text });
+    }
+    return partial.pieces;
+  }
+
+  /**
+   * One page of a session's durable history, for the `GET /sessions/:id/history` route of the mock.
+   * @param {string} id - the session.
+   * @param {number} after - exclusive lower-bound sequence.
+   * @return {object} the answer: records above `after`, and the partial text while a step writes.
+   */
+  protected historyAnswer(id: string, after: number): unknown {
+    this.historyReads += 1;
+    const events = this.sessionEventsOf(id);
+    const records = events.filter((event) => event.seq > after);
+    const partial = this.partialOf(id, events);
+    return {
+      sessionId: id,
+      records,
+      hasMore: false,
+      cursor: records.length ? records[records.length - 1]!.seq : after,
+      ...(partial ? { partial } : {}),
+    };
+  }
+
+  /** The partial text of one session as the history route hands it out, when one belongs to it. */
+  private partialOf(sessionId: string, events: readonly HarnessSessionEvent[]): PartialState | undefined {
+    const partial = this.partials.get(sessionId);
+    if (!partial) return undefined;
+    if (!partial.blocks.some((block) => block.text.length > 0)) return undefined;
+    const lastSeq = events.length ? events[events.length - 1]!.seq : -1;
+    if (partial.startSeq > lastSeq) return undefined;
+    const answered = events.some(
+      (event) => event.type === 'assistant/message' && event.payload?.['stepId'] === partial.stepId
+    );
+    return answered ? undefined : partial;
   }
 
   /** Sends one SSE frame on an open stream. */
@@ -247,6 +396,8 @@ export class MockServer implements MockServerContract {
     this.streams.clear();
     this.stopExtra();
     this.state.clear();
+    this.partials.clear();
+    this.itemListeners.clear();
   }
 
   private apiPath(pathname: string): string {
@@ -325,6 +476,7 @@ export class MockServer implements MockServerContract {
       this.timers.delete(active.timer);
     }
     this.activeTurns.delete(sessionId);
+    this.partials.delete(sessionId);
     const seq = this.sessionEventsOf(sessionId).length;
     this.appendEvent(sessionId, {
       id: `${sessionId}:${seq}`,
@@ -386,15 +538,11 @@ export class MockServer implements MockServerContract {
       {
         method: 'GET',
         pattern: /^\/sessions\/([^/]+)\/history$/,
-        handler: (match) => {
+        handler: (match, { url }) => {
           const id = decodeURIComponent(match[1] ?? '');
-          const events = this.sessionEventsOf(id);
-          return {
-            sessionId: id,
-            records: events,
-            hasMore: false,
-            cursor: events.length ? events[events.length - 1]!.seq : -1,
-          };
+          const raw = url.searchParams.get('after');
+          const requested = raw !== null && raw !== '' ? Number(raw) : -1;
+          return this.historyAnswer(id, Number.isFinite(requested) ? requested : -1);
         },
       },
       {

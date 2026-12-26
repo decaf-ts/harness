@@ -46,6 +46,8 @@ import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_WORKSPACE_NOTICES } from './workspace-notices';
+import { HARNESS_SESSION_FOLLOWER } from './session-follower';
+import type { WorkspaceSessionFollowerHandle } from './session-follower';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { modelKey } from '@decaf-ts/harness-chat/shared';
 import { findModel, modelOfProvider, startingModel } from './model-choice';
@@ -54,7 +56,6 @@ import type {
   WorkspaceApprovalSecret,
   HarnessSession,
   HarnessSessionEvent,
-  WorkspaceEventStream,
   WorkspaceSummary,
 } from './workspace-api';
 import { clearQueue, loadQueue, queuedAttachmentUsable, saveQueue } from './workspace-queue-state';
@@ -325,6 +326,8 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
 export class WorkspaceService {
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly providersApi = inject(HARNESS_PROVIDERS_API);
+  /** Follows a drawn action's turn through the conversation reader the application binds. */
+  private readonly sessionFollower = inject(HARNESS_SESSION_FOLLOWER, { optional: true });
   private readonly chat = inject(HARNESS_CHAT_ENGINE);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly router = inject(Router);
@@ -537,7 +540,7 @@ export class WorkspaceService {
   /** Workspaces explicitly removed since this page loaded; their drafts never come back until they reappear. */
   private readonly removedWorkspaces = new Set<string>();
   private redirectingUnknown = false;
-  private genuiStream: WorkspaceEventStream | null = null;
+  private genuiFollower: WorkspaceSessionFollowerHandle | null = null;
   private genuiActionSeq = 0;
   private approvalRefreshSeq = 0;
   private approvalTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1219,7 +1222,7 @@ export class WorkspaceService {
   private followGenuiAction(notification: GenuiActionNotification): void {
     const sessionId = this.activeSessionId();
     if (!sessionId || notification.sessionId !== sessionId) return;
-    // One stream at a time: the action is an accepted message, and its turn is shown after this one.
+    // One follower at a time: the action is an accepted message, and its turn is shown after this one.
     const state = this.current();
     if (state.kind === 'following') return;
     if (state.kind === 'loading') {
@@ -1228,34 +1231,36 @@ export class WorkspaceService {
       return;
     }
     this.closeGenuiStream();
-    let stream: WorkspaceEventStream | null = null;
+    const follower = this.sessionFollower;
+    if (!follower) return;
+    let handle: WorkspaceSessionFollowerHandle | null = null;
     let closed = false;
     const finish = (): void => {
       if (closed) return;
       closed = true;
-      if (this.genuiStream === stream) this.genuiStream = null;
-      stream?.controller.abort();
+      if (this.genuiFollower === handle) this.genuiFollower = null;
+      handle?.close();
     };
-    // PERSISTENT-CONNECTION: one, for the active session's GenUI action turn, only while it runs.
-    stream = this.api.startEventStream(sessionId, {
-      onFrame: (frame) => {
-        if (this.activeSessionId() !== sessionId) {
-          finish();
-          return;
-        }
-        this.recordLiveFrame(frame);
-        const event = durableEventFromFrame(frame);
-        if (!event || event.sessionId !== sessionId) return;
-        if (event.type === 'turn/end') {
-          finish();
-          void this.appendActionTranscript(sessionId);
-        }
+    handle = follower.follow(
+      sessionId,
+      {
+        onDurable: (event) => {
+          if (this.activeSessionId() !== sessionId) {
+            finish();
+            return;
+          }
+          this.recordLiveFrame({ kind: 'session', channel: 'session/event', sessionId, data: event });
+          if (event.type === 'turn/end') {
+            finish();
+            void this.appendActionTranscript(sessionId);
+          }
+        },
+        onError: () => finish(),
       },
-      onError: () => finish(),
-      onClose: () => finish(),
-    });
-    this.genuiStream = stream;
-    void stream.ready.catch(() => finish());
+      { after: this.lastSeqOf(sessionId) }
+    );
+    this.genuiFollower = handle;
+    void handle.ready.catch(() => finish());
   }
 
   /**
@@ -1289,12 +1294,12 @@ export class WorkspaceService {
     }
   }
 
-  /** Closes the GenUI action session stream when one is open. */
+  /** Closes the GenUI action follower when one is open. */
   private closeGenuiStream(): void {
-    const stream = this.genuiStream;
-    if (!stream) return;
-    this.genuiStream = null;
-    stream.controller.abort();
+    const handle = this.genuiFollower;
+    if (!handle) return;
+    this.genuiFollower = null;
+    handle.close();
   }
 
   // FUTURE SPLIT -> WorkspaceService (coordinator): calls each split service's load once; stays the entry point
@@ -2742,6 +2747,20 @@ export class WorkspaceService {
   }
 
   /**
+   * Last durable order the page has of a conversation.
+   * @param {string} sessionId - conversation the caller is about to follow.
+   * @return {number} the largest integer `seq` of its log on screen, or `-1` when it has none.
+   */
+  lastSeqOf(sessionId: string): number {
+    if (sessionId !== this.activeSessionId()) return -1;
+    let last = -1;
+    for (const event of this.turnEvents()) {
+      if (Number.isInteger(event.seq) && event.seq > last) last = event.seq;
+    }
+    return last;
+  }
+
+  /**
    * Folds one live SSE frame of the active session into the turn log.
    * @summary Only durable `session/event` frames are folded, deduplicated by sequence, so durable-only
    * events (`context/latest-reminder`, `skills/catalog-update`, ...) render live exactly as reopened.
@@ -2859,7 +2878,7 @@ export class WorkspaceService {
     if (this.permissionWrite) await this.permissionWrite;
     if (this.current() !== state) return;
     this.conversation.set(IDLE);
-    if (this.chat.running() || this.genuiStream) return;
+    if (this.chat.running() || this.genuiFollower) return;
     const known = this.turnEvents();
     const step = sessionId && !turn?.gaveUp ? nextStep(events, known, session, turn?.left, turn?.behind) : 'idle';
     if (sessionId && step === 'load') await this.showTranscript(sessionId);

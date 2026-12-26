@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
 import { NgxMenuService } from '@decaf-ts/for-angular';
+import { HARNESS_UPDATES, type HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
 import { provideIonicAngular } from '@ionic/angular';
 import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
 import { AppComponent } from '../../../frontend/src/app/app.component';
@@ -66,6 +67,7 @@ export function mockAppProviders(
   sessions: readonly MockSession[] = SESSIONS,
   Server: MockServerConstructor = MockServer
 ): (Provider | EnvironmentProviders)[] {
+  const holder: { server?: MockServer } = {};
   return [
     provideEnvironmentInitializer(() => {
       clearSidebarState();
@@ -77,12 +79,26 @@ export function mockAppProviders(
         HARNESS_PLUGINS.map(({ id }) => id),
         real.bind(globalThis)
       );
+      holder.server = server as MockServer;
       globalThis.fetch = server.fetch;
       inject(DestroyRef).onDestroy(() => {
         server.stop();
         if (globalThis.fetch === server.fetch) globalThis.fetch = real;
       });
     }),
+    // The page follows a conversation and the notices through the entry, over the mock's own events.
+    {
+      provide: HARNESS_UPDATES,
+      useFactory: (): HarnessUpdates => {
+        let entry: HarnessUpdates | undefined;
+        return {
+          observe: (name, id, changed, options) => {
+            entry ??= holder.server?.updates();
+            return entry ? entry.observe(name, id, changed, options) : () => undefined;
+          },
+        };
+      },
+    },
     provideRouter([], withDisabledInitialNavigation()),
     // Storybook compiles the application and the library as separate modules, so the Ionic input
     // binding that `ion-router-outlet` needs to bind route data comes from this copy (as in preview.ts).

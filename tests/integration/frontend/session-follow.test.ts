@@ -10,8 +10,8 @@ import "@angular/compiler";
 import "zone.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import type { IncomingMessage } from "node:http";
-import type { Socket } from "node:net";
+import { createServer, request as httpRequest, type IncomingMessage } from "node:http";
+import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DOCUMENT } from "@angular/common";
@@ -41,10 +41,13 @@ import { CONNECTION_TYPE } from "../../../src/shared/updates";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
 import { HarnessPreferencesService } from "../../../src/ui/harness/settings/harness-preferences.service";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
+import { WorkspaceService } from "../../../src/ui/harness/workspaces/workspace.service";
 import type { HarnessSessionEvent } from "../../../src/frontend/src/app/services/harness-api.client";
+import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
 import type { HarnessSessionFollowerHandle, HarnessSessionPiece } from "../../../src/frontend/src/app/transport/session.follower";
 import { HarnessSessionFollower } from "../../../src/frontend/src/app/transport/session.follower";
 import { HarnessTurnFolder, type HarnessFoldResult } from "../../../src/frontend/src/app/transport/harness-event-mapping";
+import type { AgentChatTransportHandlers } from "@decaf-ts/harness-chat/shared";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import type { CompactionService } from "../../../src/backend/core/session/CompactionService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
@@ -698,6 +701,151 @@ async function boot(onPort = 0): Promise<void> {
     scriptedStream(originalStream!.bind(llm.mockClient), body, options);
 }
 
+/** A transport page over the real server, with the workspace service replaced by what the transport reads. */
+interface Page {
+  readonly injector: EnvironmentInjector;
+  readonly document: Tab["document"];
+  readonly transport: HarnessAgentChatTransport;
+}
+
+const pages: Page[] = [];
+
+function openPage(baseUrlForConnection: string, transport: Transport): Page {
+  const document = pageDocument();
+  const injector = createEnvironmentInjector(
+    [
+      ...(baseProviders(baseUrlForConnection, transport, document) as never[]),
+      {
+        provide: WorkspaceService,
+        useValue: {
+          workspaceOf: () => undefined,
+          activeWorkspaceId: () => undefined,
+          recordLiveFrame: () => undefined,
+          followedStreamOpens: () => undefined,
+          lastSeqOf: () => -1,
+        },
+      },
+    ],
+    null as never,
+    "session-follow-page"
+  );
+  const page = { injector, document, transport: injector.get(HarnessAgentChatTransport) };
+  pages.push(page);
+  tabs.push({ injector, document });
+  return page;
+}
+
+interface Collected {
+  readonly handlers: AgentChatTransportHandlers;
+  readonly events: GraphRunEventEnvelope[];
+  readonly terminals: GraphRunEventEnvelope[];
+  readonly durables: HarnessSessionEvent[];
+  readonly errors: unknown[];
+}
+
+function collector(): Collected {
+  const events: GraphRunEventEnvelope[] = [];
+  const terminals: GraphRunEventEnvelope[] = [];
+  const durables: HarnessSessionEvent[] = [];
+  const errors: unknown[] = [];
+  return {
+    handlers: {
+      onEvent: (envelope) => events.push(envelope),
+      onTerminal: (envelope) => terminals.push(envelope),
+      onError: (error) => errors.push(error),
+    },
+    events,
+    terminals,
+    durables,
+    errors,
+  };
+}
+
+function sendRequest(sessionId: string, message = "go") {
+  return {
+    message,
+    attachments: [],
+    knowledgeSourceIds: [],
+    sessionId,
+    userId: null,
+  };
+}
+
+/** An HTTP/WebSocket proxy in front of the server whose `/updates` answers 503 until the gate opens. */
+async function entryGate(target: string) {
+  const url = new URL(target);
+  const gate = { open: false };
+  const listener = createServer((req, res) => {
+    if (!gate.open && (req.url ?? "").startsWith("/updates")) {
+      res.statusCode = 503;
+      res.end("busy");
+      return;
+    }
+    const up = httpRequest(
+      {
+        host: url.hostname,
+        port: Number(url.port),
+        path: req.url,
+        method: req.method,
+        headers: { ...req.headers, host: url.host },
+      },
+      (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      }
+    );
+    up.on("error", () => {
+      if (!res.headersSent) res.statusCode = 502;
+      res.end();
+    });
+    req.pipe(up);
+  });
+  listener.on("upgrade", (req, socket, head) => {
+    if (!gate.open) {
+      socket.write("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const up = httpRequest({
+      host: url.hostname,
+      port: Number(url.port),
+      path: req.url,
+      method: req.method,
+      headers: { ...req.headers, host: url.host },
+    });
+    up.on("upgrade", (answer, upSocket, upHead) => {
+      const lines: string[] = [];
+      const raw = answer.rawHeaders ?? [];
+      for (let index = 0; index + 1 < raw.length; index += 2) lines.push(`${raw[index]}: ${raw[index + 1]}`);
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join("\r\n")}\r\n\r\n`);
+      if (upHead?.length) socket.write(upHead);
+      if (head?.length) upSocket.write(head);
+      upSocket.pipe(socket);
+      socket.pipe(upSocket);
+      socket.on("error", () => undefined);
+      upSocket.on("error", () => undefined);
+      socket.on("close", () => upSocket.destroy());
+      upSocket.on("close", () => socket.destroy());
+    });
+    up.on("response", (answer) => {
+      socket.write(`HTTP/1.1 ${answer.statusCode} ${answer.statusMessage}\r\nConnection: close\r\n\r\n`);
+      answer.pipe(socket);
+    });
+    up.on("error", () => socket.destroy());
+    up.end();
+  });
+  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${(listener.address() as AddressInfo).port}`,
+    open(): void {
+      gate.open = true;
+    },
+    async close(): Promise<void> {
+      await new Promise<void>((resolve) => listener.close(() => resolve()));
+    },
+  };
+}
+
 beforeAll(async () => {
   Object.assign(process.env, ENV);
   vi.stubGlobal("WebSocket", TrackedWebSocket);
@@ -937,6 +1085,107 @@ describe.each(["sse", "websocket"] as const)("session follower on %s", (transpor
     assertTextGrows(second);
     assertDurableOnce(first);
     assertDurableOnce(second);
+  });
+
+  it("the server restarts", async () => {
+    const page = openPage(baseUrl, transport);
+    const gate = deferred();
+    scriptStep({
+      parts: [{ text: "before " }, { text: "the restart", wait: gate.promise }],
+      finishReason: "stop",
+    });
+    const sessionId = `restart-${randomUUID()}`;
+    const seen = collector();
+    await page.transport.send(sendRequest(sessionId), seen.handlers);
+    await until(() => shownOf(seen.events).includes("before "));
+    const before = seen.events.length;
+    expect(before).toBeGreaterThan(0);
+
+    for (const dispose of disposeTools.splice(0)) {
+      try {
+        dispose();
+      } catch {
+        // already gone with the server
+      }
+    }
+    await server.close();
+    resetHarnessProcessState();
+    await boot(port);
+    (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"] = baseUrl;
+
+    await until(() => seen.terminals.length === 1, 25_000);
+    const interrupted = seen.terminals[0]!;
+    expect(interrupted.type).toBe(GraphExecutionEventType.WORKFLOW_FAILED);
+    expect((interrupted.payload as Record<string, unknown>)["message"]).toBe(
+      "harness.workspace.chat.error.interrupted"
+    );
+    expect(JSON.stringify(seen.events), "what the log has: the user message").toContain("go");
+
+    // The next message is answered.
+    scriptStep({ parts: [{ text: "answered again" }], finishReason: "stop" });
+    const again = collector();
+    await page.transport.send(sendRequest(sessionId, "again"), again.handlers);
+    await until(() => again.terminals.length === 1, 20_000);
+    expect(again.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+    expect(again.events.some((envelope) => JSON.stringify(envelope.payload).includes("answered again"))).toBe(true);
+  });
+
+  it.runIf(transport === "sse")("hidden page", async () => {
+    const page = openPage(baseUrl, transport);
+    page.document.visibilityState = "hidden";
+    page.document.dispatchEvent(new Event("visibilitychange"));
+    await pause(300);
+    scriptStep({ parts: [{ text: "one " }, { text: "two " }, { text: "three" }], finishReason: "stop" });
+    const sessionId = `hidden-${randomUUID()}`;
+    const seen = collector();
+    await page.transport.send(sendRequest(sessionId), seen.handlers);
+    await until(() => seen.terminals.length === 1, 20_000);
+    expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+    expect(shownOf(seen.events)).toEqual(["one ", "one two ", "one two three"]);
+    await until(() => openConnections.size === 0, 10_000);
+    expect(openConnections.size, "no connection left after the turn").toBe(0);
+
+    // A send made while hidden runs to its end.
+    scriptStep({ parts: [{ text: "hidden answer" }], finishReason: "stop" });
+    const second = collector();
+    await page.transport.send(sendRequest(sessionId, "while hidden"), second.handlers);
+    await until(() => second.terminals.length === 1, 20_000);
+    expect(second.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+    expect(JSON.stringify(second.events)).toContain("hidden answer");
+  });
+
+  it("the connection comes late", async () => {
+    const gate = await entryGate(baseUrl);
+    try {
+      const page = openPage(gate.url, transport);
+      scriptStep({ parts: [{ text: "delayed " }, { text: "answer" }], finishReason: "stop" });
+      const sessionId = `late-${randomUUID()}`;
+      const seen = collector();
+      await page.transport.send(sendRequest(sessionId), seen.handlers);
+      const posts = (): number =>
+        requests.filter((entry) => entry.method === "POST" && entry.path === `/sessions/${sessionId}/messages`).length;
+      await until(() => posts() === 1);
+      await pause(1200);
+      expect(seen.terminals, "nothing shown while the entry is out of reach").toHaveLength(0);
+      expect(posts(), "the message was posted once").toBe(1);
+      gate.open();
+      await until(() => seen.terminals.length === 1, 25_000);
+      expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+      expect(JSON.stringify(seen.events)).toContain("delayed answer");
+      expect(posts(), "still one post").toBe(1);
+
+      // A refused post shows the reason of the server.
+      const refusal = await page.transport.send(sendRequest(sessionId, "   "), collector().handlers).then(
+        () => {
+          throw new Error("Expected the blank message to be refused");
+        },
+        (error: unknown) => error
+      );
+      expect((refusal as { code?: number }).code).toBe(400);
+      expect(String((refusal as Error).message)).toContain("non-empty content");
+    } finally {
+      await gate.close();
+    }
   });
 
   it("cut before the first event", async () => {

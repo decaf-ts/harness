@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspaceService } from "@harness/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HarnessApiClient } from "../services/harness-api.client";
@@ -15,20 +16,22 @@ function apiStub() {
   return {
     ensureSession: vi.fn(async () => ({ sessionId: "s1" })),
     uploadAttachment: vi.fn(async () => ({ id: "att-1" })),
-    startEventStream: vi.fn(() => ({
-      controller: new AbortController(),
-      ready: Promise.resolve(),
-    })),
+    historyPage: vi.fn(async () => ({ sessionId: "s1", records: [], hasMore: false, cursor: -1 })),
     sendMessage: vi.fn(async () => "user-1"),
     startLiveStream: vi.fn(),
   };
 }
 
-function mount(api: ReturnType<typeof apiStub>): HarnessAgentChatTransport {
+function mount(api: ReturnType<typeof apiStub>): {
+  transport: HarnessAgentChatTransport;
+  observe: ReturnType<typeof vi.fn>;
+} {
+  const observe = vi.fn(() => () => undefined);
   TestBed.configureTestingModule({
     providers: [
       HarnessAgentChatTransport,
       { provide: HarnessApiClient, useValue: api },
+      { provide: HARNESS_UPDATES, useValue: { observe } },
       {
         provide: WorkspaceService,
         useValue: {
@@ -40,7 +43,7 @@ function mount(api: ReturnType<typeof apiStub>): HarnessAgentChatTransport {
       },
     ],
   });
-  return TestBed.inject(HarnessAgentChatTransport);
+  return { transport: TestBed.inject(HarnessAgentChatTransport), observe };
 }
 
 describe("HarnessAgentChatTransport attachment upload", () => {
@@ -51,7 +54,7 @@ describe("HarnessAgentChatTransport attachment upload", () => {
 
   it("uploads a staged file once and reuses the server id on another upload", async () => {
     const api = apiStub();
-    const transport = mount(api);
+    const { transport } = mount(api);
     const file = new File(["hello"], "notes.txt", { type: "text/plain" });
     const staged = { id: "attachment:1", name: "notes.txt", mime: "text/plain", size: 5, file };
 
@@ -65,7 +68,7 @@ describe("HarnessAgentChatTransport attachment upload", () => {
 
   it("refuses an attachment that has neither a file nor a server id", async () => {
     const api = apiStub();
-    const transport = mount(api);
+    const { transport } = mount(api);
 
     await expect(
       transport.uploadAttachments([{ id: "attachment:1", name: "notes.txt", mime: "text/plain", size: 5 }])
@@ -74,7 +77,7 @@ describe("HarnessAgentChatTransport attachment upload", () => {
 
   it("refuses an old persisted entry whose file serialized to an empty object", async () => {
     const api = apiStub();
-    const transport = mount(api);
+    const { transport } = mount(api);
 
     await expect(
       transport.uploadAttachments([
@@ -98,7 +101,7 @@ describe("HarnessAgentChatTransport attachment upload", () => {
       })
     );
     const api = apiStub();
-    const transport = mount(api);
+    const { transport } = mount(api);
     const broken = new File(["not an image"], "broken.png", { type: "image/png" });
 
     await expect(
@@ -129,15 +132,11 @@ describe("HarnessAgentChatTransport attachment upload", () => {
       order.push("session");
       return { sessionId: "s1" };
     });
-    api.startEventStream.mockImplementation(() => {
-      order.push("stream");
-      return { controller: new AbortController(), ready: Promise.resolve() };
-    });
     api.sendMessage.mockImplementation(async () => {
       order.push("message");
       return "user-1";
     });
-    const transport = mount(api);
+    const { transport, observe } = mount(api);
     const file = new File(["hello"], "notes.txt", { type: "text/plain" });
 
     const descriptor = await transport.send(
@@ -160,7 +159,9 @@ describe("HarnessAgentChatTransport attachment upload", () => {
     );
 
     expect(descriptor.runId).toContain("harness:s1:");
-    expect(order.indexOf("upload")).toBeLessThan(order.indexOf("message"));
+    expect(order.indexOf("upload")).toBeLessThan(order.indexOf("session"));
+    expect(order.indexOf("session")).toBeLessThan(order.indexOf("message"));
+    expect(observe).toHaveBeenCalledWith("Session", "s1", expect.any(Function), { hidden: true });
     expect(api.sendMessage).toHaveBeenCalledWith("s1", "read this", undefined, [{ id: "att-1" }]);
   });
 
@@ -169,7 +170,7 @@ describe("HarnessAgentChatTransport attachment upload", () => {
     api.uploadAttachment.mockRejectedValue(
       new HarnessError("Attachment is too large", "AttachmentTooLargeError", 413)
     );
-    const transport = mount(api);
+    const { transport, observe } = mount(api);
     const file = new File(["hello"], "notes.txt", { type: "text/plain" });
 
     await expect(
@@ -187,7 +188,7 @@ describe("HarnessAgentChatTransport attachment upload", () => {
       )
     ).rejects.toMatchObject({ code: 413 });
     expect(api.ensureSession).not.toHaveBeenCalled();
-    expect(api.startEventStream).not.toHaveBeenCalled();
+    expect(observe).not.toHaveBeenCalled();
     expect(api.sendMessage).not.toHaveBeenCalled();
   });
 });

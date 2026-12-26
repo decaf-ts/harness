@@ -317,7 +317,6 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     filesSearch: vi.fn(),
     costTotals: vi.fn(),
     aiBudget: vi.fn(),
-    startEventStream: vi.fn(),
     rewindSession: vi.fn(),
     forkSession: vi.fn(),
     terminalInteractions: vi.fn(),

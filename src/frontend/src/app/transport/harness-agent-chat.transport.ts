@@ -12,12 +12,17 @@ import type {
 import { HarnessError, eventTurnId } from "@decaf-ts/harness/shared";
 import { WorkspaceService } from "@harness/ui";
 import { normalizeImageForUpload } from "@harness/ui";
-import { ReconnectingSseStream } from "../runtime/connection";
 import { HarnessApiClient } from "../services/harness-api.client";
-import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
-import { HarnessTurnFolder } from "./harness-event-mapping";
+import type { HarnessSessionEvent } from "../services/harness-api.client";
+import { HarnessTurnFolder, type HarnessFoldResult } from "./harness-event-mapping";
+import {
+  HarnessSessionFollower,
+  type HarnessSessionFollowerHandle,
+  type HarnessSessionPiece,
+} from "./session.follower";
 
 interface ActiveHarnessRun {
+  runId: string;
   sessionId: string;
   controller: AbortController;
   handlers: AgentChatTransportHandlers;
@@ -29,6 +34,8 @@ interface ActiveHarnessRun {
   accepted?: Promise<unknown>;
   /** Stop was asked: a message that has not left never does. */
   stopping?: boolean;
+  /** The follower reading this run; closed with the run. */
+  follower?: HarnessSessionFollowerHandle;
 }
 
 /** Longest wait for one answer of the server to a stop. */
@@ -40,16 +47,16 @@ const STOP_LOOK_MS = 250;
  * Harness implementation of for-angular's `AgentChatTransport`.
  *
  * `send` uploads the staged attachments whose bytes are still in the browser
- * first, starts the session SSE stream, enqueues the user message over REST
- * with the uploaded attachment ids, and maps harness frames to the
- * run-envelope vocabulary the agent chat folds.
- * The stream carries every turn of the session, so only the frames from the
- * `turn/start` of the sent message on are folded.
- * The durable ids of the sent user message and of the assistant message come from
- * the `session/event` frames of the same stream.
- * `replay` reads the durable session log, re-streams it and, while the turn has no end, goes on with
- * the live session stream. `detach` closes every stream and cancels nothing. `cancel` posts the
- * server turn-cancel route, naming the sent message, before aborting the live stream and settling the
+ * first, ensures the session, follows the conversation through the updates entry from the last
+ * durable order the page has, and enqueues the user message over REST with the uploaded attachment
+ * ids at once, with no wait for the connection: what is missed is in the log. The durable events
+ * and text pieces are folded by `HarnessTurnFolder`; only the frames of the turn that answers the
+ * sent message are delivered, which the durable `turn/start` whose `inputId` is that message tells.
+ * The durable id of the sent user message comes from its durable `user/message` event.
+ * `replay` reads the durable session log, re-streams it and, while the turn has no end, goes on
+ * following the conversation from the last durable order; its turns behind and the calls of other
+ * turns stay out. `detach` closes every follower and cancels nothing. `cancel` posts the
+ * server turn-cancel route, naming the sent message, before aborting the follower and settling the
  * roundtrip locally; a failed server call is logged and the local terminal
  * still settles. `stop` is what the Stop button uses: it posts the same route and goes on reading until the
  * server says that the turn ended.
@@ -58,6 +65,7 @@ const STOP_LOOK_MS = 250;
 export class HarnessAgentChatTransport implements AgentChatTransport {
   private readonly api = inject(HarnessApiClient);
   private readonly injector = inject(Injector);
+  private readonly follower = inject(HarnessSessionFollower);
   private readonly log = Logging.for("HarnessAgentChatTransport");
   private workspaceService?: WorkspaceService | null;
   private readonly runs = new Map<string, ActiveHarnessRun>();
@@ -130,7 +138,13 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     return uploaded;
   }
 
-  /** Start a harness turn and stream its frames. */
+  /**
+   * Start a harness turn: follow the conversation and enqueue the message at once.
+   * @param {AgentChatSendRequest} request - message, staged attachments and conversation.
+   * @param {AgentChatTransportHandlers} handlers - envelope callbacks.
+   * @return {Promise<AgentChatRunDescriptor>} the run id and its descriptor.
+   * @throws {HarnessError} when an attachment upload or the message POST fails; the follower ends.
+   */
   async send(
     request: AgentChatSendRequest,
     handlers: AgentChatTransportHandlers,
@@ -139,6 +153,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     const runId = `harness:${sessionId}:${Date.now()}:${++this.sequence}`;
     const folder = new HarnessTurnFolder(runId);
     const active: ActiveHarnessRun = {
+      runId,
       sessionId,
       controller: new AbortController(),
       handlers,
@@ -167,40 +182,123 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     };
     if (active.stopping) return descriptor;
 
-    // Frames wait until the POST answers with the message id that tells which turn is this one.
-    let held: HarnessSseFrame[] | null = [];
+    // Durable events and pieces wait until the POST answers with the message id that tells which turn is this one.
+    let held: (() => void)[] | null = [];
     let messageId = "";
     let stored = false;
     let ownTurn = false;
-    const receive = (frame: HarnessSseFrame): void => {
-      if (!stored && isStoredUserMessage(frame, messageId)) {
+    let reads = 0;
+    let idleReads = 0;
+    let watching = false;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const guarded = (fn: () => void): void => {
+      if (held) held.push(fn);
+      else fn();
+    };
+    const consumeEnvelope = (envelope: GraphRunEventEnvelope): void => {
+      if (active.terminal || !ownTurn) return;
+      handlers.onEvent(envelope);
+      if (isGraphRunTerminalEventType(envelope.type)) {
+        active.terminal = true;
+        handlers.onTerminal(envelope);
+        active.controller.abort();
+        this.runs.delete(active.runId);
+      }
+    };
+    const consumeFolded = (folded: HarnessFoldResult): void => {
+      for (const envelope of folded.envelopes) {
+        consumeEnvelope(envelope);
+        if (active.terminal) break;
+      }
+    };
+    const receive = (event: HarnessSessionEvent): void => {
+      if (active.terminal) return;
+      if (!stored && isStoredUserMessage(event, messageId)) {
         stored = true;
         handlers.onUserMessageStored?.(messageId);
       }
-      ownTurn ||= startsTurnOf(frame, messageId);
-      if (ownTurn) this.consume(active, folder.foldFrame(frame));
+      ownTurn ||= startsTurnOf(event, messageId);
+      if (ownTurn) consumeFolded(folder.foldSessionEvent(event));
     };
-    // PERSISTENT-CONNECTION: one, for the session of this turn, only while its turn runs.
-    const stream = this.api.startEventStream(sessionId, {
-      onFrame: (frame) => {
-        this.workspace()?.recordLiveFrame(frame as never);
-        if (held) held.push(frame);
-        else receive(frame);
+    /** Asks the session after a read: nothing running or waiting twice in a row ends the turn as interrupted. */
+    const askSession = async (): Promise<void> => {
+      if (active.terminal) return;
+      // Before the message left there is no turn to have lost.
+      if (!active.messageId) {
+        watchdog = setTimeout(() => {
+          watchdog = undefined;
+          void askSession();
+        }, STOP_LOOK_MS);
+        return;
+      }
+      try {
+        const { running, pendingMessages = [] } = (await this.api.getSession(sessionId)) as {
+          running?: boolean;
+          pendingMessages?: string[];
+        };
+        if (active.terminal) return;
+        if (running || pendingMessages.length > 0) {
+          idleReads = 0;
+        } else {
+          idleReads += 1;
+          if (idleReads > 1) {
+            const envelope = folder.failureEnvelope("harness.workspace.chat.error.interrupted");
+            this.consume(active, { envelopes: [envelope], terminal: envelope });
+            return;
+          }
+        }
+      } catch {
+        // The session did not answer; the next look may.
+      }
+      if (active.terminal) return;
+      watchdog = setTimeout(() => {
+        watchdog = undefined;
+        void askSession();
+      }, STOP_LOOK_MS);
+    };
+    const follower = this.follower.follow(
+      sessionId,
+      {
+        onDurable: (event) => {
+          this.workspace()?.recordLiveFrame({
+            kind: "session",
+            channel: "session/event",
+            sessionId,
+            data: event,
+          } as never);
+          guarded(() => receive(event));
+        },
+        onPiece: (piece: HarnessSessionPiece) => {
+          guarded(() => {
+            if (active.terminal || !ownTurn) return;
+            consumeFolded(folder.foldFrame(piece));
+          });
+        },
+        onRead: () => {
+          reads += 1;
+          if (reads <= 1 || watching || active.terminal) return;
+          watching = true;
+          void askSession();
+        },
       },
-      onError: (error) => handlers.onError(error),
-      onClose: () => this.streamClosed(runId, active),
-    });
-    active.controller = stream.controller;
+      { after: this.workspace()?.lastSeqOf?.(sessionId) ?? -1 },
+    );
+    active.follower = follower;
+    active.controller.signal.addEventListener(
+      "abort",
+      () => {
+        if (watchdog !== undefined) {
+          clearTimeout(watchdog);
+          watchdog = undefined;
+        }
+        follower.close();
+      },
+      { once: true },
+    );
+    // Left before the follower existed: the message still leaves, and nobody reads the answer.
+    if (active.controller.signal.aborted) follower.close();
 
     try {
-      await stream.ready.catch((error: unknown) => {
-        // Left while it connected: the message is still sent.
-        if (!active.terminal) throw error;
-      });
-      if (active.stopping) {
-        active.controller.abort();
-        return descriptor;
-      }
       const sent = this.api.sendMessage(
         sessionId,
         request.message,
@@ -215,11 +313,13 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       );
       messageId = await sent;
       // Left while the message was on its way: it is sent, and nobody reads the answer here.
-      if (active.terminal) active.controller.abort();
       active.messageId = messageId;
-      held.forEach(receive);
+      if (active.terminal) active.controller.abort();
+      const waiting = held;
       held = null;
+      if (waiting) waiting.forEach((run) => run());
     } catch (error) {
+      follower.close();
       this.finish(runId, active);
       active.controller.abort();
       throw error;
@@ -231,12 +331,11 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   /**
    * Re-stream a session's durable events as run envelopes, and follow the turn that has not ended.
    * @summary The descriptor names the session and, with `after`, the event before the turn. When the log
-   * has the end of the turn no stream is opened. Otherwise the session stream goes on from the last event
-   * read, and again from the last one received after a drop. Resolves once the log was read.
+   * has the end of the turn no follower is started. Otherwise the conversation is followed from the last event
+   * read, and again after a drop, by `HarnessSessionFollower`. Resolves once the log was read.
    *
-   * Every durable event comes as `session/event`, once in a connection, and, live, once more in its own channel:
-   * only the first is folded. The text deltas are not durable, so they are folded only for a step whose start
-   * came live in the present connection; the text of any other step comes whole with its message.
+   * Every durable event is folded once; the text pieces are not durable, so they are folded only for the
+   * live step the follower hands on, and never for a step that already has its message.
    *
    * Another turn that began and ended behind the followed one overlaps it, and its events are left out. One
    * that began and is open means that the server stopped in the middle of the followed turn.
@@ -261,6 +360,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     }
     const { runId } = descriptor;
     const active: ActiveHarnessRun = {
+      runId,
       sessionId,
       controller: new AbortController(),
       handlers,
@@ -273,8 +373,6 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 
     let last = after;
     let turnId: unknown;
-    let liveStep: unknown;
-    let answeredStep: unknown;
     /** Turns that the log ends, and the calls of the ones that are not the followed. */
     const closed = new Set<string | undefined>();
     const otherCalls = new Set<unknown>();
@@ -298,7 +396,6 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         active.messageId = event.payload["inputId"];
       }
       if (turnId === undefined) return;
-      if (event.type === "assistant/message") answeredStep = event.payload["stepId"];
       this.consume(active, active.folder.foldSessionEvent(event));
     };
 
@@ -321,52 +418,46 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       return;
     }
 
-    // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
-    const stream = new ReconnectingSseStream({
-      initialCursor: last < 0 ? undefined : last,
-      open: ({ cursor, signal }) => {
-        // Before the first frame: what was live in the connection before says nothing about this one.
-        liveStep = undefined;
-        this.workspace()?.followedStreamOpens(sessionId);
-        return this.api.openSessionStream(sessionId, cursor, signal);
+    const follower = this.follower.follow(
+      sessionId,
+      {
+        onDurable: (event) => {
+          if (active.terminal) return;
+          this.workspace()?.recordLiveFrame({ kind: "session", channel: "session/event", sessionId, data: event });
+          foldDurable(event);
+        },
+        onPiece: (piece: HarnessSessionPiece) => {
+          if (active.terminal) return;
+          if (turnId === undefined) return;
+          const data = piece.data as Record<string, any>;
+          if (typeof data["turnId"] === "string" && data["turnId"] !== turnId) return;
+          this.consume(active, active.folder.foldFrame(piece));
+        },
+        onRead: () => {
+          this.workspace()?.followedStreamOpens(sessionId);
+        },
+        onError: (error) => {
+          // A drop is retried by the follower; a refusal of the server is not going to change.
+          const code = typeof (error as { code?: unknown } | null)?.code === "number" ? (error as HarnessError).code : 0;
+          if (code < 400 || code >= 500 || active.terminal) return;
+          const message = error instanceof Error ? error.message : String(error);
+          const envelope = active.folder.failureEnvelope(message);
+          this.consume(active, { envelopes: [envelope], terminal: envelope });
+        },
       },
-      onFrame: (frame) => {
-        const data = frame.data;
-        if (active.terminal || data["sessionId"] !== sessionId) return;
-        this.workspace()?.recordLiveFrame({ channel: frame.channel, sessionId, data });
-        if (frame.channel === "session/event") {
-          foldDurable(data as HarnessSessionEvent);
-        } else if (frame.channel === "step/start") {
-          liveStep = data["stepId"];
-        } else if (
-          frame.channel === "llm/stream" &&
-          turnId !== undefined &&
-          data["stepId"] === liveStep &&
-          data["stepId"] !== answeredStep
-        ) {
-          this.consume(active, active.folder.foldFrame(frame));
-        }
-      },
-      onError: (error) => {
-        // A drop is retried; a refusal of the server is not going to change.
-        const code = error instanceof HarnessError ? error.code : 0;
-        if (code < 400 || code >= 500 || active.terminal) return;
-        const envelope = active.folder.failureEnvelope((error as HarnessError).message);
-        this.consume(active, { envelopes: [envelope], terminal: envelope });
-      },
-    });
+      { after: last < 0 ? -1 : last },
+    );
+    active.follower = follower;
     active.controller.signal.addEventListener(
       "abort",
       () => {
-        stream.stop();
-        this.finish(runId, active);
+        follower.close();
       },
       { once: true },
     );
-    stream.start();
   }
 
-  /** Close the stream of every run; the turns go on in the server and their handlers are not called again. */
+  /** Close the follower of every run; the turns go on in the server and their handlers are not called again. */
   detach(): void {
     for (const [runId, active] of [...this.runs]) {
       this.finish(runId, active);
@@ -377,8 +468,8 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   /**
    * Stop the turn of the run in flight and wait for its end.
    * @summary Names the message of the turn, so another turn of the session is not stopped by mistake. The end
-   * comes by the stream that is still being read; the session is also asked, for a message that never got a turn
-   * and for a stream that dropped. A message that has not left yet is not sent. When the conversation is left
+   * comes by the follower that is still reading; the session is also asked, for a message that never got a turn
+   * and for a connection that dropped. A message that has not left yet is not sent. When the conversation is left
    * meanwhile, the server is still asked.
    * @return {Promise<void>} resolves once the turn does not run any more.
    * @throws {HarnessError} when the server refuses or does not answer; the run goes on being read.
@@ -423,7 +514,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   /**
    * Cancel a live harness run.
    * @summary Posts the server turn-cancel route for the run's own message before
-   * aborting the SSE controller and settling the local `workflow.cancelled`
+   * aborting the follower and settling the local `workflow.cancelled`
    * terminal. A rejected server call is logged as a warning and the local run
    * still stops.
    * @param {string} runId - the live run identifier.
@@ -464,26 +555,9 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         active.terminal = true;
         active.handlers.onTerminal(envelope);
         active.controller.abort();
+        this.runs.delete(active.runId);
       }
     }
-  }
-
-  private streamClosed(runId: string, active: ActiveHarnessRun): void {
-    if (active.terminal || active.controller.signal.aborted) {
-      this.finish(runId, active);
-      return;
-    }
-    const error = new HarnessError(
-      "The harness event stream closed before the turn completed",
-      "EventStreamClosedError",
-      502,
-    );
-    this.consume(active, {
-      envelopes: [active.folder.failureEnvelope(error.message)],
-      terminal: null,
-    });
-    active.handlers.onError(error);
-    this.finish(runId, active);
   }
 
   private finish(runId: string, active: ActiveHarnessRun): void {
@@ -493,30 +567,25 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 }
 
 /**
- * Whether the frame is the durable `user/message` of the sent message.
+ * Whether the durable event is the `user/message` of the sent message.
  * @summary Another client's message must never lend its id to this one, because a rewind would
  * then cut at the wrong message.
- * @param {HarnessSseFrame} frame - live SSE frame.
+ * @param {HarnessSessionEvent} event - durable session event.
  * @param {string} messageId - id the server gave the sent message.
  * @return {boolean} `true` only for that event.
  */
-function isStoredUserMessage(frame: HarnessSseFrame, messageId: string): boolean {
-  if (frame.channel !== "session/event") return false;
-  const event = frame.data as Partial<HarnessSessionEvent> | undefined;
-  return event?.type === "user/message" && event.payload?.["id"] === messageId;
+function isStoredUserMessage(event: HarnessSessionEvent, messageId: string): boolean {
+  return event.type === "user/message" && event.payload?.["id"] === messageId;
 }
 
 /**
- * Whether the frame starts the turn that answers the sent message.
- * @param {HarnessSseFrame} frame - live SSE frame.
+ * Whether the durable event starts the turn that answers the sent message.
+ * @param {HarnessSessionEvent} event - durable session event.
  * @param {string} messageId - id the server gave the sent message.
  * @return {boolean} `true` only for that `turn/start`.
  */
-function startsTurnOf(frame: HarnessSseFrame, messageId: string): boolean {
-  return (
-    frame.channel === "turn/start" &&
-    (frame.data as { inputId?: unknown } | undefined)?.inputId === messageId
-  );
+function startsTurnOf(event: HarnessSessionEvent, messageId: string): boolean {
+  return event.type === "turn/start" && event.payload?.["inputId"] === messageId;
 }
 
 /** Short session title derived from the first user message. */

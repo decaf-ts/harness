@@ -115,7 +115,6 @@ const OLD_LIVE_STREAMS = [
   "browser.install",
   "browser.view",
   "recovery",
-  "session",
   "terminal",
   "workflow.run",
 ];
@@ -132,10 +131,8 @@ const OLD_CLIENT_STREAMS = [
   "plugins/terminal/src/ui/transport/terminal-pty.client.ts",
   "src/frontend/src/app/services/harness-api.client.ts",
   "src/frontend/src/app/services/harness-recovery.service.ts",
-  "src/frontend/src/app/transport/harness-agent-chat.transport.ts",
   "src/ui/harness/api/harness-api.service.ts",
   "src/ui/harness/studio/harness-agentic-sse.ts",
-  "src/ui/harness/workspaces/workspace.service.ts",
 ];
 
 /**
@@ -380,6 +377,11 @@ describe("one live channel", () => {
     expect(legacy.filter((file) => !SOCKET_OPENERS.includes(file)).sort(), INSTEAD).toEqual([...OLD_CLIENT_STREAMS].sort());
   });
 
+  it("no client file names the old session readers", () => {
+    const old = /\b(startEventStream|openSessionStream|startApprovalStream|ReconnectingSseStream)\b/;
+    expect(matching(client, old), INSTEAD).toEqual([]);
+  });
+
   it("only the socket folders of the server take an upgrade", () => {
     const found = matching(server, /\bWebSocketServer\b|\bWebSocketGateway\b|["'`]upgrade["'`]/);
     expect(found.length).toBeGreaterThan(0);
@@ -433,7 +435,6 @@ describe("one live channel", () => {
 
   it("each stream has its class on both sides", () => {
     const names = streamNames(server, "LiveStream");
-    expect(names).toContain("session");
     expect(new Set(names).size).toBe(names.length);
     expect(streamNames(client, "DcfHarnessLiveStream")).toEqual(names);
   });
