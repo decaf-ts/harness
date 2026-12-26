@@ -1,4 +1,4 @@
-import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, computed, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   TranslateLoader,
@@ -9,7 +9,7 @@ import {
 } from '@ngx-translate/core';
 import { type Observable, firstValueFrom, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { addPluginTexts } from './plugin-activity';
+import { addPluginTexts, isPluginActive, setActivePlugins } from './plugin-activity';
 
 /** The catalogue of the library has a string where the files plugin has a group. */
 class Loader extends TranslateLoader {
@@ -17,6 +17,21 @@ class Loader extends TranslateLoader {
     return of({ harness: { workspaces: { files: 'Workspace files', title: 'Workspaces' } } });
   }
 }
+
+describe('setActivePlugins', () => {
+  it('tells its readers only when the ids change, not on every read of the statuses', () => {
+    setActivePlugins(null);
+    let runs = 0;
+    const browser = computed(() => [++runs, isPluginActive('browser')]);
+    setActivePlugins(['git']);
+    expect(browser()).toEqual([1, false]);
+    setActivePlugins(['git']);
+    expect(browser()).toEqual([1, false]);
+    setActivePlugins(['git', 'browser']);
+    expect(browser()).toEqual([2, true]);
+    setActivePlugins(null);
+  });
+});
 
 describe('addPluginTexts', () => {
   it('keeps the loaded texts, but a group of the plugin wins over a loaded string', async () => {

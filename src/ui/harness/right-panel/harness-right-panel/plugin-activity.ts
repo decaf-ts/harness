@@ -8,12 +8,17 @@
 import { inject, signal } from '@angular/core';
 import { TranslateService, TranslateStore, type TranslationObject } from '@ngx-translate/core';
 
-const active = signal<ReadonlySet<string> | null>(null);
+/** Every read of the statuses publishes a set of its own: only another content is a change. */
+const sameIds = (a: ReadonlySet<string> | null, b: ReadonlySet<string> | null): boolean =>
+  a === b || (!!a && !!b && a.size === b.size && [...a].every((id) => b.has(id)));
+
+const active = signal<ReadonlySet<string> | null>(null, { equal: sameIds });
 
 /**
  * @description Replace the set of active plugin ids
  * @summary Pass `null` while the list is not known yet (every plugin counts as active then) and the
- * ids of the enabled plugins once it is known.
+ * ids of the enabled plugins once it is known. The same ids again are no change: a reader that reads the
+ * statuses when the set changes would otherwise never stop.
  * @param {Iterable<string> | null} ids - enabled plugin ids and package names, or `null`.
  * @returns {void}
  * @function setActivePlugins
