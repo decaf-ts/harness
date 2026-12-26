@@ -89,7 +89,9 @@ Without this block the section does not show. The server reads it when it starts
 
 | With the plugin off | |
 |:--|:--|
-| The section | shows only its switch and the text `settings.off.about.<id>`; nothing is loaded |
+| A model section | drawn whole and disabled, with the defaults of the model; its first row is the switch of the plugin. It reads and saves nothing |
+| A layout with `static drawnWhileOff = true` | stays on the page, disabled or with its switch row only: [layout](./references/layout.md) |
+| Any other layout | shows only its switch and the text `settings.off.about.<id>`; nothing is loaded |
 | The injector of the plugin | is destroyed; the texts stay |
 
 The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).

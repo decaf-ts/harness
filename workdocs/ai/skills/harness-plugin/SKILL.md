@@ -106,8 +106,9 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 |:--|:--|:--|:--|
 | `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey`, `shortcut` | the card stays, dimmed |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab | nothing |
-| `chat-region.footer.branch` | branch seat under the chat; one component | `hostInputs` | nothing |
+| `chat-region.footer.branch` | branch seat of the new-conversation row above the composer (slot name kept from the old footer); one component | `hostInputs` | nothing |
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
+| `chat-region.composer.worktree` | worktree checkbox seat at the end of the new-conversation row above the composer; one component | `hostInputs` | nothing |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
 | `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
 
@@ -275,6 +276,7 @@ Rules:
 | Skill provider | `ctx.skills.registerProvider(provider)` |
 | Session event type | `sessionEventTypes.register(def)` (`src/shared/session/models.ts`) |
 | LLM provider | `@llmProvider({ id, models })` on a class, or `ctx.registerLlmProvider(...)` |
+| Environment of a command | `ctx.commandEnvironment.childEnvironment(...)` / `.isolatedEnvironment(...)` (capability `services`) |
 | Panel/page/flow/theme/locale | decorators (preferred) or `ctx.registerPanel/Page/FlowStep/Theme/LocaleNamespace` |
 
 Boot-time limit: models and controllers must be registered before the Nest
@@ -317,8 +319,10 @@ Heavier backend example: `plugins/terminal/src/backend/` (services with
   `plugins/terminal/src/backend/services/TerminalLiveService.ts`.
 - **A live stream** ends with the plugin and with the server, and drops a reader that stopped reading. Test the stop with a real
   process and an open stream.
-- **A child process never receives** the harness's own variables nor the keys of the model providers, declared names included.
-  Example: `plugins/terminal/src/backend/pty/environment.ts`.
+- **A command never receives the environment of the server.** Build its `env` with `ctx.commandEnvironment` (capability `services`):
+  `childEnvironment({ ...explicit })` for Node's `spawn` and a PTY, `isolatedEnvironment(childEnvironment({ ...explicit }))` for a runner
+  of `@decaf-ts/integrations`, which spreads what it receives over `process.env`. Never a list of names of the plugin, and never `llm`
+  in the manifest for this. Example: `plugins/terminal/src/backend/bundle.ts`; the test is `tests/unit/structure/child-environment.test.ts`.
 
 ## 5. Frontend side: the rest
 
@@ -334,7 +338,7 @@ Slots and panels: "Where each side registers", at the top.
   `shell.absolute` (`plugins/core/src/ui/slots`, filled by `src/frontend/src/app/services/page-slots.service.ts`) are how a page puts its own parts in the
   shell. A plugin never asks for one of them: in a settings layout `@uislot` only fills a position of the section (skill `harness-settings`).
 - **Catalogue of the server.** `@panel`, `@page`, `@flow`, `@theme` and `@locale` on classes the `entry` exports are published in
-  `GET /plugins/ui-contributions`, read by `src/frontend/src/app/plugins/plugin-activity.provider.ts`. Its slots start with `sidebar`, `dock`,
+  `GET /plugins/ui-contributions`, read by `DcfHarnessNoticesService` (`plugins/core/src/ui/services/notices.service.ts`). Its slots start with `sidebar`, `dock`,
   `chat-region`, `pages` or `desktop.overlay`, and the application draws none of them by itself: only the `settings` list is used, by the
   settings page. The panels of `src/ui/panels.ts` never go there and need no capability.
 

@@ -209,6 +209,11 @@ The default breakpoint is `large` (a window of 992px).
 
 `static ownCard` is only for a section whose title or buttons sit outside its frame: the page then draws neither heading nor card. The others leave it out.
 
+`static drawnWhileOff = true` keeps the layout on the page while its plugin is off; without it the page shows only the switch of the plugin.
+Use it only when nothing in the layout calls the plugin while it is off: everything reads and saves through a `HarnessSettingsHandler`
+(`plugins/dummy/src/ui/layout/DummyLayoutModel.ts`), or the section draws only the card with its switch row until the plugin is back
+(`plugins/voice/src/ui/layout/VoiceLayoutModel.ts`). Turning a plugin on and off is this switch: never a second one, nor an `enabled` field beside it.
+
 ## Traps of the engine
 
 - A renderer that draws a model (`@uislot(DcfRendererComponent, { model })`) goes alone in its own section: the parts declared after it in the same layout are drawn a second time, outside it.

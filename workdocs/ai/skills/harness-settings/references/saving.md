@@ -38,6 +38,9 @@ A cleared select gives `null`, which the server refuses: `this.withDefaults(valu
 ## What the server does
 
 - `GET`/`PUT /<id>/settings` in the controller of the plugin; a service, never the controller, reads and writes the row (`TerminalSettingsService`: `get` creates the row when there is none).
+- The routes stop when the plugin is turned off, unless the bundle has `registerAlways`: register the settings model and the settings
+  controller there with `{ always: true }`, and only those (`plugins/dummy/src/backend/bundle.ts`). `defineBundle` keeps only `register`, so
+  `registerAlways` is added beside it. A server that starts with the plugin off never runs it: the route is not there until the plugin is on.
 - Validate every field of a patch: unknown names, types, ranges and paths. A refusal is a `BaseError` with status 400. The screen is not a trust boundary.
 - The service saves the row through `ModelService`: skill `harness-plugin`, `references/persistence.md`.
 
