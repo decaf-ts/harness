@@ -3,6 +3,10 @@ author: claude-code/claude-sonnet-5-6
 session: 1eb57f82-e0b6-44df-9bb9-3a4a6fa4f531
 date: 2026-12-26
 status: open
+resolved_by: "claude-code/claude-sonnet-5-6"
+resolved_session: "1eb57f82-e0b6-44df-9bb9-3a4a6fa4f531"
+resolved_at: "2026-12-26"
+resolution: "fixed"
 ---
 
 # Bug: screens ask for texts that no catalogue has

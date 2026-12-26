@@ -52,9 +52,6 @@ const NO_TEXT: readonly string[] = [
   "harness.sessionEvent.type.label", "harness.sessionEvent.payload.label", "harness.sessionEvent.ts.label",
   "harness.git.settings.id.label", "harness.terminal.interaction.actor.label",
   "harness.terminal.interaction.credentialSource.label", "settings.terminal.id.label",
-  // Asked for by a screen and in no catalogue, ours or the library's (BUG-26-12-2026-07).
-  "harness.approvals.errors.expired", "harness.approvals.errors.unauthorized", "harness.sessionPanel.activities",
-  "harness.sessionPanel.activityStatus", "rewind.confirm.running.label", "rewind.confirm.running.value",
 ];
 
 /** Quoted keys that are the start of other keys, not a text: a layout, a translate service or a model completes them. */
@@ -63,8 +60,6 @@ const GROUPS: readonly string[] = [
   "settings.genui.fenceSections", "settings.preferences.busySend.options", "settings.preferences.connection.options",
   "settings.preferences.language.options", "settings.preferences.sideMenu.options", "settings.preferences.workDetail.options",
   "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
-  // Drawn as a text by the Workspaces page (BUG-26-12-2026-08).
-  "harness.workspaces.files", "harness.workspaces.list",
 ];
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
@@ -92,6 +87,10 @@ const commandHarnesses = declared("plugins/commands/src/shared/types.ts", /type 
  * built from another kind of part is only held to have the same members in the two languages.
  */
 const FAMILIES: Readonly<Record<string, readonly string[]>> = {
+  "harness.sessionPanel.activityStatus": declared(
+    "node_modules/@decaf-ts/ui-decorators/lib/types/plugin/session-activity.d.mts",
+    /const SESSION_ACTIVITY_ITEM_STATUSES/,
+  ),
   "harness.graph.status": taskStatuses,
   "harness.board.status": taskStatuses,
   "harness.graph.priority": declared(TYPES, /const TASK_PRIORITIES/),

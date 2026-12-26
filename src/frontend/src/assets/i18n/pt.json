@@ -51,7 +51,11 @@
       "reply": "Resposta escolhida",
       "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
       "confirm": "Voltar e continuar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "running": {
+        "label": "Turno em curso",
+        "value": "Cancelado antes da bifurcação"
+      }
     },
     "error": "Não foi possível reverter a mensagem"
   },
@@ -1522,6 +1526,16 @@
         "project": "Projeto",
         "workspace": "Workspace",
         "task": "Raiz da tarefa"
+      },
+      "activities": "Atividades",
+      "activityStatus": {
+        "attention": "Ação necessária",
+        "running": "Em execução",
+        "waiting": "Aguardando",
+        "done": "Concluída",
+        "failed": "Falhou",
+        "canceled": "Cancelada",
+        "inactive": "Inativa"
       }
     },
     "inspector": {
@@ -2016,6 +2030,7 @@
         "empty": "Nenhum projeto está atribuído a este workspace."
       },
       "list": {
+        "aria": "Workspaces",
         "searchPlaceholder": "Pesquisar workspaces por título ou caminho…",
         "loading": "A carregar workspaces…",
         "empty": "Ainda não existem workspaces.",
@@ -2116,6 +2131,9 @@
       "editor": "Editor de arquivos",
       "editorPlaceholder": "Selecione um arquivo para abri-lo aqui.",
       "empty": "Nenhum workspace disponível.",
+      "files": {
+        "aria": "Arquivos"
+      },
       "filesEmpty": "Esta pasta está vazia.",
       "filesLoading": "Carregando arquivos…",
       "loading": "Carregando workspaces…",

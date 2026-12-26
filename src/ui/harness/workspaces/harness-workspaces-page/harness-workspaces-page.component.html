@@ -265,7 +265,7 @@
     }
 
     <div [class]="theme.layout">
-      <nav [class]="theme.listPane" data-testid="workspaces-list" [attr.aria-label]="'harness.workspaces.list' | translate">
+      <nav [class]="theme.listPane" data-testid="workspaces-list" [attr.aria-label]="'harness.workspaces.list.aria' | translate">
         @if (loading()) {
           <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspaces-list-state">
             {{ 'harness.workspaces.loading' | translate }}
@@ -297,7 +297,7 @@
         }
       </nav>
 
-      <section [class]="theme.filesPane" data-testid="workspaces-files" [attr.aria-label]="'harness.workspaces.files' | translate">
+      <section [class]="theme.filesPane" data-testid="workspaces-files" [attr.aria-label]="'harness.workspaces.files.aria' | translate">
         @if (!activeId()) {
           <p [class]="theme.empty" role="status" aria-live="polite">
             {{ 'harness.workspaces.pick' | translate }}

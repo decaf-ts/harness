@@ -51,7 +51,11 @@
       "reply": "Chosen reply",
       "changed": "The conversation changed while the question was open. Nothing was rolled back.",
       "confirm": "Roll back and continue",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "running": {
+        "label": "Running turn",
+        "value": "Cancelled before the fork"
+      }
     },
     "error": "The message could not be retracted"
   },
@@ -1522,6 +1526,16 @@
         "project": "Project",
         "workspace": "Workspace",
         "task": "Task root"
+      },
+      "activities": "Activities",
+      "activityStatus": {
+        "attention": "Action required",
+        "running": "Running",
+        "waiting": "Waiting",
+        "done": "Done",
+        "failed": "Failed",
+        "canceled": "Canceled",
+        "inactive": "Inactive"
       }
     },
     "inspector": {
@@ -2016,6 +2030,7 @@
         "empty": "No projects are assigned to this workspace."
       },
       "list": {
+        "aria": "Workspaces",
         "searchPlaceholder": "Search workspaces by title or path…",
         "loading": "Loading workspaces…",
         "empty": "No workspaces yet.",
@@ -2116,6 +2131,9 @@
       "editor": "File editor",
       "editorPlaceholder": "Select a file to open it here.",
       "empty": "No workspaces available.",
+      "files": {
+        "aria": "Files"
+      },
       "filesEmpty": "This folder is empty.",
       "filesLoading": "Loading files…",
       "loading": "Loading workspaces…",
