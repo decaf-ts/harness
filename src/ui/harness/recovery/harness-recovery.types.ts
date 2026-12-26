@@ -84,6 +84,16 @@ export const HARNESS_RECOVERY_STREAM_PATH = 'stream';
 export const HARNESS_RECOVERY_EVENT_CHANNEL = 'session/auto-resume';
 
 /**
+ * @description Name of the `Recovery` update item of the session auto-resume plugin
+ * @summary Mirror of `RECOVERY_UPDATES` of the plugin's contracts: the item is `all`, and the
+ * card reads the view again each time the updates entry says it changed.
+ * @const RECOVERY_UPDATES
+ * @type {string}
+ * @category HarnessRecovery
+ */
+export const RECOVERY_UPDATES = 'Recovery';
+
+/**
  * @description What startup does with an interrupted session
  * @typedef {('resume'|'ask'|'off')} SessionAutoResumePolicy
  * @category HarnessRecovery

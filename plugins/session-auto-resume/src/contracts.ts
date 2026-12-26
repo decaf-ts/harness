@@ -62,6 +62,16 @@ export const SESSION_AUTO_RESUME_ROUTE = "session-auto-resume";
 export const SESSION_AUTO_RESUME_EVENT_CHANNEL = "session/auto-resume";
 
 /**
+ * @description Name of the `Recovery` update item that tells a page the recovery view changed
+ * @summary The item is `all`. The source subscribes to {@link SESSION_AUTO_RESUME_EVENT_CHANNEL}
+ * and calls `changed()` alone at each event; the page reads the view again by its route.
+ * @const RECOVERY_UPDATES
+ * @type {string}
+ * @category Plugins
+ */
+export const RECOVERY_UPDATES = "Recovery";
+
+/**
  * @description Message logged as the user turn that continues a resumed session
  * @summary Exactly one such turn is appended per recovered session. It is a
  * normal durable `user/message` carrying `source.kind =

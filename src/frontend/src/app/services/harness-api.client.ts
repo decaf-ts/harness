@@ -819,35 +819,6 @@ export interface HarnessSseFrame {
   data: Record<string, any>;
 }
 
-/** Options for opening the live frame stream. */
-export interface HarnessEventStreamHandlers {
-  onFrame(frame: HarnessSseFrame): void;
-  onError(error: unknown): void;
-  onClose?(): void;
-}
-
-/** A started event stream and the promise that settles once it is connected. */
-export interface HarnessEventStream {
-  controller: AbortController;
-  ready: Promise<void>;
-}
-
-/**
- * Callbacks for the session-auto-resume live recovery-view stream.
- * @summary The plugin publishes whole `SessionAutoResumeView` frames, so a
- * missed frame is recoverable from the next one; the caller should render each
- * frame as the current view and keep the last one on error.
- * @interface HarnessRecoveryStreamHandlers
- */
-export interface HarnessRecoveryStreamHandlers {
-  /** Receives each whole recovery view the plugin publishes. */
-  onView(view: SessionAutoResumeView): void;
-  /** Receives a mapped transport error; the stream may still close afterwards. */
-  onError(error: unknown): void;
-  /** Called when the stream closes normally or after an error. */
-  onClose?(): void;
-}
-
 /**
  * Build the plugin-relative recovery route from the mirrored descriptor.
  * @summary `viewPath` is empty, so the view route is the bare prefix. Keeping
@@ -1575,57 +1546,6 @@ export class HarnessApiClient {
       recoveryRoutePath(HARNESS_RECOVERY_DESCRIPTOR.decidePath),
       decision,
     );
-  }
-
-  /**
-   * Open the plugin's live recovery-view stream (`GET /session-auto-resume/stream`).
-   * @summary Builds the URL from `HARNESS_RECOVERY_DESCRIPTOR.streamPath` and
-   * the client base, then consumes the plugin's SSE controller, which emits
-   * whole `SessionAutoResumeView` frames — a missed frame is recoverable from
-   * the next one. Callers fetch {@link autoResumeView} once first, then follow
-   * this stream for progress. The returned `controller` aborts the stream; the
-   * `ready` promise settles once connected (or rejects on the first transport
-   * error).
-   * @param {HarnessRecoveryStreamHandlers} handlers - view, error, and close callbacks.
-   * @return {HarnessEventStream} the started stream and its ready promise.
-   * @method
-   */
-    // PERSISTENT-CONNECTION: one, for the recovery card of the session, until the card closes.
-  startRecoveryStream(
-    handlers: HarnessRecoveryStreamHandlers,
-  ): HarnessEventStream {
-    const controller = new AbortController();
-    const url = `${this.baseUrl}${recoveryRoutePath(
-      HARNESS_RECOVERY_DESCRIPTOR.streamPath,
-    )}`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(
-      url,
-      controller,
-      {
-        onFrame: (frame) =>
-          handlers.onView(frame.data as unknown as SessionAutoResumeView),
-        onError: handlers.onError,
-        onClose: handlers.onClose,
-      },
-      () => settle?.resolve(),
-      (error) => settle?.reject(error),
-    );
-    return { controller, ready };
   }
 
   /**
@@ -2707,76 +2627,6 @@ export class HarnessApiClient {
   }
 
 
-  private async consumeStream(
-    url: string,
-    controller: AbortController,
-    handlers: HarnessEventStreamHandlers,
-    onConnected: () => void,
-    onConnectFailed: (error: unknown) => void,
-  ): Promise<void> {
-    let response: Response;
-    try {
-      const headers: Record<string, string> = {
-        Accept: "text/event-stream",
-      };
-      const token = resolveHarnessApiToken();
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      // PERSISTENT-CONNECTION: one, for the stream's caller, until the returned controller aborts it.
-      response = await fetch(url, {
-        headers,
-        signal: controller.signal,
-        cache: "no-store",
-      });
-    } catch (error) {
-      const mapped = controller.signal.aborted
-        ? new HarnessError("Harness event stream was aborted", "EventStreamAbortedError", 499)
-        : this.mapError(error, "Failed to connect to the harness event stream");
-      onConnectFailed(mapped);
-      if (!controller.signal.aborted) handlers.onError(mapped);
-      return;
-    }
-    if (!response.ok || !response.body) {
-      const error = new HarnessError(
-        `Harness event stream rejected with status ${response.status}`,
-        "EventStreamError",
-        response.status,
-      );
-      onConnectFailed(error);
-      handlers.onError(error);
-      return;
-    }
-    onConnected();
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    try {
-      while (!controller.signal.aborted) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let boundary = buffer.indexOf("\n\n");
-        while (boundary >= 0) {
-          const chunk = buffer.slice(0, boundary);
-          buffer = buffer.slice(boundary + 2);
-          const frame = parseSseChunk(chunk);
-          if (frame) handlers.onFrame(frame);
-          boundary = buffer.indexOf("\n\n");
-        }
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        handlers.onError(this.mapError(error, "Harness event stream failed"));
-      }
-    } finally {
-      try {
-        reader.releaseLock();
-      } catch {
-        // The stream may already be closed; releasing is best effort.
-      }
-      handlers.onClose?.();
-    }
-  }
-
   private async approvalAuthHeaders(
     credential?: HarnessApprovalCredential,
   ): Promise<Record<string, string>> {
@@ -2966,37 +2816,6 @@ function normalizeApprovalDecision(value: unknown): HarnessApprovalDecision | nu
     ...(reason ? { reason } : {}),
     at,
   };
-}
-
-/** Parse one raw SSE event block into a harness frame. */
-export function parseSseChunk(raw: string): HarnessSseFrame | null {
-  const lines = raw.split("\n");
-  let channel = "message";
-  let id: string | undefined;
-  const dataLines: string[] = [];
-  for (const line of lines) {
-    if (!line || line.startsWith(":")) continue;
-    const separator = line.indexOf(":");
-    const field = separator >= 0 ? line.slice(0, separator) : line;
-    const value = separator >= 0 ? line.slice(separator + 1).replace(/^ /, "") : "";
-    if (field === "event") channel = value;
-    else if (field === "data") dataLines.push(value);
-    else if (field === "id" && value.length) id = value;
-  }
-  if (!dataLines.length) return null;
-  const payload = dataLines.join("\n");
-  try {
-    const parsed = JSON.parse(payload);
-    const data =
-      parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? (parsed as Record<string, any>)
-        : { value: parsed };
-    return id ? { id, channel, data } : { channel, data };
-  } catch {
-    return id
-      ? { id, channel, data: { value: payload } }
-      : { channel, data: { value: payload } };
-  }
 }
 
 function extractHttpDetail(error: HttpErrorResponse): string {

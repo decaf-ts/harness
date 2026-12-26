@@ -52,3 +52,12 @@ export const HARNESS_RECOVERY_DESCRIPTOR = {
  */
 export const HARNESS_RECOVERY_PLUGIN_ID: string =
   HARNESS_RECOVERY_DESCRIPTOR.pluginId;
+
+/**
+ * @description Name of the `Recovery` update item of the session auto-resume plugin
+ * @summary Mirror of `RECOVERY_UPDATES` of the plugin's contracts: the item is `all`, and the
+ * page reads the view again each time the updates entry says it changed.
+ * @const RECOVERY_UPDATES
+ * @type {string}
+ */
+export const RECOVERY_UPDATES = "Recovery";
