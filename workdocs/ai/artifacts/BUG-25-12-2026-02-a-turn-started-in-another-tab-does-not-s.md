@@ -38,4 +38,4 @@ the reviewer approves.
 
 ## Decision of the owner
 
-2026-12-24: no separate fix on the old code. It is done in phase 3 of `workdocs/ai/specs/one-live-channel/plan.md` (criterion 26). This file stays open until then.
+2026-12-24: no separate fix on the old code. It is done with the work on the live connection (AD-094). This file stays open until then.

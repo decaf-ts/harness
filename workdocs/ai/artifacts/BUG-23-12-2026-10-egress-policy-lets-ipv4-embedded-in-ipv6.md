@@ -28,3 +28,7 @@ network: NAT64, 6to4 or IPv4-compatible routing has to exist on the host.
 
 `isBlockedAddress` in `node_modules/@decaf-ts/integrations/lib/esm/web/allowlist.js`: read the IPv4 address embedded in
 `64:ff9b::/96`, `2002::/16` and `::/96` and judge it with the IPv4 rules. The fix goes in the library repository.
+
+## Status on 2026-12-24
+
+Fixed in the library: commit `91aa550`, branch `fix/egress-embedded-ipv4`, reviewed, not pushed nor published. The harness `node_modules` holds that build for now; the next `npm install` can bring 1.8.1 back. Close this bug when the harness depends on the published version.

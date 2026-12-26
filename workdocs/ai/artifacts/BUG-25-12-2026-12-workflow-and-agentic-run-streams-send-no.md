@@ -12,4 +12,4 @@ session: 0f5dad79-ff2a-4038-a8a5-fb1c33add3bf
 credential, so they should answer 401 when the server has a configured token, while the rest of the screen works.
 
 Suggested fix: send the credential as the other streams do, or let the single live channel take them
-(`workdocs/ai/specs/one-live-channel/plan.md`). Test with a configured token.
+(decision AD-094). Test with a configured token.
