@@ -194,7 +194,7 @@ those live in `src/backend/core`. Current state only; no changelog.
   `registerModel(model)`, `registerController(controller)`, `config`,
   `onConfigChange`, `services` (`provide`/`resolve`/`require`/`replace`),
   `inject`, optional logical `scope`, the decaf services, and an optional server
-  surface (`enableSse`). Models and controllers mount live through the gateway;
+  surface (`enableSse`, not for new code: a source of `harness-update-sources`). Models and controllers mount live through the gateway;
   tools/prompts/events/services/config toggle live. Plugin event dispatch is
   confined to the plugin's own `plugin:<id>/*` namespace (`PluginChannelError`
   otherwise); subscriptions to any channel are allowed and disposed with the

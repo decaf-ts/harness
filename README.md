@@ -967,7 +967,7 @@ export const bundles = [bundle];
 - `services` (`provide`/`resolve`/`require`/`replace`) and `inject` — service registration, reactive lookup, and reversible replacement of allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`); protected seams (`guard`, `approval`, `secrets`, `credentials`, `evaluator`, `loader`, `config`, `audit`, `policy`, `creator-policy`) are refused;
 - optional `scope` — logical `ServiceScope` (`extend`, `isolate`), which is **not** OS isolation;
 - the decaf services — `bus` (EventBus), `registry`, `sessions`, `tools`, `prompts`, `skills`, `agents`, `llm`, and `secrets` (the encrypted provider-credential store, `ProviderSecretStoreLike`, exposed when the manifest declares the `services` capability and used to store, rotate, test existence of, and delete provider API keys);
-- optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates.
+- optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates. Not for new code: what arrives by itself is a source of `harness-update-sources` (skill `harness-plugin`, `references/updates.md`).
 
 Plugin event dispatch (`ctx.bus.dispatch`/`emit`/`observable`) is confined to the plugin's own `plugin:<id>/*` namespace and throws `PluginChannelError` otherwise; `register`/`on` may subscribe to any channel, subscriptions are disposed with the plugin, and `clear()` is not exposed.
 
@@ -2216,7 +2216,7 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Skill providers** — implement the `SkillProvider` contract (`discover`/`load`, optional `save`/`watch`) and `ctx.skills.registerProvider(...)`.
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
-- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them).
+- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them). `enableSse()` is not for new code: what arrives by itself is a source of `harness-update-sources` (skill `harness-plugin`, `references/updates.md`).
 - **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, the `@harness/*` aliases (`@harness/ui`, `@harness/files`) or a plugin's own `/ui` entry; register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

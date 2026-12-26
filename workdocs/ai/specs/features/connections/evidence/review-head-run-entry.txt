@@ -1,0 +1,33 @@
+# Run entry in the working tree (HEAD had moved on; the files of step 0 equal 24500163), Node 24.18.1
+
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C01 a file created in a folder asked for is told within 2 s 259ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C02 nothing else than the folder asked for is told 1036ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C04 takes 256 topics and refuses 257 25ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C05 no token and a wrong token are refused and start no watch 11ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C07 the token is in no address and no log line 415ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C12 adds and leaves folders on the same connection 755ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C18 three items open one connection, closed by the last one and opened again 362ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C32 a connection of its own receives the same item, and closing it leaves the other open 463ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C19 after a drop the server did not see, each item is told again; the old connection ends alone 1864ms
+ ↓ |main| tests/integration/server/updates.test.ts > sse > C05 a refused token is tried again after a wait that grows
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C19 after a server restart each item is told again, and later changes too 2450ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C01 a file created in a folder asked for is told within 2 s 238ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C02 nothing else than the folder asked for is told 1036ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C04 takes 256 topics and refuses 257 99ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C05 no token and a wrong token are refused and start no watch 23ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C07 the token is in no address and no log line 414ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C12 adds and leaves folders on the same connection 753ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C18 three items open one connection, closed by the last one and opened again 354ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C32 a connection of its own receives the same item, and closing it leaves the other open 457ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C19 after a drop the server did not see, each item is told again; the old connection ends alone 1752ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C05 a refused token is tried again after a wait that grows 4502ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C19 after a server restart each item is told again, and later changes too 1246ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C03 only what has a source that takes the item is accepted 9ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C06 a foreign Host or Origin is refused 25ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C09 a listed origin may send credentials, another one is not allowed 3ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C13 two pages of both types share one watch, ended by the last one 735ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C14 a page that asks and never connects starts no watch 306ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C27 the route of the old stream is gone 2ms
+ ✓ |main| tests/integration/server/updates.test.ts > access, both types and the plugin > C15 turning the files plugin off ends its watches and keeps the connection 234ms
+ Test Files  1 passed (1)
+      Tests  28 passed | 1 skipped (29)

@@ -28,11 +28,12 @@ A screen never opens a connection (`WebSocket`, `EventSource`, an event stream).
 may not see; `open` returns how to stop). The screen calls `inject(HARNESS_UPDATES).observe(name, id, changed)`, which returns how to
 stop; `HARNESS_UPDATES` and `HarnessPlugin` come from `@decaf-ts/harness-core/ui/shell`.
 
-Today an update only says "changed", also once at the start and after a drop: the screen reads the newest state by its route. A flow
-that needs each piece pushed, or a source that must wait for a slow page, is not possible yet: say so instead of opening a connection.
+An update only says "changed", also once at the start and after a drop: the screen reads by its route. A flow that needs each piece
+pushed, or a source that must wait for a slow page, is not possible: say so instead of opening a connection.
 
-A small notice (a change, a status, the progress of a job) shares the connection: write no constructor. A continuous heavy flow
-(output of a program, images) has its own:
+A state (a count, a status, the progress of a job as a number or a phase) shares the connection: write no constructor. What a program or a
+camera keeps producing (the log of a build, a terminal, images, video) has its own, and the screen reads the last image, or the output after
+the last position it has:
 
 ```ts
 import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
@@ -43,9 +44,9 @@ constructor() {
 }
 ```
 
-Both are optional; leave `type` out to keep the setting of the user. Wrong choice: `own` for a notice costs one more connection in each
-tab, and by SSE a browser gives only six to a server; a heavy flow that shares gets the connection cut (above 1 MiB not read), which
-stops everything on it. Never declare a `connection` property, and never poll what an update can tell.
+Give `type` only like this, with `own`: the extra connection is then outside the six that a browser gives to a server by SSE (the
+server needs Node 22.22 or later for it). An own connection for a state uses up those six and pages stay loading. Never declare a
+`connection` property, and never poll what an update can tell.
 
 Slots today (`plugins/workspaces/src/ui/slots.ts`): `sidebar.right.pane.tab`, `sidebar.right.pane.tab.title`,
 `chat-region.footer.branch`, `workspace.dock.bottom`.

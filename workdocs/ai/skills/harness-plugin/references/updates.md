@@ -1,21 +1,24 @@
 # What a screen receives by itself
 
-**A small notice shares the connection; a continuous heavy flow has its own.**
+**A state shares the connection; what a program or a camera keeps producing has its own.**
 
 ## Choose
 
-| What the screen receives by itself | In the plugin class | If you choose wrong |
+| What the screen receives by itself | In the plugin class | What the screen does on `changed` |
 | --- | --- | --- |
-| something changed; a status; the progress of a job; the text of a conversation | nothing: no constructor | with `own`, one more connection for each tab: by SSE a browser gives six to a server, for all its tabs, and then pages stay loading |
-| a continuous heavy flow: output of a program, images | `super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } })` | shared, it fills the queue: above 1 MiB not read the connection is cut, and everything that shares it stops and comes back |
-| the answer to a click | no update: an ordinary request | a connection open for nothing |
+| a state: something changed, a count, a status, the progress of a job as a number or a phase, a conversation | nothing: no constructor | reads the state by its route |
+| what a program or a camera keeps producing, for minutes or for ever: the log of a build, a terminal, images, video | `super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } })` | reads by its route the last image, or the output after the last position it has |
+| the answer to a click | no update: an ordinary request | - |
 
-**Today an update only says "changed".** It carries no data: on each `changed` the screen reads the newest state by its route, such
-as the last image, or the output after the last position it has. A flow that needs each piece pushed, or a source that must wait for a
-slow page, is not possible through the entry yet: stop and ask the owner, and never fall back to the old classes.
+**An update only says "changed"**: it carries no data. A flow that needs each piece pushed, or a source that must wait for a slow
+page, is not possible through the entry: stop and ask the owner, and never fall back to the old classes.
 
-**`type`**: leave it out, and the setting of the user holds. Give it only when the flow cannot work with the other one, and say why
-in the comment of the constructor. **`own`**: the connection is used by no other plugin, by SSE or by WebSocket.
+**`type`** goes only with `own: true`, as `WEBSOCKET`, so that the extra connection is outside the six; everywhere else leave it out
+and the setting of the user holds. A WebSocket needs Node 22.22 or later in the server: on an older one the page is told nothing.
+
+**A wrong choice.** An own connection for a state costs one more in each tab, and by SSE a browser gives six to a server, for all its
+tabs: then pages stay loading. Such output on the shared connection costs little today, since an update has no data; once updates carry it
+(not yet), a page more than 1 MiB behind is cut, with everything that shares the connection.
 
 ## The constructor
 
@@ -28,7 +31,7 @@ import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
 export class CameraPlugin extends HarnessPlugin {
   readonly id = "camera";
 
-  /** Its own WebSocket: its constant updates must not hold the queue of the others, nor take one of the browser's six. */
+  /** Images keep arriving: a connection of its own, by WebSocket so that it is not one of the browser's six. */
   constructor() {
     super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } });
   }

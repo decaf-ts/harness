@@ -171,6 +171,23 @@ rebuild, load again: the same, with an `updates` of status 101. Undo it after. N
 
 Other sessions were committing and testing in parallel. A wait that greps the command line for a test runner matches its own shell, so two sessions can wait on each other; one wait of mine was stopped for that.
 
+## Step 0: fix round after `REVIEW.md`
+
+- F1: `updates.md` and the creator skill say one thing about `type` (only with `own`, as `WEBSOCKET`), name the log of a build in one row, and tell the harm of today apart from the one of data in an update.
+- Note 1: the structure test refuses any file that names `ConnectionAdapter` outside `plugins/core/src/ui/connection`. Broken once by hand with a temporary file in the files plugin: that test failed (1 failed, 16 passed).
+- Note 2: one line at each of the six places that offer `enableSse`. Note 3: the skills name Node 22.22 for a WebSocket.
+- `tests/unit/structure` with the creator tests: 46 files, 512 passed, 6 skipped.
+
+Read as a newcomer, `updates.md` only:
+
+| Case | Answer |
+| --- | --- |
+| a badge with a count | a state: no constructor; on `changed`, read the count by its route |
+| the log of a build that runs for minutes | what a program keeps producing: `super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } })`; on `changed`, read the output after the last position |
+| video | the same constructor; on `changed`, read the last image; if each frame must be pushed, stop and ask the owner |
+
+- DECISION FLAGGED FOR REVIEW: `type` is given only with `own`, to stay outside the six of the browser vs only when a flow cannot work with the other type - today no flow is in that case, so the second rule would contradict the row of a heavy flow and the example of door 1.
+
 ## Tokens
 
 - planner: not available

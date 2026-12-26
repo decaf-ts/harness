@@ -729,7 +729,8 @@ parallel runtime.
   plain route at runtime through the same gateway (pre-router, removable while
   running, `404` while disabled). `/host`, `/sse`, and `/events` are reserved
   and authenticated by the registry middleware. `ctx.enableSse()` mounts the SSE
-  bridge for plugins that stream live frames.
+  bridge for plugins that stream live frames. Not for new code: what arrives by
+  itself is a source of `harness-update-sources`.
 - **Environment and errors.** Plugin config uses `Environment.accumulate` with
   grouped `GROUP__KEY` variables; failures are decaf `BaseError` subclasses and
   are logged through the contextual logger, never `console.*`.
