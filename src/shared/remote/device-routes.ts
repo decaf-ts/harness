@@ -37,6 +37,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/sessions/:id/history", "conversation history"),
   r("GET", "/sessions/:id/stream", "live conversation stream"),
   r("POST", "/sessions/:id/messages", "send a message"),
+  r("PATCH", "/sessions/:id", "rename a conversation"),
   r("POST", "/sessions/:id/turns/current/cancel", "stop the running turn"),
   r("POST", "/sessions/:id/fork", "fork a conversation"),
   r("POST", "/sessions/:id/rewind", "rewind a conversation"),

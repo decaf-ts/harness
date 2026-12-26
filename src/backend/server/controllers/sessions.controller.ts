@@ -6,6 +6,7 @@ import {
   Headers,
   HttpCode,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -37,6 +38,8 @@ import {
   type ForkSessionView,
   type GoalEditBody,
   type GoalRefBody,
+  type RenameSessionBody,
+  type RenameSessionView,
   type SessionActivity,
   type SessionContextView,
   type SetSessionContextBody,
@@ -156,14 +159,36 @@ export class SessionsController {
   }
 
   /**
-   * @description Fork a session at one of its durable messages
+   * @description Rename a session
+   * @summary Cleans, keeps and broadcasts the title through
+   * {@link SessionsApiService.rename}; every page receives the `session-title`
+   * notice and the stored row carries the new title.
+   * @param {string} id - the session id.
+   * @param {RenameSessionBody} body - `{ title }`.
+   * @return {Promise<RenameSessionView>} `{ sessionId, title }` as kept.
+   * @throws {HarnessError} `400` when the title is not a string or is empty.
+   * @throws {SessionNotFoundError} `404` when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Patch(":id")
+  rename(
+    @Param("id") id: string,
+    @Body() body: RenameSessionBody = {}
+  ): Promise<RenameSessionView> {
+    return this.sessions.rename(id, body?.title, this.context);
+  }
+
+  /**
+   * @description Fork a session at one of its durable messages or at its end
    * @summary Creates a child session copying the source prefix through the
    * closing `turn/end` of the message's turn (or the message event seq when no
-   * turn end follows) with `origin: "fork"`; the source stays active and listed.
+   * turn end follows), or after the last `turn/end` when no message id is
+   * given, with `origin: "fork"`; the source stays active and listed.
    * @param {string} id - the source session id.
-   * @param {ForkSessionBody} body - `{ messageId, title? }`.
+   * @param {ForkSessionBody} body - `{ messageId?, title? }`.
    * @return {Promise<ForkSessionView>} `{ sessionId, sourceSessionId, boundarySeq }`.
-   * @throws {HarnessError} `400` when `messageId` is missing or unknown.
+   * @throws {HarnessError} `400` when `messageId` is present but not a non-empty string or unknown, `409` when no message is given and no turn finished.
    * @throws {SessionNotFoundError} `404` when the session does not exist.
    * @method
    * @memberOf SessionsController

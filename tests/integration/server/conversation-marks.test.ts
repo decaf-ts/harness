@@ -227,4 +227,144 @@ describe("harness server integration: conversation marks", () => {
     expect(state.pinnedSessionIds).toEqual([sessionId]);
     expect(state.unreadSessionIds).toEqual([]);
   });
+
+  it("C5 renames with a cleaned title, pins it as a user source and refuses an empty one", async () => {
+    const page = await followNotices();
+    const sessionId = await newSession("Initial title");
+    const renamed = await request<{ sessionId: string; title: string }>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}`,
+      {
+        method: "PATCH",
+        headers: jsonHeaders,
+        body: JSON.stringify({ title: "\u001b[32mDeployment\nreview\u001b[0m" }),
+      }
+    );
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toEqual({ sessionId, title: "Deployment review" });
+    await page.told(
+      (notice) => notice.type === "session-title" && notice.sessionId === sessionId
+    );
+
+    const events = await request<Array<{ type: string; payload: Record<string, any> }>>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/events`,
+      { headers: bearer }
+    );
+    expect(events.status).toBe(200);
+    const titleEvents = events.body.filter((event) => event.type === "session/title");
+    expect(titleEvents).toHaveLength(1);
+    expect(titleEvents[0].payload.title).toBe("Deployment review");
+    expect(titleEvents[0].payload.source).toEqual({ kind: "user" });
+
+    const row = await request<{ title: string }>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}`,
+      { headers: bearer }
+    );
+    expect(row.status).toBe(200);
+    expect(row.body.title).toBe("Deployment review");
+
+    for (const body of [{ title: "   " }, { title: 123 }, {}]) {
+      const refused = await request(`${baseUrl}/sessions/${encodeURIComponent(sessionId)}`, {
+        method: "PATCH",
+        headers: jsonHeaders,
+        body: JSON.stringify(body),
+      });
+      expect(refused.status).toBe(400);
+    }
+    const missing = await request(`${baseUrl}/sessions/missing-session`, {
+      method: "PATCH",
+      headers: jsonHeaders,
+      body: JSON.stringify({ title: "Nope" }),
+    });
+    expect(missing.status).toBe(404);
+
+    const unchanged = await request<{ title: string }>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}`,
+      { headers: bearer }
+    );
+    expect(unchanged.body.title).toBe("Deployment review");
+    const after = await request<Array<{ type: string; payload: Record<string, any> }>>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/events`,
+      { headers: bearer }
+    );
+    expect(after.body.filter((event) => event.type === "session/title")).toHaveLength(1);
+
+    const titles = Service.get<{
+      applyFallback(id: string): Promise<{ title: string; source: { kind: string } } | undefined>;
+    }>("harness-session-title");
+    const kept = await titles.applyFallback(sessionId);
+    expect(kept?.title).toBe("Deployment review");
+    expect(kept?.source.kind).toBe("user");
+    const afterFallback = await request<Array<{ type: string }>>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/events`,
+      { headers: bearer }
+    );
+    expect(afterFallback.body.filter((event) => event.type === "session/title")).toHaveLength(1);
+  });
+
+  it("C6 forks after the last finished turn, refuses 409 with none, and keeps the message path", async () => {
+    const sessions = Service.get<{
+      createSession(input?: Record<string, unknown>): Promise<{ sessionId: string }>;
+      append(sessionId: string, type: string, payload?: Record<string, any>): Promise<{ id: string; seq: number }>;
+    }>("harness-sessions");
+
+    const source = await sessions.createSession({ title: "Fork source" });
+    const sourceId = source.sessionId;
+    await sessions.append(sourceId, "turn/start", { turnId: "turn-1" });
+    await sessions.append(sourceId, "user/message", { id: "u-1", role: "user", content: "first" });
+    const assistant = await sessions.append(sourceId, "assistant/message", {
+      message: { id: "a-1", role: "assistant", content: "reply" },
+    });
+    const turnEnd = await sessions.append(sourceId, "turn/end", {
+      turnId: "turn-1",
+      status: "completed",
+    });
+    await sessions.append(sourceId, "turn/start", { turnId: "turn-2" });
+
+    const byEnd = await request<{ sessionId: string; sourceSessionId: string; boundarySeq: number }>(
+      `${baseUrl}/sessions/${encodeURIComponent(sourceId)}/fork`,
+      { method: "POST", headers: jsonHeaders, body: JSON.stringify({}) }
+    );
+    expect(byEnd.status).toBe(200);
+    expect(byEnd.body.sourceSessionId).toBe(sourceId);
+    expect(byEnd.body.boundarySeq).toBe(turnEnd.seq);
+    const child = await request<{ title: string; parentSessionId: string }>(
+      `${baseUrl}/sessions/${encodeURIComponent(byEnd.body.sessionId)}`,
+      { headers: bearer }
+    );
+    expect(child.body.title).toBe("Fork source");
+    expect(child.body.parentSessionId).toBe(sourceId);
+
+    const byMessage = await request<{ boundarySeq: number }>(
+      `${baseUrl}/sessions/${encodeURIComponent(sourceId)}/fork`,
+      { method: "POST", headers: jsonHeaders, body: JSON.stringify({ messageId: assistant.id }) }
+    );
+    expect(byMessage.status).toBe(200);
+    expect(byMessage.body.boundarySeq).toBe(turnEnd.seq);
+
+    const unfinished = await sessions.createSession({ title: "Nothing ended" });
+    await sessions.append(unfinished.sessionId, "user/message", {
+      id: "u-unfinished",
+      role: "user",
+      content: "no end",
+    });
+    const refused = await request(
+      `${baseUrl}/sessions/${encodeURIComponent(unfinished.sessionId)}/fork`,
+      { method: "POST", headers: jsonHeaders, body: JSON.stringify({}) }
+    );
+    expect(refused.status).toBe(409);
+
+    for (const messageId of [123, "", "   "]) {
+      const invalid = await request(
+        `${baseUrl}/sessions/${encodeURIComponent(sourceId)}/fork`,
+        { method: "POST", headers: jsonHeaders, body: JSON.stringify({ messageId }) }
+      );
+      expect(invalid.status).toBe(400);
+    }
+    const missing = await request(`${baseUrl}/sessions/missing-session/fork`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({}),
+    });
+    expect(missing.status).toBe(404);
+  });
 });

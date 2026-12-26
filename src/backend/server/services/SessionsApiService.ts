@@ -12,6 +12,7 @@ import { AgentLoopService } from "../../core/agent/AgentLoopService";
 import { LlmSelector } from "../../core/llm/LlmSelector";
 import { HarnessError, asHarnessError } from "../../../shared/errors";
 import { SessionLogService } from "../../core/session/SessionLogService";
+import { SessionTitleService } from "../../core/session/titles";
 import { TurnTrackingService } from "../../core/session/turnTracking";
 import {
   SessionGraphInvolvementService,
@@ -95,15 +96,39 @@ export interface SetSessionContextBody {
 }
 
 /**
+ * @description Request accepted by `PATCH /sessions/:id`
+ * @summary The raw title is cleaned and normalized by {@link SessionTitleService}.
+ * @interface RenameSessionBody
+ * @category Server
+ */
+export interface RenameSessionBody {
+  /** New title; an empty or non-string value is refused with `400`. */
+  title?: unknown;
+}
+
+/**
+ * @description Result of renaming a session
+ * @interface RenameSessionView
+ * @category Server
+ */
+export interface RenameSessionView {
+  /** Session that was renamed. */
+  sessionId: string;
+  /** Title as kept after normalization. */
+  title: string;
+}
+
+/**
  * @description Request accepted by `POST /sessions/:id/fork`
  * @summary `messageId` names a durable `assistant/message` or `user/message`
- * event of the source session; `title` optionally overrides the child title.
+ * event of the source session; when omitted the fork ends after the last
+ * finished turn. `title` optionally overrides the child title.
  * @interface ForkSessionBody
  * @category Server
  */
 export interface ForkSessionBody {
-  /** Durable id of the message event to fork at. */
-  messageId: string;
+  /** Durable id of the message event to fork at; omitted forks after the last `turn/end`. */
+  messageId?: string;
   /** Optional child title; defaults to the source title. */
   title?: string;
 }
@@ -194,6 +219,9 @@ export interface GoalEditBody extends GoalRefBody {
 export class SessionsApiService extends Service {
   @service("harness-sessions")
   protected sessions!: SessionLogService;
+
+  @service("harness-session-title")
+  protected titles!: SessionTitleService;
 
   @service("harness-agents")
   protected agents!: AgentLoopService;
@@ -800,20 +828,54 @@ export class SessionsApiService extends Service {
   }
 
   /**
-   * @description Fork a session at a durable message
-   * @summary Validates the session (404 when unknown) and resolves `messageId`
-   * to a durable `assistant/message` or `user/message` event (400 when
-   * unknown). The boundary is the closing `turn/end` seq of the message's turn,
-   * or the message event seq when no completed turn end follows. Forks through
-   * {@link SessionLogService.forkSession} with `origin: "fork"` and leaves the
-   * source session active and listed; no child is created on error. A child of
-   * a workspace-scoped source is best-effort attached to that workspace.
+   * @description Rename a session with a cleaned, pinned title
+   * @summary Normalizes the title through {@link SessionTitleService.rename},
+   * which appends a `session/title` event with `source.kind: "user"`; the log
+   * copies it to the session row and tells the pages.
+   * @param {string} sessionId - the session to rename.
+   * @param {unknown} title - raw title text.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<RenameSessionView>} the session id and the title as kept.
+   * @throws {SessionNotFoundError} `404` when the session has no row.
+   * @throws {HarnessError} `400` when the title is not a string or is empty after cleaning.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async rename(
+    sessionId: string,
+    title: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<RenameSessionView> {
+    const { log } = (await this.logCtx(args, "rename", true)).for(
+      this.rename
+    );
+    const renamed = await this.titles.rename(
+      sessionId,
+      title as string,
+      ...args
+    );
+    log.info(`Renamed harness session "${sessionId}"`);
+    return { sessionId, title: renamed.title };
+  }
+
+  /**
+   * @description Fork a session at a durable message or after the last finished turn
+   * @summary Validates the session (404 when unknown). A supplied `messageId`
+   * must be a non-empty string and match a durable `assistant/message` or
+   * `user/message` event (400 otherwise); the boundary is the closing
+   * `turn/end` seq of that turn, or the message event seq when no completed
+   * turn end follows. With no `messageId`, the boundary is the seq of the last
+   * `turn/end`; a session with none finished is `409` `SessionForkError`. Forks
+   * through {@link SessionLogService.forkSession} with `origin: "fork"` and
+   * leaves the source session active and listed; no child is created on error.
+   * A child of a workspace-scoped source is best-effort attached to that
+   * workspace.
    * @param {string} sessionId - the source session id.
-   * @param {ForkSessionBody} body - message id and optional child title.
+   * @param {ForkSessionBody} body - optional message id and optional child title.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<ForkSessionView>} the child session id, source id and boundary seq.
    * @throws {SessionNotFoundError} when the session does not exist.
-   * @throws {HarnessError} `400` when `messageId` is missing or unknown.
+   * @throws {HarnessError} `400` when `messageId` is present but not a non-empty string or unknown, `409` when no message is given and no turn finished.
    * @method
    * @memberOf SessionsApiService
    */
@@ -825,35 +887,54 @@ export class SessionsApiService extends Service {
     const { log } = (await this.logCtx(args, "forkSession", true)).for(
       this.forkSession
     );
-    const messageId =
-      typeof body?.messageId === "string" ? body.messageId.trim() : "";
-    if (!messageId) {
+    const rawMessageId = body?.messageId;
+    if (
+      rawMessageId !== undefined &&
+      (typeof rawMessageId !== "string" || rawMessageId.trim().length === 0)
+    ) {
       throw new HarnessError(
         "A fork requires the message id",
         "ValidationError",
         400
       );
     }
+    const messageId =
+      typeof rawMessageId === "string" ? rawMessageId.trim() : undefined;
     await this.sessions.getSession(sessionId, ...args);
     const events = await this.sessions.history(sessionId, ...args);
-    const targetIndex = events.findIndex((event) =>
-      forkMessageMatches(event, messageId)
-    );
-    if (targetIndex < 0) {
-      throw new HarnessError(
-        `Session "${sessionId}" has no durable message "${messageId}" to fork at`,
-        "SessionForkError",
-        400
+    let boundarySeq: number;
+    if (messageId !== undefined) {
+      const targetIndex = events.findIndex((event) =>
+        forkMessageMatches(event, messageId)
       );
-    }
-    let boundarySeq = events[targetIndex].seq;
-    for (let index = targetIndex + 1; index < events.length; index += 1) {
-      const candidate = events[index];
-      if (candidate.type === "turn/end") {
-        boundarySeq = candidate.seq;
-        break;
+      if (targetIndex < 0) {
+        throw new HarnessError(
+          `Session "${sessionId}" has no durable message "${messageId}" to fork at`,
+          "SessionForkError",
+          400
+        );
       }
-      if (candidate.type === "turn/start") break;
+      boundarySeq = events[targetIndex].seq;
+      for (let index = targetIndex + 1; index < events.length; index += 1) {
+        const candidate = events[index];
+        if (candidate.type === "turn/end") {
+          boundarySeq = candidate.seq;
+          break;
+        }
+        if (candidate.type === "turn/start") break;
+      }
+    } else {
+      const lastEnd = [...events]
+        .reverse()
+        .find((event) => event.type === "turn/end");
+      if (!lastEnd) {
+        throw new HarnessError(
+          `Session "${sessionId}" has no finished turn to fork after`,
+          "SessionForkError",
+          409
+        );
+      }
+      boundarySeq = lastEnd.seq;
     }
     const title =
       typeof body?.title === "string" && body.title.trim().length > 0
