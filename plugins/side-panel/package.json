@@ -1,0 +1,96 @@
+{
+  "name": "@decaf-ts/harness-side-panel",
+  "version": "0.1.0",
+  "description": "The side panel of the decaf harness: tabs, launcher and split panes, as a plugin",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./ui": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "side-panel",
+      "capabilities": [
+        "panels"
+      ],
+      "entry": "./dist/index.js",
+      "reference": true
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "plugin",
+    "side-panel"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "peerDependencies": {
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@angular/router": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/harness": "^0.5.0",
+    "@decaf-ts/harness-core": "^0.1.0",
+    "@decaf-ts/integrations": "^1.8.0",
+    "@ngx-translate/core": "^17.0.0",
+    "reflect-metadata": "^0.2.2"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@angular/router": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    },
+    "reflect-metadata": {
+      "optional": true
+    }
+  }
+}

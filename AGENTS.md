@@ -281,6 +281,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
+  side-panel/  the shell of the side panel (tabs, launcher, split panes), a copy not in use yet (`decaf.plugin.reference`); `src/ui/harness/right-panel` is what runs
   skills/      Settings > Skills: the preferences form, the global skills folder with import, preview and delete, and its client (`plugins/skills/src/ui`, `@decaf-ts/harness-skills/ui`); the registry, the folder routes and the stored preferences stay in core
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
