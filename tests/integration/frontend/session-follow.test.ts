@@ -1219,6 +1219,59 @@ describe.each(["sse", "websocket"] as const)("session follower on %s", (transpor
     }
   });
 
+  it("retries a failed look at the session after a restart and leaves the turn interrupted", async () => {
+    const realFetch = globalThis.fetch;
+    const page = openPage(baseUrl, transport);
+    const gate = deferred();
+    scriptStep({
+      parts: [{ text: "before " }, { text: "x", wait: gate.promise }],
+      finishReason: "stop",
+    });
+    const sessionId = `failed-look-${randomUUID()}`;
+    const seen = collector();
+    await page.transport.send(sendRequest(sessionId), seen.handlers);
+    await until(() => shownOf(seen.events).includes("before "));
+    await pause(300);
+    let failing = 1;
+    let looks = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (url.pathname === `/sessions/${sessionId}`) {
+        looks += 1;
+        if (failing > 0) {
+          failing -= 1;
+          return new Response("starting", { status: 503 });
+        }
+      }
+      return realFetch(input as never, init);
+    }) as typeof fetch;
+    try {
+      for (const dispose of disposeTools.splice(0)) {
+        try {
+          dispose();
+        } catch {
+          // already gone with the server
+        }
+      }
+      failing = 0;
+      await server.close();
+      resetHarnessProcessState();
+      failing = 1;
+      looks = 0;
+      await boot(port);
+      (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"] = baseUrl;
+      await until(() => seen.terminals.length === 1, 20_000);
+      expect(looks, "the failed look was tried again").toBeGreaterThanOrEqual(2);
+      expect(failing, "the failed look was consumed").toBe(0);
+      expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_FAILED);
+      expect((seen.terminals[0]!.payload as Record<string, unknown>)["message"]).toBe(
+        "harness.workspace.chat.error.interrupted"
+      );
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it("asks the session once per read and reads the log before judging a turn gone", async () => {
     const wait = deferred();
     scriptStep({ parts: [{ text: "a", wait: wait.promise }], finishReason: "stop" });

@@ -9,7 +9,7 @@ import type {
   AgentChatTransport,
   AgentChatTransportHandlers,
 } from "@decaf-ts/harness-chat/shared";
-import { HarnessError, eventTurnId } from "@decaf-ts/harness/shared";
+import { HarnessError, UPDATES_LIMITS, eventTurnId } from "@decaf-ts/harness/shared";
 import { WorkspaceService } from "@harness/ui";
 import { normalizeImageForUpload } from "@harness/ui";
 import { HarnessApiClient } from "../services/harness-api.client";
@@ -191,6 +191,26 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     let idleReads = 0;
     let checking = false;
     let readMore: () => Promise<boolean> = () => Promise.resolve(false);
+    let lookTimer: ReturnType<typeof setTimeout> | undefined;
+    let wakeLook: (() => void) | undefined;
+    const waitLook = (ms: number): Promise<void> =>
+      new Promise((resolve) => {
+        wakeLook = resolve;
+        lookTimer = setTimeout(() => {
+          lookTimer = undefined;
+          wakeLook = undefined;
+          resolve();
+        }, ms);
+      });
+    const stopLook = (): void => {
+      if (lookTimer !== undefined) {
+        clearTimeout(lookTimer);
+        lookTimer = undefined;
+      }
+      const wake = wakeLook;
+      wakeLook = undefined;
+      wake?.();
+    };
     const guarded = (fn: () => void): void => {
       if (held) held.push(fn);
       else fn();
@@ -223,12 +243,14 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     /**
      * Asks the session after a read. Nothing running or waiting twice in a row ends the turn as
      * interrupted; the second time is judged only after a read of the log that started after the
-     * first answer, and no check runs without a read.
+     * first answer, and no check runs without a read. A look that failed is still owed and is tried
+     * again (1 s, doubled up to 10 s) until the session answers or the run ends.
      */
     const askSoon = (): void => {
       if (checking || active.terminal || !active.messageId) return;
       checking = true;
       void (async () => {
+        let retryDelay: number = UPDATES_LIMITS.retryMinMs;
         try {
           for (;;) {
             if (active.terminal) return;
@@ -240,8 +262,13 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
               };
               if (active.terminal) return;
               idle = !running && pendingMessages.length === 0;
+              retryDelay = UPDATES_LIMITS.retryMinMs;
             } catch {
-              return;
+              if (active.terminal) return;
+              await waitLook(retryDelay);
+              if (active.terminal) return;
+              retryDelay = Math.min(UPDATES_LIMITS.retryMaxMs, retryDelay * 2);
+              continue;
             }
             if (!idle) {
               idleReads = 0;
@@ -297,6 +324,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     active.controller.signal.addEventListener(
       "abort",
       () => {
+        stopLook();
         follower.close();
       },
       { once: true },
