@@ -111,6 +111,24 @@ describe("PermissionPresetService device approvals (default deny)", () => {
     expect(approvalWidensPastDevice("", {})).toBe(true);
   });
 
+  it("refuses browser, worktree, goal and MCP approvals and prototype preset names", () => {
+    for (const name of [
+      "browser_start",
+      "browser_goto",
+      "browser_execute_script",
+      "git_worktree",
+      "create_goal",
+      "update_goal",
+      "mnemon_view_action",
+      "mcp__files__read",
+      "server__run",
+    ]) {
+      expect(approvalWidensPastDevice(name, {}), name).toBe(true);
+    }
+    expect(approvalWidensPastDevice("permission_preset", { action: "set", preset: "constructor" })).toBe(true);
+    expect(approvalWidensPastDevice("permission_preset", { action: "set", preset: "toString" })).toBe(true);
+  });
+
   it("refuses a configured wide preset and any preset not in the configured catalog", async () => {
     const configured = new PermissionPresetService();
     await configured.initialize({

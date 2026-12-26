@@ -114,7 +114,7 @@ export const DEVICE_MODE_REFUSAL =
 
 /** Message shown when a device tries to approve a widening above its ceiling. */
 export const DEVICE_APPROVAL_WAIT_MESSAGE =
-  "This approval would change what this computer runs or let the conversation go past the mode a device may use. Wait for the person at the computer to approve it.";
+  "This approval waits for the person at the computer to approve it.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -189,7 +189,8 @@ export function approvalWidensPastDevice(
   if (!name) return true;
   if (name === "permission_preset") {
     if (!isRecord(args) || args.action !== "set") return false;
-    const spec = presets[String(args.preset)];
+    const key = String(args.preset);
+    const spec = Object.hasOwn(presets, key) ? presets[key] : undefined;
     return !spec || rankOf(spec) > DEVICE_MAX_RANK;
   }
   if (name === "harness_plugins") {
@@ -517,6 +518,18 @@ export class PermissionPresetService extends Service {
   /** Whether one approval would widen a conversation past what a device may use. */
   countsAsDeviceWidening(toolName: unknown, args: unknown): boolean {
     return approvalWidensPastDevice(toolName, args, this.presets);
+  }
+
+  /**
+   * @description Whether a conversation is in the mode above the device ceiling
+   * @summary Used before a device writes in a conversation the person left in full.
+   * @param {string} sessionId - session to inspect.
+   * @return {Promise<boolean>} true when the effective mode is above {@link DEVICE_MAX_RANK}.
+   * @method
+   */
+  async isFullMode(sessionId: string): Promise<boolean> {
+    const { preset } = await this.effective(sessionId);
+    return rankOf(this.resolve(preset)) > DEVICE_MAX_RANK;
   }
 
   /** Plain message shown when a device approval must wait for the person at the computer. */

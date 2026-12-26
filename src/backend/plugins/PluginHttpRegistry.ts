@@ -14,6 +14,7 @@ import { invokeRuntimeController } from "@decaf-ts/for-nest";
 import { parseWebhookIngressPath } from "@decaf-ts/harness-plugin-sdk/webhook-path";
 import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
 import { assertDeviceRoute } from "../../shared/remote/device-routes";
+import { assertDeviceMayWriteSession } from "../core/interaction/device-session-write";
 import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, PluginRouteConflictError } from "../../shared/errors";
@@ -1055,10 +1056,12 @@ export class PluginHttpRegistry {
         return;
       }
       const visitor = remoteVisitorOf(request);
-      if (visitor) {
-        assertDeviceRoute(visitor, String(request?.method ?? "GET"), route.path);
-      }
+      const requestMethod = String(request?.method ?? "GET");
       request.params = { ...(request.params ?? {}), ...params };
+      if (visitor) {
+        assertDeviceRoute(visitor, requestMethod, route.path);
+        await assertDeviceMayWriteSession(requestMethod, route.path, params);
+      }
       const value = await invokeRuntimeController({
         controller: entry.controller,
         handlerName: route.handlerName,
@@ -1177,15 +1180,18 @@ export class PluginHttpRegistry {
     if (route) {
       if (this.bindingActive(route)) {
         const visitor = remoteVisitorOf(request);
-        if (visitor) assertDeviceRoute(visitor, String(request?.method ?? "GET"), route.path);
-        try {
+        const method = String(request?.method ?? "GET");
+        const run = async (): Promise<void> => {
+          if (visitor) {
+            assertDeviceRoute(visitor, method, route.path);
+            await assertDeviceMayWriteSession(method, route.path, request.params);
+          }
           const result = route.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
-            (result as Promise<void>).catch(next);
+            await (result as Promise<void>);
           }
-        } catch (error: unknown) {
-          next(error);
-        }
+        };
+        run().catch(next);
         return;
       }
       this.notFound(response);
@@ -1195,22 +1201,23 @@ export class PluginHttpRegistry {
     if (dynamicMatch) {
       if (this.bindingActive(dynamicMatch.binding)) {
         const visitor = remoteVisitorOf(request);
-        if (visitor) {
-          assertDeviceRoute(
-            visitor,
-            String(request?.method ?? "GET"),
-            dynamicMatch.binding.path
-          );
-        }
+        const method = String(request?.method ?? "GET");
         request.params = { ...(request.params ?? {}), ...dynamicMatch.params };
-        try {
+        const run = async (): Promise<void> => {
+          if (visitor) {
+            assertDeviceRoute(visitor, method, dynamicMatch.binding.path);
+            await assertDeviceMayWriteSession(
+              method,
+              dynamicMatch.binding.path,
+              request.params
+            );
+          }
           const result = dynamicMatch.binding.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
-            (result as Promise<void>).catch(next);
+            await (result as Promise<void>);
           }
-        } catch (error: unknown) {
-          next(error);
-        }
+        };
+        run().catch(next);
         return;
       }
       this.notFound(response);

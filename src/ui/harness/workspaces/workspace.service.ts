@@ -1169,8 +1169,8 @@ export class WorkspaceService {
         const retry = (next?: WorkspaceApprovalAccess): void =>
           void this.answerApproval(id, approved, reason, next);
         await this.askSecret({ sessionId, interactionId: id, retry }, error, !!access);
-      } else if (access) {
-        // Too many wrong PINs, for instance.
+      } else {
+        // Too many wrong PINs, or an approval that waits at the computer.
         this.chat.error.set(errorMessageOf(error));
       }
       return false;

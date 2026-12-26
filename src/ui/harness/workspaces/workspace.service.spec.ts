@@ -260,6 +260,16 @@ describe('WorkspaceService fork and rewind', () => {
     expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
   });
 
+  it('says plainly when an approval waits at the computer', async () => {
+    const message = 'This approval waits for the person at the computer.';
+    api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'browser_goto', args: {}, createdAt: 1 }]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.pendingApproval()?.id).toBe('a1'));
+    api.respondApproval.mockRejectedValueOnce({ code: 403, message });
+    await expect(service.answerApproval('a1', true)).resolves.toBe(false);
+    expect(error()).toBe(message);
+  });
+
   it('gives the card the reason the server asks for', async () => {
     const reason = '"link" goes through a link that leads outside the workspace.';
     api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'fs_write', args: {}, reason, createdAt: 1 }]);
