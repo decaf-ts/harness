@@ -60,6 +60,7 @@ export default defineConfig({
       { find: /^@harness\/files$/, replacement: root("./src/ui/files/public-api.ts") },
       { find: /^@decaf-ts\/harness-core\/ui\/slots$/, replacement: root("./plugins/core/src/ui/slots/public-api.ts") },
       { find: /^@decaf-ts\/harness-core\/ui\/markdown$/, replacement: root("./plugins/core/src/ui/components/markdown/public-api.ts") },
+      { find: /^@decaf-ts\/harness-core\/ui\/menu$/, replacement: root("./plugins/core/src/ui/components/menu/public-api.ts") },
       { find: /^@decaf-ts\/harness-core\/ui\/shell$/, replacement: root("./plugins/core/src/ui/shell.ts") },
       { find: /^@harness\/agent$/, replacement: root("./src/ui/agent/public-api.ts") },
       { find: /^@decaf-ts\/harness-chat\/shared$/, replacement: root("./plugins/chat/src/shared/index.ts") },

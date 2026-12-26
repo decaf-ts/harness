@@ -3,6 +3,9 @@
 `ngx-decaf-harness-menu` (`DcfHarnessMenuComponent`, `@decaf-ts/harness-core/ui`): the one menu of the
 harness. The caller gives the rows; it draws them, places the boxes and reads the keys.
 
+From `src/ui` import it from `@decaf-ts/harness-core/ui/menu`, an entry that imports no `@harness/*`:
+`@decaf-ts/harness-core/ui` imports `src/ui`, so it would close a cycle there. Plugins keep `@decaf-ts/harness-core/ui`.
+
 ```html
 <ngx-decaf-harness-menu
   [open]="!!menu()"

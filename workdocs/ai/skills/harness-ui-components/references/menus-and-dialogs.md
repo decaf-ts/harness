@@ -2,7 +2,7 @@
 
 ## Menu
 
-Use `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`); never copy Open with or write rows, place or keys by hand. The
+Use `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`; from `src/ui`, `@decaf-ts/harness-core/ui/menu`, else the import is a cycle); never copy Open with or write rows, place or keys by hand. The
 caller gives the rows (`IHarnessMenuItem[]`): icons or images, danger, separators, checked rows, a box beside a row with
 `children`, one second action a row. Inputs, events and keys: `plugins/core/src/ui/components/menu/README.md`. First user:
 `plugins/files/src/ui/components/tab/`. Menus not yet on it stay as they are until a task asks.

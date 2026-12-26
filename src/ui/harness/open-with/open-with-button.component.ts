@@ -29,8 +29,8 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
-import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import type {
   OpenWithApp,
   OpenWithKind,

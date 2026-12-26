@@ -380,7 +380,7 @@ Hard rules (from the library contract):
   `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
   (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
   `@decaf-ts/harness-chat/shared`, and from the core plugin only `@decaf-ts/harness-core/ui/markdown`, the Markdown reader, and the menu
-  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui` (until `TICKET-26-12-2026-01`). The sources under `src/ui/harness`
+  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui/menu` (until `TICKET-26-12-2026-01`). The sources under `src/ui/harness`
   and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library). The
   workspace files tab is plugin UI in `plugins/files/src/ui`, imported as

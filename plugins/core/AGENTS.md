@@ -22,7 +22,7 @@
 - `src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or
   changes one (approval PIN rows, chat box). It calls no server.
 - `src/ui/components/menu/`: the one menu of the harness (`ngx-decaf-harness-menu`, from `@decaf-ts/harness-core/ui`): rows,
-  boxes beside them, search and keys. It knows no caller. Its README.
+  boxes beside them, search and keys. It knows no caller. `src/ui` takes it from `@decaf-ts/harness-core/ui/menu`, which imports no `@harness/*`. Its README.
 - `src/ui/components/markdown/`: the one Markdown reader of the harness (`ngx-decaf-harness-markdown`). Any place that shows Markdown uses it; no
   other file imports a Markdown parser. Entry `@decaf-ts/harness-core/ui/markdown`, which imports no `@harness/*`: `src/ui` takes it from there, and
   `@decaf-ts/harness-core/ui` imports `src/ui`. Limits, links and streaming: its README.

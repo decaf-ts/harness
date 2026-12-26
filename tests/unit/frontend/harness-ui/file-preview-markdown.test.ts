@@ -11,6 +11,8 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const PREVIEW_DIR = "src/ui/harness/workspaces/harness-file-preview";
 const READER_DIR = "plugins/core/src/ui/components/markdown";
 const ENTRY = "@decaf-ts/harness-core/ui/markdown";
+const MENU_ENTRY = "@decaf-ts/harness-core/ui/menu";
+const MENU_DIR = "plugins/core/src/ui/components/menu";
 
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), "utf8");
 
@@ -49,16 +51,17 @@ describe("the one markdown reader", () => {
     expect(read(`${READER_DIR}/parse.ts`)).toContain("isSafeMarkdownHref(url)");
   });
 
-  it("nothing else reads markdown, and the reader imports no screen", () => {
+  it("nothing else reads markdown, and neither the reader nor the menu imports a screen", () => {
     const parsers = /from ["'](mdast-util-[^"']+|micromark[^"']*|marked|markdown-it|remark[^"']*)["']/;
     expect(sources.filter((file) => file.startsWith(`${READER_DIR}/`)).length).toBeGreaterThan(5);
     expect(sources.filter((file) => parsers.test(read(file)))).toEqual([`${READER_DIR}/parse.ts`]);
     expect(sources.filter((file) => /parseChatMarkdown|ngx-decaf-harness-chat-markdown/.test(read(file)))).toEqual([]);
     expect(existsSync(path.join(ROOT, "plugins/chat/src/shared/markdown.ts"))).toBe(false);
     // `src/ui` imports the entry and `@decaf-ts/harness-core/ui` imports `src/ui`: anything of it here would close a cycle.
-    const reader = sources.filter((file) => file.startsWith(`${READER_DIR}/`) && !file.endsWith(".stories.ts"));
-    expect(reader.filter((file) => /from ["'](@harness\/|@decaf-ts\/harness|\.\.\/)/.test(read(file)))).toEqual([]);
+    const entries = sources.filter((file) => [READER_DIR, MENU_DIR].some((dir) => file.startsWith(`${dir}/`)) && !file.endsWith(".stories.ts"));
+    expect(entries).toContain(`${MENU_DIR}/menu.component.ts`);
+    expect(entries.filter((file) => /from ["'](@harness\/|@decaf-ts\/harness|\.\.\/)/.test(read(file)))).toEqual([]);
     const fromUi = sources.filter((file) => file.startsWith("src/ui/")).flatMap((file) => [...read(file).matchAll(/from ["'](@decaf-ts\/harness-core[^"']*)["']/g)].map(([, from]) => from));
-    expect([...new Set(fromUi)]).toEqual([ENTRY]);
+    expect([...new Set(fromUi)].sort()).toEqual([ENTRY, MENU_ENTRY]);
   });
 });
