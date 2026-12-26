@@ -40,7 +40,8 @@ the message. The server opens no microphone: it takes the whole recording at
   starts the fixed install plan of the row; the body is ignored. A row that is ok or has no
   automatic repair answers `409`, an unknown one `404`.
 - `GET`/`PUT /voice/settings` — the `VoiceSettings` row (`harness_voice_settings`), one
-  singleton (`id` `"voice"`), edited by the settings section `voice.settings`.
+  singleton (`id` `"voice"`), edited by the settings section `voice.settings`. They keep answering after the
+  plugin is turned off (`registerAlways`), and stop at a restart with it off; the other routes stop with the plugin.
 
 ## Settings fields
 

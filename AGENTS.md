@@ -219,7 +219,8 @@ src/
     core/        framework-free runtime of the server, CLI, SDK and plugin back ends
       events/    EventBus (five dispatch modes), live observables
       registry/  HarnessRegistry capability locator
-      live/      the live streams the server offers, by name (`harness-live`); no plugin opens a connection of its own
+      live/      the live streams offered to the WebSocket, by name (`harness-live`); while `LIVE_TRANSPORT` is `"sse"`,
+                 screens open their own event streams (`readSseStream`; files, git and terminal, for example)
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
                  SessionDataService (sessionData.ts), forks, compaction, titles,
