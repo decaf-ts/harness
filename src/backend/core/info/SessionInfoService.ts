@@ -14,7 +14,7 @@ import type { Session } from "../../../shared/session/models";
 import { withHarnessContext } from "../context";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { SubagentService } from "../subagent/SubagentService";
-import type { InstructionFile as ContextInstructionFile } from "../context/types";
+import type { InstructionLoadResult } from "../context/types";
 import { isPathInside, realTarget } from "../tools/FileSystemService";
 import type { HarnessJobService, JobViewLike } from "../tools/builtin/job.service";
 import {
@@ -23,15 +23,13 @@ import {
 } from "../tools/builtin/subagent.shared";
 
 /**
- * @description The instruction files that entered the prompt, and where they were read
+ * @description The instruction source the session info box asks for one conversation
  * @interface SessionInstructionsSource
  * @category Core
  */
 export interface SessionInstructionsSource {
-  /** Files whose text entered the prompt, in the loader's order. */
-  readonly files: readonly ContextInstructionFile[];
-  /** Folder the files were loaded for; used when a conversation has no workspace folder. */
-  readonly workspaceRoot: string;
+  /** Loads the instruction files of one conversation's folder, in the loader's order. */
+  readonly load: (session: Session) => Promise<InstructionLoadResult>;
   /** Home folder shown as `~` for a file outside the conversation folder. */
   readonly homeDir?: string;
 }
@@ -53,8 +51,6 @@ export interface SessionInfoParts {
   jobs?: HarnessJobService;
   /** The session log used to prove the conversation exists. */
   sessions?: SessionLogService;
-  /** Folder of a conversation; defaults to the instruction source workspace root. */
-  folderOf?: (session: Session) => Promise<string>;
 }
 
 function toPosix(path: string): string {
@@ -98,7 +94,7 @@ export class SessionInfoService extends Service {
 
   /**
    * @description Attach the live parts of the session info
-   * @param {SessionInfoParts} parts - the connectors answer, instruction files, subagents, jobs, session log and folder resolver.
+   * @param {SessionInfoParts} parts - the connectors answer, instruction source, subagents, jobs and session log.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {function(): void} detaches the parts.
    */
@@ -239,10 +235,11 @@ export class SessionInfoService extends Service {
 
   /**
    * @description Read the instruction files whose text entered the prompt
-   * @summary The answer keeps the loader's order. A file really inside the conversation folder
-   * (links followed) gets its name and its path relative to that folder; every other file gets
-   * only its name, saying where it is, with the home folder shown as `~`. When the conversation
-   * folder cannot be resolved no file gets a path.
+   * @summary The answer keeps the loader's order and asks the same conversation instruction
+   * loader as prompt assembly, so the box lists the files of the conversation's folder. A file
+   * really inside that folder (links followed) gets its name and its path relative to the
+   * folder; every other file gets only its name, saying where it is, with the home folder shown
+   * as `~`. When the conversation folder cannot be resolved the loader answers no files.
    * @param {string} sessionId - the conversation id.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionInstructionsAnswer>} the instruction files.
@@ -258,20 +255,17 @@ export class SessionInfoService extends Service {
     const session = await this.requireSession(sessionId, ...args);
     const source = this.parts.instructions;
     if (!source) return { files: [] };
-    const folder = await this.conversationFolder(session, source);
-    const realFolder =
-      folder === undefined
-        ? undefined
-        : await realTarget(folder).catch(() => folder);
+    const loaded = await source.load(session);
+    const realFolder = await realTarget(loaded.cwd).catch(() => loaded.cwd);
     const realHome = source.homeDir
       ? await realTarget(source.homeDir).catch(() => source.homeDir)
       : undefined;
     const files: SessionInstructionFile[] = [];
-    for (const file of source.files) {
+    for (const file of loaded.files) {
       const realFile = await realTarget(file.absolutePath).catch(
         () => file.absolutePath
       );
-      if (realFolder !== undefined && isPathInside(realFolder, realFile)) {
+      if (isPathInside(realFolder, realFile)) {
         files.push({
           name: basename(realFile),
           path: toPosix(relative(realFolder, realFile)),
@@ -282,18 +276,6 @@ export class SessionInfoService extends Service {
     }
     log.debug(`Listed instructions of session "${sessionId}"`);
     return { files };
-  }
-
-  private async conversationFolder(
-    session: Session,
-    source: SessionInstructionsSource
-  ): Promise<string | undefined> {
-    if (!this.parts.folderOf) return source.workspaceRoot;
-    try {
-      return await this.parts.folderOf(session);
-    } catch {
-      return undefined;
-    }
   }
 
   private async requireSession(

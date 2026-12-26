@@ -11,21 +11,24 @@ import {
   FileReferenceLoader,
 } from "./file-references";
 import {
-  InstructionContextLoader,
+  conversationInstructionLoader,
+  type ConversationInstructionLoader,
 } from "./instructions";
 import {
   LatestReminderService,
   LATEST_REMINDER_REQUEST_CHANNEL,
   registerLatestReminderEventType,
 } from "./latest-reminder";
+import { INSTRUCTION_SECTION_ORDER_BASE } from "./precedence";
 import { TimeContextService } from "./time-context";
 import type {
   FileReferenceLoadOptions,
-  InstructionFile,
   InstructionLoadOptions,
 } from "./types";
+import type { Session } from "../../../shared/session/models";
 
 export const TIME_CONTEXT_SECTION = "harness:context:time";
+export const INSTRUCTION_CONTEXT_SECTION = "harness:context:instructions";
 export const FILE_REFERENCE_CONTEXT = "harness:context:file-references";
 export const FILE_REFERENCE_CONTEXT_ORDER = 80;
 
@@ -54,6 +57,12 @@ export interface ContextLoaderWiringOptions {
   workspaceRoot: string;
   /** Working directory used for instruction precedence; defaults to the root. */
   cwd?: string;
+  /**
+   * Resolves the workspace folder of a conversation for instruction loading;
+   * return `undefined` when the conversation has no workspace and the server
+   * folder applies. Absent keeps the server folder for every conversation.
+   */
+  folderOf?: (session: Session) => Promise<string | undefined>;
   /** Extra instruction loading options (workspace/cwd are supplied here). */
   instruction?: Omit<InstructionLoadOptions, "workspaceRoot" | "cwd">;
   /** Extra file-reference loading options (workspaceRoot is supplied here). */
@@ -97,10 +106,8 @@ export interface ContextLoaderWiringOptions {
  * @category Context
  */
 export interface RegisteredContextLoaders {
-  /** Loaded instruction sections. */
-  instructions: InstructionContextLoader;
-  /** Instruction files whose text entered the prompt, in the order of the prompt. */
-  instructionFiles: InstructionFile[];
+  /** Loads the instruction files of one conversation's folder, in prompt order. */
+  instructions: ConversationInstructionLoader;
   /** File-reference resolver. */
   fileReferences: FileReferenceLoader;
   /** Time-context service backing the `agent/pre-step` section. */
@@ -118,13 +125,14 @@ interface StepPrePayload {
 /**
  * @description Wire the instruction, file-reference, time, and latest-reminder
  * context loaders into a bundle target
- * @summary Loads instruction sections and file-reference guidance, then
- * registers the time-context `agent/pre-step` section and the latest-reminder
+ * @summary Registers one instruction section that loads the conversation's
+ * folder on each assembly, registers file-reference guidance, then registers
+ * the time-context `agent/pre-step` section and the latest-reminder
  * `agent/request` handler as reversible effects. `enableInstructions` and
  * `enableFileReferenceContext` can switch off the prompt-context effects.
  * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
  * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.
- * @return {Promise<RegisteredContextLoaders>} the constructed loaders and the instruction files that entered the prompt.
+ * @return {Promise<RegisteredContextLoaders>} the constructed loaders, including the conversation instruction loader.
  * @function registerContextLoaders
  * @category Context
  */
@@ -132,18 +140,34 @@ export async function registerContextLoaders(
   target: ContextWiringTarget,
   options: ContextLoaderWiringOptions
 ): Promise<RegisteredContextLoaders> {
-  const instructions = new InstructionContextLoader({
+  const instructions = conversationInstructionLoader({
     workspaceRoot: options.workspaceRoot,
     cwd: options.cwd,
-    ...options.instruction,
+    folderOf: options.folderOf,
+    instruction: options.instruction,
   });
-  let instructionFiles: InstructionFile[] = [];
   if (options.enableInstructions !== false) {
-    const result = await instructions.load();
-    instructionFiles = result.files;
-    for (const section of result.sections) {
-      target.effect(target.prompts.section(section, target.context));
-    }
+    target.effect(
+      target.prompts.section(
+        {
+          name: INSTRUCTION_CONTEXT_SECTION,
+          order: INSTRUCTION_SECTION_ORDER_BASE,
+          interpolate: false,
+          text: async (context) => {
+            const session = context?.sessionId
+              ? await target.sessions
+                  .getSession(context.sessionId)
+                  .catch(() => undefined)
+              : undefined;
+            const loaded = await instructions(session);
+            return loaded.sections
+              .map((section) => section.text)
+              .join("\n\n");
+          },
+        },
+        target.context
+      )
+    );
   }
 
   const fileReferences = new FileReferenceLoader({
@@ -243,5 +267,5 @@ export async function registerContextLoaders(
     );
   }
 
-  return { instructions, fileReferences, time, latestReminder, instructionFiles };
+  return { instructions, fileReferences, time, latestReminder };
 }

@@ -1211,6 +1211,11 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const contextLoaders = await registerContextLoaders(ctx, {
       workspaceRoot,
       timeZone: process.env.TZ,
+      folderOf: async (session) => {
+        const workspaceId = session.workspaceId?.trim();
+        if (workspaceId) return await workspaces.requireRoot(workspaceId);
+        return undefined;
+      },
     });
 
     const sessionInfo = Service.get<SessionInfoService>("harness-session-info");
@@ -1219,18 +1224,12 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         {
           connectors: () => mcp.connectors(),
           instructions: {
-            files: contextLoaders.instructionFiles,
-            workspaceRoot,
+            load: contextLoaders.instructions,
             homeDir: homedir(),
           },
           subagents,
           jobs,
           sessions: ctx.sessions,
-          folderOf: async (session) => {
-            const workspaceId = session.workspaceId?.trim();
-            if (workspaceId) return await workspaces.requireRoot(workspaceId);
-            return workspaceRoot;
-          },
         },
         ctx.context
       )

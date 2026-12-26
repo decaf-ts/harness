@@ -1,6 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { Logging } from "@decaf-ts/logging";
+import type { Session } from "../../../shared/session/models";
 import { isPathInside } from "../tools/FileSystemService";
 import {
   INSTRUCTION_SECTION_ORDER_BASE,
@@ -23,6 +25,8 @@ export const DEFAULT_LOCAL_INSTRUCTION_FILE_CANDIDATES = [
   "AGENTS.local.md",
   "CLAUDE.local.md",
 ];
+
+const log = Logging.for("HarnessContextInstructions");
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder("utf-8");
@@ -355,4 +359,100 @@ export class InstructionContextLoader {
       bytes: rendered.bytes,
     };
   }
+}
+
+/**
+ * @description Inputs for {@link conversationInstructionLoader}
+ * @summary Supplies the server folder used when a conversation has none, the
+ * optional resolver of a conversation's workspace folder, and the remaining
+ * instruction discovery options. An absent `folderOf` or an `undefined` result
+ * keeps the server folder and `cwd` as the loading root.
+ * @interface ConversationInstructionOptions
+ * @category Context
+ */
+export interface ConversationInstructionOptions {
+  /** Server folder used when the conversation has no workspace folder. */
+  workspaceRoot: string;
+  /** Server working directory for the fallback load; defaults to `workspaceRoot`. */
+  cwd?: string;
+  /** Resolves the workspace folder of a conversation, or `undefined` when it has none. */
+  folderOf?: (session: Session) => Promise<string | undefined>;
+  /** Remaining instruction discovery options. */
+  instruction?: Omit<InstructionLoadOptions, "workspaceRoot" | "cwd">;
+}
+
+/**
+ * @description Loads the instruction files of one conversation's folder
+ * @summary Resolves the conversation's folder through `folderOf` and loads the
+ * instruction files fresh on every call, so a changed file reaches the next
+ * turn. A conversation without a workspace, or no conversation at all, uses
+ * the server folder as before. A folder that cannot be resolved or read logs
+ * one warning and returns no instruction files instead of failing the caller.
+ * @typedef {function(Session=): Promise<InstructionLoadResult>} ConversationInstructionLoader
+ * @category Context
+ */
+export type ConversationInstructionLoader = (
+  session?: Session
+) => Promise<InstructionLoadResult>;
+
+function emptyInstructionLoad(folder: string): InstructionLoadResult {
+  return {
+    cwd: folder,
+    projectRoot: folder,
+    files: [],
+    sections: [],
+    omitted: [],
+    truncated: [],
+    bytes: 0,
+  };
+}
+
+/**
+ * @description Build the one loader of instructions for a conversation's folder
+ * @summary Prompt sections and the session info box both call the returned
+ * function so they list the same files. Each call constructs a fresh
+ * {@link InstructionContextLoader}, so concurrent conversations never share
+ * state and no cache survives a turn.
+ * @param {ConversationInstructionOptions} options - server fallback, folder resolver and discovery options.
+ * @return {ConversationInstructionLoader} loads the instruction files for one conversation.
+ * @function conversationInstructionLoader
+ * @category Context
+ */
+export function conversationInstructionLoader(
+  options: ConversationInstructionOptions
+): ConversationInstructionLoader {
+  const fallbackFolder = options.cwd ?? options.workspaceRoot;
+  return async (session?: Session): Promise<InstructionLoadResult> => {
+    let folder: string | undefined;
+    try {
+      folder =
+        session && options.folderOf
+          ? await options.folderOf(session)
+          : undefined;
+    } catch (error: unknown) {
+      log.warn(
+        `Could not resolve the instruction folder of conversation "${
+          session?.sessionId ?? ""
+        }": ${error instanceof Error ? error.message : String(error)}`
+      );
+      return emptyInstructionLoad(fallbackFolder);
+    }
+    const root = folder ?? options.workspaceRoot;
+    const cwd = folder ?? options.cwd;
+    try {
+      const loader = new InstructionContextLoader({
+        ...(options.instruction ?? {}),
+        workspaceRoot: root,
+        ...(cwd === undefined ? {} : { cwd }),
+      });
+      return await loader.load();
+    } catch (error: unknown) {
+      log.warn(
+        `Could not load instructions from folder "${
+          folder ?? fallbackFolder
+        }": ${error instanceof Error ? error.message : String(error)}`
+      );
+      return emptyInstructionLoad(folder ?? fallbackFolder);
+    }
+  };
 }

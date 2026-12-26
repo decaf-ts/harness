@@ -8,6 +8,7 @@ import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
 import {
+  INSTRUCTION_CONTEXT_SECTION,
   registerContextLoaders,
   TIME_CONTEXT_SECTION,
   type ContextWiringTarget,
@@ -108,29 +109,21 @@ describe("integration: context loaders wired into prompt assembly", () => {
       const report = newReport();
       const assembly = await prompts.assemble({ sessionId });
 
-      const instructionSections = assembly.sections.filter((section) =>
-        section.name.startsWith("harness:context:instructions:")
+      const instructionSections = assembly.sections.filter(
+        (section) => section.name === INSTRUCTION_CONTEXT_SECTION
       );
       report.assertToBe(
-        2,
+        1,
         instructionSections.length,
         "instruction section count"
-      );
-      report.assertToEqual(
-        [
-          "harness:context:instructions:00:agents-md",
-          "harness:context:instructions:01:nested-agents-md",
-        ],
-        instructionSections.map((section) => section.name),
-        "instruction section names increment in source order"
       );
 
       const rootBlock = `Instructions from AGENTS.md\n\n${ROOT_INSTRUCTIONS}`;
       const nestedBlock = `Instructions from nested/AGENTS.md\n\n${NESTED_INSTRUCTIONS}`;
-      report.assertToEqual(
-        [rootBlock, nestedBlock],
-        instructionSections.map((section) => section.text),
-        "section text blocks in source order"
+      report.assertToBe(
+        `${rootBlock}\n\n${nestedBlock}`,
+        instructionSections[0]?.text,
+        "section text keeps the file blocks in source order"
       );
 
       const rootIndex = assembly.system.indexOf(rootBlock);

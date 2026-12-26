@@ -22,6 +22,7 @@ import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
 import { registerContextLoaders } from "../../../../src/backend/core/context/wiring";
+import { conversationInstructionLoader } from "../../../../src/backend/core/context/instructions";
 import { realTarget } from "../../../../src/backend/core/tools/FileSystemService";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
 import type {
@@ -310,7 +311,7 @@ async function loadIncludedInstructions(options: {
   maxBytes?: number;
   includeUserGlobal?: boolean;
 }): Promise<{
-  files: Awaited<ReturnType<typeof registerContextLoaders>>["instructionFiles"];
+  load: Awaited<ReturnType<typeof registerContextLoaders>>["instructions"];
   sessions: SessionLogService;
   cleanup: () => void;
 }> {
@@ -348,7 +349,7 @@ async function loadIncludedInstructions(options: {
     }
   );
   return {
-    files: registered.instructionFiles,
+    load: registered.instructions,
     sessions,
     cleanup: () => {
       while (disposers.length) disposers.pop()!();
@@ -978,11 +979,9 @@ describe("session info service (unit)", () => {
       const detach = info.initialize({
         sessions: loaded.sessions,
         instructions: {
-          files: loaded.files,
-          workspaceRoot,
+          load: loaded.load,
           homeDir: home,
         },
-        folderOf: async () => workspaceRoot,
       });
       try {
         const session = await loaded.sessions.createSession({
@@ -1137,11 +1136,9 @@ describe("session info service (unit)", () => {
     const detach = info.initialize({
       sessions: loaded.sessions,
       instructions: {
-        files: loaded.files,
-        workspaceRoot: ws,
+        load: loaded.load,
         homeDir: home,
       },
-      folderOf: async () => sub,
     });
     cleanups.push(detach);
     const session = await loaded.sessions.createSession({
@@ -1170,29 +1167,30 @@ describe("session info service (unit)", () => {
     expect(linkedFile).toBeDefined();
     expect(linkedFile && "path" in linkedFile).toBe(false);
 
-    const failingInfo = new SessionInfoService();
-    const failingDetach = failingInfo.initialize({
-      sessions: loaded.sessions,
-      instructions: {
-        files: loaded.files,
-        workspaceRoot: ws,
-        homeDir: home,
-      },
+    const failingLoad = conversationInstructionLoader({
+      workspaceRoot: ws,
+      cwd: sub,
+      instruction: { includeUserGlobal: true, homeDir: home },
       folderOf: async () => {
         throw new Error("conversation folder is gone");
       },
     });
+    const failingInfo = new SessionInfoService();
+    const failingDetach = failingInfo.initialize({
+      sessions: loaded.sessions,
+      instructions: {
+        load: failingLoad,
+        homeDir: home,
+      },
+    });
     try {
-      const unresolved = (await failingInfo.instructions(session.sessionId))
+      const failingSession = await loaded.sessions.createSession({
+        title: "instruction paths failing folder",
+        model: "mock-model",
+      });
+      const unresolved = (await failingInfo.instructions(failingSession.sessionId))
         .files;
-      expect(unresolved).toHaveLength(4);
-      expect(unresolved.some((file) => "path" in file)).toBe(false);
-      const realConversationFile = posix(
-        await realTarget(join(sub, "AGENTS.md"))
-      );
-      expect(
-        unresolved.find((file) => file.name === realConversationFile)
-      ).toBeDefined();
+      expect(unresolved).toEqual([]);
     } finally {
       failingDetach();
     }

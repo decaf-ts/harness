@@ -46,7 +46,8 @@ export const TOOL_ORDER_REST = "<unlisted-tools>";
 /**
  * @description Definition of an ordered system prompt section
  * @summary Sections are sorted by `order` and then by `name`; their text is
- * interpolated and joined with blank lines when the prompt is rendered. At most
+ * interpolated and joined with blank lines when the prompt is rendered. A
+ * provider may return a promise, awaited before the section is rendered. At most
  * one section may set `complete`, in which case it replaces the normal section
  * list after assembly.
  * @interface PromptSection
@@ -59,8 +60,10 @@ export interface PromptSection {
   description?: string;
   /** Finite sort key; lower values render earlier. */
   order: number;
-  // Static text or a provider invoked synchronously with the assembly context.
-  text: string | ((context: PromptAssemblyContext) => string);
+  /** Static text or a provider, synchronous or asynchronous, run with the assembly context. */
+  text:
+    | string
+    | ((context: PromptAssemblyContext) => string | Promise<string>);
   /** When `false`, `{{variable}}` placeholders in the text are left untouched. */
   interpolate?: boolean;
   /** When `true`, this section replaces the assembled section list; only one may be active. */
@@ -702,12 +705,13 @@ export class SystemPromptService extends Service {
 
   /**
    * @description Assemble the current prompt, contexts, variables, and tools
-   * @summary Sorts sections and contexts, evaluates every provider, resolves
-   * variables, clones and filters tool schemas, applies the configured tool
-   * order, renders the system prompt, then dispatches the
+   * @summary Sorts sections and contexts, evaluates every provider (awaiting a
+   * section provider that returns a promise, including a complete section),
+   * resolves variables, clones and filters tool schemas, applies the configured
+   * tool order, renders the system prompt, then dispatches the
    * `system-prompt/assemble` waterfall and returns the transformed result. When
-   * a section is marked `complete`, that section replaces the waterfall's
-   * section list and the system prompt is re-rendered from it.
+   * a section is marked `complete`, that evaluated section replaces the
+   * waterfall's section list and the system prompt is re-rendered from it.
    * @param {PromptAssemblyContext} [context] - assembly metadata and optional `toolNames` filter.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PromptAssembly>} the final assembly, including the rendered system prompt.
@@ -741,16 +745,19 @@ export class SystemPromptService extends Service {
       variables[name] = provider(context);
     }
 
-    const sections: AssembledSection[] = sectionDefinitions.map(
-      (section) => ({
+    const sections: AssembledSection[] = await Promise.all(
+      sectionDefinitions.map(async (section) => ({
         name: section.name,
         text:
           typeof section.text === "function"
-            ? section.text(context)
+            ? await section.text(context)
             : section.text,
         interpolate: section.interpolate,
-      })
+      }))
     );
+    const completeAssembled = completeSection
+      ? sections.find((section) => section.name === completeSection.name)
+      : undefined;
     const contexts: AssembledContext[] = [...this.contexts.values()]
       .sort((left, right) =>
         left.order === right.order
@@ -809,19 +816,9 @@ export class SystemPromptService extends Service {
       assembly,
       ...args
     );
-    const finalSections =
-      completeSection !== undefined
-        ? [
-            {
-              name: completeSection.name,
-              text:
-                typeof completeSection.text === "function"
-                  ? completeSection.text(context)
-                  : completeSection.text,
-              interpolate: completeSection.interpolate,
-            },
-          ]
-        : transformed.sections;
+    const finalSections = completeAssembled
+      ? [completeAssembled]
+      : transformed.sections;
     const finalAssembly: PromptAssembly = {
       ...transformed,
       sections: finalSections,
