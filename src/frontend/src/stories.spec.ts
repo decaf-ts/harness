@@ -207,7 +207,17 @@ const PLUGIN_TEXTS = Object.fromEntries(
   })
 );
 
-setProjectAnnotations([{ decorators: [declareComponent as never, ...(storyDecorators(PLUGIN_TEXTS) as never[])] }]);
+/** The application catalogs, which Storybook serves as static assets and this spec reads from disk. */
+const APP_TEXTS = Object.fromEntries(
+  ['en', 'pt'].map((lang) => [
+    lang,
+    JSON.parse(readFileSync(join(ROOT, 'src/frontend/src/assets/i18n', `${lang}.json`), 'utf8')),
+  ])
+);
+
+setProjectAnnotations([
+  { decorators: [declareComponent as never, ...(storyDecorators({ app: APP_TEXTS, ...PLUGIN_TEXTS }) as never[])] },
+]);
 
 /**
  * The template Storybook writes for a story that gives none: the selector of `meta.component` with a binding
