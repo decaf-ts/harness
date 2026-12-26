@@ -419,7 +419,7 @@ describe('DcfHarnessChatTelemetryComponent', () => {
     expect(host.querySelector('[data-testid="turn-divider"]')).toBeNull();
     const badge = f.debugElement.query(By.directive(DcfBadgeComponent)).nativeElement as HTMLElement;
     expect(normalize(badge.textContent)).toBe('1');
-    for (const testId of ['turn-context-toggle', 'turn-injection-row', 'turn-entry-trigger']) {
+    for (const testId of ['turn-trigger', 'turn-context-toggle', 'turn-injection-row', 'turn-entry-trigger']) {
       const button = host.querySelector(`[data-testid="${testId}"] button`)!;
       expect(button.lastElementChild?.tagName, testId).toBe('NGX-DECAF-HARNESS-CHAT-ICON');
       for (const token of chatTelemetryTheme.turnRow.split(' ')) expect(button.classList.contains(token), token).toBe(true);

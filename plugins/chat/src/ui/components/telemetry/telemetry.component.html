@@ -13,10 +13,10 @@
           data-testid="turn-trigger"
           (clickEvent)="handleTogglePanel()"
         >
+          <span [ngClass]="t.turnLabel" data-slot="turn-label" data-testid="turn-label">{{ turnLabel() }}</span>
           @if (hasEntries()) {
             <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (panelOpen() ? t.turnChevronOpen : '')" />
           }
-          <span [ngClass]="t.turnLabel" data-slot="turn-label" data-testid="turn-label">{{ turnLabel() }}</span>
         </ngx-decaf-button>
       </div>
       @if (panelOpen()) {
