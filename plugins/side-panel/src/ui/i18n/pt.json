@@ -1,0 +1,15 @@
+{
+  "sidePanel": {
+    "settings": {
+      "title": "Painel lateral",
+      "description": "Como o painel lateral abre, fecha e lembra as abas.",
+      "id": "Id",
+      "closedTabs": "Abas fechadas lembradas",
+      "closedTabsHint": "Quantas abas fechadas o botão Nova aba oferece para abrir de novo. De 0 a 50.",
+      "openInNewConversation": "Abrir em conversa nova",
+      "openInNewConversationHint": "Uma conversa vazia começa com o painel aberto em Nova aba, e ele fica aberto com a primeira mensagem.",
+      "closeWithLastTab": "Fechar com a última aba",
+      "closeWithLastTabHint": "Desligado, o painel fica aberto em Nova aba depois que a última aba é fechada."
+    }
+  }
+}

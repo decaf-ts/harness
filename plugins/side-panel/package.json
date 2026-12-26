@@ -11,13 +11,17 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
     "./backend": {
       "types": "./dist/backend/index.d.ts",
       "default": "./dist/backend/index.js"
     },
     "./ui": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -29,15 +33,26 @@
       "apiVersion": 2,
       "id": "side-panel",
       "capabilities": [
-        "panels"
+        "panels",
+        "models",
+        "services",
+        "controllers"
       ],
       "entry": "./dist/index.js",
-      "reference": true
+      "reference": true,
+      "settings": {
+        "id": "side-panel.settings",
+        "title": "sidePanel.settings.title",
+        "description": "sidePanel.settings.description",
+        "order": 55
+      }
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --root ../.. plugins/side-panel/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/side-panel/tests/unit --passWithNoTests",
     "lint": "eslint ."
   },
   "keywords": [
@@ -57,10 +72,18 @@
     "@angular/common": "^21.2.17",
     "@angular/core": "^21.2.17",
     "@angular/router": "^21.2.17",
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/harness": "^0.5.0",
     "@decaf-ts/harness-core": "^0.1.0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
     "@decaf-ts/integrations": "^1.8.0",
+    "@decaf-ts/ui-decorators": "^1.8.0",
+    "@nestjs/common": "^12.5.1",
     "@ngx-translate/core": "^17.0.0",
     "reflect-metadata": "^0.2.2"
   },
@@ -74,7 +97,22 @@
     "@angular/router": {
       "optional": true
     },
+    "@decaf-ts/core": {
+      "optional": true
+    },
+    "@decaf-ts/db-decorators": {
+      "optional": true
+    },
+    "@decaf-ts/decoration": {
+      "optional": true
+    },
+    "@decaf-ts/decorator-validation": {
+      "optional": true
+    },
     "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/for-nest": {
       "optional": true
     },
     "@decaf-ts/harness": {
@@ -83,7 +121,16 @@
     "@decaf-ts/harness-core": {
       "optional": true
     },
+    "@decaf-ts/harness-plugin-sdk": {
+      "optional": true
+    },
     "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@decaf-ts/ui-decorators": {
+      "optional": true
+    },
+    "@nestjs/common": {
       "optional": true
     },
     "@ngx-translate/core": {

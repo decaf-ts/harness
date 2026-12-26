@@ -5,9 +5,10 @@
  * strip with the open tabs, a close button per tab and a `+` button that opens a launcher tab;
  * the launcher lists the panel plugins registered in `rightPanelEntries()` as "Open" cards and
  * opens the chosen plugin in a tab (entries with `showInLauncher: false` are never listed, only
- * opened through `requestRightPanelEntry`). The panel belongs to the active session: its own
- * tabs, panes and active tab. Closing the last tab closes the panel, an empty panel the person
- * opens shows one launcher, the launcher lists the tabs closed lately and a tab's right-click menu
+ * opened through `requestRightPanelEntry`). The panel belongs to the session on screen: its own
+ * tabs, panes and active tab. Closing the last tab closes the panel, unless the setting keeps it
+ * open on one "New tab"; an empty panel the person opens shows one launcher, the launcher lists
+ * the tabs closed lately and a tab's right-click menu
  * closes one, the others or all of its pane. Every tab stays mounted and the ones of other sessions and
  * workspaces are hidden, so plugin state (for example the browser session) survives a switch.
  * The tabs live in `DcfHarnessSidePanelStateService`, in the memory of the page.
@@ -953,17 +954,27 @@ export class DcfHarnessSidePanelTabsComponent {
     if (this.store.state(key)?.open && !this.tabs().some((tab) => tab.context?.key === key)) this.handleAddTab();
   }
 
-  /** Closing the last tab of a session, in any pane, closes its panel. */
+  /** Closing the last tab of a session, in any pane, closes its panel unless the setting keeps it open on "New tab". */
   private shutIfEmpty(key: string): void {
-    if (!this.tabs().some((tab) => tab.context?.key === key)) this.store.patch(key, { open: false });
+    if (this.tabs().some((tab) => tab.context?.key === key)) return;
+    if (this.store.settings().closeWithLastTab) {
+      this.store.patch(key, { open: false });
+      return;
+    }
+    // Off: a panel the person closed stays closed; any other stays open on "New tab".
+    if (this.store.state(key)?.open === false) return;
+    this.store.patch(key, { open: true });
+    if (key === this.store.key()) this.handleAddTab();
   }
 
-  /** Closed tabs of the session on screen whose entry can open. */
+  /** Closed tabs of the session on screen whose entry can open, at most the setting says. */
   protected readonly recentlyClosed = computed(() =>
-    (this.store.closedTabs()[this.store.key()] ?? []).flatMap((tab) => {
-      const entry = this.entries().find((candidate) => candidate.id === tab.entryId);
-      return entry && this.isEntryAvailable(entry) ? [{ tab, entry }] : [];
-    })
+    (this.store.closedTabs()[this.store.key()] ?? [])
+      .slice(0, this.store.settings().closedTabs)
+      .flatMap((tab) => {
+        const entry = this.entries().find((candidate) => candidate.id === tab.entryId);
+        return entry && this.isEntryAvailable(entry) ? [{ tab, entry }] : [];
+      })
   );
 
   /** Opens a closed tab again; an entry that opens per tab gets a new one. */

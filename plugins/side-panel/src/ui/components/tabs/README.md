@@ -12,9 +12,10 @@ Tabbed host of the side panel. Lists the panels registered with
   `focusRequest` (`files.panel` in the app); it skips when a modal dialog is open and is
   removed on destroy. The root shell watches the same request signal and opens the right
   region or the narrow drawer.
-- Host context inputs come from the active workspace and settings: `sessionId`, `workspaceId`,
-  `workspacePath`, `defaultEditor`, `apiBaseUrl` and `apiToken`; only names listed in the
-  entry's `hostInputs` are forwarded.
+- Host context inputs come from the page registered with `registerRightPanelPage` (`sessionId`,
+  `workspaceId`, `workspacePath`) and settings (`defaultEditor`, `apiBaseUrl`, `apiToken`); only names
+  listed in the entry's `hostInputs` are forwarded. `workspacePath` is the folder of the session on screen,
+  `undefined` until it is known.
 - `requestRightPanelEntry(id, data?)` sets `rightPanelRequest` (latest request, watched by the
   root shell to open the right region — or the narrow drawer — on every new request token) and
   `pendingRightPanelRequest` (unserved request). The panel serves the pending request once: it
@@ -68,13 +69,16 @@ While its plugin is off, the tab of an entry with no component shows the "Enable
 
 ## Opening, closing, reopening
 
-- Closing the last tab (of any pane) closes the panel. Opening an empty panel shows one "New tab".
+- Closing the last tab (of any pane) closes the panel; with the `closeWithLastTab` setting off the panel stays
+  open with one "New tab". Opening an empty panel shows one "New tab".
 - Open or closed is remembered per session from the person's own action; without one it is open when
-  the session has tabs. An empty conversation starts closed.
+  the session has tabs. An empty conversation starts closed, unless the `openInNewConversation` setting is on:
+  it then starts open on one "New tab" and keeps it with the first message.
 - The first message takes the draft's tabs and open state along; an untouched "New tab" stays behind.
 - Right click (or the context menu key) on a tab: Close, Close others, Close all, on the pane of that
   tab. There is no middle click.
-- "New tab" lists the last 8 tabs closed in the session; reopening takes one out of the list.
+- "New tab" lists the last closed tabs of the session, at most the `closedTabs` setting says (8 by default);
+  reopening takes one out of the list. A smaller number holds at once.
 - A close whose answer comes late removes only the chosen tab, in the session where it was chosen.
 
 ## Memory only

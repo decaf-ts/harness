@@ -77,6 +77,21 @@ describe('DcfHarnessSidePanelStateService', () => {
     expect(store.tabs()[0].context!.workspaceId).toBe('w2');
   });
 
+  it('offers as many closed tabs as the setting says', () => {
+    const { store } = setup();
+    const close = (id: string) =>
+      store.remember({ id, entryId: 'x', context: { key: 's1', workspaceId: 'w1', workspacePath: '' } });
+    expect(store.settings()).toEqual({ closedTabs: 8, openInNewConversation: false, closeWithLastTab: true });
+    for (let index = 0; index < 9; index += 1) close(`t${index}`);
+    expect(store.closedTabs()['s1']).toHaveLength(8);
+    store.settings.set({ ...store.settings(), closedTabs: 3 });
+    TestBed.tick();
+    expect(store.closedTabs()['s1']).toHaveLength(3);
+    store.settings.set({ ...store.settings(), closedTabs: 0 });
+    TestBed.tick();
+    expect(store.closedTabs()['s1']).toHaveLength(0);
+  });
+
   it('follows a page with no workspace, gives nothing of the page behind it, and goes back to that page', () => {
     const { store } = setup();
     store.patch('draft:w1', { open: true });

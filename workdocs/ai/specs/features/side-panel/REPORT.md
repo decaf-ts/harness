@@ -273,3 +273,68 @@ Baseline at that commit, in a tree that also held other sessions' uncommitted ch
 | `../ui/harness/right-panel/**/*.spec.ts` and `../ui/harness/workspaces/**/*.spec.ts` | 25 files, 469 passed |
 
 `git log --oneline 4819db4c..HEAD -- src/ui/harness/right-panel plugins/side-panel` was empty: nothing to bring to the plugin.
+
+### Slice 1 - a tab belongs to its page (C1 to C4)
+
+Commit `0a3d269f9f75f78f41c7bec0c271a670bdaa0199`: `DECAF-895 fix(side-panel): tell whose tab it is by its page`.
+
+- `plugins/side-panel/src/ui/components/tabs/tabs.component.spec.ts`: C4 pin `splits the pane where a tab is dropped` (passes at once on the base: 4 files, 47 passed). Uses one `dataTransfer` object (`types`, `getData`, `setData`) put on plain events with `Object.defineProperty`; panel `getBoundingClientRect` 400 by 300; `clientX` 350 on the right half splits, then a drop on a strip joins again.
+- `plugins/side-panel/src/ui/services/state.service.ts`: `belongsTo(tab, workspaceId?)` answers for an open tab's context and for a closed tab; `ClosedRightPanelTab.page` added, `remember` fills it, `mapClosed` uses `belongsTo`.
+- `plugins/side-panel/src/ui/components/tabs/tabs.component.ts`: `ofWorkspace` removed; `applyUpdate`, `fillPath` and `mayLeave` call `this.store.belongsTo(...)`. The `fillPath` effect also reads `this.store.key()`; the last clause of `fillPath` stays. `showGuests` holds a guest whose key is not on screen and whose session has no tab until that session comes on screen; `addTo` takes its context as a required argument and no longer guesses.
+- `plugins/side-panel/src/ui/registry.ts`: `RightPanelPage.workspacePath` documented as the folder of the session on screen, `undefined` until it is known.
+- Tests C1 to C3 written first in `tabs.hooks.spec.ts` and seen failing on the base:
+  - C1 `gives a tab the folder of its own session`: failed `expected '' to be '/a'`; passes.
+  - C2 `a guest of a session that is not on screen waits for it`: failed `expected [...] to have a length of +0 but got 1`; passes.
+  - C3 `renames the recently closed tabs of its own page only`: failed `expected [ 'new-a' ] to deeply equal [ 'a' ]`; passes.
+- Gates after slice 1: three typechecks exit 0; `npx eslint plugins/side-panel` exit 0; Run screen 4 files, 50 passed; `plugin-structure.test.ts` and `settings-layouts.test.ts` passed (the 2 failures then in `own-texts.test.ts` were `harness.workspaces.infoBox`, another session's work).
+
+### Slice 2 - the settings (C5 to C13, without C10)
+
+Commit `DECAF-895 feat(side-panel): let a person choose how the panel opens and closes`.
+
+- Server and model: `src/shared/constants/tables.ts` (`SIDE_PANEL_SETTINGS_TABLE`), `src/shared/models/SidePanelSettings.ts` (`DEFAULT_SIDE_PANEL_SETTINGS`, `@panel` `side-panel.settings` order 55, `closedTabs` required 0..50 number, `openInNewConversation` and `closeWithLastTab` switchers, label and hint per field), `src/shared/index.ts`; `src/backend/settings.service.ts` (`@service("harness-side-panel-settings")`, one change at a time, field rules naming the field, default for a field an older row lacks), `src/backend/settings.controller.ts` (`@Controller("side-panel")`, `GET`/`PUT settings`), `src/backend/bundle.ts` (`expose("never")(SidePanelSettings)`, model and controller each inside `ctx.effect`, no `registerAlways`); `src/backend/index.ts` exports them; `src/index.ts` also exports `./shared/index.js`.
+- `plugins/side-panel/package.json`: `./shared` export and `./ui` pointing to `./dist/shared/index.js`; capabilities `["panels", "models", "services", "controllers"]`; `decaf.plugin.settings` repeats the `@panel`; `test` and `test:unit` scripts; the eight new peers, all optional (`@decaf-ts/core`, `db-decorators`, `decoration`, `decorator-validation`, `for-nest`, `harness-plugin-sdk`, `ui-decorators`, `@nestjs/common`) with the dummy's versions.
+- `src/ui/i18n/{en,pt}.json` under `sidePanel.settings`: section title "Painel lateral" / "Side panel", description, `id`, the three labels of the plan and a hint sentence each.
+- `services/state.service.ts`: `settings` signal with the three values and the defaults until read; `PANEL_RECENTLY_CLOSED_MAX` removed; `remember` and the "New tab" list (`recentlyClosed` in the component) cut by `settings().closedTabs`; an effect keeps at most that many already remembered tabs; an effect opens an empty conversation (`draft:` plus a workspace, never `draft:` alone) when `openInNewConversation` is on and the stored `open` is `undefined`; `applySettings` takes the server answer (missing fields keep their defaults).
+- `components/tabs/tabs.component.ts`: `shutIfEmpty` keeps the panel open on "New tab" when `closeWithLastTab` is off (leaving a panel whose stored `open` is `false` alone; on screen it calls `handleAddTab()`).
+- `ui/plugin.ts`: `settings = SidePanelSettings`, `texts = { en, pt }`; `start()` injects the state service and the API tokens, has one effect that reads `store.key()` first, skips `draft:` alone, reads once and resets on failure; `loadSettings` and `saveSettings` hand the answer to `applySettings`; `saveSettings` sends `closedTabs` as a number and leaves a blank one and `id` out.
+- `evidence/lock.mjs`: writes and `--check` compares the lock entries of the root and of the six plugins of this work (`dependencies`, `devDependencies`, `peerDependencies`, `peerDependenciesMeta`, keys sorted as npm does), keeping the order of the file. Written once: `package-lock.json` 32 insertions, 0 deletions, all in the side-panel entry. `--check` exit 0.
+- `README.md`, `AGENTS.md` and `components/tabs/README.md` of the plugin updated for the settings and the page contract.
+
+Proofs of slice 2:
+
+| Check | Proof line | Result |
+| --- | --- | --- |
+| C5 | `✓ bundle.test.ts start with what the panel does today` | pass (15 tests in 1 file with C6/C7) |
+| C6 | `✓ bundle.test.ts refuse ...` (11 cases) | pass |
+| C7 | `✓ bundle.test.ts repeats the settings panel in the manifest`; `✓ bundle.test.ts registers the model and the routes, each with its disposer` | pass |
+| C8 | `✓ state.service.spec.ts offers as many closed tabs as the setting says` | pass |
+| C9 | `✓ tabs.hooks.spec.ts opens an empty conversation only when the setting says so` | pass |
+| C10 | `root-shell.component.spec.ts keeps the narrow drawer closed` | comes with the switch (slice 3) |
+| C11 | `✓ tabs.hooks.spec.ts keeps the panel open without its last tab only when the setting says so` | pass |
+| C12 | `✓ plugin.spec.ts reads the settings with the first conversation`; `✓ plugin.spec.ts keeps the defaults and asks again with the next key after a failed read` | pass |
+| C13 | `✓ plugin-structure.test.ts every plugin of the folder follows the rules` (Run structure: 77 files, 678 passed); `node -e ... sidePanel.settings.title` (`pt` "Painel lateral", `en` "Side panel") | pass, exit 0 |
+
+Gates after slice 2: `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsc -p plugins/side-panel/tsconfig.json --noEmit` exit 0; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` exit 0; `npm run lint` exit 1 with the same 2 errors in `tests/unit/core/info/session-info.test.ts` and 44 warnings as the baseline; `npx eslint plugins/side-panel` exit 0; Run settings (`npx vitest run plugins/side-panel/tests --reporter=verbose`) 1 file, 15 passed; Run screen 5 files, 55 passed; Run structure 77 files, 678 passed; C22 `node .../evidence/lock.mjs --check` exit 0.
+
+#### Deviations
+
+- `graphify update .` was not run: the dispatch page allows writing only `plugins/side-panel`, `package-lock.json` and the spec folder, and no git hook updates graphify. Nothing under `graphify-out/` was touched.
+- `workdocs/ai/reports/REPORT-side-panel-b12.md` was written as the dispatch asks; it is ignored by git and not committed.
+
+#### Decisions flagged for review
+
+- DECISION FLAGGED FOR REVIEW: `keepClosed` trims already remembered closed tabs when `closedTabs` is lowered vs only slicing the "New tab" list — the state service owns the rule, so a smaller number holds at once everywhere; raising it later does not bring the dropped tabs back.
+- DECISION FLAGGED FOR REVIEW: `applySettings(values)` on the state service hands the server answer over vs the plugin writing `store.settings.set(...)` directly — one place converts the row and fills missing fields with the defaults.
+- DECISION FLAGGED FOR REVIEW: `sidePanel.settings.id` and `sidePanel.settings.description` texts added to both catalogues vs only the three field texts and the title — the model's `@hidden() id` label and the `@panel` description name those keys.
+
+#### Documented symbols
+
+`RightPanelPage.workspacePath`; `ClosedRightPanelTab.page`; `DcfHarnessSidePanelStateService.belongsTo`, `.settings`, `.applySettings`, `.keepClosed`, `.remember`, `.mapClosed`; `DcfHarnessSidePanelTabsComponent` summary, `.shutIfEmpty`, `.recentlyClosed`, `.addTo`; `SidePanelSettings` and its fields, `DEFAULT_SIDE_PANEL_SETTINGS`; `SIDE_PANEL_SETTINGS_TABLE`; `SidePanelSettingsService` (`get`, `update`, `read`, `readOrCreate`, `change`, `repo`); `SidePanelSettingsController`; `sidePanelBundle`; `SidePanelPlugin` (`start`, `loadSettings`, `saveSettings`); `evidence/lock.mjs` header; plugin `README.md`, `AGENTS.md`, `components/tabs/README.md`.
+
+#### What the switch must know
+
+- The plugin now registers `SidePanelSettings` and `SidePanelSettingsController` in its bundle and serves `/side-panel/settings`; `settings-manifests.test.ts` and `settings-number-required.test.ts` still need their side-panel rows (slice 3).
+- The settings live in `DcfHarnessSidePanelStateService.settings`; the old shell still reads the old state service until the switch. C10 (narrow drawer stays closed for an auto-opened new conversation) is still to be proven in `root-shell.component.spec.ts`.
+- `evidence/lock.mjs` now covers the root and `side-panel`, `browser`, `files`, `git`, `terminal`, `workspaces`: run it after each manifest change of slice 3.
+- `openInNewConversation` stores `open: true` on the `draft:<workspaceId>` key only, never on `draft:` alone.

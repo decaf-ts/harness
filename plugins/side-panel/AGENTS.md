@@ -11,8 +11,14 @@
 | `src/ui/registry.ts` | nothing at run time but `@angular/core`; from `@harness/ui` types only, so that `src/ui` can import it in the switch without a circle |
 | `src/ui/shell.ts` | the plugin class, the registry and the state service: no component, so the panel stays out of the first load |
 
+## Server side
+
+- `src/shared/`: `constants/tables.ts` (`SIDE_PANEL_SETTINGS_TABLE`) and `models/SidePanelSettings.ts` (the row and the form, with the defaults and the `@panel` of the settings section).
+- `src/backend/settings.service.ts` (`SidePanelSettingsService`, `@service("harness-side-panel-settings")`) checks and persists the row; `settings.controller.ts` serves `GET` and `PUT /side-panel/settings`; `bundle.ts` registers both, each inside `ctx.effect`, and closes the generated routes with `expose("never")`.
+
 ## Tests
 
 Angular specs beside `src/ui` run with `npm run test:frontend -- '../../../plugins/side-panel/src/ui/**/*.spec.ts'`.
+Node tests of the server run with `npm --prefix plugins/side-panel run test:unit`.
 Structure tests: `cd plugins/side-panel && npm run typecheck && npm run lint`; from the repository root,
 `npx vitest run tests/unit/structure/plugin-structure.test.ts`.

@@ -50,7 +50,7 @@ function register(extra: Partial<RightPanelEntry> = {}): void {
   );
 }
 
-function mount() {
+function mount(open = true) {
   Element.prototype.scrollIntoView ??= () => undefined;
   disposePage?.();
   disposePage = registerRightPanelPage({
@@ -70,7 +70,7 @@ function mount() {
   const fixture = TestBed.createComponent(DcfHarnessSidePanelTabsComponent);
   fixture.detectChanges();
   const store = TestBed.inject(DcfHarnessSidePanelStateService);
-  store.patch(store.key(), { open: true });
+  if (open) store.patch(store.key(), { open: true });
   TestBed.tick();
   fixture.detectChanges();
   return fixture;
@@ -364,13 +364,115 @@ describe('opening, closing and reopening tabs', () => {
     for (const dispose of disposers.splice(0)) dispose();
     disposePage?.();
     disposePage = undefined;
+    setRightPanelGuests('test.term', []);
     TestBed.resetTestingModule();
     activeSessionId.set('s1');
+    sessions.set([{ sessionId: 's1' }, { sessionId: 's2' }]);
     closed.length = 0;
     sequence = 0;
   });
 
   const store = () => TestBed.inject(DcfHarnessSidePanelStateService);
+
+  it('opens an empty conversation only when the setting says so', async () => {
+    register();
+    activeWorkspaceId.set('w1');
+    activeSessionId.set(null as unknown as string);
+    const fixture = mount(false);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('draft:w1')).toBe(false);
+
+    store().settings.set({ ...store().settings(), openInNewConversation: true });
+    activeWorkspaceId.set('w2');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('draft:w2')).toBe(true);
+
+    activeSessionId.set('s9');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s9')).toBe(true);
+
+    activeSessionId.set(null as unknown as string);
+    activeWorkspaceId.set('w3');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('draft:w3')).toBe(false);
+
+    store().settings.set({ ...store().settings(), openInNewConversation: false });
+    activeWorkspaceId.set('w4');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('draft:w4')).toBe(false);
+    store().settings.set({ ...store().settings(), openInNewConversation: true });
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('draft:w4')).toBe(true);
+
+    activeWorkspaceId.set('w1');
+    activeSessionId.set('s7');
+    sessions.set([{ sessionId: 's1' }, { sessionId: 's2' }, { sessionId: 's7' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('s7')).toBe(false);
+
+    activeWorkspaceId.set(null as unknown as string);
+    activeSessionId.set(null as unknown as string);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('draft:')).toBe(false);
+    fixture.destroy();
+  });
+
+  it('keeps the panel open without its last tab only when the setting says so', async () => {
+    register();
+    activeWorkspaceId.set('w1');
+    activeSessionId.set('s1');
+    const fixture = mount();
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('s1')).toBe(false);
+
+    store().settings.set({ ...store().settings(), closeWithLastTab: false });
+    store().patch('s1', { open: true });
+    requestRightPanelEntry('test.term', undefined, { key: 'a', title: 'a' });
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s1')).toBe(true);
+
+    activeSessionId.set('s2');
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g', title: 'guest', sessionId: 's2' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest']);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s2')).toBe(true);
+
+    setRightPanelGuests('test.term', []);
+    activeSessionId.set('s1');
+    await settle(fixture);
+    store().patch('s1', { open: false });
+    requestRightPanelEntry('test.term', undefined, { key: 'h', title: 'h' });
+    await settle(fixture);
+    activeSessionId.set('s2');
+    await settle(fixture);
+    updateRightPanelTabs({ id: 'test.term', map: (key) => (key === 'h' ? null : undefined) });
+    await settle(fixture);
+    expect(store().isOpen('s1')).toBe(false);
+    expect(store().tabs().filter((tab) => tab.context?.key === 's1')).toEqual([]);
+    fixture.destroy();
+  });
 
   it('closes the panel with its last tab and offers the closed one again, only in its session', async () => {
     register();

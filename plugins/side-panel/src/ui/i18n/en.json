@@ -1,0 +1,15 @@
+{
+  "sidePanel": {
+    "settings": {
+      "title": "Side panel",
+      "description": "How the side panel opens, closes and remembers tabs.",
+      "id": "Id",
+      "closedTabs": "Closed tabs remembered",
+      "closedTabsHint": "How many closed tabs New tab offers to open again. From 0 to 50.",
+      "openInNewConversation": "Open in a new conversation",
+      "openInNewConversationHint": "An empty conversation starts with the panel open on New tab, and it stays open with the first message.",
+      "closeWithLastTab": "Close with the last tab",
+      "closeWithLastTabHint": "When off, the panel stays open on New tab after the last tab is closed."
+    }
+  }
+}

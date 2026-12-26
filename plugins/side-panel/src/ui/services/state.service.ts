@@ -3,11 +3,13 @@
  * @description The right panel of each session.
  * @summary Tabs, panes, active tab and the open state, per workspace and session, kept in the
  * memory of the page only: a reload starts again, and the panel component may be destroyed and
- * mounted again without losing them. A conversation without a session id is held per workspace
- * and follows the session once it gets one.
+ * mounted again without losing them. It also holds the three settings that open, close and
+ * remember the panel, with the defaults until the server answers. A conversation without a
+ * session id is held per workspace and follows the session once it gets one.
  */
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { DEFAULT_SIDE_PANEL_SETTINGS, type SidePanelSettings } from "../../shared/models/SidePanelSettings";
 import { onRightPanelSessionEnd, rightPanelEntries, rightPanelPage } from "../registry";
 import type { RightPanelInstance, RightPanelPage, RightPanelTabContext, RightPanelUpdate } from "../registry";
 import { leaves, removeTab } from "../helpers/split-tree";
@@ -56,9 +58,6 @@ export interface ClosedRightPanelTab {
   readonly data?: Readonly<Record<string, unknown>>;
 }
 
-/** How many closed tabs a session remembers. */
-export const PANEL_RECENTLY_CLOSED_MAX = 8;
-
 /** Key of a conversation that has no session id yet. */
 const DRAFT = "draft:";
 /** How many workspaces keep their panels, the least recently used going first. */
@@ -87,6 +86,12 @@ export class DcfHarnessSidePanelStateService {
 
   /** Tabs closed in each session, the last one first. */
   readonly closedTabs = signal<Readonly<Record<string, readonly ClosedRightPanelTab[]>>>({});
+  /** How the panel opens, closes and remembers tabs; the defaults until the server answers. */
+  readonly settings = signal<Pick<SidePanelSettings, "closedTabs" | "openInNewConversation" | "closeWithLastTab">>({
+    closedTabs: DEFAULT_SIDE_PANEL_SETTINGS.closedTabs,
+    openInNewConversation: DEFAULT_SIDE_PANEL_SETTINGS.openInNewConversation,
+    closeWithLastTab: DEFAULT_SIDE_PANEL_SETTINGS.closeWithLastTab,
+  });
 
   /** Open tabs of every session, in strip order. */
   readonly tabs = signal<RightPanelTab[]>([]);
@@ -112,6 +117,45 @@ export class DcfHarnessSidePanelStateService {
       rightPanelPage();
       untracked(() => this.enter(key));
     });
+    effect(() => {
+      const limit = this.settings().closedTabs;
+      untracked(() => this.keepClosed(limit));
+    });
+    effect(() => {
+      const key = this.key();
+      if (!this.settings().openInNewConversation) return;
+      if (!key.startsWith(DRAFT) || key === DRAFT) return;
+      if (untracked(this.docs)[key]?.open !== undefined) return;
+      untracked(() => this.patch(key, { open: true }));
+    });
+  }
+
+  /**
+   * @description Takes the settings read or saved by the server
+   * @summary A field the answer does not have keeps its default.
+   * @param {Readonly<Record<string, unknown>>} values - The row the server answered.
+   * @returns {void}
+   */
+  applySettings(values: Readonly<Record<string, unknown>>): void {
+    const { closedTabs, openInNewConversation, closeWithLastTab } = values;
+    this.settings.set({
+      closedTabs: typeof closedTabs === "number" && Number.isFinite(closedTabs)
+        ? closedTabs
+        : DEFAULT_SIDE_PANEL_SETTINGS.closedTabs,
+      openInNewConversation: typeof openInNewConversation === "boolean"
+        ? openInNewConversation
+        : DEFAULT_SIDE_PANEL_SETTINGS.openInNewConversation,
+      closeWithLastTab: typeof closeWithLastTab === "boolean"
+        ? closeWithLastTab
+        : DEFAULT_SIDE_PANEL_SETTINGS.closeWithLastTab,
+    });
+  }
+
+  /** A smaller number of closed tabs holds at once, for what is already remembered too. */
+  private keepClosed(limit: number): void {
+    const all = untracked(this.closedTabs);
+    if (Object.values(all).every((list) => list.length <= limit)) return;
+    this.closedTabs.set(Object.fromEntries(Object.entries(all).map(([key, list]) => [key, list.slice(0, limit)])));
   }
 
   /** An id no other tab of this page has. */
@@ -220,11 +264,11 @@ export class DcfHarnessSidePanelStateService {
     };
     this.closedTabs.update((all) => ({
       ...all,
-      [key]: [closed, ...(all[key] ?? [])].slice(0, PANEL_RECENTLY_CLOSED_MAX),
+      [key]: [closed, ...(all[key] ?? [])].slice(0, this.settings().closedTabs),
     }));
   }
 
-  /** Renames or drops the recently closed tabs of an entry in one workspace. */
+  /** Renames or drops the recently closed tabs of an entry in one workspace, or on the one page with no workspace. */
   mapClosed(entryId: string, workspaceId: string | undefined, map: RightPanelUpdate["map"]): void {
     this.closedTabs.update((all) =>
       Object.fromEntries(
