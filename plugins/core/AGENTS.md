@@ -30,10 +30,15 @@
   `NgxTransactionHandler` persists whole records through a repository of the browser, which a plugin does not have.
 - `src/ui/services/settings-state.service.ts`: whether the plugin of the page is on, and the row that switches it. The application
   provides one for each section; the first card of the page draws the row, and the settings items turn their controls off.
+- `src/ui/connection/`: the updates of a page. A screen injects `HARNESS_UPDATES` (provided in the injector of each plugin) and calls
+  `observe(name, id, changed)`; it knows no address and no type. `connection.service.ts` is the only place that chooses: the `connection`
+  the plugin declares, else the stored setting as it was at page load, else SSE. `ConnectionAdapter.ts` (decaf's HTTP adapter; SSE by
+  decaf's dispatcher, WebSocket by `WebSocketDispatcher.ts`) has no Angular and is loaded by `import()` on the first item. Server side:
+  `harness-update-sources` of `src/backend/core`.
 - `src/ui/services/live.service.ts` and `live-stream.ts`: the one WebSocket of the browser tab and the base class of every live stream of a screen
   (`DcfHarnessLiveStream`, exported by `@decaf-ts/harness-core/ui/shell`; the server half is `LiveStream` of the plugin sdk). `LIVE_TRANSPORT` picks the
-  carrier for the whole tab and is `"sse"`: today's streams run and no WebSocket opens. No other file creates a WebSocket
-  (`tests/unit/structure/persistent-connections.test.ts`).
+  carrier for the whole tab and is `"sse"`: today's streams run and no WebSocket opens. Besides `connection/WebSocketDispatcher.ts`, no other
+  file creates a WebSocket (`tests/unit/structure/persistent-connections.test.ts`).
 - `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`

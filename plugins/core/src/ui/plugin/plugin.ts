@@ -4,7 +4,7 @@
  */
 import type { EnvironmentProviders, Provider } from "@angular/core";
 import { Model } from "@decaf-ts/decorator-validation";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import { HarnessError, type ConnectionType } from "@decaf-ts/harness/shared";
 import { failureReason, isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { TranslationObject } from "@ngx-translate/core";
 import type { PluginPanelClass } from "./panels";
@@ -45,6 +45,11 @@ export abstract class HarnessPlugin {
    * is drawn and `settings` only names the fields `saveSettings` sends.
    */
   readonly layout?: () => Promise<new () => Model>;
+  /**
+   * The type of connection of the updates this plugin observes (`HARNESS_UPDATES`), whatever the
+   * stored setting says. Without it the setting holds.
+   */
+  readonly connection?: ConnectionType;
   /** Classes with `@panel`; a slot the application does not have is ignored. */
   readonly panels: readonly PluginPanelClass[] = [];
   /** Texts by language, under those of the application. They stay while the plugin is off. */

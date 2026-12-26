@@ -95,8 +95,13 @@ function opensStream(file: string): boolean {
   return lines.some((_, index) => isStreamOpenerAt(lines, index));
 }
 
-/** The one client file that opens a WebSocket. */
+/** The client files that open a WebSocket: the updates entry and the live channel, which is switched off. */
+const UPDATES_SOCKET = "plugins/core/src/ui/connection/WebSocketDispatcher.ts";
 const LIVE_SERVICE = "plugins/core/src/ui/services/live.service.ts";
+const SOCKET_OPENERS = [UPDATES_SOCKET, LIVE_SERVICE];
+
+/** The server folders that take an upgrade and import `ws`. */
+const SOCKET_FOLDERS = ["src/backend/server/live/", "src/backend/server/updates/"];
 
 /** Client files that still open an event stream. The list only gets shorter: a new live part extends `DcfHarnessLiveStream`. */
 const OLD_CLIENT_STREAMS = [
@@ -122,7 +127,6 @@ const OLD_SERVER_STREAMS = [
   "harness-plugin-sdk/src/shared/sse.ts",
   "plugins/browser/src/backend/screencast/sse-sink.ts",
   "plugins/files/src/backend/http/FilesExtrasController.ts",
-  "plugins/files/src/backend/http/FilesWorkspaceController.ts",
   "plugins/git/src/backend/http/GitController.ts",
   "plugins/terminal/src/backend/http/TerminalController.ts",
   "plugins/terminal/src/backend/services/TerminalLiveService.ts",
@@ -233,13 +237,13 @@ describe("one live channel", () => {
   const client = clientRoots().flatMap(sourceFiles);
   const server = serverRoots().flatMap(sourceFiles);
 
-  it("only the live service opens a WebSocket, and nobody an EventSource", () => {
-    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/)).toEqual([LIVE_SERVICE]);
+  it("only the two socket files open a WebSocket, and nobody an EventSource", () => {
+    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/)).toEqual(SOCKET_OPENERS);
     expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?EventSource\s*\(/)).toEqual([]);
   });
 
-  it("only the live service names WebSocket or EventSource, also through an alias", () => {
-    expect(matching(client, BROWSER_SOCKET_NAMES)).toEqual([LIVE_SERVICE]);
+  it("only the two socket files name WebSocket or EventSource, also through an alias", () => {
+    expect(matching(client, BROWSER_SOCKET_NAMES)).toEqual(SOCKET_OPENERS);
   });
 
   it("exempts only a class declaration extending DcfHarnessLiveStream, not a comment or a string", () => {
@@ -248,10 +252,10 @@ describe("one live channel", () => {
     expect(declaresLiveStream("export class X extends DcfHarnessLiveStream<P, D> { protected openSse() {} }")).toBe(true);
   });
 
-  it("only the live folder of the server imports ws, a default import included", () => {
+  it("only the socket folders of the server import ws, a default import included", () => {
     const found = matching(server, WS_IMPORT);
     expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((file) => !file.startsWith("src/backend/server/live/"))).toEqual([]);
+    expect(found.filter((file) => !SOCKET_FOLDERS.some((folder) => file.startsWith(folder)))).toEqual([]);
     for (const sample of [
       'import WS from "ws";',
       "import { WebSocketServer } from 'ws';",
@@ -284,13 +288,13 @@ describe("one live channel", () => {
     // A DcfHarnessLiveStream class opens its own event stream only inside `openSse`, the legacy
     // carrier while LIVE_TRANSPORT is "sse"; phase 5 removes it with the class.
     const legacy = openers.filter((file) => !declaresLiveStream(readFileSync(join(ROOT, file), "utf8"), file));
-    expect(legacy.filter((file) => file !== LIVE_SERVICE).sort()).toEqual([...OLD_CLIENT_STREAMS].sort());
+    expect(legacy.filter((file) => !SOCKET_OPENERS.includes(file)).sort()).toEqual([...OLD_CLIENT_STREAMS].sort());
   });
 
-  it("only the live folder of the server takes an upgrade", () => {
+  it("only the socket folders of the server take an upgrade", () => {
     const found = matching(server, /\bWebSocketServer\b|\bWebSocketGateway\b|["'`]upgrade["'`]/);
     expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((file) => !file.startsWith("src/backend/server/live/"))).toEqual([]);
+    expect(found.filter((file) => !SOCKET_FOLDERS.some((folder) => file.startsWith(folder)))).toEqual([]);
   });
 
   it("no other server file writes an event stream, and a listed one still does", () => {

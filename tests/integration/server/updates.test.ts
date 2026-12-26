@@ -1,0 +1,394 @@
+/**
+ * @module harness/tests/integration/server/updates.test
+ * @summary The updates entry on the real server with the files plugin, driven by the real adapter of
+ * the page: a page receives the folders it asked for and no other, by SSE and by WebSocket, also
+ * after a server restart. Needs the built plugins (`npm run build:plugins`).
+ */
+import "reflect-metadata";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import {
+  WORKSPACE_FOLDER_UPDATES as FOLDER,
+  workspaceFolderId,
+} from "../../../plugins/files/src/shared/workspace-files";
+import {
+  CONNECTION_TYPE,
+  UPDATE_EVENT,
+  updateTopic,
+  type ConnectionType,
+} from "../../../src/shared/updates";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
+import { FILES_PLUGIN } from "./files-server-support";
+import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
+
+const TOKEN = "tok-updates-7b1e9c40";
+const LISTED = "http://localhost:4210";
+const { SSE, WEBSOCKET } = CONNECTION_TYPE;
+const bearer = { authorization: `Bearer ${TOKEN}` };
+
+const root = mkdtempSync(join(tmpdir(), "harness-updates-"));
+const outside = mkdtempSync(join(tmpdir(), "harness-updates-outside-"));
+const paths = { w1: join(root, "w1"), w2: join(root, "w2") };
+for (const dir of [join(paths.w1, "src"), join(paths.w1, "src.d"), paths.w2]) mkdirSync(dir, { recursive: true });
+symlinkSync(outside, join(paths.w1, "escape-link"), "dir");
+
+process.env.HARNESS__AUTH__TOKEN = TOKEN;
+process.env.HARNESS__HOME = join(root, "home");
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__CORS__ORIGINS = LISTED;
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = paths.w1;
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What the server saw: every address asked, and the update connections open now. */
+const seen = { urls: [] as string[], streams: 0, sockets: 0, open: new Set<unknown>() };
+
+let server: HarnessServer;
+let baseUrl = "";
+let port = 0;
+let files = 0;
+const ids = { w1: "", w2: "" };
+const adapters: Array<() => void> = [];
+
+async function boot(): Promise<void> {
+  server = await bootHarness({
+    persistence: { adapter: "fs", alias: "updates", root: join(root, "data") } as any,
+    port,
+    host: "127.0.0.1",
+    patchPath: false,
+    pluginRoots: [join(process.cwd(), "node_modules")],
+    enabledPlugins: [FILES_PLUGIN],
+  });
+  baseUrl = serverUrl(server);
+  port = Number(new URL(baseUrl).port);
+  server.app.getHttpServer().on("request", (incoming: IncomingMessage, response: any) => {
+    seen.urls.push(incoming.url ?? "");
+    if (incoming.method !== "GET" || !incoming.url?.startsWith("/updates")) return;
+    seen.streams++;
+    seen.open.add(response);
+    response.on("close", () => seen.open.delete(response));
+  });
+  server.app.getHttpServer().on("upgrade", (incoming: IncomingMessage, socket: any) => {
+    seen.urls.push(incoming.url ?? "");
+    seen.sockets++;
+    seen.open.add(socket);
+    socket.on("close", () => seen.open.delete(socket));
+  });
+}
+
+/** Watched folders of every workspace. */
+function watches(): number {
+  const watch = Service.get<any>("harness-files-watch");
+  return [...watch.streamsByWorkspace.values()].reduce((sum: number, set: any) => sum + set.size, 0);
+}
+
+function write(...parts: string[]): void {
+  writeFileSync(join(...parts, `file-${++files}.txt`), "x");
+}
+
+interface Heard {
+  readonly times: () => number;
+  readonly stop: () => void;
+  until(count: number, ms?: number): Promise<unknown>;
+}
+
+function listen(adapter: ConnectionAdapter, workspaceId: string, dir: string): Heard {
+  let times = 0;
+  const stop = adapter.item(FOLDER, workspaceFolderId(workspaceId, dir), () => times++);
+  adapters.push(stop);
+  return {
+    times: () => times,
+    stop,
+    until: (count, ms = 5_000) => waitFor(async () => times, (value) => value >= count, ms, 10),
+  };
+}
+
+function page(type: ConnectionType, token: string | undefined = TOKEN): ConnectionAdapter {
+  return new ConnectionAdapter(type, { baseUrl, token: () => token });
+}
+
+/** A WebSocket page written by hand. */
+function socket(first?: unknown) {
+  const ws = new WebSocket(`${baseUrl.replace(/^http/, "ws")}/updates`);
+  const messages: unknown[] = [];
+  ws.onmessage = (message) => messages.push(JSON.parse(String(message.data)));
+  const closed = new Promise<number>((resolve) => (ws.onclose = (event) => resolve(event.code)));
+  ws.onopen = () => first !== undefined && ws.send(JSON.stringify(first));
+  return { ws, messages, closed };
+}
+
+const folder = (workspaceId: string, dir: string): string => `${updateTopic(FOLDER, workspaceFolderId(workspaceId, dir))}.*`;
+
+function post(path: string, body: unknown, headers: Record<string, string> = bearer) {
+  return request<any>(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-correlation-id": "by-hand", ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The status of one request with any header, as a browser would not let a page write it. */
+function status(method: string, path: string, headers: Record<string, string>): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const asked = httpRequest({ host: "127.0.0.1", port, method, path, headers: { ...bearer, ...headers } });
+    asked.on("upgrade", (response, upgraded) => {
+      upgraded.destroy();
+      resolve(response.statusCode!);
+    });
+    asked.on("response", (response) => {
+      resolve(response.statusCode!);
+      response.destroy();
+    });
+    asked.on("error", reject);
+    asked.end();
+  });
+}
+
+const upgradeHeaders = {
+  Connection: "Upgrade",
+  Upgrade: "websocket",
+  "Sec-WebSocket-Version": "13",
+  "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+};
+
+beforeAll(async () => {
+  await boot();
+  for (const key of ["w1", "w2"] as const) {
+    const created = await post("/workspaces", { path: paths[key], title: key });
+    expect(created.status).toBe(201);
+    ids[key] = created.body.workspace?.workspaceId ?? created.body.workspaceId;
+  }
+});
+
+afterEach(async () => {
+  while (adapters.length) adapters.pop()!();
+  await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 10_000, 20);
+});
+
+afterAll(async () => {
+  await server?.close();
+  await removeDir(root);
+  await removeDir(outside);
+  for (const name of ["AUTH__TOKEN", "HOME", "LLM__PROVIDER", "CORS__ORIGINS", "TOOLS__WORKSPACE_ROOT"]) {
+    delete process.env[`HARNESS__${name}`];
+  }
+});
+
+describe.each([SSE, WEBSOCKET])("%s", (type) => {
+  const opened = () => (type === SSE ? seen.streams : seen.sockets);
+
+  it("C01 a file created in a folder asked for is told within 2 s", async () => {
+    const adapter = page(type);
+    const updates: unknown[][] = [];
+    const heard = listen(adapter, ids.w1, ".");
+    const recorder = { class: "", refresh: async (...args: unknown[]) => void updates.push(args.slice(0, 3)) };
+    adapter.observe(recorder);
+    await heard.until(1);
+    write(paths.w1);
+    await heard.until(2, 2_000);
+    const id = folder(ids.w1, ".").split(".")[2];
+    expect(updates.at(-1)).toEqual([FOLDER, UPDATE_EVENT, id]);
+    adapter.unObserve(recorder);
+  });
+
+  it("C02 nothing else than the folder asked for is told", async () => {
+    const heard = listen(page(type), ids.w1, ".");
+    await heard.until(1);
+    write(paths.w1, "src");
+    write(paths.w2);
+    await server.sessions.createSession({ title: "not an item" } as any);
+    await wait(1_000);
+    expect(heard.times()).toBe(1);
+  });
+
+  it("C04 takes 256 topics and refuses 257", async () => {
+    const topics = Array.from({ length: 257 }, (_, index) => folder(ids.w1, `d${index}`));
+    if (type === SSE) {
+      const taken = await post("/updates/subscribe", { topics: topics.slice(1) });
+      expect([taken.status, taken.body.topics.length]).toEqual([201, 256]);
+      expect((await post("/updates/subscribe", { topics })).status).toBe(400);
+      expect((await post("/updates/unsubscribe", {})).status).toBe(201);
+      return;
+    }
+    const taken = socket({ token: TOKEN, topics: topics.slice(1) });
+    await waitFor(async () => taken.messages.length, (count) => count === 256, 10_000, 20);
+    taken.ws.close();
+    expect(await socket({ token: TOKEN, topics }).closed).toBe(1008);
+  });
+
+  it("C05 no token and a wrong token are refused and start no watch", async () => {
+    const topics = [folder(ids.w1, ".")];
+    for (const token of [undefined, "wrong"]) {
+      const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+      if (type === SSE) {
+        expect((await request(`${baseUrl}/updates?cid=x`, { headers })).status).toBe(401);
+        expect((await post("/updates/subscribe", { topics }, headers)).status).toBe(401);
+        expect((await post("/updates/unsubscribe", {}, headers)).status).toBe(401);
+      } else {
+        expect(await socket({ ...(token ? { token } : {}), topics }).closed).toBe(4401);
+      }
+    }
+    expect(watches()).toBe(0);
+  });
+
+  it("C07 the token is in no address and no log line", async () => {
+    const written: string[] = [];
+    const spies = [process.stdout, process.stderr].map((stream) =>
+      vi.spyOn(stream, "write").mockImplementation(((chunk: unknown) => (written.push(String(chunk)), true)) as never)
+    );
+    for (const method of ["log", "info", "warn", "error", "debug", "trace"] as const) {
+      spies.push(vi.spyOn(console, method).mockImplementation((...args: unknown[]) => void written.push(args.join(" "))) as never);
+    }
+    try {
+      const heard = listen(page(type), ids.w1, ".");
+      await heard.until(1);
+      write(paths.w1);
+      await heard.until(2);
+      heard.stop();
+      await wait(200);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(seen.urls.join("\n")).not.toContain(TOKEN);
+    expect(written.join("\n")).not.toContain(TOKEN);
+  });
+
+  it("C12 adds and leaves folders on the same connection", async () => {
+    const adapter = page(type);
+    const before = opened();
+    const top = listen(adapter, ids.w1, ".");
+    await top.until(1);
+    expect(watches()).toBe(1);
+    const src = listen(adapter, ids.w1, "src.d");
+    await src.until(1);
+    expect(watches()).toBe(2);
+    top.stop();
+    await waitFor(async () => watches(), (count) => count === 1, 5_000, 10);
+    write(paths.w1);
+    write(paths.w1, "src.d");
+    await src.until(2);
+    await wait(500);
+    expect(top.times()).toBe(1);
+    expect(opened() - before).toBe(1);
+  });
+
+  it("C18 three items open one connection, closed by the last one and opened again", async () => {
+    const adapter = page(type);
+    const before = opened();
+    const items = [".", "src", "src.d"].map((dir) => listen(adapter, ids.w1, dir));
+    await Promise.all(items.map((item) => item.until(1)));
+    expect([opened() - before, seen.open.size]).toEqual([1, 1]);
+    items[0].stop();
+    items[1].stop();
+    await wait(300);
+    expect(seen.open.size).toBe(1);
+    items[2].stop();
+    await waitFor(async () => seen.open.size, (size) => size === 0, 5_000, 10);
+    const again = listen(adapter, ids.w1, ".");
+    await again.until(1);
+    expect(opened() - before).toBe(2);
+  });
+
+  it("C19 after a server restart each item is told again, and later changes too", async () => {
+    const heard = listen(page(type), ids.w1, ".");
+    await heard.until(1);
+    await server.close();
+    resetHarnessProcessState();
+    write(paths.w1);
+    await boot();
+    await heard.until(2, 15_000);
+    write(paths.w1);
+    await heard.until(3, 15_000);
+  });
+});
+
+describe("access, both types and the plugin", () => {
+  it("C03 only what has a source that takes the item is accepted", async () => {
+    const good = folder(ids.w1, ".");
+    const answer = await post("/updates/subscribe", {
+      topics: [
+        good,
+        folder("unknown-workspace", "."),
+        folder(ids.w1, "../x"),
+        folder(ids.w1, "/etc"),
+        folder(ids.w1, "escape-link"),
+        "Session.*.x.*",
+        `${FOLDER}.*`,
+        "not a topic",
+      ],
+    });
+    expect([answer.status, answer.body.topics]).toEqual([201, [good]]);
+    await post("/updates/unsubscribe", {});
+  });
+
+  it("C06 a foreign Host or Origin is refused", async () => {
+    const foreign = "evil.example";
+    expect(await status("GET", "/updates", { host: `${foreign}:${port}` })).toBe(403);
+    for (const path of ["/updates/subscribe", "/updates/unsubscribe"]) {
+      expect(await status("POST", path, { origin: `http://${foreign}` })).toBe(403);
+    }
+    expect(await status("GET", "/updates", { ...upgradeHeaders, host: `${foreign}:${port}` })).toBe(403);
+    expect(await status("GET", "/updates", { ...upgradeHeaders, origin: `http://${foreign}` })).toBe(403);
+    expect(await status("GET", "/updates", upgradeHeaders)).toBe(101);
+  });
+
+  it("C09 a listed origin may send credentials, another one is not allowed", async () => {
+    const preflight = (origin: string) =>
+      fetch(`${baseUrl}/updates/subscribe`, {
+        method: "OPTIONS",
+        headers: { origin, "access-control-request-method": "POST" },
+      });
+    const listed = await preflight(LISTED);
+    expect(listed.headers.get("access-control-allow-origin")).toBe(LISTED);
+    expect(listed.headers.get("access-control-allow-credentials")).toBe("true");
+    expect((await preflight("http://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("C13 two pages of both types share one watch, ended by the last one", async () => {
+    const one = listen(page(SSE), ids.w1, ".");
+    await one.until(1);
+    const two = listen(page(WEBSOCKET), ids.w1, ".");
+    await two.until(1);
+    expect(watches()).toBe(1);
+    const [first, second] = [one.times(), two.times()];
+    write(paths.w1);
+    await Promise.all([one.until(first + 1), two.until(second + 1)]);
+    one.stop();
+    await wait(500);
+    expect(watches()).toBe(1);
+    two.stop();
+    await waitFor(async () => watches(), (count) => count === 0, 5_000, 10);
+  });
+
+  it("C14 a page that asks and never connects starts no watch", async () => {
+    expect((await post("/updates/subscribe", { topics: [folder(ids.w1, ".")] })).status).toBe(201);
+    await wait(300);
+    expect(watches()).toBe(0);
+    await post("/updates/unsubscribe", {});
+  });
+
+  it("C27 the route of the old stream is gone", async () => {
+    const old = await request(`${baseUrl}/workspaces/${ids.w1}/files/changes?dir=.`, { headers: bearer });
+    expect(old.status).toBe(404);
+  });
+
+  it("C15 turning the files plugin off ends its watches and keeps the connection", async () => {
+    const tab = socket({ token: TOKEN, topics: [folder(ids.w1, ".")] });
+    await waitFor(async () => tab.messages.length, (count) => count === 1, 5_000, 10);
+    expect(watches()).toBe(1);
+    await server.loader.disable(FILES_PLUGIN);
+    expect(watches()).toBe(0);
+    await wait(200);
+    expect(tab.ws.readyState).toBe(WebSocket.OPEN);
+    tab.ws.close();
+    await server.loader.enable(FILES_PLUGIN);
+  });
+});

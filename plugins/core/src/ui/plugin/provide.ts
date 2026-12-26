@@ -14,12 +14,14 @@ import {
   untracked,
 } from "@angular/core";
 import { addPluginTexts, isPluginActive } from "@harness/ui";
+import { DcfHarnessConnectionService, HARNESS_UPDATES } from "../connection/connection.service";
 import { registerPluginPanels } from "./panels";
 import type { HarnessPlugin } from "./plugin";
 
 /**
  * @description Registers the plugins in the application
- * @summary A plugin that is on has its own injector, its panels in their slots and its `start` run. Turned off,
+ * @summary A plugin that is on has its own injector, with `HARNESS_UPDATES` of its connection type, its panels in
+ * their slots and its `start` run. Turned off,
  * its screens leave and the injector is destroyed, with everything it created. What stays is what turns it on again:
  * what the owner of each slot keeps of a panel that is off, and the texts, which the settings section needs too.
  * @param {readonly HarnessPlugin[]} plugins - one instance of each plugin.
@@ -40,7 +42,17 @@ export function provideHarnessPlugins(plugins: readonly HarnessPlugin[]): Enviro
             onCleanup(registerPluginPanels(plugin.panels, null));
             return;
           }
-          const injector = createEnvironmentInjector([...plugin.providers], parent, plugin.id);
+          const injector = createEnvironmentInjector(
+            [
+              {
+                provide: HARNESS_UPDATES,
+                useFactory: () => inject(DcfHarnessConnectionService).for(plugin.connection),
+              },
+              ...plugin.providers,
+            ],
+            parent,
+            plugin.id
+          );
           const removePanels = registerPluginPanels(plugin.panels, injector);
           onCleanup(() => {
             removePanels();
