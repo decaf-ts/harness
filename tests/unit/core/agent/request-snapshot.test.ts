@@ -543,4 +543,28 @@ describe("request/header snapshot builder", () => {
     expect(sawTwoDigits).toBe(true);
   });
 
+  it("fits the byte limit when dropping one of two messages removes the comma", () => {
+    const extra: Record<string, string> = {};
+    for (let index = 0; index < 7; index += 1) {
+      extra[`b${index}`] = "e".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS);
+    }
+    extra.v = "e".repeat(3809);
+    const messages = [
+      { id: "m-0", role: "user", content: "x".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS) },
+      { id: "m-1", role: "user", content: "y".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS) },
+    ];
+    const payload = buildRequestHeaderPayload(
+      inputFor(
+        { model: "pdm", messages: messages as any, tools: [], extra },
+        { committedSystem: undefined }
+      )
+    );
+    expect(Buffer.byteLength(JSON.stringify(payload.request), "utf8")).toBe(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(payload.request.messages).toHaveLength(1);
+    expect(payload.request.messages?.[0].id).toBe("m-1");
+    expect(payload.request.omittedMessages).toBe(1);
+  });
+
 });

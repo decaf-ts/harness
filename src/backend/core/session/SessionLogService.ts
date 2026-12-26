@@ -1751,6 +1751,7 @@ export class SessionLogService extends Service {
       return created;
     } catch (error) {
       await unclaim?.();
+      this.eventCache.delete(event.sessionId);
       throw error;
     }
   }
