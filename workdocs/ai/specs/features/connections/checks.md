@@ -104,5 +104,5 @@ Proof: run zero | ✓ persistent-connections.test.ts each stream has its class o
 - **Settled mid-build:** none
 - **Dispatched:** none
 - **Boundary:** none
-- **Step 0 accepted by the owner:** no
+- **Step 0 accepted by the owner:** not tested by him. Reviewed and approved (`REVIEW.md`); on 2026-12-26 he was away from the computer and told the orchestrator to go on by itself, so step 1 may start. His test of steps 0 and 1 comes when he is back.
 - **Abandoned:** none
