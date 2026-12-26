@@ -328,6 +328,13 @@ export type { HarnessChatEngine } from "./workspaces/chat-engine";
 export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";
 export { HARNESS_WORKSPACE_NOTICES } from "./workspaces/workspace-notices";
 export type { WorkspaceNotices } from "./workspaces/workspace-notices";
+export { HARNESS_SESSION_FOLLOWER } from "./workspaces/session-follower";
+export type {
+  WorkspaceSessionFollower,
+  WorkspaceSessionFollowerHandle,
+  WorkspaceSessionFollowerHandlers,
+  WorkspaceSessionFollowerOptions,
+} from "./workspaces/session-follower";
 export {
   applyLiveNotice,
   noticeReadsSession,

@@ -18,6 +18,7 @@ import {
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
   HARNESS_WORKSPACE_NOTICES,
+  HARNESS_SESSION_FOLLOWER,
   HARNESS_LIVE_STREAMS,
   ThemePaletteService,
 } from '@harness/ui';
@@ -41,6 +42,7 @@ import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
 import { resolveHarnessApiBase, resolveHarnessApiToken } from './services/harness-api.client';
 import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
+import { HarnessSessionFollower } from './transport/session.follower';
 import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
 import { HarnessLiveStreamsService } from './transport/live-streams.service';
 import { HarnessApiClient } from './services/harness-api.client';
@@ -97,6 +99,7 @@ export const appConfig: ApplicationConfig = {
     }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
+    { provide: HARNESS_SESSION_FOLLOWER, useExisting: HarnessSessionFollower },
     { provide: HARNESS_LIVE_STREAMS, useExisting: HarnessLiveStreamsService },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     // Loaded with the first preview that holds a mermaid block.

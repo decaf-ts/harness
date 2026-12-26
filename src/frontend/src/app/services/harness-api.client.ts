@@ -39,6 +39,7 @@ import type {
   GoalRef,
   GoalView,
   LlmProviderDescriptor,
+  SessionPartialText,
   SkillCatalogEntry,
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
@@ -307,6 +308,8 @@ export interface HarnessSessionHistoryPage {
   records: HarnessSessionEvent[];
   hasMore: boolean;
   cursor: number;
+  /** The text written so far by the running step, only on the last page while it writes. */
+  partial?: SessionPartialText;
 }
 
 /**
