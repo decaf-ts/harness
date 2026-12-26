@@ -70,6 +70,89 @@ const GROUPS: readonly string[] = [
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 const isGroup = (value: unknown): boolean => !!value && typeof value === "object";
 
+/** The quoted names of the declaration that starts at `from` and ends at the next `;`: the members of a union or of a list. */
+function declared(file: string, from: RegExp, member = /["']([\w-]+)["']/g): string[] {
+  const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+  const start = code.search(from);
+  const names = start < 0 ? [] : [...code.slice(start, code.indexOf(";", start)).matchAll(member)].map(([, name]) => name);
+  if (!names.length) throw new Error(`No member found in ${file} at ${from}`);
+  return names;
+}
+
+const UI = "src/ui/harness";
+const TYPES = `${UI}/api/types.ts`;
+const CHAT = "plugins/chat/src";
+const taskStatuses = declared(TYPES, /const TASK_STATUSES/);
+const approvalModes = declared(`${UI}/workspaces/workspace.service.ts`, /const WORKSPACE_APPROVAL_MODES/);
+const evalTabs = declared(`${UI}/evals/harness-evals.page.ts`, /type EvalTab/);
+const commandHarnesses = declared("plugins/commands/src/shared/types.ts", /type CustomCommandHarness/);
+
+/**
+ * The members of the keys built from parts whose list the code declares, so that one missing in both languages is seen too. A key
+ * built from another kind of part is only held to have the same members in the two languages.
+ */
+const FAMILIES: Readonly<Record<string, readonly string[]>> = {
+  "harness.graph.status": taskStatuses,
+  "harness.board.status": taskStatuses,
+  "harness.graph.priority": declared(TYPES, /const TASK_PRIORITIES/),
+  "harness.board.source": declared(TYPES, /type TaskSource/),
+  "harness.projects.visibility": declared(TYPES, /type ProjectVisibility/),
+  "harness.credentials.level": declared(TYPES, /type BindingScopeType/),
+  "harness.workflow.class": declared(TYPES, /type BlockClass/),
+  "harness.workflow.badge": declared(TYPES, /type BlockMixBadge/),
+  "harness.workspaces.activity.state": [...declared(TYPES, /type WorkspaceSessionActivityState/), "archived"],
+  "harness.studio.agentic.status": [
+    ...declared(TYPES, /type AgenticRunStatus/).map((status) => (status === "cancelled" ? "stopped" : status)),
+    "idle",
+  ],
+  "harness.studio.agentic.stream": declared(`${UI}/studio/harness-agentic-run.page.ts`, /type StreamState/),
+  "harness.studio.agentic.role": declared(`${UI}/studio/harness-agentic-model.ts`, /role\?: 'user'/),
+  "harness.workspaces.session.tool": declared(`${UI}/workspaces/workspace-session-model.ts`, /state: 'pending' \| 'done'/),
+  "harness.ai.runners.healthState": declared(`${UI}/ai/types.ts`, /type HarnessRunnerHealthState/),
+  "harness.ai.runners.authState": declared(`${UI}/ai/types.ts`, /type HarnessRunnerAuthState/).map((state) =>
+    state === "not-required" ? "notRequired" : state,
+  ),
+  "harness.ai.runners.test.state": declared(`${UI}/runners/harness-runners.page.ts`, /type HarnessRunnerReadinessState/),
+  "harness.evals.tab": evalTabs,
+  "harness.evals.tabHint": evalTabs.filter((tab) => tab !== "overview"),
+  "resume.policy.value": declared(`${UI}/recovery/harness-recovery.types.ts`, /type SessionAutoResumePolicy/),
+  "resume.row.status": declared(`${UI}/recovery/harness-recovery.types.ts`, /type SessionAutoResumeStatus/),
+  "harness.workspace.approval.mode": approvalModes,
+  "harness.workspace.approval.description": approvalModes,
+  "harness.sessionsList.time": declared(`${UI}/workspaces/harness-workspace-sessions-list/harness-session-list.model.ts`, /type RelativeTimeBucket/),
+  "harness.commands.feedback.category": declared("src/shared/commands/types.ts", /const FEEDBACK_CATEGORIES/),
+  "harness.workspace.info.state": declared("src/shared/session/models.ts", /const SESSION_STATUSES/),
+  "harness.workspace.info.connectors.state": declared("src/shared/session/info.ts", /type SessionConnectorState/),
+  "harness.workspace.info.connectors.reason": declared("src/shared/session/info.ts", /type SessionConnectorReason/),
+  "harness.workspace.info.budgetState": declared(`${UI}/workspaces/workspace-api.ts`, /type HarnessBudgetState/),
+  "harness.chat.plan.state": declared(`${CHAT}/ui/components/plan-table/plan-table.model.ts`, /type ChatPlanStepStatus/),
+  "component.agent.chat_tool.state": declared(`${CHAT}/shared/types.ts`, /'input-streaming' \|/),
+  "settings.commands.harness": commandHarnesses,
+  "settings.skills.harness": commandHarnesses,
+  "settings.commands.scope": declared("plugins/commands/src/shared/types.ts", /type CustomCommandScope/),
+  "settings.skills.mode": declared("src/shared/skills/library.ts", /type SkillImportMode/),
+  "settings.hooks.status": declared("plugins/hooks/src/shared/contracts.ts", /type HookSourceStatus/),
+  "settings.hooks.errors": declared("plugins/hooks/src/shared/settings.ts", /\| "invalid-boolean"/),
+  "harness.git.selector.error": declared("plugins/git/src/ui/helpers/error-copy.ts", /const CODE_KEYS/, /: "(\w+)"/g),
+  "harness.git.selector.worktree.manager.loss": declared("plugins/git/src/shared/contracts.ts", /type GitRemovalLoss/),
+  "harness.ai.providers.address": declared("plugins/providers/src/shared/address.ts", /type ProviderAddressProblem/),
+  "harness.ai.providers.status": declared("plugins/providers/src/ui/services/providers.service.ts", /type ProviderStatus/),
+  "harness.ai.usage.account.status": declared("plugins/usage/src/ui/components/account/account.component.ts", /const STATUSES/),
+  // The role of a command has no label of its own, and a replayed roundtrip is shown by a flag of its row.
+  "component.agent.message.role": declared(`${CHAT}/shared/types.ts`, /type AgentChatRole\b/).filter((role) => role !== "command"),
+  "component.agent.message.tool.status": declared(`${CHAT}/shared/types.ts`, /type AgentChatToolPartStatus/),
+  "component.agent.chat_telemetry.status": declared(`${CHAT}/shared/types.ts`, /type AgentChatRoundtripStatus/).filter(
+    (status) => status !== "replayed",
+  ),
+  // Written as the two sides of a condition in the screen that asks for them.
+  "component.agent.chat_tool": ["hide_details", "show_details"],
+  "harness.ai.runners.spec": ["yes", "no", "modeCli", "modeNative"],
+  "harness.workspaces.session.tab": declared(`${UI}/workspaces/harness-workspace-session.page.ts`, /readonly tabs:/, /id: "([\w-]+)"/g),
+  "harness.memory.skills.blocker": [
+    ...readFileSync(`${UI}/memory/harness-memory.types.ts`, "utf8").matchAll(/(?:blockedReasons|blockers)\.push\('([\w-]+)'\)/g),
+  ].map(([, blocker]) => blocker),
+};
+
 /**
  * Every text and group of our catalogues, by its dotted key, as the screen gets them: the application wins over the plugins,
  * except that a group of a plugin wins over a string.
@@ -89,6 +172,7 @@ function catalogue(language: string): Map<string, unknown> {
 
 describe.each(["en", "pt"])("our texts: %s", (language) => {
   const texts = catalogue(language);
+  const other = catalogue(language === "en" ? "pt" : "en");
 
   it("finds the keys, those of a screen of the application, of a plugin and built from parts among them", () => {
     expect(keys).toEqual(expect.arrayContaining(["settings.failure.save", "component.agent.composer.send", "harness.ai.providers.apiKeyLabel"]));
@@ -105,6 +189,16 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
 
   it("has texts under every key built from parts", () => {
     expect(prefixes.filter((prefix) => typeof texts.get(prefix) !== "object" && !NO_TEXT.includes(prefix))).toEqual([]);
+  });
+
+  it.each(Object.entries(FAMILIES))("has a text for every member of %s", (family, members) => {
+    expect(prefixes).toContain(family);
+    expect(members.filter((member) => !isText(texts.get(`${family}.${member}`)))).toEqual([]);
+  });
+
+  it("has under a key built from parts every text that the other language has", () => {
+    const under = (key: string): boolean => prefixes.some((prefix) => key.startsWith(`${prefix}.`));
+    expect([...other.keys()].filter((key) => under(key) && isText(other.get(key)) && !isText(texts.get(key)))).toEqual([]);
   });
 
   it("has no empty name in the list of what has no text", () => {
