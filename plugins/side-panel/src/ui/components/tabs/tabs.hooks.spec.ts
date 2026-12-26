@@ -522,6 +522,7 @@ describe('opening, closing and reopening tabs', () => {
     await settle(fixture);
     expect(titles(fixture)).toEqual([]);
     expect(store().isOpen('s5')).toBe(false);
+    expect(store().state('s5')?.open).toBeUndefined();
 
     // Default options, only the server had opened the panel: it closes, and the next guest opens it again.
     activeSessionId.set('s6');
@@ -536,6 +537,83 @@ describe('opening, closing and reopening tabs', () => {
     setRightPanelGuests('test.term', [{ key: 'g6b', title: 'guest6b', sessionId: 's6' }]);
     await settle(fixture);
     expect(titles(fixture)).toEqual(['guest6b']);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+
+    // P10, default options: one list drops g and brings h; the panel stays open with h.
+    activeSessionId.set('s7');
+    await settle(fixture);
+    store().patch('s7', { open: true });
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g7', title: 'guest7', sessionId: 's7' }]);
+    await settle(fixture);
+    closeTab('harness.workspace.rightPanel.newTab');
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'h7', title: 'guest7b', sessionId: 's7' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest7b']);
+    expect(store().isOpen('s7')).toBe(true);
+    expect(store().state('s7')?.open).toBe(true);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+
+    // P10, setting off: one list drops g and brings h; no "New tab" is left beside h.
+    store().settings.set({ ...store().settings(), closeWithLastTab: false });
+    activeSessionId.set('s8');
+    await settle(fixture);
+    store().patch('s8', { open: true });
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g8', title: 'guest8', sessionId: 's8' }]);
+    await settle(fixture);
+    closeTab('harness.workspace.rightPanel.newTab');
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'h8', title: 'guest8b', sessionId: 's8' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest8b']);
+    expect(store().isOpen('s8')).toBe(true);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+
+    // P9, default options: the list becomes empty, the panel closes and forgets the open state; a later h opens it.
+    store().settings.set({ ...store().settings(), closeWithLastTab: true });
+    activeSessionId.set('s9');
+    await settle(fixture);
+    store().patch('s9', { open: true });
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g9', title: 'guest9', sessionId: 's9' }]);
+    await settle(fixture);
+    closeTab('harness.workspace.rightPanel.newTab');
+    await settle(fixture);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('s9')).toBe(false);
+    expect(store().state('s9')?.open).toBeUndefined();
+    setRightPanelGuests('test.term', [{ key: 'h9', title: 'guest9b', sessionId: 's9' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest9b']);
+    expect(store().isOpen('s9')).toBe(true);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+
+    // P9, setting off: the empty list keeps the panel on "New tab"; a later h joins it.
+    store().settings.set({ ...store().settings(), closeWithLastTab: false });
+    activeSessionId.set('s10');
+    await settle(fixture);
+    store().patch('s10', { open: true });
+    await settle(fixture);
+    setRightPanelGuests('test.term', [{ key: 'g10', title: 'guest10', sessionId: 's10' }]);
+    await settle(fixture);
+    closeTab('harness.workspace.rightPanel.newTab');
+    await settle(fixture);
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s10')).toBe(true);
+    setRightPanelGuests('test.term', [{ key: 'h10', title: 'guest10b', sessionId: 's10' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest10b', 'harness.workspace.rightPanel.newTab']);
+    expect(store().isOpen('s10')).toBe(true);
     setRightPanelGuests('test.term', []);
     fixture.destroy();
   });

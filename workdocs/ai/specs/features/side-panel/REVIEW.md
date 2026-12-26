@@ -245,3 +245,36 @@ By reading: one owner for "whose tab is it" (`belongsTo`), no constant left besi
 Tokens: not available.
 
 CHANGES REQUESTED
+
+## Re-review
+
+Commits: `022d63cb` (and `8092603d`, only lint of a test). My tests ran in a copy of `022d63cb` outside the repository, with the new code and with the old one (`8092603d`) under the same tests.
+
+| Point | Result |
+| --- | --- |
+| Finding 1, the token | closed at the cause: `P1 sent ["Bearer tok"]`; the test `reads the settings with the token of the login` fails with the old code |
+| Finding 2, setting off (P2a, P2b) | closed: one "New tab" in both; the test of C11 fails with the old code |
+| Empty panel with the default options | closes, but stores `open: false`: finding 3 |
+| Second cut of `recentlyClosed` | gone |
+
+### 3. Major, new: with the default options the server closes the panel of the person and hides the next terminal
+
+`plugins/side-panel/src/ui/components/tabs/tabs.component.ts:819`, in `showGuests`: `shutIfEmpty` runs right after the removal, before the new tabs of the same list are added, and stores `open: false`.
+The person opened the panel, closed "New tab" and is left with the terminal of the agent:
+
+| Default options | Old code | `022d63cb` |
+| --- | --- | --- |
+| one list drops terminal `g` and brings `h` (P10) | open, `["h"]` | `[false,false,["h"]]`: the panel closes with `h` inside |
+| the list becomes empty, a later one brings `h` (P9) | open, `["h"]` | `[false,false,["h"]]`: `h` stays hidden |
+
+Each row is `[isOpen, stored open, tabs]`. The new test covers the next guest only when nothing was stored. With the setting off the same order leaves a useless "New tab" beside `h` (P10: `["h", "New tab"]`, before `["h"]`).
+
+Smallest correction: decide after the new guests are in, only for the sessions left with no tab; with the default options forget the stored `open` (`patch(key, { open: undefined })`) instead of storing `false`, so the panel
+closes when empty and opens with the next guest. Add P9 and P10 to C11, with the setting on and off.
+
+Right: a panel the person closed stays closed when the server ends the tab of a hidden session, with the setting on and off.
+
+Gates: the three type checks exit 0; `npm run lint` with no error; the 56 tests of the delivery in Run screen pass, 3 of my 11 fail (finding 3); `session-info.test.ts` and the two structure tests of a plugin pass. The other structure tests were not run again.
+Tokens: not available.
+
+CHANGES REQUESTED

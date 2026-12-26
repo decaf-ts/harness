@@ -802,6 +802,7 @@ export class DcfHarnessSidePanelTabsComponent {
   /** Puts the guest tabs of every entry in line with what the server lists, one per key in each panel. */
   private showGuests(all: Readonly<Record<string, readonly RightPanelGuest[]>>): void {
     const current = this.store.key();
+    const emptied = new Set<string>();
     for (const [entryId, guests] of Object.entries(all)) {
       // A guest without a session belongs to the panel on screen; with one, to that session's panel.
       const listed = new Set(
@@ -815,8 +816,7 @@ export class DcfHarnessSidePanelTabsComponent {
         const key = tab.context?.key ?? current;
         if (listed.has(this.guestKey(key, entryId, tab.instance.key))) continue;
         this.store.remove(tab.id);
-        // The server ended the tab: with the setting off the panel stays on "New tab"; with it on, a panel the person had open closes.
-        if (!this.store.settings().closeWithLastTab || this.store.state(key)?.open) this.shutIfEmpty(key);
+        emptied.add(key);
       }
       for (const { sessionId, ...instance } of guests) {
         const key = sessionId ?? current;
@@ -836,6 +836,16 @@ export class DcfHarnessSidePanelTabsComponent {
         const context = own ?? (key === current ? this.contextOf() : undefined);
         if (!context) continue;
         this.addTo(key, { entryId, instance, guest: true }, context);
+      }
+    }
+    for (const key of emptied) {
+      // Only after the new tabs of the same list are in: a session that got a tab is not empty.
+      if (this.tabs().some((tab) => tab.context?.key === key)) continue;
+      if (!this.store.settings().closeWithLastTab) {
+        this.shutIfEmpty(key);
+      } else if (this.store.state(key)?.open) {
+        // Default options: forget the open state instead of storing false, so the next guest opens the panel.
+        this.store.patch(key, { open: undefined });
       }
     }
   }
