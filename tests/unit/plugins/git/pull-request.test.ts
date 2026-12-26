@@ -652,6 +652,63 @@ describe("pull-request view against GitHub (unit)", () => {
     }
   });
 
+  it("PR4 a failed command that says it requires authentication is signed out", async () => {
+    const ctx = await setup();
+    try {
+      const repo = await githubRepo(ctx.workspaces, "auth-error");
+      git(repo.repo, "checkout", "-q", "-b", "feature/x");
+      commitFile(repo.repo, "b.txt", "b\n", "feat: b");
+      await ctx.gh.setAnswers([
+        {
+          exit: 1,
+          stdout: JSON.stringify({
+            errors: [{ message: "API requires authentication" }],
+          }),
+        },
+      ]);
+      expect((await pullRequestService().view(repo.workspaceId)).blocked).toBe(
+        "gh-signed-out"
+      );
+      await ctx.gh.setAnswers([
+        { exit: 1, stderr: "gh: HTTP 401: Bad credentials (HTTP 401)" },
+      ]);
+      expect((await pullRequestService().view(repo.workspaceId)).blocked).toBe(
+        "gh-signed-out"
+      );
+    } finally {
+      await teardown(ctx);
+    }
+  });
+
+  it("PR1 a template that speaks of authentication does not sign the person out", async () => {
+    const ctx = await setup();
+    try {
+      const repo = await githubRepo(ctx.workspaces, "template-auth");
+      git(repo.repo, "checkout", "-q", "-b", "feature/x");
+      commitFile(repo.repo, "b.txt", "b\n", "feat: b");
+      for (const body of [
+        "- [ ] The endpoint requires authentication",
+        "- [ ] Returns HTTP 401 when signed out",
+        "- [ ] tested",
+      ]) {
+        await ctx.gh.setAnswers([
+          graphAnswer({
+            defaultBranchRef: { name: "main", target: { oid: repo.main } },
+            headRef: { target: { oid: null } },
+            pullRequestTemplates: [{ filename: "PULL_REQUEST_TEMPLATE.md", body }],
+          }),
+        ]);
+        const view = await pullRequestService().view(repo.workspaceId);
+        expect({ body, blocked: view.blocked }).toEqual({
+          body,
+          blocked: undefined,
+        });
+      }
+    } finally {
+      await teardown(ctx);
+    }
+  });
+
   it("PR5 a fork proposes to its parent", async () => {
     const ctx = await setup();
     try {

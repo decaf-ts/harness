@@ -66,6 +66,13 @@ import type { GitRepositoryService } from "./GitRepositoryService.js";
 /** What a remote name may look like before it is passed as an argument. */
 const SAFE_REMOTE = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
 
+/** Words of an error output that mean `gh` needs a sign-in. */
+const SIGN_OUT_PATTERN =
+  /\bHTTP 401\b|requires authentication|not logged into|must authenticate|Bad credentials/i;
+
+/** Words of an error output that mean the account does not see the repository. */
+const NOT_FOUND_PATTERN = /Could not resolve to a Repository|HTTP 404/i;
+
 /** Options of one pull-request read: the target selection plus the typed base. */
 export interface GitPullRequestOptions extends GitTargetOptions {
   /** Base branch typed by the person; absent uses the default branch of the base repository. */
@@ -433,8 +440,8 @@ export class GitPullRequestService extends Service {
       return verdict(view, { "github-unreachable": true });
     }
 
-    const combined = `${read.stderr}\n${read.stdout}`;
-    if (read.exitCode === 4 || /\bHTTP 401\b|requires authentication|not logged into/i.test(combined)) {
+    // gh says with code 4 that a sign-in is needed.
+    if (read.exitCode === 4) {
       return verdict(view, { "gh-signed-out": true });
     }
     let envelope: {
@@ -446,38 +453,40 @@ export class GitPullRequestService extends Service {
     } catch {
       envelope = undefined;
     }
-    if (envelope === undefined) {
-      if (/Could not resolve to a Repository|HTTP 404/i.test(combined)) {
-        return verdict(view, { "repository-not-found": true });
-      }
-      return verdict(view, { "github-unreachable": true });
-    }
-    const errors = envelope.errors ?? [];
+    const errors = envelope?.errors ?? [];
     if (errors.length > 0) {
-      if (
-        errors.some(
-          (error) =>
-            error.type === "NOT_FOUND" ||
-            /Could not resolve to a Repository/i.test(error.message ?? "")
-        )
-      ) {
-        return verdict(view, { "repository-not-found": true });
-      }
+      // The words of a GraphQL error are read as error output; the repository
+      // text (templates and all) never is.
       if (
         errors.some((error) =>
-          /requires authentication|must authenticate|Bad credentials/i.test(
-            error.message ?? ""
-          )
+          SIGN_OUT_PATTERN.test(error.message ?? "")
         )
       ) {
         return verdict(view, { "gh-signed-out": true });
       }
+      if (
+        errors.some(
+          (error) =>
+            error.type === "NOT_FOUND" ||
+            NOT_FOUND_PATTERN.test(error.message ?? "")
+        )
+      ) {
+        return verdict(view, { "repository-not-found": true });
+      }
       return verdict(view, { "github-unreachable": true });
     }
     if (read.exitCode !== 0) {
-      if (/Could not resolve to a Repository|HTTP 404/i.test(combined)) {
+      // A failed command is read by its error output only: stderr and errors[].
+      if (SIGN_OUT_PATTERN.test(read.stderr)) {
+        return verdict(view, { "gh-signed-out": true });
+      }
+      if (NOT_FOUND_PATTERN.test(read.stderr)) {
         return verdict(view, { "repository-not-found": true });
       }
+      return verdict(view, { "github-unreachable": true });
+    }
+    // Exit 0: trust only the JSON answer.
+    if (envelope === undefined) {
       return verdict(view, { "github-unreachable": true });
     }
     const repo = envelope.data?.repository;
