@@ -24,7 +24,7 @@ import type { SessionSummary, WorkspaceView } from '../../api/types';
 import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
 import type { HarnessApiMethod } from '../../testing/harness-fixtures';
 import { harnessWorkspaceSessionsListTheme } from './theme';
-import { onRightPanelSessionEnd } from '../../right-panel/harness-right-panel/right-panel.registry';
+import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 
 function createFakeHarnessApi(overrides: Partial<Record<HarnessApiMethod, Mock>> = {}): Record<HarnessApiMethod, Mock> {
   const base = createHarnessApi<Mock>((implementation) => vi.fn(implementation));

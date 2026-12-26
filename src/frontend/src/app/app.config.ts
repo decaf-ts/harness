@@ -20,8 +20,8 @@ import {
   HARNESS_WORKSPACE_NOTICES,
   HARNESS_LIVE_STREAMS,
   ThemePaletteService,
-  requestRightPanelEntry,
 } from '@harness/ui';
+import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
 import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';

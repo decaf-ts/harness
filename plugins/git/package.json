@@ -134,6 +134,7 @@
     "@decaf-ts/harness-core": "^0.1.0",
     "@decaf-ts/harness-files": "^0.1.0",
     "@decaf-ts/harness-providers": "^0.1.0",
+    "@decaf-ts/harness-side-panel": "^0.1.0",
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/logging": "^1.0.0",
     "@nestjs/common": "^12.5.1",
@@ -163,6 +164,9 @@
       "optional": true
     },
     "@decaf-ts/harness-providers": {
+      "optional": true
+    },
+    "@decaf-ts/harness-side-panel": {
       "optional": true
     },
     "@decaf-ts/integrations": {

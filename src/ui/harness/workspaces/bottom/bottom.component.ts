@@ -34,8 +34,8 @@ import {
   componentOf,
   requestComponent,
   retryComponent,
-} from '../../right-panel/harness-right-panel/lazy-component';
-import { isPluginActive } from '../../right-panel/harness-right-panel/plugin-activity';
+} from '../../plugins/lazy-component';
+import { isPluginActive } from '../../plugins/plugin-activity';
 import { WorkspaceService } from '../workspace.service';
 import { WORKSPACE_BOTTOM_KEY, workspaceBottomEntry } from './bottom.registry';
 import type { WorkspaceBottomEntry } from './bottom.registry';

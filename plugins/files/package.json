@@ -139,7 +139,8 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.43.15",
-    "@decaf-ts/harness-core": "^0.1.0"
+    "@decaf-ts/harness-core": "^0.1.0",
+    "@decaf-ts/harness-side-panel": "^0.1.0"
   },
   "peerDependenciesMeta": {
     "@angular/common": {
@@ -182,6 +183,9 @@
       "optional": true
     },
     "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@decaf-ts/harness-side-panel": {
       "optional": true
     }
   },

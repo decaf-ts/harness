@@ -5,9 +5,9 @@ import {
   HarnessUiApi,
   WorkspaceService,
   currentNewSessionIsolation,
-  pendingRightPanelRequest,
   setActivePlugins,
 } from "@harness/ui";
+import { pendingRightPanelRequest } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import {

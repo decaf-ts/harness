@@ -7,7 +7,7 @@
  * plugin is active; when the plugin is off the row keeps only the workspace.
  */
 import { signal, type EnvironmentInjector, type Type } from '@angular/core';
-import type { ComponentLoader } from '../right-panel/harness-right-panel/lazy-component';
+import type { ComponentLoader } from '../plugins/lazy-component';
 
 /** One component registered for the worktree seat of a new conversation. */
 export interface WorkspaceWorktreeEntry {

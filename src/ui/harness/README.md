@@ -34,8 +34,8 @@ contract as well.
 `HarnessWorkspaceFilesTab` lives in the files plugin (`@decaf-ts/harness-files/ui`,
 `plugins/files/src/ui/components/tab/`) and follows the same contract;
 the app registers it as the right-panel entry `files.panel` with host inputs `workspaceId`,
-`workspacePath` and `defaultEditor`. The right-panel host forwards those active-workspace values
-plus `sessionId`, `apiBaseUrl` and `apiToken` when listed in `hostInputs`, handles `Mod+P` by
+`workspacePath` and `defaultEditor`. The side panel host (`plugins/side-panel`) forwards the values
+of the page registered with `registerRightPanelPage` plus `sessionId`, `apiBaseUrl` and `apiToken` when listed in `hostInputs`, handles `Mod+P` by
 requesting the entry with a fresh `focusRequest`, and the root shell shows the region or drawer.
 `DcfHarnessComposerInsertService` is the root signal bridge behind `WORKSPACE_FILES_CHAT`: the
 chat component applies each insertion request once through `insertAtCursor`.

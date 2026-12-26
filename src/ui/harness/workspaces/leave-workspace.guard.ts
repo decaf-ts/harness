@@ -1,11 +1,11 @@
 /**
- * @module ui/harness/right-panel/leave-workspace.guard
+ * @module ui/harness/workspaces/leave-workspace.guard
  * @description The question asked on every route out of a workspace.
  */
 import { inject } from "@angular/core";
 import type { CanDeactivateFn } from "@angular/router";
-import { WorkspaceService } from "../workspaces/workspace.service";
-import { mayLeaveRightPanelWorkspace } from "./harness-right-panel/right-panel.registry";
+import { WorkspaceService } from "./workspace.service";
+import { mayLeaveRightPanelWorkspace } from "@decaf-ts/harness-side-panel/ui/registry";
 
 /**
  * @description Asks before the browser Back button, a link or a page leaves the workspace

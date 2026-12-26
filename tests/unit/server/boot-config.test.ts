@@ -497,6 +497,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-workspaces",
           "@decaf-ts/harness-usage",
           "@decaf-ts/harness-chat",
+          "@decaf-ts/harness-side-panel",
           "cli-plugin",
         ],
         resolved.enabledPlugins,
@@ -559,6 +560,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-workspaces",
             "@decaf-ts/harness-usage",
             "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
           ],
           unset.enabledPlugins,
           "default plugins present with no env list"
@@ -572,7 +574,12 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "DEFAULT_ENABLED_PLUGINS contains the open-in-app plugin"
         );
         report.assertToEqual(
-          ["@decaf-ts/harness-core", "@decaf-ts/harness-workspaces", "@decaf-ts/harness-chat"],
+          [
+            "@decaf-ts/harness-core",
+            "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
+          ],
           [...configModule.LOCKED_PLUGINS],
           "LOCKED_PLUGINS holds the plugins the screens need"
         );
@@ -589,6 +596,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-workspaces",
             "@decaf-ts/harness-usage",
             "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
           ],
           configModule.resolveEnabledPlugins([], []),
           "resolveEnabledPlugins returns the defaults"
@@ -609,6 +617,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-workspaces",
             "@decaf-ts/harness-usage",
             "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
             "my-plugin",
           ],
           withOther.enabledPlugins,
@@ -630,6 +639,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-workspaces",
             "@decaf-ts/harness-usage",
             "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
           ],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
@@ -664,6 +674,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-workspaces",
           "@decaf-ts/harness-usage",
           "@decaf-ts/harness-chat",
+          "@decaf-ts/harness-side-panel",
         ],
         resolveEnabledPlugins([], []),
         "the default plugins, in order"

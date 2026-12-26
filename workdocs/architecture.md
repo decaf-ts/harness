@@ -456,10 +456,10 @@ composes these libraries and owns routing, shell layout, and transport.
   session tab bar (`WorkspaceTopbarComponent`); the sidebar hosts the session
   list; `WorkspaceChatComponent` projects `AgentChatService` into the
   `@harness/agent` conversation/composer and hosts model/reasoning/approval
-  selectors and the `@` file-reference picker; the right panel is a tabbed
-  host (`app/components/shell/right/`) fed by `rightPanelEntries()` in
-  `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts` (ordered, signal-reactive entries;
-  `browser-panel.registration.ts` registers the browser panel on import).
+  selectors and the `@` file-reference picker; the right panel is the tabbed
+  host of `plugins/side-panel` (mounted from `@decaf-ts/harness-side-panel/ui`),
+  fed by `rightPanelEntries()` in `plugins/side-panel/src/ui/registry.ts` (ordered, signal-reactive entries);
+  the Workspaces plugin registers the page the panel follows, and the plugins register their panels in `/ui/shell`.
   The session info is not a tab: an icon of the top bar, between its two buttons
   (region `actions`), opens a floating box of `plugins/workspaces`. Shared page
   state lives in `WorkspacePageService`.
@@ -480,8 +480,8 @@ composes these libraries and owns routing, shell layout, and transport.
   `GET /plugins/ui-contributions` (with revision comparison via `?rev=`). The
   client mirrors the declaration/contribution model in
   `app/runtime/contributions/` (`ContributionCatalog`: ordered registration,
-  priority shadowing/dedupe, nested anchors, theme isolation) and the
-  `app/plugins/` right-panel registry. Anything rendered dynamically is
+  priority shadowing/dedupe, nested anchors, theme isolation); the side panel
+  registry lives in `plugins/side-panel/src/ui/registry.ts`. Anything rendered dynamically is
   registered through the Angular dynamic-component plumbing so production
   tree-shaking keeps the constructors.
 
@@ -602,7 +602,7 @@ channel.
   frames to the client.
 - The client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/`)
   reconciles by revision and remounts only what changed; the Angular shell also
-  keeps a right-panel registry (`right-panel.registry.ts` in `src/ui/harness/right-panel`) for
+  keeps the side panel registry (`plugins/side-panel/src/ui/registry.ts`) for
   workspace tabs.
 
 Keys and precedence:
@@ -764,7 +764,7 @@ parallel runtime.
 | Core services and invariants | `harness/src/backend/core/AGENTS.md`, `harness/src/backend/core/**` |
 | Client app, shell, routes, page slots | `harness/src/frontend/src/app/AppRoutes.ts`, `harness/src/frontend/src/app/slots/**`, `harness/src/frontend/src/app/services/page-slots.service.ts` |
 | Shared UI libraries (slots, harness screens, agent, gen-ui) | `plugins/core/src/ui/slots/README.md`, `harness/src/ui/harness/README.md`, `harness/src/ui/**` |
-| Client contribution plane and right-panel registry | `harness/src/frontend/src/app/runtime/contributions/**`, `harness/src/frontend/src/app/plugins/right-panel.registration.ts` |
+| Client contribution plane and side panel registry | `harness/src/frontend/src/app/runtime/contributions/**`, `harness/plugins/side-panel/src/ui/registry.ts` |
 | Manifest, loader, lifecycle, trust | `harness/src/backend/plugins/types.ts`, `harness/src/backend/plugins/PluginLoaderService.ts`, `harness/src/backend/plugins/AGENTS.md` |
 | Plugin HTTP routes, reserved prefixes, route auth | `harness/src/backend/plugins/PluginHttpRegistry.ts`, `harness/src/backend/server/bootstrap.ts` |
 | Catalog, keys, slots, precedence | `harness/src/backend/plugins/contributions/ContributionRegistry.ts`, `harness/PARITY.md` §4.3 |

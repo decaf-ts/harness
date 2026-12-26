@@ -186,10 +186,10 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
-  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage` and `@decaf-ts/harness-chat` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat` and `@decaf-ts/harness-side-panel` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
-  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`) can never be turned off or removed: neither
+  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`) can never be turned off or removed: neither
   those options, the patch overlay, the routes nor the `harness_plugins` tool reach them. The
   creator bundle always registers the five first-party `SKILL.md` roots at
   rank 50 and, when the gated decaf subset is available, the decaf provider at
@@ -249,7 +249,7 @@ src/
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
-  harness/     shell, chat, settings, workspaces, right panel (tabs held in the memory of the page, per workspace and session), projects, workflow, graph, evals and shared UI
+  harness/     shell, chat, settings, workspaces, shared plugin helpers (`plugins/`: lazy loading and active plugins), projects, workflow, graph, evals and shared UI
   slots/       slot contribution components
   agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
   files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)
@@ -282,7 +282,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
-  side-panel/  the shell of the side panel (tabs, launcher, split panes), a copy not in use yet (`decaf.plugin.reference`); `src/ui/harness/right-panel` is what runs
+  side-panel/  the side panel, on and locked: tabs, launcher and split panes (`plugins/side-panel/src/ui`, `@decaf-ts/harness-side-panel/ui`, `.../ui/shell`, `.../ui/registry`), the page registered by the Workspace, and its three settings (`closedTabs`, `openInNewConversation`, `closeWithLastTab`) at `/side-panel/settings`
   skills/      Settings > Skills: the preferences form, the global skills folder with import, preview and delete, and its client (`plugins/skills/src/ui`, `@decaf-ts/harness-skills/ui`); the registry, the folder routes and the stored preferences stay in core
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
@@ -382,7 +382,8 @@ Hard rules (from the library contract):
   `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
   (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
   `@decaf-ts/harness-chat/shared`, and from the core plugin only `@decaf-ts/harness-core/ui/markdown`, the Markdown reader, and the menu
-  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui/menu`, which `harness-workspace-sessions-list` still uses. The sources under `src/ui/harness`
+  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui/menu`, which `harness-workspace-sessions-list` still uses; and from the side panel plugin only
+  `@decaf-ts/harness-side-panel/ui/registry`, which has nothing of `@harness/ui` at run time. The sources under `src/ui/harness`
   and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library). The
   workspace files tab is plugin UI in `plugins/files/src/ui`, imported as

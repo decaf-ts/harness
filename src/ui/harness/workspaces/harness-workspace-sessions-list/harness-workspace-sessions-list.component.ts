@@ -47,7 +47,7 @@ import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
 import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
 import { DcfHarnessModalSectionComponent } from "../../modal/harness-modal-section/harness-modal-section.component";
-import { forgetRightPanelSession } from "../../right-panel/harness-right-panel/right-panel.registry";
+import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { forkJoin } from "rxjs";

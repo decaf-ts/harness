@@ -8,7 +8,7 @@
  * the host picks up entries registered after it mounted.
  */
 import { signal, type EnvironmentInjector } from '@angular/core';
-import type { ComponentLoader } from '../../right-panel/harness-right-panel/lazy-component';
+import type { ComponentLoader } from '../../plugins/lazy-component';
 
 /** One plugin action registered for the Workspace topbar. */
 export interface WorkspaceTopbarEntry {

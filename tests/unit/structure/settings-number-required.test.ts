@@ -16,6 +16,7 @@ const MODELS = [
   "plugins/browser/src/shared/models/BrowserSettings.ts",
   "plugins/memory/src/shared/models/MemorySettings.ts",
   "plugins/modlens/src/shared/models/ModlensSettings.ts",
+  "plugins/side-panel/src/shared/models/SidePanelSettings.ts",
   "plugins/terminal/src/shared/models/TerminalSettings.ts",
   "plugins/workflow/src/shared/models/WorkflowPreferences.ts",
   "plugins/workspaces/src/shared/models/WorkspaceSettings.ts",

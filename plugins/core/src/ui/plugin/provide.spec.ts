@@ -3,15 +3,17 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import {
-  DcfHarnessRightPanelStateService,
   HarnessPreferencesService,
-  HarnessRightPanelComponent,
   WorkspaceService,
-  requestRightPanelEntry,
-  rightPanelEntries,
   setActivePlugins,
   workspaceBranchEntry,
 } from "@harness/ui";
+import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
+import {
+  DcfHarnessSidePanelStateService,
+  requestRightPanelEntry,
+  rightPanelEntries,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,7 +85,13 @@ describe("provideHarnessPlugins", () => {
         provideRouter([]),
         {
           provide: WorkspaceService,
-          useValue: { activeSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null) },
+          useValue: {
+            activeSessionId: signal(null),
+            draftSessionId: signal(null),
+            activeWorkspaceId: signal(null),
+            activeWorkspace: signal(null),
+            sessions: signal([]),
+          },
         },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
         // Notes comes first: its panels wait for the owner of their slots.
@@ -142,7 +150,7 @@ describe("provideHarnessPlugins", () => {
   });
 
   function mountPanel() {
-    const fixture = TestBed.createComponent(HarnessRightPanelComponent);
+    const fixture = TestBed.createComponent(DcfHarnessSidePanelTabsComponent);
     const el = fixture.nativeElement as HTMLElement;
     const find = <T extends HTMLElement>(id: string) => el.querySelector<T>(`[data-testid="harness-right-panel-${id}"]`);
     const step = (): void => {
@@ -150,7 +158,7 @@ describe("provideHarnessPlugins", () => {
       fixture.detectChanges();
     };
     fixture.detectChanges();
-    const store = TestBed.inject(DcfHarnessRightPanelStateService);
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
     store.patch(store.key(), { open: true });
     step();
     return { fixture, el, find, step, screen: () => el.querySelector("ngx-decaf-test-note")?.textContent };

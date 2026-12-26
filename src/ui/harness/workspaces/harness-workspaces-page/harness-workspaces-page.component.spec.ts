@@ -35,7 +35,7 @@ import {
 } from '../../testing/harness-ui-testing';
 import type { WorkspaceSessionStateTone } from './theme';
 import { harnessWorkspacesPageTheme } from './theme';
-import { onRightPanelSessionEnd } from '../../right-panel/harness-right-panel/right-panel.registry';
+import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 
 const WORKSPACES = [
   workspaceView({ workspaceId: 'ws-1', title: 'Main workspace' }),

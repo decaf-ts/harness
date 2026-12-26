@@ -1,6 +1,8 @@
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
-import { rightPanelEntries, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry, workspaceTopbarEntries, workspaceWorktreeEntry } from "@harness/ui";
+import { WorkspaceService, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry, workspaceTopbarEntries, workspaceWorktreeEntry } from "@harness/ui";
+import { rightPanelEntries, rightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
 import { provideTranslateService } from "@ngx-translate/core";
 import { getPluginContributions, panel } from "@decaf-ts/ui-decorators/plugin";
 import { afterEach, describe, expect, it } from "vitest";
@@ -99,6 +101,43 @@ describe("WorkspacesPlugin", () => {
     expect(workspaceTopbarEntries()).toEqual([]);
     dispose = registerPluginPanels([ActionPanel], null);
     expect(workspaceTopbarEntries()).toEqual([]);
+  });
+
+  it("gives the Workspace to the side panel", () => {
+    const activeSessionId = signal<string | null>("s1");
+    const draftSessionId = signal<string | null>(null);
+    const activeWorkspaceId = signal<string | null>("w1");
+    const activeWorkspace = signal<{ path: string } | null>({ path: "/repo" });
+    const sessions = signal([{ sessionId: "s1" }]);
+    let built = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        provideHarnessPlugins([new WorkspacesPlugin()]),
+        {
+          provide: WorkspaceService,
+          useFactory: () => {
+            built += 1;
+            return { activeSessionId, draftSessionId, activeWorkspaceId, activeWorkspace, sessions };
+          },
+        },
+      ],
+    });
+    setActivePlugins(["workspaces"]);
+    TestBed.tick();
+    // The start registers the page without building the Workspace: the first reading builds it.
+    expect(built).toBe(0);
+    const page = rightPanelPage();
+    expect(page).toBeDefined();
+    expect(page!.sessionId()).toBe("s1");
+    expect(page!.draftSessionId?.()).toBeNull();
+    expect(page!.workspaceId()).toBe("w1");
+    expect(page!.workspacePath()).toBe("/repo");
+    expect(page?.hasSession?.("s1")).toBe(true);
+    expect(page?.hasSession?.("s2")).toBe(false);
+    expect(built).toBe(1);
+    TestBed.resetTestingModule();
+    expect(rightPanelPage()).toBeUndefined();
   });
 
   it("adds no settings section: its settings are a group of the general ones", () => {

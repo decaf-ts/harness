@@ -4,7 +4,7 @@
  * @summary Rendered by the default lazy page through the route's `model` loader. Every part is declared with
  * `@uislot(Component)`: `main` is the page body the engine draws; the others are mounted by `PageSlotsService`
  * into the matching shell region (`top`, `actions`, `right`) or, for `left`, the middle of the menu.
- * The right region is the tabbed panel host (`HarnessRightPanelComponent`): importing the panel
+ * The right region is the tabbed panel host (`DcfHarnessSidePanelTabsComponent`): importing the panel
  * registration modules exposes the files and browser entries it lists as launcher
  * cards and tabs. The panels of the plugins of `HARNESS_PLUGINS` come with `provideHarnessPlugins`.
  * The `top` slot mounts `HarnessWorkspaceTopbarHostComponent`, which projects the registered topbar
@@ -18,9 +18,9 @@ import { uilayout } from "@decaf-ts/ui-decorators";
 import "../../plugins/panel-stubs.registration";
 import {
   DcfHarnessWorkspacesBottomComponent,
-  HarnessRightPanelComponent,
   HarnessWorkspaceTopbarHostComponent,
 } from "@harness/ui";
+import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
 import { DcfHarnessWorkspacesChatComponent, DcfHarnessWorkspacesInfoComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
@@ -49,10 +49,10 @@ export class WorkspacePageModel extends HarnessPageModel {
   @uislot(DcfHarnessWorkspacesBottomComponent)
   override footer!: string;
 
-  @uislot(HarnessRightPanelComponent, "right", undefined, {
+  @uislot(DcfHarnessSidePanelTabsComponent, "right", undefined, {
     id: "workspace.right.panel",
     label: "Panel",
-    registrant: "harness-right-panel",
+    registrant: "harness-side-panel",
   })
   override right!: string;
 }

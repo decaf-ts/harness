@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
-import { WorkspaceService } from '../workspaces/workspace.service';
-import { registerRightPanelLeaveGuard } from './harness-right-panel/right-panel.registry';
+import { WorkspaceService } from './workspace.service';
+import { registerRightPanelLeaveGuard } from '@decaf-ts/harness-side-panel/ui/registry';
 import { leaveWorkspaceGuard } from './leave-workspace.guard';
 
 @Component({ standalone: true, template: '' })

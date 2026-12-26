@@ -4,7 +4,7 @@
  * @summary The bottom part is one seat: a plugin that declares a panel for the slot `workspace.dock.bottom` fills it.
  */
 import { signal, type EnvironmentInjector } from '@angular/core';
-import type { ComponentLoader } from '../../right-panel/harness-right-panel/lazy-component';
+import type { ComponentLoader } from '../../plugins/lazy-component';
 
 /** Start of the `instanceKey` given to the component; the id of the workspace follows it. */
 export const WORKSPACE_BOTTOM_KEY = 'bottom.';

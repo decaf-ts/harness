@@ -10,7 +10,8 @@
  */
 import type { PanelSlots, PluginPanel } from "@decaf-ts/harness-core/ui/shell";
 import { registerInfoEntry, type InfoPlace } from "./components/info/info.registry";
-import { registerRightPanelEntry, registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, registerWorkspaceTopbarEntry, registerWorkspaceWorktreeEntry, type RightPanelEntry } from "@harness/ui";
+import { registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, registerWorkspaceTopbarEntry, registerWorkspaceWorktreeEntry } from "@harness/ui";
+import { registerRightPanelEntry, type RightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
 
 /** The functions of a right panel entry. */
 type PanelHooks = Pick<

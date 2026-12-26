@@ -494,39 +494,14 @@ export {
   workspaceBottomEntry,
 } from "./workspaces/bottom/bottom.registry";
 export type { WorkspaceBottomEntry } from "./workspaces/bottom/bottom.registry";
-export { HarnessRightPanelComponent } from "./right-panel/harness-right-panel/harness-right-panel.component";
-export {
-  acknowledgeRightPanelRequest,
-  pendingRightPanelRequest,
-  registerRightPanelEntry,
-  requestRightPanelEntry,
-  rightPanelGuests,
-  setRightPanelGuests,
-  updateRightPanelTabs,
-  rightPanelEntries,
-  rightPanelRequest,
-} from "./right-panel/harness-right-panel/right-panel.registry";
-export { componentFailed, componentOf, requestComponent, retryComponent } from './right-panel/harness-right-panel/lazy-component';
-export type { ComponentLoader } from './right-panel/harness-right-panel/lazy-component';
-export type {
-  RightPanelEntry,
-  RightPanelRequest,
-  RightPanelInstance,
-  RightPanelGuest,
-  RightPanelRestoredTab,
-  RightPanelTabAction,
-  RightPanelTabContext,
-} from "./right-panel/harness-right-panel/right-panel.registry";
+export { componentFailed, componentOf, requestComponent, retryComponent } from './plugins/lazy-component';
+export type { ComponentLoader } from './plugins/lazy-component';
 export {
   addPluginTexts,
   isPluginActive,
   setActivePlugins,
-} from "./right-panel/harness-right-panel/plugin-activity";
-export { DcfHarnessRightPanelStateService } from "./right-panel/right-panel-state.service";
-export type { SessionPanelState } from "./right-panel/right-panel-state.service";
-export { mayLeaveRightPanelWorkspace } from "./right-panel/harness-right-panel/right-panel.registry";
-export { leaveWorkspaceGuard } from "./right-panel/leave-workspace.guard";
-export { HarnessRightPanelStubComponent } from "./right-panel/harness-right-panel-stub/harness-right-panel-stub.component";
+} from "./plugins/plugin-activity";
+export { leaveWorkspaceGuard } from "./workspaces/leave-workspace.guard";
 export { ShellResizeHandleComponent } from "./shell/harness-resize-handle/resize-handle.component";
 export {
   shellResizeBorder,

@@ -6,8 +6,12 @@
  * page load, like the panel's.
  */
 import { signal } from "@angular/core";
-import { updateRightPanelTabs } from "@harness/ui";
-import type { RightPanelInstance, RightPanelTabAction, RightPanelTabContext } from "@harness/ui";
+import {
+  updateRightPanelTabs,
+  type RightPanelInstance,
+  type RightPanelTabAction,
+  type RightPanelTabContext,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import {
   TerminalListing,
   closeTerminal,

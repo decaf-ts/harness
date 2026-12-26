@@ -12,13 +12,17 @@ import {
   HARNESS_PROVIDERS_API,
   HARNESS_UI_API_BASE,
   HarnessPreferencesService,
-  HarnessRightPanelComponent,
   WorkspaceService,
+} from '@harness/ui';
+import { DcfHarnessSidePanelTabsComponent } from '@decaf-ts/harness-side-panel/ui';
+import {
+  DcfHarnessSidePanelStateService,
   acknowledgeRightPanelRequest,
   pendingRightPanelRequest,
   registerRightPanelEntry,
+  registerRightPanelPage,
   requestRightPanelEntry,
-} from '@harness/ui';
+} from '@decaf-ts/harness-side-panel/ui/shell';
 import { RootShellComponent } from './root-shell.component';
 import { classSet } from './shell-spec-helpers';
 import { ShellSlotDirective } from './slot.directive';
@@ -95,11 +99,11 @@ class TestFilesPanelComponent {
 
 @Component({
   standalone: true,
-  imports: [RootShellComponent, ShellSlotDirective, HarnessRightPanelComponent],
+  imports: [RootShellComponent, ShellSlotDirective, DcfHarnessSidePanelTabsComponent],
   template: `
     <app-root-shell>
       <section main data-testid="p-main">main</section>
-      <div right><ngx-decaf-harness-right-panel /></div>
+      <div right><ngx-decaf-harness-side-panel-tabs /></div>
     </app-root-shell>
   `,
 })
@@ -572,6 +576,11 @@ describe('RootShellComponent', () => {
       component: TestFilesPanelComponent,
       shortcut: 'Mod+P',
     });
+    const disposePage = registerRightPanelPage({
+      sessionId: () => null,
+      workspaceId: () => null,
+      workspacePath: () => undefined,
+    });
     try {
       const fixture = TestBed.createComponent(RightPanelHostComponent);
       fixture.detectChanges();
@@ -600,8 +609,47 @@ describe('RootShellComponent', () => {
       fixture.destroy();
     } finally {
       dispose();
+      disposePage();
       const stale = pendingRightPanelRequest();
       if (stale) acknowledgeRightPanelRequest(stale.token);
+    }
+  });
+
+  it('keeps the narrow drawer closed', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query.replace(/\s+/g, '') === '(max-width:768px)',
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    const disposePage = registerRightPanelPage({
+      sessionId: () => null,
+      workspaceId: () => 'w1',
+      workspacePath: () => '/repo',
+    });
+    try {
+      const store = TestBed.inject(DcfHarnessSidePanelStateService);
+      store.settings.set({ closedTabs: 8, openInNewConversation: true, closeWithLastTab: true });
+      const fixture = TestBed.createComponent(RightPanelHostComponent);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      await vi.waitFor(() => expect(store.state('draft:w1')?.open).toBe(true));
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(root(el).dataset['drawer']).toBe('closed');
+      expect(store.isOpen('draft:w1')).toBe(true);
+      fixture.destroy();
+    } finally {
+      disposePage();
+      window.matchMedia = originalMatchMedia;
     }
   });
 

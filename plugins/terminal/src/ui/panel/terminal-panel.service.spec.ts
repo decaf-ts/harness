@@ -6,15 +6,18 @@ import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import {
-  DcfHarnessRightPanelStateService,
   HARNESS_UI_API_BASE,
   HarnessPreferencesService,
-  HarnessRightPanelComponent,
   WORKSPACE_BOTTOM_KEY,
   WorkspaceService,
-  registerRightPanelEntry,
-  setRightPanelGuests,
 } from "@harness/ui";
+import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
+import {
+  DcfHarnessSidePanelStateService,
+  registerRightPanelEntry,
+  registerRightPanelPage,
+  setRightPanelGuests,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import { TerminalComponent } from "../components/terminal/terminal.component";
 import { resetTerminalConnections } from "../transport/terminal-live.connection";
 import { TERMINAL_PTY_TRANSPORT } from "../transport/terminal-pty.transport";
@@ -109,13 +112,21 @@ function fakeServer() {
 
 describe("terminal tabs of the right panel", () => {
   let dispose: () => void;
+  let disposePage: () => void;
   let server: ReturnType<typeof fakeServer>;
-  let fixture: ComponentFixture<HarnessRightPanelComponent>;
+  let fixture: ComponentFixture<DcfHarnessSidePanelTabsComponent>;
 
   beforeEach(async () => {
     Element.prototype.scrollIntoView ??= () => undefined;
     activeSessionId.set("s1");
     server = fakeServer();
+    disposePage = registerRightPanelPage({
+      sessionId: activeSessionId,
+      draftSessionId: page.draftSessionId,
+      workspaceId: activeWorkspaceId,
+      workspacePath: () => page.activeWorkspace()?.path,
+      hasSession: (id) => page.sessions().some((session) => session.sessionId === id),
+    });
     dispose = registerRightPanelEntry({
       id: TERMINAL_PANEL_ID,
       labelKey: "terminal",
@@ -143,9 +154,9 @@ describe("terminal tabs of the right panel", () => {
     });
     TestBed.inject(TranslateService).use("en");
     TestBed.inject(DcfHarnessTerminalPanelService);
-    fixture = TestBed.createComponent(HarnessRightPanelComponent);
+    fixture = TestBed.createComponent(DcfHarnessSidePanelTabsComponent);
     fixture.detectChanges();
-    const store = TestBed.inject(DcfHarnessRightPanelStateService);
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
     store.patch(store.key(), { open: true });
     await settle();
   });
@@ -153,6 +164,7 @@ describe("terminal tabs of the right panel", () => {
   afterEach(() => {
     fixture.destroy();
     dispose();
+    disposePage();
     setRightPanelGuests(TERMINAL_PANEL_ID, []);
     resetTerminalConnections();
     resetTerminalTabs();

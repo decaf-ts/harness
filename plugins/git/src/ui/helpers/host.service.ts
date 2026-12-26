@@ -13,8 +13,8 @@ import {
   WorkspaceService,
   isPluginActive,
   registerNewSessionIsolation,
-  requestRightPanelEntry,
 } from "@harness/ui";
+import { requestRightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
 import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";
 import { GIT_DIFF_ID } from "../panels";

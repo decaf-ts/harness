@@ -8,7 +8,8 @@
  * mention clicks) open the file tab the same way.
  */
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { DcfHarnessComposerInsertService, WorkspaceService, requestRightPanelEntry } from '@harness/ui';
+import { DcfHarnessComposerInsertService, WorkspaceService } from '@harness/ui';
+import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { quoteWhere, type FileQuote } from '../../shared/quotes';
 import type { WorkspaceFilesChat } from '../transport/chat';
 import { WORKSPACE_FILES_TRANSPORT } from '../transport/workspace.transport';

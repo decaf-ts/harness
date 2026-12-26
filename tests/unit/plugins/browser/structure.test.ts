@@ -95,6 +95,8 @@ const IMPORTS: Record<string, { layers: string[]; allows: (name: string, spec: b
       /^(@angular\/|@ngx-translate\/core$|rxjs(\/|$)|@harness\/|reflect-metadata$)/.test(name) ||
       // The core plugin is shared; a spec also turns on the owner of the slots.
       /^@decaf-ts\/harness-core\/(ui(\/.+)?|shared)$/.test(name) ||
+      // The side panel is shared too: its components, light entry and shared contracts.
+      /^@decaf-ts\/harness-side-panel\/(ui(\/.+)?|shared)$/.test(name) ||
       (spec && name === "@decaf-ts/harness-workspaces/ui/shell") ||
       (/^@decaf-ts\//.test(name) && !/^@decaf-ts\/harness-/.test(name)) ||
       (spec && name === "vitest"),

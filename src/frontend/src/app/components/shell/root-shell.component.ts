@@ -39,7 +39,8 @@ import {
   ShellModel,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService, DcfHarnessRightPanelStateService, rightPanelRequest } from '@harness/ui';
+import { HarnessPreferencesService } from '@harness/ui';
+import { DcfHarnessSidePanelStateService, rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -256,7 +257,7 @@ export class RootShellComponent {
   private readonly desktop = signal(false);
   /** Whether the narrow right-sidebar drawer is open. */
   protected readonly mobileInspectorOpen = signal(false);
-  private readonly panels = inject(DcfHarnessRightPanelStateService, { optional: true });
+  private readonly panels = inject(DcfHarnessSidePanelStateService, { optional: true });
   /** Token of the last external right-panel request this shell already opened for. */
   private lastPanelRequest = 0;
   private readonly shellSize = signal({

@@ -4,7 +4,7 @@
  * @summary `BrowserPlugin` lists these classes and each host draws the slots it has. `components` holds the loader of the
  * component, so the panel is downloaded when it is first drawn. Nothing here may import a component.
  */
-import type { RightPanelEntry } from "@harness/ui";
+import type { RightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { BROWSER_PANEL_ID, BROWSER_PANEL_ORDER } from "../shared/constants.js";
 import { endSessionBrowser, hasSessionBrowser } from "./transport/feed.js";

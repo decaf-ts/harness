@@ -66,6 +66,9 @@ export default defineConfig({
       { find: /^@decaf-ts\/harness-chat\/shared$/, replacement: root("./plugins/chat/src/shared/index.ts") },
       { find: /^@decaf-ts\/harness-chat\/ui$/, replacement: root("./plugins/chat/src/ui/public-api.ts") },
       { find: /^@decaf-ts\/harness-chat\/ui\/shell$/, replacement: root("./plugins/chat/src/ui/shell.ts") },
+      { find: /^@decaf-ts\/harness-side-panel\/ui$/, replacement: root("./plugins/side-panel/src/ui/public-api.ts") },
+      { find: /^@decaf-ts\/harness-side-panel\/ui\/shell$/, replacement: root("./plugins/side-panel/src/ui/shell.ts") },
+      { find: /^@decaf-ts\/harness-side-panel\/ui\/registry$/, replacement: root("./plugins/side-panel/src/ui/registry.ts") },
     ],
   },
   test: {

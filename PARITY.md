@@ -328,25 +328,31 @@ desktop self-updater remain dropped (§3 and the §4.1 terminal row).
 
 ### Side panel plugin (`@decaf-ts/harness-side-panel`)
 
-`plugins/side-panel` is a copy of the Workspace right panel (`src/ui/harness/right-panel`): the
-component (`ngx-decaf-harness-side-panel-tabs`, `DcfHarnessSidePanelTabsComponent`), its theme,
-specs and README, the state service (`DcfHarnessSidePanelStateService`), the registry and the
-split tree. It is out of use: the application still runs `src/ui/harness/right-panel`. Its
-manifest is `decaf.plugin.reference` and the package is `private`, so the generated list of
-plugins, the server and `mmpm` skip it; both marks leave with the switch (step B of
-`workdocs/ai/specs/features/side-panel/plan.md`).
+`plugins/side-panel` is the only side panel of the application, on and locked
+(`DEFAULT_ENABLED_PLUGINS` and `LOCKED_PLUGINS`): the component
+(`ngx-decaf-harness-side-panel-tabs`, `DcfHarnessSidePanelTabsComponent`), its theme, specs and
+README, the state service (`DcfHarnessSidePanelStateService`), the registry and the split tree.
+The former copy under `src/ui` is gone.
 
 What differs from the source:
 
 - the page gives session, workspace and folder through `registerRightPanelPage(page: RightPanelPage)`
   in `registry.ts` (door 1); the state service and the component no longer read `WorkspaceService`;
-  the last page registered is on screen, and a hidden tab keeps its own workspace and folder;
+  the last page registered is on screen, and a hidden tab keeps its own workspace and folder. The
+  Workspaces plugin registers the Workspace page in its `start()`, built by the first reading;
 - the tab menu is the shared `ngx-decaf-harness-menu` (`DcfHarnessMenuComponent`), not one written by
   hand; its rows are the plugin's `tabActions`, then Close, Close others (`disabled` with one tab of
   the pane) and Close all;
-- `lazy-component`, `plugin-activity` and `leave-workspace.guard` stay in the host and are imported
-  from `@harness/ui`; the empty-state stub and the removal of the old storage key are not copied;
-- no settings model or section yet.
+- `lazy-component` and `plugin-activity` live in `src/ui/harness/plugins/` and `leave-workspace.guard`
+  in `src/ui/harness/workspaces/`, exported by `@harness/ui`; the empty-state stub and the removal of
+  the old storage key are not copied. The two Sites and Side conversation cards show the library's
+  empty state;
+- three settings in `SidePanelSettings` (table `harness_side_panel_settings`, section
+  `side-panel.settings`, order 55) served at `GET` and `PUT /side-panel/settings`: `closedTabs` (0 to
+  50, 8), `openInNewConversation` (off) and `closeWithLastTab` (on); the defaults keep today's
+  behaviour;
+- `src/ui` takes only `@decaf-ts/harness-side-panel/ui/registry`; plugins and the application take
+  `/ui/shell`, and the Workspace page model mounts the component from `/ui`.
 
 ## 4.1 Third-party plugin ports
 
@@ -921,7 +927,7 @@ contribution catalog but different application points.
 
 | Surface | Registration / declaration | Applied at | Example |
 |:--|:--|:--|:--|
-| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/backend/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/backend/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and workspace right-panel registry (`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell. The terminal plugin's Workspace right-panel card is the `@panel` `terminal.panel` of its `src/ui`, which `provideHarnessPlugins` registers and the server never publishes, separate from the `@panel` `terminal.settings` of its model | `plugins/terminal/src/shared/models/TerminalSettings.ts`; `plugins/terminal/src/ui/panels.ts`; `plugins/core/src/ui/plugin/provide.ts` |
+| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/backend/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/backend/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and side panel registry (`plugins/side-panel/src/ui/registry.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell. The terminal plugin's Workspace right-panel card is the `@panel` `terminal.panel` of its `src/ui`, which `provideHarnessPlugins` registers and the server never publishes, separate from the `@panel` `terminal.settings` of its model | `plugins/terminal/src/shared/models/TerminalSettings.ts`; `plugins/terminal/src/ui/panels.ts`; `plugins/core/src/ui/plugin/provide.ts` |
 | Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | server catalog; the merged client routes are the fixed `AppRoutes` set (`/login`, `/home`, `/workspace`, `/settings`, `/settings/:plugin`), and the pre-merge `decaf-page-outlet` is not ported | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | server catalog only in the merged shell (no client flow host yet) | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host shell slots `shell.top\|main\|bottom\|footer\|right\|absolute` in `SLOT_REGISTRY` (`plugins/core/src/ui/slots`) | plugin v1 slot vocabulary is published in the catalog; host shell regions are filled by `@uislot` page models (`HarnessPageModel`; in any other layout `@uislot` draws a component or a model in place) through `PageSlotsService` (`src/frontend/src/app/services/page-slots.service.ts`) and rendered by `DcfHarnessSlotOutletComponent`; the pre-merge `decaf-slot`/`decaf-desktop-overlay` outlets are not ported | `plugins/memory/src/shared/models/MemorySettings.ts:48-61` |

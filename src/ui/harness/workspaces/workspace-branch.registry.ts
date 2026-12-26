@@ -7,7 +7,7 @@
  * (and while no entry is registered) it keeps the plain label of today.
  */
 import { signal, type EnvironmentInjector, type Type } from '@angular/core';
-import type { ComponentLoader } from '../right-panel/harness-right-panel/lazy-component';
+import type { ComponentLoader } from '../plugins/lazy-component';
 
 /** One component registered for the chat footer branch seat. */
 export interface WorkspaceBranchEntry {

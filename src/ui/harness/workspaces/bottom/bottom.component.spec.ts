@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '../../api/harness-api.service';
-import { setActivePlugins } from '../../right-panel/harness-right-panel/plugin-activity';
+import { setActivePlugins } from '../../plugins/plugin-activity';
 import { WorkspaceService } from '../workspace.service';
 import { DcfHarnessWorkspacesBottomComponent } from './bottom.component';
 import { registerWorkspaceBottomEntry, workspaceBottomEntry } from './bottom.registry';

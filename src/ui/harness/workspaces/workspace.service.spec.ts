@@ -16,7 +16,7 @@ import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionIsolation } from './workspace-new-session.registry';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { WorkspaceService } from './workspace.service';
-import { onRightPanelSessionEnd } from '../right-panel/harness-right-panel/right-panel.registry';
+import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 import { workspaceQueueStorageKey } from './workspace-queue-state';
 import { loadFastMode, workspaceFastModeStorageKey } from './workspace-fast-state';
 import {

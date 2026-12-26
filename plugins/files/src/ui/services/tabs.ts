@@ -3,8 +3,12 @@
  * @description One right panel tab per workspace file.
  * @summary Answers `WORKSPACE_FILES_TABS` with the `files.panel` entry, keyed by path.
  */
-import { mayLeaveRightPanelWorkspace, requestRightPanelEntry, updateRightPanelTabs } from "@harness/ui";
-import type { RightPanelInstance } from "@harness/ui";
+import {
+  mayLeaveRightPanelWorkspace,
+  requestRightPanelEntry,
+  updateRightPanelTabs,
+  type RightPanelInstance,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import { moveFileText } from "../helpers/buffers";
 import { fileIconName, fileIconTone } from "../helpers/tree";
 import { FILES_PANEL_ID } from "../panels";

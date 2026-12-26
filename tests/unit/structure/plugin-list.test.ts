@@ -48,6 +48,9 @@ const WORKSPACE_PAGE_CONTRACT = /^import \{ DcfHarnessWorkspacesChatComponent(, 
 /** The Usage page mounts the screens of the usage plugin. */
 const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
 
+/** The application opens the side panel from outside its injector, mounts its tabs and registers the stub cards. */
+const SIDE_PANEL_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-side-panel\/(ui|ui\/shell)["'];$/gm;
+
 /** The webhooks tab of the Git settings page, which the registry joins to the section of the git plugin. */
 const WEBHOOK_CONTRACT = /^import \{ WEBHOOK_SECTION \} from ["']@decaf-ts\/harness-webhook\/ui["'];$/gm;
 
@@ -60,8 +63,8 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-open-in-app", "@decaf-ts/harness-providers", "@decaf-ts/harness-skills", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
-    expect(references).toEqual(["@decaf-ts/harness-dummy", "@decaf-ts/harness-side-panel"]);
+    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-open-in-app", "@decaf-ts/harness-providers", "@decaf-ts/harness-side-panel", "@decaf-ts/harness-skills", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
+    expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
   });
@@ -80,7 +83,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

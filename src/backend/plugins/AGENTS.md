@@ -292,8 +292,9 @@ short contract.
   are filled through `@uislot` page models and
   `PageSlotsService` (`plugins/core/src/ui/slots/layout-model.ts`,
   `src/frontend/src/app/services/page-slots.service.ts`), and the workspace
-  right panel is the separate `registerRightPanelEntry` registry
-  (`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
+  side panel is the separate `registerRightPanelEntry` registry of the
+  `plugins/side-panel` plugin (`@decaf-ts/harness-side-panel/ui/registry` for `src/ui`,
+  `/ui/shell` for plugins and the application).
 - **Panel body = decorated model.** `@uimodel`/`@uilayout`/`@uielement`/
   `@uilayoutprop` metadata is rendered by `ModelRendererComponent` →
   `Renderable.render` → `NgxRenderingEngine`. There is no `DynamicModelBuilding`

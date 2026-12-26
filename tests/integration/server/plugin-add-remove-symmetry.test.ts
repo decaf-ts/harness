@@ -18,6 +18,18 @@ import {
 import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { CHAT_SKILL_SOURCE_PANEL } from "./plugins-v2-support";
+
+/** The settings section panel the locked side-panel plugin keeps in the catalogue. */
+const SIDE_PANEL_SETTINGS_PANEL = {
+  id: "side-panel.settings",
+  pluginId: "side-panel",
+  slot: "sidebar",
+  title: "sidePanel.settings.title",
+  description: "sidePanel.settings.description",
+  order: 55,
+  kind: "panel",
+  component: "SidePanelSettings",
+};
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));
@@ -517,9 +529,9 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
         "built-in command contributions remain"
       );
       report.assertToEqual(
-        [CHAT_SKILL_SOURCE_PANEL],
+        [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
         catalog.panels,
-        "only the panel of the locked chat plugin remains"
+        "only the panels of the locked chat and side-panel plugins remain"
       );
       report.assertToEqual(
         ["workspaces"],

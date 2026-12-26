@@ -15,7 +15,7 @@ import type { ActivatedRouteSnapshot } from '@angular/router';
 import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { GenuiActionEvents } from './genui-action-events';
-import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '../right-panel/harness-right-panel/right-panel.registry';
+import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '@decaf-ts/harness-side-panel/ui/registry';
 import { currentNewSessionIsolation, newSessionIsolationProvider } from './workspace-new-session.registry';
 import type { NewSessionIsolationProvider } from './workspace-new-session.registry';
 import type { GenuiActionNotification } from './genui-action-events';

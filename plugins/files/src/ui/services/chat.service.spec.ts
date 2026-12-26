@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DcfHarnessComposerInsertService, WorkspaceService, rightPanelRequest } from '@harness/ui';
+import { DcfHarnessComposerInsertService, WorkspaceService } from '@harness/ui';
+import { rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { WORKSPACE_FILES_TRANSPORT } from '../transport/workspace.transport';
 import { provideTranslateService, TranslateService, provideTranslateParser } from '@ngx-translate/core';
 import { I18nParser } from '@decaf-ts/for-angular';

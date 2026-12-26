@@ -9,14 +9,16 @@ import { provideHarnessPlugins, registerPluginPanels, type HarnessPlugin } from 
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_PLUGINS } from "./plugins.generated";
 import {
-  DcfHarnessRightPanelStateService,
   HarnessPreferencesService,
-  HarnessRightPanelComponent,
   WorkspaceService,
-  rightPanelEntries,
   workspaceBottomEntry,
   workspaceBranchEntry,
 } from "@harness/ui";
+import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
+import {
+  DcfHarnessSidePanelStateService,
+  rightPanelEntries,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import "./panel-stubs.registration";
 
 vi.mock("@xterm/xterm", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
@@ -44,7 +46,13 @@ describe("panels a plugin declares", () => {
         provideRouter([]),
         {
           provide: WorkspaceService,
-          useValue: { activeSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null) },
+          useValue: {
+            activeSessionId: signal(null),
+            draftSessionId: signal(null),
+            activeWorkspaceId: signal(null),
+            activeWorkspace: signal(null),
+            sessions: signal([]),
+          },
         },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
       ],
@@ -158,11 +166,11 @@ describe("panels a plugin declares", () => {
   it("C1 the terminal card mounts the terminal panel", async () => {
     dispose = registerPluginPanels(TERMINAL_PANELS);
     vi.stubGlobal("fetch", () => new Promise<Response>(() => undefined));
-    const fixture = TestBed.createComponent(HarnessRightPanelComponent);
+    const fixture = TestBed.createComponent(DcfHarnessSidePanelTabsComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     // The panel shows its launcher once the person opens it.
-    const store = TestBed.inject(DcfHarnessRightPanelStateService);
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
     store.patch(store.key(), { open: true });
     TestBed.tick();
     fixture.detectChanges();

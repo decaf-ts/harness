@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
-import { rightPanelEntries, setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@harness/ui";
+import { rightPanelEntries } from "@decaf-ts/harness-side-panel/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { provideTranslateService } from "@ngx-translate/core";

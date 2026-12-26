@@ -18,3 +18,4 @@
 @source "../../../plugins/open-in-app/src/ui/**/*.{html,ts}";
 @source "../../../plugins/chat/src/ui/**/*.{html,ts}";
 @source "../../../plugins/gen-ui/src/ui/**/*.{html,ts}";
+@source "../../../plugins/side-panel/src/ui/**/*.{html,ts}";

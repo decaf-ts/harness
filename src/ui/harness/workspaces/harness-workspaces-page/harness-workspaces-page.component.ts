@@ -63,7 +63,7 @@ import {
 import { DcfHarnessNewWorkspaceDialogComponent } from "../harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 import type { IHarnessWorkspacesPageTheme } from "./theme";
 import { harnessWorkspacesPageTheme } from "./theme";
-import { forgetRightPanelSession } from "../../right-panel/harness-right-panel/right-panel.registry";
+import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
 
 /**
  * @description Harness workspaces page (`ngx-decaf-harness-workspaces-page`).

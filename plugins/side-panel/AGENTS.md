@@ -7,9 +7,11 @@
 
 | Who | May import |
 | --- | --- |
-| `src/ui/` | `@harness/ui` (preferences, API address and token, resize handle, lazy loading, active plugins), `@decaf-ts/harness-core/ui`, and the library. Never `WorkspaceService`, another plugin or `src/frontend` |
-| `src/ui/registry.ts` | nothing at run time but `@angular/core`; from `@harness/ui` types only, so that `src/ui` can import it in the switch without a circle |
+| `src/ui/` | `@harness/ui` (preferences, API address and token, resize handle, lazy loading, active plugins), `@decaf-ts/harness-core/ui`, and the library. Never `WorkspaceService`, another plugin or `src/frontend`; the page gives session, workspace and folder |
+| `src/ui/registry.ts` | nothing at run time but `@angular/core`; from `@harness/ui` types only, so that `src/ui` can import it without a circle |
 | `src/ui/shell.ts` | the plugin class, the registry and the state service: no component, so the panel stays out of the first load |
+
+Plugins and the application import `/ui/shell`; `src/ui` imports only `/ui/registry`; the Workspace page model mounts the component from `/ui`. The Workspaces plugin registers the page (`registerRightPanelPage`) in its `start()`.
 
 ## Server side
 

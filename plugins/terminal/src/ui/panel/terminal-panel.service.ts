@@ -8,18 +8,20 @@
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import {
-  DcfHarnessRightPanelStateService,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   WorkspaceService,
-  setRightPanelGuests,
 } from "@harness/ui";
+import {
+  DcfHarnessSidePanelStateService,
+  setRightPanelGuests,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import type {
   RightPanelEntry,
   RightPanelGuest,
   RightPanelRestoredTab,
   RightPanelTabContext,
-} from "@harness/ui";
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import { terminalConnectionFor } from "../transport/terminal-live.connection";
 import type { TerminalLiveConnection, TerminalListing } from "../transport/terminal-live.connection";
 import { isBottomTerminal } from "../../shared/live";
@@ -57,7 +59,7 @@ let restoreTabs: NonNullable<RightPanelEntry["restore"]> = () => Promise.resolve
 @Injectable()
 export class DcfHarnessTerminalPanelService {
   private readonly page = inject(WorkspaceService);
-  private readonly panels = inject(DcfHarnessRightPanelStateService);
+  private readonly panels = inject(DcfHarnessSidePanelStateService);
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly transport = inject(TERMINAL_PTY_TRANSPORT, { optional: true });
