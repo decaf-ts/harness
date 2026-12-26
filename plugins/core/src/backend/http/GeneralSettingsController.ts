@@ -7,7 +7,6 @@ import { Body, Controller, Get, Headers, Put } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
-  APPROVAL_ACCESS_SERVICE_KEY,
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -42,13 +41,12 @@ export class GeneralSettingsController {
 
   /**
    * @description Save the fields of the body; the others keep their value
-   * @summary A device asking to store the mode `full` for new conversations
-   * gets 403 and the stored value stays; `edits` and `auto` pass the approval
-   * check first.
+   * @summary A device changes no setting of this computer: every settings write is refused
+   * in plain words, independently of the route list.
    * @param {unknown} body - the fields to change.
    * @param {ApprovalAccessHeaders} [headers] - request headers; identifies an admitted device.
    * @return {Promise<GeneralSettingsValues>} every field after the save.
-   * @throws {InternalError} `ComputerOnlyError` (403) when a device asks for `full`.
+   * @throws {InternalError} `ComputerOnlyError` (403) for a device.
    * @method save
    */
   @Put()
@@ -57,22 +55,12 @@ export class GeneralSettingsController {
     @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<GeneralSettingsValues> {
     const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
-    const requested =
-      body && typeof body === "object"
-        ? (body as { sessionPermission?: unknown }).sessionPermission
-        : undefined;
-    if (visitor && requested === "full") {
+    if (visitor) {
       throw new InternalError(
-        "A device may not store the full approval mode",
+        "A device may not change the settings of the computer",
         "ComputerOnlyError",
         403
       );
-    }
-    if (visitor && (requested === "edits" || requested === "auto")) {
-      const access = Service.get<any>(APPROVAL_ACCESS_SERVICE_KEY) as {
-        verify(headers?: ApprovalAccessHeaders): Promise<unknown>;
-      };
-      await access.verify(headers);
     }
     return this.service().save(body, this.context);
   }

@@ -5,6 +5,7 @@
  */
 import "reflect-metadata";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -12,7 +13,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
-import { deviceRouteRuleFor } from "../../../src/shared/remote/device-routes";
+import { DEVICE_ROUTES, deviceRouteRuleFor } from "../../../src/shared/remote/device-routes";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
@@ -82,6 +83,17 @@ function pluginNames(): string[] {
     .sort();
 }
 
+async function freePort(): Promise<number> {
+  const probe = createTcpServer();
+  await new Promise<void>((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => resolve());
+  });
+  const port = (probe.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  return port;
+}
+
 async function bootWith(enabledPlugins?: string[]): Promise<{
   server: Awaited<ReturnType<typeof bootHarness>>;
   start: () => Promise<{ base: string; port: number; cookie: string }>;
@@ -106,6 +118,8 @@ async function bootWith(enabledPlugins?: string[]): Promise<{
     return { status: res.status, text: res.text, body: res.body };
   };
   const start = async (): Promise<{ base: string; port: number; cookie: string }> => {
+    const entryPort = await freePort();
+    expect((await main("PUT", "/remote/settings", { port: entryPort })).status).toBe(200);
     const started = await main("POST", "/remote/start", { accepted: true });
     expect(started.status, started.text).toBe(200);
     let port = 0;
@@ -182,5 +196,28 @@ describe("the running server's routes against a device", () => {
 
   it("C44 refuses every route outside the one device list with all plugins on", async () => {
     await prove("all plugins", pluginNames());
+  });
+
+  it("C44b every entry of the device list matches a route of the running server", async () => {
+    const { server } = await bootWith(pluginNames());
+    try {
+      const routes = server.routes();
+      const upgradeOnly = new Set(["GET /live"]);
+      const unmatched: string[] = [];
+      for (const rule of DEVICE_ROUTES) {
+        const key = `${rule.method} ${rule.path}`;
+        if (upgradeOnly.has(key)) continue;
+        const matched = routes.some(
+          (route) =>
+            route.method === rule.method &&
+            deviceRouteRuleFor(route.method, route.path) === rule
+        );
+        if (!matched) unmatched.push(key);
+      }
+      expect(unmatched).toEqual([]);
+    } finally {
+      await server.close();
+      resetHarnessProcessState();
+    }
   });
 });

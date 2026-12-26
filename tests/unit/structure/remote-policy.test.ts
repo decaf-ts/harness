@@ -82,6 +82,45 @@ describe("remote device route list (door 6)", () => {
     expect(() => assertDeviceRoute(TERMINAL_PHONE, "PUT", "/terminal/settings")).toThrow(/not open/);
   });
 
+  it("refuses every settings write to a device", () => {
+    for (const path of [
+      "/general-settings",
+      "/workspace-settings",
+      "/files/settings",
+      "/git/settings",
+      "/side-panel/settings",
+      "/memory/settings",
+      "/modlens/settings",
+      "/genui/settings",
+      "/workflow/settings",
+      "/workflow/roles/agent",
+      "/ai/routing",
+      "/ai/budget",
+    ]) {
+      expect(deviceRouteRuleFor("PUT", path), path).toBeUndefined();
+      expect(() => assertDeviceRoute(PHONE, "PUT", path), path).toThrow(/not open to a remote device/);
+    }
+    expect(deviceRouteRuleFor("POST", "/workspaces/ws-1/select")).toBeUndefined();
+  });
+
+  it("uses the real recovery paths and no route of the reference-only dummy plugin", () => {
+    expect(() => assertDeviceRoute(PHONE, "GET", "/session-auto-resume")).not.toThrow();
+    expect(() => assertDeviceRoute(PHONE, "GET", "/session-auto-resume/stream")).not.toThrow();
+    expect(() => assertDeviceRoute(PHONE, "POST", "/session-auto-resume/decide")).not.toThrow();
+    for (const [method, path] of [
+      ["GET", "/"],
+      ["GET", "/stream"],
+      ["POST", "/decide"],
+      ["GET", "/dummy/ping"],
+      ["GET", "/dummy/notes"],
+      ["GET", "/dummy/settings"],
+      ["POST", "/dummy/notes"],
+      ["DELETE", "/dummy/notes/n1"],
+    ] as Array<[string, string]>) {
+      expect(deviceRouteRuleFor(method, path), `${method} ${path}`).toBeUndefined();
+    }
+  });
+
   it("allows only the screen update sources to a device", () => {
     expect(deviceMayObserveTopic(PHONE, "Session.*.abc")).toBe(true);
     expect(deviceMayObserveTopic(PHONE, "Notice.*.all")).toBe(true);
