@@ -1160,6 +1160,65 @@ describe.each(["sse", "websocket"] as const)("session follower on %s", (transpor
     }
   });
 
+  it("Stop shows the end of the log when the turn ended while the link is down", async () => {
+    const realFetch = globalThis.fetch;
+    const RealSocket = globalThis.WebSocket;
+    let down = false;
+    try {
+      const gate = deferred();
+      scriptStep({
+        parts: [{ text: "finished " }, { text: "answer" }],
+        finishWait: gate.promise,
+        finishReason: "stop",
+      });
+      const page = openPage(baseUrl, transport);
+      const seen = collector();
+      const sessionId = `stop-end-${randomUUID()}`;
+      await page.transport.send(sendRequest(sessionId), seen.handlers);
+      await until(() => shownOf(seen.events).includes("finished "));
+      // The updates link falls before the turn ends and stays down.
+      down = true;
+      if (transport === "sse") {
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+          const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+          if (down && new URL(url).pathname === "/updates") throw new TypeError("network");
+          return realFetch(input as never, init);
+        }) as typeof fetch;
+        for (const cut of [...sseConnections]) cut();
+      } else {
+        for (const socket of sockets) (socket as unknown as { cut?: () => void }).cut?.();
+        vi.stubGlobal(
+          "WebSocket",
+          class extends TrackedWebSocket {
+            constructor(url: string | URL) {
+              super(down ? "ws://127.0.0.1:9/updates" : url);
+            }
+          }
+        );
+      }
+      gate.resolve();
+      // Wait until the log has the end of the turn, while the page cannot hear it.
+      let ended = false;
+      for (let attempt = 0; attempt < 200 && !ended; attempt += 1) {
+        const log = await request<{ records: HarnessSessionEvent[] }>(
+          `${baseUrl}/sessions/${sessionId}/history`,
+          { headers: auth() }
+        );
+        ended = log.body.records.some((event) => event.type === "turn/end");
+        if (!ended) await pause(25);
+      }
+      expect(ended, "the log has the end of the turn").toBe(true);
+      await page.transport.stop();
+      expect(seen.terminals).toHaveLength(1);
+      expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+      expect(JSON.stringify(seen.events)).toContain("finished answer");
+    } finally {
+      down = false;
+      globalThis.fetch = realFetch;
+      vi.stubGlobal("WebSocket", RealSocket);
+    }
+  });
+
   it("asks the session once per read and reads the log before judging a turn gone", async () => {
     const wait = deferred();
     scriptStep({ parts: [{ text: "a", wait: wait.promise }], finishReason: "stop" });
