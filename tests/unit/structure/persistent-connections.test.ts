@@ -2,9 +2,10 @@
  * @module harness/tests/unit/structure/persistent-connections
  * @summary Every client file that opens a live stream carries the
  * `PERSISTENT-CONNECTION` tag, so the connections that stay open can all be
- * found at once and none opens without saying why.
+ * found at once and none opens without saying why. The classes of the old live channel are a closed
+ * list, and a plugin gives its connection to the constructor of its base only.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -103,7 +104,31 @@ const SOCKET_OPENERS = [UPDATES_SOCKET, LIVE_SERVICE];
 /** The server folders that take an upgrade and import `ws`. */
 const SOCKET_FOLDERS = ["src/backend/server/live/", "src/backend/server/updates/"];
 
-/** Client files that still open an event stream. The list only gets shorter: a new live part extends `DcfHarnessLiveStream`. */
+/** What to do instead of opening a connection; every failure of a client list says it. */
+const INSTEAD =
+  "Open no connection: the screen calls `HARNESS_UPDATES.observe` and the server registers a source in " +
+  "`harness-update-sources` (skill harness-plugin, references/updates.md).";
+
+/** The names of the streams of the old live channel. The list only gets shorter. */
+const OLD_LIVE_STREAMS = [
+  "agentic.run",
+  "browser.install",
+  "browser.view",
+  "files.extras",
+  "genui.engines",
+  "git.changes",
+  "notices",
+  "recovery",
+  "session",
+  "terminal",
+  "workflow.run",
+];
+
+/**
+ * Client files that still open an event stream. The list only gets shorter: what is new calls
+ * `HARNESS_UPDATES.observe` in the screen, with a source in `harness-update-sources` of the server
+ * (skill harness-plugin, references/updates.md).
+ */
 const OLD_CLIENT_STREAMS = [
   "plugins/browser/src/ui/helpers/event-stream.ts",
   "plugins/browser/src/ui/transport/feed.ts",
@@ -121,7 +146,11 @@ const OLD_CLIENT_STREAMS = [
   "src/ui/harness/workspaces/workspace.service.ts",
 ];
 
-/** Server files that still write an event stream. The list only gets shorter: a new live part extends `LiveStream`. */
+/**
+ * Server files that still write an event stream. The list only gets shorter: what is new registers a
+ * source in `harness-update-sources`, which the screen observes with `HARNESS_UPDATES.observe`
+ * (skill harness-plugin, references/updates.md).
+ */
 const OLD_SERVER_STREAMS = [
   "harness-plugin-sdk/src/shared/sse.ts",
   "plugins/browser/src/backend/screencast/sse-sink.ts",
@@ -174,6 +203,64 @@ function declaresLiveStream(source: string, fileName = "sample.ts"): boolean {
         found = true;
         return;
       }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/**
+ * How many classes of a list of files extend a base class, by AST: with or without a name, declared
+ * or written as an expression, also when the base is imported under another name.
+ */
+function countSubclasses(files: string[], base: string): number {
+  let count = 0;
+  for (const path of files) {
+    const text = readFileSync(path, "utf8");
+    if (text.includes(base)) count += countSubclassesIn(text, base);
+  }
+  return count;
+}
+
+/** {@link countSubclasses} of one source. */
+function countSubclassesIn(source: string, base: string): number {
+  const file = ts.createSourceFile("sample.ts", source, ts.ScriptTarget.Latest, true);
+  const names = new Set([base]);
+  let count = 0;
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportSpecifier(node) && node.propertyName?.text === base) names.add(node.name.text);
+    if (ts.isClassLike(node)) {
+      const extended = node.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword);
+      const written = extended?.types[0].expression.getText(file).split(".").pop();
+      if (written && names.has(written)) count += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return count;
+}
+
+/** Whether a source gives a class a `connection` of its own: a member, or an assignment to `this`. */
+function writesConnection(source: string): boolean {
+  const file = ts.createSourceFile("plugin.ts", source, ts.ScriptTarget.Latest, true);
+  const named = (name: ts.Node) => (ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === "connection";
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isPropertyDeclaration(node) || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)) &&
+      named(node.name)
+    ) {
+      found = true;
+    }
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(node.left) &&
+      node.left.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      named(node.left.name)
+    ) {
+      found = true;
     }
     ts.forEachChild(node, visit);
   };
@@ -237,12 +324,12 @@ describe("one live channel", () => {
   const server = serverRoots().flatMap(sourceFiles);
 
   it("only the two socket files open a WebSocket, and nobody an EventSource", () => {
-    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/)).toEqual(SOCKET_OPENERS);
-    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?EventSource\s*\(/)).toEqual([]);
+    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/), INSTEAD).toEqual(SOCKET_OPENERS);
+    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?EventSource\s*\(/), INSTEAD).toEqual([]);
   });
 
   it("only the two socket files name WebSocket or EventSource, also through an alias", () => {
-    expect(matching(client, BROWSER_SOCKET_NAMES)).toEqual(SOCKET_OPENERS);
+    expect(matching(client, BROWSER_SOCKET_NAMES), INSTEAD).toEqual(SOCKET_OPENERS);
   });
 
   it("exempts only a class declaration extending DcfHarnessLiveStream, not a comment or a string", () => {
@@ -287,7 +374,7 @@ describe("one live channel", () => {
     // A DcfHarnessLiveStream class opens its own event stream only inside `openSse`, the legacy
     // carrier while LIVE_TRANSPORT is "sse"; phase 5 removes it with the class.
     const legacy = openers.filter((file) => !declaresLiveStream(readFileSync(join(ROOT, file), "utf8"), file));
-    expect(legacy.filter((file) => !SOCKET_OPENERS.includes(file)).sort()).toEqual([...OLD_CLIENT_STREAMS].sort());
+    expect(legacy.filter((file) => !SOCKET_OPENERS.includes(file)).sort(), INSTEAD).toEqual([...OLD_CLIENT_STREAMS].sort());
   });
 
   it("only the socket folders of the server take an upgrade", () => {
@@ -298,6 +385,47 @@ describe("one live channel", () => {
 
   it("no other server file writes an event stream, and a listed one still does", () => {
     expect(matching(server, /@Sse\(|text\/event-stream/)).toEqual([...OLD_SERVER_STREAMS, ...NOT_OUR_STREAMS].sort());
+  });
+
+  it("the old live classes only get fewer", () => {
+    expect(streamNames(server, "LiveStream"), INSTEAD).toEqual(OLD_LIVE_STREAMS);
+    expect(streamNames(client, "DcfHarnessLiveStream"), INSTEAD).toEqual(OLD_LIVE_STREAMS);
+    // The count catches a class whose name cannot be read.
+    expect(countSubclasses(server, "LiveStream"), INSTEAD).toBe(OLD_LIVE_STREAMS.length);
+    expect(countSubclasses(client, "DcfHarnessLiveStream"), INSTEAD).toBe(OLD_LIVE_STREAMS.length);
+    for (const sample of [
+      "export default class extends Base {}",
+      "const made = class extends Base<void, string> {};",
+      'import { Base as Other } from "x"; class Named extends Other {}',
+      "class Named extends shell.Base {}",
+    ]) {
+      expect([sample, countSubclassesIn(sample, "Base")]).toEqual([sample, 1]);
+    }
+    expect(countSubclassesIn('// class X extends Base {}\nconst x = "class Y extends Base {}";', "Base")).toBe(0);
+  });
+
+  it("writes its connection only in the constructor", () => {
+    const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(ROOT, "plugins", entry.name, "src", "ui", "plugin.ts"))
+      .filter((file) => existsSync(file));
+    expect(plugins.length).toBeGreaterThan(10);
+    const offenders = plugins
+      .filter((file) => writesConnection(readFileSync(file, "utf8")))
+      .map((file) => relative(ROOT, file));
+    expect(
+      offenders,
+      "Give the connection to the constructor, `super({ connection: { type, own } })`, or write nothing to share " +
+        "(skill harness-plugin, references/updates.md)."
+    ).toEqual([]);
+    for (const sample of [
+      'class P { readonly connection = "websocket"; }',
+      'class P { get connection() { return "sse"; } }',
+      "class P { constructor() { super(); this.connection = { own: true }; } }",
+    ]) {
+      expect([sample, writesConnection(sample)]).toEqual([sample, true]);
+    }
+    expect(writesConnection("class P { constructor() { super({ connection: { own: true } }); } }")).toBe(false);
   });
 
   it("each stream has its class on both sides", () => {
