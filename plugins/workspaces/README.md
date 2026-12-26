@@ -20,6 +20,8 @@ and branch coordination live outside it.
   a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
   exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is
   `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it, and a default (`DEFAULT_WORKSPACE_SETTINGS`) and a reader in `src/shared/settings.ts`.
+  The **Default editor** list comes from the open-in-app plugin's `/open-in-app/apps` through its client
+  (`@decaf-ts/harness-open-in-app/ui/shell`); it is empty, with no error, while that plugin is off.
 
 - **Session info** — an icon between the two buttons at the end of the top bar, off until a conversation with a first
   message is open, opens a floating box: environment, conversation, cost and what other plugins give.

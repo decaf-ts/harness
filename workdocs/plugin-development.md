@@ -427,7 +427,9 @@ component payload has no generic client renderer yet in the merged shell.
 
 In the browser a slot belongs to the plugin that owns the page, which declares it with
 `registerPanelSlots`; the skill `harness-plugin`, "Where each side registers", has both
-sides with examples (`plugins/workspaces/src/ui`, `plugins/dummy/src/ui`).
+sides with examples (`plugins/workspaces/src/ui`, `plugins/dummy/src/ui`). A plugin owns
+its UI under its own `src/ui` (`plugin.ts`, `panels.ts`, the light `shell.ts` entry and the
+`./ui` export), as `plugins/voice/src/ui` and `plugins/open-in-app/src/ui` do.
 
 There is no `@slot` decorator and no `DynamicModelBuilding`
 class. The panel body is a decorated decaf model rendered through:

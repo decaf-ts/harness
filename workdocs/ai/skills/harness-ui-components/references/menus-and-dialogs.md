@@ -2,10 +2,10 @@
 
 ## Menu
 
-Use `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`; from `src/ui`, `@decaf-ts/harness-core/ui/menu`, else the import is a cycle); never copy Open with or write rows, place or keys by hand. The
+Use `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`; from `src/ui`, `@decaf-ts/harness-core/ui/menu`, else the import is a cycle); never write rows, place or keys by hand. The
 caller gives the rows (`IHarnessMenuItem[]`): icons or images, danger, separators, checked rows, a box beside a row with
 `children`, one second action a row. Inputs, events and keys: `plugins/core/src/ui/components/menu/README.md`. The first user was
-`plugins/files/src/ui/components/tab/`; the git changes tab, browser more-options menu, providers pane, open-with split button,
+`plugins/files/src/ui/components/tab/`; the git changes tab, browser more-options menu, providers pane, open-in-app split button,
 workspace selector and the sessions list row and view menus use it too. A menu the component does not fit stays hand-written
 with the reason: browser site permissions (origin header), git branch selector (dirty count, notices, unfiltered actions and it
 stays open on failure), chat model selector (panes, provider tray, switches), sessions workspace selector (path search, own

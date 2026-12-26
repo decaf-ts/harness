@@ -5,6 +5,12 @@ discovers the applications installed on the machine, renders a split button at
 the top right of the Workspace screen and adds the **Default editor** choice to
 Settings > Workspace.
 
+The plugin owns its screen in `src/ui`, exported as `@decaf-ts/harness-open-in-app/ui`
+(light entry `@decaf-ts/harness-open-in-app/ui/shell`): the split button
+(`DcfHarnessOpenInAppButtonComponent`) given to the slot `workspace.topbar.action`, its
+`OpenInAppClient` transport and its en/pt texts. The Workspace settings ask the same
+client for the editors of this computer.
+
 ## Routes
 
 | Route | Body | Response |

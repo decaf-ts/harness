@@ -9,6 +9,8 @@ status: open
 
 Requested by the owner on 2026-12-26, while deciding where the new menu component goes (`plugins/core/src/ui/components/menu/`).
 
+**Status (2026-12-26):** the part of Open with is done — the plugin is renamed `open-in-app` and owns its screen in `plugins/open-in-app/src/ui`; the right panel is left, so this ticket stays open.
+
 ## What is missing
 
 A plugin owns its UI (`workdocs/ai/project/instructions.md`, "A plugin owns its UI"; `src/ui` is only what has not moved yet). Two parts are still in `src/ui`:

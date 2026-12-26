@@ -9,15 +9,22 @@ a registered workspace folder.
 
 - `src/shared/` holds the pure wire contracts (`OpenInApp`,
   `OpenInAppsResponse`, `OpenInAppLaunchRequest`, `OpenInAppLaunchResponse`,
-  `OpenInAppIcon`) and the `OpenInAppError` hierarchy. It imports no host folder.
+  `OpenInAppIcon`, `OpenInAppTransport`) and the `OpenInAppError` hierarchy. It
+  imports no host folder.
 - `src/backend/` holds machine discovery (`discovery.ts`,
   `linux.desktop.ts`, `macos.apps.ts`, `windows.apps.ts`), icon resolution
   (`icons.ts`), launch-spec building (`launch-spec.ts`), the detached launcher
   (`launcher.ts`), the loopback decision (`loopback.ts`), `OpenInAppService`
   and `OpenInAppController`. Backend code must not import `src/backend/server`,
   `src/frontend` or `src/ui`; discovery probes stay injectable.
-- The package ships no UI: the client split button, its `open-in-app-model.ts`
-  helper and class map live in the harness `src/ui/harness/open-in-app/`.
+- `src/ui/` is the plugin's own screen: the split button
+  (`components/button/`, `DcfHarnessOpenInAppButtonComponent`), its pure model
+  rules (`helpers/apps.ts`), the transport (`transport/open-in-app.client.ts`,
+  its token and provider), the texts (`i18n/`), the panel `open-in-app.action`
+  that asks for the slot `workspace.topbar.action` (`panels.ts`), and
+  `OpenInAppPlugin` (`plugin.ts`, light entry `shell.ts`). `ui/` imports
+  `shared/`, never `backend/` nor `src/frontend`; the light entry imports no
+  component.
 - Do not import host internals. Use `@decaf-ts/*` packages only. Every
   registration goes through `ctx.effect(...)`. Failures are `OpenInAppError`
   subclasses (never raw `Error`), and services use `@service(...)` with

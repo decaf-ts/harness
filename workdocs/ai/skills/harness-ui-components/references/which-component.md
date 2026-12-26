@@ -25,7 +25,7 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 
 | Need | Use |
 |:--|:--|
-| Context menu, row menu, small list of actions | the menu of Open with, copied: [menus and dialogs](./menus-and-dialogs.md) |
+| Context menu, row menu, small list of actions | `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`), the shared menu: [menus and dialogs](./menus-and-dialogs.md) |
 | Selector with search, list and actions (model, effort, branch) | the panel of `plugins/chat/src/ui/components/model-selector`, copied |
 | Large panel that holds other content (form, list, preview, graph) | `DcfHarnessModalComponent` |
 | Confirm or alert | `presentModalConfirm` / `presentModalAlert` of the library |

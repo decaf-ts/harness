@@ -275,7 +275,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
-  open-in-app/   open-in-app backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-in-app`)
+  open-in-app/   open-in-app: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder, and owns its split button of the Workspace top bar (`plugins/open-in-app/src/ui`, `@decaf-ts/harness-open-in-app/ui`); another thing from the host surface open-in-app (`src/backend/server/host/open-in-app/`)
   projects/    projects page and settings contributions
   providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
@@ -382,7 +382,7 @@ Hard rules (from the library contract):
   `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
   (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
   `@decaf-ts/harness-chat/shared`, and from the core plugin only `@decaf-ts/harness-core/ui/markdown`, the Markdown reader, and the menu
-  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui/menu` (until `TICKET-26-12-2026-01`). The sources under `src/ui/harness`
+  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui/menu`, which `harness-workspace-sessions-list` still uses. The sources under `src/ui/harness`
   and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library). The
   workspace files tab is plugin UI in `plugins/files/src/ui`, imported as

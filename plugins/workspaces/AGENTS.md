@@ -22,7 +22,8 @@
 - `src/ui/components/chat/`: `ngx-decaf-harness-workspaces-chat` places the chat of `plugins/chat` and binds it to the
   workspace (see its README). `components/approval-pin/` holds the PIN rows.
 - `src/ui/helpers/settings-section.ts` (`WORKSPACE_SECTION`): the group under the general settings. The plugin class has
-  no settings section of its own.
+  no settings section of its own. Its load asks the editors of this computer with `OpenInAppClient`
+  (`@decaf-ts/harness-open-in-app/ui/shell`, optional peer); a failed or absent plugin gives an empty list.
 
 ## What stays outside
 

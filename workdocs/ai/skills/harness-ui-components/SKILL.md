@@ -81,7 +81,7 @@ The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; o
 
 | File | Add |
 |:--|:--|
-| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` | in each `paths`: `@decaf-ts/harness-<id>/ui` to `src/ui/public-api.ts` and `.../ui/shell` to `src/ui/shell.ts` |
+| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` | in each `paths`: `@decaf-ts/harness-<id>/ui` to `src/ui/public-api.ts`, `.../ui/shell` to `src/ui/shell.ts` and `.../shared` to `src/shared/index.ts` |
 | `src/frontend/src/app/plugins/tsconfig.browser-app.json` | the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` in `include`, `src/ui/**/*.spec.ts` in `exclude` |
 | `src/frontend/src/tailwind.css` | `@source "../../../plugins/<id>/src/ui/**/*.{html,ts}";` |
 | `plugins/<id>/tsconfig.json` | `src/ui` in `exclude` |
