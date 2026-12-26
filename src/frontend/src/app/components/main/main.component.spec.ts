@@ -142,6 +142,7 @@ describe('settings form save', () => {
       saveWorkspace: vi.fn().mockResolvedValue(undefined),
       saveDefaultProvider: vi.fn().mockResolvedValue(undefined),
       general: signal<HarnessGeneralValues>(generalSettingsValues()) as unknown as Mock,
+      loaded: Promise.resolve() as unknown as Mock,
     };
     success = vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never) as unknown as Mock;
     failure = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never) as unknown as Mock;
