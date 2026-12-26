@@ -35,7 +35,43 @@
       "reason": "Reason",
       "open": "Open the link",
       "running": "Remote control is on at {{address}}",
-      "error": "The action failed: {{reason}}"
+      "error": "The action failed: {{reason}}",
+      "addressUnknown": "address not known",
+      "identity": "Tailscale",
+      "code": "Code",
+      "settings": "Settings",
+      "tunnel": "Tunnel",
+      "hostname": "Domain",
+      "port": "Port",
+      "restore": "Open again when the server starts",
+      "terminal": "Terminal on devices",
+      "saveSettings": "Save settings",
+      "enteredBy": "Entered by",
+      "leave": "Leave this device",
+      "pinPrompt": "This action needs the confirmation PIN.",
+      "pinSend": "Send",
+      "pinCancel": "Cancel",
+      "ways": {
+        "tailscale": "Tailscale",
+        "cloudflare": "Cloudflare"
+      },
+      "owners": {
+        "owner": "owner"
+      },
+      "missingCodes": {
+        "client": "The built client page is missing.",
+        "way": "The way is not configured.",
+        "command": "Tailscale is not installed.",
+        "login": "Tailscale needs sign-in.",
+        "stopped": "Tailscale is stopped.",
+        "https": "Tailscale needs permission to enable HTTPS.",
+        "permission": "Tailscale needs permission to serve from this user.",
+        "ports": "Tailscale ports 443 and 8443 are both taken.",
+        "port": "The entry port is in use.",
+        "status": "Tailscale did not answer.",
+        "address": "Tailscale gave no address for this computer.",
+        "failed": "The start failed."
+      }
     }
   },
   "settings": {

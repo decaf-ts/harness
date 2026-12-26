@@ -518,6 +518,40 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     }
   });
 
+  it("C10b the owner sees the Tailscale name and confirmed address; unknown falls back to the code", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    process.env.FAKE_WHOIS = JSON.stringify({ Node: { Addresses: ["100.64.0.7"] } });
+    try {
+      const known = await entryCall(entryPort, "POST", "/sign-in/ask", {
+        headers: {
+          "x-forwarded-for": "100.64.0.7",
+          "tailscale-user-login": "maria@example.test",
+          "tailscale-user-name": "Maria",
+        },
+        body: { label: "Maria's phone" },
+      });
+      expect(known.status).toBe(202);
+      expect(known.body.code).toMatch(/^[A-Z2-9]{6}$/);
+      const view = ((await state()).requests as Array<any>).find((row) => row.id === known.body.id);
+      expect(view).toMatchObject({ label: "Maria's phone", address: "100.64.0.7", identity: "Maria", code: known.body.code });
+      expect((await mainJson("POST", `/remote/requests/${known.body.id}`, { admit: false })).status).toBe(200);
+
+      process.env.FAKE_WHOIS = "fail";
+      const unknown = await entryCall(entryPort, "POST", "/sign-in/ask", {
+        headers: { "x-forwarded-for": "100.64.0.8", "tailscale-user-login": "other@example.test" },
+        body: { label: "Tablet" },
+      });
+      expect(unknown.status).toBe(202);
+      const fallback = ((await state()).requests as Array<any>).find((row) => row.id === unknown.body.id);
+      expect(fallback.address ?? null).toBeNull();
+      expect(fallback.code).toBe(unknown.body.code);
+      expect(fallback.identity).toBe("other@example.test");
+      expect((await mainJson("POST", `/remote/requests/${unknown.body.id}`, { admit: false })).status).toBe(200);
+    } finally {
+      delete process.env.FAKE_WHOIS;
+    }
+  });
+
   it("C11 a device asking for full gets 403 and the value stays; edits and auto pass ApprovalAccessService", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const { cookie } = await addDevice(entryPort, "Phone");
@@ -655,6 +689,29 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await mainJson("PUT", "/remote/settings", { terminal: false });
     }
 
+    // A device cannot approve a tool that manages plugins or schedules either.
+    for (const [id, name, args] of [
+      ["c45-plugins", "harness_plugins", { action: "disable", target: "@decaf-ts/harness-rewind" }],
+      ["c45-schedule", "schedule_create", { title: "x", prompt: "y", timing: { kind: "once", at: Date.now() + 60_000 } }],
+    ] as Array<[string, string, Record<string, unknown>]>) {
+      void broker
+        .request({
+          tool: { name, description: "management tool", parameters: { type: "object" } },
+          call: { id, name, args },
+          sessionId,
+        })
+        .catch(() => undefined);
+      const management = await pendingFor(name, sessionId);
+      const refused = await entryCall(entryPort, "POST", `/api/approvals/${management.id}`, {
+        cookie,
+        body: { approved: true },
+      });
+      expect(refused.status).toBe(403);
+      expect(String(refused.body?.message ?? refused.text)).toMatch(/person at the computer/i);
+      expect((await mainJson("GET", `/approvals/${management.id}`)).body.status).toBe("pending");
+      await mainJson("POST", `/approvals/${management.id}`, { approved: false });
+    }
+
     // A child conversation of a device conversation stays at the device range.
     const child = await sessions.createSession({ parentSessionId: sessionId, origin: "fork" });
     expect((await mainJson("GET", `/sessions/${child.sessionId}/permission`)).body.mode).not.toBe("full");
@@ -670,6 +727,15 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       const defaulted = await createDeviceSession();
       expect(await modeOf(defaulted)).toBe("auto");
       expect((await presets.effective(defaulted)).preset).toBe("auto");
+      // A task routed from the device also opens a device-origin conversation (one place sets it).
+      const task = await entryCall(entryPort, "POST", "/api/tasks", { cookie, body: { title: "Device task" } });
+      expect(task.status).toBeLessThan(300);
+      const taskId = task.body.id ?? task.body.taskId;
+      const routed = await entryCall(entryPort, "POST", `/api/tasks/${taskId}/route`, { cookie, body: { target: "chat" } });
+      expect(routed.status, routed.text).toBeLessThan(300);
+      const routedSession = routed.body.sessionId as string;
+      expect(routedSession).toBeTruthy();
+      expect(await modeOf(routedSession)).toBe("auto");
     } finally {
       presets.setDefaultPreset(previousDefault);
     }
@@ -691,9 +757,17 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await mainJson("PUT", "/remote/settings", { terminal: true })).status).toBe(200);
     const opened = await entryCall(entryPort, "GET", "/api/terminal/pty/sessions", { cookie });
     expect(opened.status).toBe(200);
+    const terminalStream = await openStream(entryPort, "/api/terminal/live/device-page", cookie);
+    expect(terminalStream.status).toBe(200);
     const jobs = await entryCall(entryPort, "POST", "/api/jobs", { cookie, body: {} });
     expect(jobs.status).not.toBe(403);
-    await mainJson("PUT", "/remote/settings", { terminal: false });
+    expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
+    // Turning the switch off cuts the open terminal stream and refuses new terminal calls.
+    expect(await Promise.race([
+      terminalStream.end.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1000)),
+    ])).toBe(true);
+    expect((await entryCall(entryPort, "GET", "/api/terminal/live/device-page", { cookie })).status).toBe(403);
   });
 
   it("C16 a device put out is 401 at once and its streams end; all ends both; leave ends itself", async () => {
@@ -731,8 +805,11 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await entryCall(entryPort, "GET", "/api/sessions", { cookie: b.cookie })).status).toBe(401);
 
     const c = await addDevice(entryPort, "Phone C", "100.64.0.12");
+    const streamC = await openStream(entryPort, `/api/events/stream?sessionId=${sessionId}`, c.cookie);
+    expect(streamC.status).toBe(200);
     const leave = await entryCall(entryPort, "POST", "/sign-in/leave", { cookie: c.cookie, body: {} });
     expect(leave.status).toBe(204);
+    expect(await endedWithin(streamC.end)).toBe(true);
     expect((await entryCall(entryPort, "GET", "/api/sessions", { cookie: c.cookie })).status).toBe(401);
     expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
   });
@@ -865,6 +942,32 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     }
   });
 
+  it("C22b a stop or server close during the start leaves no child behind", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    if ((await state()).status === "on") {
+      expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    }
+    process.env.FAKE_SERVE = "silent";
+    try {
+      const before = new Set(childPids());
+      const starting = mainJson("POST", "/remote/start", { accepted: true }).catch(() => undefined);
+      await until(() => {
+        const fresh = childPids().filter((pid) => !before.has(pid));
+        return fresh.length ? fresh : undefined;
+      });
+      const fresh = childPids().filter((pid) => !before.has(pid));
+      const startedAt = Date.now();
+      await close();
+      expect(Date.now() - startedAt).toBeLessThan(4_000);
+      await until(() => fresh.every((pid) => !alive(pid)) || undefined, 3_000);
+      await starting;
+    } finally {
+      process.env.FAKE_SERVE = "ready";
+      await boot();
+      entryPort = 0;
+    }
+  });
+
   it("C43 the statuses of the S1 surface routes answer as written", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const { cookie } = await addDevice(entryPort, "Surface phone");
@@ -874,14 +977,26 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(long.status).toBe(400);
     const asked = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Wait" }, headers: { "x-forwarded-for": "100.64.1.2" } });
     expect(asked.status).toBe(202);
+    expect(asked.body.code).toMatch(/^[A-Z2-9]{6}$/);
+    const entrant = /__Host-harness-entrant=([A-Za-z0-9_-]{43})/.exec(String(asked.headers["set-cookie"] ?? ""))?.[1];
+    expect(entrant).toBeTruthy();
     expect((await entryCall(entryPort, "GET", `/sign-in/ask/${asked.body.id}`)).status).toBe(200);
     expect((await entryCall(entryPort, "GET", "/sign-in/ask/unknown")).status).toBe(404);
-    // A forged forwarding header changes nothing: both come from the same socket, so the third waits.
-    expect(
-      (await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Second" }, headers: { "x-forwarded-for": "100.64.1.10" } })).status
-    ).toBe(202);
+    // Limits follow the device cookie, never a forwarded header: one device may hold two,
+    // another device (a fresh entrant cookie) does not fill or share its slot.
+    const sameDevice = { cookie: `__Host-harness-entrant=${entrant}`, "x-forwarded-for": "100.64.1.10" };
+    expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Second" }, headers: sameDevice })).status).toBe(202);
+    expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Third" }, headers: sameDevice })).status).toBe(429);
+    expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Other device" }, headers: { "x-forwarded-for": "100.64.1.11" } })).status).toBe(202);
+    expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Another" }, headers: { "x-forwarded-for": "100.64.1.12" } })).status).toBe(202);
+    expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Fifth" }, headers: { "x-forwarded-for": "100.64.1.13" } })).status).toBe(202);
     const over = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Over" }, headers: { "x-forwarded-for": "100.64.1.99" } });
     expect(over.status).toBe(429);
+    // Whatever the forwarding header says, no address is trusted without tailscale whois.
+    const view = ((await state()).requests as Array<{ label: string; address: string | null; identity?: string | null; code?: string }>)
+      .find((row) => row.label === "Wait");
+    expect(view?.address ?? null).toBeNull();
+    expect(view?.code).toBe(asked.body.code);
     expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
 
     // Remote control on this computer only.
@@ -913,7 +1028,10 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     });
     try {
       expect((await mainJson("PUT", "/remote/settings", { port: takenPort, restore: false, open: false })).status).toBe(200);
+      const serveBefore = commands().filter((args) => args[0] === "serve" && !args.includes("status")).length;
       expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(409);
+      // The entry was refused before tailscale serve could be started for another program.
+      expect(commands().filter((args) => args[0] === "serve" && !args.includes("status")).length).toBe(serveBefore);
       const failed = await state();
       expect(failed.status).toBe("failed");
       expect(failed.port).toBeNull();
@@ -926,7 +1044,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       });
     }
     entryPort = 0;
-    await startDeviceBoot();
+    entryPort = await startDeviceBoot();
   });
 
   it("C15 the cookie comes once with its flags; the row has its hash; no generated route reaches it", async () => {
@@ -944,6 +1062,17 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(JSON.stringify(cached)).not.toContain(cookie);
     expect((await mainJson("GET", `/harness-remote-devices/${row!.id}`)).status).toBe(404);
     expect((await mainJson("GET", "/harness-remote-settings/remote")).status).toBe(404);
+    // Sensitive models are written only by their services; generated routes are not served.
+    for (const path of [
+      "/harness-interactions",
+      "/harness-permission-selections",
+      "/harness-schedules",
+      "/harness-schedule-deliveries",
+      "/harness-workspaces",
+      "/harness-workspace-registry",
+    ]) {
+      expect([path, (await mainJson("GET", path)).status]).toEqual([path, 404]);
+    }
   });
 });
 

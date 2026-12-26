@@ -53,7 +53,12 @@ export interface RemoteDeviceView {
 export interface RemoteRequestView {
   readonly id: string;
   readonly label: string;
-  readonly address: string;
+  /** Address Tailscale proved for the connection, or null when nothing can be trusted. */
+  readonly address: string | null;
+  /** Name Tailscale proved for the connection (its official identity header), when present. */
+  readonly identity?: string | null;
+  /** Short code shown on both screens so the owner recognises the phone. */
+  readonly code: string;
   readonly createdAt: number;
   readonly expiresAt: number;
   readonly timeLeftMs: number;

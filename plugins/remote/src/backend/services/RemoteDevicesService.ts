@@ -26,9 +26,11 @@ export const REQUEST_TTL_MS = 5 * 60 * 1000;
 /** Longest name a request to enter may carry. */
 export const LABEL_MAX = 40;
 
-/** Most requests to enter waiting at once, and for one address. */
+/** Most requests to enter waiting at once, and for one device. */
 export const MAX_WAITING_REQUESTS = 5;
-export const MAX_WAITING_PER_ADDRESS = 2;
+export const MAX_WAITING_PER_DEVICE = 2;
+/** Kept for callers of the earlier name. */
+export const MAX_WAITING_PER_ADDRESS = MAX_WAITING_PER_DEVICE;
 
 /** Most request records kept in memory, waiting or finished. */
 export const MAX_REQUESTS = 100;
@@ -68,10 +70,16 @@ type RequestState = "waiting" | "admitted" | "denied" | "expired";
 interface EnterRecord {
   readonly id: string;
   readonly label: string;
-  readonly address: string;
+  readonly address: string | null;
+  readonly identity?: string | null;
+  /** Opaque per-device key, from the entrant cookie, never an address header. */
+  readonly deviceKey: string;
+  readonly code: string;
   readonly createdAt: number;
   readonly expiresAt: number;
   state: RequestState;
+  /** The single admission in progress for this request, when any. */
+  admitting?: Promise<boolean>;
   /** Plain cookie waiting for the one question of the phone; never persisted. */
   cookie?: string;
 }
@@ -88,6 +96,15 @@ function withoutControl(value: string): string {
     const code = char.charCodeAt(0);
     if (code >= 32 && code !== 127) out += char;
   }
+  return out;
+}
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function requestCode(): string {
+  const bytes = randomBytes(6);
+  let out = "";
+  for (const byte of bytes) out += CODE_ALPHABET[byte % CODE_ALPHABET.length];
   return out;
 }
 
@@ -175,24 +192,30 @@ export class RemoteDevicesService extends Service {
    */
   async createRequest(
     label: unknown,
-    address: string,
+    address: string | null,
+    options: { deviceKey?: string; identity?: string | null } = {},
     ...args: MaybeContextualArg<any>
-  ): Promise<{ id: string }> {
+  ): Promise<{ id: string; code: string }> {
     const clean = cleanLabel(label);
     const now = Date.now();
     this.pruneRequests(now);
+    const deviceKey = options.deviceKey?.trim() || address?.trim() || "door";
     const waiting = [...this.requests.values()].filter((row) => row.state === "waiting");
     if (waiting.length >= MAX_WAITING_REQUESTS) {
       throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
     }
-    if (waiting.filter((row) => row.address === address).length >= MAX_WAITING_PER_ADDRESS) {
-      throw new RemoteLimitError(`At most ${MAX_WAITING_PER_ADDRESS} requests may wait from one address`);
+    if (waiting.filter((row) => row.deviceKey === deviceKey).length >= MAX_WAITING_PER_DEVICE) {
+      throw new RemoteLimitError(`At most ${MAX_WAITING_PER_DEVICE} requests may wait from one device`);
     }
     const id = randomBytes(16).toString("base64url");
+    const code = requestCode();
     const record: EnterRecord = {
       id,
       label: clean,
       address,
+      ...(options.identity ? { identity: options.identity } : {}),
+      deviceKey,
+      code,
       createdAt: now,
       expiresAt: now + REQUEST_TTL_MS,
       state: "waiting",
@@ -200,7 +223,7 @@ export class RemoteDevicesService extends Service {
     this.requests.set(id, record);
     const { log } = (await this.logCtx(args, "createRequest", true)).for(this.createRequest);
     log.info("A device asked to enter", { id });
-    return { id };
+    return { id, code };
   }
 
   /**
@@ -240,6 +263,7 @@ export class RemoteDevicesService extends Service {
   ): Promise<boolean> {
     const record = this.requests.get(id);
     if (!record) return false;
+    if (record.admitting) return record.admitting;
     this.expireRequests(Date.now());
     if (record.state === "expired") return false;
     if (record.state !== "waiting") return true;
@@ -247,28 +271,37 @@ export class RemoteDevicesService extends Service {
       record.state = "denied";
       return true;
     }
-    await this.ensureLoaded(...args);
-    const now = Date.now();
-    const cookie = randomBytes(32).toString("base64url");
-    const device = new RemoteDevice({
-      id: randomUUID(),
-      label: record.label,
-      tokenHash: hashDeviceToken(cookie),
-      way: context.way,
-      host: context.host,
-      enteredBy: context.enteredBy ?? "owner",
-      createdAt: now,
-      lastSeenAt: now,
-      expiresAt: now + DEVICE_TTL_MS,
-    });
-    await this.repo().create(device, ...args);
-    this.devices.set(device.id, device);
-    this.scheduleExpiry(device);
-    record.state = "admitted";
-    record.cookie = cookie;
-    const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);
-    log.info("Admitted a device", { id });
-    return true;
+    const work = (async (): Promise<boolean> => {
+      await this.ensureLoaded(...args);
+      if (record.state !== "waiting") return true;
+      const now = Date.now();
+      const cookie = randomBytes(32).toString("base64url");
+      const device = new RemoteDevice({
+        id: randomUUID(),
+        label: record.label,
+        tokenHash: hashDeviceToken(cookie),
+        way: context.way,
+        host: context.host,
+        enteredBy: context.enteredBy ?? "owner",
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt: now + DEVICE_TTL_MS,
+      });
+      await this.repo().create(device, ...args);
+      this.devices.set(device.id, device);
+      this.scheduleExpiry(device);
+      record.state = "admitted";
+      record.cookie = cookie;
+      const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);
+      log.info("Admitted a device", { id });
+      return true;
+    })();
+    record.admitting = work;
+    try {
+      return await work;
+    } finally {
+      if (record.admitting === work) record.admitting = undefined;
+    }
   }
 
   /** Waiting requests, each with the time it has left. */
@@ -282,6 +315,8 @@ export class RemoteDevicesService extends Service {
         id: row.id,
         label: row.label,
         address: row.address,
+        ...(row.identity ? { identity: row.identity } : {}),
+        code: row.code,
         createdAt: row.createdAt,
         expiresAt: row.expiresAt,
         timeLeftMs: Math.max(0, row.expiresAt - now),
@@ -320,12 +355,13 @@ export class RemoteDevicesService extends Service {
     if (!device) return false;
     this.devices.delete(id);
     this.clearTimer(id);
+    // Cut the connections first: a failed delete must not leave them open.
+    this.disconnect?.(id);
     try {
       await this.repo().delete(id, ...args);
     } catch (error: unknown) {
       if (!(error instanceof NotFoundError)) throw error;
     }
-    this.disconnect?.(id);
     return true;
   }
 
@@ -341,12 +377,14 @@ export class RemoteDevicesService extends Service {
     for (const id of ids) {
       this.devices.delete(id);
       this.clearTimer(id);
+      this.disconnect?.(id);
+    }
+    for (const id of ids) {
       try {
         await this.repo().delete(id, ...args);
       } catch (error: unknown) {
         if (!(error instanceof NotFoundError)) throw error;
       }
-      this.disconnect?.(id);
     }
     return ids;
   }
@@ -366,6 +404,7 @@ export class RemoteDevicesService extends Service {
     if (!device) return false;
     this.devices.delete(device.id);
     this.clearTimer(device.id);
+    this.disconnect?.(device.id);
     try {
       await this.repo().delete(device.id, ...args);
     } catch (error: unknown) {

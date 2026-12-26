@@ -97,15 +97,15 @@ describe("RemoteLayoutModel", () => {
     expect(all('[data-testid="remote-request"]')).toHaveLength(1);
     expect(all('[data-testid="remote-request"]')[0].textContent).toContain("Tablet");
     expect(all('[data-testid="remote-device"]')[0].textContent).toContain("Phone");
-    all("[data-testid='remote-admit']")[0].click();
+    (all("[data-testid='remote-admit'] button")[0] ?? all("[data-testid='remote-admit']")[0]).click();
     await until(() => expect(api.decide).toHaveBeenCalledWith("r1", true));
-    all("[data-testid='remote-deny']")[0].click();
+    (all("[data-testid='remote-deny'] button")[0] ?? all("[data-testid='remote-deny']")[0]).click();
     await until(() => expect(api.decide).toHaveBeenCalledWith("r1", false));
-    all("[data-testid='remote-put-out']")[0].click();
+    (all("[data-testid='remote-put-out'] button")[0] ?? all("[data-testid='remote-put-out']")[0]).click();
     await until(() => expect(api.revokeDevice).toHaveBeenCalledWith("d1"));
-    all("[data-testid='remote-put-out-all']")[0].click();
+    (all("[data-testid='remote-put-out-all'] button")[0] ?? all("[data-testid='remote-put-out-all']")[0]).click();
     await until(() => expect(api.revokeAll).toHaveBeenCalled());
-    all("[data-testid='remote-stop']")[0].click();
+    (all("[data-testid='remote-stop'] button")[0] ?? all("[data-testid='remote-stop']")[0]).click();
     await until(() => expect(api.stop).toHaveBeenCalled());
   });
 
@@ -114,7 +114,7 @@ describe("RemoteLayoutModel", () => {
     await draw(api);
     await until(() => expect(all('[data-testid="remote-empty"]')).toHaveLength(1));
     expect(all('[data-testid="remote-empty"]')[0].textContent).toContain("No device has entered yet.");
-    all("[data-testid='remote-start']")[0].click();
+    (all("[data-testid='remote-start'] button")[0] ?? all("[data-testid='remote-start']")[0]).click();
     await until(() => expect(api.start).toHaveBeenCalled());
   });
 

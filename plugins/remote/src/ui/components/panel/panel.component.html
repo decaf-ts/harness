@@ -4,6 +4,24 @@
   </p>
 }
 
+@if (pinOpen()) {
+  <div role="dialog" aria-modal="true" data-testid="remote-pin-dialog" class="mb-3 rounded border border-gray-300 p-3 dark:border-gray-600">
+    <p class="mb-2 text-sm">{{ "remote.panel.pinPrompt" | translate }}</p>
+    <ngx-decaf-harness-pin #pinInput [length]="0" name="harness-pin" [error]="null" />
+    @if (pinError(); as reason) {
+      <p role="alert" data-testid="remote-pin-error" class="text-sm text-red-600 dark:text-red-400">{{ reason }}</p>
+    }
+    <div class="mt-2 flex gap-2">
+      <ngx-decaf-button type="button" size="small" data-testid="remote-pin-submit" (clickEvent)="submitPin()">
+        {{ "remote.panel.pinSend" | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-pin-cancel" (clickEvent)="cancelPin()">
+        {{ "remote.panel.pinCancel" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </div>
+}
+
 @if (state(); as current) {
   <section class="flex flex-col gap-4" aria-live="polite">
     <div class="flex flex-wrap items-center gap-2">
@@ -15,14 +33,14 @@
         <span data-testid="remote-address" class="text-sm">{{ "remote.panel.running" | translate: { address: current.address } }}</span>
       }
       @if (current.status === "off" || current.status === "failed" || current.status === "missing" || current.status === "consent") {
-        <button type="button" data-testid="remote-start" class="rounded bg-blue-600 px-3 py-1 text-sm text-white dark:bg-blue-500" (click)="start()">
+        <ngx-decaf-button type="button" size="small" data-testid="remote-start" (clickEvent)="start()">
           {{ "remote.panel.start" | translate }}
-        </button>
+        </ngx-decaf-button>
       }
       @if (current.status === "on" || current.status === "starting") {
-        <button type="button" data-testid="remote-stop" class="rounded bg-gray-200 px-3 py-1 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100" (click)="stop()">
+        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-stop" (clickEvent)="stop()">
           {{ "remote.panel.stop" | translate }}
-        </button>
+        </ngx-decaf-button>
       }
     </div>
 
@@ -30,7 +48,7 @@
 
     @if (current.missing; as missing) {
       <div data-testid="remote-missing" class="rounded border border-amber-300 p-3 text-sm dark:border-amber-700">
-        <p class="font-medium">{{ "remote.panel.missing" | translate }}: {{ missing.message }}</p>
+        <p class="font-medium">{{ "remote.panel.missing" | translate }}: {{ "remote.panel.missingCodes." + missing.code | translate }}</p>
         @if (missing.instruction) {
           <p data-testid="remote-instruction"><code>{{ missing.instruction }}</code></p>
         }
@@ -46,6 +64,77 @@
       <p data-testid="remote-reason" class="text-sm text-red-600 dark:text-red-400">{{ "remote.panel.reason" | translate }}: {{ reason }}</p>
     }
 
+    @if (settings(); as form) {
+      <div data-testid="remote-settings" class="flex flex-col gap-2 rounded border border-gray-200 p-3 dark:border-gray-700">
+        <h3 class="text-sm font-semibold">{{ "remote.panel.settings" | translate }}</h3>
+        <div class="flex flex-wrap items-center gap-3">
+          <ngx-decaf-select
+            name="remote-way"
+            [options]="wayOptions"
+            [value]="form.way"
+            [translatable]="false"
+            [required]="true"
+            [clearInput]="false"
+            [ariaLabel]="'remote.panel.way' | translate"
+            data-testid="remote-setting-way"
+            (changeEvent)="updateSetting('way', inputValue($event))"
+          />
+          <ngx-decaf-select
+            name="remote-tunnel"
+            [options]="tunnelOptions"
+            [value]="form.tunnel"
+            [translatable]="false"
+            [required]="true"
+            [clearInput]="false"
+            [ariaLabel]="'remote.panel.tunnel' | translate"
+            data-testid="remote-setting-tunnel"
+            (changeEvent)="updateSetting('tunnel', inputValue($event))"
+          />
+          <ngx-decaf-input
+            name="remote-hostname"
+            type="text"
+            [value]="form.hostname ?? ''"
+            [placeholder]="'remote.panel.hostname' | translate"
+            [ariaLabel]="'remote.panel.hostname' | translate"
+            data-testid="remote-setting-hostname"
+            (inputEvent)="updateSetting('hostname', inputValue($event))"
+          />
+          <ngx-decaf-input
+            name="remote-port"
+            type="number"
+            [value]="form.port ?? 3085"
+            [placeholder]="'remote.panel.port' | translate"
+            [ariaLabel]="'remote.panel.port' | translate"
+            data-testid="remote-setting-port"
+            (inputEvent)="updateSetting('port', numberValue($event))"
+          />
+          <label class="flex items-center gap-1 text-sm">
+            <ngx-decaf-checkbox
+              name="remote-restore"
+              [switcher]="true"
+              [checked]="form.restore ?? true"
+              data-testid="remote-setting-restore"
+              (changeEvent)="toggleSetting('restore', $event)"
+            />
+            {{ "remote.panel.restore" | translate }}
+          </label>
+          <label class="flex items-center gap-1 text-sm">
+            <ngx-decaf-checkbox
+              name="remote-terminal"
+              [switcher]="true"
+              [checked]="form.terminal ?? false"
+              data-testid="remote-setting-terminal"
+              (changeEvent)="toggleSetting('terminal', $event)"
+            />
+            {{ "remote.panel.terminal" | translate }}
+          </label>
+          <ngx-decaf-button type="button" size="small" data-testid="remote-save-settings" (clickEvent)="saveSettings()">
+            {{ "remote.panel.saveSettings" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </div>
+    }
+
     <div data-testid="remote-requests">
       <h3 class="text-sm font-semibold">{{ "remote.panel.requests" | translate }}</h3>
       @if (current.requests.length === 0) {
@@ -55,14 +144,22 @@
           @for (request of current.requests; track request.id) {
             <li data-testid="remote-request" class="flex flex-wrap items-center gap-2 rounded border border-gray-200 p-2 text-sm dark:border-gray-700">
               <span class="font-medium">{{ request.label }}</span>
-              <span class="text-gray-600 dark:text-gray-300">{{ request.address }}</span>
+              @if (request.identity) {
+                <span data-testid="remote-request-identity">{{ request.identity }}</span>
+              }
+              @if (request.address) {
+                <span data-testid="remote-request-address" class="text-gray-600 dark:text-gray-300">{{ request.address }}</span>
+              } @else {
+                <span data-testid="remote-request-address" class="text-gray-600 dark:text-gray-300">{{ "remote.panel.addressUnknown" | translate }}</span>
+              }
+              <span data-testid="remote-request-code" class="font-mono">{{ "remote.panel.code" | translate }}: {{ request.code }}</span>
               <span>{{ "remote.panel.timeLeft" | translate: { seconds: secondsLeft(request.timeLeftMs) } }}</span>
-              <button type="button" data-testid="remote-admit" class="rounded bg-green-600 px-2 py-1 text-white dark:bg-green-500" (click)="admit(request.id)">
+              <ngx-decaf-button type="button" size="small" data-testid="remote-admit" (clickEvent)="admit(request.id)">
                 {{ "remote.panel.admit" | translate }}
-              </button>
-              <button type="button" data-testid="remote-deny" class="rounded bg-gray-200 px-2 py-1 text-gray-900 dark:bg-gray-700 dark:text-gray-100" (click)="deny(request.id)">
+              </ngx-decaf-button>
+              <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-deny" (clickEvent)="deny(request.id)">
                 {{ "remote.panel.deny" | translate }}
-              </button>
+              </ngx-decaf-button>
             </li>
           }
         </ul>
@@ -73,9 +170,9 @@
       <div class="flex items-center gap-2">
         <h3 class="text-sm font-semibold">{{ "remote.panel.devices" | translate }}</h3>
         @if (current.devices.length > 0) {
-          <button type="button" data-testid="remote-put-out-all" class="rounded bg-red-600 px-2 py-1 text-xs text-white dark:bg-red-500" (click)="putOutAll()">
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-put-out-all" (clickEvent)="putOutAll()">
             {{ "remote.panel.putOutAll" | translate }}
-          </button>
+          </ngx-decaf-button>
         }
       </div>
       @if (current.devices.length === 0) {
@@ -85,17 +182,23 @@
           @for (device of current.devices; track device.id) {
             <li data-testid="remote-device" class="flex flex-wrap items-center gap-2 rounded border border-gray-200 p-2 text-sm dark:border-gray-700">
               <span class="font-medium">{{ device.label }}</span>
-              <span>{{ "remote.panel.way" | translate }}: {{ device.way }}</span>
-              <span>{{ device.enteredBy }}</span>
+              <span>{{ "remote.panel.way" | translate }}: {{ "remote.panel.ways." + device.way | translate }}</span>
+              <span>{{ "remote.panel.enteredBy" | translate }}: {{ "remote.panel.owners." + device.enteredBy | translate }}</span>
               <span>{{ "remote.panel.entered" | translate }}: {{ when(device.createdAt) }}</span>
               <span>{{ "remote.panel.lastSeen" | translate }}: {{ when(device.lastSeenAt) }}</span>
-              <button type="button" data-testid="remote-put-out" class="rounded bg-red-600 px-2 py-1 text-xs text-white dark:bg-red-500" (click)="putOut(device.id)">
+              <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-put-out" (clickEvent)="putOut(device.id)">
                 {{ "remote.panel.putOut" | translate }}
-              </button>
+              </ngx-decaf-button>
             </li>
           }
         </ul>
       }
+    </div>
+
+    <div>
+      <ngx-decaf-button type="button" size="small" fill="clear" data-testid="remote-leave" (clickEvent)="leave()">
+        {{ "remote.panel.leave" | translate }}
+      </ngx-decaf-button>
     </div>
   </section>
 }

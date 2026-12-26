@@ -3,6 +3,7 @@
  * @description Runs `tailscale serve` in the foreground for the entry and reads its state.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import type { RemoteMissing } from "../../shared/contracts.js";
@@ -138,6 +139,8 @@ function addressOf(hostname: string, publicPort: number): string {
 export class TailscaleWay {
   private readonly platform: NodeJS.Platform;
   private readonly startTimeoutMs: number;
+  /** Identifies the children this way instance spawns, through their environment. */
+  private readonly owner = randomUUID();
 
   constructor(private readonly options: TailscaleWayOptions) {
     this.platform = options.platform ?? process.platform;
@@ -168,6 +171,28 @@ export class TailscaleWay {
       if (existsSync(app)) return app;
     }
     return undefined;
+  }
+
+  /**
+   * @description Ask Tailscale which node an address belongs to, when it can tell.
+   * @param {string} address - candidate address from the request chain.
+   * @return {Promise<string | null>} the proven node address, or null when unknown.
+   * @method
+   */
+  async whois(address: string): Promise<string | null> {
+    const binary = this.findBinary();
+    if (!binary || !address.trim()) return null;
+    const result = await this.run(binary, ["whois", "--json", address.trim()], 5_000);
+    if (result.code !== 0) return null;
+    let doc: any;
+    try {
+      doc = JSON.parse(result.stdout);
+    } catch {
+      return null;
+    }
+    const addresses = Array.isArray(doc?.Node?.Addresses) ? doc.Node.Addresses : [];
+    const normalized = addresses.find((entry: unknown) => typeof entry === "string");
+    return typeof normalized === "string" && normalized.length ? normalized : null;
   }
 
   /**
@@ -279,12 +304,24 @@ export class TailscaleWay {
    * @return {Promise<TailscaleStartResult>} the child and address, or what is missing.
    * @method
    */
-  async start(request: { entryPort: number }): Promise<TailscaleStartResult> {
-    const inspected = await this.inspect(request.entryPort);
-    if (inspected.missing) {
+  async start(request: {
+    entryPort: number;
+    hostname?: string;
+    publicPort?: number;
+    signal?: AbortSignal;
+  }): Promise<TailscaleStartResult> {
+    if (request.signal?.aborted) {
+      return { ok: false, state: "failed", reason: "The start was cancelled" };
+    }
+    const inspected =
+      request.hostname && request.publicPort !== undefined
+        ? { hostname: request.hostname, publicPort: request.publicPort }
+        : await this.inspect(request.entryPort);
+    if ("missing" in inspected && inspected.missing) {
       return { ok: false, state: "missing", missing: inspected.missing };
     }
-    const { hostname, publicPort } = inspected;
+    const hostname = inspected.hostname;
+    const publicPort = inspected.publicPort;
     if (!hostname || publicPort === undefined) {
       return {
         ok: false,
@@ -294,8 +331,15 @@ export class TailscaleWay {
     }
     const binary = this.findBinary()!;
     await this.endLeftover(binary, publicPort, request.entryPort);
+    if (request.signal?.aborted) {
+      return { ok: false, state: "failed", reason: "The start was cancelled" };
+    }
     const args = ["serve", `--https=${publicPort}`, `http://127.0.0.1:${request.entryPort}`];
-    return this.spawnServe(binary, args, { hostname, publicPort });
+    return this.spawnServe(binary, args, {
+      hostname,
+      publicPort,
+      signal: request.signal,
+    });
   }
 
   /** Occupied ports of 443 and 8443 from `tailscale serve status --json`. */
@@ -386,6 +430,7 @@ export class TailscaleWay {
           /(^|[\\/])tailscale(\.exe)?$/i.test(part)
       );
       if (!named) continue;
+      if (await this.hasLiveOwner(procRoot, entry, pid)) continue;
       try {
         process.kill(pid, "SIGTERM");
       } catch {
@@ -395,6 +440,48 @@ export class TailscaleWay {
       await this.waitGone(procRoot, pid, 1_000);
     }
     return ended;
+  }
+
+  /**
+   * A child of another live server (or another way instance in this process) carries an owner
+   * marker different from ours while its parent is still alive. Never touch it. A child without
+   * a marker, or one whose parent is gone (reparented/1), is a leftover of a killed server.
+   */
+  private async hasLiveOwner(procRoot: string, entry: string, pid: number): Promise<boolean> {
+    let env: string;
+    try {
+      env = readFileSync(join(procRoot, entry, "environ"), "utf8");
+    } catch {
+      return false;
+    }
+    const marker = env
+      .split("\u0000")
+      .find((part) => part.startsWith("HARNESS_REMOTE_CHILD_OWNER="));
+    if (!marker) return false;
+    const owner = marker.slice("HARNESS_REMOTE_CHILD_OWNER=".length);
+    if (owner === this.owner) return false;
+    return this.parentAlive(procRoot, entry, pid);
+  }
+
+  private parentAlive(procRoot: string, entry: string, pid: number): boolean {
+    let stat: string;
+    try {
+      stat = readFileSync(join(procRoot, entry, "stat"), "utf8");
+    } catch {
+      return false;
+    }
+    const close = stat.lastIndexOf(")");
+    if (close < 0) return false;
+    const fields = stat.slice(close + 1).trim().split(/\s+/);
+    const parent = Number(fields[1]);
+    if (!Number.isInteger(parent) || parent <= 1) return false;
+    if (parent === pid) return false;
+    try {
+      process.kill(parent, 0);
+      return true;
+    } catch {
+      return existsSync(join(procRoot, String(parent)));
+    }
   }
 
   private async waitGone(procRoot: string, pid: number, timeoutMs: number): Promise<void> {
@@ -413,11 +500,15 @@ export class TailscaleWay {
   private spawnServe(
     binary: string,
     args: readonly string[],
-    plan: { hostname: string; publicPort: number }
+    plan: { hostname: string; publicPort: number; signal?: AbortSignal }
   ): Promise<TailscaleStartResult> {
     const address = addressOf(plan.hostname, plan.publicPort);
+    if (plan.signal?.aborted) {
+      return Promise.resolve({ ok: false, state: "failed", reason: "The start was cancelled" });
+    }
     return new Promise<TailscaleStartResult>((resolve) => {
       let settled = false;
+      let terminating = false;
       let output = "";
       let pending = "";
       let sawAvailable = false;
@@ -428,7 +519,9 @@ export class TailscaleWay {
         stdio: ["ignore", "pipe", "pipe"],
         shell: false,
         windowsHide: true,
-        env: this.options.childEnvironment(),
+        env: this.options.childEnvironment({
+          HARNESS_REMOTE_CHILD_OWNER: this.owner,
+        }),
       });
 
       const kill = (): void => {
@@ -439,17 +532,49 @@ export class TailscaleWay {
         }
       };
 
+      const onAbort = (): void => {
+        if (settled || terminating) return;
+        terminating = true;
+        kill();
+        void this.waitExit(child, 1_000).then(async (gone) => {
+          if (!gone) {
+            try {
+              child.kill("SIGKILL");
+            } catch {
+              // already gone
+            }
+            await this.waitExit(child, 1_000);
+          }
+          settle({ ok: false, state: "failed", reason: "The start was cancelled" });
+        });
+      };
       const settle = (result: TailscaleStartResult): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        plan.signal?.removeEventListener("abort", onAbort);
         resolve(result);
       };
 
       const fail = (result: TailscaleNotStarted, killChild = true): void => {
-        if (settled) return;
-        if (killChild) kill();
-        settle(result);
+        if (settled || terminating) return;
+        if (!killChild) {
+          settle(result);
+          return;
+        }
+        terminating = true;
+        kill();
+        void this.waitExit(child, 1_000).then(async (gone) => {
+          if (!gone) {
+            try {
+              child.kill("SIGKILL");
+            } catch {
+              // already gone
+            }
+            await this.waitExit(child, 1_000);
+          }
+          settle(result);
+        });
       };
 
       const ready = (): void => {
@@ -565,6 +690,8 @@ export class TailscaleWay {
         });
       }, this.startTimeoutMs);
       timer.unref?.();
+      plan.signal?.addEventListener("abort", onAbort, { once: true });
+      if (plan.signal?.aborted) onAbort();
 
       let exitHandled = false;
       const onExit = (code: number | null, signal: string | null): void => {
@@ -580,7 +707,7 @@ export class TailscaleWay {
             // listener failures do not affect the others
           }
         }
-        if (settled) return;
+        if (settled || terminating) return;
         const text = output;
         if (permissionText(text)) {
           settle({ ok: false, state: "missing", missing: missingPermission() });

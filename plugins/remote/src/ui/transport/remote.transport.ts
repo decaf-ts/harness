@@ -7,16 +7,28 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import type { RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
 
+/** Error of one remote control call, with the HTTP status and error name of the answer. */
+export class RemoteClientError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly errorName?: string
+  ) {
+    super(message);
+  }
+}
+
 /** The requests of the remote control screen. */
 export interface RemoteTransport {
   state(): Promise<RemoteState>;
   settings(): Promise<RemoteSettings>;
-  saveSettings(patch: Partial<RemoteSettings>): Promise<RemoteSettings>;
-  start(accepted?: boolean): Promise<RemoteState>;
+  saveSettings(patch: Partial<RemoteSettings>, pin?: string): Promise<RemoteSettings>;
+  start(accepted?: boolean, pin?: string): Promise<RemoteState>;
   stop(): Promise<RemoteState>;
-  decide(id: string, admit: boolean): Promise<RemoteState>;
+  decide(id: string, admit: boolean, pin?: string): Promise<RemoteState>;
   revokeDevice(id: string): Promise<RemoteState>;
   revokeAll(): Promise<RemoteState>;
+  leave(): Promise<void>;
 }
 
 export interface RemoteClientOptions {
@@ -37,20 +49,20 @@ export class RemoteClient implements RemoteTransport {
     return this.call("GET", "/remote/settings");
   }
 
-  saveSettings(patch: Partial<RemoteSettings>): Promise<RemoteSettings> {
-    return this.call("PUT", "/remote/settings", patch);
+  saveSettings(patch: Partial<RemoteSettings>, pin?: string): Promise<RemoteSettings> {
+    return this.call("PUT", "/remote/settings", patch, pin);
   }
 
-  start(accepted = true): Promise<RemoteState> {
-    return this.call("POST", "/remote/start", { accepted });
+  start(accepted = true, pin?: string): Promise<RemoteState> {
+    return this.call("POST", "/remote/start", { accepted }, pin);
   }
 
   stop(): Promise<RemoteState> {
     return this.call("POST", "/remote/stop", {});
   }
 
-  decide(id: string, admit: boolean): Promise<RemoteState> {
-    return this.call("POST", `/remote/requests/${encodeURIComponent(id)}`, { admit });
+  decide(id: string, admit: boolean, pin?: string): Promise<RemoteState> {
+    return this.call("POST", `/remote/requests/${encodeURIComponent(id)}`, { admit }, pin);
   }
 
   revokeDevice(id: string): Promise<RemoteState> {
@@ -61,11 +73,26 @@ export class RemoteClient implements RemoteTransport {
     return this.call("DELETE", "/remote/devices");
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async leave(): Promise<void> {
+    const root = this.options.baseUrl.replace(/\/api\/?$/, "").replace(/\/$/, "");
+    const fetchImpl = this.options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    const response = await fetchImpl(`${root}/sign-in/leave`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    if (!response.ok) {
+      throw new RemoteClientError("The device could not leave", response.status);
+    }
+  }
+
+  private async call<T>(method: string, path: string, body?: unknown, pin?: string): Promise<T> {
     const fetchImpl = this.options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (this.options.token) headers["authorization"] = `Bearer ${this.options.token}`;
+    if (pin) headers["x-harness-approval-pin"] = pin;
     const response = await fetchImpl(`${this.options.baseUrl.replace(/\/$/, "")}${path}`, {
       method,
       headers,
@@ -73,13 +100,15 @@ export class RemoteClient implements RemoteTransport {
     });
     if (!response.ok) {
       let message = `The request failed (${response.status})`;
+      let errorName: string | undefined;
       try {
-        const parsed = (await response.json()) as { message?: unknown };
+        const parsed = (await response.json()) as { message?: unknown; error?: unknown };
         if (typeof parsed?.message === "string" && parsed.message.length) message = parsed.message;
+        if (typeof parsed?.error === "string" && parsed.error.length) errorName = parsed.error;
       } catch {
         // keep the status message
       }
-      throw new Error(message);
+      throw new RemoteClientError(message, response.status, errorName);
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;

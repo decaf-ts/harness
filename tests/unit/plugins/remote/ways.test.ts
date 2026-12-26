@@ -224,6 +224,40 @@ describe("TailscaleWay", () => {
     if (!failed.ok) expect(failed.reason).toContain("boom: cannot serve");
   });
 
+  it("the start of a way does not end the child of another live way, and an aborted start leaves no child", async () => {
+    const first = fixture({ FAKE_SERVE: "ready" });
+    const second = fixture({ FAKE_SERVE: "ready" });
+    const started = await first.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const pid = started.child.pid!;
+    const alive = (value: number): boolean => {
+      try { process.kill(value, 0); return true; } catch { return false; }
+    };
+    try {
+      const other = await second.way.start({ entryPort: ENTRY_PORT });
+      expect(other.ok).toBe(true);
+      if (!other.ok) return;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(alive(pid)).toBe(true);
+      await other.child.stop();
+      expect(alive(pid)).toBe(true);
+    } finally {
+      await started.child.stop();
+    }
+
+    const silent = fixture({ FAKE_SERVE: "silent" });
+    const controller = new AbortController();
+    const running = silent.way.start({ entryPort: ENTRY_PORT, signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const spawned = silent.commands().find((args) => args[0] === "serve" && !args.includes("status"));
+    expect(spawned).toBeTruthy();
+    controller.abort();
+    const aborted = await running;
+    expect(aborted).toMatchObject({ ok: false, state: "failed" });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+
   it("C25 a child left behind is ended at the next start; an unrelated process is not touched", async () => {
     const f = fixture({ FAKE_SERVE: "ready" });
     const env = {

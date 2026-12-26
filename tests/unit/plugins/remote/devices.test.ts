@@ -157,6 +157,41 @@ describe("RemoteDevicesService", () => {
     expect((service as any).requests.size).toBeLessThanOrEqual(100);
   });
 
+  it("admits one request once even twice at the same time, and leave ends its connections", async () => {
+    const asked = await service.createRequest("Phone", "10.0.0.9");
+    const [first, second] = await Promise.all([
+      service.decide(asked.id, true, CONTEXT),
+      service.decide(asked.id, true, CONTEXT),
+    ]);
+    expect([first, second]).toEqual([true, true]);
+    expect(await service.views()).toHaveLength(1);
+    const cookie = cookieOf((await service.requestState(asked.id))!.setCookie!);
+    disconnects.length = 0;
+    expect(await service.leave(cookie)).toBe(true);
+    expect(disconnects).toHaveLength(1);
+    await expect(service.createRequest("Other", "10.0.0.9")).resolves.toBeTruthy();
+    // A failing delete still cuts the connections of the revoked device.
+    const again = await service.createRequest("Again", "10.0.0.10");
+    await service.decide(again.id, true, CONTEXT);
+    const againCookie = cookieOf((await service.requestState(again.id))!.setCookie!);
+    const device = (await service.views())[0];
+    disconnects.length = 0;
+    const originalRepo = (service as any).repo;
+    (service as any).repo = () => ({
+      delete: async () => {
+        throw new Error("disk full");
+      },
+      select: () => ({ execute: async () => [] }),
+    });
+    try {
+      await expect(service.revokeDevice(device.id)).rejects.toThrow("disk full");
+      expect(disconnects).toContain(device.id);
+    } finally {
+      (service as any).repo = originalRepo;
+    }
+    void againCookie;
+  });
+
   it("C17 a device enters at 30 days minus 1 ms, not at 30 days, and its open stream ends", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);

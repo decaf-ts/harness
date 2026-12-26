@@ -3,7 +3,10 @@
  * @summary The panel draws the state, the notice, the devices, the requests and the empty state.
  */
 import { TestBed } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import { DcfHarnessRemotePanelComponent } from "./panel.component";
@@ -14,7 +17,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function build(devices: unknown[] = [], requests: unknown[] = []) {
+function build(
+  devices: unknown[] = [],
+  requests: unknown[] = [],
+  options: { updates?: unknown; settings?: unknown } = {}
+) {
   const now = Date.now();
   const state = {
     status: "on",
@@ -28,19 +35,32 @@ function build(devices: unknown[] = [], requests: unknown[] = []) {
     devices,
     requests,
   };
+  const settings = options.settings ?? {
+    way: "tailscale",
+    tunnel: "quick",
+    hostname: "",
+    port: 3085,
+    restore: true,
+    terminal: false,
+  };
   const transport = {
     state: vi.fn().mockResolvedValue(state),
-    settings: vi.fn(),
-    saveSettings: vi.fn(),
+    settings: vi.fn().mockResolvedValue(settings),
+    saveSettings: vi.fn().mockImplementation((patch: unknown) => Promise.resolve({ ...settings, ...(patch as object) })),
     start: vi.fn().mockResolvedValue({ ...state, status: "on", devices: [], requests: [] }),
     stop: vi.fn().mockResolvedValue({ ...state, status: "off", address: null, devices: [], requests: [] }),
     decide: vi.fn().mockResolvedValue({ ...state, requests: [] }),
     revokeDevice: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
+    leave: vi.fn().mockResolvedValue(undefined),
   };
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemotePanelComponent],
-    providers: [provideTranslateService(), { provide: REMOTE_TRANSPORT, useValue: transport }],
+    providers: [
+      provideTranslateService(),
+      { provide: REMOTE_TRANSPORT, useValue: transport },
+      { provide: HARNESS_UPDATES, useValue: options.updates ?? { observe: vi.fn(() => () => undefined) } },
+    ],
   });
   TestBed.inject(TranslateService).setTranslation("en", en);
   TestBed.inject(TranslateService).use("en");
@@ -60,25 +80,88 @@ describe("DcfHarnessRemotePanelComponent", () => {
     const now = Date.now();
     const { root, transport, until } = build(
       [{ id: "d1", label: "Phone", way: "tailscale", host: "box.tail1234.ts.net", enteredBy: "owner", createdAt: now, lastSeenAt: now, expiresAt: now + 1000 }],
-      [{ id: "r1", label: "Tablet", address: "100.64.0.2", createdAt: now, expiresAt: now + 60000, timeLeftMs: 42000 }]
+      [{ id: "r1", label: "Tablet", address: null, identity: "maria@example.test", code: "ABCDEF", createdAt: now, expiresAt: now + 60000, timeLeftMs: 42000 }]
     );
     await until(() => expect(root.querySelector('[data-testid="remote-state"]')).not.toBeNull());
     expect(root.querySelector('[data-testid="remote-notice"]')!.textContent).toContain("An admitted device is a key");
     expect(root.querySelectorAll('[data-testid="remote-device"]')).toHaveLength(1);
     expect(root.querySelectorAll('[data-testid="remote-request"]')).toHaveLength(1);
-    root.querySelector<HTMLButtonElement>('[data-testid="remote-admit"]')!.click();
+    (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
     await until(() => expect(transport.decide).toHaveBeenCalledWith("r1", true));
-    root.querySelector<HTMLButtonElement>('[data-testid="remote-deny"]')!.click();
+    (root.querySelector<HTMLElement>('[data-testid="remote-deny"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-deny"]'))!.click();
     await until(() => expect(transport.decide).toHaveBeenCalledWith("r1", false));
-    root.querySelector<HTMLButtonElement>('[data-testid="remote-put-out"]')!.click();
+    (root.querySelector<HTMLElement>('[data-testid="remote-put-out"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-put-out"]'))!.click();
     await until(() => expect(transport.revokeDevice).toHaveBeenCalledWith("d1"));
-    root.querySelector<HTMLButtonElement>('[data-testid="remote-put-out-all"]')!.click();
+    (root.querySelector<HTMLElement>('[data-testid="remote-put-out-all"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-put-out-all"]'))!.click();
     await until(() => expect(transport.revokeAll).toHaveBeenCalled());
-    root.querySelector<HTMLButtonElement>('[data-testid="remote-stop"]')!.click();
+    (root.querySelector<HTMLElement>('[data-testid="remote-stop"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-stop"]'))!.click();
     await until(() => expect(transport.stop).toHaveBeenCalled());
     await until(() => expect(root.querySelector('[data-testid="remote-start"]')).not.toBeNull());
-    root.querySelector<HTMLButtonElement>('[data-testid="remote-start"]')!.click();
+    (root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
     await until(() => expect(transport.start).toHaveBeenCalled());
+    (root.querySelector<HTMLElement>('[data-testid="remote-leave"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-leave"]'))!.click();
+    await until(() => expect(transport.leave).toHaveBeenCalled());
+  });
+
+  it("asks for the PIN when a control answers 401 and sends it with the retry", async () => {
+    const now = Date.now();
+    const { fixture, root, transport, until } = build(
+      [],
+      [{ id: "r1", label: "Tablet", address: null, code: "ABCDEF", createdAt: now, expiresAt: now + 60000, timeLeftMs: 42000 }]
+    );
+    transport.decide.mockRejectedValueOnce({ status: 401, message: "PIN required" });
+    await until(() => expect(root.querySelector('[data-testid="remote-request"]')).not.toBeNull());
+    (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    const input = root.querySelector<HTMLInputElement>('input[name="harness-pin"]')!;
+    input.value = "2468";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"]'))!.click();
+    await until(() => expect(transport.decide).toHaveBeenLastCalledWith("r1", true, "2468"));
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
+  });
+
+  it("refreshes when the Remote update source changes and saves every setting control", async () => {
+    let changed: (() => void) | undefined;
+    const updates = {
+      observe: vi.fn((_type: string, _id: string, callback: () => void) => {
+        changed = callback;
+        return () => undefined;
+      }),
+    };
+    const { fixture, root, transport, until } = build([], [], { updates });
+    await until(() => expect(root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
+    expect(updates.observe).toHaveBeenCalledWith("Remote", "all", expect.any(Function));
+    expect(root.querySelector('[data-testid="remote-setting-way"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-setting-hostname"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-setting-port"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-setting-restore"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-setting-terminal"]')).not.toBeNull();
+    const before = transport.state.mock.calls.length;
+    changed?.();
+    await until(() => expect(transport.state.mock.calls.length).toBe(before + 1));
+    const terminal = fixture.debugElement.query(By.directive(DcfCheckboxComponent));
+    const terminalBox = fixture.debugElement.queryAll(By.directive(DcfCheckboxComponent)).at(-1)!;
+    expect(terminalBox).toBeTruthy();
+    expect(terminal).toBeTruthy();
+    terminalBox.triggerEventHandler("changeEvent", { value: true });
+    await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ terminal: true }));
+    const hostname = root.querySelector<HTMLInputElement>('input[name="remote-hostname"]')!;
+    hostname.value = "box.example.test";
+    hostname.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    const port = root.querySelector<HTMLInputElement>('input[name="remote-port"]')!;
+    port.value = "8443";
+    port.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector<HTMLElement>('[data-testid="remote-save-settings"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-save-settings"]'))!.click();
+    await until(() =>
+      expect(transport.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ hostname: "box.example.test", port: 8443 })
+      )
+    );
   });
 
   it("draws the empty state when no device has entered", async () => {

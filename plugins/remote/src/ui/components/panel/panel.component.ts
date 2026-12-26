@@ -1,70 +1,210 @@
 /**
  * @module harness-remote/ui/components/panel
- * @description Draws the state, the notice, the devices, the requests and their buttons.
+ * @description Draws the state, the notice, the settings, the devices, the requests and their buttons.
  */
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from "@angular/core";
-import { DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, viewChild } from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfInputFieldComponent,
+  DcfSelectComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
+import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { RemoteState } from "../../../shared/contracts";
+import type { RemoteSettings } from "../../../shared/models/RemoteSettings";
 import { REMOTE_TRANSPORT, type RemoteTransport } from "../../transport/remote.transport";
+
+type RemoteAction = (pin?: string) => Promise<void>;
 
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-remote-panel",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfInputFieldComponent,
+    DcfSelectComponent,
+    DcfHarnessPinComponent,
+    DcfTranslatePipe,
+  ],
   templateUrl: "./panel.component.html",
   host: { class: "block w-full" },
 })
 export class DcfHarnessRemotePanelComponent implements OnInit {
   protected readonly transport = inject<RemoteTransport>(REMOTE_TRANSPORT);
+  private readonly updates = (() => {
+    try {
+      return inject(HARNESS_UPDATES);
+    } catch {
+      return undefined;
+    }
+  })();
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly pinInput = viewChild<DcfHarnessPinComponent>("pinInput");
+  private stopUpdates?: () => void;
+
   protected readonly state = signal<RemoteState | undefined>(undefined);
+  protected readonly settings = signal<Partial<RemoteSettings> | undefined>(undefined);
   protected readonly error = signal<string | undefined>(undefined);
+  protected readonly pinOpen = signal(false);
+  protected readonly pinError = signal<string | undefined>(undefined);
+  protected readonly busy = signal(false);
+  private pending?: RemoteAction;
+
+  protected readonly wayOptions = [
+    { value: "tailscale", text: "Tailscale" },
+    { value: "cloudflare", text: "Cloudflare" },
+  ];
+  protected readonly tunnelOptions = [
+    { value: "quick", text: "Quick" },
+    { value: "named", text: "Named" },
+  ];
 
   ngOnInit(): void {
     void this.load();
+    this.stopUpdates = this.updates?.observe("Remote", "all", () => void this.load());
+    this.destroyRef.onDestroy(() => this.stopUpdates?.());
   }
 
   protected async load(): Promise<void> {
-    try {
-      this.state.set(await this.transport.state());
+    const [stateResult, settingsResult] = await Promise.allSettled([
+      this.transport.state(),
+      this.transport.settings(),
+    ]);
+    if (stateResult.status === "fulfilled" && stateResult.value) {
+      this.state.set(stateResult.value);
       this.error.set(undefined);
-    } catch (error: unknown) {
-      this.error.set((error as Error)?.message ?? String(error));
+    } else if (stateResult.status === "rejected") {
+      this.error.set((stateResult.reason as Error)?.message ?? String(stateResult.reason));
+    }
+    if (settingsResult.status === "fulfilled" && settingsResult.value) {
+      this.settings.set(settingsResult.value);
     }
   }
 
-  protected async run(action: () => Promise<RemoteState>): Promise<void> {
+  protected async run(action: RemoteAction, pin?: string): Promise<void> {
+    this.busy.set(true);
     try {
-      this.state.set(await action());
+      await action(pin);
       this.error.set(undefined);
+      this.pinOpen.set(false);
+      this.pinError.set(undefined);
+      this.pending = undefined;
     } catch (error: unknown) {
-      this.error.set((error as Error)?.message ?? String(error));
+      const status = (error as { status?: number })?.status;
+      if (status === 401) {
+        this.pending = action;
+        this.pinError.set(pin ? ((error as Error)?.message ?? "wrong PIN") : undefined);
+        this.pinOpen.set(true);
+      } else {
+        this.error.set((error as Error)?.message ?? String(error));
+      }
+    } finally {
+      this.busy.set(false);
     }
+  }
+
+  protected submitPin(): void {
+    const pin = this.pinInput()?.value() ?? "";
+    if (!pin || !this.pending) return;
+    const action = this.pending;
+    void this.run(action, pin);
+  }
+
+  protected cancelPin(): void {
+    this.pinOpen.set(false);
+    this.pinError.set(undefined);
+    this.pending = undefined;
+  }
+
+  protected refresh(next: RemoteState): void {
+    this.state.set(next);
   }
 
   protected start(): Promise<void> {
-    return this.run(() => this.transport.start());
+    return this.run(async (pin) => {
+      this.refresh(pin ? await this.transport.start(true, pin) : await this.transport.start());
+    });
   }
 
   protected stop(): Promise<void> {
-    return this.run(() => this.transport.stop());
+    return this.run(async () => this.refresh(await this.transport.stop()));
   }
 
   protected admit(id: string): Promise<void> {
-    return this.run(() => this.transport.decide(id, true));
+    return this.run(async (pin) => {
+      this.refresh(pin ? await this.transport.decide(id, true, pin) : await this.transport.decide(id, true));
+    });
   }
 
   protected deny(id: string): Promise<void> {
-    return this.run(() => this.transport.decide(id, false));
+    return this.run(async () => this.refresh(await this.transport.decide(id, false)));
   }
 
   protected putOut(id: string): Promise<void> {
-    return this.run(() => this.transport.revokeDevice(id));
+    return this.run(async () => this.refresh(await this.transport.revokeDevice(id)));
   }
 
   protected putOutAll(): Promise<void> {
-    return this.run(() => this.transport.revokeAll());
+    return this.run(async () => this.refresh(await this.transport.revokeAll()));
+  }
+
+  protected leave(): Promise<void> {
+    return this.run(async () => {
+      await this.transport.leave();
+      this.state.set(undefined);
+    });
+  }
+
+  protected updateSetting(field: keyof RemoteSettings, value: unknown): void {
+    const current = this.settings();
+    if (!current) return;
+    this.settings.set({ ...current, [field]: value });
+  }
+
+  protected saveSettings(): Promise<void> {
+    const settings = this.settings();
+    if (!settings) return Promise.resolve();
+    const patch: Partial<RemoteSettings> = {
+      way: settings.way ?? "tailscale",
+      tunnel: settings.tunnel ?? "quick",
+      hostname: settings.hostname ?? "",
+      port: Number(settings.port ?? 3085),
+      restore: settings.restore ?? true,
+      terminal: settings.terminal ?? false,
+    };
+    return this.run(async (pin) => {
+      this.settings.set(
+        pin ? await this.transport.saveSettings(patch, pin) : await this.transport.saveSettings(patch)
+      );
+    });
+  }
+
+  protected toggleSetting(field: "restore" | "terminal", event: unknown): void {
+    const value = (event as { value?: unknown } | null)?.value;
+    const on = value === true || String(value) === "true";
+    this.updateSetting(field, on);
+    const settings = this.settings();
+    if (!settings) return;
+    void this.run(async (pin) => {
+      const patch = { [field]: on };
+      this.settings.set(pin ? await this.transport.saveSettings(patch, pin) : await this.transport.saveSettings(patch));
+    });
+  }
+
+  protected numberValue(event: unknown): number {
+    return Number(this.inputValue(event));
+  }
+
+  protected inputValue(event: unknown): string {
+    if (typeof event === "string" || typeof event === "number") return String(event);
+    const value = (event as { value?: unknown } | null)?.value;
+    return value === undefined || value === null ? "" : String(value);
   }
 
   protected secondsLeft(ms: number): number {

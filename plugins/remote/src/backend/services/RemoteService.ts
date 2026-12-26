@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
@@ -14,6 +15,7 @@ import { RemoteDevicesService, parseDeviceCookie } from "./RemoteDevicesService.
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
 import { TailscaleWay, type TailscaleChild } from "../ways/TailscaleWay.js";
 import { signInPage } from "../sign-in-page.js";
+import { REMOTE_CHANGE_CHANNEL } from "../updates/RemoteUpdateSource.js";
 
 /** Name of the command that builds the page the entry serves. */
 export const REMOTE_CLIENT_COMMAND = "npm run build:client";
@@ -53,6 +55,27 @@ export interface RemoteServiceOptions {
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
+const ENTRANT_COOKIE = "__Host-harness-entrant";
+
+function parseEntrantCookie(headerValue: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(headerValue) ? headerValue.join("; ") : (headerValue ?? "");
+  for (const part of raw.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name !== ENTRANT_COOKIE) continue;
+    const value = rest.join("=").trim();
+    return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
+  }
+  return undefined;
+}
+
+function entrantCookieHeader(value: string): string {
+  return `${ENTRANT_COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400`;
+}
+
+function headerValue(headers: Record<string, string | string[] | undefined>, name: string): string {
+  const value = headers[name];
+  return Array.isArray(value) ? value.join(",") : (value ?? "");
+}
 
 function writeJson(response: any, status: number, body: unknown, extraHeaders?: Record<string, string>): void {
   const text = JSON.stringify(body);
@@ -123,6 +146,7 @@ export class RemoteService extends Service {
   private child?: TailscaleChild;
   private settings?: RemoteSettings;
   private starting?: Promise<RemoteState>;
+  private startController?: AbortController;
   private stopping = false;
   private disposed = false;
   private configured = false;
@@ -141,6 +165,7 @@ export class RemoteService extends Service {
     this.disposed = false;
     this.stopping = false;
     this.starting = undefined;
+    this.startController = undefined;
     this.status = "off";
     this.address = null;
     this.missing = null;
@@ -196,8 +221,15 @@ export class RemoteService extends Service {
    * @method
    */
   async saveSettings(patch: unknown, ...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
+    const before = await this.currentSettings(...args);
     const saved = await this.settingsService().update(patch, ...args);
     this.settings = saved;
+    if (before.terminal && !saved.terminal) {
+      // Turning the terminal switch off cuts the open terminal/other device connections.
+      const devices = await this.devices().views(...args);
+      for (const device of devices) this.handle?.disconnect(device.id);
+    }
+    this.notifyChanged();
     return saved;
   }
 
@@ -239,6 +271,9 @@ export class RemoteService extends Service {
    * @method
    */
   async stop(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    this.stopping = true;
+    this.generation += 1;
+    this.startController?.abort();
     if (this.starting) {
       try {
         await this.starting;
@@ -246,8 +281,6 @@ export class RemoteService extends Service {
         // the failed attempt already set the state
       }
     }
-    this.stopping = true;
-    this.generation += 1;
     try {
       await this.teardown();
       this.status = "off";
@@ -257,6 +290,7 @@ export class RemoteService extends Service {
       this.port = null;
       await this.settingsService().setOpen(false, ...args);
       this.settings = undefined;
+      this.notifyChanged();
     } finally {
       this.stopping = false;
     }
@@ -268,6 +302,14 @@ export class RemoteService extends Service {
     this.disposed = true;
     this.generation += 1;
     this.stopping = true;
+    this.startController?.abort();
+    if (this.starting) {
+      try {
+        await this.starting;
+      } catch {
+        // the cancelled start leaves nothing behind
+      }
+    }
     try {
       await this.teardown();
     } finally {
@@ -318,6 +360,7 @@ export class RemoteService extends Service {
     if (!accepted) {
       throw new RemoteError("The request to enter was not found", "RemoteNotFoundError", 404);
     }
+    this.notifyChanged();
     return this.state(...args);
   }
 
@@ -333,6 +376,7 @@ export class RemoteService extends Service {
     if (!found) {
       throw new RemoteError("The device was not found", "RemoteNotFoundError", 404);
     }
+    this.notifyChanged();
     return this.state(...args);
   }
 
@@ -344,6 +388,7 @@ export class RemoteService extends Service {
    */
   async revokeAll(...args: MaybeContextualArg<any>): Promise<RemoteState> {
     await this.devices().revokeAll(...args);
+    this.notifyChanged();
     return this.state(...args);
   }
 
@@ -380,8 +425,19 @@ export class RemoteService extends Service {
         return true;
       }
       try {
-        const created = await this.devices().createRequest(body?.label, this.addressOf(request));
-        writeJson(response, 202, created);
+        let deviceKey = parseEntrantCookie(headers.cookie);
+        let entrantCookie: string | undefined;
+        if (!deviceKey) {
+          deviceKey = randomBytes(32).toString("base64url");
+          entrantCookie = entrantCookieHeader(deviceKey);
+        }
+        const described = await this.describeEntry(headers);
+        const created = await this.devices().createRequest(body?.label, described.address, {
+          deviceKey,
+          identity: described.identity,
+        });
+        writeJson(response, 202, created, entrantCookie ? { "set-cookie": entrantCookie } : undefined);
+        this.notifyChanged();
       } catch (error: unknown) {
         const code = Number((error as { code?: number })?.code) || 400;
         writeJson(response, code, {
@@ -419,6 +475,7 @@ export class RemoteService extends Service {
         writeJson(response, 401, { statusCode: 401, message: "A device is required", error: "Unauthorized" });
         return true;
       }
+      this.notifyChanged();
       response.statusCode = 204;
       response.setHeader("set-cookie", "__Host-harness-device=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
       response.end();
@@ -428,10 +485,38 @@ export class RemoteService extends Service {
     return true;
   }
 
-  private addressOf(request: any): string {
-    // A header is never proof of an address: use the connection's peer only.
-    const raw = request?.socket?.remoteAddress;
-    return typeof raw === "string" && raw.length ? raw : "remote";
+  private async describeEntry(
+    headers: Record<string, string | string[] | undefined>
+  ): Promise<{ address: string | null; identity: string | null }> {
+    // Tailscale Serve's official identity headers are trusted only as a display name.
+    const login = headerValue(headers, "tailscale-user-login").trim();
+    const display = headerValue(headers, "tailscale-user-name").trim();
+    const identity = display || login || null;
+    // X-Forwarded-For is never a proof. It may only be a lookup hint for tailscale whois,
+    // and the address is shown only when whois confirms a Tailscale node.
+    let address: string | null = null;
+    const settings = await this.currentSettings();
+    if (settings.way === "tailscale") {
+      const raw = headerValue(headers, "x-forwarded-for");
+      const hint = raw.split(",").map((part) => part.trim()).filter(Boolean).at(-1);
+      if (hint) {
+        try {
+          address = await this.way(settings.port).whois(hint);
+        } catch {
+          address = null;
+        }
+      }
+    }
+    return { address, identity };
+  }
+
+  private notifyChanged(): void {
+    try {
+      const bus = Service.get<any>("harness-event-bus");
+      void bus?.dispatch?.(REMOTE_CHANGE_CHANNEL, {})?.catch?.(() => undefined);
+    } catch {
+      // the updates source is optional
+    }
   }
 
   private async currentSettings(...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
@@ -483,49 +568,97 @@ export class RemoteService extends Service {
     }
     if (this.status === "on" && this.handle) return this.state(...args);
     this.status = "starting";
-    const way = this.way(settings.port);
-    const result = await way.start({ entryPort: settings.port });
-    if (generation !== this.generation || this.disposed) {
-      if (result.ok) await result.child.stop().catch(() => undefined);
-      return this.state(...args);
-    }
-    if (!result.ok) {
-      this.status = result.state === "consent" ? "consent" : result.state === "missing" ? "missing" : "failed";
-      this.missing = result.missing ?? null;
-      this.reason = result.reason ?? null;
-      this.address = null;
-      this.port = null;
-      this.hostname = "";
-      return this.state(...args);
-    }
-    const child = result.child;
-    this.child = child;
-    this.hostname = result.hostname;
+    const controller = new AbortController();
+    this.startController = controller;
     try {
-      const handle = await this.entry().open({
-        port: settings.port,
-        hosts: () => [result.hostname, `${result.hostname}:${result.publicPort}`],
-        admit: async (request: any) => {
-          const current = await this.currentSettings();
-          return this.devices().authenticate(parseDeviceCookie(request?.headers?.cookie), current.terminal);
-        },
-        answer: (request: any, response: any) => this.answerSignIn(request, response),
-        clientRoot: this.clientRoot(),
-        ...(this.options.sseCommentMs !== undefined ? { sseCommentMs: this.options.sseCommentMs } : {}),
-      });
-      if (generation !== this.generation || this.disposed) {
-        await handle.close().catch(() => undefined);
-        await child.stop().catch(() => undefined);
+      const way = this.way(settings.port);
+      // Plan the way without starting any child, then open the door before the way is served.
+      const plan = await way.inspect(settings.port);
+      if (generation !== this.generation || this.disposed || controller.signal.aborted) {
         return this.state(...args);
+      }
+      if (plan.missing || !plan.hostname || plan.publicPort === undefined) {
+        this.status = "missing";
+        this.missing = plan.missing ?? {
+          code: "address",
+          message: "Tailscale gave no address for this computer.",
+        };
+        this.address = null;
+        this.port = null;
+        this.hostname = "";
+        return this.state(...args);
+      }
+      const hostname = plan.hostname;
+      const publicPort = plan.publicPort;
+      let handle: { port: number; disconnect(visitorId: string): void; close(): Promise<void> };
+      try {
+        handle = await this.entry().open({
+          port: settings.port,
+          hosts: () => [hostname, `${hostname}:${publicPort}`],
+          admit: async (request: any) => {
+            const current = await this.currentSettings();
+            return this.devices().authenticate(parseDeviceCookie(request?.headers?.cookie), current.terminal);
+          },
+          answer: (request: any, response: any) => this.answerSignIn(request, response),
+          clientRoot: this.clientRoot(),
+          ...(this.options.sseCommentMs !== undefined ? { sseCommentMs: this.options.sseCommentMs } : {}),
+        });
+      } catch (error: unknown) {
+        if (generation !== this.generation || this.disposed) return this.state(...args);
+        this.status = "failed";
+        this.address = null;
+        this.port = null;
+        this.hostname = "";
+        this.missing = { code: "port", message: errorMessage(error) };
+        this.reason = errorMessage(error);
+        throw new RemoteError(errorMessage(error), "RemotePortInUseError", 409);
       }
       this.handle = handle;
       this.port = handle.port;
+      if (generation !== this.generation || this.disposed || controller.signal.aborted) {
+        this.handle = undefined;
+        await handle.close().catch(() => undefined);
+        return this.state(...args);
+      }
+      // The door is open; only now does the way start its child.
+      let result;
+      try {
+        result = await way.start({
+          entryPort: settings.port,
+          hostname,
+          publicPort,
+          signal: controller.signal,
+        });
+      } catch (error: unknown) {
+        result = { ok: false as const, state: "failed" as const, reason: errorMessage(error) };
+      }
+      if (generation !== this.generation || this.disposed || controller.signal.aborted) {
+        if (result.ok) await result.child.stop().catch(() => undefined);
+        if (this.handle === handle) this.handle = undefined;
+        await handle.close().catch(() => undefined);
+        return this.state(...args);
+      }
+      if (!result.ok) {
+        if (this.handle === handle) this.handle = undefined;
+        await handle.close().catch(() => undefined);
+        this.status = result.state === "consent" ? "consent" : result.state === "missing" ? "missing" : "failed";
+        this.missing = result.missing ?? null;
+        this.reason = result.reason ?? null;
+        this.address = null;
+        this.port = null;
+        this.hostname = "";
+        return this.state(...args);
+      }
+      const child = result.child;
+      this.child = child;
+      this.hostname = result.hostname;
       this.address = result.address;
       this.status = "on";
       this.missing = null;
       this.reason = null;
       const saved = await this.settingsService().setOpen(true, ...args);
       this.settings = saved;
+      this.notifyChanged();
       child.onExit((info) => {
         if (this.child !== child || this.stopping) return;
         this.child = undefined;
@@ -541,22 +674,11 @@ export class RemoteService extends Service {
           `Tailscale ended (${info.signal ?? info.code ?? "unknown"})`;
         void this.settingsService().setOpen(false).catch(() => undefined);
         this.settings = undefined;
+        this.notifyChanged();
       });
       return this.state(...args);
-    } catch (error: unknown) {
-      this.child = undefined;
-      await child.stop().catch(() => undefined);
-      this.status = "failed";
-      this.address = null;
-      this.port = null;
-      this.hostname = "";
-      this.missing = {
-        code: "port",
-        message: errorMessage(error),
-      };
-      this.reason = errorMessage(error);
-      const failure = new RemoteError(errorMessage(error), "RemotePortInUseError", 409);
-      throw failure;
+    } finally {
+      if (this.startController === controller) this.startController = undefined;
     }
   }
 

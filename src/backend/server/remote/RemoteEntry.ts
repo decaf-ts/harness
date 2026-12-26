@@ -115,7 +115,7 @@ function originMatches(request: IncomingMessage): boolean {
   if (typeof origin !== "string" || origin.trim().length === 0) return false;
   try {
     const url = new URL(origin);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (url.protocol !== "https:") return false;
     if (url.username || url.password) return false;
     return canonicalHost(url.host) === canonicalHost(host);
   } catch {

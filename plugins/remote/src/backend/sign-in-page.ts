@@ -37,6 +37,7 @@ p { margin: 0; line-height: 1.4; }
 <body>
 <main>
 <h1 id="title">Decaf Harness</h1>
+<p id="code" hidden></p>
 <form id="ask-form">
 <label for="name"><span id="name-label">Your name</span>
 <input id="name" name="label" maxlength="40" autocomplete="off" required>
@@ -44,27 +45,35 @@ p { margin: 0; line-height: 1.4; }
 <button id="submit" type="submit">Ask to enter</button>
 </form>
 <p id="status" role="status" aria-live="polite"></p>
+<button id="leave" type="button" hidden>Leave this device</button>
 </main>
 <script>
 (function () {
   var pt = (navigator.language || "").toLowerCase().indexOf("pt") === 0;
   document.documentElement.lang = pt ? "pt" : "en";
   var text = pt
-    ? { name: "O seu nome", ask: "Pedir para entrar", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres." }
-    : { name: "Your name", ask: "Ask to enter", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters." };
+    ? { name: "O seu nome", ask: "Pedir para entrar", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres.", code: "Código: ", leave: "Sair deste dispositivo" }
+    : { name: "Your name", ask: "Ask to enter", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters.", code: "Code: ", leave: "Leave this device" };
   document.getElementById("name-label").textContent = text.name;
   document.getElementById("submit").textContent = text.ask;
   var form = document.getElementById("ask-form");
   var input = document.getElementById("name");
   var status = document.getElementById("status");
   var button = document.getElementById("submit");
+  var code = document.getElementById("code");
+  var leave = document.getElementById("leave");
+  leave.textContent = text.leave;
+  leave.addEventListener("click", function () {
+    fetch("/sign-in/leave", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
+      .then(function () { window.location.reload(); });
+  });
   var timer = null;
   function show(message) { status.textContent = message; }
   function poll(id) {
     fetch("/sign-in/ask/" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" })
       .then(function (response) { return response.status === 404 ? { state: "expired" } : response.json(); })
       .then(function (body) {
-        if (body.state === "admitted") { show(text.admitted); window.location.reload(); return; }
+        if (body.state === "admitted") { show(text.admitted); leave.hidden = false; setTimeout(function () { window.location.reload(); }, 800); return; }
         if (body.state === "denied") { show(text.denied); button.disabled = false; return; }
         if (body.state === "expired") { show(text.expired); button.disabled = false; return; }
         show(text.waiting);
@@ -81,6 +90,7 @@ p { margin: 0; line-height: 1.4; }
       .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
       .then(function (answer) {
         if (!answer.ok) { show(answer.body && answer.body.message ? answer.body.message : text.error); button.disabled = false; return; }
+        if (answer.body && answer.body.code) { code.hidden = false; code.textContent = text.code + answer.body.code; }
         show(text.waiting);
         poll(answer.body.id);
       })

@@ -6,6 +6,7 @@ import { RemoteSettings } from "../shared/models/RemoteSettings.js";
 import { RemoteDevice } from "./models/RemoteDevice.js";
 import { RemoteController } from "./http/RemoteController.js";
 import { RemoteService } from "./services/RemoteService.js";
+import { RemoteUpdateSource } from "./updates/RemoteUpdateSource.js";
 
 // Only the services check the values: no generated route may write the rows.
 expose("never")(RemoteSettings);
@@ -29,6 +30,15 @@ export const remoteBundle = defineBundle({
     }
     if (typeof ctx.registerController === "function") {
       ctx.effect(ctx.registerController(RemoteController));
+    }
+    try {
+      const updates = Service.get<any>("harness-update-sources");
+      if (typeof updates?.register === "function") {
+        const bus = Service.get<any>("harness-event-bus");
+        ctx.effect(updates.register(new RemoteUpdateSource(bus)));
+      }
+    } catch {
+      // the updates entry is optional in a bare boot
     }
     const service = Service.get<RemoteService>("harness-remote-service");
     const builder = ctx.commandEnvironment?.childEnvironment;

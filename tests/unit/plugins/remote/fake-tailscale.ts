@@ -14,6 +14,11 @@ if (log) fs.appendFileSync(log, JSON.stringify({ pid: process.pid, args }) + "\\
 const mode = process.env.FAKE_SERVE || "ready";
 function say(text) { process.stdout.write(text + "\\n"); }
 function err(text) { process.stderr.write(text + "\\n"); }
+if (args[0] === "whois") {
+  if (process.env.FAKE_WHOIS === "fail") { err("unknown peer"); process.exit(1); }
+  say(process.env.FAKE_WHOIS || "{}");
+  process.exit(0);
+}
 if (args[0] === "status" && args[1] === "--json") {
   if (process.env.FAKE_STATUS === "fail") { err("tailscale status failed"); process.exit(1); }
   say(process.env.FAKE_STATUS || JSON.stringify({ BackendState: "Running", Self: { DNSName: "box.tail1234.ts.net." } }));

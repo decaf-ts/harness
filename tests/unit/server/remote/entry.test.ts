@@ -182,6 +182,13 @@ describe("RemoteEntry", () => {
         body: {},
       });
       expect(otherOrigin.status).toBe(403);
+      const insecureOrigin = await call(handle.port, {
+        method: "POST",
+        path: "/api/sessions",
+        headers: { "x-test-visitor": "yes", origin: `http://${HOST}` },
+        body: {},
+      });
+      expect(insecureOrigin.status).toBe(403);
       const sameOrigin = await call(handle.port, {
         method: "POST",
         path: "/api/sessions",

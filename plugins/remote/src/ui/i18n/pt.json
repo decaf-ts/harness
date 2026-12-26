@@ -35,7 +35,43 @@
       "reason": "Motivo",
       "open": "Abrir a ligação",
       "running": "O controlo remoto está ligado em {{address}}",
-      "error": "A ação falhou: {{reason}}"
+      "error": "A ação falhou: {{reason}}",
+      "addressUnknown": "endereço desconhecido",
+      "identity": "Tailscale",
+      "code": "Código",
+      "settings": "Definições",
+      "tunnel": "Túnel",
+      "hostname": "Domínio",
+      "port": "Porta",
+      "restore": "Abrir de novo quando o servidor arrancar",
+      "terminal": "Terminal nos dispositivos",
+      "saveSettings": "Guardar definições",
+      "enteredBy": "Entrou por",
+      "leave": "Sair deste dispositivo",
+      "pinPrompt": "Esta ação precisa do PIN de confirmação.",
+      "pinSend": "Enviar",
+      "pinCancel": "Cancelar",
+      "ways": {
+        "tailscale": "Tailscale",
+        "cloudflare": "Cloudflare"
+      },
+      "owners": {
+        "owner": "dono"
+      },
+      "missingCodes": {
+        "client": "Falta a página cliente construída.",
+        "way": "A ligação não está configurada.",
+        "command": "A Tailscale não está instalada.",
+        "login": "A Tailscale precisa de início de sessão.",
+        "stopped": "A Tailscale está parada.",
+        "https": "A Tailscale precisa de permissão para ligar HTTPS.",
+        "permission": "A Tailscale precisa de permissão para servir a partir deste utilizador.",
+        "ports": "As portas 443 e 8443 da Tailscale estão ocupadas.",
+        "port": "A porta da entrada está em uso.",
+        "status": "A Tailscale não respondeu.",
+        "address": "A Tailscale não deu endereço para este computador.",
+        "failed": "O arranque falhou."
+      }
     }
   },
   "settings": {
