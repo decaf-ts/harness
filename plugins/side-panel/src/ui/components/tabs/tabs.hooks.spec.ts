@@ -626,4 +626,70 @@ describe('the page and the workspace', () => {
     expect(store().tabs().filter((tab) => tab.instance).map((tab) => tab.instance!.key)).toEqual(['a', 'new-b']);
     fixture.destroy();
   });
+
+  it('asks and renames every tab of one page with no workspace across its sessions', async () => {
+    const asked: string[] = [];
+    @Component({ standalone: true, template: '' })
+    class TestLeaveComponent {
+      readonly instanceKey = input<string>();
+      confirmClose(): boolean {
+        asked.push(this.instanceKey()!);
+        return true;
+      }
+    }
+    register({ component: TestLeaveComponent, hostInputs: ['instanceKey'] });
+    activeWorkspaceId.set(null as unknown as string);
+    activeSessionId.set('p1');
+    const fixture = mount();
+    requestRightPanelEntry('test.term', undefined, { key: 'a', title: 'a' });
+    await settle(fixture);
+    activeSessionId.set('p2');
+    await settle(fixture);
+    requestRightPanelEntry('test.term', undefined, { key: 'b', title: 'b' });
+    await settle(fixture);
+    expect(await mayLeaveRightPanelWorkspace()).toBe(true);
+    expect(asked).toEqual(['a', 'b']);
+    updateRightPanelTabs({
+      id: 'test.term',
+      map: (key) => ({ instance: { key: `new-${key}`, title: `new-${key}` } }),
+    });
+    await settle(fixture);
+    expect(store().tabs().filter((tab) => tab.instance).map((tab) => tab.instance!.key)).toEqual(['new-a', 'new-b']);
+    fixture.destroy();
+  });
+
+  it('keeps the tabs of two pages with no workspace apart when they share a session', async () => {
+    const asked: string[] = [];
+    @Component({ standalone: true, template: '' })
+    class TestLeaveComponent {
+      readonly instanceKey = input<string>();
+      confirmClose(): boolean {
+        asked.push(this.instanceKey()!);
+        return true;
+      }
+    }
+    register({ component: TestLeaveComponent, hostInputs: ['instanceKey'] });
+    activeWorkspaceId.set(null as unknown as string);
+    const fixture = mount();
+    requestRightPanelEntry('test.term', undefined, { key: 'a', title: 'a' });
+    await settle(fixture);
+    const dispose = registerRightPanelPage({
+      sessionId: () => 's1',
+      workspaceId: () => null,
+      workspacePath: () => '/other',
+    });
+    disposers.push(dispose);
+    await settle(fixture);
+    requestRightPanelEntry('test.term', undefined, { key: 'b', title: 'b' });
+    await settle(fixture);
+    expect(await mayLeaveRightPanelWorkspace()).toBe(true);
+    expect(asked).toEqual(['b']);
+    updateRightPanelTabs({
+      id: 'test.term',
+      map: (key) => ({ instance: { key: `new-${key}`, title: `new-${key}` } }),
+    });
+    await settle(fixture);
+    expect(store().tabs().filter((tab) => tab.instance).map((tab) => tab.instance!.key)).toEqual(['a', 'new-b']);
+    fixture.destroy();
+  });
 });

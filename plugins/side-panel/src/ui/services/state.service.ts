@@ -35,6 +35,8 @@ export interface RightPanelTab {
     readonly workspaceId?: string;
     readonly workspacePath: string;
     readonly sessionId?: string;
+    /** Page that opened the tab; with no workspace, the page tells its tabs apart. */
+    readonly page?: RightPanelPage;
   };
   /** What the mounted component saved through its `saveState` input. */
   readonly state?: unknown;

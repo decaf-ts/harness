@@ -891,10 +891,12 @@ export class DcfHarnessSidePanelTabsComponent {
 
   /**
    * Whether a tab belongs to the workspace on screen: keys such as file paths repeat across them.
-   * With no workspace, a tab belongs to the page on screen alone.
+   * With no workspace, a tab belongs to the page that opened it; a tab whose page is gone matches no other page.
    */
   private ofWorkspace(tab: RightPanelTab, workspaceId = rightPanelPage()?.workspaceId() ?? undefined): boolean {
-    if (workspaceId === undefined) return !tab.context?.workspaceId && tab.context?.key === this.store.key();
+    if (workspaceId === undefined) {
+      return !tab.context?.workspaceId && !!tab.context?.page && tab.context.page === rightPanelPage();
+    }
     return tab.context?.workspaceId === workspaceId;
   }
 
@@ -930,6 +932,7 @@ export class DcfHarnessSidePanelTabsComponent {
       workspaceId: rightPanelPage()?.workspaceId() ?? undefined,
       workspacePath: rightPanelPage()?.workspacePath() ?? "",
       sessionId: this.sessionId(),
+      page: rightPanelPage(),
     };
   }
 
