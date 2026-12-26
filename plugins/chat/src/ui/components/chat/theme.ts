@@ -79,7 +79,8 @@ export interface IHarnessWorkspaceChatTheme {
 }
 
 export const harnessWorkspaceChatTheme = {
-  root: '@container relative flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden',
+  // gap-2 and the composer's pt-2 leave 16px between the conversation and the box.
+  root: '@container relative flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden',
   rootEmpty: '@container relative flex h-full min-h-0 w-full flex-col justify-center gap-4 overflow-hidden',
   error:
     'rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
@@ -214,9 +215,9 @@ export const harnessWorkspaceConversationTheme: Partial<IChatConversationTheme> 
   transcript:
     'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
   scrollHost:
-    'mx-auto flex w-full max-w-[var(--dcf-chat-width,48rem)] justify-end px-4 transition-opacity duration-150 starting:opacity-0 motion-reduce:transition-none',
+    'pointer-events-none absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[var(--dcf-chat-width,48rem)] justify-end px-4 transition-opacity duration-150 starting:opacity-0 motion-reduce:transition-none',
   scroll:
-    'dcf-touch-target-hit relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:focus-visible:outline-[Highlight]',
+    'dcf-touch-target-hit pointer-events-auto relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:focus-visible:outline-[Highlight]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
 };
 
