@@ -57,10 +57,8 @@ export interface IBrowserPanelTheme {
   readonly cardButton: string;
   readonly cardButtonPrimary: string;
   readonly menu: string;
-  readonly menuEnd: string;
   readonly menuLabel: string;
   readonly menuItem: string;
-  readonly menuCheck: string;
   readonly modalOverlay: string;
   readonly modalPanel: string;
   readonly modalHeader: string;
@@ -195,10 +193,8 @@ export const browserPanelTheme = {
     "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-[var(--dcf-harness-color-primary)] px-3 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-color-primary-contrast)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400",
   // The menu classes of the Open with split button.
   menu: "absolute top-full left-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
-  menuEnd: "absolute top-full right-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
   menuLabel: "truncate px-2 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   menuItem: "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
-  menuCheck: "ml-auto inline-flex shrink-0 text-primary-600 dark:text-primary-400",
   modalOverlay: "fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4 dark:bg-black/60",
   modalPanel:
     "flex max-h-[85vh] w-[min(560px,100%)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800",

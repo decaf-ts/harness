@@ -30,6 +30,8 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import {
   BROWSER_DEVICE_PRESETS,
   BROWSER_DEVICE_PRESET_NAMES,
@@ -132,6 +134,7 @@ interface IFeedConfig {
     TranslatePipe,
     DcfButtonComponent,
     DcfDropdownComponent,
+    DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfHarnessBrowserChromeInstallComponent,
   ],
@@ -190,9 +193,6 @@ export class BrowserPanelComponent implements IDecafComponent {
   private readonly permButtonRef = viewChild("permButton", {
     read: ElementRef,
   });
-  private readonly moreButtonRef = viewChild("moreButton", {
-    read: ElementRef,
-  });
 
   /** Viewer stream status. */
   protected readonly status = signal<BrowserViewerStatus>("connecting");
@@ -238,6 +238,24 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly permMenuId = `dcf-browser-perm-menu-${generateRandomValue()}`;
   /** Permissions dropdown open state. */
   protected readonly permOpen = signal(false);
+  /** Rows of the more-options menu. */
+  protected readonly moreMenuItems = computed<readonly IHarnessMenuItem[]>(() => {
+    const items: IHarnessMenuItem[] = [];
+    const host = this.hostSettings();
+    if (host) {
+      items.push({
+        id: "window",
+        label: host.display
+          ? "browser.showWindow"
+          : `${this.translate.instant("browser.showWindow")} - ${this.translate.instant("browser.noDisplay")}`,
+        literal: !host.display,
+        checked: !host.headless,
+        disabled: !host.display,
+      });
+    }
+    items.push({ id: "fullscreen", label: "browser.fullscreen" });
+    return items;
+  });
   /** JS dialog overlay state. */
   protected readonly dialog = signal<IBrowserDialogEvent | null>(null);
   /** Dialog prompt text. */
@@ -994,7 +1012,6 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Handles a more-options menu item. */
   protected handleMoreMenu(id: string): void {
-    this.menuOpen.set(false);
     const host = this.hostSettings();
     if (id === "window" && host?.display) {
       this.hostSettings.set({ ...host, headless: !host.headless });

@@ -148,9 +148,8 @@
     >
       <ngx-decaf-icon name="pointer" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
-    <div class="relative flex-none">
+    <div #moreAnchor class="relative flex-none">
       <ngx-decaf-button
-        #moreButton
         type="button"
         [unstyled]="true"
         [className]="theme.toolButton"
@@ -163,35 +162,16 @@
       >
         <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
-      <ngx-decaf-dropdown
-        [isOpen]="menuOpen()"
-        [id]="menuId"
-        [ariaLabel]="'browser.more' | translate"
-        [baseClassName]="theme.menuEnd"
-        data-browser-more-menu
+      <ngx-decaf-harness-menu
+        [open]="menuOpen()"
+        [anchor]="moreAnchor"
+        [uid]="menuId"
+        label="browser.more"
+        testId="browser-more"
+        [items]="moreMenuItems()"
+        (selectEvent)="handleMoreMenu($event.id)"
         (closeEvent)="menuOpen.set(false)"
-      >
-        @if (hostSettings(); as host) {
-          <!-- menuitemradio: the library menu moves its focus over menuitem and menuitemradio only. -->
-          <button
-            type="button"
-            role="menuitemradio"
-            [class]="theme.menuItem"
-            [attr.aria-checked]="!host.headless"
-            [disabled]="!host.display"
-            data-testid="browser-more-window"
-            (click)="handleMoreMenu('window')"
-          >
-            <span>{{ 'browser.showWindow' | translate }}@if (!host.display) { - {{ 'browser.noDisplay' | translate }}}</span>
-            @if (!host.headless) {
-              <ngx-decaf-icon [class]="theme.menuCheck" name="check" [size]="14" aria-hidden="true" />
-            }
-          </button>
-        }
-        <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-more-fullscreen" (click)="handleMoreMenu('fullscreen')">
-          {{ 'browser.fullscreen' | translate }}
-        </button>
-      </ngx-decaf-dropdown>
+      />
     </div>
   </div>
 

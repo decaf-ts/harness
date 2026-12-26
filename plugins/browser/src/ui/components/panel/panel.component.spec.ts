@@ -691,12 +691,12 @@ describe('BrowserPanelComponent: show browser window', () => {
 
   it('offers the window above fullscreen, unchecked while headless, and writes the flipped setting', async () => {
     const fixture = await openMenu();
-    const menu = (fixture.nativeElement as HTMLElement).querySelector('[data-browser-more-menu]');
+    const menu = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="browser-more"]');
     expect(Array.from(menu?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('data-testid'))).toEqual([
       'browser-more-window',
       'browser-more-fullscreen',
     ]);
-    expect(item(fixture)?.getAttribute('role')).toBe('menuitemradio');
+    expect(item(fixture)?.getAttribute('role')).toBe('menuitemcheckbox');
     expect(item(fixture)?.getAttribute('aria-checked')).toBe('false');
     expect(item(fixture)?.textContent?.trim()).toBe('browser.showWindow');
     item(fixture)?.click();
