@@ -1,0 +1,107 @@
+{
+  "component": {
+    "agent": {
+      "attachment_preview": {
+        "label": "Anexos"
+      },
+      "chat_telemetry": {
+        "completion_tokens": "Tokens da resposta",
+        "empty": "Ainda não há execuções.",
+        "function_id": "Função",
+        "milliseconds_short": "ms",
+        "prompt_tokens": "Tokens do pedido",
+        "replayed": "Reproduzida",
+        "runtime_context": "Contexto de execução",
+        "seconds_short": "s",
+        "status": {
+          "cancelled": "Cancelada",
+          "failed": "Falhou",
+          "queued": "Na fila",
+          "running": "Em execução",
+          "succeeded": "Concluída"
+        },
+        "title": "Telemetria da execução",
+        "tokens_short": "tokens",
+        "total_tokens": "Total de tokens",
+        "trace_id": "Rastreio"
+      },
+      "chat_tool": {
+        "hide_details": "Ocultar detalhes",
+        "input": "Entrada",
+        "output": "Resultado",
+        "show_details": "Mostrar detalhes",
+        "state": {
+          "input-available": "Entrada pronta",
+          "input-streaming": "A preparar entrada…",
+          "output-available": "Concluído",
+          "output-denied": "Recusado",
+          "output-error": "Falhou"
+        }
+      },
+      "composer": {
+        "hint": "Enter envia; Shift+Enter cria uma nova linha",
+        "label": "Mensagem",
+        "promptPlaceholder": "Digite seu prompt aqui...",
+        "running_hint": "O agente está respondendo…",
+        "send": "Enviar",
+        "stop": "Interromper resposta"
+      },
+      "conversation": {
+        "aria": "Conversa",
+        "download": "Transferir transcrição",
+        "empty": "Comece a conversa enviando uma mensagem.",
+        "scroll_to_bottom": "Deslocar para a mensagem mais recente"
+      },
+      "greeting": {
+        "link": "Saiba mais",
+        "message": "Faça uma pergunta, anexe um ficheiro ou escolha uma sugestão para começar.",
+        "title": "Como posso ajudar?"
+      },
+      "message": {
+        "actions": "Ações do agente",
+        "role": {
+          "assistant": "Assistente",
+          "error": "Erro",
+          "system": "Sistema",
+          "user": "Utilizador"
+        },
+        "streaming": "A transmitir…",
+        "tool": {
+          "status": {
+            "failed": "Falhou",
+            "queued": "Na fila",
+            "running": "Em execução",
+            "succeeded": "Concluída"
+          }
+        },
+        "toolDetails": "Detalhes da ferramenta"
+      },
+      "messageActions": {
+        "more": "Mais ações de mensagem"
+      },
+      "model_selector": {
+        "effort": "Esforço",
+        "label": "Modelo",
+        "model": "Modelo",
+        "no_matching": "Nenhum modelo encontrado",
+        "other": "Outros",
+        "provider_default": "Padrão do provedor",
+        "search": "Pesquisar modelos",
+        "trigger": "Selecionar modelo"
+      }
+    }
+  },
+  "harness": {
+    "chat": {
+      "plan": {
+        "state": {
+          "completed": "concluído",
+          "in_progress": "em execução",
+          "pending": "em fila"
+        },
+        "stateLabel": "Estado",
+        "step": "Passo"
+      }
+    }
+  }
+}

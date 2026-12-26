@@ -2,11 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import type { SkillTransport } from '@decaf-ts/harness/shared';
+import { firstValueFrom } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DcfHarnessChatReferenceTextComponent } from './components/reference-text/reference-text.component';
+import en from './i18n/en.json';
+import pt from './i18n/pt.json';
 import { ChatPlugin } from './plugin';
 import { AGENT_SKILL_PREVIEW_OPENER, AGENT_SKILL_TRANSPORT } from './tokens/agent-skill.tokens';
 
@@ -61,5 +65,18 @@ describe('the skill source preview of the chat', () => {
         props: expect.objectContaining({ showInLauncher: false }),
       }),
     ]);
+  });
+});
+
+describe('the texts of the chat', () => {
+  it.each([
+    ['en', en],
+    ['pt', pt],
+  ])('are there on the first screen with no other catalogue: %s', async (language, texts) => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideHarnessPlugins([new ChatPlugin()])] });
+    const translate = TestBed.inject(TranslateService);
+    await firstValueFrom(translate.use(language));
+
+    expect(translate.instant('component.agent.composer.send')).toBe(texts.component.agent.composer.send);
   });
 });
