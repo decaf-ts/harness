@@ -1,4 +1,4 @@
-import { ElementRef, signal } from "@angular/core";
+import { signal } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
@@ -63,7 +63,7 @@ describe("DcfHarnessGenuiEnginesComponent", () => {
           provide: NgxMediaService,
           useValue: {
             isDarkModeSignal: signal(false),
-            toggleClass: (_host: ElementRef<HTMLElement>, _name: string, _on: boolean) => undefined,
+            toggleClass: () => undefined,
           },
         },
       ],

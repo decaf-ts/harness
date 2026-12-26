@@ -56,7 +56,7 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     request: AgentCommandExecuteRequest
   ): Promise<Awaited<ReturnType<HarnessApiClient["dispatchSessionCommand"]>>> {
     await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
-    const attachments: Array<{ id: string }> = [];
+    const attachments: { id: string }[] = [];
     for (const attachment of request.attachments ?? []) {
       if (!attachment.file) continue;
       const uploaded = await this.api.uploadAttachment(attachment.file);

@@ -125,10 +125,9 @@ export function newTerminalInstance(): RightPanelInstance {
  * @summary Counts what the server counts: the session's own user terminals that still run, plus the
  * tabs just opened in the panel on screen. The server refuses a further one with 409 in any case.
  * @param {readonly string[]} open - keys of the open terminal tabs of the panel on screen.
- * @param {RightPanelTabContext} _context - session and workspace of that panel.
  * @returns {string | null} translation key of the reason.
  */
-export function terminalUnavailable(open: readonly string[], _context: RightPanelTabContext): string | null {
+export function terminalUnavailable(open: readonly string[]): string | null {
   const listing = terminalListing();
   const own = (listing?.terminals ?? []).filter(
     (terminal) =>
