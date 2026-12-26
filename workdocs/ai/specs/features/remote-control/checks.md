@@ -1,0 +1,209 @@
+# Remote control: checks
+
+Build: `npx tsc -p tsconfig.json --noEmit`; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`; `npx eslint src/backend/server src/shared plugins/remote harness-plugin-sdk/src tests/unit/server tests/unit/plugins/remote`
+Run entry: `npx vitest run tests/unit/server/remote/entry.test.ts --reporter=verbose`
+Run devices: `npx vitest run tests/unit/plugins/remote/devices.test.ts --reporter=verbose`
+Run ways: `npx vitest run tests/unit/plugins/remote/ways.test.ts --reporter=verbose`
+Run server: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/remote.test.ts --reporter=verbose`
+Run policy: `npx vitest run tests/unit/structure/remote-policy.test.ts --reporter=verbose`
+Run structure: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts --reporter=verbose`
+Plan: `workdocs/ai/specs/features/remote-control/plan.md`
+
+Draft: the plan is not approved yet, and the tests named here do not exist yet. The line of each proof is confirmed against a real run when its slice is built.
+`Run server` boots the server from the builds on disk: `npm run build` and `npm --prefix plugins/remote run build` run first. `Run ways` uses small programs of the test in place of `tailscale` and `cloudflared`: no tunnel is opened and nothing is downloaded by a test.
+
+44 checks in 5 slices · 7 one-way doors · 3 open, of which 0 block
+
+## Checks
+
+### S1 - a device of the Tailscale network, admitted by the owner
+
+**C1** - With no `build/client/browser/index.html`, `POST /remote/start` answers the state `missing` with `npm run build:client`, and no listener and no child exist (AC 1)
+Proof: run server | ✓ remote.test.ts C01 the page is not built
+
+**C2** - `npm run build:client` leaves `index.html` in `build/client/browser` (AC 1)
+Proof: `npm run build:client && test -s build/client/browser/index.html`
+
+**C3** - A new installation has the plugin off; with it on and remote control off there is one listener and no child (AC 2)
+Proof: run server | ✓ remote.test.ts C03 closed until asked
+
+**C4** - Without a device: navigation to `/home` is 401 with the sign-in page, `/api/sessions` is 401 JSON, the upgrade of `/api/updates` is 401 and closed, `POST /api/webhooks/github/x` is 401, `GET /sign-in` is 200; a preview with a valid ticket is 200, with another 401 or 404, and 0 previews answer after the stop (AC 3, 13)
+Proof: run server | ✓ remote.test.ts C04 only the sign-in page without a device
+
+**C5** - `Host` of another name, and a write or an upgrade with a missing or different `Origin`, are 403 at the entry (AC 4)
+Proof: run entry | ✓ entry.test.ts C05 host and origin
+
+**C6** - Headers sent by a client change nothing: the entry never yields "this computer" and the main port never yields a visitor, for `x-forwarded-for`, `Host`, and a header named as the visitor; the visitor follows a copy of the headers made with spread (AC 5, doors 1 and 2)
+Proof: run entry | ✓ entry.test.ts C06 the door decides, not the headers
+
+**C7** - With a device and a configured `HARNESS__AUTH__TOKEN` that is not sent, REST, event stream, session route, plugin route, `/api/updates` and `/api/live` by WebSocket are accepted, past the Host rule; the same with no token configured (AC 6)
+Proof: run server | ✓ remote.test.ts C07 a device is signed in at every guard
+
+**C8** - With a device, `POST /api/plugins/x/disable`, `PUT /api/workspace-settings/pin`, `GET /api/remote/state`, `GET /api/host/apps`, `POST /api/providers`, `POST /api/credentials`, `POST /api/workspaces` and `POST /api/jobs` are 403, and each works on this computer (AC 6)
+Proof: run server | ✓ remote.test.ts C08 what is only for this computer
+
+**C9** - A device that allows a command: PIN on and not sent 401 and still waiting; operator credential configured and not sent 401, sent accepted; neither, accepted with `via: "device"` and the name of the device in the record; `GET /approvals/access` answers `pin`, `token` and nothing in the three cases (AC 7)
+Proof: run server | ✓ remote.test.ts C09 approvals of a device
+
+**C10** - With the PIN on, each route marked * in Surface is 401 without it on this computer: `PUT /remote/settings`, `POST /remote/start`, `POST /remote/requests/:id` (AC 7)
+Proof: run server | ✓ remote.test.ts C10 opening asks the same check
+
+**C11** - A device that asks `full`, by `POST /sessions/:id/permission` or by `PUT /general-settings`, gets 403 and the value stays; `edits` and `auto` follow C9 (AC 8)
+Proof: run server | ✓ remote.test.ts C11 the mode of a device
+
+**C12** - With the switch off the terminal routes that read or write a terminal are 403 to a device; on, they answer (AC 9)
+Proof: run server | ✓ remote.test.ts C12 terminal on devices
+
+**C13** - A request to enter goes from waiting to admitted, denied or expired at 5 minutes; 41 characters is 400; control characters leave the name (AC 10)
+Proof: run devices | ✓ devices.test.ts C13 request states
+
+**C14** - The sixth request is refused, and the third of one address; the route answers 429 (AC 11)
+Proof: run devices | ✓ devices.test.ts C14 bounds of the requests
+
+**C15** - The cookie comes once, with the exact flags of door 3; the row has its sha-256 and not the cookie; the generated route of the table answers 404 (AC 12, door 3)
+Proof: run server | ✓ remote.test.ts C15 the cookie and its row
+
+**C16** - A device put out is 401 on its next request, and its open event stream and WebSocket end within 1 s, while those of another device stay; "all" ends both; `POST /sign-in/leave` ends its own (AC 13)
+Proof: run server | ✓ remote.test.ts C16 putting a device out
+
+**C17** - At 30 days minus 1 ms the device enters, at 30 days it does not, and an open stream of it ends (AC 14)
+Proof: run devices | ✓ devices.test.ts C17 thirty days
+
+**C18** - The command is `serve` in the foreground, with HTTPS and the port of the entry, and the address comes from `status --json` (AC 15)
+Proof: run ways | ✓ ways.test.ts C18 tailscale starts
+
+**C19** - No command, `NeedsLogin`, `Stopped`, HTTPS off and permission denied each give their own reason and instruction, and no other command runs (AC 16)
+Proof: run ways | ✓ ways.test.ts C19 what tailscale misses
+
+**C20** - 443 in use takes 8443; both in use says so; no `reset` and no `off` of a configuration of somebody else is ever run (AC 17)
+Proof: run ways | ✓ ways.test.ts C20 the ports of others
+
+**C21** - A request with `Tailscale-Funnel-Request` is 403, with a device too (AC 18)
+Proof: run entry | ✓ entry.test.ts C21 funnel is refused
+
+**C22** - Stop, plugin off and server close each leave no listener, no open connection and no child (AC 19)
+Proof: run server | ✓ remote.test.ts C22 nothing is left
+
+**C23** - A child that ends by itself closes the entry, gives the reason and is started 0 times more (AC 20)
+Proof: run ways | ✓ ways.test.ts C23 the child ended
+
+**C24** - After a restart it opens on the same port and the same cookie enters; with the port taken it stays closed and says so (AC 21)
+Proof: run server | ✓ remote.test.ts C24 after a restart
+
+**C25** - A child left by a killed server is ended by the next start; another process that got the same number is not touched (AC 22)
+Proof: run ways | ✓ ways.test.ts C25 a child left behind
+
+**C26** - After 30 s of silence the entry adds one comment to an event stream, never inside an event that is half written (AC 23)
+Proof: run entry | ✓ entry.test.ts C26 the comment of a silent stream
+
+**C27** - Any path outside `/api` that is not a file gives `index.html` with the API at `<origin>/api` and an empty token; `/api/settings` is the route and `/settings` the page (door 4)
+Proof: run entry | ✓ entry.test.ts C27 page and API in one address
+
+**C28** - The settings page draws the state, the notice, devices, requests and the empty state, and its buttons admit, deny, put out, start and stop (AC 10, 24)
+Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/layout/RemoteLayoutModel.spec.ts'`
+
+**C29** - Files, entries, decorators and layout names of the plugin follow the contract, with no row added to the pending work (AC 24, door 5)
+Proof: run structure | ✓ plugin-structure.test.ts remote
+
+**C30** - On a real phone in the tailnet: ask, admit, see a running turn write word by word, allow a command, be put out (AC 10, 13, 15, 24)
+Proof: walk - the owner, with the steps of the slice; also says whether events arrive one by one through `serve`
+
+### S2 - QR code and PIN
+
+**C31** - A code enters once: the second use is 401, at 119 s it enters, at 121 s not; a new code and "Cancel" end the one before (AC 25)
+Proof: run devices | ✓ devices.test.ts C31 one code one device
+
+**C32** - The code has 43 base64url characters, is only in the fragment, and what is kept is its hash; no log line, state or address received by the server has a code, a PIN or a cookie (AC 26, 29)
+Proof: run server | ✓ remote.test.ts C32 secrets stay out
+
+**C33** - No PIN in a new installation; turned on it has 8 digits, comes in one answer only and enters; changed, the old one is 401 and the device already in stays (AC 27)
+Proof: run server | ✓ remote.test.ts C33 the PIN
+
+**C34** - The sixth wrong try of an address in 60 s is 429, also with a right code, which is not spent; after 50 wrong PINs of all the PIN is 429 and a right QR code still enters (AC 28)
+Proof: run devices | ✓ devices.test.ts C34 wrong tries
+
+**C35** - The camera of a phone enters with the code on the screen (AC 25)
+Proof: walk - point the camera at the code, then open the same link again
+
+### S3 - own domain by Cloudflare
+
+**C36** - Start without the acceptance is 400 and no child; with it, the token is in the environment of the child, not in its arguments, nor in a state, a log or the error shown; an empty field keeps it (AC 30, 31, 32)
+Proof: run ways | ✓ ways.test.ts C36 named tunnel
+
+**C37** - Not found: the state has version, source and size, and nothing is asked from the network before `POST /remote/cloudflared`; the file is executable; a wrong hash and `DELETE /remote/cloudflared` leave no file; macOS gives the instruction (AC 33, 34)
+Proof: run ways | ✓ ways.test.ts C37 cloudflared is asked first
+
+**C38** - 30 s without a connection, an early end and a taken port each stop everything and show their reason (AC 35, 36)
+Proof: run ways | ✓ ways.test.ts C38 named tunnel fails
+
+### S4 - temporary address
+
+**C39** - The address is read from the output; the page that comes by it asks for WebSocket whatever is stored; without WebSocket in the server it does not start and says why (AC 37, 38)
+Proof: run ways | ✓ ways.test.ts C39 temporary address
+
+**C40** - When it closes, its devices are out and those of the other way stay; after a restart it stays closed (AC 39)
+Proof: run server | ✓ remote.test.ts C40 a temporary address ends
+
+### All slices - each one adds its rows
+
+**C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (AC 3, 10, 12, 13, 27, 31, 32, 33)
+Proof: run server | ✓ remote.test.ts C43 every status of the surface
+
+**C44** - Every route of the server and of the plugins that writes is in the list of open or in the list of only for the computer, and the mark in the code agrees; a route in neither fails (AC 6, door 6)
+Proof: run policy | ✓ remote-policy.test.ts every writing route is classified
+
+### S5 - every day
+
+**C41** - A device commits with 200, another computer without a device gets 403; JSON of 1 KiB or more is compressed and an event stream never (AC 40, 41)
+Proof: run server | ✓ remote.test.ts C41 changes and size
+
+**C42** - The line of the box shows the state and the switch, asks the notice for a public address, and does not exist on a device or with the plugin off; no file outside `plugins/remote` names the plugin, but the generated list (AC 42, 43)
+Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/components/line/line.component.spec.ts'`
+
+## Coverage
+
+| Set (size) | Member -> proof | Unproven |
+| --- | --- | --- |
+| guards that ask for the visitor (8) | `createHostGuard` C7 · `createRestAuthGuard` C7 · `createStreamAuthGuard` C7 · `RemoteMethodGuard` C7 · `PluginHttpRegistry` C7 · `LiveDoor` C7 · `WebSocketUpdates` C7 · `LiveConnection` C7 | - |
+| what a device may not do (8) | `full` C11 · terminal C12 · jobs C8 · remote control C8 · PIN C8 · secrets C8 · plugins and workspaces C8 · the computer itself C8 | - |
+| routes that write (all) | C44, one table over all of them | - |
+| headers that must not decide (3) | `x-forwarded-for` C6 · `Host` C6 · name of the visitor C6 | - |
+| `GET /sign-in` statuses (1) | 200 C43 | - |
+| `POST /sign-in/ask` statuses (3) | 202 C43 · 400 C43 · 429 C43 | - |
+| `GET /sign-in/ask/:id` statuses (2) | 200 C43 · 404 C43 | - |
+| `POST /sign-in/qr` statuses (3) | 200 C43 · 401 C43 · 429 C43 | - |
+| `POST /sign-in/pin` statuses (3) | 200 C43 · 401 C43 · 429 C43 | - |
+| `POST /sign-in/leave` statuses (2) | 204 C43 · 401 C43 | - |
+| `GET /remote/state` statuses (2) | 200 C43 · 403 C43 | - |
+| `GET /remote/settings`, `PUT /remote/settings` statuses (4) | 200 C43 · 400 C43 · 401 C43 · 403 C43 | - |
+| `POST /remote/start`, `POST /remote/stop` statuses (5) | 200 C43 · 400 C43 · 401 C43 · 403 C43 · 409 C43 | - |
+| `POST /remote/requests/:id` statuses (4) | 200 C43 · 401 C43 · 403 C43 · 404 C43 | - |
+| `DELETE /remote/devices/:id`, `DELETE /remote/devices` statuses (3) | 200 C43 · 403 C43 · 404 C43 | - |
+| `POST /remote/qr`, `DELETE /remote/qr` statuses (4) | 200 C43 · 401 C43 · 403 C43 · 409 C43 | - |
+| `PUT /remote/pin` statuses (3) | 200 C43 · 401 C43 · 403 C43 | - |
+| `PUT /remote/tunnel-token` statuses (4) | 200 C43 · 400 C43 · 401 C43 · 403 C43 | - |
+| `POST /remote/cloudflared`, `DELETE /remote/cloudflared` statuses (5) | 202 C43 · 200 C43 · 401 C43 · 403 C43 · 409 C43 | - |
+| states of the connection (7) | off C3 · missing C19 · starting C18 · consent C19 · on C18 · failed C23 · off again C22 | - |
+| what Tailscale can miss, AC 16 (5) | command C19 · `NeedsLogin` C19 · stopped C19 · HTTPS C19 · permission C19 | - |
+| one-way doors (7) | 1 C6 · 2 C6 · 3 C15 · 4 C27 · 5 C29 · 6 C44 · 7 C35 | - |
+| stored entities (2) | `RemoteSettings` C24 · `RemoteDevice` C15 | - |
+
+## Swept
+
+- validation: C5, C13, C34
+- failure modes: C1, C23, C38
+- idempotency: C15, C31
+- authorization: C4, C7, C8, C10
+- concurrency: C14, C24, C31
+- data lifecycle: C16, C17, C24, C40
+- dependency failure: C19, C23, C37, C38
+- state transitions: C13, C22, C23
+- observability: C9, C32
+
+## Handoff
+
+- **Settled mid-build:** none, not started
+- **Dispatched:** none
+- **Boundary:** none
+- **Abandoned:** none
+- **Walked:** none
