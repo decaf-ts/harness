@@ -614,7 +614,7 @@ export class MockServer implements MockServerContract {
       const pluginStream = this.openPluginStream(path, url, method, signal);
       if (pluginStream) return pluginStream;
       const acceptsEventStream = (headers.get('accept') ?? '').includes('text/event-stream');
-      if (acceptsEventStream || path.endsWith('/stream') || path.endsWith('/git/events')) {
+      if (acceptsEventStream || path.endsWith('/stream')) {
         const sessionMatch = /^\/sessions\/([^/]+)\/stream$/.exec(path);
         const sessionId = sessionMatch
           ? decodeURIComponent(sessionMatch[1] ?? '')

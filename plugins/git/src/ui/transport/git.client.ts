@@ -24,7 +24,6 @@ import {
   type GitWorktreeList,
   type GitWorktreeRemoveResult,
 } from "../../shared/index";
-import { subscribeSharedEvents } from "./shared-events";
 import type { GitHistoryPage, GitTarget, IGitTransport } from "./git.transport";
 
 /** Options of {@link GitClient}. */
@@ -33,8 +32,6 @@ export interface IGitClientOptions {
   token?: string;
   /** Fetch implementation; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
-  /** Cross-tab relay overrides (tests). */
-  seams?: import("./shared-events").SharedEventSeams;
 }
 
 type Query = Readonly<Record<string, string | number | boolean | undefined>>;
@@ -181,14 +178,6 @@ export class GitClient implements IGitTransport {
 
   setRedaction(workspaceId: string, redactDiff: boolean): Promise<unknown> {
     return this.post(workspaceId, "redaction", { redactDiff });
-  }
-
-  subscribeChanges(workspaceId: string, onChange: () => void): () => void {
-    const headers: Record<string, string> = {};
-    if (this.options.token) headers["Authorization"] = `Bearer ${this.options.token}`;
-    const url = `${this.baseUrl}/workspaces/${encodeURIComponent(workspaceId)}/git/events`;
-        // PERSISTENT-CONNECTION: subscribes to the shared git events stream, only while a component listens.
-    return subscribeSharedEvents(url, "change", headers, () => onChange(), this.options.seams);
   }
 
   suggestInfo(workspaceId: string): Promise<GitSuggestInfo> {

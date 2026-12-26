@@ -22,6 +22,9 @@ import {
   GIT_PLUGIN,
 } from "./git-server-support";
 import { PollGuard } from "../../../plugins/git/src/backend/poll-guard";
+import { GIT_WORKSPACE_UPDATES } from "../../../plugins/git/src/shared/contracts";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { CONNECTION_TYPE, updateTopic, type ConnectionType } from "../../../src/shared/updates";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "git-branches-token";
@@ -67,7 +70,7 @@ describe("harness server integration: git branches, worktrees, events and tool",
   let server: Awaited<ReturnType<typeof bootGitServer>["server"]>;
 
   beforeAll(async () => {
-    const booted = await bootGitServer("git-branches");
+    const booted = await bootGitServer("git-branches", { profile: "web" });
     server = booted.server;
     baseUrl = booted.baseUrl;
   });
@@ -383,105 +386,88 @@ describe("harness server integration: git branches, worktrees, events and tool",
     ).toBeGreaterThan(0);
   });
 
-  test("C17 outside changes reach the stream", async () => {
-    const repo = join(rootDir, "c17");
+  const follow = (type: ConnectionType) =>
+    new ConnectionAdapter(type, { baseUrl, token: () => TOKEN });
+
+  describe.each([CONNECTION_TYPE.SSE, CONNECTION_TYPE.WEBSOCKET])("%s", (type) => {
+    test("C17 outside changes reach the page", async () => {
+      const repo = join(rootDir, `c17-${type}`);
+      seed(repo);
+      const workspaceId = await workspaceFor(repo);
+      process.env.HARNESS__GIT__POLL_MS = "60";
+      const adapter = follow(type);
+      let times = 0;
+      const stop = adapter.item(GIT_WORKSPACE_UPDATES, workspaceId, () => times++);
+      const branchService = await libService<any>("harness-git-branch");
+      try {
+        await waitFor(async () => times, (count) => count >= 1, 4000, 10);
+        // Let the first run of the poll tell too, so the counts below are the changes of the shell.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(branchService.events.size).toBe(1);
+        const before = times;
+        gitCommand(repo, "checkout", "-q", "-b", "shell-branch");
+        await waitFor(async () => times, (count) => count > before, 4000, 10);
+        expect((await endpoints(workspaceId).get("status")).body.branch).toBe("shell-branch");
+        const afterSwitch = times;
+        gitCommand(repo, "commit", "-q", "--allow-empty", "-m", "shell commit");
+        await waitFor(async () => times, (count) => count > afterSwitch, 4000, 10);
+        const afterCommit = times;
+        gitCommand(repo, "worktree", "add", "-b", "shell-wt", join(rootDir, `c17-${type}-shell-wt`));
+        await waitFor(async () => times, (count) => count > afterCommit, 4000, 10);
+      } finally {
+        stop();
+        await waitFor(async () => branchService.events.size, (size) => size === 0, 4000, 10);
+        expect(branchService.events.size).toBe(0);
+      }
+    });
+  });
+
+  test("C17 two pages share one poll", async () => {
+    const repo = join(rootDir, "c17-shared");
     seed(repo);
     const workspaceId = await workspaceFor(repo);
     process.env.HARNESS__GIT__POLL_MS = "60";
-    const controller = new AbortController();
-    const response = await fetch(
-      `${baseUrl}/workspaces/${workspaceId}/git/events`,
-      {
-        headers: { ...bearer(TOKEN), accept: "text/event-stream" },
-        signal: controller.signal,
-      }
-    );
-    expect(response.status).toBe(200);
-    const reader = response.body!.getReader();
-    const decoder = new TextDecoder();
-    const frames: Array<{ event: string; data: any }> = [];
-    const pump = (async () => {
-      let buffer = "";
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
-          let boundary = buffer.indexOf("\n\n");
-          while (boundary >= 0) {
-            const raw = buffer.slice(0, boundary);
-            buffer = buffer.slice(boundary + 2);
-            let event = "";
-            const dataLines: string[] = [];
-            for (const line of raw.split("\n")) {
-              if (line.startsWith("event:")) event = line.slice(6).trim();
-              else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
-            }
-            if (event) {
-              let data: any = undefined;
-              try {
-                data = dataLines.length ? JSON.parse(dataLines.join("\n")) : undefined;
-              } catch {
-                data = dataLines.join("\n");
-              }
-              frames.push({ event, data });
-            }
-            boundary = buffer.indexOf("\n\n");
-          }
-        }
-      } catch {
-        // aborted
-      }
-    })();
+    const one = follow(CONNECTION_TYPE.SSE);
+    const two = follow(CONNECTION_TYPE.WEBSOCKET);
+    let first = 0;
+    let second = 0;
+    const stopOne = one.item(GIT_WORKSPACE_UPDATES, workspaceId, () => first++);
+    const stopTwo = two.item(GIT_WORKSPACE_UPDATES, workspaceId, () => second++);
+    const branchService = await libService<any>("harness-git-branch");
     try {
-      await waitFor(
-        async () => frames.map((frame) => frame.event),
-        (events) => events.includes("ready"),
-        4000
-      );
-      await waitFor(
-        async () => frames.length,
-        (count) => count >= 2,
-        4000
-      );
-      const branchService = await libService<any>("harness-git-branch");
+      await waitFor(async () => [first, second], ([a, b]) => a >= 1 && b >= 1, 4000, 10);
       expect(branchService.events.size).toBe(1);
-
-      gitCommand(repo, "checkout", "-q", "-b", "shell-branch");
-      await waitFor(
-        async () => frames,
-        (list) =>
-          list.some(
-            (frame) =>
-              frame.event === "change" &&
-              frame.data?.status?.branch === "shell-branch"
-          ),
-        4000
-      );
-      const afterSwitch = frames.length;
-      gitCommand(repo, "commit", "-q", "--allow-empty", "-m", "shell commit");
-      await waitFor(async () => frames.length, (count) => count > afterSwitch, 4000);
-      const afterCommit = frames.length;
-      gitCommand(
-        repo,
-        "worktree",
-        "add",
-        "-b",
-        "shell-wt",
-        join(rootDir, "c17-shell-wt")
-      );
-      await waitFor(async () => frames.length, (count) => count > afterCommit, 4000);
     } finally {
-      controller.abort();
-      await pump;
-      const branchService = await libService<any>("harness-git-branch");
-      await waitFor(
-        async () => branchService.events.size,
-        (size) => size === 0,
-        4000
-      );
+      stopOne();
+      stopTwo();
+      await waitFor(async () => branchService.events.size, (size) => size === 0, 4000, 10);
       expect(branchService.events.size).toBe(0);
     }
+  });
+
+  test("C17 an unknown workspace is refused", async () => {
+    const topic = `${updateTopic(GIT_WORKSPACE_UPDATES, "missing-workspace")}.*`;
+    const answer = await postJson<Record<string, any>>(
+      `${baseUrl}/updates/subscribe`,
+      { topics: [topic] },
+      bearer(TOKEN)
+    );
+    expect([answer.status, answer.body.topics]).toEqual([201, []]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const branchService = await libService<any>("harness-git-branch");
+    expect(branchService.events.size).toBe(0);
+    await postJson(`${baseUrl}/updates/unsubscribe`, {}, bearer(TOKEN));
+  });
+
+  test("C17 the old stream is gone", async () => {
+    const repo = join(rootDir, "c17-gone");
+    seed(repo);
+    const workspaceId = await workspaceFor(repo);
+    const response = await request(
+      `${baseUrl}/workspaces/${workspaceId}/git/events`,
+      { headers: bearer(TOKEN) }
+    );
+    expect(response.status).toBe(404);
   });
 
   test("C17 polls never overlap", async () => {

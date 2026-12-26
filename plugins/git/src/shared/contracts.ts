@@ -38,6 +38,9 @@ export const GIT_FILE_MAX_BYTES = 5242880;
 /** Branch prefix of every managed worktree. */
 export const GIT_WORKTREE_BRANCH_PREFIX = "wt/";
 
+/** Name of the update source of one workspace's git state; the item is the workspace id. */
+export const GIT_WORKSPACE_UPDATES = "GitWorkspace";
+
 /** Line counts of one file side, or its binary marker. */
 export type GitLineCounts =
   | { additions: number; deletions: number }
@@ -278,12 +281,6 @@ export interface GitMessageSuggestion {
 /** Wire shape of `GET .../git/preview`. */
 export interface GitPreviewAddress {
   url: string;
-}
-
-/** One change frame of `GET .../git/events` and the `git.changes` live stream. */
-export interface GitChangePayload {
-  readonly path: string;
-  readonly status: GitStatusResult | null;
 }
 
 /**

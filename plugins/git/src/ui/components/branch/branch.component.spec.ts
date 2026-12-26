@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
+import { GIT_WORKSPACE_UPDATES } from "../../../shared/index";
 import { GIT_HOST } from "../../transport/git-host";
 import { fakeTransport } from "../../testing/fake-transport";
 import { DcfHarnessGitBranchComponent } from "./branch.component";
@@ -93,6 +95,17 @@ const TRANSLATIONS = {
 describe("DcfHarnessGitBranchComponent", () => {
   let fixture: ComponentFixture<DcfHarnessGitBranchComponent>;
   let transport: ReturnType<typeof fakeTransport>;
+  let order: string[];
+  let observed: Array<{ name: string; id: string; changed: () => void; stopped: boolean }>;
+  const observe = vi.fn((name: string, id: string, changed: () => void) => {
+    const entry = { name, id, changed, stopped: false };
+    observed.push(entry);
+    order.push(`observe:${name}:${id}`);
+    return () => {
+      entry.stopped = true;
+      order.push(`stop:${name}:${id}`);
+    };
+  });
   const host = { openSessionAt: vi.fn(), forgetWorkspace: vi.fn(), openFile: vi.fn(), openDiff: vi.fn() };
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -136,10 +149,14 @@ describe("DcfHarnessGitBranchComponent", () => {
     transport.branches.mockResolvedValue(BRANCHES);
     host.openSessionAt.mockReset().mockResolvedValue(undefined);
     host.forgetWorkspace.mockReset();
+    order = [];
+    observed = [];
+    observe.mockClear();
     await TestBed.configureTestingModule({
       imports: [DcfHarnessGitBranchComponent],
       providers: [
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: HARNESS_UPDATES, useValue: { observe } },
         { provide: GIT_HOST, useValue: host }],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);
@@ -174,8 +191,7 @@ describe("DcfHarnessGitBranchComponent", () => {
   });
 
   it("C34 opens, searches, switches with the success text, and switches again after a refusal", async () => {
-    await mount();
-    press("git-branch-trigger");
+    await mount();    press("git-branch-trigger");
     expect(all("git-branch-row")).toHaveLength(3);
     expect(one("git-branch-dirty").querySelector("ngx-decaf-badge")?.textContent?.trim()).toBe(
       "Uncommitted changes: 3 files"
@@ -454,6 +470,24 @@ describe("DcfHarnessGitBranchComponent", () => {
       acceptLosses: ["uncommitted-files"],
       deleteBranch: true,
     });
+  });
+
+  it("C12 observes the new workspace before leaving the old one, reads again when told, and stops when destroyed", async () => {
+    await mount();
+    expect(observe).toHaveBeenCalledWith(GIT_WORKSPACE_UPDATES, "w1", expect.any(Function));
+    transport.status.mockClear();
+    transport.branches.mockClear();
+    fixture.componentRef.setInput("workspaceId", "w2");
+    fixture.detectChanges();
+    await until(() => expect(order).toContain("observe:GitWorkspace:w2"));
+    expect(order).toEqual(["observe:GitWorkspace:w1", "observe:GitWorkspace:w2", "stop:GitWorkspace:w1"]);
+    const second = observed.find((entry) => entry.id === "w2")!;
+    const reads = transport.status.mock.calls.length;
+    second.changed();
+    await until(() => expect(transport.status.mock.calls.length).toBe(reads + 1));
+    fixture.destroy();
+    expect(second.stopped).toBe(true);
+    fixture = undefined as never;
   });
 });
 

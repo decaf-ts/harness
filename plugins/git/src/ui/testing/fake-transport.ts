@@ -102,7 +102,6 @@ export function fakeTransport(status: GitStatusResult = FAKE_STATUS) {
       redactDiff: true,
     })),
     setRedaction: vi.fn(async () => undefined),
-    subscribeChanges: vi.fn(() => () => undefined),
     suggestInfo: vi.fn(async () => ({ enabled: true, available: true })),
     suggest: vi.fn(async () => ({ message: "suggested", provider: "p", model: "m" })),
     preview: vi.fn(async (_workspaceId: string, path: string) => `/git-preview/t/${path}`),

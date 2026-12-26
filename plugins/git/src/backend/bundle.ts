@@ -15,8 +15,8 @@ import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { normalizeGitSettings, type GitSettingsValues } from "../shared/settings.js";
 import { GitSettings } from "../shared/models/GitSettings.js";
 import { GitController } from "./http/GitController.js";
-import { GitChangesStream } from "./live/GitChangesStream.js";
 import { GitSettingsController } from "./http/GitSettingsController.js";
+import { GitWorkspaceSource } from "./updates/GitWorkspaceSource.js";
 import {
   createGitPreviewHandler,
   GitPreviewService,
@@ -48,7 +48,6 @@ interface GitBundleContext {
     register(tool: unknown, context?: unknown): () => void;
   };
   commandEnvironment?: GitEnvironmentBuilders;
-  registerLive?(stream: unknown): () => void;
   effect(disposer: () => void | Promise<void>, options?: unknown): void;
 }
 
@@ -134,9 +133,10 @@ const activation = defineBundle({
     if (typeof ctx.registerController === "function") {
       ctx.effect(ctx.registerController(GitController));
     }
-    if (typeof ctx.registerLive === "function") {
-      ctx.effect(ctx.registerLive(new GitChangesStream()));
-    }
+    const updates = Service.get<Service & { register(source: GitWorkspaceSource): () => void }>(
+      "harness-update-sources"
+    );
+    ctx.effect(updates.register(new GitWorkspaceSource(branchService)));
 
     pluginLog.info("Registered git harness bundle");
   },

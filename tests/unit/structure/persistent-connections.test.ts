@@ -44,7 +44,7 @@ function sourceFiles(dir: string): string[] {
 
 /** Lines that open or subscribe to a long-lived client stream. */
 const STREAM_OPENER =
-  /\b(readSseStream|readEventStream|subscribeSharedEvents)\s*\(|\.(startEventStream|openSessionStream|startApprovalStream|startRecoveryStream|startCatalogStream)\s*\(|fetch\([^\n]*NOTICE_STREAM_PATH|["'`][^"'`]*\/notices\/stream/;
+  /\b(readSseStream|readEventStream)\s*\(|\.(startEventStream|openSessionStream|startApprovalStream|startRecoveryStream|startCatalogStream)\s*\(|fetch\([^\n]*NOTICE_STREAM_PATH|["'`][^"'`]*\/notices\/stream/;
 
 /** Browser-native long-lived stream constructors. */
 const DIRECT_STREAM_OPENER = /\bnew\s+(?:EventSource|WebSocket)\s*\(/;
@@ -116,7 +116,6 @@ const OLD_LIVE_STREAMS = [
   "browser.view",
   "files.extras",
   "genui.engines",
-  "git.changes",
   "notices",
   "recovery",
   "session",
@@ -135,8 +134,6 @@ const OLD_CLIENT_STREAMS = [
   "plugins/browser/src/ui/transport/install-feed.ts",
   "plugins/core/src/ui/services/notices.service.ts",
   "plugins/files/src/ui/transport/extras.client.ts",
-  "plugins/git/src/ui/transport/git.client.ts",
-  "plugins/git/src/ui/transport/shared-events.ts",
   "plugins/terminal/src/ui/transport/terminal-pty.client.ts",
   "src/frontend/src/app/services/harness-api.client.ts",
   "src/frontend/src/app/services/harness-recovery.service.ts",
@@ -155,7 +152,6 @@ const OLD_SERVER_STREAMS = [
   "harness-plugin-sdk/src/shared/sse.ts",
   "plugins/browser/src/backend/screencast/sse-sink.ts",
   "plugins/files/src/backend/http/FilesExtrasController.ts",
-  "plugins/git/src/backend/http/GitController.ts",
   "plugins/terminal/src/backend/http/TerminalController.ts",
   "plugins/terminal/src/backend/services/TerminalLiveService.ts",
   "src/backend/plugins/PluginHttpRegistry.ts",

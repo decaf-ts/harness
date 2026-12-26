@@ -5,9 +5,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   GIT_WORKTREE_BRANCH_PREFIX,
-  type GitChangePayload,
   type GitOperationError,
-  type GitStatusResult,
   type GitSwitchResult,
   type GitWorktreeAddResult,
   type GitRemovalLoss,
@@ -118,10 +116,7 @@ async function ensureGitignore(
 }
 
 interface EventPoll {
-  subscribers: Set<(payload: {
-    path: string;
-    status: GitStatusResult | null;
-  }) => void>;
+  subscribers: Set<() => void>;
   guard: PollGuard;
   lastKey?: string;
 }
@@ -132,11 +127,11 @@ function pollIntervalMs(): number {
 }
 
 /**
- * @description Branch, worktree and change-stream operations of the git plugin
+ * @description Branch, worktree and change operations of the git plugin
  * @summary Registered as `harness-git-branch`. Branch switches are guarded
  * (conflicts, in-progress operations, branch checked out elsewhere); managed
  * worktrees live under the configured folder on a `wt/<name>` branch; one poll
- * loop per workspace feeds every change-stream reader.
+ * loop per workspace tells every page that follows it.
  * @class GitBranchService
  * @extends Service
  */
@@ -801,16 +796,14 @@ export class GitBranchService extends Service {
   /**
    * @description Follow the selected workspace's git state changes
    * @summary One poll loop per workspace is shared by every reader; the first
-   * reader starts it and the last one stops it.
+   * reader starts it and the last one stops it. The first run always tells:
+   * it covers what changed between the read of the screen and that run.
    * @param {string} workspaceId - registered workspace id.
-   * @param {function} listener - invoked with each change frame.
+   * @param {function(): void} listener - invoked when the branch, the commit or the worktrees changed.
    * @return {function(): void} disposer closing the reader.
    * @method
    */
-  watchEvents(
-    workspaceId: string,
-    listener: (payload: GitChangePayload) => void
-  ): () => void {
+  watchEvents(workspaceId: string, listener: () => void): () => void {
     let poll = this.events.get(workspaceId);
     if (poll === undefined) {
       const intervalMs = pollIntervalMs();
@@ -844,14 +837,13 @@ export class GitBranchService extends Service {
     if (poll === undefined) return;
     const workspaceRoot = await resolveWorkspaceRoot(workspaceId);
     const roots = await repoRoots(this._gitRunner, workspaceRoot);
-    let status: GitStatusResult | null = null;
     let key = "no-repo";
     if (roots.length > 0) {
       const repositoryRoot = roots[0]!;
       const repository = Service.get<GitRepositoryService>(
         "harness-git-repository"
       );
-      status = await repository.status(workspaceId, {});
+      const status = await repository.status(workspaceId, {});
       const headResult = await this._gitRunner.run(
         headShortArgv(),
         repositoryRoot,
@@ -866,12 +858,11 @@ export class GitBranchService extends Service {
     }
     if (poll.lastKey !== undefined && key === poll.lastKey) return;
     poll.lastKey = key;
-    const payload = { path: workspaceRoot, status };
     for (const subscriber of [...poll.subscribers]) {
       try {
-        subscriber(payload);
+        subscriber();
       } catch {
-        // A closed stream is removed by its own disposer.
+        // A closed reader is removed by its own disposer.
       }
     }
   }

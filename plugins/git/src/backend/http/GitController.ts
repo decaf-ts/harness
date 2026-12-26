@@ -1,7 +1,5 @@
 import "reflect-metadata";
-import { Controller, Get, Param, Post, Req, Sse } from "@nestjs/common";
-import type { MessageEvent } from "@nestjs/common";
-import { Observable } from "rxjs";
+import { Controller, Get, Param, Post, Req } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type {
@@ -31,7 +29,7 @@ import type { GitBranchService } from "../services/GitBranchService.js";
 import type { GitCommitMessageService } from "../services/GitCommitMessageService.js";
 import type { GitPreviewService } from "./git-preview.route.js";
 import type { GitSettingsService } from "../services/GitSettingsService.js";
-import { decideLocalOnlyAccess, resolveWorkspaceRoot } from "../workspace-gate.js";
+import { decideLocalOnlyAccess } from "../workspace-gate.js";
 import { worktreesHome } from "../worktree-home.js";
 
 interface PeerRequest {
@@ -635,28 +633,6 @@ export class GitController {
       targetOf(body),
       this.context
     );
-  }
-
-  /**
-   * @description Change stream of one workspace
-   * @summary Sends `ready` once, then a `change` frame whenever the branch,
-   * head, status or worktree list changes. One poll loop per workspace is
-   * shared by every reader; the last reader stops it.
-   * @param {string} workspaceId - registered workspace id.
-   * @return {Promise<Observable<MessageEvent>>} the SSE frame stream.
-   * @method
-   */
-  @Sse("events")
-  async events(@Param("workspaceId") workspaceId: string): Promise<Observable<MessageEvent>> {
-    await resolveWorkspaceRoot(workspaceId);
-    const service = branches();
-    return new Observable<MessageEvent>((subscriber) => {
-      subscriber.next({ type: "ready", data: {} });
-      const off = service.watchEvents(workspaceId, (payload) => {
-        subscriber.next({ type: "change", data: payload });
-      });
-      return () => off();
-    });
   }
 
   /**

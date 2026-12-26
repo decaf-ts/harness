@@ -35,6 +35,7 @@ import {
   getNgxToast,
 } from "@decaf-ts/for-angular";
 import {
+  GIT_WORKSPACE_UPDATES,
   GIT_WORKTREE_BRANCH_PREFIX,
   sanitizeWorktreeName,
   validateBranchName,
@@ -53,6 +54,7 @@ import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.com
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessModalComponent } from "@harness/ui";
 import { harnessGitBranchTheme } from "./theme";
 import type { IHarnessGitBranchTheme } from "./theme";
@@ -104,6 +106,7 @@ export class DcfHarnessGitBranchComponent {
 
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   private readonly host = inject(GIT_HOST, { optional: true });
+  private readonly updates = inject(HARNESS_UPDATES);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -595,18 +598,22 @@ export class DcfHarnessGitBranchComponent {
       : item.branch;
   }
 
-  /** Resets and re-subscribes to the repository of a workspace. */
+  /** Resets and follows the repository of a workspace. */
   private start(workspaceId: string | undefined): void {
+    // The new workspace is observed before the old one leaves: the connection stays open.
+    const following = workspaceId
+      ? this.updates.observe(GIT_WORKSPACE_UPDATES, workspaceId, () =>
+          this.refetch()
+        )
+      : undefined;
     this.stop();
+    this.unsubscribe = following;
     this.status.set(undefined);
     this.branchesView.set(null);
     this.branchOpen.set(false);
     this.closeAll();
     if (!workspaceId) return;
     this.refetch();
-    this.unsubscribe = this.api().subscribeChanges(workspaceId, () =>
-      this.refetch()
-    );
   }
 
   /** Drops the change subscription of the previous workspace. */

@@ -1,6 +1,6 @@
 /**
  * @module harness/tests/integration/frontend/live-phase2.test
- * @summary Phase 2 of the one live channel: git, folders, extras, browser view and install,
+ * @summary Phase 2 of the one live channel: folders, extras, browser view and install,
  * recovery, workflow run and agentic run, on both carriers over the real server, with the
  * configured token. Socket-only proofs follow: stream limit, plugin off and on, bad parameters,
  * and the `after` cursor over a raw socket.
@@ -28,7 +28,6 @@ import {
   type LiveHandle,
   type LiveSink,
 } from "../../../plugins/core/src/ui/services/live.service";
-import { DcfHarnessGitChangesStream } from "../../../plugins/git/src/ui/transport/stream";
 import { DcfHarnessFilesExtrasStream } from "../../../plugins/files/src/ui/transport/extras.stream";
 import { DcfHarnessBrowserViewStream } from "../../../plugins/browser/src/ui/transport/view.stream";
 import { DcfHarnessBrowserInstallStream } from "../../../plugins/browser/src/ui/transport/install.stream";
@@ -46,7 +45,6 @@ import { createWorkspace, gitCommand } from "../server/git-server-support";
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 const TOKEN = "phase2-live-token";
-const GIT_PLUGIN = "@decaf-ts/harness-git";
 const FILES_PLUGIN = "@decaf-ts/harness-files";
 const BROWSER_PLUGIN = "@decaf-ts/harness-browser";
 const RECOVERY_PLUGIN = "@decaf-ts/harness-session-auto-resume";
@@ -241,7 +239,6 @@ async function startWorkflowRun(baseUrl: string, workflowId: string): Promise<st
 describe("phase 2 live streams, both carriers, with a configured token", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
   let baseUrl = "";
-  let workspaceId = "";
   let workflowId = "";
   let agentProfileId = "";
   let extraHost: Awaited<ReturnType<typeof archiveHost>>;
@@ -259,10 +256,10 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       profile: "web",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
-      enabledPlugins: [GIT_PLUGIN, FILES_PLUGIN, BROWSER_PLUGIN, RECOVERY_PLUGIN],
+      enabledPlugins: [FILES_PLUGIN, BROWSER_PLUGIN, RECOVERY_PLUGIN],
     });
     baseUrl = serverUrl(server);
-    workspaceId = await createWorkspace(baseUrl, workspaceRoot, TOKEN, "Phase 2 workspace");
+    await createWorkspace(baseUrl, workspaceRoot, TOKEN, "Phase 2 workspace");
     await pretendHost(join(home, "externals"), ["/usr/bin/google-chrome"]);
     const views = (await libService("harness-browser-views")) as { registry: { options: { createManager: unknown } } };
     views.registry.options.createManager = pretendedManager;
@@ -293,48 +290,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
   });
 
   describe.each(["sse", "socket"] as const)("on %s", (transport) => {
-    it("delivers git changes and says opened, and again after a cut on the socket", async () => {
-      const tab = openTab(baseUrl, transport);
-      const stream = tab.injector.get(DcfHarnessGitChangesStream);
-      const rec = recorder<{ path: string; status: unknown }>();
-      const handle = stream.open({ workspaceId }, rec.sink);
-      try {
-        await handle.ready;
-        await until(() => rec.opened.length >= 1);
-        expect(rec.opened[0][0]).toBe(false);
-        // Let the shared poll loop send its first state before the change.
-        await until(() => rec.items.length >= 1, 10_000);
-        const firstBranch = `phase2-${transport}`;
-        gitCommand(workspaceRoot, "checkout", "-q", "-b", firstBranch);
-        await until(
-          () =>
-            rec.items.some(
-              ({ data }) =>
-                data.path === workspaceRoot &&
-                (data.status as { branch?: string } | null)?.branch === firstBranch
-            ),
-          10_000
-        );
-        if (transport === "socket") {
-          sockets[0].close();
-          await until(() => rec.opened.length >= 2 && rec.opened.at(-1)?.[0] === true, 10_000);
-          const secondBranch = `phase2-${transport}-2`;
-          gitCommand(workspaceRoot, "checkout", "-q", "-b", secondBranch);
-          await until(
-            () =>
-              rec.items.some(
-                ({ data }) =>
-                  data.path === workspaceRoot &&
-                  (data.status as { branch?: string } | null)?.branch === secondBranch
-              ),
-            10_000
-          );
-        }
-      } finally {
-        handle.close();
-      }
-    });
-
     it("starts the files extras with the present state, then sends the job", async () => {
       const dir = join(home, "externals", "files");
       rmSync(dir, { recursive: true, force: true });
@@ -556,25 +511,25 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
 
   it("a plugin turned off ends its streams with 404, and on again reopens on the same socket", async () => {
     const tab = openTab(baseUrl, "socket");
-    const stream = tab.injector.get(DcfHarnessGitChangesStream);
-    const first = recorder<{ path: string; status: unknown }>();
-    const firstHandle = stream.open({ workspaceId }, first.sink);
+    const stream = tab.injector.get(DcfHarnessFilesExtrasStream);
+    const first = recorder<Record<string, unknown>>();
+    const firstHandle = stream.open(undefined, first.sink);
     await firstHandle.ready;
     try {
-      const disabled = await request(`${baseUrl}/plugins/${encodeURIComponent(GIT_PLUGIN)}/disable`, {
+      const disabled = await request(`${baseUrl}/plugins/${encodeURIComponent(FILES_PLUGIN)}/disable`, {
         method: "POST",
         headers: auth(),
       });
       expect(disabled.status).toBe(201);
       await until(() => first.ended.length === 1, 10_000);
       expect(first.ended[0]?.code).toBe(404);
-      const enabled = await request(`${baseUrl}/plugins/${encodeURIComponent(GIT_PLUGIN)}/enable`, {
+      const enabled = await request(`${baseUrl}/plugins/${encodeURIComponent(FILES_PLUGIN)}/enable`, {
         method: "POST",
         headers: auth(),
       });
       expect(enabled.status).toBe(201);
-      const second = recorder<{ path: string; status: unknown }>();
-      const secondHandle = stream.open({ workspaceId }, second.sink);
+      const second = recorder<Record<string, unknown>>();
+      const secondHandle = stream.open(undefined, second.sink);
       try {
         await secondHandle.ready;
         expect(sockets).toHaveLength(1);
@@ -595,9 +550,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       expect(rec.ended).toHaveLength(1);
       expect(rec.ended[0]?.code).toBe(code);
     };
-    const git = tab.injector.get(DcfHarnessGitChangesStream);
-    await codeOf(git, { workspaceId: "missing-workspace" }, 404);
-    await codeOf(git, {}, 400);
     const view = tab.injector.get(DcfHarnessBrowserViewStream);
     await codeOf(view, { viewId: "v".repeat(129) }, 410);
     const workflow = tab.injector.get(DcfHarnessWorkflowRunStream);
@@ -671,10 +623,9 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     expect(new Set(agentic.seqs).size).toBe(agentic.seqs.length);
   });
 
-  it("lists the seven phase 2 streams with descriptions, read from the server catalogue", async () => {
+  it("lists the six phase 2 streams with descriptions, read from the server catalogue", async () => {
     const live = await libService<{ find(name: string): { description?: string } | undefined }>("harness-live");
     const names = [
-      "git.changes",
       "files.extras",
       "browser.view",
       "browser.install",
@@ -690,7 +641,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     }
   });
 
-  it("keeps one socket for the seven phase 2 streams of one tab", async () => {
+  it("keeps one socket for the six phase 2 streams of one tab", async () => {
     const workflowRunId = await startWorkflowRun(baseUrl, workflowId);
     const task = await postJson<Record<string, any>>(
       `${baseUrl}/tasks`,
@@ -708,7 +659,6 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     const handles: LiveHandle[] = [];
     const rec = recorder<unknown>();
     const entries: Array<[{ open(p: unknown, s: LiveSink<any>): LiveHandle }, unknown]> = [
-      [tab.injector.get(DcfHarnessGitChangesStream), { workspaceId }],
       [tab.injector.get(DcfHarnessFilesExtrasStream), undefined],
       [tab.injector.get(DcfHarnessBrowserViewStream), { viewId }],
       [tab.injector.get(DcfHarnessBrowserInstallStream), undefined],
@@ -721,7 +671,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       await Promise.all(handles.map((handle) => handle.ready));
       expect(tab.injector.get(DcfHarnessLiveService).transport).toBe("socket");
       expect(sockets).toHaveLength(1);
-      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(7);
+      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(6);
     } finally {
       for (const handle of handles) handle.close();
     }

@@ -25,7 +25,7 @@ export function gitCommand(cwd: string, ...args: string[]): string {
 
 export async function bootGitServer(
   alias: string,
-  options: { host?: string; extraPlugins?: string[] } = {}
+  options: { host?: string; extraPlugins?: string[]; profile?: string } = {}
 ): Promise<{
   server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
   baseUrl: string;
@@ -34,7 +34,7 @@ export async function bootGitServer(
     persistence: { adapter: "ram", alias },
     port: 0,
     host: options.host ?? "127.0.0.1",
-    profile: "base",
+    profile: options.profile ?? "base",
     patchPath: false,
     pluginRoots: [join(process.cwd(), "node_modules")],
     enabledPlugins: [GIT_PLUGIN, ...(options.extraPlugins ?? [])],
