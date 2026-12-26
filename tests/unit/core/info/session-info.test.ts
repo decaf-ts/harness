@@ -33,7 +33,6 @@ import {
   type JobModuleLoader,
   type JobOutcomeLike,
 } from "../../../../src/backend/core/tools/builtin/job.service";
-import type { SubagentService } from "../../../../src/backend/core/subagent/SubagentService";
 import {
   bootSubagentGraph,
   teardownSubagentGraph,
@@ -120,7 +119,7 @@ function failingLoader(errors: Record<string, unknown>): McpModuleLoader {
       listTools(): [] {
         return [];
       }
-      async callTool(): Promise<{}> {
+      async callTool(): Promise<Record<string, never>> {
         return {};
       }
       async dispose(): Promise<void> {}
