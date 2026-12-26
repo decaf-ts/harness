@@ -25,6 +25,7 @@ import type { SessionSummary, WorkspaceView } from '@harness/ui';
 import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { harnessWorkspaceSessionsListTheme } from './theme';
+import { harnessWorkspacesRowTheme } from '../row/theme';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 
 function createFakeHarnessApi(overrides: Partial<Record<HarnessApiMethod, Mock>> = {}): Record<HarnessApiMethod, Mock> {
@@ -365,7 +366,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       const other = clickable(fixture, 'sessions-list-session-s1');
       expect(selected.getAttribute('aria-current')).toBe('true');
       expect(other.getAttribute('aria-current')).toBeNull();
-      for (const token of harnessWorkspaceSessionsListTheme.sessionRowSelected.split(/\s+/).filter(Boolean)) {
+      for (const token of harnessWorkspacesRowTheme.sessionRowSelected.split(/\s+/).filter(Boolean)) {
         expect(selected.classList.contains(token)).toBe(true);
       }
 

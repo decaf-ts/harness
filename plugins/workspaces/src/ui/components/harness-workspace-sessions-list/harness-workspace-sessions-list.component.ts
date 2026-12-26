@@ -48,6 +48,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
+import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
 import { harnessWorkspaceSessionsListTheme } from "./theme";
@@ -84,6 +85,7 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
     HarnessInnerAriaDirective,
     DcfHarnessModalComponent,
     DcfHarnessModalSectionComponent,
+    DcfHarnessWorkspacesRowComponent,
   ],
   templateUrl: "./harness-workspace-sessions-list.component.html",
   styleUrl: "./harness-workspace-sessions-list.component.scss",

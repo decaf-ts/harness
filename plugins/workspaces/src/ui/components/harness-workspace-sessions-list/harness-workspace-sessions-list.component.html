@@ -220,7 +220,7 @@
                   data-testid="sessions-list-pinned-list"
                 >
                   @for (row of group.pinnedRows; track row.sessionId) {
-                    <ng-container [ngTemplateOutlet]="sessionRow" [ngTemplateOutletContext]="{ $implicit: row }" />
+                    <ngx-decaf-harness-workspaces-row [row]="row" />
                   }
                 </div>
               }
@@ -256,7 +256,7 @@
                 data-testid="sessions-list-sessions"
               >
                 @for (row of state.visible; track row.sessionId) {
-                  <ng-container [ngTemplateOutlet]="sessionRow" [ngTemplateOutletContext]="{ $implicit: row }" />
+                  <ngx-decaf-harness-workspaces-row [row]="row" />
                 }
               </div>
               @if (state.canToggle) {
@@ -428,7 +428,7 @@
                     [attr.data-testid]="'sessions-list-group-rows-' + store.groupKey(group)"
                   >
                     @for (row of groupState.visible; track row.sessionId) {
-                      <ng-container [ngTemplateOutlet]="sessionRow" [ngTemplateOutletContext]="{ $implicit: row }" />
+                      <ngx-decaf-harness-workspaces-row [row]="row" />
                     }
                   </div>
                   @if (groupState.canToggle) {
@@ -508,51 +508,7 @@
         data-testid="sessions-list-search-results"
       >
         @for (row of results.results; track row.sessionId) {
-          <div [class]="theme.searchResultHost">
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [class]="theme.rowButtonHost"
-              [className]="
-                row.archived
-                  ? theme.searchResultArchived
-                  : row.sessionId === activeSessionId()
-                    ? theme.searchResultSelected
-                    : theme.searchResultRow
-              "
-              [harnessInnerAria]="{
-                role: 'listitem',
-                'aria-current': !row.archived && row.sessionId === activeSessionId() ? 'true' : null,
-                'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
-              }"
-              [attr.data-archived]="row.archived ? 'true' : null"
-              [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
-              (clickEvent)="store.handleSelectSession(row)"
-            >
-              <span [class]="theme.searchResultHeading">
-                <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
-                <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-                <span [class]="theme.searchResultTitle">{{ row.title }}</span>
-              </span>
-              @if (row.workspaceTitle) {
-                <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
-              }
-            </ngx-decaf-button>
-            @if (row.archived) {
-              <span [class]="theme.rowActions">
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.iconButtonCompact"
-                  [ariaLabel]="'harness.sessionsList.session.unarchive' | translate"
-                  [attr.data-testid]="'sessions-list-search-unarchive-' + row.sessionId"
-                  (clickEvent)="store.handleUnarchiveSession(row)"
-                >
-                  <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
-                </ngx-decaf-button>
-              </span>
-            }
-          </div>
+          <ngx-decaf-harness-workspaces-row [row]="row" [searchResult]="true" />
         }
       </div>
       @if (results.hasMore) {
@@ -560,108 +516,6 @@
           {{ 'harness.sessionsList.search.hasMore' | translate: { n: searchResultLimit() } }}
         </p>
       }
-    }
-  </div>
-</ng-template>
-
-<ng-template #statusSlot let-row>
-  <span [class]="theme.sessionStatusSlot">
-    @if (!row.archived) {
-      @if (row.status === 'running') {
-        <span [class]="theme.statusSpinner" aria-hidden="true"></span>
-        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.running' | translate }}</span>
-      } @else if (row.status === 'waiting') {
-        <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
-        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
-      }
-    }
-  </span>
-</ng-template>
-
-<ng-template #forkMark let-row>
-  @if (row.forked) {
-    <span
-      [class]="theme.forkIcon"
-      [attr.title]="'harness.sessionsList.session.forked' | translate"
-      data-testid="sessions-list-fork-icon"
-    >
-      <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.forked' | translate }}</span>
-    </span>
-  }
-</ng-template>
-
-<ng-template #sessionRow let-row>
-  <div
-    [class]="theme.sessionRowHost"
-    [attr.data-menu-open]="store.rowMenuSessionId() === row.sessionId ? 'true' : null"
-  >
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [class]="theme.rowButtonHost"
-      [className]="
-        row.archived
-          ? theme.sessionRowArchived
-          : row.sessionId === activeSessionId()
-            ? theme.sessionRowSelected
-            : theme.sessionRow
-      "
-      [harnessInnerAria]="{
-        role: 'listitem',
-        'aria-level': row.depth + 1,
-        'aria-current': !row.archived && row.sessionId === activeSessionId() ? 'true' : null,
-        'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
-      }"
-      [ngStyle]="{ 'padding-inline-start': store.rowIndent(row) + 'px' }"
-      [attr.data-depth]="row.depth"
-      [attr.data-archived]="row.archived ? 'true' : null"
-      [attr.data-testid]="'sessions-list-session-' + row.sessionId"
-      (clickEvent)="store.handleSelectSession(row)"
-    >
-      <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
-      <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-      <span [class]="theme.sessionTitle">{{
-        row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
-      }}</span>
-      @if (!row.blank) {
-        <span [class]="theme.sessionTime" [attr.data-testid]="'sessions-list-session-time-' + row.sessionId">{{
-          store.relativeLabel(row.updatedAt)
-        }}</span>
-      }
-    </ngx-decaf-button>
-    @if (!row.blank) {
-      <span
-        #rowMenuAnchor
-        [class]="theme.rowActions"
-        [attr.data-menu-open]="store.rowMenuSessionId() === row.sessionId ? 'true' : null"
-      >
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.iconButtonCompact"
-          [ariaLabel]="store.rowActionsLabel(row)"
-          [ariaExpanded]="store.rowMenuSessionId() === row.sessionId"
-          [ariaHasPopup]="'menu'"
-          [ariaControls]="store.rowMenuId(row)"
-          [attr.data-testid]="'sessions-list-session-menu-' + row.sessionId"
-          (clickEvent)="store.handleToggleRowMenu(row)"
-        >
-          <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
-        </ngx-decaf-button>
-        <ngx-decaf-harness-menu
-          [open]="store.rowMenuSessionId() === row.sessionId"
-          [anchor]="rowMenuAnchor"
-          [uid]="store.rowMenuId(row)"
-          label="harness.sessionsList.session.actions.aria"
-          [labelParams]="{ name: store.rowTitle(row) }"
-          testId="sessions-list-session"
-          [panelTestId]="'sessions-list-session-menu-panel-' + row.sessionId"
-          [items]="store.conversationMenu(row)"
-          (selectEvent)="store.handleMenuItem($event)"
-          (closeEvent)="store.closeRowMenu()"
-        />
-      </span>
     }
   </div>
 </ng-template>
