@@ -16,7 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../core/tools/support";
-import { describe, beforeEach, afterEach } from "vitest";
+import { describe, beforeEach, afterEach, expect, it } from "vitest";
 
 interface Failure {
   code?: number;
@@ -37,7 +37,7 @@ async function captureAsync(
 async function writePlugin(
   directory: string,
   name: string,
-  options: { throws?: boolean } = {}
+  options: { throws?: boolean; inject?: string[] } = {}
 ): Promise<string> {
   await mkdir(directory, { recursive: true });
   await writeFile(
@@ -48,7 +48,7 @@ async function writePlugin(
         version: "1.0.0",
         private: true,
         type: "module",
-        decaf: { plugin: { bundles: ["./bundle.mjs"] } },
+        decaf: { plugin: { bundles: ["./bundle.mjs"], inject: options.inject } },
       },
       null,
       2
@@ -420,4 +420,34 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
       });
     }
   );
+
+  it.each([
+    ["the configuration of the server", { disabled: ["held-plugin"] }, undefined, "turned off by the configuration of the server"],
+    ["a missing service", {}, ["not-there"], "waits for: not-there"],
+  ])("setEnabled refuses with the reason when %s keeps the plugin off, and keeps nothing", async (_why, config, inject, reason) => {
+    const persisted: string[] = [];
+    await writePlugin(join(installRoot, "held-plugin"), "held-plugin", { inject });
+    const loader = new PluginLoaderService();
+    loader.initialize(
+      {
+        roots: [installRoot],
+        installRoot,
+        enabled: [],
+        disabled: [],
+        ...config,
+        persistEnabled: async (name) => {
+          persisted.push(name);
+        },
+      },
+      factory
+    );
+    const before = (await loader.status()).find((status) => status.name === "held-plugin");
+
+    await expect(loader.setEnabled("held-plugin", true)).rejects.toThrow(reason);
+
+    const after = (await loader.status()).find((status) => status.name === "held-plugin");
+    expect([after?.enabled, after?.state]).toEqual([false, before?.state]);
+    expect(loader.isAllowlisted("held-plugin")).toBe(false);
+    expect(persisted).toEqual([]);
+  });
 });

@@ -730,6 +730,65 @@ describe('settings form save', () => {
       expect(budget.value).toBe('250');
     });
 
+    const screen = (): HTMLElement => root().querySelector<HTMLElement>('[data-testid="settings-screen"]')!;
+    const busy = (): HTMLElement => root().querySelector<HTMLElement>('[data-testid="settings-busy"]')!;
+
+    it('locks the screen with an announced loading state until the answer, then gives the focus back', async () => {
+      await open('files-form', 'ignoreFiles', 'dist');
+      const pending = deferred<unknown>();
+      api['setPluginEnabled'].mockReturnValue(pending.promise);
+      expect([screen().hasAttribute('inert'), busy().textContent!.trim()]).toEqual([false, '']);
+      toggle().focus();
+      toggle().click();
+      // What `inert` does in a browser.
+      toggle().blur();
+      await until(() => expect(screen().hasAttribute('inert')).toBe(true));
+      expect(screen().contains(toggle())).toBe(true);
+      expect(busy().getAttribute('role')).toBe('status');
+      expect(busy().textContent).toContain('main.loading');
+      expect(screen().contains(busy())).toBe(false);
+      api['pluginStatuses'].mockResolvedValue([status(false)]);
+      pending.resolve(status(false));
+      await until(() => expect(screen().hasAttribute('inert')).toBe(false));
+      expect(busy().textContent!.trim()).toBe('');
+      await until(() => expect(document.activeElement).toBe(toggle()));
+    });
+
+    it('never says it was done when the answer keeps the old position', async () => {
+      await open('files-form', 'ignoreFiles', 'dist');
+      api['setPluginEnabled'].mockResolvedValue({ ...status(true), error: 'kept on' });
+      toggle().click();
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      await until(() => expect(toggle().checked).toBe(true));
+      expect(success).not.toHaveBeenCalled();
+    });
+
+    it('reads the real status when the toggle never answers, and shows what it says', async () => {
+      await open('files-form', 'ignoreFiles', 'dist');
+      api['setPluginEnabled'].mockReturnValue(deferred<unknown>().promise);
+      api['pluginStatuses'].mockResolvedValue([status(false)]);
+      vi.useFakeTimers();
+      toggle().click();
+      await vi.advanceTimersByTimeAsync(30_000);
+      vi.useRealTimers();
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      await until(() => expect([toggle().checked, screen().hasAttribute('inert')]).toEqual([false, false]));
+      expect(failure).not.toHaveBeenCalled();
+    });
+
+    it('is released with an error when neither the toggle nor the status answers', async () => {
+      await open('files-form', 'ignoreFiles', 'dist');
+      api['setPluginEnabled'].mockReturnValue(deferred<unknown>().promise);
+      // Once: the hook of the block returns this mock, so Vitest calls it again as its cleanup.
+      api['pluginStatuses'].mockReturnValueOnce(deferred<unknown>().promise);
+      vi.useFakeTimers();
+      toggle().click();
+      await vi.advanceTimersByTimeAsync(60_000);
+      vi.useRealTimers();
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      await until(() => expect([toggle().checked, screen().hasAttribute('inert')]).toEqual([true, false]));
+    });
+
     it('moves the switch back when the toggle never answers', async () => {
       await open('files-form', 'ignoreFiles', 'dist');
       api['setPluginEnabled'].mockReturnValue(deferred<unknown>().promise);
