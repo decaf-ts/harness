@@ -41,11 +41,6 @@ export interface IHarnessGitChangesTheme {
   readonly details: string;
   readonly message: string;
   readonly footer: string;
-  readonly menuAnchor: string;
-  readonly menuPanel: string;
-  readonly menuItem: string;
-  readonly menuItemDanger: string;
-  readonly menuDivider: string;
 }
 
 export const harnessGitChangesTheme = {
@@ -92,13 +87,6 @@ export const harnessGitChangesTheme = {
   details: "flex flex-col gap-1 border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2",
   message: "m-0 max-h-32 overflow-auto font-mono text-[length:calc(var(--dcf-font-size)*11/14)] whitespace-pre-wrap",
   footer: "flex justify-between gap-2 border-t border-[var(--dcf-harness-color-border)] px-3 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
-  menuAnchor: "fixed z-50",
-  menuPanel:
-    "absolute top-0 left-0 z-40 flex w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
-  menuItem:
-    "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
-  menuItemDanger: "text-[var(--dcf-harness-color-text-danger)]!",
-  menuDivider: "my-1 h-px bg-[var(--dcf-harness-color-border)]",
 } as const satisfies IHarnessGitChangesTheme;
 
 /** Tab slots changed here: the list keeps the inset of the sections and the panel has none. */

@@ -262,29 +262,12 @@
   }
 </ng-template>
 
-@if (menu(); as open) {
-  <div [class]="theme.menuAnchor" [ngStyle]="{ left: open.x + 'px', top: open.y + 'px' }">
-    <ngx-decaf-dropdown [isOpen]="true" id="git-row-menu" [ariaLabel]="'harness.git.menu.label' | translate" [baseClassName]="theme.menuPanel" data-testid="git-menu" (closeEvent)="menu.set(undefined)">
-      @if (open.kind === 'file') {
-        @if (canOpen(open.entry.path)) {
-          <button type="button" role="menuitem" [class]="theme.menuItem" (click)="openFile(open.entry.path)"><ngx-decaf-icon name="code" size="small" aria-hidden="true" />{{ 'harness.git.menu.openEditor' | translate }}</button>
-        }
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="stageFromMenu(open.entry.path, open.staged)"><ngx-decaf-icon [name]="open.staged ? 'trash' : 'plus'" size="small" aria-hidden="true" />{{ (open.staged ? 'harness.git.menu.unstageItem' : 'harness.git.menu.stageItem') | translate }}</button>
-        @if (open.entry.xy !== '??') {
-          <button type="button" role="menuitem" [class]="theme.menuItem + ' ' + theme.menuItemDanger" (click)="discard(open.entry.path)"><ngx-decaf-icon name="trash" size="small" aria-hidden="true" />{{ 'harness.git.discard.title' | translate }}</button>
-        }
-        <div [class]="theme.menuDivider" role="separator"></div>
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="copy(open.entry.path)"><ngx-decaf-icon name="copy" size="small" aria-hidden="true" />{{ 'harness.git.menu.copyRelative' | translate }}</button>
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="copy(absolute(open.entry.path))"><ngx-decaf-icon name="copy" size="small" aria-hidden="true" />{{ 'harness.git.menu.copyAbsolute' | translate }}</button>
-      } @else {
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="viewCommit(open.commit)">{{ 'harness.git.menu.viewDiff' | translate }}</button>
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="copy(open.commit.hash)">{{ 'harness.git.menu.copyShortHash' | translate }}</button>
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="copy(open.commit.hashFull)">{{ 'harness.git.copyFullHash' | translate }}</button>
-        <button type="button" role="menuitem" [class]="theme.menuItem" (click)="copy(open.commit.subject)">{{ 'harness.git.menu.copySubject' | translate }}</button>
-        <div [class]="theme.menuDivider" role="separator"></div>
-        <button type="button" role="menuitem" [class]="theme.menuItem + ' ' + theme.menuItemDanger" (click)="revert(open.commit)">{{ 'harness.git.revert.title' | translate }}</button>
-        <button type="button" role="menuitem" [class]="theme.menuItem + ' ' + theme.menuItemDanger" (click)="cherryPick(open.commit)">{{ 'harness.git.cherryPick.title' | translate }}</button>
-      }
-    </ngx-decaf-dropdown>
-  </div>
-}
+<ngx-decaf-harness-menu
+  [open]="!!menu()"
+  [point]="menu()?.point ?? null"
+  label="harness.git.menu.label"
+  testId="git-menu"
+  [items]="menuItems()"
+  (selectEvent)="handleMenuItem($event)"
+  (closeEvent)="menu.set(undefined)"
+/>

@@ -21,7 +21,6 @@ import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   DcfBadgeComponent,
   DcfButtonComponent,
-  DcfDropdownComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfSelectComponent,
@@ -29,6 +28,8 @@ import {
   Dynamic,
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type {
   GitGraphEntry,
   GitLogEntry,
@@ -85,10 +86,15 @@ interface TreeRow {
 }
 
 /** The menu opened on a file or on a commit of the history. */
-type Menu = { readonly x: number; readonly y: number } & (
+type Menu = { readonly point: IHarnessMenuPoint } & (
   | { readonly kind: "file"; readonly entry: GitStatusEntry; readonly staged: boolean }
   | { readonly kind: "commit"; readonly commit: GitLogEntry }
 );
+
+/** A row of the menu, with what it does. */
+interface MenuItem extends IHarnessMenuItem {
+  readonly run: () => void;
+}
 
 function isStaged(entry: GitStatusEntry): boolean {
   return entry.xy[0] !== " " && entry.xy[0] !== "?";
@@ -131,7 +137,7 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
     TranslatePipe,
     DcfBadgeComponent,
     DcfButtonComponent,
-    DcfDropdownComponent,
+    DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
@@ -212,6 +218,69 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly commit = signal<GitGraphEntry | undefined>(undefined);
 
   protected readonly menu = signal<Menu | undefined>(undefined);
+
+  protected readonly menuItems = computed<readonly MenuItem[]>(() => {
+    const open = this.menu();
+    if (!open) return [];
+    if (open.kind === "file") {
+      const entry = open.entry;
+      const items: MenuItem[] = [];
+      if (this.canOpen(entry.path)) {
+        items.push({
+          id: "open-editor",
+          icon: "code",
+          label: "harness.git.menu.openEditor",
+          run: () => this.openFile(entry.path),
+        });
+      }
+      items.push({
+        id: "stage",
+        icon: open.staged ? "trash" : "plus",
+        label: open.staged ? "harness.git.menu.unstageItem" : "harness.git.menu.stageItem",
+        run: () => this.stageFromMenu(entry.path, open.staged),
+      });
+      if (entry.xy !== "??") {
+        items.push({
+          id: "discard",
+          icon: "trash",
+          label: "harness.git.discard.title",
+          danger: true,
+          run: () => this.discard(entry.path),
+        });
+      }
+      items.push(
+        {
+          id: "copy-relative",
+          icon: "copy",
+          label: "harness.git.menu.copyRelative",
+          separatorBefore: true,
+          run: () => this.copy(entry.path),
+        },
+        {
+          id: "copy-absolute",
+          icon: "copy",
+          label: "harness.git.menu.copyAbsolute",
+          run: () => this.copy(this.absolute(entry.path)),
+        }
+      );
+      return items;
+    }
+    const commit = open.commit;
+    return [
+      { id: "view-diff", label: "harness.git.menu.viewDiff", run: () => this.viewCommit(commit) },
+      { id: "copy-short-hash", label: "harness.git.menu.copyShortHash", run: () => this.copy(commit.hash) },
+      { id: "copy-full-hash", label: "harness.git.copyFullHash", run: () => this.copy(commit.hashFull) },
+      { id: "copy-subject", label: "harness.git.menu.copySubject", run: () => this.copy(commit.subject) },
+      {
+        id: "revert",
+        label: "harness.git.revert.title",
+        danger: true,
+        separatorBefore: true,
+        run: () => this.revert(commit),
+      },
+      { id: "cherry-pick", label: "harness.git.cherryPick.title", danger: true, run: () => this.cherryPick(commit) },
+    ];
+  });
 
   private readonly events: GitSessionEvent[] = [];
   private cursor = -1;
@@ -489,9 +558,13 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected openMenu(event: MouseEvent, menu: { kind: "file"; entry: GitStatusEntry; staged: boolean } | { kind: "commit"; commit: GitLogEntry }): void {
     event.preventDefault();
     event.stopPropagation();
-    const x = Math.max(8, Math.min(event.clientX, (globalThis.innerWidth || 800) - 232));
-    const y = Math.max(8, Math.min(event.clientY, (globalThis.innerHeight || 600) - 260));
-    this.menu.set({ ...menu, x, y });
+    const point = harnessMenuPoint(event);
+    if (point) this.menu.set({ ...menu, point });
+  }
+
+  /** Runs the chosen row; the menu already asked to close. */
+  protected handleMenuItem(item: IHarnessMenuItem): void {
+    void (item as MenuItem).run?.();
   }
 
   /** Whether the file of the menu is inside the workspace, where the editor may open it. */
@@ -508,18 +581,15 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   protected openFile(path: string): void {
-    this.menu.set(undefined);
     const relative = this.workspaceRelative(path);
     if (relative !== undefined) this.host?.openFile?.(relative);
   }
 
   protected stageFromMenu(path: string, staged: boolean): void {
-    this.menu.set(undefined);
     void this.stage(path, staged);
   }
 
   protected copy(text: string): void {
-    this.menu.set(undefined);
     void globalThis.navigator?.clipboard?.writeText(text);
   }
 
@@ -528,7 +598,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   protected viewCommit(commit: GitLogEntry): void {
-    this.menu.set(undefined);
     this.previewCommit(commit);
   }
 
@@ -715,7 +784,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     params: Record<string, string>,
     run: (workspaceId: string, target: GitTarget) => Promise<void>
   ): Promise<void> {
-    this.menu.set(undefined);
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
     // The checkout of the row, kept: a poll may select another while the question is open.
