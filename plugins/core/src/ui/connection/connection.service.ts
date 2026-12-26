@@ -4,7 +4,7 @@
  */
 import { DOCUMENT } from "@angular/common";
 import { Injectable, InjectionToken, inject } from "@angular/core";
-import { UPDATES_LIMITS, connectionKey, connectionType, type ConnectionType } from "@decaf-ts/harness/shared";
+import { UPDATES_LIMITS, connectionKey, connectionType, type ConnectionType, type UpdateOptions } from "@decaf-ts/harness/shared";
 import { Logging } from "@decaf-ts/logging";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessPreferencesService } from "@harness/ui";
 import type { HarnessPluginConnection } from "../plugin/plugin";
@@ -18,9 +18,11 @@ export interface HarnessUpdates {
    * @param {function(unknown=): void} changed - called once when the item is watched, then on each
    * change. With no argument or `undefined`, the screen reads the present state by its own route;
    * with a piece, the update carries that value.
+   * @param {UpdateOptions} [options] - `hidden: true` keeps the item alone on the SSE connection
+   * while the page is hidden, since it holds one of the six.
    * @returns {function(): void} stops.
    */
-  observe(name: string, id: string, changed: (data?: unknown) => void): () => void;
+  observe(name: string, id: string, changed: (data?: unknown) => void, options?: UpdateOptions): () => void;
 }
 
 /**
@@ -64,14 +66,14 @@ export class DcfHarnessConnectionService {
    */
   for(connection: HarnessPluginConnection, plugin: string): HarnessUpdates {
     return {
-      observe: (name, id, changed) => {
+      observe: (name, id, changed, options) => {
         let stop: (() => void) | undefined;
         let left = false;
         this.run(async () => {
           if (left) return;
           const type = connectionType(connection.type, await this.stored);
           const adapter = await this.adapter(type, connectionKey(type, plugin, connection.own));
-          if (!left) stop = adapter.item(name, id, changed);
+          if (!left) stop = adapter.item(name, id, changed, options);
         });
         return () => {
           left = true;

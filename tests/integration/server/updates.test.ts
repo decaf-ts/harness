@@ -137,9 +137,14 @@ interface Heard {
   until(count: number, ms?: number): Promise<unknown>;
 }
 
-function listen(adapter: ConnectionAdapter, workspaceId: string, dir: string): Heard {
+function listen(
+  adapter: ConnectionAdapter,
+  workspaceId: string,
+  dir: string,
+  options?: { hidden?: boolean }
+): Heard {
   let times = 0;
-  const stop = adapter.item(FOLDER, workspaceFolderId(workspaceId, dir), () => times++);
+  const stop = adapter.item(FOLDER, workspaceFolderId(workspaceId, dir), () => times++, options);
   adapters.push(stop);
   return {
     times: () => times,
@@ -467,6 +472,51 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     expect(heard.times()).toBe(3);
   });
 
+  it.runIf(type === SSE)("C43 a hidden item stays while the others rest and leaves with no connection left", async () => {
+    const adapter = page(SSE);
+    const before = opened();
+    const normal = listen(adapter, ids.w1, ".");
+    const kept = listen(adapter, ids.w1, "src.d", { hidden: true });
+    await Promise.all([normal.until(1), kept.until(1)]);
+    expect([opened() - before, watches(), seen.open.size]).toEqual([1, 2, 1]);
+    adapter.rest(true);
+    await waitFor(async () => watches(), (count) => count === 1, 5_000, 10);
+    await wait(300);
+    expect(seen.open.size).toBe(1);
+    expect(opened() - before).toBe(1);
+    const toldNormal = normal.times();
+    const toldKept = kept.times();
+    write(paths.w1, "src.d");
+    await kept.until(toldKept + 1);
+    write(paths.w1);
+    await wait(300);
+    expect(normal.times()).toBe(toldNormal);
+    kept.stop();
+    await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 5_000, 10);
+    adapter.rest(false);
+    await normal.until(toldNormal + 1);
+  });
+
+  it.runIf(type === SSE)("C43 an item observed at rest that asks to stay opens the connection, and leaving closes it", async () => {
+    const adapter = page(SSE);
+    const before = opened();
+    const normal = listen(adapter, ids.w1, ".");
+    await normal.until(1);
+    adapter.rest(true);
+    await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 5_000, 10);
+    const kept = listen(adapter, ids.w1, "src", { hidden: true });
+    await kept.until(1, 10_000);
+    await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => watched === 1 && open === 1, 5_000, 10);
+    expect(opened() - before).toBe(2);
+    const told = kept.times();
+    write(paths.w1, "src");
+    await kept.until(told + 1);
+    kept.stop();
+    await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 5_000, 10);
+    adapter.rest(false);
+    await normal.until(2);
+  });
+
   it("C34 an update carries the piece given to changed, and changed() alone carries none", async () => {
     const adapter = page(type);
     const got: unknown[] = [];
@@ -705,8 +755,24 @@ describe("access, both types and the plugin", () => {
     adapter.rest(true);
     await waitFor(async () => [watches(), seen.open.size], ([watched, open]) => !watched && !open, 5_000, 10);
     await wait(300);
-    expect(seen.subscribe.slice(before)).not.toContain(401);
+    expect(seen.subscribe.slice(before)).toEqual([]);
     adapter.rest(false);
     await waitFor(async () => watches(), (count) => count === 2, 5_000, 10);
+  });
+
+  it("hiding an SSE page that keeps one item sends one subscribe with the token", async () => {
+    const adapter = page(SSE);
+    const resting = listen(adapter, ids.w1, ".");
+    const kept = listen(adapter, ids.w1, "src.d", { hidden: true });
+    await Promise.all([resting.until(1), kept.until(1)]);
+    const before = seen.subscribe.length;
+    adapter.rest(true);
+    await waitFor(async () => watches(), (count) => count === 1, 5_000, 10);
+    await wait(300);
+    expect(seen.subscribe.slice(before)).toEqual([201]);
+    expect(seen.open.size).toBe(1);
+    adapter.rest(false);
+    await waitFor(async () => watches(), (count) => count === 2, 5_000, 10);
+    await resting.until(2);
   });
 });

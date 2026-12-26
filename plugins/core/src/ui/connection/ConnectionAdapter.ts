@@ -13,6 +13,7 @@ import {
   updatePiece,
   updateTopic,
   type ConnectionType,
+  type UpdateOptions,
 } from "@decaf-ts/harness/shared";
 import { WebSocketDispatcher } from "./WebSocketDispatcher";
 
@@ -49,12 +50,22 @@ export interface ObservedItem extends Observer {
   readonly class: string;
 }
 
+/** One item asked for: what decaf holds now, and whether it stays while the page is hidden. */
+interface AskedItem {
+  readonly filter: ObserverFilter | undefined;
+  readonly hidden: boolean;
+  /** Whether decaf's adapter holds the observer now. */
+  live: boolean;
+}
+
 /**
  * @description One connection of a page to the updates entry
  * @summary Observing an item asks for it; the first one opens the connection and the last one to
  * leave closes it. A lost connection is opened again, and the server then says each item once.
- * By SSE the connection may rest while the page is hidden: every item leaves decaf's adapter,
- * which closes the stream, and stays in this list to be observed again when the page is seen.
+ * By SSE the connection may rest while the page is hidden: the items that did not ask to stay
+ * leave decaf's adapter, which closes the stream when none is left, and stay in this list to be
+ * observed again when the page is seen. An item with `hidden` stays observed, alone, while the
+ * page is hidden; one asked for while resting is observed at once.
  * @class ConnectionAdapter
  * @extends AxiosHttpAdapter
  */
@@ -64,8 +75,8 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   /** Bearer token, for the dispatcher that sends it in a message. */
   readonly token?: () => string | undefined;
   /** Items asked for, with their filters, whether observed through decaf now or resting. */
-  private readonly asked = new Map<Observer, ObserverFilter | undefined>();
-  /** Whether decaf's adapter has none of {@link asked} while the page is hidden. */
+  private readonly asked = new Map<Observer, AskedItem>();
+  /** Whether decaf's adapter has only the hidden items, or none, while the page is hidden. */
   private atRest = false;
 
   constructor(type: ConnectionType, options: ConnectionOptions) {
@@ -85,33 +96,71 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
         super.Dispatch();
   }
 
-  override observe(observer: Observer, filter?: ObserverFilter) {
-    this.asked.set(observer, filter);
-    return this.atRest ? () => this.unObserve(observer) : super.observe(observer, filter);
+  override observe(observer: Observer, filter?: ObserverFilter, options?: UpdateOptions) {
+    const entry: AskedItem = { filter, hidden: options?.hidden === true, live: false };
+    this.asked.set(observer, entry);
+    if (this.atRest && !entry.hidden) return () => this.unObserve(observer);
+    super.observe(observer, filter);
+    entry.live = true;
+    return () => this.unObserve(observer);
   }
 
   override unObserve(observer: Observer): void {
+    const entry = this.asked.get(observer);
     this.asked.delete(observer);
-    if (!this.atRest) super.unObserve(observer);
+    if (!entry?.live) return;
+    entry.live = false;
+    if (!this.atRest) {
+      super.unObserve(observer);
+      return;
+    }
+    Adapter.prototype.unObserve.call(this, observer);
+    if (this.hasLive()) this.sync();
   }
 
   /**
    * @description Lets go of the connection, or takes it back, while the page is hidden
-   * @summary By SSE a hidden page closes its stream and keeps its items; seen again, every
-   * item is observed again and the server says each one once. By WebSocket it does nothing.
-   * Resting closes the whole session at once: it leaves through decaf's `Adapter.unObserve`,
-   * not the HTTP adapter's, whose per-observer subscription sync would post a subscribe while
-   * the last item leaves, with the adapter already detached (no bearer token).
+   * @summary By SSE a hidden page closes its stream and keeps its items; an item that asked
+   * with `hidden` stays observed alone, since it holds one of the six. Seen again, every item
+   * is observed again and the server says each one once. By WebSocket it does nothing.
+   * Items leave through decaf's `Adapter.unObserve`, not the HTTP adapter's: the HTTP one syncs
+   * after each change and would post a subscribe with the adapter already detached (no bearer
+   * token). When an item stays, one list is sent, with the token; when none stays, the list is
+   * closed and no subscribe is sent.
    * @param {boolean} hidden - whether the page is hidden.
    */
   rest(hidden: boolean): void {
     if (this.type !== CONNECTION_TYPE.SSE || this.atRest === hidden) return;
     this.atRest = hidden;
     if (hidden) {
-      for (const observer of [...this.asked.keys()]) Adapter.prototype.unObserve.call(this, observer);
-    } else {
-      for (const [observer, filter] of this.asked) super.observe(observer, filter);
+      let left = false;
+      for (const [observer, entry] of [...this.asked]) {
+        if (entry.hidden || !entry.live) continue;
+        Adapter.prototype.unObserve.call(this, observer);
+        entry.live = false;
+        left = true;
+      }
+      if (left && this.hasLive()) this.sync();
+      return;
     }
+    for (const [observer, entry] of this.asked) {
+      if (entry.live) continue;
+      super.observe(observer, entry.filter);
+      entry.live = true;
+    }
+  }
+
+  /** Whether decaf's adapter holds at least one item now. */
+  private hasLive(): boolean {
+    return [...this.asked.values()].some((entry) => entry.live);
+  }
+
+  /** Sends the shorter list once, while decaf's adapter is still attached and has the token. */
+  private sync(): void {
+    const dispatch = (this as unknown as {
+      dispatch?: { syncSubscriptions?: (force?: boolean) => Promise<void> };
+    }).dispatch;
+    void dispatch?.syncSubscriptions?.()?.catch(() => undefined);
   }
 
   /**
@@ -120,13 +169,15 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
    * @param {string} id - the item.
    * @param {function(unknown=): void} changed - called once when the item is watched, then on each
    * change, with the piece the update carried or with nothing.
+   * @param {UpdateOptions} [options] - `hidden: true` keeps the item alone on the SSE connection
+   * while the page is hidden.
    * @return {function(): void} stops, once.
    */
-  item(name: string, id: string, changed: (data?: unknown) => void): () => void {
+  item(name: string, id: string, changed: (data?: unknown) => void, options?: UpdateOptions): () => void {
     const topic = updateTopic(name, id);
     const encoded = topic.slice(topic.lastIndexOf(".") + 1);
     const observer: ObservedItem = { class: topic, refresh: async (...args: unknown[]) => changed(updatePiece(args[3])) };
-    this.observe(observer, (table, _event, ...[key]) => table === name && key === encoded);
+    this.observe(observer, (table, _event, ...[key]) => table === name && key === encoded, options);
     let observed = true;
     return () => {
       if (!observed) return;

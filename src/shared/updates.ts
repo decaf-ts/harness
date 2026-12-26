@@ -99,6 +99,18 @@ export interface UpdateSourceRegistry {
   register(source: UpdateSource): () => void;
 }
 
+/**
+ * @description What an item asks of the updates entry when it is followed
+ * @summary `hidden: true` keeps the item observed on the SSE connection while the page is
+ * hidden, since it holds one of the six; every other item rests and comes back when the page
+ * is seen. By WebSocket the page is followed the same way hidden or visible.
+ * @interface UpdateOptions
+ * @category Shared
+ */
+export interface UpdateOptions {
+  readonly hidden?: boolean;
+}
+
 /** One item of a topic; `id` is still encoded. */
 export interface UpdateItem {
   readonly name: string;
