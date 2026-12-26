@@ -37,6 +37,12 @@ export class VoiceHeadingModel extends Model {
 export class VoiceLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and cards. */
   static readonly ownCard = true;
+  /**
+   * Read by the settings page: the section is drawn while the plugin is off too, so its card
+   * keeps the switch that turns the plugin back on. While it is off the section reads nothing and
+   * draws only that switch row; the cards come back when the plugin is on.
+   */
+  static readonly drawnWhileOff = true;
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,

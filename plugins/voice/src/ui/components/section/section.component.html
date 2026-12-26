@@ -1,4 +1,6 @@
-@if (store.values()) {
+@if (!on()) {
+  <ngx-decaf-harness-settings-card data-testid="voice-off" />
+} @else if (store.values()) {
   <ngx-decaf-harness-voice-health />
   <ngx-decaf-harness-voice-recognition />
   @if (cards()?.models) {

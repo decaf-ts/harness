@@ -6,6 +6,7 @@ import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessComposerInsertService, HARNESS_UI_API_BASE, workspaceComposerMicExpanded } from "@harness/ui";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,6 +51,7 @@ async function draw(api = server(), language = "pt") {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
+      DcfHarnessSettingsStateService,
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       // Any address: the section is left by going to another one.
       provideRouter([{ path: "**", children: [] }]),
@@ -150,6 +152,65 @@ describe("voice section of the settings", () => {
     expect(titles()).toEqual(["Saúde", "Reconhecimento", "Modelos", "Aceleração por GPU", "Microfone", "Atalho"]);
     for (const title of all('[data-testid="settings-card-title"]')) expect(title.closest(".dcf-card")).toBeNull();
     expect(text('[role="heading"][aria-level="1"]')).toBe("Voz");
+  });
+
+  it("V1 while the plugin is off draws only the card of its switch, reads and opens nothing, and brings the cards back when it is on", async () => {
+    const api = server();
+    await draw(api);
+    const state = TestBed.inject(DcfHarnessSettingsStateService);
+    const toggle = vi.fn((on: boolean) => state.on.set(on));
+    state.switch.set({ busy: false, toggle });
+    state.on.set(false);
+    fixture!.detectChanges();
+    await settle();
+    expect(titles()).toEqual([]);
+    expect(id("voice-off")).not.toBeNull();
+    expect(id("voice-loading")).toBeNull();
+    expect(id("voice-load-error")).toBeNull();
+    const row = all('[data-testid="settings-active"]');
+    expect(row).toHaveLength(1);
+    expect(row[0]!.closest('[data-testid="voice-off"]')).not.toBeNull();
+    expect(find<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(false);
+    for (const call of [api.settings, api.status, api.health, api.models, api.gpu]) expect(call).not.toHaveBeenCalled();
+    expect(browser.getUserMedia).not.toHaveBeenCalled();
+    find<HTMLInputElement>('input[name="enabled"]')!.click();
+    expect(toggle).toHaveBeenCalledWith(true);
+    await until(() => expect(id("voice-health")).not.toBeNull());
+    expect(api.settings).toHaveBeenCalledTimes(1);
+    expect(api.health).toHaveBeenCalled();
+    const active = all('[data-testid="settings-active"]');
+    expect(active).toHaveLength(1);
+    expect(active[0]!.closest('[data-testid="voice-health"]')).not.toBeNull();
+    expect(find<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(true);
+  });
+
+  it("V2 keeps the switch and a setting saved before it is turned off, and asks no card route while off", async () => {
+    const api = server();
+    await draw(api);
+    const state = TestBed.inject(DcfHarnessSettingsStateService);
+    state.switch.set({ busy: false, toggle: (on) => state.on.set(on) });
+    fixture!.detectChanges();
+    await until(() => expect(id("voice-health")).not.toBeNull());
+    await settle();
+    type("silenceSeconds", "3");
+    await settle();
+    expect(api.save).toHaveBeenLastCalledWith({ silenceSeconds: 3 });
+    expect(api.stored()["silenceSeconds"]).toBe(3);
+    const calls = [api.status.mock.calls.length, api.health.mock.calls.length];
+    state.on.set(false);
+    fixture!.detectChanges();
+    await settle();
+    expect(id("voice-health")).toBeNull();
+    expect(id("voice-off")).not.toBeNull();
+    expect(find<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(false);
+    expect([api.status.mock.calls.length, api.health.mock.calls.length]).toEqual(calls);
+    state.on.set(true);
+    fixture!.detectChanges();
+    await until(() => expect(id("voice-health")).not.toBeNull());
+    await settle();
+    expect(input("silenceSeconds").value).toBe("3");
+    expect(find<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(true);
+    expect(api.settings).toHaveBeenCalledTimes(1);
   });
 
   it("S2 shows the cards of the chosen engine", async () => {

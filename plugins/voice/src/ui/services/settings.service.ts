@@ -43,6 +43,8 @@ export class DcfHarnessVoiceSettingsService {
   /** Goes up when something was installed or removed, so the other cards read again. */
   readonly installs = signal(0);
 
+  /** Whether the plugin of the page is on: while it is off the engine is not asked. */
+  readonly active = signal(true);
   /** What the server answered about the saved row; `null` until the first answer. The last one stays while it is asked again. */
   private readonly answer = signal<VoiceStatusView | null>(null);
   /** The answer while it is about the choice on the screen. */
@@ -80,16 +82,18 @@ export class DcfHarnessVoiceSettingsService {
 
   constructor() {
     effect(() => {
+      this.active();
       this.inputs();
       this.installs();
       this.language();
+      if (!this.active()) return;
       untracked(() => void this.askEngine());
     });
   }
 
   /** Asks the server which engine a dictation would use, after what was just chosen is saved. */
   async askEngine(): Promise<void> {
-    if (!this.values()) return;
+    if (!this.active() || !this.values()) return;
     const turn = ++this.asked;
     try {
       await this.settled();

@@ -4,6 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
 import { VOICE_ENGINE_CARDS } from "../../../shared/models/VoiceSettings";
 import { DcfHarnessVoiceSettingsService } from "../../services/settings.service";
 import { DcfHarnessVoiceAccelerationComponent } from "../acceleration/acceleration.component";
@@ -17,7 +18,8 @@ import { voiceSectionTheme } from "../theme";
 /**
  * Draws the cards in order, 24 px apart. A card the chosen engine does not have (`VOICE_ENGINE_CARDS`)
  * is destroyed; the others stay as they are when the engine changes. Nothing is drawn while the
- * settings are read.
+ * settings are read. While the plugin of the page is off only the card that holds its switch row
+ * is drawn: the routes of the other cards do not answer then.
  */
 @Dynamic()
 @Component({
@@ -25,6 +27,7 @@ import { voiceSectionTheme } from "../theme";
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfHarnessSettingsCardComponent,
     DcfHarnessVoiceAccelerationComponent,
     DcfHarnessVoiceHealthComponent,
     DcfHarnessVoiceMicrophoneComponent,
@@ -38,6 +41,10 @@ import { voiceSectionTheme } from "../theme";
 export class DcfHarnessVoiceSectionComponent {
   protected readonly store = inject(DcfHarnessVoiceSettingsService);
   protected readonly theme = voiceSectionTheme;
+  /** State of the plugin of the page; none where the section is drawn on its own. */
+  private readonly page = inject(DcfHarnessSettingsStateService, { optional: true });
+  /** Whether the plugin of the page is on: off, only the card of the switch row is drawn. */
+  protected readonly on = computed(() => this.page?.on() ?? true);
   /** What the chosen engine has. */
   protected readonly cards = computed(() => {
     const backend = this.store.values()?.backend;

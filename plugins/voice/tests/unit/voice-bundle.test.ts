@@ -1,4 +1,4 @@
-import { describe, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import "reflect-metadata";
 import { VoiceSettingsController } from "../../src/backend/http/VoiceSettingsController.js";
 import { voiceBundle } from "../../src/backend/bundle.js";

@@ -27,6 +27,10 @@ skill `harness-settings`.
   tokens), `components/mic-button/`, `components/capture-bar/`, the settings section (`layout/`, `components/section/` for the column of cards, one component for each card,
   `services/` for what they share) and `helpers/` (`DictationRun`, the recorder, the recognition of
   the browser). `src/ui` never imports `src/backend`.
+- `VoiceLayoutModel` declares `drawnWhileOff`: the settings page keeps it while the plugin is off.
+  Then the state and section components inject the page's `DcfHarnessSettingsStateService`: while it
+  is off the section draws only the card that holds the switch row, reads and opens nothing, and the
+  store's `active` signal keeps `GET /voice/status` from being asked; the cards come back when on.
 - The microphone of the browser opens when the user dictates or tests, and when the card
   "Microfone" of the settings is drawn (without recording, only for the level and the names). It is
   released when the card goes, the tab is hidden or the section is left, and after every recording.
