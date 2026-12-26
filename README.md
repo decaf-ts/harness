@@ -699,7 +699,7 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
   `ngx-decaf-harness-workspaces-chat`, which places the chat of
   `@decaf-ts/harness-chat` and hosts the model and approval selectors in the composer, plus the `@` workspace file picker backed by the
   Files plugin index; the right panel is a tabbed host fed by
-  `rightPanelEntries()` (workspace inspector and browser panel register on
+  `rightPanelEntries()` (the browser panel registers on
   import). Page state is shared through `WorkspacePageService`, and the
   composer sends drafts/stop through it into the `/agent` + SSE flow below.
 - **Providers (API).** Configure providers through `POST /providers` /

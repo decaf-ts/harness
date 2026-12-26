@@ -1,0 +1,91 @@
+<ngx-decaf-harness-info-group title="harness.workspace.info.conversation" data-testid="info-conversation">
+  <div [class]="theme.rows">
+    <div [class]="rows.row">
+      <span [class]="rows.label">{{ 'harness.workspace.info.title' | translate }}</span>
+      <span [class]="rows.value" [attr.title]="session()?.title">{{ session()?.title || ('harness.workspace.sidebar.untitled' | translate) }}</span>
+    </div>
+    <div [class]="rows.row">
+      <span [class]="rows.label">{{ 'harness.workspace.info.id' | translate }}</span>
+      <span [class]="rows.mono" [attr.title]="sessionId()">{{ sessionId() }}</span>
+    </div>
+    @if (stateKey(); as key) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.stateLabel' | translate }}</span>
+        <span [class]="rows.value">{{ key | translate }}</span>
+      </div>
+    }
+    @if (formatDate(session()?.updatedAt); as updated) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.updated' | translate }}</span>
+        <span [class]="rows.value">{{ updated }}</span>
+      </div>
+    }
+    @if (model(); as selected) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.model' | translate }}</span>
+        <span [class]="rows.value" [attr.title]="selected.name">{{ selected.name }}</span>
+      </div>
+      @if (selected.provider) {
+        <div [class]="rows.row">
+          <span [class]="rows.label">{{ 'harness.workspace.info.provider' | translate }}</span>
+          <span [class]="rows.value">{{ selected.provider }}</span>
+        </div>
+      }
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.effort' | translate }}</span>
+        <span [class]="rows.value">{{ effortLabel() }}</span>
+      </div>
+    }
+    <div [class]="rows.row">
+      <span [class]="rows.label">{{ 'harness.workspace.info.approval' | translate }}</span>
+      <span [class]="rows.value">{{ approvalKey() | translate }}</span>
+    </div>
+  </div>
+</ngx-decaf-harness-info-group>
+<ngx-decaf-harness-info-group
+  title="harness.workspace.info.cost"
+  data-testid="info-cost"
+  [failed]="failed()"
+  [loading]="loading() && !cost()"
+  (retryEvent)="load()"
+>
+  <div [class]="theme.rows">
+    @if (cost(); as totals) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.totalCost' | translate }}</span>
+        <span [class]="rows.value">{{ formatMoney(totals.totalCost, totals.currency) }}</span>
+      </div>
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.inputTokens' | translate }}</span>
+        <span [class]="rows.value">{{ formatCount(totals.inputTokens) }}</span>
+      </div>
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.outputTokens' | translate }}</span>
+        <span [class]="rows.value">{{ formatCount(totals.outputTokens) }}</span>
+      </div>
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.calls' | translate }}</span>
+        <span [class]="rows.value">{{ formatCount(totals.calls) }}</span>
+      </div>
+    }
+    @if (budget(); as view) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.budget' | translate }}</span>
+        <span [class]="rows.value">{{ 'harness.workspace.info.budgetState.' + view.state | translate }}</span>
+      </div>
+      @if (view.limit > 0) {
+        <ngx-decaf-progress size="small" [class]="theme.progress" [value]="budgetPercent()" [max]="100" [ariaLabel]="'harness.workspace.info.budgetUsage' | translate" />
+        <span [class]="rows.muted">{{ 'harness.workspace.info.budgetSpent' | translate: { spent: formatMoney(view.spent, view.spentCurrency || view.currency), limit: formatMoney(view.limit, view.currency) } }}</span>
+      } @else {
+        <span [class]="rows.muted">{{ 'harness.workspace.info.noBudget' | translate }}</span>
+      }
+      @for (entry of cappedProviders(); track entry.provider) {
+        <div [class]="rows.row">
+          <span [class]="rows.label">{{ entry.provider }}</span>
+          <span [class]="rows.value">{{ formatMoney(entry.spent, entry.currency) + ' / ' + formatMoney(entry.cap ?? 0, entry.currency) }}</span>
+        </div>
+        <ngx-decaf-progress size="small" [class]="theme.progress" [value]="(entry.usageRatio ?? 0) * 100" [max]="100" [ariaLabel]="entry.provider" />
+      }
+    }
+  </div>
+</ngx-decaf-harness-info-group>

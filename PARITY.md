@@ -1528,6 +1528,12 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Hidden page:** by SSE a hidden page lets go of its stream 250 ms after it is hidden (`UPDATES_LIMITS.hiddenMs`) and takes it back when it is seen; the server then says each item once, which is how the page recovers. By WebSocket nothing changes; an SSE connection of its own follows the same rule.
 - **Different from upstream:** no data and no replay in the update; the server says each item once when it starts to be watched, which is how a page recovers.
 
+## Session info: a floating box, not a panel
+
+The card "Session info" of the right panel no longer exists. An icon in the `actions` region of the top bar
+(`plugins/workspaces/src/ui/components/info`) opens a floating box with what is true of the conversation; plugins give
+groups to it through the slots `workspace.info.group` and `workspace.info.environment`.
+
 ## Workspace right panel: memory only, hooks and unsaved text
 
 - **Changed:** tabs, panes, active tab, open state and recently closed tabs live in the memory of the page, per workspace and

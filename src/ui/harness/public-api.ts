@@ -290,7 +290,6 @@ export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference }
 export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
-export { HarnessWorkspaceInspectorComponent } from "./workspaces/harness-workspace-inspector/harness-workspace-inspector.component";
 export {
   WORKSPACE_APPROVAL_MODES,
   WorkspaceService,

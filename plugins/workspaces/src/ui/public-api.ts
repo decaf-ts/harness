@@ -9,3 +9,7 @@ export { DcfHarnessWorkspacesApprovalPinComponent } from "./components/approval-
 export { WORKSPACE_SECTION } from "./helpers/settings-section";
 export type { WorkspaceSettingsApi, WorkspaceSettingsStore } from "./helpers/settings-section";
 export { DcfHarnessWorkspacesChatComponent } from "./components/chat/chat.component";
+export { DcfHarnessWorkspacesConversationComponent } from "./components/conversation/conversation.component";
+export { DcfHarnessWorkspacesEnvironmentComponent } from "./components/environment/environment.component";
+export { DcfHarnessWorkspacesInfoComponent } from "./components/info/info.component";
+export { DcfHarnessWorkspacesInfoEntriesComponent } from "./components/info-entries/info-entries.component";

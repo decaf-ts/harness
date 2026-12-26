@@ -1,0 +1,17 @@
+<ngx-decaf-harness-info-group title="harness.workspace.info.environment" data-testid="info-environment">
+  <div [class]="theme.rows">
+    @if (folder(); as workspace) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.folder' | translate }}</span>
+        <span [class]="rows.value" [attr.title]="workspace.title || workspace.workspaceId">{{ workspace.title || workspace.workspaceId }}</span>
+      </div>
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.path' | translate }}</span>
+        <span [class]="rows.mono" [attr.title]="workspace.path">{{ workspace.path }}</span>
+      </div>
+    } @else if (workspaceId()) {
+      <span [class]="rows.mono">{{ workspaceId() }}</span>
+    }
+    <ngx-decaf-harness-workspaces-info-entries place="environment" [values]="values()" />
+  </div>
+</ngx-decaf-harness-info-group>

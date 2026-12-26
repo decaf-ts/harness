@@ -60,7 +60,7 @@
           <ng-container *ngTemplateOutlet="expandSidebar; context: { $implicit: shellTheme.expandSidebarStart }" />
         }
         <ng-content select="[top]"></ng-content>
-        @if (footerToggleOn() || showRightToggle()) {
+        @if (footerToggleOn() || showRightToggle() || hasSlot('actions')) {
           <div [class]="shellTheme.topToggle">
             @if (footerToggleOn()) {
               <ngx-decaf-button
@@ -75,6 +75,7 @@
                 <ngx-decaf-icon name="layout-bottombar" size="small" aria-hidden="true" />
               </ngx-decaf-button>
             }
+            <ng-content select="[actions]"></ng-content>
             @if (showRightToggle()) {
               <ngx-decaf-button
                 [unstyled]="true"

@@ -51,6 +51,8 @@
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`
   (the Workspace page: `plugins/workspaces/src/ui/slots.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
 
+- `src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
+  of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.
 - `plugins/core/src/ui/slots/`: the slot contract every screen uses (`HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, `SlotRegistry`, `SLOT_REGISTRY`, theme helpers), with the outlet `ngx-decaf-harness-slot-outlet` in `src/ui/components/slot-outlet/`. One entry, `@decaf-ts/harness-core/ui/slots`: the application reads it at start, so it reaches no settings component, and `shared/` of a plugin may not import it.
 
 ## What stays outside

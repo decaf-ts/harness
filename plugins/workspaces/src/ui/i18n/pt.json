@@ -1,0 +1,47 @@
+{
+  "harness": {
+    "workspace": {
+      "info": {
+        "label": "Informação da sessão",
+        "labelOff": "Informação da sessão: abra uma conversa para usar",
+        "failed": "Não foi possível carregar.",
+        "environment": "Ambiente",
+        "conversation": "Conversa",
+        "cost": "Custo",
+        "on": "Ativada",
+        "off": "Desativada",
+        "onSettings": "{entry}: ativada. Abrir as configurações",
+        "offSettings": "{entry}: desativada. Abrir as configurações",
+        "state": {
+          "active": "Ativa",
+          "archived": "Arquivada"
+        },
+        "title": "Título",
+        "id": "Id da sessão",
+        "stateLabel": "Estado",
+        "updated": "Atualizada",
+        "model": "Modelo",
+        "provider": "Fornecedor",
+        "effort": "Raciocínio",
+        "approval": "Modo de aprovação",
+        "providerDefault": "Predefinição do fornecedor",
+        "totalCost": "Custo total",
+        "inputTokens": "Tokens de entrada",
+        "outputTokens": "Tokens de saída",
+        "calls": "Chamadas",
+        "budget": "Orçamento",
+        "budgetState": {
+          "unset": "Sem limite definido",
+          "ok": "Dentro do orçamento",
+          "warning": "Limite de aviso atingido",
+          "hard-stop": "Limite máximo atingido"
+        },
+        "budgetUsage": "Utilização do orçamento",
+        "budgetSpent": "{spent} de {limit} gastos",
+        "noBudget": "Nenhum limite de orçamento configurado.",
+        "folder": "Nome",
+        "path": "Caminho"
+      }
+    }
+  }
+}

@@ -1,13 +1,14 @@
 /**
  * @module harness-workspaces/ui/slots
  * @description The slots of the Workspace page: the tabs of its right panel, the branch and worktree seats of the
- * new-conversation row, the microphone seat of the composer and its bottom part.
+ * new-conversation row, the microphone seat of the composer, its bottom part and the two places of its session info box.
  * @summary Each function hands a panel to the registry its host reads. While the plugin of the panel is off, the right
  * panel keeps its card, with no screen and, of the hooks, only `closed` and `unsaved`, so that closing a tab with unsaved
  * text still asks; the bottom part keeps its name and settings; the
  * branch, worktree and microphone seats keep nothing.
  */
 import type { PanelSlots, PluginPanel } from "@decaf-ts/harness-core/ui/shell";
+import { registerInfoEntry, type InfoPlace } from "./components/info/info.registry";
 import { registerRightPanelEntry, registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, registerWorkspaceWorktreeEntry, type RightPanelEntry } from "@harness/ui";
 
 /** The functions of a right panel entry. */
@@ -33,8 +34,24 @@ const entryOf = (entry: PluginPanel) => ({
   ...(entry.injector !== null && { loadComponent: entry.load, hostInputs: propsOf(entry).hostInputs, injector: entry.injector }),
 });
 
+/** A panel of the session info box. While its plugin is off it stays only when it has a settings section to lead to. */
+const infoSlot = (place: InfoPlace) => (entry: PluginPanel) => {
+  const { panel, injector } = entry;
+  const { settingsKey } = propsOf(entry);
+  if (injector === null && !settingsKey) return undefined;
+  return registerInfoEntry(place, {
+    ...entryOf(entry),
+    pluginId: panel.pluginId ?? "",
+    order: panel.order ?? 0,
+    labelKey: panel.title ?? panel.id,
+    settingsKey,
+  });
+};
+
 /** Slots of the Workspace page. `sidebar.right.pane.tab.title` is read with the tab it belongs to. */
 export const WORKSPACE_SLOTS: PanelSlots = {
+  "workspace.info.group": infoSlot("group"),
+  "workspace.info.environment": infoSlot("environment"),
   "sidebar.right.pane.tab": (entry) => {
     const { panel, injector, siblings } = entry;
     const { icon, settingsKey, showInLauncher, shortcut } = propsOf(entry);

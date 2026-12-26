@@ -52,10 +52,10 @@ describe("the slots are part of the core plugin", () => {
     );
   });
 
-  it("draws the five regions of the shell with the outlet of the entry", () => {
+  it("draws the six regions of the shell with the outlet of the entry", () => {
     const html = read("src/frontend/src/app/app.component.html");
     const outlets = [...html.matchAll(/<ngx-decaf-harness-slot-outlet [a-z]+ name="([^"]+)"/g)].map(([, name]) => name);
-    expect(outlets).toEqual(["shell.top", "shell.bottom", "shell.footer", "shell.right", "shell.absolute"]);
+    expect(outlets).toEqual(["shell.top", "shell.actions", "shell.bottom", "shell.footer", "shell.right", "shell.absolute"]);
     expect(read("src/frontend/src/app/app.component.ts")).toContain(`import { SLOT_REGISTRY, DcfHarnessSlotOutletComponent } from "${ENTRY}";`);
   });
 

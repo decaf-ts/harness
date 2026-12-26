@@ -1,0 +1,47 @@
+{
+  "harness": {
+    "workspace": {
+      "info": {
+        "label": "Session info",
+        "labelOff": "Session info: open a conversation to use it",
+        "failed": "This could not be loaded.",
+        "environment": "Environment",
+        "conversation": "Conversation",
+        "cost": "Cost",
+        "on": "On",
+        "off": "Off",
+        "onSettings": "{entry} is on. Open its settings",
+        "offSettings": "{entry} is off. Open its settings",
+        "state": {
+          "active": "Active",
+          "archived": "Archived"
+        },
+        "title": "Title",
+        "id": "Session id",
+        "stateLabel": "State",
+        "updated": "Updated",
+        "model": "Model",
+        "provider": "Provider",
+        "effort": "Reasoning",
+        "approval": "Approval mode",
+        "providerDefault": "Provider default",
+        "totalCost": "Total cost",
+        "inputTokens": "Input tokens",
+        "outputTokens": "Output tokens",
+        "calls": "Calls",
+        "budget": "Budget",
+        "budgetState": {
+          "unset": "No limit set",
+          "ok": "Within budget",
+          "warning": "Warning threshold reached",
+          "hard-stop": "Hard stop reached"
+        },
+        "budgetUsage": "Budget usage",
+        "budgetSpent": "{spent} of {limit} spent",
+        "noBudget": "No budget limit configured.",
+        "folder": "Name",
+        "path": "Path"
+      }
+    }
+  }
+}

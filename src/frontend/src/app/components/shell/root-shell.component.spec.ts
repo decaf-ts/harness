@@ -46,6 +46,20 @@ class HostComponent {}
 @Component({
   standalone: true,
   imports: [RootShellComponent, ShellSlotDirective],
+  template: `<app-root-shell><div top>top</div><section main>main</section><button actions data-testid="p-actions">info</button><div footer>footer</div><div right>right</div></app-root-shell>`,
+})
+class ActionsHostComponent {}
+
+@Component({
+  standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective],
+  template: `<app-root-shell><div top>top</div><section main>main</section><button actions data-testid="p-actions">info</button></app-root-shell>`,
+})
+class OnlyActionsHostComponent {}
+
+@Component({
+  standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective],
   template: `<app-root-shell><section main>main</section></app-root-shell>`,
 })
 class MainOnlyHostComponent {}
@@ -845,5 +859,19 @@ describe('RootShellComponent', () => {
       resize(1400);
       await settled(fixture, menu, RAIL);
     });
+  });
+
+  it('C15 draws the actions between the two buttons', () => {
+    const order = (host: typeof ActionsHostComponent): string[] => {
+      const fixture = TestBed.createComponent(host);
+      fixture.detectChanges();
+      const ids = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid]')]
+        .map((element) => element.getAttribute('data-testid')!)
+        .filter((id) => id === 'p-actions' || id.startsWith('root-shell-top-'));
+      fixture.destroy();
+      return ids;
+    };
+    expect(order(ActionsHostComponent)).toEqual(['root-shell-top-footer-toggle', 'p-actions', 'root-shell-top-right-toggle']);
+    expect(order(OnlyActionsHostComponent)).toEqual(['p-actions']);
   });
 });

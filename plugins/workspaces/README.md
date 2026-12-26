@@ -21,8 +21,10 @@ and branch coordination live outside it.
   exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is
   `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it, and a default (`DEFAULT_WORKSPACE_SETTINGS`) and a reader in `src/shared/settings.ts`.
 
+- **Session info** — an icon between the two buttons at the end of the top bar, off until a conversation with a first
+  message is open, opens a floating box: environment, conversation, cost and what other plugins give.
 - **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: the tabs of the right
-  panel, the branch seat under the chat, the microphone seat of the composer and the bottom part. `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them.
+  panel, the branch seat under the chat, the microphone seat of the composer, the bottom part and the two places of the session info box. `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them.
 
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
 this package registers at runtime; this README covers intent and usage.

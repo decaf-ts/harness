@@ -266,47 +266,8 @@
         "pin_label": "Confirmation PIN",
         "pin_save": "Confirm PIN"
       },
-      "inspector": {
-        "title": "Session info",
-        "workspace": "Workspace",
-        "workspaceName": "Name",
-        "path": "Path",
-        "noWorkspace": "No workspace selected.",
-        "session": "Session",
-        "sessionTitle": "Title",
-        "sessionId": "Session id",
-        "state": "State",
-        "updated": "Updated",
-        "noSession": "No session selected.",
-        "model": "Model and reasoning",
-        "modelName": "Model",
-        "provider": "Provider",
-        "effort": "Reasoning",
-        "approval": "Approval mode",
-        "providerDefault": "Provider default",
-        "noModel": "No model selected.",
-        "noModels": "No models available from the provider catalogue.",
-        "usage": "Usage",
-        "usageError": "Usage data could not be loaded.",
-        "usageLoading": "Loading usage…",
-        "totalCost": "Total cost",
-        "inputTokens": "Input tokens",
-        "outputTokens": "Output tokens",
-        "calls": "Calls",
-        "budget": "Budget",
-        "budgetState": {
-          "unset": "No limit set",
-          "ok": "Within budget",
-          "warning": "Warning threshold reached",
-          "hard-stop": "Hard stop reached"
-        },
-        "budgetUsage": "Budget usage",
-        "budgetSpent": "{spent} of {limit} spent",
-        "noBudget": "No budget limit configured.",
-        "branch": "Branch",
-        "branchUnavailable": "Git branch data is not exposed by the API yet.",
-        "account": "Account",
-        "accountUnavailable": "No account data is available."
+      "bottom": {
+        "noWorkspace": "No workspace selected."
       },
       "rightPanel": {
         "loading": "Loading...",
@@ -335,9 +296,6 @@
         },
         "noTabs": "No open tabs.",
         "noTabsHint": "Open a tab from the launcher.",
-        "inspector": {
-          "description": "Session info, model and usage."
-        },
         "sites": {
           "label": "Sites",
           "description": "View sites, deployments, and usage."

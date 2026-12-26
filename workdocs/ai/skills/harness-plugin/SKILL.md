@@ -110,6 +110,8 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
 | `chat-region.composer.worktree` | worktree checkbox seat at the end of the new-conversation row above the composer; one component | `hostInputs` | nothing |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
+| `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
+| `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |
 | `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in

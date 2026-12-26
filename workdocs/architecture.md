@@ -459,8 +459,9 @@ composes these libraries and owns routing, shell layout, and transport.
   selectors and the `@` file-reference picker; the right panel is a tabbed
   host (`app/components/shell/right/`) fed by `rightPanelEntries()` in
   `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts` (ordered, signal-reactive entries;
-  `workspace-inspector.registration.ts` and `browser-panel.registration.ts`
-  register the workspace inspector and browser panel on import). Shared page
+  `browser-panel.registration.ts` registers the browser panel on import).
+  The session info is not a tab: an icon of the top bar, between its two buttons
+  (region `actions`), opens a floating box of `plugins/workspaces`. Shared page
   state lives in `WorkspacePageService`.
 - **Home and settings pages.** `HomePageModel` renders the
   `@harness/ui` workspaces list under `main`; `SettingsPageModel` binds `left`

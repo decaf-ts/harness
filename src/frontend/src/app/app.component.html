@@ -7,6 +7,9 @@
   @if (hasSlotEntries('top')) {
     <ngx-decaf-harness-slot-outlet top name="shell.top" />
   }
+  @if (hasSlotEntries('actions')) {
+    <ngx-decaf-harness-slot-outlet actions name="shell.actions" />
+  }
   @if (hasSlotEntries('bottom')) {
     <ngx-decaf-harness-slot-outlet bottom name="shell.bottom" />
   }

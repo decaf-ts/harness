@@ -43,7 +43,7 @@ const GENUI_ENGINES_CONTRACT =
 const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
 
 /** The Workspace page mounts the screen of the workspaces plugin. */
-const WORKSPACE_PAGE_CONTRACT = /^import \{ DcfHarnessWorkspacesChatComponent \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+const WORKSPACE_PAGE_CONTRACT = /^import \{ DcfHarnessWorkspacesChatComponent(, DcfHarnessWorkspacesInfoComponent)? \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
 
 /** The Usage page mounts the screens of the usage plugin. */
 const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;

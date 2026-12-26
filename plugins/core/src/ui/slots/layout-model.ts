@@ -169,4 +169,7 @@ export class HarnessLayoutModel extends Model {
  */
 @uilayout('ngx-decaf-section', 1)
 @model()
-export class HarnessPageModel extends HarnessLayoutModel {}
+export class HarnessPageModel extends HarnessLayoutModel {
+  /** Region between the two buttons at the end of the top bar; only a page has it. */
+  actions!: string;
+}

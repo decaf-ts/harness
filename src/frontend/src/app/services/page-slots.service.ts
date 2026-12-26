@@ -20,6 +20,7 @@ import { MenuService } from './menu.service';
 /** Shell region slot key for a page model slot property, or `null` when the page owns it. */
 const SHELL_REGION_OF_SLOT: Readonly<Record<string, string | null>> = {
   top: 'top',
+  actions: 'actions',
   main: null,
   bottom: 'bottom',
   footer: 'footer',

@@ -12,7 +12,7 @@ describe("regions of the routed pages", () => {
   it.each([
     [HomePageModel, []],
     [SettingsPageModel, []],
-    [WorkspacePageModel, ["top", "left", "footer", "right"]],
+    [WorkspacePageModel, ["top", "left", "actions", "footer", "right"]],
   ] as const)("%o", (page, regions) => {
     expect(getModelUiSlots(page).map((entry) => entry.slot)).toEqual(regions);
   });

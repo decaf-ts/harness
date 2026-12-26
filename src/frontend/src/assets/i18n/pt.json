@@ -266,47 +266,8 @@
         "pin_label": "PIN de confirmação",
         "pin_save": "Confirmar PIN"
       },
-      "inspector": {
-        "title": "Informação da sessão",
-        "workspace": "Workspace",
-        "workspaceName": "Nome",
-        "path": "Caminho",
-        "noWorkspace": "Nenhum workspace selecionado.",
-        "session": "Sessão",
-        "sessionTitle": "Título",
-        "sessionId": "Id da sessão",
-        "state": "Estado",
-        "updated": "Atualizada",
-        "noSession": "Nenhuma sessão selecionada.",
-        "model": "Modelo e raciocínio",
-        "modelName": "Modelo",
-        "provider": "Fornecedor",
-        "effort": "Raciocínio",
-        "approval": "Modo de aprovação",
-        "providerDefault": "Predefinição do fornecedor",
-        "noModel": "Nenhum modelo selecionado.",
-        "noModels": "Nenhum modelo disponível no catálogo de fornecedores.",
-        "usage": "Utilização",
-        "usageError": "Não foi possível carregar os dados de utilização.",
-        "usageLoading": "A carregar utilização…",
-        "totalCost": "Custo total",
-        "inputTokens": "Tokens de entrada",
-        "outputTokens": "Tokens de saída",
-        "calls": "Chamadas",
-        "budget": "Orçamento",
-        "budgetState": {
-          "unset": "Sem limite definido",
-          "ok": "Dentro do orçamento",
-          "warning": "Limite de aviso atingido",
-          "hard-stop": "Limite máximo atingido"
-        },
-        "budgetUsage": "Utilização do orçamento",
-        "budgetSpent": "{spent} de {limit} gastos",
-        "noBudget": "Nenhum limite de orçamento configurado.",
-        "branch": "Ramo",
-        "branchUnavailable": "Os dados do ramo Git ainda não são expostos pela API.",
-        "account": "Conta",
-        "accountUnavailable": "Não há dados de conta disponíveis."
+      "bottom": {
+        "noWorkspace": "Nenhum workspace selecionado."
       },
       "rightPanel": {
         "loading": "Carregando...",
@@ -335,9 +296,6 @@
         },
         "noTabs": "Nenhuma aba aberta.",
         "noTabsHint": "Abra uma aba pelo iniciador.",
-        "inspector": {
-          "description": "Informação da sessão, modelo e utilização."
-        },
         "sites": {
           "label": "Sites",
           "description": "Veja sites, deploys e uso."

@@ -1,0 +1,15 @@
+<section [class]="theme.root">
+  <h3 [class]="theme.title">{{ title() | translate }}</h3>
+  @if (failed()) {
+    <div [class]="theme.message" role="alert">
+      <span>{{ 'harness.workspace.info.failed' | translate }}</span>
+      <button type="button" [class]="theme.retry" (click)="retryEvent.emit()">{{ 'harness.workspace.rightPanel.retry' | translate }}</button>
+    </div>
+  } @else if (loading()) {
+    <div [class]="theme.message" role="status">{{ 'harness.workspace.rightPanel.loading' | translate }}</div>
+  } @else if (empty(); as text) {
+    <div [class]="theme.message">{{ text | translate }}</div>
+  } @else {
+    <ng-content />
+  }
+</section>
