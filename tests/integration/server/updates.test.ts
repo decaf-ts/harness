@@ -7,6 +7,7 @@
 import "reflect-metadata";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage } from "node:http";
+import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
@@ -29,7 +30,7 @@ import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./ser
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
-const TOKEN = "tok-updates-7b1e9c40";
+const TOKEN = "fake-test-token-not-a-secret";
 const LISTED = "http://localhost:4210";
 const { SSE, WEBSOCKET } = CONNECTION_TYPE;
 const bearer = { authorization: `Bearer ${TOKEN}` };
@@ -111,8 +112,50 @@ function listen(adapter: ConnectionAdapter, workspaceId: string, dir: string): H
   };
 }
 
-function page(type: ConnectionType, token: string | undefined = TOKEN): ConnectionAdapter {
-  return new ConnectionAdapter(type, { baseUrl, token: () => token });
+function page(type: ConnectionType, token: string | undefined = TOKEN, url = baseUrl): ConnectionAdapter {
+  return new ConnectionAdapter(type, { baseUrl: url, token: () => token });
+}
+
+/**
+ * A network between page and server. `cut` drops the side of the page only, so the server does not
+ * notice; `drop` ends what `cut` left open on the side of the server.
+ */
+async function network() {
+  const links = new Set<{ page: Socket; upstream: Socket; cut: boolean }>();
+  const listener = createServer((page) => {
+    const link = { page, upstream: connect(port, "127.0.0.1"), cut: false };
+    links.add(link);
+    const own = (listener.address() as AddressInfo).port;
+    // The server answers only to its own Host.
+    page.on("data", (chunk) => link.upstream.write(chunk.toString("latin1").replaceAll(`:${own}`, `:${port}`), "latin1"));
+    link.upstream.pipe(page);
+    page.on("error", () => undefined);
+    link.upstream.on("error", () => undefined);
+    page.on("close", () => !link.cut && link.upstream.destroy());
+    link.upstream.on("close", () => page.destroy());
+  });
+  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${(listener.address() as AddressInfo).port}`,
+    cut() {
+      for (const link of links) {
+        link.cut = true;
+        link.upstream.unpipe(link.page);
+        link.upstream.resume();
+        link.page.destroy();
+      }
+    },
+    drop() {
+      for (const link of links) if (link.cut) link.upstream.destroy();
+    },
+    close() {
+      for (const link of links) {
+        link.page.destroy();
+        link.upstream.destroy();
+      }
+      listener.close();
+    },
+  };
 }
 
 /** A WebSocket page written by hand. */
@@ -295,6 +338,33 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     const again = listen(adapter, ids.w1, ".");
     await again.until(1);
     expect(opened() - before).toBe(2);
+  });
+
+  it("C19 after a drop the server did not see, each item is told again; the old connection ends alone", async () => {
+    const net = await network();
+    try {
+      const heard = listen(page(type, TOKEN, net.url), ids.w1, ".");
+      await heard.until(1);
+      net.cut();
+      write(paths.w1);
+      await heard.until(2, 10_000);
+      net.drop();
+      await wait(500);
+      expect(watches()).toBe(1);
+      const told = heard.times();
+      write(paths.w1);
+      await heard.until(told + 1);
+    } finally {
+      net.close();
+    }
+  });
+
+  it.runIf(type === WEBSOCKET)("C05 a refused token is tried again after a wait that grows", async () => {
+    const before = seen.sockets;
+    listen(page(type, "wrong"), ids.w1, ".");
+    // At 0, 1 and 3 s; a wait that stays at 1 s gives a fourth at 3 s and a fifth at 4 s.
+    await wait(4_500);
+    expect(seen.sockets - before).toBeLessThanOrEqual(3);
   });
 
   it("C19 after a server restart each item is told again, and later changes too", async () => {

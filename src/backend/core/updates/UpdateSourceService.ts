@@ -111,12 +111,15 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
 
   /**
    * @description Sets the whole list of items of a connected page
-   * @summary New items start before the old ones end. Topics must come from {@link accept}.
+   * @summary New items start before the old ones end. Topics must come from {@link accept}. An item
+   * that failed to open is opened again when the page sends it again.
    * @param {string} page - the page.
    * @param {string[]} topics - its topics; an empty list makes the page leave.
+   * @param {boolean} [again] - also says each item the page already follows, for a page that came
+   * back on a new connection; its watches stay.
    * @return {void}
    */
-  follow(page: string, topics: readonly string[]): void {
+  follow(page: string, topics: readonly string[], again = false): void {
     const before = this.pages.get(page) ?? new Set<string>();
     const after = new Set<string>();
     for (const topic of topics) {
@@ -126,7 +129,7 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
       const key = `${parsed.name}.${parsed.id}`;
       if (after.has(key)) continue;
       after.add(key);
-      if (before.has(key)) continue;
+      if (before.has(key) && !again) continue;
       const item = this.items.get(key) ?? this.open(key, source, parsed.id);
       item.pages.add(page);
       void item.ready.then((ready) => {
@@ -178,7 +181,11 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
       })
       .catch((error: unknown) => {
         this.log.for(this.open).error(`Could not watch an item of "${source.name}": ${describeError(error)}`);
-        if (this.items.get(key) === item) this.items.delete(key);
+        if (this.items.get(key) === item) {
+          this.items.delete(key);
+          // Forgotten by the pages too, so the next list of a page opens it again.
+          for (const page of item.pages) this.pages.get(page)?.delete(key);
+        }
         return false;
       });
     return item;

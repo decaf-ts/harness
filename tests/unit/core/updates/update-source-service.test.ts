@@ -73,6 +73,24 @@ describe("update source service", () => {
     expect(unhandled).toEqual([]);
   });
 
+  it("tries an item that failed to open again when the page sends it again", async () => {
+    let asked = 0;
+    register({
+      name: "Flaky",
+      check: async () => undefined,
+      open: async () => {
+        if (++asked === 1) throw new Error("no watch");
+        return () => undefined;
+      },
+    });
+    const topics = [updateTopic("Flaky", "a")];
+    service.follow("page", topics);
+    await wait(10);
+    service.follow("page", topics);
+    await waitFor(async () => told.length, (count) => count === 1, 2_000, 5);
+    expect(asked).toBe(2);
+  });
+
   it("C11 the first update of an item comes after its watch runs", async () => {
     const { state, source } = slowSource();
     register(source);

@@ -9,7 +9,9 @@ import type { UpdateSourceService } from "../../core/updates/UpdateSourceService
 /**
  * @description decaf's registry of who asked for what, plus one rule
  * @summary A connected page starts its items, a gone page ends them. A page that asked and never
- * connected starts nothing. The topics come already accepted by `UpdateSourceService.accept`.
+ * connected starts nothing. A new connection that takes over one the server did not see drop is
+ * told each item again, as if just followed. The topics come already accepted by
+ * `UpdateSourceService.accept`.
  * @class UpdateSubscriptions
  * @extends ObserverSubscriptionRegistry
  * @category Server
@@ -41,11 +43,12 @@ export class UpdateSubscriptions extends ObserverSubscriptionRegistry {
   }
 
   override claimConnection(page: string, evict?: () => void): ConnectionClaim | undefined {
+    const takeover = this.hasConnection(page);
     const claim = super.claimConnection(page, evict);
     if (!claim) return claim;
     // decaf adds its observer just after this call: the items start once it is there.
     queueMicrotask(() => {
-      if (claim.isCurrent()) this.sources.follow(page, this.topicsFor(page));
+      if (claim.isCurrent()) this.sources.follow(page, this.topicsFor(page), takeover);
     });
     return {
       ...claim,
