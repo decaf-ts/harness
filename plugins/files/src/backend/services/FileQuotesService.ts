@@ -100,6 +100,9 @@ export class FileQuotesService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<FileQuote[]> {
     const { log } = (await this.logCtx(args, "set", true)).for(this.set);
+    if (typeof sessionId === "string" && SESSION_ID.test(sessionId)) {
+      await this.assertDeviceMayWrite(sessionId);
+    }
     if (!onlyKeys(body, ["quotes"]) || !Array.isArray(body["quotes"])) {
       throw new FilesValidationError("The request body is { quotes }");
     }
@@ -165,6 +168,18 @@ export class FileQuotesService extends Service {
     } catch (error: unknown) {
       if (error instanceof NotFoundError) return undefined;
       throw error;
+    }
+  }
+
+  private async assertDeviceMayWrite(sessionId: string): Promise<void> {
+    let sessions: any;
+    try {
+      sessions = Service.get("harness-sessions");
+    } catch {
+      return;
+    }
+    if (typeof sessions?.assertDeviceMayWrite === "function") {
+      await sessions.assertDeviceMayWrite(sessionId);
     }
   }
 

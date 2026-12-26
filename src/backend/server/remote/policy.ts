@@ -3,7 +3,6 @@ import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { PATH_METADATA } from "@nestjs/common/constants";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { assertDeviceRoute } from "../../../shared/remote/device-routes";
-import { assertDeviceMayWriteSession } from "../../core/interaction/device-session-write";
 
 function pathParts(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap((entry) => pathParts(entry));
@@ -70,7 +69,6 @@ export class RemotePolicyGuard implements CanActivate {
     const path = matchedRoutePath(request, handler, controller);
     const method = String(request?.method ?? "GET");
     assertDeviceRoute(visitor, method, path);
-    await assertDeviceMayWriteSession(method, path, request?.params ?? request?.route?.params);
     return true;
   }
 }

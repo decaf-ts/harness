@@ -224,6 +224,12 @@ export class GenuiActionService extends Service {
         404
       );
     }
+    const guarded = sessions as GenuiSessionLog & {
+      assertDeviceMayWrite?(id: string, device?: boolean): Promise<void>;
+    };
+    if (typeof guarded.assertDeviceMayWrite === "function") {
+      await guarded.assertDeviceMayWrite(sessionId);
+    }
 
     const action = {
       sessionId,

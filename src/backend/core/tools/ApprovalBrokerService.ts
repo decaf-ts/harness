@@ -317,6 +317,17 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
       );
     }
     const actor = decision.actor.trim();
+    if (record.request.sessionId) {
+      let sessions: any;
+      try {
+        sessions = Service.get("harness-sessions");
+      } catch {
+        sessions = undefined;
+      }
+      if (typeof sessions?.assertDeviceMayWrite === "function") {
+        await sessions.assertDeviceMayWrite(record.request.sessionId);
+      }
+    }
     if (
       decision.approved &&
       typeof decision.via === "string" &&

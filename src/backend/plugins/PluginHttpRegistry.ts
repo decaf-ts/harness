@@ -14,7 +14,6 @@ import { invokeRuntimeController } from "@decaf-ts/for-nest";
 import { parseWebhookIngressPath } from "@decaf-ts/harness-plugin-sdk/webhook-path";
 import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
 import { assertDeviceRoute } from "../../shared/remote/device-routes";
-import { assertDeviceMayWriteSession } from "../core/interaction/device-session-write";
 import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, PluginRouteConflictError } from "../../shared/errors";
@@ -1060,7 +1059,6 @@ export class PluginHttpRegistry {
       request.params = { ...(request.params ?? {}), ...params };
       if (visitor) {
         assertDeviceRoute(visitor, requestMethod, route.path);
-        await assertDeviceMayWriteSession(requestMethod, route.path, params);
       }
       const value = await invokeRuntimeController({
         controller: entry.controller,
@@ -1184,7 +1182,6 @@ export class PluginHttpRegistry {
         const run = async (): Promise<void> => {
           if (visitor) {
             assertDeviceRoute(visitor, method, route.path);
-            await assertDeviceMayWriteSession(method, route.path, request.params);
           }
           const result = route.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
@@ -1206,11 +1203,6 @@ export class PluginHttpRegistry {
         const run = async (): Promise<void> => {
           if (visitor) {
             assertDeviceRoute(visitor, method, dynamicMatch.binding.path);
-            await assertDeviceMayWriteSession(
-              method,
-              dynamicMatch.binding.path,
-              request.params
-            );
           }
           const result = dynamicMatch.binding.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {

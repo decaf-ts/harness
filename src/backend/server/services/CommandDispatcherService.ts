@@ -454,6 +454,7 @@ export class CommandDispatcherService {
       );
     }
     await this.assertSession(sessionId, ...args);
+    await this.deps.sessions?.assertDeviceMayWrite(sessionId);
     const entries = this.allEntries(state);
     const descriptors = entries.map(({ entry }) =>
       this.wireDescriptor(entry, state)
@@ -585,6 +586,11 @@ export class CommandDispatcherService {
         503
       );
     }
+    const sessionId = str(request.sessionId);
+    if (sessionId) {
+      await this.assertSession(sessionId, ...args);
+      await this.deps.sessions?.assertDeviceMayWrite(sessionId);
+    }
     const catalogue = this.catalogueFor(id);
     const contribution = catalogue.find(
       (entry) => !(entry.pluginId && state.disabled.has(entry.pluginId))
@@ -614,8 +620,6 @@ export class CommandDispatcherService {
         `Command "${id}" has no executable handler`
       );
     }
-    const sessionId = str(request.sessionId);
-    if (sessionId) await this.assertSession(sessionId, ...args);
     const argsText = boundedArgs(request.args);
     const metadata: CommandEntry = contribution
       ? {

@@ -225,6 +225,19 @@ export class HarnessJobService extends Service {
     this.loader = loader;
   }
 
+  private async assertDeviceMayWrite(owner?: string): Promise<void> {
+    if (!owner) return;
+    let sessions: any;
+    try {
+      sessions = Service.get("harness-sessions");
+    } catch {
+      return;
+    }
+    if (typeof sessions?.assertDeviceMayWrite === "function") {
+      await sessions.assertDeviceMayWrite(owner);
+    }
+  }
+
   private async resolved(): Promise<ResolvedJobModule> {
     if (!this.modulePromise) {
       this.modulePromise = (async () => {
@@ -255,8 +268,9 @@ export class HarnessJobService extends Service {
     input: CommandJobInputLike,
     caller?: string
   ): Promise<JobViewLike> {
-    const { registry, createCommandSpec } = await this.resolved();
     const owner = input.owner ?? caller;
+    await this.assertDeviceMayWrite(owner);
+    const { registry, createCommandSpec } = await this.resolved();
     if (owner === undefined) {
       await refreshCommandEnvironmentFilter();
       const spec = createCommandSpec({
@@ -303,6 +317,7 @@ export class HarnessJobService extends Service {
     caller?: string,
     reason?: string
   ): Promise<"requested" | "already-finished"> {
+    await this.assertDeviceMayWrite(caller);
     return (await this.resolved()).registry.kill(id, caller, reason);
   }
 
@@ -321,6 +336,7 @@ export class HarnessJobService extends Service {
   }
 
   async remove(id: string, caller?: string): Promise<void> {
+    await this.assertDeviceMayWrite(caller);
     return (await this.resolved()).registry.remove(id, caller);
   }
 

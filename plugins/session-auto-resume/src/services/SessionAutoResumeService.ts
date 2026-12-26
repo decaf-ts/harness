@@ -73,6 +73,7 @@ export interface SessionLogLike {
     payload: Record<string, any>,
     ...args: any[]
   ): Promise<SessionEventLike>;
+  assertDeviceMayWrite?(sessionId: string, ...args: any[]): Promise<void>;
 }
 
 /**
@@ -508,6 +509,11 @@ export class SessionAutoResumeService extends Service {
   ): Promise<SessionAutoResumeView> {
     const parsed = normalizeDecision(decision);
     const ctxArgs = callArgs(this.deps?.context, args);
+    for (const sessionId of parsed.resume) {
+      if (typeof this.deps?.sessions?.assertDeviceMayWrite === "function") {
+        await this.deps.sessions.assertDeviceMayWrite(sessionId);
+      }
+    }
     for (const runId of parsed.acknowledge) {
       await this.deleteReport(runId, ...ctxArgs);
     }
@@ -640,9 +646,12 @@ export class SessionAutoResumeService extends Service {
 
   private async resume(sessionId: string): Promise<void> {
     if (this.items.get(sessionId)?.status !== "queued") return;
-    this.updateItem(sessionId, { status: "resuming" });
     const ctxArgs = callArgs(this.deps?.context, []);
     try {
+      if (typeof this.deps?.sessions?.assertDeviceMayWrite === "function") {
+        await this.deps.sessions.assertDeviceMayWrite(sessionId);
+      }
+      this.updateItem(sessionId, { status: "resuming" });
       if (this.stopping || !this.deps) {
         this.items.delete(sessionId);
         return;

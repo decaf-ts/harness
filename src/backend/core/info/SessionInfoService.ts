@@ -209,6 +209,8 @@ export class SessionInfoService extends Service {
       this.stopTask
     );
     await this.requireSession(sessionId, ...args);
+    const sessions = this.parts.sessions ?? this.injectedSessions;
+    await sessions?.assertDeviceMayWrite(sessionId);
     const jobs = this.parts.jobs;
     if (jobs) {
       let job: JobViewLike | undefined;

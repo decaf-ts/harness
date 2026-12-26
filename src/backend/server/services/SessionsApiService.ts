@@ -742,6 +742,7 @@ export class SessionsApiService extends Service {
   ): Promise<GoalView> {
     const { log } = (await this.logCtx(args, "editGoal", true)).for(this.editGoal);
     await this.get(sessionId, ...args);
+    await this.sessions.assertDeviceMayWrite(sessionId);
     const goal = await this.goals().edit(
       sessionId,
       this.goalRefOf(body),
@@ -768,6 +769,7 @@ export class SessionsApiService extends Service {
   ): Promise<GoalView> {
     const { log } = (await this.logCtx(args, "pauseGoal", true)).for(this.pauseGoal);
     await this.get(sessionId, ...args);
+    await this.sessions.assertDeviceMayWrite(sessionId);
     const goal = await this.goals().pause(sessionId, this.goalRefOf(body), ...args);
     log.debug(`Paused the goal of harness session "${sessionId}"`);
     return goal;
@@ -789,6 +791,7 @@ export class SessionsApiService extends Service {
   ): Promise<GoalView> {
     const { log } = (await this.logCtx(args, "resumeGoal", true)).for(this.resumeGoal);
     await this.get(sessionId, ...args);
+    await this.sessions.assertDeviceMayWrite(sessionId);
     const goal = await this.goals().resume(sessionId, this.goalRefOf(body), ...args);
     log.debug(`Resumed the goal of harness session "${sessionId}"`);
     return goal;
@@ -810,6 +813,7 @@ export class SessionsApiService extends Service {
   ): Promise<GoalRef> {
     const { log } = (await this.logCtx(args, "clearGoal", true)).for(this.clearGoal);
     await this.get(sessionId, ...args);
+    await this.sessions.assertDeviceMayWrite(sessionId);
     const cleared = await this.goals().clear(sessionId, this.goalRefOf(body), ...args);
     log.debug(`Cleared the goal of harness session "${sessionId}"`);
     return cleared;

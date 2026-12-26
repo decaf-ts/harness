@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocketClient from "ws";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
+import { runWithDeviceOrigin } from "../../../src/backend/core/context/device-origin";
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
 
@@ -37,6 +38,8 @@ const WORKSPACES = "@decaf-ts/harness-workspaces";
 const PROVIDERS = "@decaf-ts/harness-providers";
 const TERMINAL = "@decaf-ts/harness-terminal";
 const FILES = "@decaf-ts/harness-files";
+const GENUI = "@decaf-ts/harness-genui";
+const AUTO_RESUME = "@decaf-ts/harness-session-auto-resume";
 const PIN = "4821";
 const PIN_HEADER = { "x-harness-approval-pin": PIN };
 const CREDENTIAL = "fake-approval-token-not-a-secret";
@@ -116,7 +119,16 @@ async function boot(options: { token?: string; remote?: boolean; root?: string; 
   else delete process.env.HARNESS__AUTH__TOKEN;
   mainToken = options.token;
   dataRoot = options.root ?? join(workRoot, `data-${randomUUID()}`);
-  const enabled = [CORE, WORKSPACES, PROVIDERS, TERMINAL, FILES, ...(options.remote === false ? [] : [REMOTE])];
+  const enabled = [
+    CORE,
+    WORKSPACES,
+    PROVIDERS,
+    TERMINAL,
+    FILES,
+    GENUI,
+    AUTO_RESUME,
+    ...(options.remote === false ? [] : [REMOTE]),
+  ];
   server = await bootHarness({
     persistence: { adapter: "fs", alias: "remote-it", root: dataRoot } as any,
     port: 0,
@@ -767,29 +779,200 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(afterGeneral.commandEnvFilter).toEqual(beforeGeneral.commandEnvFilter);
     expect(afterGeneral.sessionPermission).toBe(beforeGeneral.sessionPermission);
 
+    const sessions = Service.get<any>("harness-sessions");
+    const broker = Service.get<any>("harness-approval-broker");
+    const interactions = Service.get<any>("harness-interactions");
+    const terminalInteractions = Service.get<any>("harness-terminal-interactions");
+
     // A conversation the owner left in full refuses a device write in plain words.
     const created = await mainJson("POST", "/sessions", {});
     expect(created.status).toBeLessThan(300);
     const sessionId = created.body.sessionId ?? created.body.id;
+    // One finished turn, written on the computer, so the phone can fork it.
+    await sessions.append(sessionId, "turn/end", {});
     expect((await mainJson("POST", `/sessions/${sessionId}/permission`, { mode: "full" }, PIN_HEADER)).status).toBe(200);
-    const write = await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/messages`, {
-      cookie,
-      body: { content: "hello from the phone" },
+    const expectFullRefusal = (res: EntryAnswer, what: string): void => {
+      expect(res.status, `${what}: ${res.text}`).toBe(403);
+      const text = String(res.body?.message ?? res.text);
+      expect(text).toMatch(/full mode/i);
+      expect(text).toMatch(/fork/i);
+      expect(text).toMatch(/person at the computer/i);
+    };
+
+    // Reads of the full conversation stay open to the phone.
+    expect((await entryCall(entryPort, "GET", `/api/sessions/${sessionId}/tasks`, { cookie })).status).toBe(200);
+
+    // Message, rename and the plugin quote write through the session log.
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/messages`, {
+        cookie,
+        body: { content: "hello from the phone" },
+      }),
+      "message"
+    );
+    expectFullRefusal(
+      await entryCall(entryPort, "PATCH", `/api/sessions/${sessionId}`, {
+        cookie,
+        body: { title: "renamed by phone" },
+      }),
+      "rename"
+    );
+    expectFullRefusal(
+      await entryCall(entryPort, "PUT", `/api/files/sessions/${sessionId}/quotes`, {
+        cookie,
+        body: {},
+      }),
+      "quotes"
+    );
+
+    // The ways whose session id travels in the body, not in the path.
+    const commands = await mainJson("GET", "/commands");
+    const commandId =
+      Array.isArray(commands.body) && commands.body[0]?.id
+        ? String(commands.body[0].id)
+        : "feedback";
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/commands/${encodeURIComponent(commandId)}/dispatch`, {
+        cookie,
+        body: { sessionId, args: "" },
+      }),
+      "command"
+    );
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/commands`, {
+        cookie,
+        body: { commandId, args: "" },
+      }),
+      "session command"
+    );
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/goal/edit`, {
+        cookie,
+        body: { objective: "changed by the phone" },
+      }),
+      "goal"
+    );
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", "/api/genui/actions", {
+        cookie,
+        body: { sessionId, name: "submit", payload: {} },
+      }),
+      "action"
+    );
+
+    const question = await interactions.create({
+      sessionId,
+      kind: "question",
+      payload: { questions: [{ question: "Ready?" }] },
     });
-    expect(write.status, write.text).toBe(403);
-    expect(String(write.body?.message ?? write.text)).toMatch(/full/i);
-    expect(String(write.body?.message ?? write.text)).toMatch(/person at the computer/i);
-    const rename = await entryCall(entryPort, "PATCH", `/api/sessions/${sessionId}`, {
-      cookie,
-      body: { title: "renamed by phone" },
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/interactions/${question.id}/answer`, {
+        cookie,
+        body: { answer: { answers: [{ selected: [] }] } },
+      }),
+      "interaction answer"
+    );
+    expect((await interactions.read(question.id)).status).toBe("pending");
+    await interactions.cancel(question.id, "test cleanup");
+
+    const terminalQuestion = await terminalInteractions.create({
+      sessionId,
+      kind: "question",
+      payload: { questions: [{ question: "Ready?" }] },
     });
-    expect(rename.status, rename.text).toBe(403);
-    const pluginWrite = await entryCall(entryPort, "PUT", `/api/files/sessions/${sessionId}/quotes`, {
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/terminal/interactions/${terminalQuestion.id}/answer`, {
+        cookie,
+        body: { answer: { answers: [{ selected: [] }] } },
+      }),
+      "terminal answer"
+    );
+    expect((await terminalInteractions.read(terminalQuestion.id)).status).toBe("pending");
+    await terminalInteractions.cancel(terminalQuestion.id, "test cleanup");
+
+    void broker
+      .request({
+        tool: { name: "shell", description: "run a command", parameters: { type: "object" } },
+        call: { id: "c46-answer", name: "shell", args: { command: "true" } },
+        sessionId,
+      })
+      .catch(() => undefined);
+    const approval = await until(() =>
+      (broker.pending() as Array<{ id: string; sessionId?: string }>).find(
+        (row) => row.sessionId === sessionId
+      )
+    );
+    expectFullRefusal(
+      await entryCall(entryPort, "POST", `/api/approvals/${approval.id}`, {
+        cookie,
+        body: { approved: false },
+      }),
+      "approval answer"
+    );
+    expect((await mainJson("GET", `/approvals/${approval.id}`)).body.status).toBe("pending");
+    expect([200, 201]).toContain((await mainJson("POST", `/approvals/${approval.id}`, { approved: false })).status);
+
+    const autoResume = Service.get<any>("harness-session-auto-resume");
+    const autoItems = autoResume.items as Map<string, any>;
+    autoItems.set(sessionId, { sessionId, status: "awaiting-decision" });
+    try {
+      expectFullRefusal(
+        await entryCall(entryPort, "POST", "/api/session-auto-resume/decide", {
+          cookie,
+          body: { resume: [sessionId] },
+        }),
+        "resume"
+      );
+      expect(autoItems.get(sessionId)?.status).toBe("awaiting-decision");
+    } finally {
+      autoItems.delete(sessionId);
+    }
+
+    expect((await mainJson("PUT", "/remote/settings", { terminal: true })).status).toBe(200);
+    try {
+      expectFullRefusal(
+        await entryCall(entryPort, "POST", "/api/jobs", {
+          cookie,
+          body: { argv: ["true"], sessionId },
+        }),
+        "job"
+      );
+      const job = await mainJson("POST", "/jobs", { argv: ["true"], sessionId });
+      expect(job.status).toBeLessThan(300);
+      expectFullRefusal(
+        await entryCall(entryPort, "POST", `/api/jobs/${job.body.id}/kill`, {
+          cookie,
+          body: { sessionId },
+        }),
+        "job kill"
+      );
+      await mainJson("POST", `/jobs/${job.body.id}/kill`, { sessionId });
+    } finally {
+      expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
+    }
+
+    // A new entry of the session log cannot go around the rule either.
+    const beforeNew = (await sessions.history(sessionId)).length;
+    await runWithDeviceOrigin(true, async () => {
+      await expect(sessions.append(sessionId, "brand/new-entry", {})).rejects.toThrow(/full mode/i);
+      await expect(
+        sessions.runInAppendQueue(sessionId, async (append: (type: string, payload?: Record<string, any>) => Promise<unknown>) =>
+          append("brand/new-queued-entry", {})
+        )
+      ).rejects.toThrow(/full mode/i);
+    });
+    expect((await sessions.history(sessionId)).length).toBe(beforeNew);
+
+    // A device may fork a full conversation; the child starts within the device limit.
+    const forked = await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/fork`, {
       cookie,
       body: {},
     });
-    expect(pluginWrite.status, pluginWrite.text).toBe(403);
-    expect(String(pluginWrite.body?.message ?? pluginWrite.text)).toMatch(/full/i);
+    expect(forked.status, forked.text).toBeLessThan(300);
+    const childId = forked.body.sessionId ?? forked.body.id;
+    expect(typeof childId).toBe("string");
+    expect((await sessions.getSession(childId)).deviceOrigin).toBe(true);
+    expect((await mainJson("GET", `/sessions/${childId}/permission`)).body.mode).not.toBe("full");
   });
 
   it("C47 sign-in limits count the door and the confirmed address before whois", async () => {
@@ -810,11 +993,11 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       const two = await ask("Two", "100.64.47.7");
       const three = await ask("Three", "100.64.47.7");
       expect([one.status, two.status, three.status]).toEqual([202, 202, 429]);
-      // The same confirmed address ran whois once; later requests reuse the confirmation.
-      expect(whoisCalls() - beforeAsks).toBe(1);
+      // Each request confirms its own address before the per-address place is checked.
+      expect(whoisCalls() - beforeAsks).toBe(3);
       await denyWaiting();
 
-      // One connection asks twice: whois runs once for that connection.
+      // One keep-alive connection that carries two devices confirms each request afresh.
       delete process.env.FAKE_WHOIS;
       process.env.FAKE_WHOIS_ECHO = "1";
       const beforeConnection = whoisCalls();
@@ -851,10 +1034,59 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       } finally {
         agent.destroy();
       }
-      expect(whoisCalls() - beforeConnection).toBe(1);
+      expect(whoisCalls() - beforeConnection).toBe(2);
+      const twoAddresses = (await state()).requests as Array<{ label: string; address: string | null }>;
+      expect(twoAddresses.find((row) => row.label === "Same one")?.address).toBe("100.64.2.1");
+      expect(twoAddresses.find((row) => row.label === "Same two")?.address).toBe("100.64.2.2");
+      await denyWaiting();
+
+      // A failed confirmation on the same connection is not replaced by the earlier one.
+      const beforeFailure = whoisCalls();
+      const failingAgent = new Agent({ keepAlive: true, maxSockets: 1 });
+      const askWithFailingAgent = (label: string, address: string): Promise<number> =>
+        new Promise((resolve, reject) => {
+          const body = JSON.stringify({ label });
+          const req = httpRequest(
+            {
+              host: "127.0.0.1",
+              port: entryPort,
+              method: "POST",
+              path: "/sign-in/ask",
+              agent: failingAgent,
+              headers: {
+                host: HOST,
+                origin: ORIGIN,
+                "content-type": "application/json",
+                "content-length": String(Buffer.byteLength(body)),
+                "x-forwarded-for": address,
+              },
+            },
+            (res) => {
+              res.resume();
+              res.on("end", () => resolve(res.statusCode ?? 0));
+            }
+          );
+          req.on("error", reject);
+          req.end(body);
+        });
+      try {
+        process.env.FAKE_WHOIS_ECHO = "1";
+        expect(await askWithFailingAgent("Known first", "100.64.2.3")).toBe(202);
+        delete process.env.FAKE_WHOIS_ECHO;
+        process.env.FAKE_WHOIS = "fail";
+        expect(await askWithFailingAgent("Unknown second", "100.64.2.4")).toBe(202);
+      } finally {
+        failingAgent.destroy();
+      }
+      expect(whoisCalls() - beforeFailure).toBe(2);
+      const failed = (await state()).requests as Array<{ label: string; address: string | null }>;
+      expect(failed.find((row) => row.label === "Known first")?.address).toBe("100.64.2.3");
+      expect(failed.find((row) => row.label === "Unknown second")?.address).toBeNull();
       await denyWaiting();
 
       // The door is full: the sixth request is refused before any whois starts.
+      delete process.env.FAKE_WHOIS;
+      process.env.FAKE_WHOIS_ECHO = "1";
       for (let i = 1; i <= 5; i += 1) {
         expect((await ask(`Door ${i}`, `100.64.3.${i}`)).status).toBe(202);
       }
@@ -886,17 +1118,15 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await mainJson("PUT", "/remote/settings", { terminal: true })).status).toBe(200);
     const opened = await entryCall(entryPort, "GET", "/api/terminal/pty/sessions", { cookie });
     expect(opened.status).toBe(200);
-    const terminalStream = await openStream(entryPort, "/api/terminal/live/device-page", cookie);
-    expect(terminalStream.status).toBe(200);
+    expect((await entryCall(entryPort, "GET", "/api/terminal/status", { cookie })).status).toBe(200);
     const jobs = await entryCall(entryPort, "POST", "/api/jobs", { cookie, body: {} });
     expect(jobs.status).not.toBe(403);
     expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
-    // Turning the switch off cuts the open terminal stream and refuses new terminal calls.
-    expect(await Promise.race([
-      terminalStream.end.then(() => true),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1000)),
-    ])).toBe(true);
-    expect((await entryCall(entryPort, "GET", "/api/terminal/live/device-page", { cookie })).status).toBe(403);
+    // Turning the switch off refuses new terminal calls and jobs.
+    for (const path of ["/api/terminal/status", "/api/terminal/pty/sessions"]) {
+      expect([path, (await entryCall(entryPort, "GET", path, { cookie })).status]).toEqual([path, 403]);
+    }
+    expect((await entryCall(entryPort, "POST", "/api/jobs", { cookie, body: { argv: ["true"] } })).status).toBe(403);
   });
 
   it("C16 a device put out is 401 at once and its streams end; all ends both; leave ends itself", async () => {

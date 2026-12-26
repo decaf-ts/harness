@@ -178,6 +178,12 @@ export class WorkflowPotetoService extends Service {
     if (typeof enabled !== "boolean") {
       throw new WorkflowValidationError("A poteto switch requires a boolean");
     }
+    const guarded = this.sessions as WorkflowSessionLog & {
+      assertDeviceMayWrite?(id: string): Promise<void>;
+    };
+    if (typeof guarded.assertDeviceMayWrite === "function") {
+      await guarded.assertDeviceMayWrite(sessionId);
+    }
     this.overrides.set(sessionId, enabled);
     await this.persist(sessionId, enabled, ...args);
     await this.sessions.append(

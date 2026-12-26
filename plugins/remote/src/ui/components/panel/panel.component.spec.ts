@@ -86,6 +86,7 @@ describe("DcfHarnessRemotePanelComponent", () => {
     expect(root.querySelector('[data-testid="remote-notice"]')!.textContent).toContain("An admitted device is a key");
     expect(root.querySelectorAll('[data-testid="remote-device"]')).toHaveLength(1);
     expect(root.querySelectorAll('[data-testid="remote-request"]')).toHaveLength(1);
+    expect(root.querySelector('[data-testid="remote-request-address"]')!.textContent).toContain("address not known");
     (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
     await until(() => expect(transport.decide).toHaveBeenCalledWith("r1", true));
     (root.querySelector<HTMLElement>('[data-testid="remote-deny"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-deny"]'))!.click();

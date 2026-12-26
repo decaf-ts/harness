@@ -565,6 +565,7 @@ export class PermissionPresetService extends Service {
     preset: string,
     device: boolean = false
   ): Promise<void> {
+    await this.sessions.assertDeviceMayWrite(sessionId, device);
     const spec = this.resolve(preset);
     if (rankOf(spec) <= DEVICE_MAX_RANK) return;
     if (device || (await this.deviceControlled(sessionId))) {
