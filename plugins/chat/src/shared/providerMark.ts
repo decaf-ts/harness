@@ -25,6 +25,27 @@ const IMAGE_MARKS: Readonly<Record<string, { label: string; light: string; dark?
   mock: { label: 'mock', light: 'decaf.svg' },
 };
 
+/** Suffix of the provider id of a CLI (`claude-cli`), left out before the name is looked up. */
+const CLI_SUFFIX = '-cli';
+
+/** Provider ids that name a brand, matched whole: `my-claude-proxy` is not `claude`. */
+const ID_RULES: ReadonlyMap<string, keyof typeof IMAGE_MARKS> = new Map([
+  ['claude', 'claude'],
+  ['anthropic', 'claude'],
+  ['claude-code', 'claude'],
+  ['codex', 'openai'],
+  ['openai', 'openai'],
+  ['chatgpt', 'openai'],
+  ['gemini', 'gemini'],
+  ['google', 'gemini'],
+  ['copilot', 'copilot'],
+  ['github-copilot', 'copilot'],
+  ['grok', 'grok'],
+  ['xai', 'grok'],
+  ['deepseek', 'deepseek'],
+  ['mock', 'mock'],
+]);
+
 /** Host-name rules: a URL host matches a rule when it equals it or is a subdomain of it. */
 const HOST_RULES: readonly { host: string; mark: keyof typeof IMAGE_MARKS }[] = [
   { host: 'api.openai.com', mark: 'openai' },
@@ -65,8 +86,9 @@ function hostMatches(host: string, rule: string): boolean {
 
 /**
  * Resolves the provider mark from the provider id and its base URL host.
- * `mock` uses the decaf brand mark; `deepseek` uses the DeepSeek mark; other providers match the host table
- * and fall back to the Tabler `cloud-code` sprite icon.
+ * `mock` always uses the decaf brand mark. Otherwise the host table wins; then the id, without the
+ * `-cli` suffix of a CLI provider, is looked up as a whole name (a CLI has no address). With neither,
+ * the Tabler `cloud-code` sprite icon.
  * @param providerId - stable provider id, when known.
  * @param baseUrl - provider base URL, when known.
  * @return {ProviderMark} the resolved mark.
@@ -77,11 +99,11 @@ export function resolveProviderMark(
 ): ProviderMark {
   const id = (providerId ?? '').trim().toLowerCase();
   if (id === 'mock') return imageMark('mock');
-  if (id === 'deepseek') return imageMark('deepseek');
   const host = baseHost(baseUrl);
-  if (host) {
-    const rule = HOST_RULES.find((entry) => hostMatches(host, entry.host));
-    if (rule) return imageMark(rule.mark);
-  }
+  const rule = host ? HOST_RULES.find((entry) => hostMatches(host, entry.host)) : undefined;
+  if (rule) return imageMark(rule.mark);
+  const name = id.endsWith(CLI_SUFFIX) ? id.slice(0, -CLI_SUFFIX.length) : id;
+  const mark = ID_RULES.get(name);
+  if (mark) return imageMark(mark);
   return { kind: 'icon', label: 'cloud-code', name: 'cloud-code' };
 }
