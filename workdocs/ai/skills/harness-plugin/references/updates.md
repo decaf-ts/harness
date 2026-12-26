@@ -10,16 +10,23 @@
 | what a program or a camera keeps producing, for minutes or for ever: the log of a build, a terminal, images, video | `super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } })` | reads by its route the last image, or the output after the last position it has |
 | the answer to a click | no update: an ordinary request | - |
 
-**An update only says "changed"**: it carries no data. A flow that needs each piece pushed, or a source that must wait for a slow
-page, is not possible through the entry: stop and ask the owner, and never fall back to the old classes.
+**An update says "changed", or carries one piece.** When a state is enough, call `changed()`: the screen reads the state by its
+route. When each piece matters, call `changed(data)`: every page that follows the item receives that value, in order, once; it is
+not stored and never sent again. `await changed(data)` waits for the pages to take it, or to be dropped; by WebSocket a page that
+takes nothing for 10 s (`UPDATES_LIMITS.stalledMs`) is dropped. Await only when the program must wait, as a terminal or the live
+image does.
+
+**A screen with pieces follows one rule:** at each `changed()` it reads the state by its route, keeps the pieces that arrive
+meanwhile, then drops those the state already has (by their number). What came before the first `changed()` is ignored.
 
 **`type`** goes only with `own: true`, as `WEBSOCKET`, so that the extra connection is outside the six; everywhere else leave it out
 and the setting of the user holds. The constructor takes each one alone too. In the server a WebSocket needs Node 22.22 or a later 22, or
 24.9 or later: on another one the page is told nothing.
 
 **A wrong choice.** An own connection for a state costs one more in each tab, and by SSE a browser gives six to a server, for all its
-tabs: then pages stay loading. Such output on the shared connection costs little today, since an update has no data; once updates carry it
-(not yet), a page more than 1 MiB behind is cut, with everything that shares the connection.
+tabs: then pages stay loading. A heavy flow on the shared connection cuts a page more than 1 MiB behind (`behindBytes`), with
+everything that shares the connection; by SSE decaf tells nothing of the reader, so the source cannot wait. Keep it on a connection
+of its own.
 
 ## The constructor
 
@@ -45,11 +52,19 @@ The class never declares a `connection` property: the structure test refuses it.
 
 ```ts
 private readonly updates = inject(HARNESS_UPDATES); // from "@decaf-ts/harness-core/ui/shell"
+
+// a state: read it by its route
 const stop = this.updates.observe(name, id, () => this.read(id));
+
+// pieces: take each value, and read the state when no value comes
+const stopPieces = this.updates.observe(Notice, "all", (piece) => {
+  if (piece === undefined) this.readState();
+  else this.take(piece as HarnessNotice);
+});
 ```
 
-- `changed` also comes once when the item starts and after each drop: the screen reads the item there and has no code of
-  reconnection.
+- `changed` with no piece also comes once when the item starts and after each drop: the screen reads the item there and has no
+  code of reconnection.
 - By SSE a hidden page lets go of its stream 250 ms after it is hidden (`UPDATES_LIMITS.hiddenMs`) and opens it again when it is
   seen; the server then says each item once, which the screen handles as any start. By WebSocket a hidden page changes nothing.
   This holds also for an SSE connection of its own: a flow that cannot stop while the page is hidden declares WebSocket.
@@ -67,11 +82,13 @@ ctx.effect(updates.register(new FolderUpdateSource(watch, ctx.context)));
 
 - `name` is what the screen observes: letters, digits and `_`.
 - `check` refuses what the caller may not see.
-- `open` is called once for all the pages that listen to one item, and returns how to stop.
+- `open` is called once for all the pages that listen to one item, and returns how to stop. Its `changed` takes the piece to
+  send (`changed(job)`), or none to say "read the present state".
 
 Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smallest, a state of a workspace
 (`check` resolves the workspace, `open` starts the poll shared by every page, the item is the workspace id);
-`plugins/files/src/backend/updates/FolderUpdateSource.ts` is one with a text item.
+`plugins/files/src/backend/updates/FolderUpdateSource.ts` is one with a text item;
+`plugins/files/src/backend/updates/FilesExtraSource.ts` sends a piece on each change of an install job.
 
 ## Never
 

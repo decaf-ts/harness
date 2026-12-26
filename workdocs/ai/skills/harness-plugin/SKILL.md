@@ -281,7 +281,7 @@ Rules:
 | Session event type | `sessionEventTypes.register(def)` (`src/shared/session/models.ts`) |
 | LLM provider | `@llmProvider({ id, models })` on a class, or `ctx.registerLlmProvider(...)` |
 | Environment of a command | `ctx.commandEnvironment.childEnvironment(...)` / `.isolatedEnvironment(...)` (capability `services`) |
-| Tell a screen that something changed | a source in `harness-update-sources` (server) and `HARNESS_UPDATES.observe` (screen); the update carries no data and the screen never opens a connection: [updates](./references/updates.md) |
+| Tell a screen that something changed | a source in `harness-update-sources` (server) and `HARNESS_UPDATES.observe` (screen); an update says "changed" or carries one piece, and the screen never opens a connection: [updates](./references/updates.md) |
 | Panel/page/flow/theme/locale | decorators (preferred) or `ctx.registerPanel/Page/FlowStep/Theme/LocaleNamespace` |
 
 Boot-time limit: models and controllers must be registered before the Nest

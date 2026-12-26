@@ -70,6 +70,7 @@ node bin/harness.cjs web
 | `GET /files/search?sessionId=` | `{ files: { path, relative, kind }[], truncated }`. The optional session must exist; no client agent/workspace identity is trusted. |
 | `GET /workspaces/:workspaceId/files/search` | Workspace search: required `q`, repeatable `exclude`, `hidden=false`, `gitignore=true`; budgets: 512 matches, 100000 entries, 30 s timeout (503). |
 | `WorkspaceFolder` updates (`/updates`, not a route of the plugin) | A folder of a workspace as a source of `harness-update-sources`; item `[workspaceId, dir]`. The update says only that the folder changed; at most 1024 watched folders per workspace. |
+| `FilesExtra` updates (`/updates`, not a route of the plugin) | The install job of the extras as a source of `harness-update-sources`; one item, `all`. Each change carries the whole job as a piece; the screen reads the present job by `GET /files/extras/job`. |
 | `GET /workspaces/:workspaceId/files/download?path=` | Confined attachment download up to `files.download.maxBytes` (32 MiB), with `nosniff`, sandbox CSP and `no-store`. |
 | `POST /files/open` | Confined open/reveal; body `{ workspaceId, path, action }` uses the loopback rule and returns a workspace-relative path. |
 | `GET /files/settings` | Resolved settings. |
@@ -83,8 +84,8 @@ save), `create`, `rename`, `delete` and `upload`, all through
 workspace and then used by name (`/proc/self/fd/<fd>/<name>`). Without `/proc`
 it is resolved before and after the work and any difference is refused, a weaker
 window. `/files/extras` installs the optional viewers into
-`<harness home>/externals/files`, and `/files/sessions/:sessionId/quotes` keeps
-the composer chips.
+`<harness home>/externals/files` (`GET /files/extras/job` is the present install
+job), and `/files/sessions/:sessionId/quotes` keeps the composer chips.
 
 ### Download confinement
 

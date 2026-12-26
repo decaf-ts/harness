@@ -32,9 +32,12 @@ allowlist.
   MapLibre with its control stylesheet), pinned by version, archive URL and SHA-512.
   `GenuiEngineService` installs one engine into `<harness home>/externals/genui` when a
   drawing first needs it (or from the local settings route), shares the single cross-process
-  install and verifies the files on every serve; it exposes the `/genui/engines` routes and
-  the drawing-surface `POST /genui/assets/:engine/ensure`. `GenuiAssetService` serves the
-  installed files, then the legacy package folder. No engine ships in the package.
+  install and verifies the files on every serve; it exposes the `/genui/engines` routes
+  (`GET /genui/engines/job` is the present install job) and the drawing-surface
+  `POST /genui/assets/:engine/ensure`. The install job is the `GenuiEngine` update item `all`
+  (`updates/GenuiEngineSource.ts`): each change travels as a piece of the updates entry, and the
+  screen reads the job by its route. `GenuiAssetService` serves the installed files, then the
+  legacy package folder. No engine ships in the package.
 - Root-level `index.ts` and `bundle.ts` are the package entries; code imports the
   `shared/` and `backend/` roots directly.
 

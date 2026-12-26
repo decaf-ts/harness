@@ -364,7 +364,7 @@ With the default `web` profile the server exposes:
 | `/genui/actions` | `POST` | Relay a rendered-component action back to the model as a `[genui-action]` user message (gen-ui plugin) |
 | `/genui/assets/:file` | `GET` | Lazy renderer engine bundles, ETag / `?rev=` revalidation (gen-ui plugin) |
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames; `?sessionId=` filters one session and is required on authenticated streams — `400` without it the unfiltered merged stream is only served on a loopback bind without a token; see [Transport security](#transport-security) |
-| `/sse/notices/stream`, `/notices/stream` | `GET` | The single application notice stream: short `notice` frames for plugin changes, session created/removed/title, turn start/end and pending interactions; same bearer-token gate as the events streams, no `sessionId` required |
+| `/updates`, `/updates/subscribe`, `/updates/unsubscribe` | `GET` / `POST` / WebSocket | The updates entry a page follows: short notices as the `Notice` item `all` (plugins, sessions, what a session does, removed workspaces) and each other item as its own source; an update says "changed" or carries one piece; same bearer-token gate as the events streams |
 
 The `/terminal/interactions` routes exist only while the terminal plugin is
 enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the

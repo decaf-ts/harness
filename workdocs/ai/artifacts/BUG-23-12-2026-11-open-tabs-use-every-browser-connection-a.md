@@ -122,3 +122,12 @@ open"). Moving the terminal stream is tracked apart:
   after it is hidden and takes it back when seen.
 - Still open: notices in step 2 (files extras in the same step), conversation in step 3, runs and recovery in step 4, and the terminal
   and live image in step 5 (WebSocket, own connection, outside the six).
+
+## Update 2026-12-26: updates entry, step 2
+
+- Closed here: the notices, the files extras install job and the GenUI engine install job travel through the updates entry
+  (`Notice`, `FilesExtra`, `GenuiEngine`, item `all`; the screens read the job by `GET /files/extras/job` and `GET /genui/engines/job`),
+  and their old `/notices/stream`, `/sse/notices/stream` and `/files/extras/events` streams, the `notices` live stream and the
+  extras/engines live classes are gone; a page opens no connection of its own for them.
+- Still open: conversation in step 3, runs and recovery in step 4, and the terminal and live image in step 5 (WebSocket, own
+  connection, outside the six).

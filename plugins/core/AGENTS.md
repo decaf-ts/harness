@@ -32,14 +32,17 @@
   `NgxTransactionHandler` persists whole records through a repository of the browser, which a plugin does not have.
 - `src/ui/services/settings-state.service.ts`: whether the plugin of the page is on, and the row that switches it. The application
   provides one for each section; the first card of the page draws the row, and the settings items turn their controls off.
-- `src/ui/connection/`: the updates of a page. A screen injects `HARNESS_UPDATES` (provided in the injector of each plugin) and calls
-  `observe(name, id, changed)`; it knows no address and no type. `connection.service.ts` is the only place that chooses: the type the
-  plugin gives to the constructor of its base (`super({ connection: { type, own } })`), else the stored setting as it was at page load,
-  else SSE; one connection for each type, and one for each plugin with `own`. `ConnectionAdapter.ts` (decaf's HTTP adapter; SSE by
-  decaf's dispatcher, WebSocket by `WebSocketDispatcher.ts`) has no Angular and is loaded by `import()` on the first item. A hidden page
-  rests by SSE: `ConnectionAdapter.rest(true)` lets every item leave decaf's adapter (`UPDATES_LIMITS.hiddenMs`, 250 ms after the page
-  is hidden), which closes the stream, and keeps it in its list; seen again, `rest(false)` observes them all again and the server says
-  each item once. By WebSocket `rest` does nothing; an SSE connection of its own follows the same rule. Server side:
+- `src/ui/connection/`: the updates of a page. A screen injects `HARNESS_UPDATES` (provided in the injector of each plugin; in the
+  root it shares as `"app"`) and calls `observe(name, id, changed)`; it knows no address and no type. `changed` carries the piece the
+  update gave (`changed(data)`) or none (`changed()`), which means "read the present state"; `DcfHarnessNoticesService` follows the
+  `Notice` item `all` there (a piece is a notice, no piece is a read of the statuses and `onConnected`). `connection.service.ts` is the
+  only place that chooses: the type the plugin gives to the constructor of its base (`super({ connection: { type, own } })`), else the
+  stored setting as it was at page load, else SSE; one connection for each type, and one for each plugin with `own`.
+  `ConnectionAdapter.ts` (decaf's HTTP adapter; SSE by decaf's dispatcher, WebSocket by `WebSocketDispatcher.ts`) has no Angular and is
+  loaded by `import()` on the first item. A hidden page rests by SSE: `ConnectionAdapter.rest(true)` lets every item leave decaf's
+  adapter (`UPDATES_LIMITS.hiddenMs`, 250 ms after the page is hidden), which closes the stream, and keeps it in its list; seen again,
+  `rest(false)` observes them all again and the server says each item once. By WebSocket `rest` does nothing, and a page that takes
+  nothing for `UPDATES_LIMITS.stalledMs` is dropped; an SSE connection of its own follows the same rule. Server side:
   `harness-update-sources` of `src/backend/core`.
 - `src/ui/services/live.service.ts` and `live-stream.ts`: the one WebSocket of the browser tab and the base class of every live stream of a screen
   (`DcfHarnessLiveStream`, exported by `@decaf-ts/harness-core/ui/shell`; the server half is `LiveStream` of the plugin sdk). `LIVE_TRANSPORT` picks the

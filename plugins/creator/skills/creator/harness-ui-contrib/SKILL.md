@@ -28,8 +28,14 @@ A screen never opens a connection (`WebSocket`, `EventSource`, an event stream).
 may not see; `open` returns how to stop). The screen calls `inject(HARNESS_UPDATES).observe(name, id, changed)`, which returns how to
 stop; `HARNESS_UPDATES` and `HarnessPlugin` come from `@decaf-ts/harness-core/ui/shell`.
 
-An update only says "changed", also once at the start and after a drop: the screen reads by its route. A flow that needs each piece
-pushed, or a source that must wait for a slow page, is not possible: say so instead of opening a connection.
+An update says "changed", or carries one piece. When a state is enough, call `changed()`: the screen reads the state by its route
+(also once at the start and after a drop). When each piece matters, call `changed(data)`: each page that follows the item receives
+that value, in order, once; it is not stored and never sent again. `await changed(data)` waits for the pages to take it, or to be
+dropped; a page that takes nothing for 10 s (`UPDATES_LIMITS.stalledMs`, by WebSocket) is dropped, so await only when the program
+must wait. A screen with pieces reads the state by its route at each `changed()`, keeps the pieces that arrive meanwhile, then drops
+those the state already has (by their number); what came before the first `changed()` is ignored. A heavy flow on the shared
+connection cuts a page more than 1 MiB behind, with everything that shares the connection: keep a terminal, images or video on a
+connection of its own.
 
 A state (a count, a status, the progress of a job as a number or a phase) shares the connection: write no constructor. What a program or a
 camera keeps producing (the log of a build, a terminal, images, video) has its own, and the screen reads the last image, or the output after
