@@ -3,8 +3,8 @@
  * @description List of the lazily installed rendering engines of the Gen UI settings.
  * @summary Every engine of the fixed list is drawn with what it draws, its size, host, licence
  * and state. Drawings start the download of an engine on first use; the settings screen can
- * still start, cancel and remove engines, and follows a running job through the server event
- * stream, with progress, Cancel and the failure reason. An installed engine offers Remove; a
+ * still start, cancel and remove engines, and follows a running job through the updates entry,
+ * with progress, Cancel and the failure reason. An installed engine offers Remove; a
  * damaged one offers to be installed again.
  * @class DcfHarnessGenUiEnginesComponent
  * @category Harness GenUI
@@ -231,7 +231,7 @@ export class DcfHarnessGenuiEnginesComponent implements IDecafComponent {
         if (ended) void this.refresh();
       }, run.signal);
     } catch {
-      // Without the stream the list still shows its last read; the actions still answer.
+      // Without the updates entry the list still shows its last read; the actions still answer.
     } finally {
       if (this.followRun === run) this.followRun = undefined;
     }

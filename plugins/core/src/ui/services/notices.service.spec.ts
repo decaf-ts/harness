@@ -223,6 +223,26 @@ describe("DcfHarnessNoticesService", () => {
     expect(seen).toEqual(["plugins", "session-removed", "session-removed"]);
   });
 
+  it("does not lose a notice that arrives while a burst is being told", async () => {
+    const service = configure(entry);
+    service.start();
+    const changed = entry.calls[0].changed;
+    const seen: string[] = [];
+    let pushed = false;
+    service.onNotice((notice) => {
+      seen.push(notice.type);
+      if (!pushed) {
+        pushed = true;
+        changed({ type: "session-removed", sessionId: "during" });
+      }
+    });
+    changed({ type: "plugins" });
+    await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
+    expect(seen).toEqual(["plugins"]);
+    await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
+    expect(seen).toEqual(["plugins", "session-removed"]);
+  });
+
   it("reads once and tells the connected listeners when the entry says the present state is to be read; several close together make one read", async () => {
     const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);

@@ -3,7 +3,7 @@
  * @description List of the optional extras of the files panel, shown under the Files settings form.
  * @summary Every extra of the fixed list is drawn with what it opens, its size, host,
  * licence and state. Nothing is downloaded before the user asks: Install starts one job
- * and follows it through the server event stream, with progress and Cancel; an installed
+ * and follows it through the updates entry, with progress and Cancel; an installed
  * extra offers Remove; a damaged extra offers to be installed again. A 404 of the list
  * route means the files plugin is off, and the list says so.
  * @class DcfHarnessFilesExtrasComponent
@@ -108,7 +108,7 @@ export class DcfHarnessFilesExtrasComponent implements IDecafComponent {
 
   /** State of each extra as the last list read answered it. */
   private readonly summaries = signal<Readonly<Record<string, FilesExtraSummary>>>({});
-  /** Present install job, from the server stream. */
+  /** Present install job, from the updates entry. */
   protected readonly job = signal<FilesExtraJob>({ id: null, state: "idle" });
   /** Whether the list route answered 404 (the files plugin is off). */
   protected readonly offline = signal(false);
@@ -236,7 +236,7 @@ export class DcfHarnessFilesExtrasComponent implements IDecafComponent {
     }
   }
 
-  /** Follows the server stream of the single install job. */
+  /** Follows the single install job through the updates entry. */
   private async follow(): Promise<void> {
     let previous: FilesExtraJob["state"] = "idle";
     try {
@@ -250,7 +250,7 @@ export class DcfHarnessFilesExtrasComponent implements IDecafComponent {
         if (ended) void this.refresh();
       }, this.controller.signal);
     } catch {
-      // Without the stream the list still shows its last read; the actions still answer.
+      // Without the updates entry the list still shows its last read; the actions still answer.
     }
   }
 
