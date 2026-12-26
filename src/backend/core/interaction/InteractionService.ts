@@ -37,6 +37,18 @@ import {
   DEVICE_APPROVAL_WAIT_MESSAGE,
   approvalWidensPastDevice,
 } from "./PermissionPresetService";
+
+function deviceApprovalNeedsComputer(toolName: unknown, args: unknown): boolean {
+  try {
+    const presets = Service.get<any>("harness-permissions");
+    if (typeof presets?.countsAsDeviceWidening === "function") {
+      return presets.countsAsDeviceWidening(toolName, args) === true;
+    }
+  } catch {
+    // fall through to the default catalog
+  }
+  return approvalWidensPastDevice(toolName, args);
+}
 import { SERVER_CLOSING, type SessionLogService } from "../session/SessionLogService";
 import { DELEGATED_SESSION_ORIGINS, type SessionEvent } from "../../../shared/session/models";
 import { notifySessionLive } from "../session/liveState";
@@ -420,7 +432,7 @@ export class InteractionService extends Service {
       if (
         answer.approved &&
         authorization?.credentialSource === "device" &&
-        approvalWidensPastDevice(row.payload?.toolName, row.payload?.arguments)
+        deviceApprovalNeedsComputer(row.payload?.toolName, row.payload?.arguments)
       ) {
         throw new ComputerOnlyError(DEVICE_APPROVAL_WAIT_MESSAGE);
       }

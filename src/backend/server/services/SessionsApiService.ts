@@ -57,8 +57,6 @@ export interface CreateSessionBody {
   settings?: Record<string, any>;
   /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
-  /** True when a remote device opened the conversation (set by the server). */
-  deviceOrigin?: boolean;
 }
 
 /**
@@ -108,8 +106,6 @@ export interface ForkSessionBody {
   messageId: string;
   /** Optional child title; defaults to the source title. */
   title?: string;
-  /** True when a remote device asked for the fork (set by the server). */
-  deviceOrigin?: boolean;
 }
 
 /**
@@ -869,7 +865,6 @@ export class SessionsApiService extends Service {
         boundarySeq,
         origin: "fork",
         ...(title ? { title } : {}),
-        ...(body?.deviceOrigin === true ? { deviceOrigin: true } : {}),
       },
       ...args
     );

@@ -114,35 +114,91 @@ export const DEVICE_MODE_REFUSAL =
 
 /** Message shown when a device tries to approve a widening above its ceiling. */
 export const DEVICE_APPROVAL_WAIT_MESSAGE =
-  "This approval would let the conversation go past the mode a device may use. Wait for the person at the computer to approve it.";
+  "This approval would change what this computer runs or let the conversation go past the mode a device may use. Wait for the person at the computer to approve it.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
- * @description Whether one approval would widen a conversation past what a device may use
- * @summary Read in the one place that owns the device ceiling: a preset above `auto`, or a
- * sandbox escalation to full access. Both wait for a person at the computer.
+ * Tools of the model that change plugins, settings, providers, schedules, runners, commands,
+ * jobs or the mode. A device never approves them; the allowlist below is default-deny for
+ * everything that is not an ordinary workspace/command tool or a preset within the ceiling.
+ */
+export const DEVICE_FORBIDDEN_APPROVAL_TOOLS: readonly string[] = [
+  "harness_plugins",
+  "harness_improve",
+  "harness_creator",
+  "creator_plan",
+  "creator_build",
+  "creator_apply",
+  "creator_rollback",
+  "schedule_create",
+  "schedule_edit",
+  "pstack_models",
+  "pstack_roles",
+  "pstack_subagent",
+  "pstack_interrupt",
+  "git_worktree",
+  "mnemon_view_action",
+  "create_goal",
+  "update_goal",
+  "harness_settings",
+  "providers_configure",
+  "runners_register",
+  "commands_manage",
+];
+
+/** Ordinary tools a device may approve: one workspace change, one command, one job or one terminal call. */
+export const DEVICE_APPROVABLE_TOOLS: ReadonlySet<string> = new Set([
+  "shell",
+  "bash_persistent",
+  "pty",
+  "job_create",
+  "job_kill",
+  "fs_write",
+  "fs_edit",
+  "str_replace",
+  "apply_patch",
+  "terminal_create",
+  "terminal_send",
+  "terminal_signal",
+  "terminal_close",
+  "terminal_resize",
+]);
+
+/**
+ * @description Whether one approval needs the person at the computer
+ * @summary Default-deny for the model's management tools: a device may approve only an ordinary
+ * workspace/command tool, or a preset widening within its ceiling. Everything else, including
+ * plugins, creator, settings, providers, schedules, runners, commands, jobs management and MCP
+ * tools, waits for the person at the computer.
  * @param {unknown} toolName - tool the approval is for.
  * @param {unknown} args - arguments of the call.
+ * @param {Record<string, PermissionPresetSpec>} [presets] - the configured catalog.
  * @return {boolean} true when a device may not approve it.
  * @function approvalWidensPastDevice
  * @category Interaction
  */
 export function approvalWidensPastDevice(
   toolName: unknown,
-  args: unknown
+  args: unknown,
+  presets: Record<string, PermissionPresetSpec> = DEFAULT_PERMISSION_PRESETS
 ): boolean {
-  if (toolName === "permission_preset") {
+  const name = typeof toolName === "string" ? toolName : "";
+  if (!name) return true;
+  if (name === "permission_preset") {
     if (!isRecord(args) || args.action !== "set") return false;
-    const spec = DEFAULT_PERMISSION_PRESETS[String(args.preset)];
-    return !!spec && rankOf(spec) > DEVICE_MAX_RANK;
+    const spec = presets[String(args.preset)];
+    return !spec || rankOf(spec) > DEVICE_MAX_RANK;
   }
-  if (toolName === "shell" || toolName === "job_create" || toolName === "bash_persistent") {
-    return isRecord(args) && args.sandbox_permissions === "danger-full-access";
+  if (name === "harness_plugins") {
+    return !(isRecord(args) && args.action === "list");
   }
-  return isRecord(args) && args.sandbox_permissions === "danger-full-access";
+  if (DEVICE_FORBIDDEN_APPROVAL_TOOLS.includes(name)) return true;
+  if (!DEVICE_APPROVABLE_TOOLS.has(name)) return true;
+  if (isRecord(args) && args.sandbox_permissions === "danger-full-access") return true;
+  return false;
 }
 
 const FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
@@ -460,7 +516,7 @@ export class PermissionPresetService extends Service {
    */
   /** Whether one approval would widen a conversation past what a device may use. */
   countsAsDeviceWidening(toolName: unknown, args: unknown): boolean {
-    return approvalWidensPastDevice(toolName, args);
+    return approvalWidensPastDevice(toolName, args, this.presets);
   }
 
   /** Plain message shown when a device approval must wait for the person at the computer. */

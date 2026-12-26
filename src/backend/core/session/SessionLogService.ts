@@ -27,6 +27,7 @@ import {
   type SessionChange,
 } from "../events/EventBus";
 import { SESSION_TITLE_EVENT } from "./titles";
+import { currentRequestIsDevice } from "../context/device-origin";
 import { notifySessionLive } from "./liveState";
 import {
   DELEGATED_SESSION_ORIGINS,
@@ -132,8 +133,6 @@ export interface CreateSessionInput {
   origin?: string;
   /** Number of events inherited from the parent before the child's live writes. */
   inheritedEventCount?: number;
-  /** True when the session was opened from a remote device. */
-  deviceOrigin?: boolean;
 }
 
 /**
@@ -1150,9 +1149,6 @@ export class SessionLogService extends Service {
           parentSessionId: input.parentSessionId ?? sourceSessionId,
           origin: input.origin ?? "fork",
           inheritedEventCount: prefix.length,
-          ...(input.deviceOrigin === true || source.deviceOrigin === true
-            ? { deviceOrigin: true }
-            : {}),
         },
         ...args
       );
@@ -1311,7 +1307,6 @@ export class SessionLogService extends Service {
         title: input.title,
         origin: input.origin ?? "rewind",
         metadata: input.metadata,
-        ...(input.deviceOrigin === true ? { deviceOrigin: true } : {}),
       },
       ...args
     );
@@ -1707,12 +1702,29 @@ export class SessionLogService extends Service {
     this.dataService?.invalidate();
   }
 
+  /** Whether a session or any ancestor was opened from a remote device. */
+  private async lineageIsDevice(sessionId: string): Promise<boolean> {
+    const seen = new Set<string>();
+    let current: string | undefined = sessionId;
+    for (let depth = 0; current && depth < 64 && !seen.has(current); depth += 1) {
+      seen.add(current);
+      const session: Session | undefined = await this.getSession(current).catch(() => undefined);
+      if (!session) return false;
+      if (session.deviceOrigin === true) return true;
+      current = session.parentSessionId;
+    }
+    return false;
+  }
+
   private async persistSession(
     input: CreateSessionInput,
     ...args: MaybeContextualArg<any>
   ): Promise<Session> {
     const now = new Date();
     const sessionId = input.sessionId ?? crypto.randomUUID();
+    const deviceOrigin =
+      currentRequestIsDevice() ||
+      (!!input.parentSessionId && (await this.lineageIsDevice(input.parentSessionId)));
     const session = new Session({
       sessionId,
       title: input.title ?? "Untitled session",
@@ -1728,7 +1740,7 @@ export class SessionLogService extends Service {
       parentSessionId: input.parentSessionId,
       origin: input.origin,
       inheritedEventCount: input.inheritedEventCount,
-      ...(input.deviceOrigin === true ? { deviceOrigin: true } : {}),
+      ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
     try {
       const created = await this.sessions!.create(session, ...args);

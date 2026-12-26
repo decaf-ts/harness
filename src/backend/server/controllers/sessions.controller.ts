@@ -111,16 +111,8 @@ export class SessionsController {
    * @memberOf SessionsController
    */
   @Post()
-  create(
-    @Body() body: CreateSessionBody = {},
-    @Headers() headers?: ApprovalAccessHeaders
-  ): Promise<Session> {
-    const input = body ?? {};
-    const device = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
-    return this.sessions.create(
-      device ? { ...input, deviceOrigin: true } : input,
-      this.context
-    );
+  create(@Body() body: CreateSessionBody = {}): Promise<Session> {
+    return this.sessions.create(body ?? {}, this.context);
   }
 
   /**
@@ -180,16 +172,9 @@ export class SessionsController {
   @HttpCode(200)
   fork(
     @Param("id") id: string,
-    @Body() body: Partial<ForkSessionBody> = {},
-    @Headers() headers?: ApprovalAccessHeaders
+    @Body() body: Partial<ForkSessionBody> = {}
   ): Promise<ForkSessionView> {
-    const input = body ?? {};
-    const device = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
-    return this.sessions.forkSession(
-      id,
-      device ? { ...input, deviceOrigin: true } : input,
-      this.context
-    );
+    return this.sessions.forkSession(id, body ?? {}, this.context);
   }
 
   /**

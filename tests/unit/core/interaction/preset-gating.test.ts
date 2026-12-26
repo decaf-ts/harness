@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PermissionPresetError } from "../../../../src/backend/core/interaction/errors";
 import {
   PermissionPresetService,
+  approvalWidensPastDevice,
   classifyTool,
 } from "../../../../src/backend/core/interaction/PermissionPresetService";
 import type { PresetDecision } from "../../../../src/backend/core/interaction/types";
@@ -92,5 +93,41 @@ describe("PermissionPresetService gate (preset modes)", () => {
     expect(() =>
       presets.gate("workspace-write", { name: "" })
     ).toThrow(PermissionPresetError);
+  });
+});
+
+describe("PermissionPresetService device approvals (default deny)", () => {
+  it("allows an ordinary workspace or command tool and refuses management tools", () => {
+    expect(approvalWidensPastDevice("fs_write", { path: "a.txt" })).toBe(false);
+    expect(approvalWidensPastDevice("shell", { command: "ls" })).toBe(false);
+    expect(approvalWidensPastDevice("shell", { command: "ls", sandbox_permissions: "danger-full-access" })).toBe(true);
+    expect(approvalWidensPastDevice("harness_plugins", { action: "install", plugin: "@decaf-ts/harness-rewind" })).toBe(true);
+    expect(approvalWidensPastDevice("harness_plugins", { action: "disable", plugin: "@decaf-ts/harness-rewind" })).toBe(true);
+    expect(approvalWidensPastDevice("harness_plugins", { action: "list" })).toBe(false);
+    expect(approvalWidensPastDevice("schedule_create", { prompt: "run" })).toBe(true);
+    expect(approvalWidensPastDevice("creator_build", {})).toBe(true);
+    expect(approvalWidensPastDevice("git_worktree", {})).toBe(true);
+    expect(approvalWidensPastDevice("some_mcp_tool", {})).toBe(true);
+    expect(approvalWidensPastDevice("", {})).toBe(true);
+  });
+
+  it("refuses a configured wide preset and any preset not in the configured catalog", async () => {
+    const configured = new PermissionPresetService();
+    await configured.initialize({
+      adapter: "ram",
+      alias: `harness-preset-device-${randomUUID()}`,
+      defaultPreset: "safe",
+      presets: {
+        safe: { name: "Safe", sandbox: "workspace-write", approval: "ask", allow: "edits" },
+        "wide-open": { name: "Wide open", sandbox: "danger-full-access", approval: "never" },
+      },
+    });
+    try {
+      expect(configured.countsAsDeviceWidening("permission_preset", { action: "set", preset: "wide-open" })).toBe(true);
+      expect(configured.countsAsDeviceWidening("permission_preset", { action: "set", preset: "auto" })).toBe(true);
+      expect(configured.countsAsDeviceWidening("permission_preset", { action: "set", preset: "safe" })).toBe(false);
+    } finally {
+      await configured.dispose();
+    }
   });
 });

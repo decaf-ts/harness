@@ -7,6 +7,18 @@ import {
   DEVICE_APPROVAL_WAIT_MESSAGE,
   approvalWidensPastDevice,
 } from "../interaction/PermissionPresetService";
+
+function deviceApprovalNeedsComputer(toolName: unknown, args: unknown): boolean {
+  try {
+    const presets = Service.get<any>("harness-permissions");
+    if (typeof presets?.countsAsDeviceWidening === "function") {
+      return presets.countsAsDeviceWidening(toolName, args) === true;
+    }
+  } catch {
+    // fall through to the default catalog
+  }
+  return approvalWidensPastDevice(toolName, args);
+}
 import { withHarnessContext } from "../context";
 import { notifySessionLive } from "../session/liveState";
 import type {
@@ -309,7 +321,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
       decision.approved &&
       typeof decision.via === "string" &&
       decision.via.trim() === "device" &&
-      approvalWidensPastDevice(record.request.tool, record.request.args)
+      deviceApprovalNeedsComputer(record.request.tool, record.request.args)
     ) {
       throw new ComputerOnlyError(DEVICE_APPROVAL_WAIT_MESSAGE);
     }
