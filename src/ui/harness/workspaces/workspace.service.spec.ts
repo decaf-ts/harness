@@ -1492,7 +1492,7 @@ describe('WorkspaceService and the chat engine', () => {
     follow: vi.fn(
       (
         _sessionId: string,
-        _handlers: { onDurable?: (event: unknown) => void; onError?: (error: unknown) => void },
+        _handlers: { onDurable?: (event: unknown) => void; onRead?: () => void; onError?: (error: unknown) => void },
         _options?: { after?: number }
       ) => ({ ready: Promise.resolve(), cursor: undefined, close: vi.fn() })
     ),
@@ -1558,6 +1558,34 @@ describe('WorkspaceService and the chat engine', () => {
     await vi.waitFor(() => expect(follower.follow).toHaveBeenCalled());
     expect(follower.follow.mock.calls[0]![0]).toBe('s');
     expect(follower.follow.mock.calls[0]![2]).toEqual({ after: 1 });
+  });
+
+  it('GU8: closes a drawn action follower when the session no longer runs its turn', async () => {
+    api.history.mockResolvedValue(reopened);
+    (api as unknown as Record<string, unknown>)['getSession'] = vi.fn(async () => ({
+      running: false,
+      pendingMessages: [],
+    }));
+    await service.openSession('s', 'Title', 'ws-1');
+    let handlers: { onRead?: () => void } | undefined;
+    const close = vi.fn();
+    follower.follow.mockReset();
+    follower.follow.mockImplementation(((_id: string, given: { onRead?: () => void }) => {
+      handlers = given;
+      return { ready: Promise.resolve(), cursor: undefined, close, read: vi.fn(async () => true) };
+    }) as never);
+    try {
+      TestBed.inject(GenuiActionEvents).notify({ sessionId: 's', name: 'go', blockId: 'b', specId: 'p' });
+      TestBed.tick();
+      await vi.waitFor(() => expect(handlers).toBeDefined());
+      const reads = api.history.mock.calls.length;
+      handlers!.onRead?.();
+      handlers!.onRead?.();
+      await vi.waitFor(() => expect(close).toHaveBeenCalled());
+      await vi.waitFor(() => expect(api.history.mock.calls.length).toBeGreaterThan(reads));
+    } finally {
+      delete (api as unknown as Record<string, unknown>)['getSession'];
+    }
   });
 
   it('C3 transcript writes: reopened session, command, generated UI action, running chat, no transcript', async () => {

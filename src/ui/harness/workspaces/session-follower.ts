@@ -30,6 +30,11 @@ export interface WorkspaceSessionFollowerHandle {
   readonly ready: Promise<void>;
   /** Last durable order handed on. */
   readonly cursor: number | undefined;
+  /**
+   * Reads the history once more, when the application's follower offers it.
+   * @return {Promise<boolean>} resolves `true` after a read that started after the call, `false` when closed or ended.
+   */
+  read?(): Promise<boolean>;
   close(): void;
 }
 

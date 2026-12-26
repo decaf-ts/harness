@@ -26,7 +26,7 @@ import type {
   AgentChatModelSelection,
   AgentChatStagedAttachment,
 } from '@decaf-ts/harness-chat/shared';
-import { HarnessError, eventTurnId, projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
+import { HarnessError, UPDATES_LIMITS, eventTurnId, projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
 import type { GoalRef, GoalView, ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
@@ -1212,11 +1212,13 @@ export class WorkspaceService {
 
   /**
    * Follow the live session stream opened by an accepted GenUI action.
-   * @summary Opens the session SSE stream when the action belongs to the active session, folds
+   * @summary Follows the conversation of the active session through the shared follower, folds
    * durable `session/event` frames through {@link WorkspaceService.recordLiveFrame}, appends the
    * action turn on `turn/end` without replacing the existing live messages (so block identity and
-   * per-block provenance survive) and aborts the stream. A session switch or destroy closes it
-   * first.
+   * per-block provenance survive) and closes the follower. After a read it asks the session once;
+   * when nothing runs or waits twice in a row, the second time after a read of the log that started
+   * after the first answer, the follower closes and the log is appended. A session switch or destroy
+   * closes it first.
    * @param {GenuiActionNotification} notification - the accepted action notification.
    */
   private followGenuiAction(notification: GenuiActionNotification): void {
@@ -1235,11 +1237,77 @@ export class WorkspaceService {
     if (!follower) return;
     let handle: WorkspaceSessionFollowerHandle | null = null;
     let closed = false;
+    let reads = 0;
+    let idleReads = 0;
+    let checking = false;
+    let lookTimer: ReturnType<typeof setTimeout> | undefined;
+    let wakeLook: (() => void) | undefined;
+    const waitLook = (ms: number): Promise<void> =>
+      new Promise((resolve) => {
+        wakeLook = resolve;
+        lookTimer = setTimeout(() => {
+          lookTimer = undefined;
+          wakeLook = undefined;
+          resolve();
+        }, ms);
+      });
     const finish = (): void => {
       if (closed) return;
       closed = true;
+      if (lookTimer !== undefined) {
+        clearTimeout(lookTimer);
+        lookTimer = undefined;
+      }
+      const wake = wakeLook;
+      wakeLook = undefined;
+      wake?.();
       if (this.genuiFollower === handle) this.genuiFollower = null;
       handle?.close();
+    };
+    const checkSession = (): void => {
+      if (checking || closed) return;
+      checking = true;
+      void (async () => {
+        let retryDelay: number = UPDATES_LIMITS.retryMinMs;
+        try {
+          for (;;) {
+            if (closed || this.activeSessionId() !== sessionId) {
+              finish();
+              return;
+            }
+            let idle = false;
+            try {
+              const { running, pendingMessages = [] } = await this.api.getSession(sessionId);
+              if (closed) return;
+              idle = !running && pendingMessages.length === 0;
+              retryDelay = UPDATES_LIMITS.retryMinMs;
+            } catch {
+              if (closed) return;
+              await waitLook(retryDelay);
+              if (closed) return;
+              retryDelay = Math.min(UPDATES_LIMITS.retryMaxMs, retryDelay * 2);
+              continue;
+            }
+            if (!idle) {
+              idleReads = 0;
+              return;
+            }
+            idleReads += 1;
+            if (idleReads > 1) {
+              if (this.activeSessionId() !== sessionId) {
+                finish();
+                return;
+              }
+              finish();
+              void this.appendActionTranscript(sessionId);
+              return;
+            }
+            if (!(await (handle?.read?.() ?? Promise.resolve(false))) || closed) return;
+          }
+        } finally {
+          checking = false;
+        }
+      })();
     };
     handle = follower.follow(
       sessionId,
@@ -1254,6 +1322,11 @@ export class WorkspaceService {
             finish();
             void this.appendActionTranscript(sessionId);
           }
+        },
+        onRead: () => {
+          reads += 1;
+          if (reads <= 1) return;
+          checkSession();
         },
         onError: () => finish(),
       },

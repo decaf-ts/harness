@@ -503,7 +503,8 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
    * Stop the turn of the run in flight and wait for its end.
    * @summary Names the message of the turn, so another turn of the session is not stopped by mistake. The end
    * comes by the follower that is still reading; the session is also asked, for a message that never got a turn
-   * and for a connection that dropped, and the log is read once more before a cancelled terminal is shown. A
+   * and for a connection that dropped, and the log is read once more before a cancelled terminal is shown,
+   * waiting at most {@link STOP_ANSWER_MS} for that read. A
    * message that has not left yet is not sent. When the conversation is left meanwhile, the server is still asked.
    * @return {Promise<void>} resolves once the turn does not run any more.
    * @throws {HarnessError} when the server refuses or does not answer; the run goes on being read.
@@ -529,7 +530,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         over = running || waiting ? 0 : over + 1;
         if (over > 1) {
           // The log read after that answer tells whether the turn ended well meanwhile.
-          await active.follower?.read();
+          await answered(active.follower?.read() ?? Promise.resolve(false)).catch(() => false);
           if (active.terminal) return;
           return this.settleStopped(runId, active);
         }
