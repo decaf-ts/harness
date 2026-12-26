@@ -80,12 +80,22 @@ interface RunResult {
 const OUTPUT_MAX = 16_384;
 
 function stripAnsi(value: string): string {
+  // eslint-disable-next-line no-control-regex
   return value.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "");
 }
 
+function withoutControl(value: string, replacement: string): string {
+  let out = "";
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    out += code < 32 || code === 127 ? replacement : char;
+  }
+  return out;
+}
+
 function redactLine(line: string): string {
-  return stripAnsi(line)
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+  return withoutControl(stripAnsi(line), " ")
+
     .replace(/([A-Za-z0-9+/=_-]{32,})/g, "[redacted]")
     .replace(/\s+/g, " ")
     .trim()

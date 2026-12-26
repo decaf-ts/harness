@@ -7,7 +7,6 @@ import {
 } from "node:http";
 import type { Duplex } from "node:stream";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { Logging } from "@decaf-ts/logging";
 import {
   isRemoteEntryRequest,
   markRemoteEntry,
@@ -27,8 +26,6 @@ import {
   remoteClientAvailable,
   resolveRemoteClientRoot,
 } from "./client";
-
-const log = Logging.for("RemoteEntry");
 
 /** Default time of silence before an SSE comment is written on an open stream. */
 const DEFAULT_SSE_COMMENT_MS = 30_000;

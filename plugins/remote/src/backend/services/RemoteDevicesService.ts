@@ -79,12 +79,21 @@ export interface RequestAnswer {
   readonly setCookie?: string;
 }
 
+function withoutControl(value: string): string {
+  let out = "";
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code >= 32 && code !== 127) out += char;
+  }
+  return out;
+}
+
 function cleanLabel(value: unknown): string {
   if (typeof value !== "string") {
     throw new RemoteValidationError("The name must be a text");
   }
   // Control characters leave the name; the rest is shown as text.
-  const clean = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const clean = withoutControl(value).trim();
   if (!clean.length) throw new RemoteValidationError("The name must not be empty");
   if (clean.length > LABEL_MAX) {
     throw new RemoteValidationError(`The name must be at most ${LABEL_MAX} characters`);
@@ -199,6 +208,7 @@ export class RemoteDevicesService extends Service {
    * @method
    */
   async requestState(id: string, ...args: MaybeContextualArg<any>): Promise<RequestAnswer | undefined> {
+    void args;
     const record = this.requests.get(id);
     if (!record) return undefined;
     this.expireRequests(Date.now());

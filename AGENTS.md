@@ -88,6 +88,11 @@ design; update it with every token or menu change.
     workspace: the prompt shows the link and the real place, and Allow covers that
     place for that call. The persistence root, the harness home and the system
     and secret places of `workspace/paths.ts` behind a link are refused, not asked.
+    An admitted remote device (`plugins/remote`, `src/backend/server/remote/`) comes in through the
+    entry listener on `127.0.0.1` and counts as signed in at the guards, but never reaches `full`,
+    never calls a route marked `@ComputerOnly()` (terminal routes and jobs only while "Terminal on
+    devices" is on), and approves through `ApprovalAccessService` with `via: "device"` and the name
+    of the device; a configured credential stays required and the PIN applies when it is on.
 
 ## Upstream reference
 
@@ -234,6 +239,7 @@ src/
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (session streams and the notices of the updates entry), the updates entry
+                 (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the `@ComputerOnly` policy)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
                  `plugins/core/src/ui/connection`), the old live channel, which takes nothing new
@@ -277,6 +283,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
   open-in-app/   open-in-app: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder, and owns its split button of the Workspace top bar (`plugins/open-in-app/src/ui`, `@decaf-ts/harness-open-in-app/ui`); another thing from the host surface open-in-app (`src/backend/server/host/open-in-app/`)
   projects/    projects page and settings contributions
+  remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
+               the entry listener and the Tailscale way (off by default)
   providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions

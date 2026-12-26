@@ -10,7 +10,6 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { Service } from "@decaf-ts/core";
 import {
   isRemoteEntryRequest,
   remoteVisitorOf,
