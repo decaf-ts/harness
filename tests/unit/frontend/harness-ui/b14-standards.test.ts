@@ -9,7 +9,7 @@ const BASE_COMMIT = "11ac144";
 
 const B14_FOLDERS = [
   "plugins/chat/src/ui/components/attachment-input",
-  "plugins/chat/src/ui/components/code-block",
+  "plugins/core/src/ui/components/code-block",
   "plugins/chat/src/ui/components/conversation",
   "plugins/chat/src/ui/components/greeting",
   "src/ui/agent/components/chat-header",
@@ -191,7 +191,7 @@ describe("batch B14 standards", () => {
     expect(attachment).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(attachment).not.toContain("focus-visible:ring-");
     expect(
-      read("plugins/chat/src/ui/components/code-block/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
+      read("plugins/core/src/ui/components/code-block/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
     ).toHaveLength(2);
   });
 

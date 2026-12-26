@@ -4,7 +4,8 @@
  * @summary Holds the class strings rendered by {@link DcfHarnessGenUiNodeComponent}. Every slot is a plain
  * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
  * the same string. Colours come only from the library palette (`gray-*`, `white`, `primary-*`,
- * `secondary-light-*`, `success-*`, `warning-*` and `error-*`): muted text uses the AA-safe
+ * `secondary-light-*`, `success-*`, `warning-*` and `error-*`; the code and diff blocks keep the neutral,
+ * green and red surfaces they had): muted text uses the AA-safe
  * `text-gray-500 dark:text-gray-400` pairing on neutral surfaces, `text-gray-600 dark:text-gray-400`
  * on the muted tone slot (`textTones.muted`), `text-gray-600 dark:text-gray-300`
  * on the accent-tinted hero panel (`heroSubtitle`; dark gray-300 passes on page/card/flat/nested
@@ -16,6 +17,7 @@
  * class binding renders the whole element.
  */
 
+import type { IArtifactDiffTheme, IChatCodeBlockTheme } from '@decaf-ts/harness-core/ui';
 import { terminalClasses } from '../../helpers/terminal-classes';
 
 /**
@@ -180,6 +182,8 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} timelineDesc - Timeline description typography.
  * @property {string} diff - Diff file column.
  * @property {string} diffPath - Diff path typography.
+ * @property {Partial<IChatCodeBlockTheme>} codeBlock - Theme of the code blocks: a dark surface in both palettes.
+ * @property {Partial<IArtifactDiffTheme>} diffBlock - Theme of the diffs.
  * @property {string} segmented - Segmented control container.
  * @property {string} segmentedOption - Inactive segmented option.
  * @property {string} segmentedActive - Active segmented option.
@@ -340,6 +344,8 @@ export interface IGenuiNodeTheme {
   readonly timelineDesc: string;
   readonly diff: string;
   readonly diffPath: string;
+  readonly codeBlock: Partial<IChatCodeBlockTheme>;
+  readonly diffBlock: Partial<IArtifactDiffTheme>;
   readonly segmented: string;
   readonly segmentedOption: string;
   readonly segmentedActive: string;
@@ -567,6 +573,38 @@ export const genuiNodeTheme = {
   timelineDesc: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   diff: 'flex flex-col gap-[0.4rem]',
   diffPath: 'font-mono text-xs',
+  codeBlock: {
+    root: 'm-0 min-w-0 overflow-hidden rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 dark:border-neutral-600 dark:bg-neutral-950',
+    header: 'flex min-h-10 items-center gap-2 border-b border-neutral-700 bg-neutral-900 px-3 py-1 text-neutral-300 dark:border-neutral-600 dark:bg-neutral-900',
+    title: 'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-neutral-100',
+    copy: 'ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-neutral-600 bg-transparent px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    pre: 'm-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400',
+    code: 'whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
+    tokens: {
+      plain: 'text-neutral-100',
+      comment: 'italic text-gray-400',
+      string: 'text-success-300',
+      number: 'text-warning-300',
+      keyword: 'font-semibold text-primary-300',
+      literal: 'text-secondary-light-300',
+      punctuation: 'text-gray-300',
+    },
+  },
+  diffBlock: {
+    root: 'min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+    header: 'flex min-w-0 flex-wrap items-center gap-3 border-b border-gray-200 px-3 py-2 dark:border-gray-700 forced-colors:border-[CanvasText]',
+    statAdded: 'text-green-700 dark:text-green-300 forced-colors:text-[Highlight]',
+    statRemoved: 'text-red-700 dark:text-red-300 forced-colors:text-[Mark]',
+    empty: 'm-0 flex items-center gap-2 px-3 py-5 text-sm text-gray-600 dark:text-gray-300 forced-colors:text-[CanvasText]',
+    inline: 'max-h-[32rem] overflow-auto p-2 font-mono text-xs',
+    line: 'grid min-h-6 grid-cols-[3rem_3rem_1rem_minmax(0,1fr)] gap-2 whitespace-pre-wrap break-words px-2 py-0.5',
+    lineState: {
+      equal: 'text-gray-700 dark:text-gray-200 forced-colors:text-[CanvasText]',
+      added: 'bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100 forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+      removed: 'bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100 forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
+    },
+    number: 'select-none text-right text-gray-500 dark:text-gray-400 forced-colors:text-[CanvasText]',
+  },
   segmented:
     'inline-flex overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700',
   segmentedOption:

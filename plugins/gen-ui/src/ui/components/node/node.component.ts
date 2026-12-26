@@ -34,7 +34,7 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatArtifactDiffComponent, DcfChatCodeBlockComponent } from '@decaf-ts/for-angular/agent';
+import { DcfHarnessChatCodeBlockComponent, DcfHarnessGitArtifactDiffComponent } from '@decaf-ts/harness-core/ui';
 import {
   DcfApexBarChartComponent,
   DcfApexLineChartComponent,
@@ -168,8 +168,8 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     DcfButtonComponent,
     DcfCardComponent,
     DcfCheckboxComponent,
-    DcfChatArtifactDiffComponent,
-    DcfChatCodeBlockComponent,
+    DcfHarnessGitArtifactDiffComponent,
+    DcfHarnessChatCodeBlockComponent,
     DcfApexBarChartComponent,
     DcfApexLineChartComponent,
     DcfApexPieChartComponent,

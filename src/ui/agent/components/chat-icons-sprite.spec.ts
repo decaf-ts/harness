@@ -8,7 +8,7 @@ import { NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatAgentStepComponent } from './chat-agent-step/chat-agent-step.component';
 import { DcfChatApprovalComponent } from './chat-approval/chat-approval.component';
 import { DcfChatArtifactEditorComponent } from './chat-artifact-editor/chat-artifact-editor.component';
-import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-core/ui';
 import { DcfChatHistoryItemComponent } from './chat-history-item/chat-history-item.component';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent/chat-nested-agent.component';
 import { DcfChatNotificationComponent } from './chat-notification/chat-notification.component';

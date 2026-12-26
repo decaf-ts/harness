@@ -98,6 +98,25 @@ describe("DcfHarnessGitArtifactDiffComponent", () => {
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
   });
 
+  it("draws plain text without a template, and counts and equal texts in the header", () => {
+    mount();
+    const fixture = TestBed.createComponent(DcfHarnessGitArtifactDiffComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    const draw = (previous: string, current: string): void => {
+      fixture.componentRef.setInput("previous", previous);
+      fixture.componentRef.setInput("current", current);
+      fixture.detectChanges();
+    };
+    fixture.componentRef.setInput("showHeader", true);
+    draw("a", "b\nc");
+    expect(root.querySelector('[data-slot="added"]')!.textContent!.trim()).toBe("2");
+    expect(root.querySelector('[data-slot="removed"]')!.textContent!.trim()).toBe("1");
+    expect(root.querySelector('[data-line-kind="removed"]')!.textContent).toContain("a");
+    draw("a", "a");
+    expect(root.querySelector("ngx-decaf-harness-settings-empty")).not.toBeNull();
+    expect(root.querySelector('[role="list"]')).toBeNull();
+  });
+
   it("returns no rows for two empty texts", () => {
     expect(diffArtifactText("", "")).toEqual([]);
   });

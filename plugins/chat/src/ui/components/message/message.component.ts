@@ -41,8 +41,7 @@ import type {
   AgentChatToolPart,
   AgentChatVisibilityMode,
 } from '../../../shared/types';
-import { DcfHarnessChatCodeBlockComponent } from '../code-block/code-block.component';
-import type { IChatCodeBlockTheme } from '../code-block/theme';
+import { DcfHarnessChatCodeBlockComponent, type IChatCodeBlockTheme } from '@decaf-ts/harness-core/ui';
 import { DcfHarnessChatToolComponent, chatToolEditPath, chatToolKind } from '../tool/tool.component';
 import type { IChatToolTheme } from '../tool/theme';
 import { HarnessInnerAriaDirective } from '@harness/ui';

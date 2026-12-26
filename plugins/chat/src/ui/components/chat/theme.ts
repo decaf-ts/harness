@@ -1,5 +1,5 @@
 import type { IChatAttachmentInputTheme } from '../attachment-input/theme';
-import type { IChatCodeBlockTheme } from '../code-block/theme';
+import type { IChatCodeBlockTheme } from '@decaf-ts/harness-core/ui';
 import type { IChatComposerTheme } from '../composer/theme';
 import type { IChatConversationTheme } from '../conversation/theme';
 import type { IChatGreetingTheme } from '../greeting/theme';

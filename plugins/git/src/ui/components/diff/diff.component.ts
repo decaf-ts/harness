@@ -44,7 +44,7 @@ import { GIT_HOST, type GitDiffRef } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { GitClient } from "../../transport/git.client";
 import { GitPluginError } from "../../../shared/index";
-import { DcfHarnessGitArtifactDiffComponent } from "../artifact-diff/artifact-diff.component";
+import { DcfHarnessGitArtifactDiffComponent } from "@decaf-ts/harness-core/ui";
 import { harnessGitDiffTheme } from "./theme";
 import type { IHarnessGitDiffTheme } from "./theme";
 

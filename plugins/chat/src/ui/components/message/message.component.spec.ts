@@ -14,7 +14,7 @@ import { NgxMediaService } from '@decaf-ts/for-angular';
 import type { AgentChatAttachment, AgentChatMessagePart, AgentChatRole, AgentChatToolPart } from '../../../shared/types';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatMessageComponent } from './message.component';
-import { DcfHarnessChatCodeBlockComponent } from '../code-block/code-block.component';
+import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-core/ui';
 import { chatMessageTheme } from './theme';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');

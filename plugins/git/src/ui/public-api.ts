@@ -12,7 +12,6 @@ export { DcfHarnessGitChangesStream } from "./transport/stream";
 export { DcfHarnessGitCommitRowsComponent } from "./components/commit-rows/commit-rows.component";
 export * from "./helpers/diff-target";
 export * from "./helpers/session-operations";
-export { DcfHarnessGitArtifactDiffComponent } from "./components/artifact-diff/artifact-diff.component";
 export { DcfHarnessGitChangesTitleComponent } from "./components/changes-title/changes-title.component";
 export { DcfHarnessGitDiffComponent } from "./components/diff/diff.component";
 export { DcfHarnessGitSessionComponent } from "./components/session/session.component";

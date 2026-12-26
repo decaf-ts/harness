@@ -483,7 +483,7 @@
               <div>
                 <span [class]="theme.diffPath">{{ diff.path }}</span>
                 @defer (on immediate) {
-                  <ngx-decaf-chat-artifact-diff [previous]="diff.oldText ?? ''" [current]="diff.newText" mode="inline" [showToggle]="false" />
+                  <ngx-decaf-harness-git-artifact-diff class="block min-w-0" [previous]="diff.oldText ?? ''" [current]="diff.newText" [showHeader]="true" [theme]="theme.diffBlock" />
                 }
               </div>
             }
@@ -492,13 +492,13 @@
 
         @case ("json") {
           @defer (on immediate) {
-            <ngx-decaf-chat-code-block [code]="stringify(n().value)" language="json" />
+            <ngx-decaf-harness-chat-code-block class="block min-w-0" [theme]="theme.codeBlock" [code]="stringify(n().value)" language="json" />
           }
         }
 
         @case ("code") {
           @defer (on immediate) {
-            <ngx-decaf-chat-code-block [code]="n().code" [language]="n().lang ?? null" />
+            <ngx-decaf-harness-chat-code-block class="block min-w-0" [theme]="theme.codeBlock" [code]="n().code" [language]="n().lang ?? null" />
           }
         }
 
@@ -515,7 +515,7 @@
             </ngx-decaf-button>
             @if (n().expandable) {
               @defer (on immediate) {
-                <ngx-decaf-chat-code-block [code]="n().text" [showHeader]="false" />
+                <ngx-decaf-harness-chat-code-block class="block min-w-0" [theme]="theme.codeBlock" [code]="n().text" [showHeader]="false" />
               }
             }
           </div>

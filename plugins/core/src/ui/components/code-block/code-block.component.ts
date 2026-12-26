@@ -17,13 +17,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfIconComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
   mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { HarnessInnerAriaDirective } from '@harness/ui';
 import { chatCodeBlockTheme } from './theme';
 import type { IChatCodeBlockTheme } from './theme';
@@ -282,7 +282,7 @@ export function tokenizeAgentChatCode(code: string, language: string | null, hig
   selector: 'ngx-decaf-harness-chat-code-block',
   templateUrl: './code-block.component.html',
   styleUrl: './code-block.component.scss',
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfHarnessChatIconComponent, HarnessInnerAriaDirective],
+  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

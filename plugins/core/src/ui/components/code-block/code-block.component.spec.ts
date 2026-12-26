@@ -289,7 +289,7 @@ describe('DcfHarnessChatCodeBlockComponent', () => {
   });
   it('gives every highlighted token the mono font through the rule of the code surface', () => {
     const scss = readFileSync(
-      join(process.cwd(), '../../plugins/chat/src/ui/components/code-block/code-block.component.scss'),
+      join(process.cwd(), '../../plugins/core/src/ui/components/code-block/code-block.component.scss'),
       'utf8'
     ).replace(/\/\*[\s\S]*?\*\//g, '');
     const selector = scss.match(/([^{}]+)\{[^{}]*font-family[^{}]*\}/)![1].trim();

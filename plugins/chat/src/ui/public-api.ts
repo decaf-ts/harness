@@ -11,8 +11,6 @@ export * from "./components/attachment-preview/theme";
 export * from "./components/chat/chat.component";
 export * from "./components/chat/host";
 export * from "./components/chat/theme";
-export * from "./components/code-block/code-block.component";
-export * from "./components/code-block/theme";
 export * from "./components/command-claim-chip/command-claim-chip.component";
 export * from "./components/command-claim-chip/theme";
 export * from "./components/command-popup-select/command-popup-select.component";

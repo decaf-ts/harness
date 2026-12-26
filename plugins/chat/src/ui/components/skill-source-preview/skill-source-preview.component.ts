@@ -20,7 +20,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '../../helpers/agent-translate-fallback.pipe';
 import { DcfHarnessSkillPreviewService } from '../../services/harness-skill-preview.service';
-import { DcfHarnessChatCodeBlockComponent } from '../code-block/code-block.component';
+import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-core/ui';
 import { harnessSkillSourcePreviewTheme } from './theme';
 import type { IHarnessSkillSourcePreviewTheme } from './theme';
 

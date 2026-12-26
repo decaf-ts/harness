@@ -1,6 +1,6 @@
 /**
- * @module harness-git/ui/components/artifact-diff
- * @description One hunk of a text diff, drawn inline with the line numbers of both sides.
+ * @module harness-core/ui/components/artifact-diff
+ * @description A text diff, or one hunk of it, drawn inline with the line numbers of both sides.
  */
 import { NgTemplateOutlet } from "@angular/common";
 import {
@@ -17,12 +17,15 @@ import {
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfIconComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslatePipe } from "@ngx-translate/core";
+import { DcfHarnessSettingsEmptyComponent } from "../settings/empty/empty.component";
 import { artifactDiffTheme, type IArtifactDiffTheme } from "./theme";
 
 /** One numbered line on a side of a text diff. */
@@ -189,7 +192,7 @@ export function diffArtifactText(
 @Component({
   selector: "ngx-decaf-harness-git-artifact-diff",
   standalone: true,
-  imports: [NgTemplateOutlet, TranslatePipe],
+  imports: [NgTemplateOutlet, TranslatePipe, DcfHarnessSettingsEmptyComponent, DcfIconComponent],
   templateUrl: "./artifact-diff.component.html",
   styleUrl: "./artifact-diff.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -197,8 +200,12 @@ export function diffArtifactText(
 export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
-  /** Class slots. */
-  protected readonly slots: IArtifactDiffTheme = artifactDiffTheme;
+  /** Optional theme override merged over {@link artifactDiffTheme}. */
+  readonly theme = input<Partial<IArtifactDiffTheme>>();
+  /** Effective class slots. */
+  protected readonly slots = computed<IArtifactDiffTheme>(() =>
+    mergeTheme<IArtifactDiffTheme>(artifactDiffTheme, this.theme())
+  );
 
   /** Previous text, or its lines (which tell one empty line from none). */
   readonly previous = input<string | readonly string[]>("");
@@ -208,15 +215,17 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   readonly previousStart = input(1);
   /** Number of the first line of the current text. */
   readonly currentStart = input(1);
-  /** Draws the text of a line. */
-  readonly lineTemplate = input.required<TemplateRef<ArtifactDiffLineContext>>();
+  /** Draws the text of a line; without it the plain text is shown. */
+  readonly lineTemplate = input<TemplateRef<ArtifactDiffLineContext>>();
+  /** Draws a header with the added and removed line counts, and a notice instead of the lines of two equal texts. */
+  readonly showHeader = input(false);
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-git-artifact-diff-${generateRandomValue()}`);
   readonly locale = model("");
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  readonly elementClass = computed(() => `${artifactDiffTheme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() => `${this.slots().root} ${this.className()}`.trim());
 
   /** Diff rows of the two texts, numbered from the first line of each. */
   protected readonly rows = computed(() => {
@@ -229,6 +238,15 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
       ...(row.previous ? { previous: { ...row.previous, number: row.previous.number + previous } } : {}),
       ...(row.current ? { current: { ...row.current, number: row.current.number + current } } : {}),
     }));
+  });
+
+  /** Added and removed line counts; a changed row counts on both. */
+  protected readonly stats = computed(() => {
+    const rows = this.rows();
+    return {
+      added: rows.filter((row) => row.kind !== "equal" && row.current).length,
+      removed: rows.filter((row) => row.kind !== "equal" && row.previous).length,
+    };
   });
 
   constructor() {

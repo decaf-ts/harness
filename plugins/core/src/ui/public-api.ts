@@ -24,6 +24,10 @@ export type {
   GeneralSettingsStore,
   GeneralSettingsTab,
 } from "./helpers/settings-tabs";
+export * from "./components/artifact-diff/artifact-diff.component";
+export * from "./components/artifact-diff/theme";
+export * from "./components/code-block/code-block.component";
+export * from "./components/code-block/theme";
 export * from "./components/markdown/public-api";
 export * from "./components/menu/public-api";
 export { DcfHarnessPinComponent } from "./components/pin/pin.component";

@@ -157,8 +157,8 @@ The node reuses the published library components instead of bespoke markup:
 | `card`, `entity-card` | `ngx-decaf-card` (`size="small"`, title padding `p-3` through `theme`) | tone, `flat` and `accent` through `className` |
 | `progress` | `ngx-decaf-progress` (bar), `ngx-decaf-apex-radial-chart` (ring) | - |
 | `chart`   | `ngx-decaf-apex-bar-chart`, `-line-chart`, `-pie-chart` | - |
-| `code`, `json`, `copy` text | `ngx-decaf-chat-code-block` | - |
-| `diff`    | `ngx-decaf-chat-artifact-diff` (inline) | - |
+| `code`, `json`, `copy` text | `ngx-decaf-harness-chat-code-block` (core) | - |
+| `diff`    | `ngx-decaf-harness-git-artifact-diff` (core, with header) | - |
 | `tabs`    | `ngx-decaf-tab` (one items entry per authored `label`; the authored node tree of the active tab is projected as the panel) | -                                                                                                                            |
 
 The tab titles go through the translation pipe, which returns the authored label unchanged when no
