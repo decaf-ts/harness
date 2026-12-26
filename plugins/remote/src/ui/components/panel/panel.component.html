@@ -1,0 +1,101 @@
+@if (error(); as reason) {
+  <p role="alert" data-testid="remote-error" class="text-sm text-red-600 dark:text-red-400">
+    {{ "remote.panel.error" | translate: { reason: reason } }}
+  </p>
+}
+
+@if (state(); as current) {
+  <section class="flex flex-col gap-4" aria-live="polite">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm font-medium">{{ "remote.panel.state" | translate }}:</span>
+      <span data-testid="remote-state" class="rounded bg-gray-100 px-2 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+        {{ "remote.panel.states." + current.status | translate }}
+      </span>
+      @if (current.status === "on" && current.address) {
+        <span data-testid="remote-address" class="text-sm">{{ "remote.panel.running" | translate: { address: current.address } }}</span>
+      }
+      @if (current.status === "off" || current.status === "failed" || current.status === "missing" || current.status === "consent") {
+        <button type="button" data-testid="remote-start" class="rounded bg-blue-600 px-3 py-1 text-sm text-white dark:bg-blue-500" (click)="start()">
+          {{ "remote.panel.start" | translate }}
+        </button>
+      }
+      @if (current.status === "on" || current.status === "starting") {
+        <button type="button" data-testid="remote-stop" class="rounded bg-gray-200 px-3 py-1 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100" (click)="stop()">
+          {{ "remote.panel.stop" | translate }}
+        </button>
+      }
+    </div>
+
+    <p data-testid="remote-notice" class="text-sm text-gray-600 dark:text-gray-300">{{ "remote.panel.notice" | translate }}</p>
+
+    @if (current.missing; as missing) {
+      <div data-testid="remote-missing" class="rounded border border-amber-300 p-3 text-sm dark:border-amber-700">
+        <p class="font-medium">{{ "remote.panel.missing" | translate }}: {{ missing.message }}</p>
+        @if (missing.instruction) {
+          <p data-testid="remote-instruction"><code>{{ missing.instruction }}</code></p>
+        }
+        @if (missing.command) {
+          <p data-testid="remote-command"><code>{{ missing.command }}</code></p>
+        }
+        @if (missing.link) {
+          <a data-testid="remote-link" [href]="missing.link" target="_blank" rel="noopener noreferrer" class="underline">{{ "remote.panel.open" | translate }}</a>
+        }
+      </div>
+    }
+    @if (current.reason; as reason) {
+      <p data-testid="remote-reason" class="text-sm text-red-600 dark:text-red-400">{{ "remote.panel.reason" | translate }}: {{ reason }}</p>
+    }
+
+    <div data-testid="remote-requests">
+      <h3 class="text-sm font-semibold">{{ "remote.panel.requests" | translate }}</h3>
+      @if (current.requests.length === 0) {
+        <p data-testid="remote-no-requests" class="text-sm text-gray-600 dark:text-gray-300">{{ "remote.panel.noRequests" | translate }}</p>
+      } @else {
+        <ul class="flex flex-col gap-2">
+          @for (request of current.requests; track request.id) {
+            <li data-testid="remote-request" class="flex flex-wrap items-center gap-2 rounded border border-gray-200 p-2 text-sm dark:border-gray-700">
+              <span class="font-medium">{{ request.label }}</span>
+              <span class="text-gray-600 dark:text-gray-300">{{ request.address }}</span>
+              <span>{{ "remote.panel.timeLeft" | translate: { seconds: secondsLeft(request.timeLeftMs) } }}</span>
+              <button type="button" data-testid="remote-admit" class="rounded bg-green-600 px-2 py-1 text-white dark:bg-green-500" (click)="admit(request.id)">
+                {{ "remote.panel.admit" | translate }}
+              </button>
+              <button type="button" data-testid="remote-deny" class="rounded bg-gray-200 px-2 py-1 text-gray-900 dark:bg-gray-700 dark:text-gray-100" (click)="deny(request.id)">
+                {{ "remote.panel.deny" | translate }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div data-testid="remote-devices">
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-semibold">{{ "remote.panel.devices" | translate }}</h3>
+        @if (current.devices.length > 0) {
+          <button type="button" data-testid="remote-put-out-all" class="rounded bg-red-600 px-2 py-1 text-xs text-white dark:bg-red-500" (click)="putOutAll()">
+            {{ "remote.panel.putOutAll" | translate }}
+          </button>
+        }
+      </div>
+      @if (current.devices.length === 0) {
+        <p data-testid="remote-empty" class="text-sm text-gray-600 dark:text-gray-300">{{ "remote.panel.empty" | translate }}</p>
+      } @else {
+        <ul class="flex flex-col gap-2">
+          @for (device of current.devices; track device.id) {
+            <li data-testid="remote-device" class="flex flex-wrap items-center gap-2 rounded border border-gray-200 p-2 text-sm dark:border-gray-700">
+              <span class="font-medium">{{ device.label }}</span>
+              <span>{{ "remote.panel.way" | translate }}: {{ device.way }}</span>
+              <span>{{ device.enteredBy }}</span>
+              <span>{{ "remote.panel.entered" | translate }}: {{ when(device.createdAt) }}</span>
+              <span>{{ "remote.panel.lastSeen" | translate }}: {{ when(device.lastSeenAt) }}</span>
+              <button type="button" data-testid="remote-put-out" class="rounded bg-red-600 px-2 py-1 text-xs text-white dark:bg-red-500" (click)="putOut(device.id)">
+                {{ "remote.panel.putOut" | translate }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+}

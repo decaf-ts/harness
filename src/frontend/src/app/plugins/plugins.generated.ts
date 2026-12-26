@@ -14,6 +14,7 @@ import { MemoryPlugin } from "@decaf-ts/harness-memory/ui/shell";
 import { ModlensPlugin } from "@decaf-ts/harness-modlens/ui/shell";
 import { OpenInAppPlugin } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { ProvidersPlugin } from "@decaf-ts/harness-providers/ui/shell";
+import { RemotePlugin } from "@decaf-ts/harness-remote/ui/shell";
 import { SidePanelPlugin } from "@decaf-ts/harness-side-panel/ui/shell";
 import { SkillsPlugin } from "@decaf-ts/harness-skills/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
@@ -23,4 +24,4 @@ import { WebhookPlugin } from "@decaf-ts/harness-webhook/ui/shell";
 import { WorkflowPlugin } from "@decaf-ts/harness-workflow/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 
-export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProvidersPlugin(), new SidePanelPlugin(), new SkillsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];
+export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProvidersPlugin(), new RemotePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];

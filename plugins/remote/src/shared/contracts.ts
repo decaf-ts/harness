@@ -1,0 +1,84 @@
+/**
+ * @module harness-remote/shared/contracts
+ * @description What the remote control screen and the server share.
+ */
+import type { RemoteTunnel, RemoteWay } from "./models/RemoteSettings.js";
+
+/** State of the connection between the phone and this computer. */
+export type RemoteStatus =
+  | "off"
+  | "missing"
+  | "starting"
+  | "consent"
+  | "on"
+  | "failed";
+
+/** What is missing for remote control to open, in plain words. */
+export interface RemoteMissing {
+  readonly code:
+    | "client"
+    | "way"
+    | "command"
+    | "login"
+    | "stopped"
+    | "https"
+    | "permission"
+    | "ports"
+    | "port"
+    | "status"
+    | "address"
+    | "failed";
+  readonly message: string;
+  /** The command the user runs, when one fixes it. */
+  readonly instruction?: string;
+  /** The link the user opens, when one fixes it. */
+  readonly link?: string;
+  /** The command that builds what is missing, when one does. */
+  readonly command?: string;
+}
+
+/** One admitted device as the screen sees it; never its token or hash. */
+export interface RemoteDeviceView {
+  readonly id: string;
+  readonly label: string;
+  readonly way: RemoteWay;
+  readonly host: string;
+  readonly enteredBy: string;
+  readonly createdAt: number;
+  readonly lastSeenAt: number;
+  readonly expiresAt: number;
+}
+
+/** One waiting request to enter, with the time it has left. */
+export interface RemoteRequestView {
+  readonly id: string;
+  readonly label: string;
+  readonly address: string;
+  readonly createdAt: number;
+  readonly expiresAt: number;
+  readonly timeLeftMs: number;
+}
+
+/** The state the screen reads from `GET /remote/state`; never a secret. */
+export interface RemoteState {
+  readonly status: RemoteStatus;
+  readonly way: RemoteWay;
+  readonly tunnel: RemoteTunnel;
+  readonly address: string | null;
+  readonly missing: RemoteMissing | null;
+  readonly reason: string | null;
+  readonly port: number | null;
+  readonly terminal: boolean;
+  readonly devices: RemoteDeviceView[];
+  readonly requests: RemoteRequestView[];
+}
+
+/** Body of `POST /remote/start`; the acceptance is required for a public address. */
+export interface RemoteStartBody {
+  readonly accepted?: unknown;
+}
+
+/** Body of `POST /remote/requests/:id`. */
+export interface RemoteRequestDecisionBody {
+  readonly admit?: unknown;
+}

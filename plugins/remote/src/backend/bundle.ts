@@ -1,0 +1,45 @@
+import { Service } from "@decaf-ts/core";
+import { expose } from "@decaf-ts/for-nest";
+import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
+import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
+import { RemoteSettings } from "../shared/models/RemoteSettings.js";
+import { RemoteDevice } from "./models/RemoteDevice.js";
+import { RemoteController } from "./http/RemoteController.js";
+import { RemoteService } from "./services/RemoteService.js";
+
+// Only the services check the values: no generated route may write the rows.
+expose("never")(RemoteSettings);
+
+interface RemoteBundleContext extends PluginContext {
+  commandEnvironment?: {
+    childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
+  };
+  registerModel?(model: unknown, options?: { always?: boolean }): () => void;
+  registerController?(controller: unknown, options?: { always?: boolean }): () => void;
+}
+
+/** Server side of the remote control plugin: settings, devices, the Tailscale way and its routes. */
+export const remoteBundle = defineBundle({
+  name: "remote",
+  register(context: PluginContext): void {
+    const ctx = context as RemoteBundleContext;
+    if (typeof ctx.registerModel === "function") {
+      ctx.effect(ctx.registerModel(RemoteSettings));
+      ctx.effect(ctx.registerModel(RemoteDevice));
+    }
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(RemoteController));
+    }
+    const service = Service.get<RemoteService>("harness-remote-service");
+    const builder = ctx.commandEnvironment?.childEnvironment;
+    service.configure({
+      ...(typeof builder === "function"
+        ? { childEnvironment: (overrides?: NodeJS.ProcessEnv) => builder(overrides) }
+        : {}),
+    });
+    ctx.effect(() => service.shutdown());
+    void service.restore((context as any).context).catch(() => undefined);
+  },
+});
+
+export default remoteBundle;

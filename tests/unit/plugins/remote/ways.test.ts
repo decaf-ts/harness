@@ -1,0 +1,243 @@
+/**
+ * @module harness/tests/unit/plugins/remote/ways.test
+ * @summary The Tailscale way: the foreground serve command, every missing piece, the ports of others,
+ * a child that ends by itself and a child a killed server left behind.
+ */
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { TailscaleWay, TAILSCALE_INSTALL_LINK } from "../../../../plugins/remote/src/backend/ways/TailscaleWay";
+import { removeDir } from "../../core/tools/support";
+import { makeFakeTailscale } from "./fake-tailscale";
+
+const HOST = "box.tail1234.ts.net";
+const ENTRY_PORT = 3123;
+
+const roots: string[] = [];
+const children: ChildProcess[] = [];
+
+afterEach(async () => {
+  for (const child of children.splice(0)) {
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // already gone
+    }
+  }
+  while (roots.length) await removeDir(roots.pop()!);
+});
+
+interface Fixture {
+  root: string;
+  dir: string;
+  binary: string;
+  log: string;
+  way: TailscaleWay;
+  commands(): string[][];
+}
+
+function fixture(env: Record<string, string> = {}, extra: { withBinary?: boolean; startTimeoutMs?: number } = {}): Fixture {
+  const root = mkdtempSync(join(tmpdir(), "harness-tailscale-way-"));
+  roots.push(root);
+  const fake = makeFakeTailscale(root);
+  const withBinary = extra.withBinary !== false;
+  const pathValue = withBinary ? fake.dir : join(root, "empty");
+  const childEnvironment = (overrides?: NodeJS.ProcessEnv) => ({
+    ...process.env,
+    PATH: `${pathValue}${delimiter}${process.env.PATH ?? ""}`,
+    FAKE_LOG: fake.log,
+    ...env,
+    ...(overrides ?? {}),
+  });
+  const way = new TailscaleWay({
+    path: pathValue,
+    childEnvironment,
+    platform: "linux",
+    startTimeoutMs: extra.startTimeoutMs ?? 5_000,
+  });
+  return {
+    root,
+    dir: fake.dir,
+    binary: fake.binary,
+    log: fake.log,
+    way,
+    commands: () => {
+      if (!existsSync(fake.log)) return [];
+      return readFileSync(fake.log, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as { args: string[] }).args);
+    },
+  };
+}
+
+describe("TailscaleWay", () => {
+  it("C18 runs serve in the foreground with HTTPS and the port of the entry; address from status", async () => {
+    const f = fixture({ FAKE_SERVE: "ready" });
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.hostname).toBe(HOST);
+    expect(started.publicPort).toBe(443);
+    expect(started.address).toBe(`https://${HOST}`);
+    const serve = f.commands().find((args) => args[0] === "serve" && args.some((arg) => arg.startsWith("--https=")));
+    expect(serve).toEqual(["serve", "--https=443", `http://127.0.0.1:${ENTRY_PORT}`]);
+    expect(serve!.some((arg) => /^--bg$|^-bg$/.test(arg))).toBe(false);
+    expect(f.commands().some((args) => args[0] === "status" && args[1] === "--json")).toBe(true);
+    await started.child.stop();
+    expect(f.commands().some((args) => args[0] === "serve" && args.includes("off") && args.includes("--https=443"))).toBe(true);
+    expect(f.commands().some((args) => args.includes("reset"))).toBe(false);
+  });
+
+  it("C19 no command, NeedsLogin, Stopped, HTTPS consent and permission each give their own reason and nothing else runs", async () => {
+    const missing = fixture({}, { withBinary: false });
+    const noCommand = await missing.way.start({ entryPort: ENTRY_PORT });
+    expect(noCommand).toMatchObject({ ok: false, state: "missing" });
+    if (!noCommand.ok) {
+      expect(noCommand.missing?.code).toBe("command");
+      expect(noCommand.missing?.link).toBe(TAILSCALE_INSTALL_LINK);
+      expect(`${noCommand.missing?.instruction} ${noCommand.missing?.link}`).toContain("https://tailscale.com/download");
+    }
+
+    const login = fixture({ FAKE_STATUS: JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } }) });
+    const needsLogin = await login.way.start({ entryPort: ENTRY_PORT });
+    expect(needsLogin).toMatchObject({ ok: false, state: "missing" });
+    if (!needsLogin.ok) {
+      expect(needsLogin.missing).toMatchObject({ code: "login", instruction: "tailscale up" });
+    }
+    expect(login.commands().map((args) => args[0])).toEqual(["status"]);
+
+    const stopped = fixture({ FAKE_STATUS: JSON.stringify({ BackendState: "Stopped", Self: { DNSName: `${HOST}.` } }) });
+    const isStopped = await stopped.way.start({ entryPort: ENTRY_PORT });
+    expect(isStopped).toMatchObject({ ok: false, state: "missing" });
+    if (!isStopped.ok) {
+      expect(isStopped.missing).toMatchObject({ code: "stopped", instruction: "tailscale up" });
+    }
+    expect(stopped.commands().map((args) => args[0])).toEqual(["status"]);
+
+    const consent = fixture({ FAKE_SERVE: "consent", FAKE_CONSENT_URL: "https://login.tailscale.com/a/xyz" });
+    const needsHttps = await consent.way.start({ entryPort: ENTRY_PORT });
+    expect(needsHttps).toMatchObject({ ok: false, state: "consent" });
+    if (!needsHttps.ok) {
+      expect(needsHttps.missing).toMatchObject({
+        code: "https",
+        link: "https://login.tailscale.com/a/xyz",
+      });
+      expect(needsHttps.missing?.instruction).toBeTruthy();
+    }
+    expect(consent.commands().some((args) => args[0] === "up" || args[0] === "set")).toBe(false);
+
+    const permission = fixture({ FAKE_SERVE: "permission" });
+    const denied = await permission.way.start({ entryPort: ENTRY_PORT });
+    expect(denied).toMatchObject({ ok: false, state: "missing" });
+    if (!denied.ok) {
+      expect(denied.missing).toMatchObject({
+        code: "permission",
+        instruction: "sudo tailscale set --operator=$USER",
+      });
+    }
+    expect(permission.commands().some((args) => args[0] === "up" || args[0] === "set" || args[0] === "reset")).toBe(false);
+  });
+
+  it("C20 443 in use takes 8443; both in use says so; no reset or off of what it did not create", async () => {
+    const otherOn443 = JSON.stringify({
+      TCP: { "443": { HTTPS: true } },
+      Web: { [`${HOST}:443`]: { Handlers: { "/": { Proxy: "http://127.0.0.1:9999" } } } },
+    });
+    const second = fixture({ FAKE_SERVE: "ready", FAKE_SERVE_STATUS: otherOn443 });
+    const started = await second.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.publicPort).toBe(8443);
+    expect(started.address).toBe(`https://${HOST}:8443`);
+    expect(second.commands().some((args) => args.includes("--https=8443") && args.includes(`http://127.0.0.1:${ENTRY_PORT}`))).toBe(true);
+    await started.child.stop();
+    expect(second.commands().some((args) => args.includes("off"))).toBe(true);
+    const off = second.commands().find((args) => args.includes("off"))!;
+    expect(off).toContain("--https=8443");
+    expect(off).not.toContain("--https=443");
+    expect(second.commands().some((args) => args.includes("reset"))).toBe(false);
+
+    const both = JSON.stringify({
+      TCP: { "443": { HTTPS: true }, "8443": { HTTPS: true } },
+      Web: {
+        [`${HOST}:443`]: { Handlers: { "/": { Proxy: "http://127.0.0.1:9999" } } },
+        [`${HOST}:8443`]: { Handlers: { "/": { Proxy: "http://127.0.0.1:9998" } } },
+      },
+    });
+    const taken = fixture({ FAKE_SERVE: "ready", FAKE_SERVE_STATUS: both });
+    const none = await taken.way.start({ entryPort: ENTRY_PORT });
+    expect(none).toMatchObject({ ok: false, state: "missing" });
+    if (!none.ok) expect(none.missing?.code).toBe("ports");
+    expect(taken.commands().some((args) => args[0] === "serve" && !args.includes("status"))).toBe(false);
+    expect(taken.commands().some((args) => args.includes("reset") || args.includes("off"))).toBe(false);
+
+    // A configuration already pointing at this entry is ours: 443 stays.
+    const ours = JSON.stringify({
+      TCP: { "443": { HTTPS: true } },
+      Web: { [`${HOST}:443`]: { Handlers: { "/": { Proxy: `http://127.0.0.1:${ENTRY_PORT}` } } } },
+    });
+    const reuse = fixture({ FAKE_SERVE: "ready", FAKE_SERVE_STATUS: ours });
+    const own = await reuse.way.start({ entryPort: ENTRY_PORT });
+    expect(own.ok && own.publicPort).toBe(443);
+    if (own.ok) await own.child.stop();
+  });
+
+  it("C23 a child that ends by itself gives its reason and is started no more", async () => {
+    const f = fixture({ FAKE_SERVE: "exit-after-ready", FAKE_EXIT_MESSAGE: "connection to the tailnet was lost" });
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const exit = await new Promise<{ code: number | null; signal: string | null; output: string }>((resolve) => {
+      started.child.onExit(resolve);
+    });
+    expect(exit.code).toBe(3);
+    expect(started.child.lastOutputLine()).toContain("connection to the tailnet was lost");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const spawns = f.commands().filter((args) => args[0] === "serve" && !args.includes("status"));
+    expect(spawns).toHaveLength(1);
+
+    const early = fixture({ FAKE_SERVE: "exit", FAKE_EXIT_MESSAGE: "boom: cannot serve" });
+    const failed = await early.way.start({ entryPort: ENTRY_PORT });
+    expect(failed).toMatchObject({ ok: false, state: "failed" });
+    if (!failed.ok) expect(failed.reason).toContain("boom: cannot serve");
+  });
+
+  it("C25 a child left behind is ended at the next start; an unrelated process is not touched", async () => {
+    const f = fixture({ FAKE_SERVE: "ready" });
+    const env = {
+      ...process.env,
+      PATH: `${f.dir}${delimiter}${process.env.PATH ?? ""}`,
+      FAKE_SERVE: "silent",
+    };
+    const leftover = spawn(f.binary, ["serve", "--https=443", `http://127.0.0.1:${ENTRY_PORT}`], {
+      stdio: "ignore",
+      env,
+    });
+    children.push(leftover);
+    const unrelated = spawn("sleep", ["30"], { stdio: "ignore" });
+    children.push(unrelated);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const alive = (pid: number | undefined): boolean => {
+      if (!pid) return false;
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(alive(leftover.pid)).toBe(true);
+    expect(alive(unrelated.pid)).toBe(true);
+    const leftExit = new Promise<void>((resolve) => leftover.once("exit", () => resolve()));
+
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    await leftExit;
+    expect(alive(leftover.pid)).toBe(false);
+    expect(alive(unrelated.pid)).toBe(true);
+    if (started.ok) await started.child.stop();
+  });
+});

@@ -1,0 +1,41 @@
+{
+  "remote": {
+    "settings": {
+      "title": "Controlo remoto",
+      "description": "Use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel."
+    },
+    "panel": {
+      "state": "Ligação",
+      "states": {
+        "off": "Desligado",
+        "missing": "Falta alguma coisa",
+        "starting": "A iniciar…",
+        "consent": "À espera do consentimento de HTTPS",
+        "on": "Ligado",
+        "failed": "Falhou"
+      },
+      "notice": "Um dispositivo admitido é uma chave deste computador: pode editar ficheiros que depois correm e permitir o que um agente pede. Não pode usar o modo total, o terminal a não ser que o ligue, segredos, plugins, nem acrescentar áreas de trabalho. No HTTPS da Tailscale, o nome desta máquina vai para uma lista pública de certificados.",
+      "devices": "Dispositivos",
+      "empty": "Ainda não entrou nenhum dispositivo.",
+      "requests": "Pedidos para entrar",
+      "noRequests": "Não há pedidos a espera.",
+      "admit": "Admitir",
+      "deny": "Recusar",
+      "putOut": "Pôr fora",
+      "putOutAll": "Pôr todos fora",
+      "start": "Ligar",
+      "stop": "Desligar",
+      "name": "Nome",
+      "way": "Ligação",
+      "entered": "Entrou",
+      "lastSeen": "Visto por último",
+      "address": "Endereço",
+      "timeLeft": "{{seconds}} s restantes",
+      "missing": "Falta",
+      "reason": "Motivo",
+      "open": "Abrir a ligação",
+      "running": "O controlo remoto está ligado em {{address}}",
+      "error": "A ação falhou: {{reason}}"
+    }
+  }
+}

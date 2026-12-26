@@ -1,0 +1,442 @@
+import "reflect-metadata";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { RemoteDevice } from "../models/RemoteDevice.js";
+import {
+  RemoteLimitError,
+  RemoteValidationError,
+} from "../../shared/errors.js";
+import type {
+  RemoteDeviceView,
+  RemoteRequestView,
+} from "../../shared/contracts.js";
+import type { RemoteWay } from "../../shared/models/RemoteSettings.js";
+
+/** Name of the cookie that carries the credential of a device. */
+export const REMOTE_DEVICE_COOKIE = "__Host-harness-device";
+
+/** Lifetime of a device: 30 days, not renewed. */
+export const DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Lifetime of a request to enter. */
+export const REQUEST_TTL_MS = 5 * 60 * 1000;
+
+/** Longest name a request to enter may carry. */
+export const LABEL_MAX = 40;
+
+/** Most requests to enter waiting at once, and for one address. */
+export const MAX_WAITING_REQUESTS = 5;
+export const MAX_WAITING_PER_ADDRESS = 2;
+
+const COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/** The exact `Set-Cookie` value of door 3. */
+export function deviceCookieHeader(value: string): string {
+  return `${REMOTE_DEVICE_COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE_SECONDS}`;
+}
+
+/** Clears the device cookie on the browser that leaves. */
+export function clearDeviceCookieHeader(): string {
+  return `${REMOTE_DEVICE_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`;
+}
+
+/** Reads the device cookie value from a `Cookie` header. */
+export function parseDeviceCookie(header: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(header) ? header.join("; ") : (header ?? "");
+  for (const part of raw.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name !== REMOTE_DEVICE_COOKIE) continue;
+    const value = rest.join("=").trim();
+    return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
+  }
+  return undefined;
+}
+
+/** SHA-256 of a cookie value, hex. */
+export function hashDeviceToken(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+type RequestState = "waiting" | "admitted" | "denied" | "expired";
+
+interface EnterRecord {
+  readonly id: string;
+  readonly label: string;
+  readonly address: string;
+  readonly createdAt: number;
+  readonly expiresAt: number;
+  state: RequestState;
+  /** Plain cookie waiting for the one question of the phone; never persisted. */
+  cookie?: string;
+}
+
+export interface RequestAnswer {
+  readonly state: RequestState;
+  /** The cookie, only the first time an admitted phone asks. */
+  readonly setCookie?: string;
+}
+
+function cleanLabel(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new RemoteValidationError("The name must be a text");
+  }
+  // Control characters leave the name; the rest is shown as text.
+  const clean = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!clean.length) throw new RemoteValidationError("The name must not be empty");
+  if (clean.length > LABEL_MAX) {
+    throw new RemoteValidationError(`The name must be at most ${LABEL_MAX} characters`);
+  }
+  return clean;
+}
+
+/**
+ * @description Requests to enter and admitted devices of remote control
+ * @summary A device is one row of `harness_remote_devices`, its cookie kept
+ * only as a SHA-256 hash. Requests to enter and wrong tries live in memory;
+ * a request lasts 5 minutes, at most 5 wait at once and 2 for one address.
+ * @class RemoteDevicesService
+ * @category Plugins
+ */
+@service("harness-remote-devices")
+export class RemoteDevicesService extends Service {
+  private readonly devices = new Map<string, RemoteDevice>();
+  private readonly requests = new Map<string, EnterRecord>();
+  private readonly expiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly seenAt = new Map<string, number>();
+  private loaded = false;
+  private loading?: Promise<void>;
+  private disconnect?: (visitorId: string) => void;
+  private persistence?: ModelService<RemoteDevice>;
+
+  constructor() {
+    super();
+  }
+
+  /** Tells the service how to end the open connections of a device. */
+  configureDisconnect(disconnect: (visitorId: string) => void): void {
+    this.disconnect = disconnect;
+  }
+
+  /**
+   * @description The cookie of a device, read as a visitor
+   * @param {string | undefined} cookie the device cookie value.
+   * @param {boolean} terminal whether "Terminal on devices" is on.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteVisitor | undefined>} the visitor, or undefined when invalid or expired.
+   * @method
+   */
+  async authenticate(
+    cookie: string | undefined,
+    terminal: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<RemoteVisitor | undefined> {
+    if (!cookie) return undefined;
+    await this.ensureLoaded(...args);
+    const hash = hashDeviceToken(cookie);
+    const now = Date.now();
+    const device = [...this.devices.values()].find((row) => row.tokenHash === hash);
+    if (!device) return undefined;
+    if (device.expiresAt <= now) {
+      this.endDevice(device.id);
+      return undefined;
+    }
+    device.lastSeenAt = now;
+    const seen = this.seenAt.get(device.id) ?? 0;
+    if (now - seen >= 5_000) {
+      this.seenAt.set(device.id, now);
+      void this.persistUpdate(device, ...args).catch(() => undefined);
+    }
+    return { id: device.id, label: device.label, terminal };
+  }
+
+  /**
+   * @description Ask to enter with a name
+   * @summary Refused with 429 over 5 waiting requests or 2 for the address.
+   * @param {unknown} label the name given by the phone.
+   * @param {string} address the visitor address, as the open way labels it.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<{ id: string }>} the id the phone polls.
+   * @method
+   */
+  async createRequest(
+    label: unknown,
+    address: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string }> {
+    const clean = cleanLabel(label);
+    const now = Date.now();
+    this.expireRequests(now);
+    const waiting = [...this.requests.values()].filter((row) => row.state === "waiting");
+    if (waiting.length >= MAX_WAITING_REQUESTS) {
+      throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
+    }
+    if (waiting.filter((row) => row.address === address).length >= MAX_WAITING_PER_ADDRESS) {
+      throw new RemoteLimitError(`At most ${MAX_WAITING_PER_ADDRESS} requests may wait from one address`);
+    }
+    const id = randomBytes(16).toString("base64url");
+    const record: EnterRecord = {
+      id,
+      label: clean,
+      address,
+      createdAt: now,
+      expiresAt: now + REQUEST_TTL_MS,
+      state: "waiting",
+    };
+    this.requests.set(id, record);
+    const { log } = (await this.logCtx(args, "createRequest", true)).for(this.createRequest);
+    log.info("A device asked to enter", { id, address });
+    return { id };
+  }
+
+  /**
+   * @description The state of one request to enter; gives the cookie once
+   * @param {string} id the request id.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RequestAnswer | undefined>} the state, or undefined when unknown.
+   * @method
+   */
+  async requestState(id: string, ...args: MaybeContextualArg<any>): Promise<RequestAnswer | undefined> {
+    const record = this.requests.get(id);
+    if (!record) return undefined;
+    this.expireRequests(Date.now());
+    if (record.state === "admitted" && record.cookie !== undefined) {
+      const cookie = record.cookie;
+      record.cookie = undefined;
+      return { state: "admitted", setCookie: deviceCookieHeader(cookie) };
+    }
+    return { state: record.state };
+  }
+
+  /**
+   * @description Admit or deny a waiting request
+   * @param {string} id the request id.
+   * @param {boolean} admit true to admit, false to deny.
+   * @param {{ way: RemoteWay; host: string; enteredBy?: string }} context where and by whom.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} false when the request is unknown or expired.
+   * @method
+   */
+  async decide(
+    id: string,
+    admit: boolean,
+    context: { way: RemoteWay; host: string; enteredBy?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const record = this.requests.get(id);
+    if (!record) return false;
+    this.expireRequests(Date.now());
+    if (record.state === "expired") return false;
+    if (record.state !== "waiting") return true;
+    if (!admit) {
+      record.state = "denied";
+      return true;
+    }
+    await this.ensureLoaded(...args);
+    const now = Date.now();
+    const cookie = randomBytes(32).toString("base64url");
+    const device = new RemoteDevice({
+      id: randomUUID(),
+      label: record.label,
+      tokenHash: hashDeviceToken(cookie),
+      way: context.way,
+      host: context.host,
+      enteredBy: context.enteredBy ?? "owner",
+      createdAt: now,
+      lastSeenAt: now,
+      expiresAt: now + DEVICE_TTL_MS,
+    });
+    await this.repo().create(device, ...args);
+    this.devices.set(device.id, device);
+    this.scheduleExpiry(device);
+    record.state = "admitted";
+    record.cookie = cookie;
+    const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);
+    log.info("Admitted a device", { id, label: device.label });
+    return true;
+  }
+
+  /** Waiting requests, each with the time it has left. */
+  waitingViews(): RemoteRequestView[] {
+    const now = Date.now();
+    this.expireRequests(now);
+    return [...this.requests.values()]
+      .filter((row) => row.state === "waiting")
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((row) => ({
+        id: row.id,
+        label: row.label,
+        address: row.address,
+        createdAt: row.createdAt,
+        expiresAt: row.expiresAt,
+        timeLeftMs: Math.max(0, row.expiresAt - now),
+      }));
+  }
+
+  /** Admitted devices still valid, newest first. */
+  async views(...args: MaybeContextualArg<any>): Promise<RemoteDeviceView[]> {
+    await this.ensureLoaded(...args);
+    const now = Date.now();
+    return [...this.devices.values()]
+      .filter((row) => row.expiresAt > now)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((row) => ({
+        id: row.id,
+        label: row.label,
+        way: row.way,
+        host: row.host,
+        enteredBy: row.enteredBy,
+        createdAt: row.createdAt,
+        lastSeenAt: row.lastSeenAt,
+        expiresAt: row.expiresAt,
+      }));
+  }
+
+  /**
+   * @description Put one device out
+   * @param {string} id the device id.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} false when unknown.
+   * @method
+   */
+  async revokeDevice(id: string, ...args: MaybeContextualArg<any>): Promise<boolean> {
+    await this.ensureLoaded(...args);
+    const device = this.devices.get(id);
+    if (!device) return false;
+    this.devices.delete(id);
+    this.clearTimer(id);
+    try {
+      await this.repo().delete(id, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+    this.disconnect?.(id);
+    return true;
+  }
+
+  /**
+   * @description Put every device out
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<string[]>} ids of the devices put out.
+   * @method
+   */
+  async revokeAll(...args: MaybeContextualArg<any>): Promise<string[]> {
+    await this.ensureLoaded(...args);
+    const ids = [...this.devices.keys()];
+    for (const id of ids) {
+      this.devices.delete(id);
+      this.clearTimer(id);
+      try {
+        await this.repo().delete(id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+      this.disconnect?.(id);
+    }
+    return ids;
+  }
+
+  /**
+   * @description A device leaves: its own row ends
+   * @param {string | undefined} cookie the device cookie value.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true when a device was removed.
+   * @method
+   */
+  async leave(cookie: string | undefined, ...args: MaybeContextualArg<any>): Promise<boolean> {
+    if (!cookie) return false;
+    await this.ensureLoaded(...args);
+    const hash = hashDeviceToken(cookie);
+    const device = [...this.devices.values()].find((row) => row.tokenHash === hash);
+    if (!device) return false;
+    this.devices.delete(device.id);
+    this.clearTimer(device.id);
+    try {
+      await this.repo().delete(device.id, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+    return true;
+  }
+
+  /** Ends timers and forgets in-memory devices (tests and shutdown). */
+  async dispose(): Promise<void> {
+    for (const timer of this.expiryTimers.values()) clearTimeout(timer);
+    this.expiryTimers.clear();
+    this.requests.clear();
+    this.devices.clear();
+    this.seenAt.clear();
+    this.loaded = false;
+    this.loading = undefined;
+  }
+
+  private expireRequests(now: number): void {
+    for (const record of this.requests.values()) {
+      if (record.state === "waiting" && record.expiresAt <= now) {
+        record.state = "expired";
+        record.cookie = undefined;
+      }
+    }
+  }
+
+  private async ensureLoaded(...args: MaybeContextualArg<any>): Promise<void> {
+    if (this.loaded) return;
+    this.loading ??= (async () => {
+      const rows = (await this.repo().select().execute(...args)) as RemoteDevice[];
+      for (const row of rows) {
+        const device = new RemoteDevice(row);
+        this.devices.set(device.id, device);
+        this.scheduleExpiry(device);
+      }
+      this.loaded = true;
+    })();
+    try {
+      await this.loading;
+    } catch (error: unknown) {
+      this.loading = undefined;
+      throw error;
+    }
+  }
+
+  private async persistUpdate(device: RemoteDevice, ...args: MaybeContextualArg<any>): Promise<void> {
+    await this.repo().update(device, ...args);
+  }
+
+  private scheduleExpiry(device: RemoteDevice): void {
+    this.clearTimer(device.id);
+    const arm = (): void => {
+      const remaining = device.expiresAt - Date.now();
+      if (remaining <= 0) {
+        this.expiryTimers.delete(device.id);
+        if (this.devices.has(device.id)) this.disconnect?.(device.id);
+        return;
+      }
+      const delay = Math.min(remaining, MAX_TIMEOUT_MS);
+      const timer = setTimeout(() => {
+        this.expiryTimers.delete(device.id);
+        if (this.devices.has(device.id)) arm();
+      }, delay);
+      timer.unref?.();
+      this.expiryTimers.set(device.id, timer);
+    };
+    arm();
+  }
+
+  private clearTimer(id: string): void {
+    const timer = this.expiryTimers.get(id);
+    if (timer) clearTimeout(timer);
+    this.expiryTimers.delete(id);
+  }
+
+  private endDevice(id: string): void {
+    this.clearTimer(id);
+    this.disconnect?.(id);
+  }
+
+  private repo(): ModelService<RemoteDevice> {
+    this.persistence ??= ModelService.forModel<RemoteDevice, ModelService<RemoteDevice>>(RemoteDevice);
+    return this.persistence;
+  }
+}

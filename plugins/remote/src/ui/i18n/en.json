@@ -1,0 +1,41 @@
+{
+  "remote": {
+    "settings": {
+      "title": "Remote control",
+      "description": "Use the harness of this computer from another device, through Tailscale or a tunnel."
+    },
+    "panel": {
+      "state": "Connection",
+      "states": {
+        "off": "Off",
+        "missing": "Something is missing",
+        "starting": "Starting…",
+        "consent": "Waiting for HTTPS consent",
+        "on": "On",
+        "failed": "Failed"
+      },
+      "notice": "An admitted device is a key to this computer: it can edit files that later run and allow what an agent asks. It cannot use the full mode, the terminal unless you turn it on, secrets, plugins, or add workspaces. For Tailscale HTTPS, the name of this machine goes to a public list of certificates.",
+      "devices": "Devices",
+      "empty": "No device has entered yet.",
+      "requests": "Requests to enter",
+      "noRequests": "No request is waiting.",
+      "admit": "Admit",
+      "deny": "Deny",
+      "putOut": "Put out",
+      "putOutAll": "Put everybody out",
+      "start": "Start",
+      "stop": "Stop",
+      "name": "Name",
+      "way": "Way",
+      "entered": "Entered",
+      "lastSeen": "Last seen",
+      "address": "Address",
+      "timeLeft": "{{seconds}} s left",
+      "missing": "Missing",
+      "reason": "Reason",
+      "open": "Open the link",
+      "running": "Remote control is on at {{address}}",
+      "error": "The action failed: {{reason}}"
+    }
+  }
+}

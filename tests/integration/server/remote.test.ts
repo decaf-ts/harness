@@ -1,0 +1,766 @@
+/**
+ * @module harness/tests/integration/server/remote.test
+ * @summary Remote control on the real server with the remote plugin built on disk and a fake
+ * `tailscale` in a temporary folder: entry, guards, approvals, mode, terminal, devices and restart.
+ */
+import "reflect-metadata";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import WebSocketClient from "ws";
+import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
+import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
+import { removeDir } from "../../unit/core/tools/support";
+import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
+
+const HOST = "box.tail1234.ts.net";
+const ORIGIN = `https://${HOST}`;
+const REMOTE = "@decaf-ts/harness-remote";
+const CORE = "@decaf-ts/harness-core";
+const WORKSPACES = "@decaf-ts/harness-workspaces";
+const PROVIDERS = "@decaf-ts/harness-providers";
+const TERMINAL = "@decaf-ts/harness-terminal";
+const FILES = "@decaf-ts/harness-files";
+const PIN = "4821";
+const PIN_HEADER = { "x-harness-approval-pin": PIN };
+const CREDENTIAL = "fake-approval-token-not-a-secret";
+
+const workRoot = mkdtempSync(join(tmpdir(), "harness-remote-it-"));
+const fake = makeFakeTailscale(join(workRoot, "fake"));
+const originalPath = process.env.PATH ?? "";
+const originalHome = process.env.HARNESS__HOME;
+const originalToken = process.env.HARNESS__AUTH__TOKEN;
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__SECRETS__KEY_SECRET = "integration-only-master-key";
+process.env.HARNESS__HOME = join(workRoot, "home");
+process.env.PATH = `${fake.dir}${delimiter}${originalPath}`;
+process.env.FAKE_LOG = fake.log;
+process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+process.env.FAKE_SERVE_STATUS = "{}";
+process.env.FAKE_SERVE = "ready";
+delete process.env.HARNESS__APPROVAL__TOKEN;
+delete process.env.HARNESS__AUTH__TOKEN;
+delete process.env.HARNESS__REMOTE__CLIENT_ROOT;
+
+let server: Awaited<ReturnType<typeof bootHarness>>;
+let base = "";
+let mainPort = 0;
+let entryPort = 0;
+let dataRoot = "";
+let mainToken: string | undefined;
+
+function commands(): string[][] {
+  try {
+    return readFileSync(fake.log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => (JSON.parse(line) as { args: string[] }).args);
+  } catch {
+    return [];
+  }
+}
+
+function childPids(): number[] {
+  try {
+    return readFileSync(fake.log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => (JSON.parse(line) as { pid: number }).pid);
+  } catch {
+    return [];
+  }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function until<T>(check: () => Promise<T | undefined> | T | undefined, timeoutMs = 8_000, stepMs = 25): Promise<T> {
+  const end = Date.now() + timeoutMs;
+  let last: unknown;
+  while (Date.now() < end) {
+    try {
+      const value = await check();
+      if (value) return value;
+    } catch (error: unknown) {
+      last = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, stepMs));
+  }
+  throw new Error(`condition not met: ${String(last ?? "")}`);
+}
+
+async function boot(options: { token?: string; remote?: boolean; root?: string } = {}): Promise<void> {
+  if (options.token) process.env.HARNESS__AUTH__TOKEN = options.token;
+  else delete process.env.HARNESS__AUTH__TOKEN;
+  mainToken = options.token;
+  dataRoot = options.root ?? join(workRoot, `data-${randomUUID()}`);
+  const enabled = [CORE, WORKSPACES, PROVIDERS, TERMINAL, FILES, ...(options.remote === false ? [] : [REMOTE])];
+  server = await bootHarness({
+    persistence: { adapter: "fs", alias: "remote-it", root: dataRoot } as any,
+    port: 0,
+    host: "127.0.0.1",
+    patchPath: false,
+    enabledPlugins: enabled,
+  });
+  base = serverUrl(server);
+  mainPort = Number(new URL(base).port);
+  entryPort = 0;
+}
+
+async function close(): Promise<void> {
+  await server?.close();
+  resetHarnessProcessState();
+}
+
+interface EntryAnswer {
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  text: string;
+  body: any;
+}
+
+function entryCall(
+  port: number,
+  method: string,
+  path: string,
+  options: {
+    cookie?: string;
+    headers?: Record<string, string>;
+    body?: unknown;
+    host?: string;
+    origin?: string | false;
+    token?: string;
+  } = {}
+): Promise<EntryAnswer> {
+  return new Promise((resolve, reject) => {
+    const body =
+      options.body === undefined ? undefined : typeof options.body === "string" ? options.body : JSON.stringify(options.body);
+    const headers: Record<string, string> = {
+      host: options.host ?? HOST,
+      ...(method !== "GET" && method !== "HEAD" && options.origin !== false ? { origin: options.origin ?? ORIGIN } : {}),
+      ...(options.cookie ? { cookie: `__Host-harness-device=${options.cookie}` } : {}),
+      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+      ...(options.headers ?? {}),
+    };
+    if (body !== undefined) {
+      headers["content-type"] = headers["content-type"] ?? "application/json";
+      headers["content-length"] = String(Buffer.byteLength(body));
+    }
+    const req = httpRequest({ host: "127.0.0.1", port, method, path, headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => {
+        const text = Buffer.concat(chunks).toString("utf8");
+        let parsed: unknown;
+        try {
+          parsed = text.length ? JSON.parse(text) : undefined;
+        } catch {
+          parsed = undefined;
+        }
+        resolve({ status: res.statusCode ?? 0, headers: res.headers, text, body: parsed });
+      });
+    });
+    req.on("error", reject);
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+async function mainJson(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<EntryAnswer> {
+  const res = await request(`${base}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(mainToken ? { authorization: `Bearer ${mainToken}` } : {}),
+      ...headers,
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  return { status: res.status, headers: {}, text: res.text, body: res.body };
+}
+
+async function state(headers: Record<string, string> = {}): Promise<any> {
+  const res = await mainJson("GET", "/remote/state", undefined, headers);
+  expect(res.status).toBe(200);
+  return res.body;
+}
+
+async function startRemote(headers: Record<string, string> = {}) {
+  process.env.FAKE_SERVE = process.env.FAKE_SERVE ?? "ready";
+  const res = await mainJson("POST", "/remote/start", { accepted: true }, headers);
+  return { status: res.status, body: res.body };
+}
+
+async function waitOn(timeoutMs = 8_000): Promise<any> {
+  return until(async () => {
+    const current = await state(PIN_HEADER);
+    return current.status === "on" ? current : undefined;
+  }, timeoutMs);
+}
+
+async function askToEnter(port: number, label: string, address = "100.64.0.2"): Promise<string> {
+  const asked = await entryCall(port, "POST", "/sign-in/ask", {
+    headers: { "x-forwarded-for": address },
+    body: { label },
+  });
+  expect(asked.status).toBe(202);
+  return asked.body.id;
+}
+
+async function admit(port: number, id: string): Promise<string> {
+  const decided = await mainJson("POST", `/remote/requests/${id}`, { admit: true }, PIN_HEADER);
+  expect(decided.status).toBe(200);
+  const answer = await entryCall(port, "GET", `/sign-in/ask/${id}`);
+  expect(answer.status).toBe(200);
+  expect(answer.body).toEqual({ state: "admitted" });
+  const setCookie = String(answer.headers["set-cookie"] ?? "");
+  const match = /^__Host-harness-device=([A-Za-z0-9_-]{43}); Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000$/.exec(setCookie);
+  expect(match).not.toBeNull();
+  return match![1];
+}
+
+async function addDevice(port: number, label = "Phone", address = "100.64.0.2"): Promise<{ cookie: string; id: string }> {
+  const id = await askToEnter(port, label, address);
+  const cookie = await admit(port, id);
+  const devices = (await state()).devices as Array<{ id: string; label: string }>;
+  return { cookie, id: devices.find((row) => row.label === label)!.id };
+}
+
+async function openStream(port: number, path: string, cookie: string): Promise<{ status: number; end: Promise<void> }> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      { host: "127.0.0.1", port, path, headers: { host: HOST, cookie: `__Host-harness-device=${cookie}` } },
+      (res) => {
+        const end = new Promise<void>((done) => {
+          res.on("close", () => done());
+          res.on("error", () => done());
+        });
+        res.on("data", () => undefined);
+        resolve({ status: res.statusCode ?? 0, end });
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+function openSocket(port: number, path: string, cookie: string): Promise<{ ws: WebSocketClient; opened: Promise<void>; closed: Promise<number> }> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocketClient(`ws://127.0.0.1:${port}${path}`, {
+      headers: { host: HOST, origin: ORIGIN, cookie: `__Host-harness-device=${cookie}` },
+    });
+    const opened = new Promise<void>((done, fail) => {
+      ws.once("open", () => done());
+      ws.once("error", fail);
+    });
+    const closed = new Promise<number>((done) => ws.once("close", (code) => done(code)));
+    opened.then(() => resolve({ ws, opened, closed }), reject);
+  });
+}
+
+async function startDeviceBoot(port = 0): Promise<number> {
+  if (port) {
+    const saved = await mainJson("PUT", "/remote/settings", { port });
+    expect(saved.status).toBe(200);
+  }
+  const started = await startRemote();
+  expect(started.status).toBe(200);
+  const current = await until(async () => {
+    const now = await state(PIN_HEADER);
+    if (now.status === "on") return now;
+    if (now.status === "failed" || now.status === "missing") {
+      let log = "";
+      try { log = readFileSync(fake.log, "utf8"); } catch {}
+      throw new Error(`start went ${now.status}: ${JSON.stringify(now.missing)} ${now.reason ?? ""} log=${log}`);
+    }
+    return undefined;
+  });
+  expect(current.address).toBe(ORIGIN);
+  return current.port as number;
+}
+
+async function pendingApproval(): Promise<string> {
+  const broker = Service.get<any>("harness-approval-broker");
+  void broker
+    .request({
+      tool: { name: "shell", description: "run a command", parameters: { type: "object" } },
+      call: { id: "call-1", name: "shell", args: { command: "echo hi" } },
+    })
+    .catch(() => undefined);
+  return until(() => {
+    const pending = broker.pending() as Array<{ id: string }>;
+    return pending[0]?.id;
+  });
+}
+
+beforeAll(async () => {
+  await boot();
+});
+
+afterAll(async () => {
+  await close();
+  process.env.PATH = originalPath;
+  if (originalHome === undefined) delete process.env.HARNESS__HOME;
+  else process.env.HARNESS__HOME = originalHome;
+  if (originalToken === undefined) delete process.env.HARNESS__AUTH__TOKEN;
+  else process.env.HARNESS__AUTH__TOKEN = originalToken;
+  await removeDir(workRoot);
+});
+
+describe("remote control on the server", () => {
+  it("C03 a new installation has the plugin off; on and stopped there is no listener and no child", async () => {
+    expect(DEFAULT_ENABLED_PLUGINS).not.toContain(REMOTE);
+    await close();
+    await boot({ remote: false });
+    const disabled = (await mainJson("GET", "/plugins")).body as Array<{ name: string; enabled: boolean }>;
+    expect(disabled.find((row) => row.name === REMOTE)?.enabled).toBe(false);
+    await close();
+    await boot();
+    const statuses = await mainJson("GET", "/plugins");
+    const remote = (statuses.body as Array<{ name: string; enabled: boolean }>).find((row) => row.name === REMOTE);
+    expect(remote?.enabled).toBe(true);
+    // With the plugin enabled and remote control off, nothing listens and no child exists.
+    const off = await state();
+    expect(off.status).toBe("off");
+    expect(off.port).toBeNull();
+    expect(commands()).toEqual([]);
+  });
+
+  it("C01 without the built page start answers missing with the command and starts nothing", async () => {
+    const empty = join(workRoot, "empty-client");
+    mkdirSync(empty, { recursive: true });
+    process.env.HARNESS__REMOTE__CLIENT_ROOT = empty;
+    const before = commands().length;
+    const res = await startRemote();
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("missing");
+    expect(res.body.missing).toMatchObject({ code: "client", command: "npm run build:client" });
+    expect(res.body.port).toBeNull();
+    expect(commands().length).toBe(before);
+    delete process.env.HARNESS__REMOTE__CLIENT_ROOT;
+  });
+
+  it("C04 without a device only the sign-in page and its routes answer; previews by ticket; nothing after stop", async () => {
+    const files = join(workRoot, "preview-workspace");
+    mkdirSync(files, { recursive: true });
+    writeFileSync(join(files, "index.html"), "<h1>hello</h1>");
+    entryPort = await startDeviceBoot();
+    const workspace = await mainJson("POST", "/workspaces", { path: files, title: "Preview" });
+    const workspaceId = workspace.body?.workspace?.workspaceId ?? workspace.body?.workspace?.id ?? workspace.body?.id;
+    const preview = await mainJson("POST", `/workspaces/${workspaceId}/files/preview`, { path: "index.html" });
+    expect(preview.status).toBeLessThan(300);
+    const url = preview.body.url as string;
+
+    const navigation = await entryCall(entryPort, "GET", "/home");
+    expect(navigation.status).toBe(401);
+    expect(navigation.headers["content-type"]).toContain("text/html");
+    expect(navigation.text).toContain("Ask to enter");
+    const api = await entryCall(entryPort, "GET", "/api/sessions");
+    expect(api.status).toBe(401);
+    expect(api.headers["content-type"]).toContain("application/json");
+    const webhook = await entryCall(entryPort, "POST", "/api/webhooks/github/x", { body: {} });
+    expect(webhook.status).toBe(401);
+    const signIn = await entryCall(entryPort, "GET", "/sign-in");
+    expect(signIn.status).toBe(200);
+    expect(signIn.text).toContain("Ask to enter");
+    expect(signIn.text).not.toMatch(/<script[^>]+src=|<link[^>]+href=/i);
+    const legit = await entryCall(entryPort, "GET", `/api${url}`);
+    expect(legit.status).toBe(200);
+    expect(legit.text).toContain("hello");
+    const bogus = await entryCall(entryPort, "GET", `/api/files-preview/${"a".repeat(43)}/index.html`);
+    expect([401, 404]).toContain(bogus.status);
+    const upgrade = await rawUpgrade(entryPort, "/api/updates", {});
+    expect(upgrade.text).toContain("401");
+
+    const stopped = await mainJson("POST", "/remote/stop");
+    expect(stopped.body.status).toBe("off");
+    const refused = await entryCall(entryPort, "GET", `/api${url}`).then(
+      () => "answered",
+      () => "refused"
+    );
+    expect(refused).toBe("refused");
+  });
+
+  it("C07 with a device every guard accepts it without the API token, with a token configured and without", async () => {
+    await runGuardsWithoutToken();
+    await close();
+    await boot({ token: "fake-test-token-not-a-secret" });
+    await runGuardsWithoutToken();
+    await close();
+    await boot();
+  });
+
+  it("C08 what is only for this computer is 403 to a device and works on this computer", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Phone");
+    const routes: Array<[string, string, unknown]> = [
+      ["POST", "/api/plugins/x/disable", {}],
+      ["PUT", "/api/workspace-settings/pin", { pin: PIN, enabled: true }],
+      ["GET", "/api/remote/state", undefined],
+      ["GET", "/api/host/apps", undefined],
+      ["POST", "/api/providers", {}],
+      ["POST", "/api/credentials", {}],
+      ["POST", "/api/workspaces", { path: join(workRoot, "nope") }],
+      ["POST", "/api/jobs", { argv: ["true"] }],
+    ];
+    for (const [method, path, body] of routes) {
+      const res = await entryCall(entryPort, method, path, { cookie, body });
+      expect([method, path, res.status]).toEqual([method, path, 403]);
+    }
+    // On this computer each route answers as itself.
+    expect((await mainJson("GET", "/remote/state")).status).toBe(200);
+    expect((await mainJson("GET", "/host/apps")).status).toBe(200);
+    for (const [method, path, body] of [
+      ["POST", "/plugins/x/disable", {}],
+      ["POST", "/providers", {}],
+      ["POST", "/credentials", {}],
+      ["POST", "/jobs", {}],
+    ] as Array<[string, string, unknown]>) {
+      const res = await mainJson(method, path, body);
+      expect(res.status).not.toBe(403);
+    }
+    const folder = join(workRoot, "workspace-c8");
+    mkdirSync(folder, { recursive: true });
+    const created = await mainJson("POST", "/workspaces", { path: folder, title: "C8" });
+    expect(created.status).toBeLessThan(300);
+    const pinOn = await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
+    expect(pinOn.status).toBe(200);
+    const pinOff = await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    expect(pinOff.status).toBe(200);
+  });
+
+  it("C09 a device allows or denies a command through ApprovalAccessService and records its name", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "My phone");
+    // Neither credential nor PIN: accepted with via device and the device name in the record.
+    const access = await entryCall(entryPort, "GET", "/api/approvals/access", { cookie });
+    expect(access.status).toBe(200);
+    expect(access.body).toMatchObject({ secret: null, via: "device" });
+    const id = await pendingApproval();
+    const decided = await entryCall(entryPort, "POST", `/api/approvals/${id}`, { cookie, body: { approved: true } });
+    expect(decided.status).toBe(201);
+    const snapshot = await mainJson("GET", `/approvals/${id}`);
+    expect(snapshot.body.decision).toMatchObject({ approved: true, actor: "My phone", via: "device" });
+
+    // No credential and confirmation PIN on, not sent: 401 and still waiting.
+    await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
+    const waitingId = await pendingApproval();
+    const noPin = await entryCall(entryPort, "POST", `/api/approvals/${waitingId}`, { cookie, body: { approved: true } });
+    expect(noPin.status).toBe(401);
+    expect((await mainJson("GET", `/approvals/${waitingId}`, undefined, PIN_HEADER)).body.status).toBe("pending");
+    const withPin = await entryCall(entryPort, "POST", `/api/approvals/${waitingId}`, {
+      cookie,
+      body: { approved: true },
+      headers: PIN_HEADER,
+    });
+    expect(withPin.status).toBe(201);
+    expect((await entryCall(entryPort, "GET", "/api/approvals/access", { cookie })).body).toMatchObject({
+      secret: "pin",
+      pinLength: 4,
+      via: "device",
+    });
+    await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+  });
+
+  it("C10 with the PIN on, each route marked * is 401 without it on this computer", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(401);
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(401);
+      expect((await mainJson("POST", "/remote/requests/unknown", { admit: true })).status).toBe(401);
+      expect((await mainJson("PUT", "/remote/settings", { terminal: false }, PIN_HEADER)).status).toBe(200);
+      expect((await mainJson("POST", "/remote/requests/unknown", { admit: true }, PIN_HEADER)).status).toBe(404);
+    } finally {
+      await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    }
+  });
+
+  it("C11 a device asking for full gets 403 and the value stays; edits and auto pass ApprovalAccessService", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Phone");
+    const session = await entryCall(entryPort, "POST", "/api/sessions", { cookie, body: {} });
+    expect(session.status).toBeLessThan(300);
+    const sessionId = session.body.sessionId ?? session.body.id;
+    const before = await mainJson("GET", `/sessions/${sessionId}/permission`);
+    const full = await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/permission`, { cookie, body: { mode: "full" } });
+    expect(full.status).toBe(403);
+    expect((await mainJson("GET", `/sessions/${sessionId}/permission`)).body.mode).toBe(before.body.mode);
+    const auto = await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/permission`, { cookie, body: { mode: "auto" } });
+    expect(auto.status).toBe(200);
+    expect(auto.body.mode).toBe("auto");
+
+    const generalBefore = (await mainJson("GET", "/general-settings")).body;
+    const fullSetting = await entryCall(entryPort, "PUT", "/api/general-settings", { cookie, body: { sessionPermission: "full" } });
+    expect(fullSetting.status).toBe(403);
+    expect((await mainJson("GET", "/general-settings")).body.sessionPermission).toBe(generalBefore.sessionPermission);
+    await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
+    const autoNoPin = await entryCall(entryPort, "PUT", "/api/general-settings", { cookie, body: { sessionPermission: "auto" } });
+    expect(autoNoPin.status).toBe(401);
+    const autoWithPin = await entryCall(entryPort, "PUT", "/api/general-settings", {
+      cookie,
+      body: { sessionPermission: "auto" },
+      headers: PIN_HEADER,
+    });
+    expect(autoWithPin.status).toBe(200);
+    expect(autoWithPin.body.sessionPermission).toBe("auto");
+    await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+  });
+
+  it("C12 terminal routes and jobs are refused to a device while Terminal on devices is off", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Phone");
+    expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
+    for (const [method, path, body] of [
+      ["GET", "/api/terminal/pty/sessions", undefined],
+      ["GET", "/api/terminal/status", undefined],
+      ["POST", "/api/terminal/pty/sessions", {}],
+      ["POST", "/api/jobs", { argv: ["true"] }],
+    ] as Array<[string, string, unknown]>) {
+      expect([method, path, (await entryCall(entryPort, method, path, { cookie, body })).status]).toEqual([method, path, 403]);
+    }
+    expect((await mainJson("GET", "/terminal/pty/sessions")).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/settings", { terminal: true })).status).toBe(200);
+    const opened = await entryCall(entryPort, "GET", "/api/terminal/pty/sessions", { cookie });
+    expect(opened.status).toBe(200);
+    const jobs = await entryCall(entryPort, "POST", "/api/jobs", { cookie, body: {} });
+    expect(jobs.status).not.toBe(403);
+    await mainJson("PUT", "/remote/settings", { terminal: false });
+  });
+
+  it("C16 a device put out is 401 at once and its streams end; all ends both; leave ends itself", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const a = await addDevice(entryPort, "Phone A", "100.64.0.10");
+    const b = await addDevice(entryPort, "Phone B", "100.64.0.11");
+    const session = await entryCall(entryPort, "POST", "/api/sessions", { cookie: a.cookie, body: {} });
+    const sessionId = session.body.sessionId ?? session.body.id;
+    const streamA = await openStream(entryPort, `/api/events/stream?sessionId=${sessionId}`, a.cookie);
+    const streamB = await openStream(entryPort, `/api/events/stream?sessionId=${sessionId}`, b.cookie);
+    expect(streamA.status).toBe(200);
+    expect(streamB.status).toBe(200);
+    const wsA = await openSocket(entryPort, "/api/live", a.cookie);
+    wsA.ws.send(JSON.stringify({ t: "hello", v: 1 }));
+    const wsB = await openSocket(entryPort, "/api/live", b.cookie);
+    wsB.ws.send(JSON.stringify({ t: "hello", v: 1 }));
+    const endedWithin = (promise: Promise<unknown>, ms = 1000): Promise<boolean> =>
+      Promise.race([promise.then(() => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms))]);
+
+    const putOut = await mainJson("DELETE", `/remote/devices/${a.id}`);
+    expect(putOut.status).toBe(200);
+    expect((putOut.body.devices as Array<{ id: string }>).some((row) => row.id === a.id)).toBe(false);
+    expect(await endedWithin(streamA.end)).toBe(true);
+    expect(await endedWithin(wsA.closed)).toBe(true);
+    expect((await entryCall(entryPort, "GET", "/api/sessions", { cookie: a.cookie })).status).toBe(401);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(wsB.ws.readyState).toBe(WebSocketClient.OPEN);
+    expect(await endedWithin(streamB.end, 50)).toBe(false);
+
+    const all = await mainJson("DELETE", "/remote/devices");
+    expect(all.status).toBe(200);
+    expect(all.body.devices).toEqual([]);
+    expect(await endedWithin(streamB.end)).toBe(true);
+    expect(await endedWithin(wsB.closed)).toBe(true);
+    expect((await entryCall(entryPort, "GET", "/api/sessions", { cookie: b.cookie })).status).toBe(401);
+
+    const c = await addDevice(entryPort, "Phone C", "100.64.0.12");
+    const leave = await entryCall(entryPort, "POST", "/sign-in/leave", { cookie: c.cookie, body: {} });
+    expect(leave.status).toBe(204);
+    expect((await entryCall(entryPort, "GET", "/api/sessions", { cookie: c.cookie })).status).toBe(401);
+    expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
+  });
+
+  it("C22 stop, plugin off and server close leave no listener, no open connection and no child", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const stopPids = new Set(childPids());
+    const stopped = await mainJson("POST", "/remote/stop");
+    expect(stopped.body.status).toBe("off");
+    await until(async () => (await entryCall(entryPort, "GET", "/sign-in").then(() => false, () => true)));
+    await until(() => [...stopPids].every((pid) => !alive(pid)) || undefined);
+    expect(commands().some((args) => args[0] === "serve" && args.includes("off"))).toBe(true);
+
+    // Plugin off: start again, then disable the plugin.
+    await startDeviceBoot();
+    const offPort = (await state()).port as number;
+    const offPids = new Set(childPids());
+    const disabled = await mainJson("POST", "/plugins/remote/disable", {});
+    expect(disabled.status).toBeLessThan(300);
+    await until(async () => (await entryCall(offPort, "GET", "/sign-in").then(() => false, () => true)));
+    await until(() => [...offPids].every((pid) => !alive(pid)) || undefined);
+
+    // Server close.
+    const enabled = await mainJson("POST", "/plugins/remote/enable", {});
+    expect(enabled.status).toBeLessThan(300);
+    const closePort = await startDeviceBoot();
+    const closePids = new Set(childPids());
+    await close();
+    await until(async () => (await entryCall(closePort, "GET", "/sign-in").then(() => false, () => true)));
+    await until(() => [...closePids].every((pid) => !alive(pid)) || undefined);
+    await boot();
+  });
+
+  it("C24 after a restart it opens on the same port and the same cookie enters; a taken port stays closed", async () => {
+    const root = join(workRoot, "restart-data");
+    const probe = await freePort();
+    await close();
+    await boot({ root });
+    if ((await state()).status === "on") {
+      expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    }
+    expect((await mainJson("PUT", "/remote/settings", { port: probe, restore: true, open: false })).status).toBe(200);
+    const started = await startRemote();
+    expect(started.status).toBe(200);
+    const first = await until(async () => {
+      const current = await state();
+      return current.status === "on" ? current : undefined;
+    });
+    expect(first.port).toBe(probe);
+    const { cookie } = await addDevice(first.port, "Phone restart");
+    expect((await entryCall(first.port, "GET", "/api/sessions", { cookie })).status).toBe(200);
+    await close();
+
+    // Same data root: restore opens on the same port without asking.
+    await boot({ root });
+    const restored = await until(async () => {
+      const current = await state();
+      if (current.status === "on") return current;
+      if (current.status === "failed" || current.status === "missing") {
+        throw new Error(`restore went ${current.status}: ${JSON.stringify(current.missing)} ${current.reason ?? ""}`);
+      }
+      return undefined;
+    });
+    expect(restored.port).toBe(probe);
+    expect((await entryCall(restored.port, "GET", "/api/sessions", { cookie })).status).toBe(200);
+    await close();
+
+    // Port taken: it stays closed and says so.
+    const holder = createTcpServer();
+    await new Promise<void>((resolve, reject) => {
+      holder.once("error", reject);
+      holder.listen(probe, "127.0.0.1", () => resolve());
+    });
+    try {
+      await boot({ root });
+      const blocked = await until(async () => {
+        const current = await state();
+        return current.status === "failed" || current.status === "missing" ? current : undefined;
+      });
+      expect(blocked.missing?.code).toBe("port");
+      expect(`${blocked.reason ?? ""} ${blocked.missing?.message ?? ""}`).toContain("in use");
+      expect(blocked.port).toBeNull();
+      await close();
+    } finally {
+      await new Promise<void>((resolve) => holder.close(() => resolve()));
+    }
+    // Freed again: restore opens on the same port.
+    await boot({ root });
+    const again = await until(async () => {
+      const current = await state();
+      return current.status === "on" ? current : undefined;
+    });
+    expect(again.port).toBe(probe);
+    expect((await entryCall(again.port, "GET", "/api/sessions", { cookie })).status).toBe(200);
+  });
+
+  it("C15 the cookie comes once with its flags; the row has its hash; no generated route reaches it", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const id = await askToEnter(entryPort, "Tablet");
+    const cookie = await admit(entryPort, id);
+    // A second question does not give the cookie again.
+    const again = await entryCall(entryPort, "GET", `/sign-in/ask/${id}`);
+    expect(again.body).toEqual({ state: "admitted" });
+    expect(again.headers["set-cookie"]).toBeUndefined();
+    const devices = Service.get<any>("harness-remote-devices");
+    const cached = [...(devices.devices as Map<string, { tokenHash: string; id: string }>).values()];
+    const row = cached.find((entry) => entry.tokenHash === createHash("sha256").update(cookie, "utf8").digest("hex"));
+    expect(row).toBeDefined();
+    expect(JSON.stringify(cached)).not.toContain(cookie);
+    expect((await mainJson("GET", `/harness-remote-devices/${row!.id}`)).status).toBe(404);
+    expect((await mainJson("GET", "/harness-remote-settings/remote")).status).toBe(404);
+  });
+});
+
+async function freePort(): Promise<number> {
+  const probe = createTcpServer();
+  await new Promise<void>((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => resolve());
+  });
+  const port = (probe.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  return port;
+}
+
+async function rawUpgrade(
+  port: number,
+  path: string,
+  headers: Record<string, string>,
+  cookie?: string
+): Promise<{ text: string; socket: Socket }> {
+  return new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1", () => {
+      socket.write(
+        [
+          `GET ${path} HTTP/1.1`,
+          `Host: ${HOST}`,
+          "Connection: Upgrade",
+          "Upgrade: websocket",
+          "Sec-WebSocket-Version: 13",
+          "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+          `Origin: ${ORIGIN}`,
+          ...(cookie ? [`Cookie: __Host-harness-device=${cookie}`] : []),
+          ...Object.entries(headers).map(([key, value]) => `${key}: ${value}`),
+          "",
+          "",
+        ].join("\r\n")
+      );
+    });
+    let text = "";
+    socket.on("data", (chunk) => {
+      text += chunk.toString("utf8");
+      resolve({ text, socket });
+    });
+    socket.on("close", () => resolve({ text, socket }));
+    socket.on("error", () => resolve({ text, socket }));
+  });
+}
+
+async function runGuardsWithoutToken(): Promise<void> {
+  const port = await startDeviceBoot();
+  const { cookie } = await addDevice(port, "Guard phone");
+  const sessions = await entryCall(port, "GET", "/api/sessions", { cookie });
+  expect(sessions.status).toBe(200);
+  const created = await entryCall(port, "POST", "/api/sessions", { cookie, body: {} });
+  expect(created.status).toBeLessThan(300);
+  const sessionId = created.body.sessionId ?? created.body.id;
+  const one = await entryCall(port, "GET", `/api/sessions/${sessionId}`, { cookie });
+  expect(one.status).toBe(200);
+  const plugin = await entryCall(port, "GET", "/api/general-settings", { cookie });
+  expect(plugin.status).toBe(200);
+  const stream = await openStream(port, `/api/events/stream?sessionId=${sessionId}`, cookie);
+  expect(stream.status).toBe(200);
+  const updates = await openSocket(port, "/api/updates", cookie);
+  updates.ws.send(JSON.stringify({ topics: [] }));
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  expect(updates.ws.readyState).toBe(WebSocketClient.OPEN);
+  updates.ws.close();
+  const live = await openSocket(port, "/api/live", cookie);
+  live.ws.send(JSON.stringify({ t: "hello", v: 1 }));
+  const ready = await new Promise<any>((resolve) => live.ws.once("message", (data) => resolve(JSON.parse(String(data)))));
+  expect(ready).toMatchObject({ t: "ready" });
+  live.ws.close();
+  await mainJson("POST", "/remote/stop");
+}
