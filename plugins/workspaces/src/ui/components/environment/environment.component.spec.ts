@@ -51,6 +51,9 @@ async function withFiles(provider: string) {
 it("C28 opens an instruction file", async () => {
   const { fixture, openFile, close, root } = await withFiles("vendor");
   expect(root.querySelectorAll("li button")).toHaveLength(1);
+  const file = root.querySelector<HTMLButtonElement>("li button")!;
+  expect(file.className).toContain("truncate");
+  expect(file.className).not.toContain("inline-flex");
   expect(root.textContent).toContain("~/CLAUDE.md");
   root.querySelector<HTMLButtonElement>("li button")!.click();
   expect(openFile).toHaveBeenCalledWith("AGENTS.md");

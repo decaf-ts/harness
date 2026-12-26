@@ -18,7 +18,7 @@ async function mount(answer: object, status = 200) {
     await new Promise((resolve) => setTimeout(resolve));
   }
   fixture.detectChanges();
-  return { fetch, text: (fixture.nativeElement as HTMLElement).textContent!.trim() };
+  return { fetch, root: fixture.nativeElement as HTMLElement, text: (fixture.nativeElement as HTMLElement).textContent!.trim() };
 }
 
 const base = { id: "p", label: "P", kind: "key", alert: "normal", stale: false };
@@ -29,10 +29,16 @@ it("C33 account of the provider", async () => {
     status: "ok",
     plan: "Pro",
     balance: { remaining: 12.5, currency: "USD" },
-    windows: [{ kind: "5h", usedPercent: 40, remainingPercent: 60, resetsAt: "2026-01-02T03:00:00Z" }],
+    windows: [
+      { kind: "5h", usedPercent: 40, remainingPercent: 60, resetsAt: "2026-01-02T03:00:00Z" },
+      { kind: "week", model: "a very long model name that should be cut", usedPercent: 10, remainingPercent: 90, resetsAt: null },
+    ],
   });
   expect(full.fetch.mock.calls[0]![0]).toBe("http://x/usage/accounts/my%20vendor");
-  for (const part of ["Pro", "$12.50", "5h", "account.left", "account.resets"]) expect(full.text).toContain(part);
+  for (const part of ["Pro", "$12.50", "5h", "account.window.week", "account.left", "account.resets"]) expect(full.text).toContain(part);
+  const week = [...full.root.querySelectorAll("span")].find((span) => span.textContent!.includes("account.window.week"))!;
+  expect(week.className).toContain("truncate");
+  expect(week.nextElementSibling!.className).toContain("shrink-0");
   expect(full.text).not.toContain("account.readAt");
   expect((await mount({ ...base, status: "timeout", stale: true, fetchedAt: 1_700_000_000_000 })).text).toContain("account.readAt");
   for (const status of ["unauthorized", "rate-limited", "timeout", "blocked", "unreadable", "unavailable"]) {

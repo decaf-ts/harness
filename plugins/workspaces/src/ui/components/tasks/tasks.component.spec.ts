@@ -116,6 +116,23 @@ it("F2 forgets a stopped task once it leaves the list", async () => {
   fixture.destroy();
 });
 
+it("F3 says it is waiting while the list cannot be followed", async () => {
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService(),
+      { provide: SESSION_INFO_TRANSPORT, useValue: { tasks: vi.fn().mockResolvedValue({ running: [], ended: 0 }) } },
+      { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
+    ],
+  });
+  const fixture = TestBed.createComponent(DcfHarnessWorkspacesTasksComponent);
+  fixture.componentRef.setInput("sessionId", "s1");
+  fixture.detectChanges();
+  const root = fixture.nativeElement as HTMLElement;
+  expect(root.querySelector('[role="status"]')).not.toBeNull();
+  expect(root.textContent).toContain("harness.workspace.rightPanel.loading");
+  fixture.destroy();
+});
+
 it("shows zero below zero and hours from one hour", () => {
   expect(formatElapsed(-5)).toBe("0:00");
   expect(formatElapsed(3_723_000)).toBe("1:02:03");

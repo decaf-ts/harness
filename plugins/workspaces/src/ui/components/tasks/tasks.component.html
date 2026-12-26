@@ -1,5 +1,5 @@
-@if (failed() || (answer() && (answer()!.running.length || answer()!.ended))) {
-  <ngx-decaf-harness-info-group title="harness.workspace.info.tasks.title" data-testid="info-tasks" [failed]="failed()" (retryEvent)="load()">
+@if (failed() || !answer() || (answer() && (answer()!.running.length || answer()!.ended))) {
+  <ngx-decaf-harness-info-group title="harness.workspace.info.tasks.title" data-testid="info-tasks" [failed]="failed()" [loading]="!answer() && !failed()" (retryEvent)="load()">
     <ul #list tabindex="-1" [class]="theme.list">
       @for (task of answer()?.running ?? []; track task.id) {
         <li>

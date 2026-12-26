@@ -158,7 +158,7 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-tracking-wide-xl` | `--dcf-harness-tracking-widest` | `--tracking-widest` | `0.12em` | `0.12em` | `--dcf-tracking-wide-xl` tokens.css:352 |
 | `--dcf-elevation-sm` | `--dcf-harness-shadow-theme-xs` | `--shadow-theme-xs` | `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` | `0 1px 0 color-mix(in oklch, oklch(0.210 0.002 250) 35%, transparent)` | `--dcf-elevation-sm` tokens.css:362, 624 |
 
-## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 76 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 77 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
@@ -226,6 +226,7 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-color-term-white` | `--dcf-harness-color-term-white` | — (new harness token) | `#666d75` | `#d7dae0` | `--dcf-color-term-white` tokens.css:198, 594 |
 | `--dcf-color-term-yellow` | `--dcf-harness-color-term-yellow` | — (new harness token) | `#87660f` | `#e5c34b` | `--dcf-color-term-yellow` tokens.css:199, 595 |
 | `--dcf-color-text-danger` | `--dcf-harness-color-text-danger` | — (new harness token) | `#9d0006` | `#ff8a80` | `--dcf-color-text-danger` tokens.css:328, 1057 |
+| — (new harness token) | `--dcf-harness-color-text-warning` | — (new harness token) | `#c2412d` | `#f58a6f` | warning text counterpart of `--dcf-color-text-danger`; `--dcf-harness-color-warning` is 4.29:1 on the dark elevated panel, so text uses this role tokens.css:119, 305 |
 | — (new harness token) | `--dcf-harness-color-text-success` | — (new harness token) | `#166534` | `#4ade80` | success text counterpart of `--dcf-color-text-danger` tokens.css:344, 1075 |
 | — (new harness token) | `--dcf-harness-color-text-on-success` | — (new harness token) | `#041a0c` | `#041a0c` | dark ink for text on the success fill in both palettes tokens.css:345, 1076 |
 | `--dcf-color-text-markdown-link-hover` | `--dcf-harness-color-text-markdown-link-hover` | — (new harness token) | `#295984` | `#88b8e5` | `--dcf-color-text-markdown-link-hover` tokens.css:211, 596 |

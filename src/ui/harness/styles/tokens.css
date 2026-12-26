@@ -116,6 +116,7 @@
   --dcf-harness-color-term-white: #666d75;
   --dcf-harness-color-term-yellow: #87660f;
   --dcf-harness-color-text-danger: #9d0006;
+  --dcf-harness-color-text-warning: #c2412d;
   --dcf-harness-color-text-markdown-link-hover: #295984;
   --dcf-harness-color-text-success: #166534;
   --dcf-harness-color-text-on-success: #041a0c;
@@ -301,6 +302,7 @@
   --dcf-harness-color-term-white: #d7dae0;
   --dcf-harness-color-term-yellow: #e5c34b;
   --dcf-harness-color-text-danger: #ff8a80;
+  --dcf-harness-color-text-warning: #f58a6f;
   --dcf-harness-color-text-markdown-link-hover: #88b8e5;
   --dcf-harness-color-text-success: #4ade80;
   --dcf-harness-color-text-on-success: #041a0c;

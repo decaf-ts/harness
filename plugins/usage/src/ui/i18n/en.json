@@ -81,6 +81,11 @@
           "left": "{percent}% left",
           "resets": "Renews {date}",
           "readAt": "Numbers read {date}",
+          "window": {
+            "week": "Week",
+            "window": "Window",
+            "quota": "Quota"
+          },
           "status": {
             "unauthorized": "The provider refused the key.",
             "rate-limited": "The provider asked to wait before asking again.",

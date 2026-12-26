@@ -36,5 +36,5 @@ export const harnessInfoRowTheme = {
   value: "min-w-0 truncate text-right text-[var(--dcf-harness-fg)]",
   mono: "min-w-0 truncate text-right font-mono text-xs text-[var(--dcf-harness-fg)]",
   muted: "text-xs text-[var(--dcf-harness-fg-muted)]",
-  link: "inline-flex min-h-6 cursor-pointer items-center rounded text-[var(--dcf-harness-fg)] underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+  link: "inline-block min-h-6 cursor-pointer rounded text-[var(--dcf-harness-fg)] underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
 } as const satisfies IHarnessInfoRowTheme;

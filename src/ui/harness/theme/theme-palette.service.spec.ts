@@ -137,7 +137,7 @@ describe("ThemePaletteService", () => {
 
   it.each(modes)("$name: state and code colours are readable", ({ page, palette }) => {
     const tokens = rule(buildPaletteStylesheet(), page);
-    for (const name of ["color-text-danger", "color-text-success"])
+    for (const name of ["color-text-danger", "color-text-success", "color-text-warning"])
       for (const surface of [palette.panel, palette.bg])
         expect(contrast(tokens[`--dcf-harness-${name}`], surface), name).toBeGreaterThanOrEqual(4.5);
     for (const name of ["color-danger", "color-success", "color-warning", "color-info"])

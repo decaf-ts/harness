@@ -493,6 +493,11 @@ const HARNESS_PAIRS: Array<{ label: string; fg: string; bg: string }> = [
     fg: "--dcf-harness-color-primary-contrast",
     bg: "--dcf-harness-color-primary",
   },
+  {
+    label: "text-warning on popover",
+    fg: "--dcf-harness-color-text-warning",
+    bg: "--dcf-harness-color-bg-elevated",
+  },
 ];
 
 const STRONG_STATES = [
@@ -838,11 +843,11 @@ describe("[C14] owner precondition and token rename state", () => {
     expect(status).toBe("");
   });
 
-  it("renames tokens.css to 119 distinct --dcf-harness-* names with no legacy declarations", () => {
+  it("renames tokens.css to 120 distinct --dcf-harness-* names with no legacy declarations", () => {
     expect(tokensCss.includes("--dcfh-")).toBe(false);
-    expect(lightTokens.size).toBe(119);
+    expect(lightTokens.size).toBe(120);
     const allNames = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
-    expect(allNames.size).toBe(119);
+    expect(allNames.size).toBe(120);
     for (const name of allNames) {
       expect(name.startsWith("--dcf-harness-")).toBe(true);
     }
@@ -912,10 +917,10 @@ describe("[C26] declared and referenced harness names join", () => {
   });
 });
 
-describe("[C27] tokens.css declares the 119 harness names from Tables A and B", () => {
+describe("[C27] tokens.css declares the 120 harness names from Tables A and B", () => {
   it("matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*", () => {
-    expect(tableB).toHaveLength(76);
-    expect(expectedTokens.size).toBe(119);
+    expect(tableB).toHaveLength(77);
+    expect(expectedTokens.size).toBe(120);
     expect(new Set(lightTokens.keys())).toEqual(new Set(expectedTokens.keys()));
     for (const [name, expected] of expectedTokens) {
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));

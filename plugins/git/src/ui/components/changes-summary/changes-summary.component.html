@@ -1,8 +1,9 @@
-@if (info.failed() || summary()) {
+@if (info.failed() || !info.status() || summary()) {
   <ngx-decaf-harness-info-group
     title="harness.git.info.changes"
     data-testid="info-changes"
     [failed]="info.failed()"
+    [loading]="!info.status() && !info.failed()"
     [empty]="summary() && !summary()!.files ? 'harness.git.info.clean' : null"
     (retryEvent)="info.reload()"
   >

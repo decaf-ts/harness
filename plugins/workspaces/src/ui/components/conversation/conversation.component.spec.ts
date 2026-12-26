@@ -38,4 +38,7 @@ it("C22 keeps what the old card showed, and C23 a failed cost says so and asks a
   for (const text of ["$1.50", "11", "22", "info.calls", "info.budgetState.ok", "capped"]) {
     expect(root.textContent).toContain(text);
   }
+  const capped = [...root.querySelectorAll("span")].find((span) => span.textContent === "capped")!;
+  expect(capped.className).toContain("truncate");
+  expect(capped.nextElementSibling!.className).toContain("shrink-0");
 });

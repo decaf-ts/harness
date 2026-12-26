@@ -81,6 +81,11 @@
           "left": "{percent}% restantes",
           "resets": "Renova em {date}",
           "readAt": "Números lidos em {date}",
+          "window": {
+            "week": "Semana",
+            "window": "Janela",
+            "quota": "Cota"
+          },
           "status": {
             "unauthorized": "O fornecedor recusou a chave.",
             "rate-limited": "O fornecedor pediu para esperar antes de perguntar de novo.",

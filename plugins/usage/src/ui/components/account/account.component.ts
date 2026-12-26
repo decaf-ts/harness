@@ -13,6 +13,7 @@ import { USAGE_ACCOUNT_TRANSPORT, UsageAccountClient, type UsageAccountTransport
 import { harnessUsageAccountTheme } from "./theme";
 
 const STATUSES: readonly AccountStatus[] = ["unauthorized", "rate-limited", "timeout", "blocked", "unreadable", "unavailable"];
+const WINDOW_KINDS: readonly string[] = ["week", "window", "quota"];
 
 /**
  * @description Account of the provider of a conversation (`ngx-decaf-harness-usage-account`)
@@ -63,6 +64,11 @@ export class DcfHarnessUsageAccountComponent {
     } catch {
       return `${amount} ${balance.currency}`;
     }
+  }
+
+  /** Translation key of a quota name of the closed list; the raw name for anything else. */
+  protected windowKey(kind: string): string {
+    return WINDOW_KINDS.includes(kind) ? `harness.ai.usage.account.window.${kind}` : kind;
   }
 
   protected date(value: string | number | null | undefined): string {

@@ -81,8 +81,8 @@
       }
       @for (entry of cappedProviders(); track entry.provider) {
         <div [class]="rows.row">
-          <span [class]="rows.label">{{ entry.provider }}</span>
-          <span [class]="rows.value">{{ formatMoney(entry.spent, entry.currency) + ' / ' + formatMoney(entry.cap ?? 0, entry.currency) }}</span>
+          <span [class]="theme.label">{{ entry.provider }}</span>
+          <span [class]="theme.number">{{ formatMoney(entry.spent, entry.currency) + ' / ' + formatMoney(entry.cap ?? 0, entry.currency) }}</span>
         </div>
         <ngx-decaf-progress size="small" [class]="theme.progress" [value]="(entry.usageRatio ?? 0) * 100" [max]="100" [ariaLabel]="entry.provider" />
       }

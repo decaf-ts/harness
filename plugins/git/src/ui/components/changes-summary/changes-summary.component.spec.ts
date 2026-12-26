@@ -21,6 +21,25 @@ const entries = [
   { path: "img", xy: " M", unstaged: { binary: true } },
 ];
 
+it("F3 says it is waiting while the changes cannot be followed", async () => {
+  TestBed.configureTestingModule({
+    providers: [
+      DcfHarnessGitInfoService,
+      provideTranslateService(),
+      { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
+      { provide: GIT_TRANSPORT, useValue: { status: vi.fn(() => new Promise(() => undefined)) } },
+      { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
+    ],
+  });
+  const fixture = TestBed.createComponent(DcfHarnessGitChangesSummaryComponent);
+  fixture.componentRef.setInput("workspaceId", "w1");
+  fixture.detectChanges();
+  const root = fixture.nativeElement as HTMLElement;
+  expect(root.querySelector('[role="status"]')).not.toBeNull();
+  expect(root.textContent).toContain("harness.workspace.rightPanel.loading");
+  fixture.destroy();
+});
+
 it("C32 branch and changes from one read", async () => {
   let changed = (): void => undefined;
   const status = vi.fn().mockResolvedValue({ isRepo: true, branch: "main", entries, truncated: false });

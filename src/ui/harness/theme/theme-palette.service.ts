@@ -131,6 +131,7 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
     [mix(p.text, dark ? 2 : 3), "decaf-tint-color"],
     [danger, "color-danger color-status-exited"],
     [text(p.red), "color-text-danger"],
+    [text(p.orange), "color-text-warning"],
     [textOn(danger), "alias-text-on-danger"],
     [success, "color-success color-status-ready"],
     [text(p.green), "color-text-success"],
