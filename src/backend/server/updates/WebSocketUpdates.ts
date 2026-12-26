@@ -10,6 +10,7 @@ import { UPDATES_CODE, UPDATES_LIMITS, UPDATES_PATH, updatePiece } from "../../.
 import type { UpdateSourceService } from "../../core/updates/UpdateSourceService";
 import type { DoorEntry } from "../live/LiveDoor";
 import type { UpdateSubscriptions } from "./UpdateSubscriptions";
+import { deviceMayObserveTopic } from "../../../shared/remote/device-routes";
 
 /** What {@link WebSocketUpdates} needs from the server. */
 export interface WebSocketUpdatesOptions {
@@ -154,7 +155,8 @@ export class WebSocketUpdates implements DoorEntry {
           subscriptions.matches(page, `${String(name)}.${String(event)}.${String(id)}`);
         adapter.observe(observer, asked);
       }
-      const accepted = await sources.accept(message.topics);
+      const topics = message.topics.filter((topic) => deviceMayObserveTopic(visitor, topic));
+      const accepted = await sources.accept(topics);
       if (socket.readyState === socket.OPEN) subscriptions.upsert(page, accepted);
     };
 

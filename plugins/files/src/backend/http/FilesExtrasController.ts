@@ -6,8 +6,6 @@ import { FilesForbiddenError } from "../../shared/errors";
 import type { FilesExtraJob, FilesExtraRemoval, FilesExtraSummary } from "../../shared/extras";
 import { decideLocalOnlyAccess } from "../open";
 import { FilesExtrasService } from "../services/FilesExtrasService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 interface PeerRequest {
   readonly socket?: { readonly remoteAddress?: string };
 }
@@ -69,7 +67,6 @@ export class FilesExtrasController {
    * @param {ExtrasResponse} response - `202` when this request started it, else `200`.
    * @returns {Promise<void>} answers the job state.
    */
-  @ComputerOnly()
   @Post(":id/install")
   async install(
     @Param("id") id: string,
@@ -88,7 +85,6 @@ export class FilesExtrasController {
    * @param {PeerRequest} request - the peer must be this machine.
    * @returns {Promise<FilesExtraJob>} the job state.
    */
-  @ComputerOnly()
   @Delete(":id/install")
   cancel(@Param("id") id: string, @Req() request: PeerRequest): Promise<FilesExtraJob> {
     requireLocal(request);
@@ -101,7 +97,6 @@ export class FilesExtrasController {
    * @param {PeerRequest} request - the peer must be this machine.
    * @returns {Promise<FilesExtraRemoval>} its state.
    */
-  @ComputerOnly()
   @Delete(":id")
   remove(@Param("id") id: string, @Req() request: PeerRequest): Promise<FilesExtraRemoval> {
     requireLocal(request);

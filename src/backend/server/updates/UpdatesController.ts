@@ -8,12 +8,14 @@ import {
   OBSERVER_EVENTS_OPTIONS,
   ObserverSubscriptionRegistry,
 } from "@decaf-ts/for-nest";
-import { Body, Controller, Inject, Post, type DynamicModule, type MessageEvent } from "@nestjs/common";
+import { Body, Controller, Inject, Post, Req, type DynamicModule, type MessageEvent } from "@nestjs/common";
 import type { Observable } from "rxjs";
 import { HarnessError } from "../../../shared/errors";
 import { UPDATES_LIMITS, UPDATES_PATH } from "../../../shared/updates";
 import { UPDATES_ALIAS, type UpdateSourceService } from "../../core/updates/UpdateSourceService";
 import type { UpdateSubscriptions } from "./UpdateSubscriptions";
+import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
+import { deviceMayObserveTopic } from "../../../shared/remote/device-routes";
 
 /**
  * @description decaf's event stream without its route by model
@@ -55,13 +57,18 @@ export class UpdatesController extends EventsSubscriptionController {
    * @throws {HarnessError} 400 without a list or above 256 topics.
    */
   @Post("subscribe")
-  override async subscribe(@Body() body: { topics?: string[] }): Promise<Record<string, any>> {
+  override async subscribe(
+    @Body() body: { topics?: string[] },
+    @Req() request?: { headers?: object }
+  ): Promise<Record<string, any>> {
     const topics = body?.topics;
     if (!Array.isArray(topics) || topics.length > UPDATES_LIMITS.topics) {
       throw new HarnessError(`"topics" must be a list of at most ${UPDATES_LIMITS.topics}`, "ValidationError", 400);
     }
+    const visitor = request ? remoteVisitorOf({ headers: request.headers }) : undefined;
+    const allowed = topics.filter((topic) => deviceMayObserveTopic(visitor, topic));
     const sources = Service.get<UpdateSourceService>("harness-update-sources");
-    return super.subscribe({ topics: await sources.accept(topics) });
+    return super.subscribe({ topics: await sources.accept(allowed) });
   }
 }
 

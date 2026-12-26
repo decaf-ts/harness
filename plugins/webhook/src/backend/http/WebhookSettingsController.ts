@@ -14,8 +14,6 @@ import { WebhookForbiddenError } from "../../shared/errors.js";
 import { WebhookRuntimeService } from "../services/WebhookRuntimeService.js";
 import { WebhookSettingsService } from "../services/WebhookSettingsService.js";
 import { decideWebhookAccess } from "./local-access.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 interface WebhookHttpRequest {
   readonly socket?: { readonly remoteAddress?: string };
 }
@@ -69,7 +67,6 @@ export class WebhookSettingsController {
    * @return {Promise<WebhookSettingsResponse>} the saved settings and registered rule ids.
    * @method save
    */
-  @ComputerOnly()
   @Post("settings")
   async save(
     @Body() body: unknown,

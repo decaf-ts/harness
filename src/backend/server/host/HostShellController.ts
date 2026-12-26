@@ -10,16 +10,12 @@ import {
 import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
 import { HostAccessGuard } from "./access";
 import { StaticShellService } from "./StaticShellService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 interface HostShellRequest {
   readonly url?: string;
   readonly method?: string;
 }
 
 const SHELL_PREFIX = "/host/shell";
-
-@ComputerOnly()
 @Controller("host")
 @UseGuards(HostAccessGuard)
 export class HostShellController {

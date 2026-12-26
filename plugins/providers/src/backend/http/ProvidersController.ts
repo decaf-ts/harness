@@ -25,8 +25,6 @@ import type {
 } from "../../shared/contracts";
 import { ProviderValidationError } from "../../shared/errors";
 import { ProvidersService } from "../services/ProvidersService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 function providers(): ProvidersService {
   return Service.get<ProvidersService>("harness-providers");
 }
@@ -89,7 +87,6 @@ export class ProvidersController {
    * @param {ProviderWriteRequest} body - the provider descriptor.
    * @return {Promise<ProviderSettingsView>} the created provider.
    */
-  @ComputerOnly()
   @Post()
   create(@Body() body: ProviderWriteRequest): Promise<ProviderSettingsView> {
     return providers().create(body, this.context);
@@ -122,7 +119,6 @@ export class ProvidersController {
    * @param {ProviderUpdateRequest} body - the fields to replace.
    * @return {Promise<ProviderSettingsView>} the updated provider.
    */
-  @ComputerOnly()
   @Put(":id")
   update(
     @Param("id") id: string,
@@ -137,7 +133,6 @@ export class ProvidersController {
    * @param {ProviderSettingsSave} body - the provider id and field values.
    * @return {Promise<ProviderSettingsView>} the updated provider.
    */
-  @ComputerOnly()
   @Put(":id/settings")
   saveSettings(
     @Param("id") id: string,
@@ -154,7 +149,6 @@ export class ProvidersController {
    * @param {string} id - the provider id.
    * @return {Promise<ProviderRemovalResult>} deletion result and pinned sessions.
    */
-  @ComputerOnly()
   @Delete(":id")
   remove(@Param("id") id: string): Promise<ProviderRemovalResult> {
     return providers().remove(id, this.context);

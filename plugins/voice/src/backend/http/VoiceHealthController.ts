@@ -6,8 +6,6 @@ import { VoiceForbiddenError } from "../../shared/errors.js";
 import type { VoiceHealthView, VoiceInstallState } from "../../shared/health.js";
 import { decideVoiceAccess } from "../loopback.js";
 import type { VoiceHealthService } from "../services/VoiceHealthService.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 /** Request carrying the peer socket address, as Nest hands it over. */
 interface VoiceHttpRequest {
   readonly socket?: { readonly remoteAddress?: string };
@@ -43,7 +41,6 @@ export class VoiceHealthController {
   }
 
   /** Starts the repair of one row. */
-  @ComputerOnly()
   @Post(":id/fix")
   @HttpCode(202)
   fix(@Param("id") id: string, @Req() request: VoiceHttpRequest): Promise<VoiceInstallState> {
@@ -52,7 +49,6 @@ export class VoiceHealthController {
   }
 
   /** Stops the repair of one row. */
-  @ComputerOnly()
   @Post(":id/cancel")
   @HttpCode(200)
   cancel(@Param("id") id: string, @Req() request: VoiceHttpRequest): Promise<VoiceInstallState> {

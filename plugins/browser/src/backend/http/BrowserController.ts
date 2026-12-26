@@ -14,8 +14,6 @@ import type { BrowserInstallService } from "../services/BrowserInstallService.js
 import type { BrowserRuntimeService } from "../services/BrowserRuntimeService.js";
 import type { BrowserSettingsService } from "../services/BrowserSettingsService.js";
 import type { ChromeResolverService } from "../services/ChromeResolverService.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 /** Response surface the routes write to. */
 export interface IBrowserHttpResponse extends ISseResponse {
   status(code: number): IBrowserHttpResponse;
@@ -94,7 +92,6 @@ export class BrowserController {
    * @param {IBrowserHttpResponse} response - `202` with the state when the install started, `200`
    * when one runs or a browser is already there, `422` when no build exists for the machine.
    */
-  @ComputerOnly()
   @Post("chrome/install")
   async startInstall(@Res() response: IBrowserHttpResponse): Promise<void> {
     try {
@@ -130,7 +127,6 @@ export class BrowserController {
    * @description Cancel the install; during the system-libraries step only that step.
    * @param {IBrowserHttpResponse} response - `200` with the resulting state.
    */
-  @ComputerOnly()
   @Delete("chrome/install")
   async cancelInstall(@Res() response: IBrowserHttpResponse): Promise<void> {
     await this.answer(response, () => installService().cancel());
@@ -201,7 +197,6 @@ export class BrowserController {
    * @param {IBrowserHttpResponse} response - `200 {ok: true}`, `404` without an open stream,
    * `422` on a malformed command, `423` on a refused address.
    */
-  @ComputerOnly()
   @Post("view/:viewId/:command")
   async command(
     @Param("viewId") viewId: string,

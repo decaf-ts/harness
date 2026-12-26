@@ -37,8 +37,6 @@ import {
   TerminalSseWriter,
   type TerminalSseResponse,
 } from "../services/TerminalLiveService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 interface ApprovalAccessServiceLike {
   verify(headers?: ApprovalAccessHeaders): Promise<ApprovalAccessGrant>;
 }
@@ -303,7 +301,6 @@ export class TerminalController {
    * @param {TerminalSseResponse} response - raw response receiving the stream.
    * @returns {void}
    */
-  @ComputerOnly({ unless: "terminal" })
   @Get("live/:client")
   liveStream(
     @Param("client") client: string,
@@ -329,7 +326,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 TerminalInfo`.
    * @returns {Promise<void>} resolves once the terminal attached.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/attach")
   async attach(
     @Param("client") client: string,
@@ -348,7 +344,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 TerminalTranscript`.
    * @returns {void}
    */
-  @ComputerOnly({ unless: "terminal" })
   @Get("live/:client/transcript/:id")
   liveTranscript(
     @Param("client") client: string,
@@ -365,7 +360,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
    * @returns {Promise<void>} resolves once accepted.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/input")
   async liveInput(
     @Param("client") client: string,
@@ -388,7 +382,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 { cols, rows }`.
    * @returns {Promise<void>} resolves once resized.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/resize")
   async liveResize(
     @Param("client") client: string,
@@ -412,7 +405,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
    * @returns {void}
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/park")
   livePark(
     @Param("client") client: string,
@@ -430,7 +422,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
    * @returns {Promise<void>} resolves once closed.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/close")
   async liveClose(
     @Param("client") client: string,
@@ -448,7 +439,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
    * @returns {void}
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/watch")
   liveWatch(
     @Param("client") client: string,
@@ -466,7 +456,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 { skipped }`.
    * @returns {void}
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/skip-wait")
   liveSkipWait(
     @Param("client") client: string,
@@ -485,7 +474,6 @@ export class TerminalController {
    * @param {LiveHttpResponse} response - response receiving `200 TerminalInfo`.
    * @returns {void}
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("live/:client/pin")
   livePin(
     @Param("client") client: string,
@@ -508,7 +496,6 @@ export class TerminalController {
    * @description Report native terminal availability, shell and repair command
    * @returns {Promise<TerminalStatus>} backend status.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Get("status")
   terminalStatus(): Promise<TerminalStatus> {
     return live().status(this.context);
@@ -520,7 +507,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner when no identity header is present.
    * @returns {Promise<Array<TerminalPtyInfo>>} the owner-visible sessions.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Get("pty/sessions")
   ptySessions(
     @Headers() headers: Record<string, string | string[] | undefined>,
@@ -536,7 +522,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `snapshot` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("pty/sessions")
   ptyOpen(
     @Body() body: TerminalPtySpawnRequest = {},
@@ -566,7 +551,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `snapshot` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Get("pty/sessions/:id")
   ptySnapshot(
     @Param("id") id: string,
@@ -586,7 +570,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `output` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Get("pty/sessions/:id/read")
   ptyRead(
     @Param("id") id: string,
@@ -613,7 +596,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `ack` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("pty/sessions/:id/input")
   ptyInput(
     @Param("id") id: string,
@@ -644,7 +626,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `ack` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("pty/sessions/:id/signal")
   ptySignal(
     @Param("id") id: string,
@@ -670,7 +651,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `state` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("pty/sessions/:id/resize")
   ptyResize(
     @Param("id") id: string,
@@ -701,7 +681,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `state` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Post("pty/sessions/:id/close")
   ptyClose(
     @Param("id") id: string,
@@ -719,7 +698,6 @@ export class TerminalController {
    * @param {string} [owner] - local fallback owner.
    * @returns {Promise<object>} the `state` frame.
    */
-  @ComputerOnly({ unless: "terminal" })
   @Delete("pty/sessions/:id")
   ptyDelete(
     @Param("id") id: string,

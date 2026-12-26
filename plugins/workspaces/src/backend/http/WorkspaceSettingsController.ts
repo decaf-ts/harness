@@ -13,8 +13,6 @@ import {
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { WorkspaceSettingsValues } from "../../shared/settings";
 import { WorkspaceSettingsService, type ApprovalPinState } from "../services/WorkspaceSettingsService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 /**
  * @description REST controller of the workspace settings
  * @class WorkspaceSettingsController
@@ -88,7 +86,6 @@ export class WorkspaceSettingsController {
    * @return {Promise<ApprovalPinState>} the state after the change.
    * @method setPin
    */
-  @ComputerOnly()
   @Put("pin")
   async setPin(
     @Body() body: { enabled?: unknown; pin?: unknown; currentPin?: unknown },

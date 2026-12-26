@@ -26,8 +26,6 @@ import type {
   CreatorRequestView,
   PlanCreatorRequestInput,
 } from "../types.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 function pipeline(): CreatorPipelineService {
   return Service.get<CreatorPipelineService>(CREATOR_PIPELINE_SERVICE_KEY);
 }
@@ -81,7 +79,6 @@ async function requireApprovalAccess(
  * });
  * ```
  */
-@ComputerOnly()
 @Controller("creator")
 export class CreatorRequestsController {
   static readonly description =

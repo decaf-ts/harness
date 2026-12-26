@@ -12,17 +12,11 @@ import {
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { invokeRuntimeController } from "@decaf-ts/for-nest";
 import { parseWebhookIngressPath } from "@decaf-ts/harness-plugin-sdk/webhook-path";
-import {
-  computerOnlyOf,
-  remoteVisitorOf,
-} from "@decaf-ts/harness-plugin-sdk/shared";
+import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
+import { assertDeviceRoute } from "../../shared/remote/device-routes";
 import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
-import {
-  ComputerOnlyError,
-  HarnessError,
-  PluginRouteConflictError,
-} from "../../shared/errors";
+import { HarnessError, PluginRouteConflictError } from "../../shared/errors";
 
 export { PluginRouteConflictError };
 
@@ -154,8 +148,6 @@ export interface PluginRouteDescriptor {
   path: string;
   /** Handler receiving the raw request and response. */
   handler: PluginRouteHandler;
-  /** When true, the route is refused to a remote visitor (`403 ComputerOnlyError`). */
-  computerOnly?: boolean;
 }
 
 /**
@@ -290,10 +282,10 @@ function compileRoutePath(path: string): { regexp: RegExp; keys: string[] } {
     .filter(Boolean)
     .map((segment) => {
       if (segment.startsWith(":")) {
-        keys.push(segment.slice(1));
-        return "([^/]+)";
+        keys.push(segment.slice(1).replace(/\*$/, ""));
+        return segment.endsWith("*") ? "(.*)" : "([^/]+)";
       }
-      if (segment === "*") return "(.*)";
+      if (segment === "*" || /^\*\w+$/.test(segment)) return "(.*)";
       return segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     });
   const source = segments.length
@@ -717,14 +709,12 @@ export class PluginHttpRegistry {
           regexp: compiled.regexp,
           keys: compiled.keys,
           handler: descriptor.handler,
-          ...(descriptor.computerOnly === true ? { computerOnly: true } : {}),
         } as any);
       } else {
         bindings.push({
           ...base,
           kind: "static",
           handler: descriptor.handler,
-          ...(descriptor.computerOnly === true ? { computerOnly: true } : {}),
         } as any);
       }
     }
@@ -1066,11 +1056,7 @@ export class PluginHttpRegistry {
       }
       const visitor = remoteVisitorOf(request);
       if (visitor) {
-        const handler = (entry.controller as any)?.prototype?.[route.handlerName];
-        const mark = computerOnlyOf(handler, entry.controller);
-        if (mark && !(mark.unless === "terminal" && visitor.terminal)) {
-          throw new ComputerOnlyError();
-        }
+        assertDeviceRoute(visitor, String(request?.method ?? "GET"), route.path);
       }
       request.params = { ...(request.params ?? {}), ...params };
       const value = await invokeRuntimeController({
@@ -1190,10 +1176,8 @@ export class PluginHttpRegistry {
 
     if (route) {
       if (this.bindingActive(route)) {
-        if ((route as any).computerOnly === true && remoteVisitorOf(request)) {
-          this.computerOnly(response);
-          return;
-        }
+        const visitor = remoteVisitorOf(request);
+        if (visitor) assertDeviceRoute(visitor, String(request?.method ?? "GET"), route.path);
         try {
           const result = route.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
@@ -1210,12 +1194,13 @@ export class PluginHttpRegistry {
 
     if (dynamicMatch) {
       if (this.bindingActive(dynamicMatch.binding)) {
-        if (
-          (dynamicMatch.binding as any).computerOnly === true &&
-          remoteVisitorOf(request)
-        ) {
-          this.computerOnly(response);
-          return;
+        const visitor = remoteVisitorOf(request);
+        if (visitor) {
+          assertDeviceRoute(
+            visitor,
+            String(request?.method ?? "GET"),
+            dynamicMatch.binding.path
+          );
         }
         request.params = { ...(request.params ?? {}), ...dynamicMatch.params };
         try {
@@ -1348,26 +1333,6 @@ export class PluginHttpRegistry {
       );
     }
     return this.matchesPrefix(path, gate.prefixes);
-  }
-
-  private computerOnly(response: any): void {
-    const body = JSON.stringify({
-      statusCode: 403,
-      message: "This action is only available on this computer",
-      error: "ComputerOnlyError",
-    });
-    if (typeof response?.status === "function") {
-      response.status(403);
-      response.setHeader?.("content-type", "application/json; charset=utf-8");
-      response.setHeader?.("content-length", Buffer.byteLength(body, "utf8"));
-      response.end(body);
-      return;
-    }
-    if (response) {
-      response.statusCode = 403;
-      response.setHeader?.("content-type", "application/json; charset=utf-8");
-      response.end?.(body);
-    }
   }
 
   private notFound(response: any): void {

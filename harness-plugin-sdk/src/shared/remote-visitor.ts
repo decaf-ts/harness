@@ -32,7 +32,7 @@ export interface RemoteVisitor {
   readonly id: string;
   /** Name the owner saw when admitting the device. */
   readonly label: string;
-  /** Whether the device may use the terminal routes (`@ComputerOnly({ unless: "terminal" })`). */
+  /** Whether the device may use terminal and job routes (the one device list, terminal rules). */
   readonly terminal: boolean;
 }
 

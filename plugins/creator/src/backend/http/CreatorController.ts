@@ -12,8 +12,6 @@ import {
   CreatorRateLimitError,
   CreatorUnlockError,
 } from "../unlock/errors.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 interface CreatorUnlockBody {
   key?: unknown;
 }
@@ -48,7 +46,6 @@ function unlockService(): CreatorUnlockService {
  * console.log(status.unlocked);
  * ```
  */
-@ComputerOnly()
 @Controller("creator")
 export class CreatorController {
   static readonly description =

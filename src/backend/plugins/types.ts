@@ -66,8 +66,6 @@ export interface HarnessServerSurface {
   registerRoute?(route: {
     method?: string | readonly string[];
     path: string;
-    /** When true, a remote visitor is refused with 403. */
-    computerOnly?: boolean;
     handler: (
       request: any,
       response: any,

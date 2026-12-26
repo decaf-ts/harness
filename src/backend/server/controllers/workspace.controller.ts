@@ -27,8 +27,6 @@ import type {
   WorkspaceCreateRequest,
   WorkspaceFollowFrame,
 } from "../../core/workspace/types";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 function requireString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) {
     throw new HarnessError(
@@ -115,7 +113,6 @@ export class WorkspaceController {
   /**
    * @description List directories available to the filesystem picker.
    */
-  @ComputerOnly()
   @Get("picker/list")
   pickerList(@Query("path") path?: string) {
     return this.picker.list(path);
@@ -124,7 +121,6 @@ export class WorkspaceController {
   /**
    * @description Create a directory from the picker.
    */
-  @ComputerOnly()
   @Post("picker/create")
   pickerCreate(
     @Body() body: { path?: string; name?: string } = {}
@@ -146,7 +142,6 @@ export class WorkspaceController {
   /**
    * @description Create a workspace.
    */
-  @ComputerOnly()
   @Post()
   create(@Body() body: WorkspaceCreateRequest = {} as WorkspaceCreateRequest) {
     return this.workspaces.create(body);
@@ -310,7 +305,6 @@ export class WorkspaceController {
   /**
    * @description Delete a workspace; 404 when unknown.
    */
-  @ComputerOnly()
   @Delete(":id")
   async remove(@Param("id") id: string) {
     const deleted = await this.workspaces.delete(id);
@@ -335,7 +329,6 @@ export class WorkspaceController {
   /**
    * @description Move a workspace before another workspace.
    */
-  @ComputerOnly()
   @Post(":id/order")
   order(
     @Param("id") id: string,

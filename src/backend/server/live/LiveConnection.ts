@@ -16,6 +16,7 @@ import {
   type LiveServerFrame,
   type LiveStreamLike,
 } from "../../../shared/live";
+import { DEVICE_LIVE_STREAMS } from "../../../shared/remote/device-routes";
 
 /** Answers without a stream that may wait for a page that only asks and never reads. */
 const MAX_WAITING_ANSWERS = 1024;
@@ -353,6 +354,15 @@ export class LiveConnection {
         code: 429,
         name: "LiveLimitError",
         message: `A page may hold ${this.limits.streams} live streams`,
+      });
+    }
+    if (this.options.visitor && !DEVICE_LIVE_STREAMS.has(name)) {
+      return this.answer({
+        t: "error",
+        id,
+        code: 403,
+        name: "ComputerOnlyError",
+        message: "This live stream is not open to a remote device",
       });
     }
     const source = this.options.live.find(name);

@@ -8,4 +8,7 @@ second listener on `127.0.0.1` only while the owner started it, and only an admi
   in the tailnet. A device asks to enter on the sign-in page; the owner admits or denies it in Settings > Remote control.
 - Each admitted device is a row of `harness_remote_devices` (30 days, put out alone or all), and the settings are the one row
   of `harness_remote_settings`.
-- Routes marked `@ComputerOnly()` are refused to a device; the terminal routes ask for "Terminal on devices".
+- A device may call only the method/route pairs in `src/shared/remote/device-routes.ts`; every other
+  server, generated and plugin route is refused by default. Terminal and job routes also require
+  "Terminal on devices"; `tailscale whois` confirms the displayed address and the entry cookie
+  (never a header) bounds requests per device.

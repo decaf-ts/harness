@@ -8,8 +8,6 @@ import type { VoiceInstallState } from "../../shared/health.js";
 import { decideVoiceAccess } from "../loopback.js";
 import type { VoiceGpuService } from "../services/VoiceGpuService.js";
 import type { VoiceModelsService } from "../services/VoiceModelsService.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 /** Request carrying the peer socket address, as Nest hands it over. */
 interface VoiceHttpRequest {
   readonly socket?: { readonly remoteAddress?: string };
@@ -49,7 +47,6 @@ export class VoiceModelsController {
    * optional body `{ replace: string[] }` names Whisper models to remove once this one is ready;
    * 400 when it is not a list of other Whisper models.
    */
-  @ComputerOnly()
   @Post("models/:id/install")
   @HttpCode(202)
   install(
@@ -62,7 +59,6 @@ export class VoiceModelsController {
   }
 
   /** Stops that install; 403 from another machine, 404 unknown. */
-  @ComputerOnly()
   @Post("models/:id/cancel")
   @HttpCode(200)
   cancel(@Param("id") id: string, @Req() request: VoiceHttpRequest): Promise<VoiceInstallState> {
@@ -71,7 +67,6 @@ export class VoiceModelsController {
   }
 
   /** Removes a model; 403 from another machine, 404 unknown, 409 in use or installing. */
-  @ComputerOnly()
   @Delete("models/:id")
   remove(@Param("id") id: string, @Req() request: VoiceHttpRequest): Promise<VoiceInstallState> {
     assertLocal(request);
@@ -85,7 +80,6 @@ export class VoiceModelsController {
   }
 
   /** Turns the acceleration on; 403 from another machine, 409 with no card for it. */
-  @ComputerOnly()
   @Post("gpu/enable")
   @HttpCode(202)
   enable(@Req() request: VoiceHttpRequest): Promise<VoiceGpuView> {
@@ -94,7 +88,6 @@ export class VoiceModelsController {
   }
 
   /** Turns it off and removes the packs; 403 from another machine. */
-  @ComputerOnly()
   @Post("gpu/disable")
   @HttpCode(200)
   disable(@Req() request: VoiceHttpRequest): Promise<VoiceGpuView> {

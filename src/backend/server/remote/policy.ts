@@ -1,59 +1,61 @@
 import "reflect-metadata";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
-import {
-  computerOnlyOf,
-  remoteVisitorOf,
-  type ComputerOnlyOptions,
-  type RemoteVisitor,
-} from "@decaf-ts/harness-plugin-sdk/shared";
-import { ComputerOnlyError } from "../../../shared/errors";
+import { PATH_METADATA } from "@nestjs/common/constants";
+import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { assertDeviceRoute } from "../../../shared/remote/device-routes";
 
-/**
- * @description Refuse a remote visitor when the route is marked as only for this computer
- * @summary The one place that decides what a device may never do. A route marked
- * `@ComputerOnly()` is refused with `403` `ComputerOnlyError`;
- * `@ComputerOnly({ unless: "terminal" })` lets a visitor whose device was
- * admitted with the terminal switch on through.
- * @param {RemoteVisitor | undefined} visitor the admitted visitor, when any.
- * @param {ComputerOnlyOptions | undefined} options the route's mark, when any.
- * @return {void}
- * @throws {ComputerOnlyError} 403 when the visitor may not call the route.
- * @function assertRemoteAllowed
- * @category Server
- */
-export function assertRemoteAllowed(
-  visitor: RemoteVisitor | undefined,
-  options: ComputerOnlyOptions | undefined
-): void {
-  if (!visitor || !options) return;
-  if (options.unless === "terminal" && visitor.terminal) return;
-  throw new ComputerOnlyError(
-    options.unless === "terminal"
-      ? "This action is only available on this computer or on a device allowed to use the terminal"
-      : "This action is only available on this computer"
-  );
+function pathParts(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap((entry) => pathParts(entry));
+  if (typeof value === "string") return value.split("/").filter(Boolean);
+  return [];
 }
 
 /**
- * @description The mark of a controller or handler pair, handler first
- * @param {unknown} handler the handler function.
- * @param {unknown} [controller] the controller class.
- * @return {ComputerOnlyOptions | undefined} the mark, when present.
- * @function remotePolicyOf
- * @category Server
+ * The route the server matched, as the Express route layer recorded it. A generated route,
+ * a Nest controller route and a plugin controller route all provide it here. When absent,
+ * the Nest metadata of the handler and class gives the declared pattern.
  */
-export function remotePolicyOf(
-  handler: unknown,
+export function matchedRoutePath(
+  request: any,
+  handler?: unknown,
   controller?: unknown
-): ComputerOnlyOptions | undefined {
-  return computerOnlyOf(handler, controller);
+): string {
+  const route = request?.route?.path;
+  const fromRoute = pathParts(route);
+  if (fromRoute.length) return `/${fromRoute.join("/")}`;
+  const prefix = pathParts(Reflect.getMetadata(PATH_METADATA, controller as object));
+  const sub = pathParts(Reflect.getMetadata(PATH_METADATA, handler as object));
+  const combined = [...prefix, ...sub];
+  return combined.length ? `/${combined.join("/")}` : "/";
 }
 
 /**
- * @description Nest guard that applies {@link assertRemoteAllowed} to every controller route
- * @summary Mounted globally so every harness and plugin controller route is
- * covered; plugin runtime routes are checked by `PluginHttpRegistry` with the
- * same function.
+ * @description Whether a route is in the one device list (diagnostics and tests)
+ * @param {string} method - HTTP method.
+ * @param {string} path - matched route pattern.
+ * @param {RemoteVisitor | undefined} visitor - admitted device.
+ * @return {boolean} true when the visitor may call it.
+ * @function remoteRouteAllowed
+ * @category Server
+ */
+export function remoteRouteAllowed(
+  method: string,
+  path: string,
+  visitor: RemoteVisitor | undefined
+): boolean {
+  if (!visitor) return true;
+  try {
+    assertDeviceRoute(visitor, method, path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @description Nest guard enforcing the one device list on matched controller routes
+ * @summary Mounted globally so every harness, plugin and generated controller route is
+ * covered by the same default-deny decision before its controller runs.
  * @class RemotePolicyGuard
  * @category Server
  */
@@ -62,10 +64,10 @@ export class RemotePolicyGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const visitor = remoteVisitorOf(request);
     if (!visitor) return true;
-    const options =
-      remotePolicyOf(context.getHandler(), context.getClass()) ??
-      remotePolicyOf(context.getHandler());
-    assertRemoteAllowed(visitor, options);
+    const handler = context.getHandler();
+    const controller = context.getClass();
+    const path = matchedRoutePath(request, handler, controller);
+    assertDeviceRoute(visitor, String(request?.method ?? "GET"), path);
     return true;
   }
 }

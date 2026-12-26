@@ -89,10 +89,17 @@ design; update it with every token or menu change.
     place for that call. The persistence root, the harness home and the system
     and secret places of `workspace/paths.ts` behind a link are refused, not asked.
     An admitted remote device (`plugins/remote`, `src/backend/server/remote/`) comes in through the
-    entry listener on `127.0.0.1` and counts as signed in at the guards, but never reaches `full`,
-    never calls a route marked `@ComputerOnly()` (terminal routes and jobs only while "Terminal on
-    devices" is on), and approves through `ApprovalAccessService` with `via: "device"` and the name
-    of the device; a configured credential stays required and the PIN applies when it is on.
+    entry listener on `127.0.0.1` and counts as signed in at the guards, but never reaches `full`.
+    Every request, WebSocket topic and live stream is refused unless its method and matched route
+    are in the one explicit list `src/shared/remote/device-routes.ts` (default-deny, generated
+    routes and new plugin/server routes included; terminal routes and jobs only while "Terminal on
+    devices" is on). A conversation opened from a device or from any child lineage is marked
+    `deviceOrigin` in one place (`SessionLogService`), and the mode ceiling is enforced wherever a
+    mode is used with the configured preset catalog. A device approves through
+    `ApprovalAccessService` with `via: "device"` and the name of the device, only ordinary
+    workspace/command tools and a widening within the device ceiling; any tool that changes
+    plugins, settings, providers, schedules, runners, commands or mode waits for the person at the
+    computer. A configured credential stays required and the PIN applies when it is on.
 
 ## Upstream reference
 
@@ -239,7 +246,7 @@ src/
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the updates entry
-                 (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the `@ComputerOnly` policy)
+                 (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
                  `plugins/core/src/ui/connection`), the old live channel, which takes nothing new

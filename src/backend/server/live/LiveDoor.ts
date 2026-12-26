@@ -2,6 +2,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { Logging } from "@decaf-ts/logging";
 import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { assertDeviceRoute } from "../../../shared/remote/device-routes";
 import { WebSocketServer, type ServerOptions } from "ws";
 import type { LiveService } from "../../core/live/LiveService";
 import { LIVE_CODE, LIVE_LIMITS, LIVE_PATH, type LiveLimits } from "../../../shared/live";
@@ -107,6 +108,7 @@ export class LiveDoor {
     if (this.stopping) return refuse(socket, "503 Service Unavailable");
     // An admitted remote visitor is signed in, and the entry judged its Host and Origin.
     const visitor = this.options.visitorOf?.(request);
+    if (visitor) assertDeviceRoute(visitor, "GET", path);
     if (!visitor && (!this.options.hostAllowed(request) || !this.options.originAllowed(request))) {
       log.debug("WebSocket upgrade refused: Host or Origin");
       return refuse(socket, "403 Forbidden");

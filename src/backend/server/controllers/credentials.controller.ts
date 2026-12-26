@@ -17,8 +17,6 @@ import type {
   CreateCredentialBindingRequest,
   UpdateCredentialBindingRequest,
 } from "../../core/scoping/models";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 function credentials(): CredentialBindingService {
   return Service.get<CredentialBindingService>("harness-credential-bindings");
 }
@@ -61,7 +59,6 @@ export class CredentialsController {
    * @param {CreateCredentialBindingRequest} body - key, secret reference, and optional metadata.
    * @returns {Promise<CredentialBindingView>} the created binding.
    */
-  @ComputerOnly()
   @Post("credentials")
   createOrganization(@Body() body: CreateCredentialBindingRequest) {
     return credentials().create(
@@ -97,7 +94,6 @@ export class CredentialsController {
    * reported as not found.
    * @returns {Promise<CredentialBindingView>} the updated binding.
    */
-  @ComputerOnly()
   @Patch("credentials/:id")
   update(
     @Param("id") id: string,
@@ -115,7 +111,6 @@ export class CredentialsController {
    * reported as not found.
    * @returns {Promise<{ deleted: true }>} confirmation result.
    */
-  @ComputerOnly()
   @Delete("credentials/:id")
   remove(
     @Param("id") id: string,
@@ -163,7 +158,6 @@ export class CredentialsController {
    * @param {CreateCredentialBindingRequest} body - key, secret reference, and optional metadata.
    * @returns {Promise<CredentialBindingView>} the created binding.
    */
-  @ComputerOnly()
   @Post("projects/:projectId/credentials")
   createProject(
     @Param("projectId") projectId: string,
@@ -222,7 +216,6 @@ export class CredentialsController {
    * @param {CreateCredentialBindingRequest} body - key, secret reference, and optional metadata.
    * @returns {Promise<CredentialBindingView>} the created binding.
    */
-  @ComputerOnly()
   @Post("workspaces/:workspaceId/credentials")
   createWorkspace(
     @Param("workspaceId") workspaceId: string,

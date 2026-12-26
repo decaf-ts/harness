@@ -16,8 +16,6 @@ import {
   type OpenInAppRequest,
 } from "./open-in-app/OpenInAppService";
 import { HostPluginInventoryService } from "./PluginInventoryService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 function requireString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) {
     throw new HostError(
@@ -27,8 +25,6 @@ function requireString(value: unknown, field: string): string {
   }
   return value;
 }
-
-@ComputerOnly()
 @Controller("host")
 @UseGuards(HostAccessGuard)
 export class HostController {

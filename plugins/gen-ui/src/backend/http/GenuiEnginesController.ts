@@ -5,8 +5,6 @@ import { Service } from "@decaf-ts/core";
 import { GenuiError } from "../../shared/errors";
 import type { GenuiEngineJob, GenuiEngineRemoval, GenuiEngineSummary } from "../../shared/engines";
 import { GenuiEngineService } from "../services/GenuiEngineService";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 interface PeerRequest {
   readonly socket?: { readonly remoteAddress?: string };
 }
@@ -44,7 +42,6 @@ function requireLocal(request: PeerRequest): void {
  * @class GenuiEnginesController
  * @category Plugins
  */
-@ComputerOnly()
 @Controller("genui/engines")
 export class GenuiEnginesController {
   static readonly description = "Serves the lazy rendering engines of the GenUI plugin.";

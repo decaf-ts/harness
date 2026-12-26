@@ -182,6 +182,8 @@ import { LiveDoor } from "./live/LiveDoor";
 import "./remote/RemoteEntry";
 import type { RemoteEntry } from "./remote/RemoteEntry";
 import { RemotePolicyGuard } from "./remote/policy";
+import { runWithDeviceOrigin } from "../core/context/device-origin";
+import { listExpressRoutes, type ServerRoute } from "./remote/inventory";
 import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunStream, WorkflowRunStream } from "./live/streams";
@@ -609,6 +611,8 @@ export interface HarnessServer {
   host: string;
   /** The normalized boot configuration used to start the server. */
   config: ResolvedHarnessBootConfig;
+  /** Every route the running server matched, generated routes included. */
+  routes(): ServerRoute[];
   /** Agent default-model registry, including patch-supplied overrides. */
   defaultModel: AgentDefaultModelRegistry;
   /**
@@ -2451,6 +2455,11 @@ export async function bootstrapHarnessServer(
     bodyParser: false,
   });
   app.useGlobalGuards(new RemotePolicyGuard());
+  // Mark every request of an admitted device so whatever creates a session (route, task,
+  // agentic run, fork, rewind) records that origin in the one place sessions are persisted.
+  app.use((req: any, _res: any, next: (error?: unknown) => void) => {
+    runWithDeviceOrigin(remoteVisitorOf(req) !== undefined, () => next());
+  });
   // The attachment upload carries up to 20 MiB of file (about 27 MB of base64
   // JSON) and checks Host, Origin and authentication before the body is read;
   // every other route keeps the 2 MB JSON parser. Branding uploads travel as
@@ -2598,6 +2607,21 @@ export async function bootstrapHarnessServer(
     host,
     config,
     defaultModel: defaultModels,
+    routes(): ServerRoute[] {
+      const express = listExpressRoutes(app.getHttpAdapter().getInstance());
+      const plugin = pluginHttp
+        .describeRoutes()
+        .filter((route) => route.enabled)
+        .map((route) => ({ method: route.method.toUpperCase(), path: route.path }));
+      return [
+        ...new Map(
+          [...express, ...plugin].map((route) => [`${route.method} ${route.path}`, route])
+        ).values(),
+      ].sort(
+        (left, right) =>
+          left.path.localeCompare(right.path) || left.method.localeCompare(right.method)
+      );
+    },
     async listen(): Promise<HarnessServer> {
       Service.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).bind(host);
       await app.listen(port, host);

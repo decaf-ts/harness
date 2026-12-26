@@ -14,7 +14,6 @@ import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
-  ComputerOnly,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { RemoteState } from "../../shared/contracts.js";
@@ -31,15 +30,14 @@ async function requireApproval(headers?: ApprovalAccessHeaders): Promise<void> {
 
 /**
  * @description Routes of remote control on this computer
- * @summary Every route is `@ComputerOnly()`: a device never starts, stops or
- * changes remote control. The routes marked with the approval check call
+ * @summary No device route reaches this controller: the one device list keeps
+ * `/remote` out. The routes marked with the approval check call
  * `ApprovalAccessService`, so a program of this computer needs the PIN when it
  * is on.
  * @class RemoteController
  * @category Plugins
  */
 @Controller("remote")
-@ComputerOnly()
 export class RemoteController {
   static readonly description =
     "Starts and stops remote control, shows its state and its devices, and admits requests to enter.";

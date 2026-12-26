@@ -280,9 +280,9 @@ export class PluginManagementError extends HarnessError {
 }
 
 /**
- * @description Error (403) raised when an admitted device calls a route reserved for this computer
- * @summary The route carries `@ComputerOnly()` (optionally with `unless: "terminal"`);
- * `RemotePolicy` refuses it to a remote visitor unless the visitor was admitted
+ * @description Error (403) raised when an admitted device calls a route outside the one device list
+ * @summary The route is not in `src/shared/remote/device-routes.ts` (or is terminal-only while
+ * "Terminal on devices" is off); `RemotePolicy` refuses it to a remote visitor unless the visitor was admitted
  * with the terminal switch on.
  * @class ComputerOnlyError
  * @category Errors

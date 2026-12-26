@@ -28,8 +28,6 @@ import type {
   OpenInAppLaunchResponse,
 } from "../../shared/contracts.js";
 import { OpenInAppService } from "../services/OpenInAppService.js";
-import { ComputerOnly } from "@decaf-ts/harness-plugin-sdk/shared";
-
 function openInAppService(): OpenInAppService {
   return Service.get<OpenInAppService>("harness-open-in-app");
 }
@@ -96,7 +94,6 @@ export class OpenInAppController {
    * @param {OpenInAppHttpRequest} request - request carrying the peer socket address.
    * @return {Promise<OpenInAppLaunchResponse>} `{ opened: true, appId, appName }`.
    */
-  @ComputerOnly()
   @Post("launch")
   launch(
     @Body() body: unknown,
@@ -115,7 +112,6 @@ export class OpenInAppController {
    * @param {OpenInAppHttpRequest} request - request carrying the peer socket address.
    * @return {Promise<OpenInAppLaunchResponse>} `{ opened: true, appId, appName }`.
    */
-  @ComputerOnly()
   @Post("launch-path")
   launchPath(
     @Body() body: unknown,
