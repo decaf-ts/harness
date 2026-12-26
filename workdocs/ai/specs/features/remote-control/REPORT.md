@@ -129,13 +129,38 @@ around another agent's uncommitted change).
   in `tests/unit/structure/remote-policy.test.ts` must gain every new write route.
 - **Walked:** none (C30 owner walk pending).
 
-### Fix after review
+### Fix after the first review
 
-The review of S1 is in `workdocs/ai/reports/REVIEW-remote-control-1.md`. Both refusing findings and
-the eight minor findings were fixed with a failing test first, in three commits: the device mode
-ceiling (`b788c765`), the registered-route parity type (`dc62b0f1`), and the remaining findings
-(documents, logs, request map bound, sign-in path and language, peer-only visitor address,
-exclusive `serve` port ownership, and the missing C09/C23/C43 proofs). The detailed fix report is
-`workdocs/ai/reports/REPORT-remote-control-1-fix.md`.
+The first review is in `workdocs/ai/reports/REVIEW-remote-control-1.md`. Its refusing findings and
+minor findings were fixed first in `b788c765` (device mode ceiling), `dc62b0f1` (registered-route
+parity type) and the remaining changes, reported in
+`workdocs/ai/reports/REPORT-remote-control-1-fix.md`. That first pass left the C16 and C44 proofs
+weaker than their check lines claimed; both are corrected below.
+
+### Fix after the second review
+
+The second review refused S1 and is in `workdocs/ai/reports/REVIEW-remote-control-1b.md`; the
+detailed fix report is `workdocs/ai/reports/REPORT-remote-control-1-fix2.md` (ignored by git).
+
+- Device access is now one explicit default-deny list of method and route in
+  `src/shared/remote/device-routes.ts`. The runtime check asks the running server for its whole
+  route inventory (default plugins and all plugins, reads, writes and generated routes) and proves
+  a device is refused outside that list; the old per-route marks leave the code.
+- Conversation device origin is recorded once in `SessionLogService`; the device mode ceiling and
+  approval decision use the configured preset catalog and default-deny model management tools.
+- Sensitive service-owned models have no generated routes; `base.bundle.ts` closes them and C15
+  checks their paths answer 404.
+- Putting out or leaving a device closes its open connections before the row is removed; two
+  concurrent admits produce one device; a failed start or stop during start leaves no child; the
+  entry opens before the child starts and a child of another live server is never touched.
+- The owner page uses library controls, asks for and sends the PIN on 401, refreshes through the
+  `Remote` update source, exposes every settings field and Leave, shows the Tailscale name and
+  `tailscale whois` confirmed address when known, else "address not known" with the code shown on
+  both screens; request limits count the entry cookie, never a header.
+- The terminal switch cuts an open terminal stream when turned off; origin checks require HTTPS;
+  C16, C44 and the Portuguese texts are corrected and proven.
+
+Commits: `08f0de12` (default-deny route list), `abacb995` (approval and origin owners),
+`2b92f250` (device flow, child ownership and owner page), plus the docs correction commit.
 
 STATUS: DONE

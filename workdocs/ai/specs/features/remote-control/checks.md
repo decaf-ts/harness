@@ -30,7 +30,7 @@ Proof: run server | ✓ remote.test.ts C03 closed until asked
 **C4** - Without a device: navigation to `/home` is 401 with the sign-in page, `/api/sessions` is 401 JSON, the upgrade of `/api/updates` is 401 and closed, `POST /api/webhooks/github/x` is 401, `GET /sign-in` is 200; a preview with a valid ticket is 200, with another 401 or 404, and 0 previews answer after the stop (AC 3, 13)
 Proof: run server | ✓ remote.test.ts C04 only the sign-in page without a device
 
-**C5** - `Host` of another name, and a write or an upgrade with a missing or different `Origin`, are 403 at the entry (AC 4)
+**C5** - `Host` of another name, and a write or an upgrade with a missing, different or plain-`http` `Origin`, are 403 at the entry (AC 4)
 Proof: run entry | ✓ entry.test.ts C05 host and origin
 
 **C6** - Headers sent by a client change nothing: the entry never yields "this computer" and the main port never yields a visitor, for `x-forwarded-for`, `Host`, and a header named as the visitor; the visitor follows a copy of the headers made with spread (AC 5, doors 1 and 2)
@@ -48,23 +48,23 @@ Proof: run server | ✓ remote.test.ts C09 approvals of a device (device, creden
 **C10** - With the PIN on, each route marked * in Surface is 401 without it on this computer: `PUT /remote/settings`, `POST /remote/start`, `POST /remote/requests/:id` (AC 7)
 Proof: run server | ✓ remote.test.ts C10 opening asks the same check
 
-**C11** - A device that asks `full`, by `POST /sessions/:id/permission` or by `PUT /general-settings`, gets 403 and the value stays; `edits` and `auto` follow C9 (AC 8)
-Proof: run server | ✓ remote.test.ts C11 the mode of a device
+**C11** - A device that asks `full`, by `POST /sessions/:id/permission`, `PUT /general-settings` or a generated model route, gets 403 and the value stays; `edits` and `auto` follow C9; a device-origin conversation stays at the ceiling through task route, fork and configured presets (AC 8)
+Proof: run server | ✓ remote.test.ts C11 the mode of a device; C45 device approval ceiling and origin; run policy | ✓ remote-policy.test.ts generated routes refused; unit | ✓ preset-gating.test.ts configured catalog
 
-**C12** - With the switch off the terminal routes that read or write a terminal are 403 to a device; on, they answer (AC 9)
+**C12** - With the switch off the terminal routes that read or write a terminal are 403 to a device; on, they answer; turning the switch off cuts an open terminal stream (AC 9)
 Proof: run server | ✓ remote.test.ts C12 terminal on devices
 
-**C13** - A request to enter goes from waiting to admitted, denied or expired at 5 minutes; 41 characters is 400; control characters leave the name (AC 10)
-Proof: run devices | ✓ devices.test.ts C13 request states
+**C13** - A request to enter goes from waiting to admitted, denied or expired at 5 minutes; 41 characters is 400; control characters leave the name; two concurrent admits make one device (AC 10)
+Proof: run devices | ✓ devices.test.ts C13 request states and concurrent admit
 
-**C14** - The sixth request is refused, and the third of one address; the route answers 429 (AC 11)
-Proof: run devices | ✓ devices.test.ts C14 bounds of the requests
+**C14** - The sixth request overall is refused, and the third of one device (entrant cookie), never counted by header; the route answers 429 (AC 11)
+Proof: run devices | ✓ devices.test.ts C14 bounds of the requests; run server | ✓ remote.test.ts C43 entrant-device cookie limits
 
 **C15** - The cookie comes once, with the exact flags of door 3; the row has its sha-256 and not the cookie; the generated route of the table answers 404 (AC 12, door 3)
 Proof: run server | ✓ remote.test.ts C15 the cookie and its row
 
-**C16** - A device put out is 401 on its next request, and its open event stream and WebSocket end within 1 s, while those of another device stay; "all" ends both; `POST /sign-in/leave` ends its own (AC 13)
-Proof: run server | ✓ remote.test.ts C16 putting a device out
+**C16** - A device put out is 401 on its next request, and its open event stream and WebSocket end within 1 s, while those of another device stay; "all" ends both; `POST /sign-in/leave` ends its own stream within 1 s; disconnect happens before delete (AC 13)
+Proof: run server | ✓ remote.test.ts C16 putting a device out; run devices | ✓ devices.test.ts leave and revoke ordering
 
 **C17** - At 30 days minus 1 ms the device enters, at 30 days it does not, and an open stream of it ends (AC 14)
 Proof: run devices | ✓ devices.test.ts C17 thirty days
@@ -81,8 +81,8 @@ Proof: run ways | ✓ ways.test.ts C20 the ports of others
 **C21** - A request with `Tailscale-Funnel-Request` is 403, with a device too (AC 18)
 Proof: run entry | ✓ entry.test.ts C21 funnel is refused
 
-**C22** - Stop, plugin off and server close each leave no listener, no open connection and no child (AC 19)
-Proof: run server | ✓ remote.test.ts C22 nothing is left
+**C22** - Stop, plugin off, server close and a stop/close during start each leave no listener, no open connection and no child; the entry opens before `tailscale serve` and a taken port starts no child (AC 19, 21)
+Proof: run server | ✓ remote.test.ts C22 nothing is left; C22b stop during start; C43 taken port starts no serve
 
 **C23** - A child that ends by itself closes the entry, gives the reason and is started 0 times more (AC 20)
 Proof: run ways | ✓ ways.test.ts C23 the child ended; run server | ✓ remote.test.ts C23 the entry closes
@@ -90,8 +90,8 @@ Proof: run ways | ✓ ways.test.ts C23 the child ended; run server | ✓ remote.
 **C24** - After a restart it opens on the same port and the same cookie enters; with the port taken it stays closed and says so (AC 21)
 Proof: run server | ✓ remote.test.ts C24 after a restart
 
-**C25** - A child left by a killed server is ended by the next start; another process that got the same number is not touched (AC 22)
-Proof: run ways | ✓ ways.test.ts C25 a child left behind
+**C25** - A child left by a killed server is ended by the next start; another process that got the same number, or the child of another live server, is not touched (AC 22)
+Proof: run ways | ✓ ways.test.ts C25 a child left behind and live owner
 
 **C26** - After 30 s of silence the entry adds one comment to an event stream, never inside an event that is half written (AC 23)
 Proof: run entry | ✓ entry.test.ts C26 the comment of a silent stream
@@ -99,8 +99,8 @@ Proof: run entry | ✓ entry.test.ts C26 the comment of a silent stream
 **C27** - Any path outside `/api` that is not a file gives `index.html` with the API at `<origin>/api` and an empty token; `/api/settings` is the route and `/settings` the page (door 4)
 Proof: run entry | ✓ entry.test.ts C27 page and API in one address
 
-**C28** - The settings page draws the state, the notice, devices, requests and the empty state, and its buttons admit, deny, put out, start and stop (AC 10, 24)
-Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/layout/RemoteLayoutModel.spec.ts'`
+**C28** - The settings page draws the state, the notice, devices, requests, the empty state and settings controls; its buttons admit, deny, put out, start, stop and Leave; a 401 opens the PIN dialog and retries with the PIN; the Remote update source refreshes by itself (AC 10, 24)
+Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/layout/RemoteLayoutModel.spec.ts' '../../../plugins/remote/src/ui/components/panel/panel.component.spec.ts'`
 
 **C29** - Files, entries, decorators and layout names of the plugin follow the contract, with no row added to the pending work (AC 24, door 5)
 Proof: run structure | ✓ plugin-structure.test.ts remote
@@ -146,11 +146,14 @@ Proof: run server | ✓ remote.test.ts C40 a temporary address ends
 
 ### All slices - each one adds its rows
 
-**C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (AC 3, 10, 12, 13, 27, 31, 32, 33)
+**C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (the ask answer carries `code`; limits use the entrant cookie) (AC 3, 10, 12, 13, 27, 31, 32, 33)
 Proof: run server | ✓ remote.test.ts C43 every status of the surface (409 included)
 
-**C44** - Every route of the server and of the plugins that writes is in the list of open or in the list of only for the computer, and the mark in the code agrees; a route in neither fails (AC 6, door 6)
-Proof: run policy | ✓ remote-policy.test.ts every writing route is classified
+**C45** - A device approves only ordinary tools and preset widening within the configured ceiling; plugins, schedules, creator, runners, commands and settings tools wait for the person at the computer; the device origin and ceiling cover task route, fork and server default (AC 7, 8)
+Proof: run server | ✓ remote.test.ts C45; run unit | ✓ preset-gating.test.ts device approvals
+
+**C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; no `@ComputerOnly` mark remains (AC 6, door 6)
+Proof: run integration | ✓ remote-device-routes.test.ts C44 default and all plugins; run policy | ✓ remote-policy.test.ts list and default deny
 
 ### S5 - every day
 
@@ -185,7 +188,7 @@ Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/components/line
 | `POST /remote/cloudflared`, `DELETE /remote/cloudflared` statuses (5) | 202 C43 · 200 C43 · 401 C43 · 403 C43 · 409 C43 | - |
 | states of the connection (7) | off C3 · missing C19 · starting C18 · consent C19 · on C18 · failed C23 · off again C22 | - |
 | what Tailscale can miss, AC 16 (5) | command C19 · `NeedsLogin` C19 · stopped C19 · HTTPS C19 · permission C19 | - |
-| one-way doors (7) | 1 C6 · 2 C6 · 3 C15 · 4 C27 · 5 C29 · 6 C44 · 7 C35 | - |
+| one-way doors (7) | 1 C6 · 2 C6 · 3 C15 · 4 C27 · 5 C29 · 6 C44 runtime default-deny list · 7 C35 | - |
 | stored entities (2) | `RemoteSettings` C24 · `RemoteDevice` C15 | - |
 
 ## Swept
@@ -194,7 +197,7 @@ Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/components/line
 - failure modes: C1, C23, C38
 - idempotency: C15, C31
 - authorization: C4, C7, C8, C10
-- concurrency: C14, C24, C31
+- concurrency: C13 concurrent admit, C14, C22 start/close, C24, C31
 - data lifecycle: C16, C17, C24, C40
 - dependency failure: C19, C23, C37, C38
 - state transitions: C13, C22, C23

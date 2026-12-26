@@ -41,15 +41,16 @@ flowchart LR
 
 | Action | A device | How it is decided |
 | --- | --- | --- |
-| Read, talk, attach, stop a turn, answer a question, open and archive conversations | yes | a visitor counts as signed in |
+| Read, talk, attach, stop a turn, answer a question, open and archive conversations | yes | a visitor counts as signed in; only the method and matched route in the one list `src/shared/remote/device-routes.ts` are open |
 | Edit, create and delete files of a workspace; change preferences, agents, workflows | yes | the same |
-| Allow or deny one command; widen the mode to `edits` or `auto` | yes | `ApprovalAccessService`, `via: "device"`: the operator credential when one is configured (decision 15), else the confirmation PIN when it is on |
-| Mode `full`, for a conversation or stored as the mode of new ones | no | it depends on the value, so the two routes that take it ask the visitor |
-| Terminal: open, type; start a command by `POST /jobs` | no, until the owner turns on "Terminal on devices" | `RemotePolicy`, with the switch in the visitor |
-| Remote control itself: start, stop, QR, PIN, admit, put out, its settings | no | `RemotePolicy` |
-| Confirmation PIN; keys of providers, credentials, integrations; turn plugins on or off or change their configuration | no | `RemotePolicy` |
-| Add, move or remove a workspace; import skills and commands from a folder of the computer | no | `RemotePolicy`: it would open any folder of the user |
-| What acts on the computer itself (open an application, folder window, install an engine, hooks, webhooks) | no | the "this computer only" rules that exist; a visitor is never this computer |
+| Allow or deny one command; widen the mode to `edits` or `auto` | yes | `ApprovalAccessService`, `via: "device"`: the operator credential when one is configured (decision 15), else the confirmation PIN when it is on; only an ordinary workspace/command tool or a widening within the configured device ceiling; any management tool (plugins, settings, providers, schedules, runners, commands, mode) waits for the person at the computer |
+| Mode `full`, for a conversation or stored as the mode of new ones | no | the value is clamped where a mode is used, with the configured preset catalog; origin is recorded once in `SessionLogService` for every creator |
+| Terminal: open, type; start a command by `POST /jobs` | no, until the owner turns on "Terminal on devices" | the one device list, with the switch in the visitor; turning the switch off cuts open device connections |
+| Remote control itself: start, stop, QR, PIN, admit, put out, its settings | no | the one device list (no `/remote` route is in it) |
+| Confirmation PIN; keys of providers, credentials, integrations; turn plugins on or off or change their configuration | no | the one device list |
+| Add, move or remove a workspace; import skills and commands from a folder of the computer | no | the one device list: it would open any folder of the user |
+| What acts on the computer itself (open an application, folder window, install an engine, hooks, webhooks) | no | the one device list; a visitor is never this computer |
+| Any other server, generated, plugin or future route | no | default-deny in `src/shared/remote/device-routes.ts`; the runtime route test asks every route of the running server and fails on an escape |
 | Commit, branch, worktree (Changes tab) | no in S1, yes from S5 | `requireLocal` of the git plugin learns to accept a visitor |
 
 An admitted device is a key to this computer: it can edit a file that later runs, and it can allow what an agent asks, with no other confirmation when the PIN is off. The refusals above keep out what would make a lost phone permanent or wider; they do not make a device harmless. The page says this in plain words.
@@ -59,8 +60,9 @@ An admitted device is a key to this computer: it can edit a file that later runs
 | Front | What changes |
 | --- | --- |
 | domain | "signed in" meant "this computer, or the token"; now also "a device admitted by the owner". Read by the guards of step 5 |
-| domain | "this computer only" keeps its meaning: the sockets of the entry carry an address that is not of this computer (door 1), so the rules in the plugins stay as they are |
-| rule of the repository | the text of `AGENTS.md`, decision 15, gains the device: it approves as a person, never reaches `full`, and a configured credential stays required |
+| domain | "this computer only" becomes one explicit default-deny list of method and route (`src/shared/remote/device-routes.ts`), checked against the route the server matched; old per-route marks leave; the entry still marks its sockets with an address that is not of this computer |
+| domain | a conversation opened by a device, or descended from one, records `deviceOrigin` once where sessions are persisted; schedules and children inherit it |
+| rule of the repository | the text of `AGENTS.md`, decision 15, gains the device: it follows the one device list, approves only ordinary tools within the device ceiling, never reaches `full`, and a configured credential stays required |
 | stored data | two new tables, nothing to migrate; the token of the tunnel in the secret vault |
 | readers | the record of an approval gains the source `device`; the client starts to be built, in `build/client`, since `npm run build` deletes `dist` and `lib`; today only the development server draws it |
 
@@ -94,7 +96,7 @@ At the entry, seen by the phone. Everything else there needs a device: `401` as 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
 | `GET /sign-in` | - | the page, no script or style from outside | `200` | anyone |
-| `POST /sign-in/ask` | `label` up to 40 characters | `id` | `202`, `400`, `429` | anyone, counted |
+| `POST /sign-in/ask` | `label` up to 40 characters | `{ id, code }`; the code matches both screens | `202`, `400`, `429` | anyone, counted per entrant-device cookie |
 | `GET /sign-in/ask/:id` | - | `state`; the cookie, once | `200`, `404` | who holds the `id` (128 bits) |
 | `POST /sign-in/qr` (S2) | `code` | the cookie | `200`, `401`, `429` | anyone, counted |
 | `POST /sign-in/pin` (S2) | `pin` | the cookie | `200`, `401`, `429` | anyone, counted |
@@ -123,7 +125,7 @@ On this computer. All answer `403` to a device and to another computer; the ones
 | 3. the credential of a device | cookie `__Host-harness-device=<43 base64url>; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000`; the row `RemoteDevice { id, label, tokenHash (sha-256), way, host, enteredBy, createdAt, lastSeenAt, expiresAt }`, `@expose("never")`; 30 days, not renewed | a signed cookie with no row, as the reference: it can only be cancelled for everybody at once, and no device can be shown |
 | 4. page and API in one address | at the entry, `/api/*` is the API without the prefix, the rest is the page; `index.html` gets `HARNESS_API_BASE_URL = location.origin + "/api"` and `HARNESS_API_TOKEN = ""` before it starts | the API at the root: `/settings` and `/usage` are pages and routes at once |
 | 5. settings of the plugin | `RemoteSettings { way: "tailscale" \| "cloudflare", tunnel: "quick" \| "named", hostname, port = 3085, restore = true, open, terminal = false }`, table `harness_remote_settings`; devices in `harness_remote_devices` | a file of its own - refused by the rule of the repository |
-| 6. what a device is refused | `@ComputerOnly()` on a controller or on one of its methods, from the SDK, `@ComputerOnly({ unless: "terminal" })` for the terminal; `RemotePolicy` of the core reads it for the routes of the server and of the plugins, and answers 403 `ComputerOnlyError`. A test lists every route that writes, as open or as only for the computer; a new one that is not in the list fails | a list of paths in the core - it would name the plugins; a check written in each route - a new route would be open and nobody would see it |
+| 6. what a device is refused | one explicit list of method and route in `src/shared/remote/device-routes.ts`, each with its reason; `RemotePolicyGuard`, plugin route middleware, `LiveDoor`, updates filtering and `LiveConnection` refuse anything else with 403 default-deny, using the route the server matched; terminal entries ask for `visitor.terminal`. A runtime integration test asks every route of the running server (default plugins and all plugins, generated included) and fails naming any escape | per-route marks - an unmarked new or generated route is open; a check written in each route - a new route would be open and nobody would see it |
 | 7. new package, only if the owner accepts (S2) | `@bwip-js/browser` `^4.11.4`, MIT, the optional peer that `ngx-decaf-barcode` of the library already asks for; the code is drawn in the browser | drawing in the server - the code of entry would pass through one more place |
 
 - Nothing else in this change is hard to reverse. Doors 1, 2, 4 and 6 also go to `STATE.md` when the plan is approved
@@ -143,17 +145,17 @@ It ends when the phone, with Tailscale on, opens the address, asks to enter, is 
 4. IF the `Host` is not the address that is open now, or a write or an upgrade has no `Origin` equal to it, THEN the entry SHALL answer 403
 5. The system SHALL decide that a request is from outside by the listener it used, and no header sent by a client SHALL change it, at the entry or at the main port
    - the entry with `x-forwarded-for: 127.0.0.1`, `Host: localhost`, or a header named as the visitor → still a visitor or a refusal; the main port with the same headers → never a visitor
-6. WHILE a request has a visitor the system SHALL accept it in the eight guards of step 5 without the API token, and SHALL refuse with 403 every route marked as only for this computer; a route that writes and has no mark in the test of door 6 SHALL fail that test
+6. WHILE a request has a visitor the system SHALL accept it in the eight guards of step 5 without the API token, and SHALL refuse with 403 every route outside the one device list (`src/shared/remote/device-routes.ts`); a route of the running server that is not in that list SHALL answer 403 to a device, and the runtime route test SHALL fail naming any escape
    - `GET /api/sessions` → 200; `POST /api/plugins/x/disable`, `PUT /api/workspace-settings/pin`, `GET /api/remote/state`, `GET /api/host/apps`, `POST /api/providers`, `POST /api/credentials`, `POST /api/workspaces`, `POST /api/jobs` → 403
 7. WHEN a device allows or denies a command THEN the system SHALL take it by `ApprovalAccessService` and record the name of the device
    - operator credential configured and not sent → 401, still waiting, and once sent it is enough; no credential and confirmation PIN on and not sent → 401; neither → accepted; `GET /approvals/access` tells the page of the device which of the three holds for it with `via: "device"`; the same check guards, on the computer, the routes marked * in Surface, so a program that calls them needs the PIN when it is on
-8. IF a device asks for the mode `full`, for a conversation or as the stored mode of new ones, THEN the system SHALL answer 403 and keep what was there; `edits` and `auto` SHALL follow criterion 7
+8. IF a device asks for the mode `full`, for a conversation or as the stored mode of new ones, THEN the system SHALL answer 403 and keep what was there; `edits` and `auto` SHALL follow criterion 7; a conversation created from a device request, a task route, schedule, fork, rewind or import SHALL record its device origin in one place and stay at the device ceiling
 9. IF a device calls a terminal route that reads or writes a terminal, or starts a job, while "Terminal on devices" is off THEN the system SHALL answer 403
-10. WHEN someone uses "Ask to enter" on the sign-in page THEN the system SHALL show on the computer the name given, the address and the time left, and the phone SHALL wait
+10. WHEN someone uses "Ask to enter" on the sign-in page THEN the system SHALL show on the computer the name given, the Tailscale name when known, the address when Tailscale confirms it or "address not known", the code shown on the phone and the time left, and the phone SHALL wait with that code
    - admitted → the page opens; denied → says so; 5 minutes → expired; name with `<b>` → shown as text; name of 41 characters → 400
-11. The system SHALL hold at most 5 requests at once and 2 for each address, and answer 429 above that
+11. The system SHALL hold at most 5 requests at once and 2 for each device (its entry cookie, never a header), and answer 429 above that
 12. WHEN the owner admits a request THEN the system SHALL create the device and give its cookie once, on the next question of that phone; only the hash of the cookie SHALL be stored
-13. WHEN the owner puts a device out THEN the system SHALL refuse its next request with 401 and close its open streams and WebSockets within 1 s; "Put everybody out" SHALL do it for all, and "Leave" on the phone for itself
+13. WHEN the owner puts a device out THEN the system SHALL refuse its next request with 401 and close its open streams and WebSockets within 1 s; "Put everybody out" SHALL do it for all, and "Leave" on the phone for itself with the same immediate close
    - a preview ticket already given ends by its own time, and at once when remote control stops
 14. WHEN 30 days pass since a device entered THEN the system SHALL refuse it, and its open connections SHALL end as in criterion 13
 15. WHEN the owner starts remote control by Tailscale THEN the system SHALL run `tailscale serve` in the foreground for the entry, with HTTPS, and show the HTTPS address of the machine in that network, which ends in `ts.net`
@@ -161,12 +163,12 @@ It ends when the phone, with Tailscale on, opens the address, asks to enter, is 
    - no command → link to install; `NeedsLogin` → `tailscale up`; stopped → `tailscale up`; HTTPS off → the consent link that the command gives; Linux without permission → `sudo tailscale set --operator=$USER`
 17. IF port 443 of Tailscale already serves something THEN the system SHALL use 8443, and IF both are taken it SHALL say so; it SHALL never change or reset what it did not create
 18. IF a request carries `Tailscale-Funnel-Request` THEN the entry SHALL answer 403, since this way is private
-19. WHEN the owner stops remote control, turns the plugin off or stops the server THEN the system SHALL close the entry and its connections, end the child process and leave no `serve` configuration behind
+19. WHEN the owner stops remote control, turns the plugin off or stops the server THEN the system SHALL close the entry and its connections, end the child process and leave no `serve` configuration behind; the entry SHALL open before `tailscale serve` starts, and a failed or stopped start SHALL leave no child
 20. IF the child process ends by itself THEN the system SHALL close the entry, show the reason and wait for the owner; it SHALL not start it again in a loop
 21. WHEN the server starts with `restore` on and remote control was open THEN the system SHALL open it again on the same port, and the devices SHALL still be valid; IF the port is taken, by another server for example, THEN it SHALL not open and SHALL say so
-22. IF the server was killed and left its child behind THEN the next start of remote control SHALL end that child, after it confirms the process is the one it started
+22. IF the server was killed and left its child behind THEN the next start of remote control SHALL end that child, after it confirms the process is the one it started (owner marker and dead parent); a second server SHALL never end the child of a live first server
 23. WHILE a stream of events passes by the entry and is silent for 30 s, the entry SHALL send an SSE comment between two whole events
-24. WHERE the owner opens the settings page, the system SHALL show in English and Portuguese: what a device can do, that the name of the machine goes to a public list of certificates, the state, the devices with name, way, how and when they entered and were last seen, and the empty state
+24. WHERE the owner opens the settings page, the system SHALL show in English and Portuguese: what a device can do, that the name of the machine goes to a public list of certificates, the state, the devices with name, way, how and when they entered and were last seen, the requests (Tailscale name, confirmed address or "address not known", code, time left), the empty state, controls for way, tunnel, hostname, port, restore and terminal, a PIN dialog when a control asks for it, automatic refresh through the update source, and "Leave" on the phone
 
 ### S2: enter by QR code or PIN (P1)
 
