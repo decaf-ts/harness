@@ -1,0 +1,16 @@
+The check of `npm start` in a small copy: one workspace pattern `plugins/*`, one link left from the old name.
+
+$ node bin/check-decaf-packages.cjs        # plugins/open-with is gone
+check-decaf-packages: dependency tree is not deduplicated:
+  - symlink node_modules/@decaf-ts/harness-open-with -> <unresolvable>; link it from a declared workspace, the vendored angular-lib, or install the npm package physically
+exit 1
+
+$ node bin/check-decaf-packages.cjs        # with an empty folder plugins/open-with
+check-decaf-packages: 1 workspace link(s) allowed; one physical copy each of 1 @decaf-ts runtime package(s)
+exit 0
+
+The empty folder is refused as the way out: agents-module-map.test.ts, p9m-catalogue-live.test.ts and plugin-add-remove-symmetry.test.ts
+read every folder of plugins/ and, by their code, refuse one without a manifest.
+
+$ git mv a b      # a holds a tracked file and an ignored dist/
+b/f  b/dist/z     # the ignored folder goes along; nothing stays in a
