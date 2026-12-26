@@ -1,6 +1,6 @@
 # Remote control: the harness of this computer from another device
 
-**Approved**:
+**Approved**: 2026-12-26 - user: "Eu não estou no computador não, lembre, é com você agora até o final da fila." (he delegated the decisions of the queue and has not read this plan: every decision takes the most careful proposal, the plugin is off by default, and he looks at it before he turns it on)
 
 ## Problem
 
