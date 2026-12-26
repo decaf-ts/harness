@@ -48,6 +48,7 @@ p { margin: 0; line-height: 1.4; }
 <script>
 (function () {
   var pt = (navigator.language || "").toLowerCase().indexOf("pt") === 0;
+  document.documentElement.lang = pt ? "pt" : "en";
   var text = pt
     ? { name: "O seu nome", ask: "Pedir para entrar", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres." }
     : { name: "Your name", ask: "Ask to enter", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters." };

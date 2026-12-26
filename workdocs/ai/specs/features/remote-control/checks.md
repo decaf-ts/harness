@@ -43,7 +43,7 @@ Proof: run server | ✓ remote.test.ts C07 a device is signed in at every guard
 Proof: run server | ✓ remote.test.ts C08 what is only for this computer
 
 **C9** - A device that allows a command: PIN on and not sent 401 and still waiting; operator credential configured and not sent 401, sent accepted; neither, accepted with `via: "device"` and the name of the device in the record; `GET /approvals/access` answers `pin`, `token` and nothing in the three cases (AC 7)
-Proof: run server | ✓ remote.test.ts C09 approvals of a device
+Proof: run server | ✓ remote.test.ts C09 approvals of a device (device, credential and PIN)
 
 **C10** - With the PIN on, each route marked * in Surface is 401 without it on this computer: `PUT /remote/settings`, `POST /remote/start`, `POST /remote/requests/:id` (AC 7)
 Proof: run server | ✓ remote.test.ts C10 opening asks the same check
@@ -85,7 +85,7 @@ Proof: run entry | ✓ entry.test.ts C21 funnel is refused
 Proof: run server | ✓ remote.test.ts C22 nothing is left
 
 **C23** - A child that ends by itself closes the entry, gives the reason and is started 0 times more (AC 20)
-Proof: run ways | ✓ ways.test.ts C23 the child ended
+Proof: run ways | ✓ ways.test.ts C23 the child ended; run server | ✓ remote.test.ts C23 the entry closes
 
 **C24** - After a restart it opens on the same port and the same cookie enters; with the port taken it stays closed and says so (AC 21)
 Proof: run server | ✓ remote.test.ts C24 after a restart
@@ -147,7 +147,7 @@ Proof: run server | ✓ remote.test.ts C40 a temporary address ends
 ### All slices - each one adds its rows
 
 **C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (AC 3, 10, 12, 13, 27, 31, 32, 33)
-Proof: run server | ✓ remote.test.ts C43 every status of the surface
+Proof: run server | ✓ remote.test.ts C43 every status of the surface (409 included)
 
 **C44** - Every route of the server and of the plugins that writes is in the list of open or in the list of only for the computer, and the mark in the code agrees; a route in neither fails (AC 6, door 6)
 Proof: run policy | ✓ remote-policy.test.ts every writing route is classified

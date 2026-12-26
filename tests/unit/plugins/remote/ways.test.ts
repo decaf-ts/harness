@@ -183,6 +183,25 @@ describe("TailscaleWay", () => {
     const own = await reuse.way.start({ entryPort: ENTRY_PORT });
     expect(own.ok && own.publicPort).toBe(443);
     if (own.ok) await own.child.stop();
+
+    // A shared port is not ours: another path on 443 is kept and 8443 is taken.
+    const shared = JSON.stringify({
+      TCP: { "443": { HTTPS: true } },
+      Web: {
+        [`${HOST}:443`]: {
+          Handlers: {
+            "/": { Proxy: `http://127.0.0.1:${ENTRY_PORT}` },
+            "/other": { Proxy: "http://127.0.0.1:9999" },
+          },
+        },
+      },
+    });
+    const sharedFixture = fixture({ FAKE_SERVE: "ready", FAKE_SERVE_STATUS: shared });
+    const shifted = await sharedFixture.way.start({ entryPort: ENTRY_PORT });
+    expect(shifted.ok && shifted.publicPort).toBe(8443);
+    if (shifted.ok) await shifted.child.stop();
+    expect(sharedFixture.commands().some((args) => args.includes("off") && args.includes("--https=443"))).toBe(false);
+    expect(sharedFixture.commands().some((args) => args.includes("off") && args.includes("--https=8443"))).toBe(true);
   });
 
   it("C23 a child that ends by itself gives its reason and is started no more", async () => {

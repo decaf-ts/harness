@@ -257,9 +257,9 @@ It ends when commit works from the phone and the line of the session info turns 
 | SSE | the proxy is part of the program; to confirm in the test on a phone | `cloudflared` sends each event at once; the 125 s limit without an answer is why criterion 23 exists | not supported, by the documentation |
 | WebSocket | to confirm in the test on a phone | yes; closed when idle, and the server pings every 15 s | yes |
 | Limits | - | the program may be restarted at the edge: the page connects again | 200 requests at once; no promise of uptime |
-| Address of the visitor | `x-forwarded-for`, written by Tailscale | `cf-connecting-ip` | `cf-connecting-ip` |
+| Address of the visitor | the peer address of the connection, never a header | the peer address of the connection, never a header | the peer address of the connection, never a header |
 
-The address of the visitor is only a label and the key of the limits, read according to the way that is open. `Tailscale-User-Login` is shown beside a request to enter; it does not admit anybody, because a tagged machine has none and a shared machine has the one of another person.
+The address of the visitor is only a label and the key of the limits: the peer address of the connection, never `x-forwarded-for` or another client header. `Tailscale-User-Login` is shown beside a request to enter; it does not admit anybody, because a tagged machine has none and a shared machine has the one of another person.
 
 **Public exposure by Tailscale (`funnel`)** is not offered: Cloudflare already is the public way, and funnel is in beta.
 

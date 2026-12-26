@@ -18,7 +18,7 @@
       "devices": "Dispositivos",
       "empty": "Ainda não entrou nenhum dispositivo.",
       "requests": "Pedidos para entrar",
-      "noRequests": "Não há pedidos a espera.",
+      "noRequests": "Não há pedidos à espera.",
       "admit": "Admitir",
       "deny": "Recusar",
       "putOut": "Pôr fora",
@@ -36,6 +36,13 @@
       "open": "Abrir a ligação",
       "running": "O controlo remoto está ligado em {{address}}",
       "error": "A ação falhou: {{reason}}"
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "remote": "Controlo remoto: use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel. Desligado, nada fica à escuta e nenhum dispositivo pode entrar."
+      }
     }
   }
 }

@@ -37,5 +37,12 @@
       "running": "Remote control is on at {{address}}",
       "error": "The action failed: {{reason}}"
     }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "remote": "Remote control: use the harness of this computer from another device, through Tailscale or a tunnel. Off, nothing listens and no device can enter."
+      }
+    }
   }
 }

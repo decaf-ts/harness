@@ -30,6 +30,9 @@ export const LABEL_MAX = 40;
 export const MAX_WAITING_REQUESTS = 5;
 export const MAX_WAITING_PER_ADDRESS = 2;
 
+/** Most request records kept in memory, waiting or finished. */
+export const MAX_REQUESTS = 100;
+
 const COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
@@ -177,7 +180,7 @@ export class RemoteDevicesService extends Service {
   ): Promise<{ id: string }> {
     const clean = cleanLabel(label);
     const now = Date.now();
-    this.expireRequests(now);
+    this.pruneRequests(now);
     const waiting = [...this.requests.values()].filter((row) => row.state === "waiting");
     if (waiting.length >= MAX_WAITING_REQUESTS) {
       throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
@@ -196,7 +199,7 @@ export class RemoteDevicesService extends Service {
     };
     this.requests.set(id, record);
     const { log } = (await this.logCtx(args, "createRequest", true)).for(this.createRequest);
-    log.info("A device asked to enter", { id, address });
+    log.info("A device asked to enter", { id });
     return { id };
   }
 
@@ -264,7 +267,7 @@ export class RemoteDevicesService extends Service {
     record.state = "admitted";
     record.cookie = cookie;
     const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);
-    log.info("Admitted a device", { id, label: device.label });
+    log.info("Admitted a device", { id });
     return true;
   }
 
@@ -388,6 +391,28 @@ export class RemoteDevicesService extends Service {
         record.state = "expired";
         record.cookie = undefined;
       }
+    }
+  }
+
+  /** Expire old requests and keep the map bounded; finished records leave first. */
+  private pruneRequests(now: number): void {
+    this.expireRequests(now);
+    for (const [id, record] of this.requests) {
+      if (
+        record.state !== "waiting" &&
+        record.expiresAt + REQUEST_TTL_MS <= now
+      ) {
+        this.requests.delete(id);
+      }
+    }
+    while (this.requests.size >= MAX_REQUESTS) {
+      let oldest: EnterRecord | undefined;
+      for (const record of this.requests.values()) {
+        if (record.state === "waiting") continue;
+        if (!oldest || record.createdAt < oldest.createdAt) oldest = record;
+      }
+      if (!oldest) break;
+      this.requests.delete(oldest.id);
     }
   }
 

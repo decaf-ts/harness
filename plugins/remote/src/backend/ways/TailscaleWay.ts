@@ -330,11 +330,13 @@ export class TailscaleWay {
           value && typeof value === "object" && (value as any).Handlers
             ? Object.values((value as any).Handlers)
             : [];
-        const ours = handlers.some(
-          (handler: any) =>
-            typeof handler?.Proxy === "string" &&
-            handler.Proxy.replace(/\/$/, "") === ownProxy
-        );
+        const ours =
+          handlers.length > 0 &&
+          handlers.every(
+            (handler: any) =>
+              typeof handler?.Proxy === "string" &&
+              handler.Proxy.replace(/\/$/, "") === ownProxy
+          );
         occupied.set(port, { ours });
       }
     }

@@ -129,4 +129,13 @@ around another agent's uncommitted change).
   in `tests/unit/structure/remote-policy.test.ts` must gain every new write route.
 - **Walked:** none (C30 owner walk pending).
 
+### Fix after review
+
+The review of S1 is in `workdocs/ai/reports/REVIEW-remote-control-1.md`. Both refusing findings and
+the eight minor findings were fixed with a failing test first, in three commits: the device mode
+ceiling (`b788c765`), the registered-route parity type (`dc62b0f1`), and the remaining findings
+(documents, logs, request map bound, sign-in path and language, peer-only visitor address,
+exclusive `serve` port ownership, and the missing C09/C23/C43 proofs). The detailed fix report is
+`workdocs/ai/reports/REPORT-remote-control-1-fix.md`.
+
 STATUS: DONE

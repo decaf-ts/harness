@@ -126,6 +126,37 @@ describe("RemoteDevicesService", () => {
     await expect(service.createRequest("G", "10.0.0.3")).rejects.toMatchObject({ code: 429 });
   });
 
+  it("does not write a device name or an address to the log", async () => {
+    const seen: unknown[] = [];
+    const original = (service as any).logCtx;
+    (service as any).logCtx = async () => ({
+      for: () => ({
+        log: {
+          info: (_message: string, meta?: unknown) => {
+            if (meta !== undefined) seen.push(meta);
+          },
+        },
+      }),
+    });
+    try {
+      const asked = await service.createRequest("Maria Person", "100.64.9.9");
+      await service.decide(asked.id, true, CONTEXT);
+    } finally {
+      (service as any).logCtx = original;
+    }
+    const logged = JSON.stringify(seen);
+    expect(logged).not.toContain("Maria Person");
+    expect(logged).not.toContain("100.64.9.9");
+  });
+
+  it("C14b the in-memory request map stays bounded when old requests pile up", async () => {
+    for (let i = 0; i < 150; i += 1) {
+      const asked = await service.createRequest(`R${i}`, `10.1.0.${i % 250}`);
+      await service.decide(asked.id, false, CONTEXT);
+    }
+    expect((service as any).requests.size).toBeLessThanOrEqual(100);
+  });
+
   it("C17 a device enters at 30 days minus 1 ms, not at 30 days, and its open stream ends", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);

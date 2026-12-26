@@ -54,11 +54,6 @@ export interface RemoteServiceOptions {
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
 
-function header(headers: Record<string, string | string[] | undefined>, name: string): string {
-  const value = headers[name];
-  return Array.isArray(value) ? value.join(",") : (value ?? "");
-}
-
 function writeJson(response: any, status: number, body: unknown, extraHeaders?: Record<string, string>): void {
   const text = JSON.stringify(body);
   response.statusCode = status;
@@ -364,7 +359,7 @@ export class RemoteService extends Service {
     const path = rawUrl.split("?", 1)[0];
     const method = String(request?.method ?? "GET").toUpperCase();
     const headers = (request?.headers ?? {}) as Record<string, string | string[] | undefined>;
-    if (!path.startsWith("/sign-in")) {
+    if (path !== "/sign-in" && !path.startsWith("/sign-in/")) {
       if ((method === "GET" || method === "HEAD") && !path.startsWith("/api")) {
         writeHtml(response, 401, signInPage());
         return true;
@@ -385,8 +380,7 @@ export class RemoteService extends Service {
         return true;
       }
       try {
-        const settings = await this.currentSettings();
-        const created = await this.devices().createRequest(body?.label, this.addressOf(headers, settings));
+        const created = await this.devices().createRequest(body?.label, this.addressOf(request));
         writeJson(response, 202, created);
       } catch (error: unknown) {
         const code = Number((error as { code?: number })?.code) || 400;
@@ -434,13 +428,10 @@ export class RemoteService extends Service {
     return true;
   }
 
-  private addressOf(
-    headers: Record<string, string | string[] | undefined>,
-    settings: RemoteSettings
-  ): string {
-    const raw = settings.way === "cloudflare" ? header(headers, "cf-connecting-ip") : header(headers, "x-forwarded-for");
-    const first = raw.split(",")[0]?.trim();
-    return first && first.length ? first : "remote";
+  private addressOf(request: any): string {
+    // A header is never proof of an address: use the connection's peer only.
+    const raw = request?.socket?.remoteAddress;
+    return typeof raw === "string" && raw.length ? raw : "remote";
   }
 
   private async currentSettings(...args: MaybeContextualArg<any>): Promise<RemoteSettings> {

@@ -378,6 +378,11 @@ describe("remote control on the server", () => {
     expect(signIn.status).toBe(200);
     expect(signIn.text).toContain("Ask to enter");
     expect(signIn.text).not.toMatch(/<script[^>]+src=|<link[^>]+href=/i);
+    expect(signIn.text).toContain("document.documentElement.lang");
+    const near = await entryCall(entryPort, "GET", "/sign-in-x");
+    expect(near.status).toBe(401);
+    expect(near.headers["content-type"]).toContain("text/html");
+    expect(near.text).toContain("Ask to enter");
     const legit = await entryCall(entryPort, "GET", `/api${url}`);
     expect(legit.status).toBe(200);
     expect(legit.text).toContain("hello");
@@ -455,6 +460,30 @@ describe("remote control on the server", () => {
     expect(decided.status).toBe(201);
     const snapshot = await mainJson("GET", `/approvals/${id}`);
     expect(snapshot.body.decision).toMatchObject({ approved: true, actor: "My phone", via: "device" });
+
+    // Operator credential configured: not sent is 401 and still waiting; sent is accepted.
+    process.env.HARNESS__APPROVAL__TOKEN = CREDENTIAL;
+    try {
+      const accessToken = await entryCall(entryPort, "GET", "/api/approvals/access", { cookie });
+      expect(accessToken.body).toMatchObject({ secret: "token", via: "device" });
+      const waitingToken = await pendingApproval();
+      const noToken = await entryCall(entryPort, "POST", `/api/approvals/${waitingToken}`, { cookie, body: { approved: true } });
+      expect(noToken.status).toBe(401);
+      expect((await mainJson("GET", `/approvals/${waitingToken}`, undefined, PIN_HEADER)).body.status).toBe("pending");
+      const withToken = await entryCall(entryPort, "POST", `/api/approvals/${waitingToken}`, {
+        cookie,
+        body: { approved: true },
+        headers: { "x-harness-approval-token": CREDENTIAL },
+      });
+      expect(withToken.status).toBe(201);
+      expect((await mainJson("GET", `/approvals/${waitingToken}`)).body.decision).toMatchObject({
+        approved: true,
+        actor: "My phone",
+        via: "device",
+      });
+    } finally {
+      delete process.env.HARNESS__APPROVAL__TOKEN;
+    }
 
     // No credential and confirmation PIN on, not sent: 401 and still waiting.
     await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
@@ -600,6 +629,32 @@ describe("remote control on the server", () => {
     expect(deviceEscalation.status).toBe(403);
     expect((await mainJson("GET", `/approvals/${escalation.id}`)).body.status).toBe("pending");
     await mainJson("POST", `/approvals/${escalation.id}`, { approved: false });
+
+    // The terminal approval channel gives the same plain refusal.
+    const terminalInteractions = Service.get<any>("harness-terminal-interactions");
+    const terminalApproval = await terminalInteractions.create({
+      sessionId,
+      kind: "approval",
+      payload: {
+        toolName: "permission_preset",
+        arguments: { action: "set", preset: "danger-full-access" },
+      },
+    });
+    expect((await mainJson("PUT", "/remote/settings", { terminal: true })).status).toBe(200);
+    try {
+      const terminalRefusal = await entryCall(
+        entryPort,
+        "POST",
+        `/api/terminal/interactions/${terminalApproval.id}/answer`,
+        { cookie, body: { answer: { approved: true } } }
+      );
+      expect(terminalRefusal.status).toBe(403);
+      expect(String(terminalRefusal.body?.message ?? terminalRefusal.text)).toMatch(/person at the computer/i);
+      expect((await terminalInteractions.read(terminalApproval.id)).status).toBe("pending");
+    } finally {
+      await mainJson("POST", `/terminal/interactions/${terminalApproval.id}/cancel`, {});
+      await mainJson("PUT", "/remote/settings", { terminal: false });
+    }
 
     // A child conversation of a device conversation stays at the device range.
     const child = await sessions.createSession({ parentSessionId: sessionId, origin: "fork" });
@@ -775,6 +830,42 @@ describe("remote control on the server", () => {
     expect((await entryCall(again.port, "GET", "/api/sessions", { cookie })).status).toBe(200);
   });
 
+  it("C23 a child that ends by itself closes the entry, gives its reason and is started no more", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    if ((await state()).status === "on") {
+      expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    }
+    process.env.FAKE_SERVE = "exit-after-ready";
+    process.env.FAKE_EXIT_MESSAGE = "connection to the tailnet was lost";
+    try {
+      const before = commands().filter((args) => args[0] === "serve" && !args.includes("status")).length;
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status).toBe(200);
+      const port = (started.body.port ?? (await state()).port) as number | null;
+      expect(port).toBeTruthy();
+      const failed = await until(async () => {
+        const current = await state();
+        return current.status === "failed" ? current : undefined;
+      }, 8_000);
+      expect(String(failed.reason ?? "")).toContain("connection to the tailnet was lost");
+      await until(async () => {
+        try {
+          await entryCall(port as number, "GET", "/sign-in");
+          return undefined;
+        } catch {
+          return true;
+        }
+      }, 3_000);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const after = commands().filter((args) => args[0] === "serve" && !args.includes("status")).length;
+      expect(after).toBe(before + 1);
+    } finally {
+      process.env.FAKE_SERVE = "ready";
+      delete process.env.FAKE_EXIT_MESSAGE;
+      entryPort = 0;
+    }
+  });
+
   it("C43 the statuses of the S1 surface routes answer as written", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const { cookie } = await addDevice(entryPort, "Surface phone");
@@ -786,11 +877,10 @@ describe("remote control on the server", () => {
     expect(asked.status).toBe(202);
     expect((await entryCall(entryPort, "GET", `/sign-in/ask/${asked.body.id}`)).status).toBe(200);
     expect((await entryCall(entryPort, "GET", "/sign-in/ask/unknown")).status).toBe(404);
-    for (let i = 0; i < 4; i++) {
-      expect(
-        (await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: `W${i}` }, headers: { "x-forwarded-for": `100.64.1.${10 + i}` } })).status
-      ).toBe(202);
-    }
+    // A forged forwarding header changes nothing: both come from the same socket, so the third waits.
+    expect(
+      (await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Second" }, headers: { "x-forwarded-for": "100.64.1.10" } })).status
+    ).toBe(202);
     const over = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Over" }, headers: { "x-forwarded-for": "100.64.1.99" } });
     expect(over.status).toBe(429);
     expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
@@ -814,6 +904,29 @@ describe("remote control on the server", () => {
       expect((await mainJson("POST", `/remote/requests/${request.id}`, { admit: false })).status).toBe(200);
     }
     expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    // A taken entry port answers 409 and leaves the state failed with no port.
+    const settingsBefore = (await mainJson("GET", "/remote/settings")).body;
+    const takenPort = await freePort();
+    const holder = createTcpServer();
+    await new Promise<void>((resolve, reject) => {
+      holder.once("error", reject);
+      holder.listen(takenPort, "127.0.0.1", () => resolve());
+    });
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { port: takenPort, restore: false, open: false })).status).toBe(200);
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(409);
+      const failed = await state();
+      expect(failed.status).toBe("failed");
+      expect(failed.port).toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => holder.close(() => resolve()));
+      await mainJson("PUT", "/remote/settings", {
+        port: settingsBefore.port ?? 3085,
+        restore: true,
+        open: false,
+      });
+    }
+    entryPort = 0;
     await startDeviceBoot();
   });
 

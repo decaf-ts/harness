@@ -9,6 +9,7 @@ import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../i18n/en.json";
+import pt from "../i18n/pt.json";
 import { RemoteLayoutModel } from "./RemoteLayoutModel";
 import { REMOTE_TRANSPORT } from "../transport/remote.transport";
 
@@ -76,6 +77,15 @@ async function draw(api: ReturnType<typeof transport>): Promise<void> {
   fixture.componentRef.setInput("model", new RemoteLayoutModel());
   document.body.appendChild(fixture.nativeElement);
 }
+
+describe("Remote texts", () => {
+  it("has the settings section and the notice shown while the plugin is off, in English and Portuguese", () => {
+    expect((en as any).settings?.off?.about?.remote).toBeTruthy();
+    expect((pt as any).settings?.off?.about?.remote).toBeTruthy();
+    expect(JSON.stringify(pt)).toContain("à espera");
+    expect(JSON.stringify(pt)).not.toContain("a espera.");
+  });
+});
 
 describe("RemoteLayoutModel", () => {
   it("draws the state, the notice, the devices and the requests with their buttons", async () => {
