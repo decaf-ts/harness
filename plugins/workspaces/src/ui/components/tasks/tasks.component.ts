@@ -127,6 +127,9 @@ export class DcfHarnessWorkspacesTasksComponent {
     try {
       const answer = await this.transport().tasks(this.sessionId()!);
       if (reading !== this.reading) return;
+      const listed = new Set(answer.running.map((task) => task.id));
+      this.asked.update((ids) => keep(ids, listed));
+      this.refused.update((ids) => keep(ids, listed));
       const hadFocus = this.host.nativeElement.contains(document.activeElement);
       this.answer.set(answer);
       // The row with the focus may leave: keep the focus in the box.
@@ -148,4 +151,9 @@ function without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   const next = new Set(ids);
   next.delete(id);
   return next;
+}
+
+/** Keeps the ids that are still in the list; a task that left forgets its stop. */
+function keep(ids: ReadonlySet<string>, listed: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set([...ids].filter((id) => listed.has(id)));
 }

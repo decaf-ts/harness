@@ -68,6 +68,54 @@ it("C30 follows and stops a task", async () => {
   expect(stopWatching).toHaveBeenCalled();
 });
 
+it("F2 forgets a stopped task once it leaves the list", async () => {
+  let changed = (): void => undefined;
+  const task = { id: "j1", kind: "subagent", label: "agent", startedAt: 100_000, stopping: false };
+  const tasks = vi.fn().mockResolvedValue({ running: [task], ended: 0 });
+  const stopTask = vi.fn().mockResolvedValue({ stopped: true });
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService(),
+      { provide: SESSION_INFO_TRANSPORT, useValue: { tasks, stopTask } },
+      {
+        provide: HARNESS_UPDATES,
+        useValue: {
+          observe: (_name: string, _id: string, call: () => void) => {
+            changed = call;
+            call();
+            return () => undefined;
+          },
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(DcfHarnessWorkspacesTasksComponent);
+  fixture.componentRef.setInput("sessionId", "s1");
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+  };
+  await settle();
+  const root = fixture.nativeElement as HTMLElement;
+  const button = (): HTMLButtonElement => root.querySelector("li button")!;
+  button().click();
+  await settle();
+  expect(button().getAttribute("aria-disabled")).toBe("true");
+  tasks.mockResolvedValue({ running: [], ended: 1 });
+  changed();
+  await settle();
+  expect(root.querySelector("li")).toBeNull();
+  tasks.mockResolvedValue({ running: [task], ended: 1 });
+  changed();
+  await settle();
+  expect(button().getAttribute("aria-disabled")).toBeNull();
+  button().click();
+  await settle();
+  expect(stopTask).toHaveBeenCalledTimes(2);
+  fixture.destroy();
+});
+
 it("shows zero below zero and hours from one hour", () => {
   expect(formatElapsed(-5)).toBe("0:00");
   expect(formatElapsed(3_723_000)).toBe("1:02:03");

@@ -1,6 +1,7 @@
 import { Component, input, signal } from "@angular/core";
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
+import { DcfHarnessInfoGroupComponent } from "@decaf-ts/harness-core/ui";
 import { setActivePlugins, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, WorkspaceService } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,6 +15,30 @@ class GroupComponent {
   readonly data = signal("waiting");
   constructor() {
     GroupComponent.answers.push((text) => this.data.set(text));
+  }
+}
+
+@Component({
+  selector: "ngx-test-self-removing",
+  template: `@if (shown()) { <button data-testid="more" (click)="shown.set(false)">more</button> }`,
+})
+class SelfRemovingComponent {
+  readonly sessionId = input<string>();
+  readonly shown = signal(true);
+}
+
+@Component({
+  selector: "ngx-test-retry",
+  imports: [DcfHarnessInfoGroupComponent],
+  template: `<ngx-decaf-harness-info-group title="t" [failed]="failed()" [loading]="loading()" (retryEvent)="retry()" />`,
+})
+class RetryComponent {
+  readonly sessionId = input<string>();
+  readonly failed = signal(true);
+  readonly loading = signal(false);
+  retry(): void {
+    this.failed.set(false);
+    this.loading.set(true);
   }
 }
 
@@ -134,6 +159,31 @@ describe("DcfHarnessWorkspacesInfoComponent", () => {
     document.body.click();
     await settle();
     expect(dialog()).toBeNull();
+    outside.remove();
+  });
+
+  it("F1 keeps the focus in the box when a button takes itself away, and leaves on Tab", async () => {
+    entry("self", { loadComponent: async () => SelfRemovingComponent });
+    entry("retry", { order: 2, loadComponent: async () => RetryComponent });
+    const outside = document.body.appendChild(document.createElement("button"));
+    await mount();
+    await open();
+    const more = fixture.nativeElement.querySelector('[data-testid="more"]') as HTMLButtonElement;
+    more.focus();
+    more.click();
+    await settle();
+    expect(more.isConnected).toBe(false);
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+    const retry = fixture.nativeElement.querySelector('[role="alert"] button') as HTMLButtonElement;
+    retry.focus();
+    retry.click();
+    await settle();
+    expect(retry.isConnected).toBe(false);
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+    outside.focus();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(outside);
     outside.remove();
   });
 

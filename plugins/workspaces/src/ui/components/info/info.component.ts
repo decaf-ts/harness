@@ -88,11 +88,26 @@ export class DcfHarnessWorkspacesInfoComponent implements InfoBox {
       const handleOutside = (event: MouseEvent): void => {
         if (!event.composedPath().includes(this.host.nativeElement)) this.open.set(false);
       };
+      const handleFocusIn = (event: FocusEvent): void => {
+        const next = event.target as Node | null;
+        if (next && !this.host.nativeElement.contains(next)) this.open.set(false);
+      };
+      // A control that takes itself away (Show more, Try again) leaves the focus on body: give it back to the box.
+      const keepFocus = (): void => {
+        if (!this.open() || this.host.nativeElement.contains(document.activeElement)) return;
+        const panel = this.panel()?.nativeElement;
+        if (panel?.isConnected) panel.focus({ preventScroll: true });
+      };
+      const observer = new MutationObserver(() => keepFocus());
+      observer.observe(this.host.nativeElement, { childList: true, subtree: true });
       document.addEventListener("keydown", handleKey, true);
       document.addEventListener("click", handleOutside, true);
+      document.addEventListener("focusin", handleFocusIn, true);
       onCleanup(() => {
+        observer.disconnect();
         document.removeEventListener("keydown", handleKey, true);
         document.removeEventListener("click", handleOutside, true);
+        document.removeEventListener("focusin", handleFocusIn, true);
       });
     });
   }
