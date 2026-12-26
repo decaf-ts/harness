@@ -2,6 +2,10 @@
 author: claude/claude-code
 session: not available
 date: 2026-12-25
+resolved_by: "claude/sonnet-5.6"
+resolved_at: "2026-12-26"
+resolution: "fixed"
+resolution_note: "Open with is a box of ngx-decaf-harness-menu, with its own keys"
 ---
 # Files tab Open with submenu loses keyboard focus
 

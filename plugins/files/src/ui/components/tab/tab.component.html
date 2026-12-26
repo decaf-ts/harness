@@ -61,6 +61,7 @@
       </span>
       }
       <span
+        #sortAnchor
         [class]="theme.tooltipHost"
         [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.sort.label' | translate), limit: 0, position: 'bottom' }"
       >
@@ -69,48 +70,25 @@
           [unstyled]="true"
           [className]="theme.iconButton"
           [ariaLabel]="'harness.workspaces.files.sort.label' | translate"
+          [ariaHasPopup]="'menu'"
           [ariaExpanded]="sortMenuOpen()"
+          [ariaControls]="uid() + '-sort'"
           data-testid="workspace-files-sort"
           (clickEvent)="handleToggleSortMenu()"
         >
           <ngx-decaf-icon name="arrows-sort" [size]="16" aria-hidden="true" />
         </ngx-decaf-button>
       </span>
-      @if (sortMenuOpen()) {
-        <div [class]="theme.sortMenuHost" (keydown.escape)="handleToggleSortMenu()">
-          <ngx-decaf-dropdown
-            [isOpen]="true"
-            [id]="uid() + '-sort'"
-            [ariaLabel]="'harness.workspaces.files.sort.label' | translate"
-            [baseClassName]="theme.menuPanel"
-            data-testid="workspace-files-sort-menu"
-            (closeEvent)="sortMenuOpen.set(false)"
-          >
-            @for (option of sortOptions; track option.id) {
-              <button
-                type="button"
-                role="menuitem"
-                [class]="theme.menuItem"
-                [attr.data-testid]="'workspace-files-sort-' + option.id"
-                (click)="handleSort(option.id)"
-              >
-                <span [class]="theme.menuRow">
-                  <ngx-decaf-icon
-                    name="check"
-                    [size]="14"
-                    aria-hidden="true"
-                    [class]="isSortSelected(option.id) ? '' : theme.invisible"
-                  />
-                  <span [class]="theme.menuLabel">{{ option.key | translate }}</span>
-                  @if (isSortSelected(option.id)) {
-                    <span [class]="theme.srOnly">{{ 'harness.workspaces.files.sort.selected' | translate }}</span>
-                  }
-                </span>
-              </button>
-            }
-          </ngx-decaf-dropdown>
-        </div>
-      }
+      <ngx-decaf-harness-menu
+        [open]="sortMenuOpen()"
+        [anchor]="sortAnchor"
+        [uid]="uid() + '-sort'"
+        label="harness.workspaces.files.sort.label"
+        testId="workspace-files-sort-menu"
+        [items]="sortItems()"
+        (selectEvent)="handleSort($event.id)"
+        (closeEvent)="sortMenuOpen.set(false)"
+      />
       <span
         [class]="theme.tooltipHost"
         [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.actions.reload' | translate), limit: 0, position: 'bottom' }"
@@ -630,69 +608,17 @@
     }
   </div>
 
-  @if (contextMenu(); as menu) {
-    <div
-      [class]="theme.menuHost"
-      [ngStyle]="menuStyle()"
-      (keydown)="handleMenuKeydown($event)"
-      data-testid="workspace-files-menu-host"
-    >
-      <ngx-decaf-dropdown
-        [isOpen]="true"
-        [id]="uid() + '-menu'"
-        [ariaLabel]="'harness.workspaces.files.menu.label' | translate"
-        [baseClassName]="theme.menuPanel"
-        [ngStyle]="menuStyle()"
-        data-testid="workspace-files-menu"
-        (closeEvent)="handleCloseMenu()"
-      >
-        @if (menu.apps) {
-          @for (app of openWithApps(); track app.id) {
-            <div [class]="theme.appRow">
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="theme.appButton"
-                [attr.data-testid]="'workspace-files-app-' + app.id"
-                (clickEvent)="handleLaunch(app)"
-              >
-                {{ app.name }}
-              </ngx-decaf-button>
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
-                [ariaLabel]="(isPinned(app) ? 'harness.workspaces.files.menu.unpin' : 'harness.workspaces.files.menu.pin') | translate: { app: app.name }"
-                [ariaPressed]="isPinned(app)"
-                [attr.data-testid]="'workspace-files-pin-' + app.id"
-                (clickEvent)="handleTogglePin(app)"
-              >
-                <ngx-decaf-icon [name]="isPinned(app) ? 'pinned' : 'pin'" [size]="14" aria-hidden="true" />
-              </ngx-decaf-button>
-            </div>
-          }
-        } @else {
-          @for (item of menuItems(); track item.id) {
-            @if (item.separatorBefore) {
-              <div [class]="theme.menuSeparator" role="separator"></div>
-            }
-            <button
-              type="button"
-              role="menuitem"
-              [class]="item.id === 'delete' ? theme.menuItem + ' ' + theme.menuDanger : theme.menuItem"
-              [attr.data-testid]="'workspace-files-menu-' + item.id"
-              (click)="handleMenuItem(item, $event)"
-            >
-              <span [class]="theme.menuRow">
-                <ngx-decaf-icon [name]="item.icon" [size]="14" aria-hidden="true" />
-                <span [class]="theme.menuLabel">{{ item.key ? (item.key | translate) : item.name }}</span>
-              </span>
-            </button>
-          }
-        }
-      </ngx-decaf-dropdown>
-    </div>
-  }
+  <ngx-decaf-harness-menu
+    [open]="!!contextMenu()"
+    [point]="contextMenu()?.point ?? null"
+    [uid]="uid() + '-menu'"
+    label="harness.workspaces.files.menu.label"
+    testId="workspace-files-menu"
+    [items]="menuItems()"
+    (selectEvent)="handleMenuItem($event)"
+    (actionEvent)="handleMenuAction($event)"
+    (closeEvent)="handleCloseMenu()"
+  />
 
   <ng-template #filePathTpl>
     <input

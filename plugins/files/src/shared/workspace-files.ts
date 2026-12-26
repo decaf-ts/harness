@@ -457,6 +457,15 @@ export interface IWorkspaceFilesTransport {
    */
   apps?(signal?: AbortSignal): Promise<WorkspaceFilesAppsResult>;
 
+  /**
+   * The bytes of the own icon of an application, asked with the credentials of
+   * the client. Absent, the menus show the icon of the kind of application.
+   * @param {string} icon - address the application list gave.
+   * @param {AbortSignal} [signal] - cancels the request.
+   * @returns {Promise<Blob>} the image.
+   */
+  appIcon?(icon: string, signal?: AbortSignal): Promise<Blob>;
+
   /** List one folder through the plugin (patterns of the settings applied). */
   tree(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesTreeResult>;
 

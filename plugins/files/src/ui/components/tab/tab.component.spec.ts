@@ -563,7 +563,7 @@ describe("HarnessWorkspaceFilesTab", () => {
     const pick = async (id: string): Promise<void> => {
       byTestId(fixture, "workspace-files-sort")?.querySelector("button")?.click();
       await flush(fixture);
-      const item = byTestId(fixture, `workspace-files-sort-${id}`)!;
+      const item = byTestId(fixture, `workspace-files-sort-menu-${id}`)!;
       (item.querySelector<HTMLElement>("button, ion-item, a, li") ?? item).click();
       await flush(fixture);
     };
@@ -1308,7 +1308,7 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     expect(menuItemIds(fixture)).toEqual(
       ids("open-default", "open-with", "reveal", "download", "open", "chat", "save-as", "copy-relative", "copy-absolute", "rename", "delete")
     );
-    byTestId(fixture, "workspace-files-menu-host")?.dispatchEvent(
+    menuItem(fixture, "workspace-files-menu-open-default")?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
     );
     fixture.detectChanges();
@@ -1336,7 +1336,7 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     expect(transport.download).toHaveBeenCalledWith("w1", "a.ts");
     await openRowMenu(fixture, "a.ts");
     await pick(fixture, "open-with");
-    await clickIn(fixture, "workspace-files-app-code");
+    await pick(fixture, "with-code");
     expect(transport.launch).toHaveBeenCalledWith("w1", "code", "a.ts");
 
     vi.useFakeTimers();
@@ -1367,15 +1367,15 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     expect(
       Array.from(
         allByTestId(fixture, "workspace-files-menu")[0].querySelectorAll<HTMLElement>(
-          '[data-testid^="workspace-files-app-"]'
+          '[data-testid="workspace-files-menu-submenu"] [data-row]'
         )
       ).map((row) => row.getAttribute("data-testid"))
-    ).toEqual(["workspace-files-app-code", "workspace-files-app-files"]);
-    await clickIn(fixture, "workspace-files-app-code");
+    ).toEqual(["workspace-files-menu-with-code", "workspace-files-menu-with-files"]);
+    await pick(fixture, "with-code");
     expect(transport.launch).toHaveBeenCalledWith("w1", "code", ".");
     await openRootMenu(fixture);
     await pick(fixture, "open-with");
-    await clickIn(fixture, "workspace-files-pin-files");
+    await pick(fixture, "with-files-action");
     expect(transport.saveSetting).toHaveBeenCalledWith({ field: "pinnedApps", value: ["files"] });
     fixture.destroy();
   });
@@ -1453,7 +1453,7 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     const fixture = await openMount();
     await openRowMenu(fixture, "a.ts");
     await pick(fixture, "open-with");
-    await clickIn(fixture, "workspace-files-pin-code");
+    await pick(fixture, "with-code-action");
     expect(transport.saveSetting).toHaveBeenCalledWith({ field: "pinnedApps", value: ["code"] });
     await openRowMenu(fixture, "src");
     expect(menuItemIds(fixture)[0]).toBe("workspace-files-menu-app-code");

@@ -192,7 +192,6 @@
           "openDefault": "Abrir com o app padrão",
           "openWith": "Abrir com",
           "pin": "Fixar {app}",
-          "unpin": "Desafixar {app}",
           "copyRelativePath": "Copiar caminho relativo",
           "copyAbsolutePath": "Copiar caminho absoluto",
           "newFile": "Novo arquivo",
@@ -207,8 +206,7 @@
           "label": "Ordenar",
           "name": "Nome",
           "type": "Tipo",
-          "foldersFirst": "Pastas primeiro",
-          "selected": "selecionado"
+          "foldersFirst": "Pastas primeiro"
         },
         "link": "link",
         "brokenLink": "link quebrado",

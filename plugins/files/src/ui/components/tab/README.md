@@ -109,8 +109,9 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   `files/list` answers marks the plugin disabled: search, reveal, add-to-chat,
   download and save-as disappear and nothing is observed. The connection and its
   reconnection belong to the core plugin, not to the tab.
-- **Menus:** a file lists Open with default app, the pinned applications, Open
-  with (the application list, each with a pin kept in `pinnedApps`), Show in
+- **Menus:** drawn by `ngx-decaf-harness-menu` of the core plugin (boxes, keys and place: its README).
+  `Open with` is a box beside the row menu. A file lists Open with default app, the pinned applications, Open
+  with (the application list with icons, each with a pin kept in `pinnedApps`), Show in
   file manager, Download, Open, Add to chat, Save as, Copy relative path and Copy
   absolute path (Open, Add to chat and Save as come from the first delivery); a folder and
   the root row the same without the file-only items. A failed action shows an
@@ -157,7 +158,10 @@ Static testids only; no dynamic testid or generated id:
   `workspace-files-search-empty`, `workspace-files-filter-hint`,
   `workspace-files-search-truncated`, `workspace-files-search-incomplete`,
   `workspace-files-search-error`, `workspace-files-search-retry`.
-- `workspace-files-menu`, `workspace-files-menu-host`,
+- `workspace-files-menu`, `workspace-files-menu-submenu` (the applications),
+  `workspace-files-menu-with-<app>` and `…-with-<app>-action` (its pin),
+  `workspace-files-menu-app-<app>` (pinned on the first level),
+  `workspace-files-sort-menu` and `workspace-files-sort-menu-<option>`,
   `workspace-files-menu-open`, `workspace-files-menu-reveal`,
   `workspace-files-menu-open-in`, `workspace-files-menu-copy-path`,
   `workspace-files-menu-chat`, `workspace-files-menu-download`,
@@ -202,9 +206,7 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
   tree gains a horizontal scrollbar.
 - **jsdom has no layout and no `ResizeObserver`:** stub `ResizeObserver` in
   specs and leave geometry to the live walk. In the app the host must fill the
-  right-panel tabpanel (`:host { width: 100%; height: 100%; min-height: 0 }`),
-  and the context menu's fixed wrapper carries `menuStyle()`; the inner
-  `ngx-decaf-dropdown` panel is not fixed itself.
+  right-panel tabpanel (`:host { width: 100%; height: 100%; min-height: 0 }`).
 
 ## Spec
 

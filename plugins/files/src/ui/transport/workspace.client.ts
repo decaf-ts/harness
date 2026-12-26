@@ -380,6 +380,14 @@ export class DcfHarnessWorkspaceFilesService
     );
   }
 
+  /** @see IWorkspaceFilesTransport.appIcon */
+  appIcon(icon: string, signal?: AbortSignal): Promise<Blob> {
+    return filesRequest(
+      this.http.get(this.url(icon), { headers: this.authHeaders(), responseType: "blob" }),
+      signal
+    );
+  }
+
   /** @see IWorkspaceFilesTransport.tree */
   tree(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesTreeResult> {
     return this.getRoute(workspaceId, "tree", { path }, signal);

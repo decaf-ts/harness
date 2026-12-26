@@ -484,6 +484,7 @@ export { DcfHarnessThemeModeComponent } from "./theme/harness-theme-mode/harness
 export { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY, ThemePaletteService } from "./theme/theme-palette.service";
 export { OpenWithButtonComponent } from "./open-with/open-with-button.component";
 export { openWithButtonTheme } from "./open-with/theme";
+export { kindFallbackIcon } from "./open-with/open-with-model";
 export { HarnessWorkspaceTopbarHostComponent } from "./workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component";
 export {
   registerWorkspaceTopbarEntry,

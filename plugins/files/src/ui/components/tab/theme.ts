@@ -1,5 +1,3 @@
-import { openWithButtonTheme } from '@harness/ui';
-
 /**
  * @module harness-files/ui/components/tab/theme
  * @description Tailwind class slots of the harness workspace files tab.
@@ -45,13 +43,10 @@ export interface IHarnessWorkspaceFilesTabTheme {
   readonly treeList: string;
   readonly treeSublist: string;
   readonly treeItem: string;
-  readonly appButton: string;
-  readonly appRow: string;
   readonly copied: string;
   readonly chatButton: string;
   readonly rowWrap: string;
   readonly rowHost: string;
-  readonly menuDanger: string;
   readonly fileActions: string;
   readonly pagedBar: string;
   readonly fileFrame: string;
@@ -65,8 +60,6 @@ export interface IHarnessWorkspaceFilesTabTheme {
   readonly chevron: string;
   readonly rootRow: string;
   readonly srOnly: string;
-  readonly invisible: string;
-  readonly sortMenuHost: string;
   readonly row: string;
   readonly rowActive: string;
   readonly rowDisabled: string;
@@ -82,12 +75,6 @@ export interface IHarnessWorkspaceFilesTabTheme {
   readonly fileHeader: string;
   readonly filePath: string;
   readonly fileBody: string;
-  readonly menuHost: string;
-  readonly menuPanel: string;
-  readonly menuItem: string;
-  readonly menuRow: string;
-  readonly menuLabel: string;
-  readonly menuSeparator: string;
 }
 
 export const harnessWorkspaceFilesTabTheme = {
@@ -138,8 +125,6 @@ export const harnessWorkspaceFilesTabTheme = {
     'm-0 flex items-center gap-1 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   treeList: 'm-0 flex min-h-0 min-w-0 flex-1 list-none flex-col gap-[1px] overflow-x-hidden overflow-y-auto p-0 [container-type:inline-size]',
   treeSublist: 'm-0 min-w-0 list-none p-0',
-  sortMenuHost: 'absolute right-2 top-10 z-30',
-  invisible: 'invisible',
   srOnly: 'sr-only',
   rootRow: 'group flex h-7 w-full min-w-0 shrink-0 items-center gap-1.5 pr-2 pl-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100',
   chevron: 'inline-flex w-3 shrink-0 items-center justify-center',
@@ -155,13 +140,9 @@ export const harnessWorkspaceFilesTabTheme = {
   fileActions: 'flex justify-center gap-2 p-2',
   pagedBar: 'flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs',
   fileFrame: 'h-full min-h-0 w-full flex-1 border-0',
-  menuDanger: 'text-[var(--dcf-harness-color-text-danger)]! dark:text-[var(--dcf-harness-color-text-danger)]!',
   chatButton:
     'mr-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-gray-600 opacity-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 dark:text-gray-300',
   copied: 'mr-2 shrink-0 text-xs text-gray-600 dark:text-gray-300',
-  appRow: 'flex items-center gap-1',
-  appButton:
-    'flex min-h-7 min-w-0 flex-1 cursor-pointer items-center truncate rounded border-0 bg-transparent px-2 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] dark:text-[var(--dcf-harness-fg)]',
   linkMark: 'ml-auto shrink-0 text-gray-500 dark:text-gray-400',
   treeItem: 'm-0 min-w-0 p-0',
   // Indent: level * 22 + 6 px, capped at the row width (100cqw, the rowWrap
@@ -192,14 +173,4 @@ export const harnessWorkspaceFilesTabTheme = {
   filePath:
     'min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-700 hover:border-[var(--dcf-harness-color-border)] focus:border-[var(--dcf-harness-alias-border-focus)] focus:outline-none dark:text-gray-200',
   fileBody: 'flex min-h-0 flex-1 flex-col overflow-auto',
-  menuHost: 'fixed z-50',
-  // The menus of the tab look like the Open with menu; only its placement differs.
-  menuPanel: openWithButtonTheme.panel
-    .replace('absolute top-full right-0 z-40 mt-1 ', '')
-    // A row menu has more items than the list of applications.
-    .replace('max-h-80', 'max-h-[calc(100dvh-1rem)]'),
-  menuItem: openWithButtonTheme.item,
-  menuRow: 'flex w-full items-center gap-2',
-  menuLabel: openWithButtonTheme.itemLabel,
-  menuSeparator: openWithButtonTheme.divider,
 } as const satisfies IHarnessWorkspaceFilesTabTheme;

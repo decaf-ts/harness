@@ -40,7 +40,6 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfDropdownComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfSearchbarComponent,
@@ -132,32 +131,30 @@ import {
   missingExtraKey,
 } from "../../helpers/document-frame";
 import type { DocumentCodeFile, DocumentViewer } from "../../helpers/document-frame";
+import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
+import { kindFallbackIcon } from "@harness/ui";
 import { DcfHarnessFileEditorComponent } from "../editor/editor.component";
 import type { FileEditorContent } from "../editor/editor.component";
 import { DcfHarnessFileFrameComponent } from "../frame/frame.component";
 import type { IHarnessWorkspaceFilesTabTheme } from "./theme";
 import { harnessWorkspaceFilesTabTheme } from "./theme";
 
-/** One row menu item. */
 /** Most lines a large text shows; past it the file is downloaded. */
 const PREVIEW_MAX_ROWS = 50_000;
 
-interface MenuItem {
-  readonly id: string;
-  readonly icon: string;
-  /** Translation key; absent for an application, shown by its `name`. */
-  readonly key?: string;
-  readonly name?: string;
-  readonly separatorBefore?: boolean;
-  readonly run: () => unknown;
+/** One row of a menu of the tab, with what it does. */
+interface MenuItem extends IHarnessMenuItem {
+  readonly run?: () => unknown;
+  /** Application of a row of `Open with`, which its pin keeps on the first level. */
+  readonly app?: WorkspaceFilesOpenWithApp;
+  readonly children?: readonly MenuItem[];
 }
 
 interface ContextMenuState {
   readonly entry: WorkspaceFilesListEntry;
-  readonly left: number;
-  readonly top: number;
-  /** Whether the menu shows the applications of `Open with`. */
-  readonly apps: boolean;
+  /** Where the menu was asked for. */
+  readonly point: IHarnessMenuPoint;
 }
 
 interface AlertMessage {
@@ -229,12 +226,12 @@ function ignoreAbort(error: unknown): string {
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfDropdownComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSearchbarComponent,
     DcfTooltipDirective,
     DcfTranslatePipe,
+    DcfHarnessMenuComponent,
     DcfHarnessFileEditorComponent,
     DcfHarnessFileFrameComponent,
     HarnessFilePreviewComponent,
@@ -364,6 +361,8 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   protected readonly openWithApps = signal<readonly WorkspaceFilesOpenWithApp[]>(
     []
   );
+  /** Own icons of the applications as data addresses, by application id. */
+  private readonly appIcons = signal<Readonly<Record<string, string>>>({});
   /** Whether open-with answered successfully; hides the row menu applications when false. */
   protected readonly openWithAvailable = signal(false);
   /** File currently shown in the file view, or `null`. */
@@ -519,6 +518,14 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     const menu = this.contextMenu();
     return menu ? this.itemsFor(menu.entry) : [];
   });
+  /** Rows of the sort menu, the chosen ones checked. */
+  protected readonly sortItems = computed<readonly IHarnessMenuItem[]>(() =>
+    this.sortOptions.map((option) => ({
+      id: option.id,
+      label: option.key,
+      checked: this.isSortSelected(option.id),
+    }))
+  );
   /** Whether the rule list differs from the default list. */
   protected readonly settingsRulesChanged = computed(
     () => !isDefaultRules(this.preferences().rules)
@@ -936,7 +943,8 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     return id === "dirsFirst" ? this.sort().dirsFirst : this.sort().key === id;
   }
 
-  protected handleSort(change: "name" | "type" | "dirsFirst"): void {
+  protected handleSort(id: string): void {
+    const change = id as (typeof this.sortOptions)[number]["id"];
     this.sort.update((sort) =>
       change === "dirsFirst"
         ? { ...sort, dirsFirst: !sort.dirsFirst }
@@ -1349,6 +1357,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
           : [];
         this.openWithApps.set(apps);
         this.openWithAvailable.set(true);
+        for (const app of apps) void this.loadAppIcon(app, controller.signal);
       })
       .catch(() => {
         if (
@@ -1361,6 +1370,24 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
         this.openWithApps.set([]);
         this.openWithAvailable.set(false);
       });
+  }
+
+  /** The icon route asks for the token, so the menu is given the bytes, not the address. */
+  private async loadAppIcon(app: WorkspaceFilesOpenWithApp, signal: AbortSignal): Promise<void> {
+    if (!app.icon || !this.transport.appIcon) return;
+    try {
+      const blob = await this.transport.appIcon(app.icon, signal);
+      if (!blob.size) return;
+      const address = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      if (!signal.aborted) this.appIcons.update((icons) => ({ ...icons, [app.id]: address }));
+    } catch {
+      // The row keeps the icon of the kind of application.
+    }
   }
 
   private loadPinnedApps(): void {
@@ -1838,12 +1865,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     (event.target as HTMLInputElement).value = this.currentFile()?.path ?? "";
   }
 
-  protected menuStyle(): Record<string, string> {
-    const menu = this.contextMenu();
-    if (!menu) return {};
-    return { left: `${menu.left}px`, top: `${menu.top}px` };
-  }
-
   protected handleEntryContextMenu(
     event: MouseEvent,
     entry: WorkspaceFilesListEntry
@@ -1851,7 +1872,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     if (!this.workspaceId()) return;
     event.preventDefault();
     event.stopPropagation();
-    this.openContextMenu(entry, event.clientX, event.clientY);
+    this.openContextMenu(entry, harnessMenuPoint(event) as IHarnessMenuPoint);
   }
 
   /** Opens the menu of the root row, on click position or below the row. */
@@ -1867,20 +1888,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     return { name: this.rootName(), path: ".", type: "directory" };
   }
 
-  private openContextMenu(
-    entry: WorkspaceFilesListEntry,
-    x: number,
-    y: number
-  ): void {
-    const viewportWidth = window.innerWidth || 1024;
-    const viewportHeight = window.innerHeight || 768;
-    // Width of the panel class; the height is that of the longest menu (a file).
-    const menuWidth = 256;
-    const menuHeight = 470;
-    const left = Math.max(4, Math.min(x, viewportWidth - menuWidth - 4));
-    const top = Math.max(4, Math.min(y, viewportHeight - menuHeight - 4));
+  private openContextMenu(entry: WorkspaceFilesListEntry, point: IHarnessMenuPoint): void {
     this.alertMessage.set(null);
-    this.contextMenu.set({ entry, left, top, apps: false });
+    this.contextMenu.set({ entry, point });
   }
 
   protected handleCloseMenu(): void {
@@ -1888,14 +1898,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     if (!menu) return;
     this.contextMenu.set(null);
     this.focusRow(menu.entry.path);
-  }
-
-  protected handleMenuKeydown(event: KeyboardEvent): void {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.handleCloseMenu();
-    }
   }
 
   private itemsFor(entry: WorkspaceFilesListEntry): readonly MenuItem[] {
@@ -1910,14 +1912,14 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     const action = (id: string, icon: string, key: string, run: () => unknown): MenuItem => ({
       id,
       icon,
-      key,
+      label: key,
       run: () => this.runAction(key, run),
     });
     const workspaceId = this.workspaceId() ?? "";
     const tabs = this.tabs;
     if (file && tabs) {
-      push({ id: "open-tab", icon: "plus", key: "harness.workspaces.files.menu.openInTab", run: () => tabs.openFile(entry.path) });
-      push({ id: "open-side", icon: "layout-columns", key: "harness.workspaces.files.menu.openToSide", run: () => tabs.openFile(entry.path, true) });
+      push({ id: "open-tab", icon: "plus", label: "harness.workspaces.files.menu.openInTab", run: () => tabs.openFile(entry.path) });
+      push({ id: "open-side", icon: "layout-columns", label: "harness.workspaces.files.menu.openToSide", run: () => tabs.openFile(entry.path, true) });
     }
     if (file && enabled) {
       push(action("open-default", "external-link", "harness.workspaces.files.menu.openDefault", () =>
@@ -1928,7 +1930,8 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       push({
         id: `app-${app.id}`,
         icon: "pinned",
-        name: app.name,
+        label: app.name,
+        literal: true,
         run: () => this.launchApp(app, entry.path),
       });
     }
@@ -1936,9 +1939,22 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       push(
         {
           id: "open-with",
-          icon: "chevron-right",
-          key: "harness.workspaces.files.menu.openWith",
-          run: () => this.showApps(),
+          icon: "apps",
+          label: "harness.workspaces.files.menu.openWith",
+          children: apps.map((app) => ({
+            id: `with-${app.id}`,
+            label: app.name,
+            literal: true,
+            icon: this.appIcons()[app.id] ?? kindFallbackIcon(app.kind),
+            app,
+            run: () => this.launchApp(app, entry.path),
+            action: {
+              icon: this.isPinned(app) ? "pinned" : "pin",
+              label: "harness.workspaces.files.menu.pin",
+              params: { app: app.name },
+              pressed: this.isPinned(app),
+            },
+          })),
         },
         pinned.length > 0
       );
@@ -1984,21 +2000,21 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     ));
     if (enabled && !file) {
       push(
-        { id: "upload", icon: "upload", key: "harness.workspaces.files.menu.uploadHere", run: () => this.pickUpload(entry.path, false) },
+        { id: "upload", icon: "upload", label: "harness.workspaces.files.menu.uploadHere", run: () => this.pickUpload(entry.path, false) },
         true
       );
       push(
-        { id: "new-file", icon: "file-plus", key: "harness.workspaces.files.menu.newFile", run: () => this.startCreate(entry, "file") },
+        { id: "new-file", icon: "file-plus", label: "harness.workspaces.files.menu.newFile", run: () => this.startCreate(entry, "file") },
         true
       );
-      push({ id: "new-folder", icon: "folder-plus", key: "harness.workspaces.files.menu.newFolder", run: () => this.startCreate(entry, "directory") });
+      push({ id: "new-folder", icon: "folder-plus", label: "harness.workspaces.files.menu.newFolder", run: () => this.startCreate(entry, "directory") });
     }
     if (enabled && entry.path !== ".") {
       push(
-        { id: "rename", icon: "pencil", key: "harness.workspaces.files.menu.rename", run: () => this.startRename(entry) },
+        { id: "rename", icon: "pencil", label: "harness.workspaces.files.menu.rename", run: () => this.startRename(entry) },
         true
       );
-      push({ id: "delete", icon: "trash", key: "harness.workspaces.files.menu.delete", run: () => this.requestDelete(entry) });
+      push({ id: "delete", icon: "trash", label: "harness.workspaces.files.menu.delete", danger: true, run: () => this.requestDelete(entry) });
     }
     return items;
   }
@@ -2244,25 +2260,15 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     return (await modal.onDidDismiss()).role === "confirm";
   }
 
-  protected handleMenuItem(item: MenuItem, event: Event): void {
-    if (item.id === "open-with") {
-      // The dropdown closes on an item click that reaches it; this one swaps the list.
-      event.stopPropagation();
-    } else {
-      this.handleCloseMenu();
-    }
-    void item.run();
+  /** Runs the chosen row; the menu already asked to close. */
+  protected handleMenuItem(item: IHarnessMenuItem): void {
+    void (item as MenuItem).run?.();
   }
 
-  private showApps(): void {
-    this.contextMenu.update((menu) => menu && { ...menu, apps: true });
-  }
-
-  protected handleLaunch(app: WorkspaceFilesOpenWithApp): void {
-    const entry = this.contextMenu()?.entry;
-    if (!entry) return;
-    this.handleCloseMenu();
-    void this.launchApp(app, entry.path);
+  /** The second action of a row is the pin of an application. */
+  protected handleMenuAction(item: IHarnessMenuItem): void {
+    const app = (item as MenuItem).app;
+    if (app) this.handleTogglePin(app);
   }
 
   private launchApp(app: WorkspaceFilesOpenWithApp, path: string): Promise<void> {
@@ -2487,19 +2493,11 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     event: KeyboardEvent,
     entry: WorkspaceFilesListEntry
   ): void {
-    if (
-      event.key === "ContextMenu" ||
-      (event.shiftKey && event.key === "F10")
-    ) {
+    const point = harnessMenuPoint(event);
+    if (point) {
       event.preventDefault();
       event.stopPropagation();
-      const host = this.rowHostFor(entry.path);
-      const rect = host?.getBoundingClientRect();
-      this.openContextMenu(
-        entry,
-        (rect?.left ?? 0) + 8,
-        rect?.bottom ?? 0
-      );
+      this.openContextMenu(entry, point);
       return;
     }
     if (
