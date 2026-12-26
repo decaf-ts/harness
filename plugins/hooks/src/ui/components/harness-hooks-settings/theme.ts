@@ -74,7 +74,7 @@ export const harnessHooksSettingsTheme = {
   iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
   rowItem: {
     ...harnessSettingsRowTheme,
-    label: "font-mono text-sm break-words [overflow-wrap:anywhere] text-[var(--dcf-harness-fg)]",
+    label: "font-mono text-sm break-words [overflow-wrap:anywhere]",
   },
   rowMain: "flex min-w-0 flex-col gap-0.5",
   rowTitle: "m-0 text-sm font-medium break-words",

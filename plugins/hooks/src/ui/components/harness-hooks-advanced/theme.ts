@@ -138,7 +138,7 @@ export const hooksSettingsTheme = {
   list: "border-y border-[var(--dcf-harness-color-border)]",
   rowItem: {
     ...harnessSettingsRowTheme,
-    label: "font-mono text-xs break-words [overflow-wrap:anywhere] text-[var(--dcf-harness-fg)]",
+    label: "font-mono text-xs break-words [overflow-wrap:anywhere]",
   },
   rowText: "flex min-w-0 flex-col gap-1",
   iconButton:
