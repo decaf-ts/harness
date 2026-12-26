@@ -6,7 +6,7 @@
  * A new route that writes and is in neither list fails this test: add `@ComputerOnly()` to it,
  * or add it to OPEN when an admitted device may call it.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import * as ts from "typescript";
 import { describe, expect, it } from "vitest";

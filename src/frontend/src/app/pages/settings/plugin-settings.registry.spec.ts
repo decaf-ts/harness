@@ -220,8 +220,8 @@ describe('settings menu', () => {
     const entries = settingsEntries([browser, genui, memory, modlens, git, TERMINAL, workflow]);
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
     expect(entries.map(({ key }) => key)).toEqual([
-      'general', 'hooks', 'skills', 'commands', 'providers', 'voice', 'browser', 'genui', 'memory',
-      'modlens', 'git', 'terminal', 'workflow',
+      'general', 'hooks', 'skills', 'commands', 'providers', 'voice', 'remote', 'browser', 'genui',
+      'memory', 'modlens', 'git', 'terminal', 'workflow',
     ]);
   });
 });

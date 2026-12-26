@@ -91,6 +91,9 @@ export default [
     ignores: [
       "lib",
       "bin",
+      "build",
+      "**/build",
+      "**/build/**",
       "dist",
       "**/dist",
       "**/angular-lib",

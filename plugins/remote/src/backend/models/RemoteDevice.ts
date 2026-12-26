@@ -22,6 +22,9 @@ import type { RemoteWay } from "../../shared/models/RemoteSettings.js";
 @model()
 @expose("never")
 export class RemoteDevice extends Model {
+  /** Shown in the plugin catalogue. */
+  static readonly description = "One admitted remote-control device of this computer.";
+
   constructor(data?: ModelArg<RemoteDevice>) {
     super(data);
   }

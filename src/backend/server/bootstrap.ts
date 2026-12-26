@@ -2571,6 +2571,7 @@ export async function bootstrapHarnessServer(
     hostAllowed: sources.host,
     originAllowed: sources.origin,
     tokenAllowed: createTokenRule(host, authToken),
+    visitorOf: (request) => remoteVisitorOf(request),
     args: [context],
     others: includesWebSurface(profile)
       ? [new WebSocketUpdates({ sources: updateSources, subscriptions, tokenAllowed: createTokenRule(host, authToken) })]

@@ -5,11 +5,11 @@
  */
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocketClient from "ws";
@@ -19,6 +19,15 @@ import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
+
+// The entry serves the built page; a clean clone has no build/client until the client is built.
+const CLIENT_PAGE = resolve(__dirname, "../../../build/client/browser/index.html");
+const HAS_CLIENT = existsSync(CLIENT_PAGE);
+if (!HAS_CLIENT) {
+  process.stdout.write(
+    "remote control integration checks skipped: build/client/browser/index.html is missing; run npm run build:client\n"
+  );
+}
 
 const HOST = "box.tail1234.ts.net";
 const ORIGIN = `https://${HOST}`;
@@ -52,7 +61,6 @@ delete process.env.HARNESS__REMOTE__CLIENT_ROOT;
 
 let server: Awaited<ReturnType<typeof bootHarness>>;
 let base = "";
-let mainPort = 0;
 let entryPort = 0;
 let dataRoot = "";
 let mainToken: string | undefined;
@@ -117,7 +125,6 @@ async function boot(options: { token?: string; remote?: boolean; root?: string }
     enabledPlugins: enabled,
   });
   base = serverUrl(server);
-  mainPort = Number(new URL(base).port);
   entryPort = 0;
 }
 
@@ -205,13 +212,6 @@ async function startRemote(headers: Record<string, string> = {}) {
   return { status: res.status, body: res.body };
 }
 
-async function waitOn(timeoutMs = 8_000): Promise<any> {
-  return until(async () => {
-    const current = await state(PIN_HEADER);
-    return current.status === "on" ? current : undefined;
-  }, timeoutMs);
-}
-
 async function askToEnter(port: number, label: string, address = "100.64.0.2"): Promise<string> {
   const asked = await entryCall(port, "POST", "/sign-in/ask", {
     headers: { "x-forwarded-for": address },
@@ -283,8 +283,7 @@ async function startDeviceBoot(port = 0): Promise<number> {
     const now = await state(PIN_HEADER);
     if (now.status === "on") return now;
     if (now.status === "failed" || now.status === "missing") {
-      let log = "";
-      try { log = readFileSync(fake.log, "utf8"); } catch {}
+      const log = existsSync(fake.log) ? readFileSync(fake.log, "utf8") : "";
       throw new Error(`start went ${now.status}: ${JSON.stringify(now.missing)} ${now.reason ?? ""} log=${log}`);
     }
     return undefined;
@@ -321,7 +320,7 @@ afterAll(async () => {
   await removeDir(workRoot);
 });
 
-describe("remote control on the server", () => {
+describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
   it("C03 a new installation has the plugin off; on and stopped there is no listener and no child", async () => {
     expect(DEFAULT_ENABLED_PLUGINS).not.toContain(REMOTE);
     await close();

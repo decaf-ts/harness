@@ -102,7 +102,13 @@ const LIVE_SERVICE = "plugins/core/src/ui/services/live.service.ts";
 const SOCKET_OPENERS = [UPDATES_SOCKET, LIVE_SERVICE];
 
 /** The server folders that take an upgrade and import `ws`. */
-const SOCKET_FOLDERS = ["src/backend/server/live/", "src/backend/server/updates/"];
+const SOCKET_FOLDERS = [
+  "src/backend/server/live/",
+  "src/backend/server/updates/",
+  // The remote entry forwards /api/live and /api/updates upgrades from its own listener into the
+  // application's existing door; it opens no live channel of its own, and it does not import ws.
+  "src/backend/server/remote/",
+];
 
 /** What to do instead of opening a connection; every failure of a client list says it. */
 const INSTEAD =
@@ -157,6 +163,8 @@ const OLD_SERVER_STREAMS = [
 const NOT_OUR_STREAMS = [
   // Reads the stream of an AI provider.
   "src/backend/core/llm/LlmService.ts",
+  // Keeps a passing event stream alive at the remote entry; it writes no stream of its own.
+  "src/backend/server/remote/RemoteEntry.ts",
 ];
 
 /** Server folders that may offer a live stream. */
