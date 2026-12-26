@@ -97,6 +97,9 @@
     }
   },
   "harness": {
+    "menu": {
+      "empty": "Nenhum resultado"
+    },
     "pin": {
       "current": "PIN atual",
       "next": "Novo PIN",

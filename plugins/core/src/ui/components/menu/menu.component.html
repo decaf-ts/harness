@@ -1,0 +1,135 @@
+@for (place of places(); track place) {
+  <span [class]="resolvedTheme().mark" [ngStyle]="place.style" #mark>
+    <ngx-decaf-dropdown
+      [isOpen]="true"
+      [id]="uid()"
+      [anchor]="mark"
+      [ariaLabel]="label() | translate"
+      [baseClassName]="resolvedTheme().panel + ' ' + place.side"
+      [className]="className()"
+      [attr.data-testid]="testId()"
+      (closeEvent)="closeEvent.emit()"
+    >
+      @if (searchable()) {
+        <input
+          #search
+          type="text"
+          role="combobox"
+          spellcheck="false"
+          autocomplete="off"
+          aria-expanded="true"
+          [class]="resolvedTheme().search"
+          [value]="query()"
+          [placeholder]="label() | translate"
+          [attr.aria-label]="label() | translate"
+          [attr.aria-controls]="uid() + '-list'"
+          [attr.aria-activedescendant]="rows()[active()] ? uid() + '-option-' + active() : null"
+          [attr.data-testid]="testId() + '-search'"
+          (input)="handleSearch($event)"
+          (keydown)="handleSearchKeydown($event)"
+        />
+        <div
+          [class]="resolvedTheme().list"
+          role="listbox"
+          [id]="uid() + '-list'"
+          [attr.aria-label]="label() | translate"
+        >
+          <ng-container [ngTemplateOutlet]="rowsTpl" [ngTemplateOutletContext]="{ $implicit: rows(), level: 0 }" />
+        </div>
+        @if (!rows().length) {
+          <p [class]="resolvedTheme().empty" role="status">{{ 'harness.menu.empty' | translate }}</p>
+        }
+      } @else {
+        <ng-container [ngTemplateOutlet]="rowsTpl" [ngTemplateOutletContext]="{ $implicit: rows(), level: 0 }" />
+      }
+      @for (box of submenus(); track box.parent.id) {
+        <div
+          #submenu
+          [class]="resolvedTheme().submenu"
+          role="menu"
+          [attr.aria-label]="box.parent.literal ? box.parent.label : (box.parent.label | translate)"
+          [attr.data-testid]="testId() + '-submenu'"
+          (pointerenter)="handleBoxEnter()"
+        >
+          <ng-container
+            [ngTemplateOutlet]="rowsTpl"
+            [ngTemplateOutletContext]="{ $implicit: box.items, level: box.level }"
+          />
+        </div>
+      }
+    </ngx-decaf-dropdown>
+  </span>
+}
+
+<ng-template #rowsTpl let-list let-level="level">
+  @for (item of $any(list); track item.id; let index = $index) {
+    @let listed = searchable() && level === 0;
+    @if (item.separatorBefore && !(listed && query())) {
+      <div [class]="resolvedTheme().divider" role="separator"></div>
+    }
+    <div [class]="resolvedTheme().row">
+      <button
+        type="button"
+        tabindex="-1"
+        [class]="
+          resolvedTheme().item +
+          ' ' + (item.danger ? resolvedTheme().danger : resolvedTheme().text) +
+          ' ' + (listed && active() === index ? resolvedTheme().active : resolvedTheme().idle)
+        "
+        [attr.role]="rowRole(item, level)"
+        [attr.id]="listed ? uid() + '-option-' + index : null"
+        [attr.aria-selected]="listed ? !!item.checked : null"
+        [attr.aria-checked]="!listed && item.checked !== undefined ? item.checked : null"
+        [attr.aria-haspopup]="item.children ? 'menu' : null"
+        [attr.aria-expanded]="item.children ? isOpen(item, level) : null"
+        [attr.data-level]="level"
+        [attr.data-row]="item.id"
+        [attr.data-testid]="testId() + '-' + item.id"
+        [disabled]="!!item.disabled"
+        (click)="handleSelect(item, level, $event)"
+        (keydown)="handleKeydown($event, item, level)"
+        (pointerenter)="handleHover(item, level, $event)"
+      >
+        <span [class]="resolvedTheme().icon" aria-hidden="true">
+          @if (item.icon && isImage(item.icon)) {
+            <img [class]="resolvedTheme().image" [src]="item.icon" alt="" />
+          } @else if (item.icon) {
+            <ngx-decaf-icon [name]="item.icon" [size]="14" />
+          } @else if (item.checked) {
+            <ngx-decaf-icon name="check" [size]="14" />
+          }
+        </span>
+        <span [class]="resolvedTheme().label" [attr.title]="item.literal ? item.label : null">
+          {{ item.literal ? item.label : (item.label | translate) }}
+        </span>
+        @if (item.icon && item.checked) {
+          <span [class]="resolvedTheme().trail" aria-hidden="true"><ngx-decaf-icon name="check" [size]="14" /></span>
+        }
+        @if (item.children) {
+          <span [class]="resolvedTheme().trail" aria-hidden="true">
+            <ngx-decaf-icon name="chevron-right" [size]="14" />
+          </span>
+        }
+      </button>
+      @if (item.action; as action) {
+        <button
+          type="button"
+          tabindex="-1"
+          data-menu-action
+          [class]="resolvedTheme().action"
+          [attr.role]="listed ? null : action.pressed === undefined ? 'menuitem' : 'menuitemcheckbox'"
+          [attr.aria-checked]="!listed && action.pressed !== undefined ? action.pressed : null"
+          [attr.aria-pressed]="listed && action.pressed !== undefined ? action.pressed : null"
+          [attr.aria-label]="action.label | translate: action.params"
+          [attr.data-testid]="testId() + '-' + item.id + '-action'"
+          (click)="handleAction(item, $event)"
+          (keydown)="handleKeydown($event, item, level)"
+        >
+          <ngx-decaf-icon [name]="action.icon" [size]="14" aria-hidden="true" />
+        </button>
+      } @else if (hasAction($any(list))) {
+        <span [class]="resolvedTheme().actionSpace" aria-hidden="true"></span>
+      }
+    </div>
+  }
+</ng-template>

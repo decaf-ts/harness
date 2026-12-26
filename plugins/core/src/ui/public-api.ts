@@ -25,6 +25,13 @@ export type {
   GeneralSettingsTab,
 } from "./helpers/settings-tabs";
 export * from "./components/markdown/public-api";
+export { DcfHarnessMenuComponent, harnessMenuPoint } from "./components/menu/menu.component";
+export type {
+  IHarnessMenuAction,
+  IHarnessMenuItem,
+  IHarnessMenuPoint,
+  IHarnessMenuTheme,
+} from "./components/menu/theme";
 export { DcfHarnessPinComponent } from "./components/pin/pin.component";
 export type { HarnessPinMode, IHarnessPinChange } from "./components/pin/pin.component";
 export type { IHarnessPinTheme } from "./components/pin/theme";

@@ -2,35 +2,32 @@
 
 ## Menu
 
-Model: `src/ui/harness/open-with/open-with-button.component.html` and its `theme.ts`. Only the content
-changes; keep the slots `panel`, `item`, `itemIcon`, `itemFallback`, `itemLabel`, `divider` and
-their classes.
+Use `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`); never copy Open with or write rows, place or keys by hand. The
+caller gives the rows (`IHarnessMenuItem[]`): icons or images, danger, separators, checked rows, a box beside a row with
+`children`, one second action a row. Inputs, events and keys: `plugins/core/src/ui/components/menu/README.md`. First user:
+`plugins/files/src/ui/components/tab/`. Menus not yet on it stay as they are until a task asks.
 
 ```html
-<ngx-decaf-dropdown
-  [isOpen]="open()"
-  [id]="menuId"
-  [ariaLabel]="'harness.x.menu.aria' | translate"
-  [baseClassName]="theme.panel"
-  (closeEvent)="open.set(false)"
->
-  <button type="button" role="menuitem" [class]="theme.item" (click)="handleRename()">
-    <span [class]="theme.itemFallback" aria-hidden="true"><ngx-decaf-icon name="pencil" size="small" /></span>
-    <span [class]="theme.itemLabel">{{ 'harness.x.menu.rename' | translate }}</span>
-  </button>
-  <div [class]="theme.divider" role="separator"></div>
-</ngx-decaf-dropdown>
+<ngx-decaf-harness-menu
+  [open]="!!menu()"
+  [point]="menu()?.point ?? null"
+  label="harness.x.menu.label"
+  [items]="items()"
+  (selectEvent)="run($event)"
+  (closeEvent)="menu.set(null)"
+/>
 ```
 
-- The trigger is `ngx-decaf-button` with `ariaHasPopup`, `ariaExpanded` and `ariaControls`.
-- A destructive item is last, after a divider, in the error colour.
-- A context menu also opens from the keyboard and stays inside the window.
+- Right click: `harnessMenuPoint(event)` gives `point`, for the `contextmenu` event and for Shift+F10 or the ContextMenu key.
+- Under a button: `anchor` instead of `point`; the trigger is `ngx-decaf-button` with `ariaHasPopup`, `ariaExpanded` and
+  `ariaControls` (the `uid` of the menu).
+- A destructive item is last, after a separator, with `danger`.
 
 ## Selector with search
 
 Model: `plugins/chat/src/ui/components/model-selector` (html and `theme.ts`: `panelPopover`,
 `panelSearchWrap`, `panelSearchField`, `panelDivider`, `panelList`, `panelRow`): search on top, list
-with the current one checked, divider, actions. Copy the pattern; do not change that component.
+with the current one checked, divider, actions. For a new one use `ngx-decaf-harness-menu` with `searchable`; do not change that component.
 
 ## Confirmation
 

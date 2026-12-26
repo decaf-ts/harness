@@ -1,0 +1,69 @@
+# menu
+
+`ngx-decaf-harness-menu` (`DcfHarnessMenuComponent`, `@decaf-ts/harness-core/ui`): the one menu of the
+harness. The caller gives the rows; it draws them, places the boxes and reads the keys.
+
+```html
+<ngx-decaf-harness-menu
+  [open]="!!menu()"
+  [point]="menu()?.point ?? null"
+  label="harness.x.menu.label"
+  [items]="items()"
+  (selectEvent)="run($event)"
+  (actionEvent)="pin($event)"
+  (closeEvent)="menu.set(null)"
+/>
+```
+
+```ts
+const items: IHarnessMenuItem[] = [
+  { id: "open-with", icon: "apps", label: "harness.x.openWith", children: [
+    { id: "code", label: "VS Code", literal: true, icon: "data:image/png;base64,...",
+      action: { icon: "pin", label: "harness.x.pin", params: { app: "VS Code" }, pressed: false } },
+  ] },
+  { id: "delete", icon: "trash", label: "harness.x.delete", danger: true, separatorBefore: true },
+];
+```
+
+| Input | Meaning |
+|:--|:--|
+| `open` | whether it is shown; the caller sets it back on `closeEvent` |
+| `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action` |
+| `label` | text key of the name of the menu; also the placeholder of the search field |
+| `point` | opens at a point (right click) |
+| `anchor` | else opens under this trigger |
+| `searchable` | field on top that filters the rows: a combobox and a list |
+| `uid` | id of the first box, for the `aria-controls` of the trigger |
+| `testId` | starts the `data-testid` of the box, of each row (`<testId>-<id>`) and action (`…-action`) |
+| `theme`, `className` | classes |
+
+`selectEvent` (the row; `closeEvent` comes first), `actionEvent` (the row whose second action was used; the
+menu stays), `closeEvent`. `harnessMenuPoint(event)` gives the `point` of a `contextmenu` event and of
+Shift+F10 or the ContextMenu key (`null` for any other key).
+
+## Behaviour
+
+- A row with `children` opens a box beside it: on the right, else on the left; with room for neither it goes
+  under the row, over the first menu. The first menu stays. It opens on hover, click, ArrowRight or Enter.
+  Crossing other rows closes it only after 250 ms, so the pointer can go to the box.
+- Keys: arrows, Home, End, Enter, Escape; ArrowRight and ArrowLeft open and leave a box, or reach the second
+  action of a row. Closing gives the focus back.
+
+## What the library dropdown does not do
+
+`ngx-decaf-dropdown` draws the first box (top layer, flip, click outside, Tab). Added here: opening at a
+point, boxes beside it (its overlay only goes above or below), the keys across boxes. Its panel is always
+`role="menu"`; a searchable menu changes it to `dialog` on the element. At a point too low for the whole menu,
+the point moves up (the overlay alone would shrink and scroll it). The search field is a native `input`: it is a
+combobox with `aria-activedescendant`, which `ngx-decaf-searchbar` does not set.
+`ngx-decaf-dropdown-item` is not used: it forwards no `aria-haspopup`, `aria-expanded`, `tabindex` or
+`option` role to its button.
+
+## Do not regress
+
+- Every click and key of a row stops there: the dropdown would close the menu or move in the wrong box.
+- A new `point` builds the box again, so a second right click places it anew.
+
+Not done, not closed: rows added by another plugin (the list is plain data, so a slot can join it later).
+
+Contract spec: `menu.component.spec.ts` (`npm run test:frontend`).
