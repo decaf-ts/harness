@@ -94,7 +94,7 @@ export class DcfHarnessWorkspacesInfoComponent implements InfoBox {
       };
       // A control that takes itself away (Show more, Try again) leaves the focus on body: give it back to the box.
       const keepFocus = (): void => {
-        if (!this.open() || this.host.nativeElement.contains(document.activeElement)) return;
+        if (!this.open() || document.activeElement !== document.body) return;
         const panel = this.panel()?.nativeElement;
         if (panel?.isConnected) panel.focus({ preventScroll: true });
       };
