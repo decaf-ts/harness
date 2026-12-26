@@ -231,6 +231,22 @@ describe("what the reader reads", () => {
     expect(shareDefinitions(["a", "b"])).toEqual(["a", "b"]);
   });
 
+  it("gives each part only the definitions whose name it uses", () => {
+    const parts = shareDefinitions([
+      "[a]: ./a\n[unused]: ./unused\n\nuse [a]\n",
+      "plain words [1] and [a][a]\n",
+      "nothing here\n\n[1]: ./one\n",
+      "see [x][x]\n",
+      "[z]: ./first\n\nsee [z]\n",
+    ]);
+    expect(parts[0]).toBe("[a]: ./a\n[unused]: ./unused\n\nuse [a]\n");
+    expect(parts[1]).toBe("[a]: ./a\n[1]: ./one\n\nplain words [1] and [a][a]\n");
+    expect(parts[2]).toBe("nothing here\n\n[1]: ./one\n");
+    expect(parts[3]).toBe("see [x][x]\n");
+    expect(parts[4]).toBe("[z]: ./first\n\nsee [z]\n");
+    for (const part of parts) expect(part.split("\n\n").length).toBeLessThanOrEqual(2);
+  });
+
   it("makes the anchor of a title", () => {
     expect(headingSlug("Using the API (v2)!")).toBe("using-the-api-v2");
   });
@@ -350,6 +366,29 @@ describe("a growing source", () => {
     "访问https://a.test/x，然后 https://a.test/y。",
     `[a ${"long label ".repeat(220)} https://a.test/in ](https://a.test/out) end`,
   ];
+
+  it("does not link an address after a code span left open before a forced cut", () => {
+    // The opening `` is before the 2,000-character cut; the closing one is at the end, so the finished text has no link.
+    const source = "a``" + "word word ".repeat(260) + "[x](https://a.test/in) " + "word ".repeat(120) + "``";
+    expect([...hrefsOf(parseMarkdown(source))]).toEqual([]);
+    const growing = new StreamingMarkdown();
+    const wrong: string[] = [];
+    for (let end = 1; end <= source.length; end += 1) {
+      for (const href of hrefsOf(growing.update(source.slice(0, end)))) wrong.push(`${end}: ${href}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("does not link a bare address inside brackets while a later definition may turn it into a label", () => {
+    const source = "[see https://a.test/in now] ok\n\npara one\n\npara two\n\npara three\n\n[see https://a.test/in now]: ./d";
+    expect([...hrefsOf(parseMarkdown(source))]).toEqual(["./d"]);
+    const growing = new StreamingMarkdown();
+    const wrong: string[] = [];
+    for (let end = 1; end <= source.length; end += 1) {
+      for (const href of hrefsOf(growing.update(source.slice(0, end)))) if (href !== "./d") wrong.push(`${end}: ${href}`);
+    }
+    expect(wrong).toEqual([]);
+  });
 
   it.each(CUT_SOURCES)("shows at every cut only addresses of the finished text: %j", (source) => {
     const final = [...hrefsOf(parseMarkdown(source))];
