@@ -85,6 +85,7 @@ export class WebSocketDispatcher extends Dispatch<ConnectionAdapter> {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = undefined;
+      this.adapter?.lost();
       this.retry = setTimeout(() => this.connect(), this.wait);
       this.wait = Math.min(this.wait * 2, UPDATES_LIMITS.retryMaxMs);
     };

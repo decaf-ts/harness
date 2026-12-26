@@ -1,6 +1,7 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { Logging } from "@decaf-ts/logging";
+import { websocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
 import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { assertDeviceRoute } from "../../../shared/remote/device-routes";
 import { WebSocketServer, type ServerOptions } from "ws";
@@ -78,13 +79,14 @@ export class LiveDoor {
     // With a listener, Node sends here every request that offers an upgrade (HTTP clients offer h2c);
     // only ours leaves the normal way. Node versions without `shouldUpgradeCallback` would answer
     // every such request with 404, so there the door stays off and REST is served as before.
-    const carrier = server as Server & { shouldUpgradeCallback?: (request: IncomingMessage) => boolean };
-    if (typeof carrier.shouldUpgradeCallback !== "function") {
+    const unavailable = websocketSupport(server);
+    if (unavailable !== undefined) {
       log.warn(
-        "The live channel is off: this Node's HTTP server has no shouldUpgradeCallback, so attaching it would answer every upgrade (h2c) with 404"
+        `The live channel is off: ${unavailable}. Attaching it here would answer every upgrade (h2c) with 404`
       );
       return;
     }
+    const carrier = server as Server & { shouldUpgradeCallback: (request: IncomingMessage) => boolean };
     carrier.shouldUpgradeCallback = (request) => this.knows(pathOf(request));
     server.on("upgrade", (request, socket, head) => this.enter(request, socket, head));
   }

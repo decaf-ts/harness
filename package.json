@@ -157,7 +157,7 @@
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
   "engines": {
-    "node": ">=22.0.0",
+    "node": "^22.21.0 || >=24.9.0",
     "npm": ">=10.0.0"
   },
   "files": [

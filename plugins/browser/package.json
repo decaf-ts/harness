@@ -63,7 +63,7 @@
   ],
   "license": "AGPL-3.0",
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^22.21.0 || >=24.9.0"
   },
   "repository": {
     "type": "git",

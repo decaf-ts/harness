@@ -472,6 +472,54 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     expect(heard.times()).toBe(3);
   });
 
+  it("lost is told once for a refused item", async () => {
+    const limits = UPDATES_LIMITS as unknown as { helloMs: number };
+    const original = limits.helloMs;
+    limits.helloMs = 250;
+    try {
+      const adapter = page(type);
+      let changed = 0;
+      let lost = 0;
+      const stop = adapter.item(FOLDER, workspaceFolderId("unknown-workspace", "."), () => changed++, {
+        lost: () => {
+          lost++;
+        },
+      });
+      adapters.push(stop);
+      await waitFor(async () => lost, (count) => count >= 1, 5_000, 10);
+      await wait(600);
+      expect([changed, lost]).toEqual([0, 1]);
+    } finally {
+      limits.helloMs = original;
+    }
+  });
+
+  it.runIf(type === WEBSOCKET)("lost is told once for each fall of the connection", async () => {
+    const net = await network();
+    try {
+      const adapter = page(type, TOKEN, net.url);
+      let changed = 0;
+      let lost = 0;
+      const stop = adapter.item(FOLDER, workspaceFolderId(ids.w1, "."), () => changed++, {
+        lost: () => {
+          lost++;
+        },
+      });
+      adapters.push(stop);
+      await waitFor(async () => changed, (count) => count >= 1, 5_000, 10);
+      net.cut();
+      await waitFor(async () => lost, (count) => count >= 1, 5_000, 10);
+      await wait(100);
+      expect(lost).toBe(1);
+      await waitFor(async () => changed, (count) => count >= 2, 10_000, 20);
+      net.cut();
+      await waitFor(async () => lost, (count) => count >= 2, 5_000, 10);
+      expect(lost).toBe(2);
+    } finally {
+      net.close();
+    }
+  });
+
   it.runIf(type === SSE)("C43 a hidden item stays while the others rest and leaves with no connection left", async () => {
     const adapter = page(SSE);
     const before = opened();

@@ -109,12 +109,16 @@ export interface UpdateSourceRegistry {
  * @description What an item asks of the updates entry when it is followed
  * @summary `hidden: true` keeps the item observed on the SSE connection while the page is
  * hidden, since it holds one of the six; every other item rests and comes back when the page
- * is seen. By WebSocket the page is followed the same way hidden or visible.
+ * is seen. By WebSocket the page is followed the same way hidden or visible. `lost` is called
+ * when the connection of the item falls, and when no first `changed()` came in
+ * `UPDATES_LIMITS.helloMs`, which is also how a refused item and a Node that takes no WebSocket
+ * are noticed; the item stays asked and follows again when the connection returns.
  * @interface UpdateOptions
  * @category Shared
  */
 export interface UpdateOptions {
   readonly hidden?: boolean;
+  readonly lost?: () => void;
 }
 
 /** One item of a topic; `id` is still encoded. */

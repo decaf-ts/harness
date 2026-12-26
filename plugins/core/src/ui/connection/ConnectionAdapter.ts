@@ -50,12 +50,15 @@ export interface ObservedItem extends Observer {
   readonly class: string;
 }
 
-/** One item asked for: what decaf holds now, and whether it stays while the page is hidden. */
+/** One item asked for: what decaf holds now, whether it stays while the page is hidden and its `lost` callback. */
 interface AskedItem {
   readonly filter: ObserverFilter | undefined;
   readonly hidden: boolean;
+  readonly lost?: () => void;
   /** Whether decaf's adapter holds the observer now. */
   live: boolean;
+  /** Waits for the first `changed()` of the item; cleared once one arrived or the item left. */
+  hello?: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -97,17 +100,24 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   }
 
   override observe(observer: Observer, filter?: ObserverFilter, options?: UpdateOptions) {
-    const entry: AskedItem = { filter, hidden: options?.hidden === true, live: false };
+    const entry: AskedItem = {
+      filter,
+      hidden: options?.hidden === true,
+      ...(options?.lost ? { lost: options.lost } : {}),
+      live: false,
+    };
     this.asked.set(observer, entry);
     if (this.atRest && !entry.hidden) return () => this.unObserve(observer);
     super.observe(observer, filter);
     entry.live = true;
+    this.waitFirst(observer, entry);
     return () => this.unObserve(observer);
   }
 
   override unObserve(observer: Observer): void {
     const entry = this.asked.get(observer);
     this.asked.delete(observer);
+    if (entry) this.clearWait(entry);
     if (!entry?.live) return;
     entry.live = false;
     if (!this.atRest) {
@@ -116,6 +126,22 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
     }
     Adapter.prototype.unObserve.call(this, observer);
     if (this.hasLive()) this.sync();
+  }
+
+  /**
+   * @description Tells every live item that the connection fell
+   * @summary Called by {@link WebSocketDispatcher} when its socket closes: a WebSocket page knows
+   * its connection fell at once. By SSE decaf reopens the stream without telling the page, so
+   * this never runs there; on SSE only a missing first `changed()` in `UPDATES_LIMITS.helloMs`
+   * is noticed, for a refused item as well.
+   * @return {void}
+   */
+  lost(): void {
+    for (const [observer, entry] of [...this.asked]) {
+      if (this.asked.get(observer) !== entry || !entry.live) continue;
+      this.clearWait(entry);
+      entry.lost?.();
+    }
   }
 
   /**
@@ -136,6 +162,7 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
       let left = false;
       for (const [observer, entry] of [...this.asked]) {
         if (entry.hidden || !entry.live) continue;
+        this.clearWait(entry);
         Adapter.prototype.unObserve.call(this, observer);
         entry.live = false;
         left = true;
@@ -147,12 +174,30 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
       if (entry.live) continue;
       super.observe(observer, entry.filter);
       entry.live = true;
+      this.waitFirst(observer, entry);
     }
   }
 
   /** Whether decaf's adapter holds at least one item now. */
   private hasLive(): boolean {
     return [...this.asked.values()].some((entry) => entry.live);
+  }
+
+  /** Starts the wait for the first `changed()` of a live item that asked to be told of a loss. */
+  private waitFirst(observer: Observer, entry: AskedItem): void {
+    this.clearWait(entry);
+    if (!entry.lost) return;
+    entry.hello = setTimeout(() => {
+      entry.hello = undefined;
+      if (this.asked.get(observer) === entry && entry.live) entry.lost?.();
+    }, UPDATES_LIMITS.helloMs);
+  }
+
+  /** Ends the wait for the first `changed()` of an item. */
+  private clearWait(entry: AskedItem | undefined): void {
+    if (entry?.hello === undefined) return;
+    clearTimeout(entry.hello);
+    entry.hello = undefined;
   }
 
   /** Sends the shorter list once, while decaf's adapter is still attached and has the token. */
@@ -170,13 +215,20 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
    * @param {function(unknown=): void} changed - called once when the item is watched, then on each
    * change, with the piece the update carried or with nothing.
    * @param {UpdateOptions} [options] - `hidden: true` keeps the item alone on the SSE connection
-   * while the page is hidden.
+   * while the page is hidden; `lost` is called when the connection falls (WebSocket) or when no
+   * first `changed()` came in `UPDATES_LIMITS.helloMs` (both types).
    * @return {function(): void} stops, once.
    */
   item(name: string, id: string, changed: (data?: unknown) => void, options?: UpdateOptions): () => void {
     const topic = updateTopic(name, id);
     const encoded = topic.slice(topic.lastIndexOf(".") + 1);
-    const observer: ObservedItem = { class: topic, refresh: async (...args: unknown[]) => changed(updatePiece(args[3])) };
+    const observer: ObservedItem = {
+      class: topic,
+      refresh: async (...args: unknown[]) => {
+        this.clearWait(this.asked.get(observer));
+        changed(updatePiece(args[3]));
+      },
+    };
     this.observe(observer, (table, _event, ...[key]) => table === name && key === encoded, options);
     let observed = true;
     return () => {

@@ -19,7 +19,8 @@ export interface HarnessUpdates {
    * change. With no argument or `undefined`, the screen reads the present state by its own route;
    * with a piece, the update carries that value.
    * @param {UpdateOptions} [options] - `hidden: true` keeps the item alone on the SSE connection
-   * while the page is hidden, since it holds one of the six.
+   * while the page is hidden, since it holds one of the six; `lost` is called when the connection
+   * of the item falls or when no first `changed()` came in `UPDATES_LIMITS.helloMs`.
    * @returns {function(): void} stops.
    */
   observe(name: string, id: string, changed: (data?: unknown) => void, options?: UpdateOptions): () => void;
