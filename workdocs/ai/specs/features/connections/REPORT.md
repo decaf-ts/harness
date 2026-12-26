@@ -94,6 +94,17 @@ Data shape, in memory only: `{ type?: ConnectionType; own?: boolean }`; adapters
 
 Commits: `feat(core)` (constructor), `test(structure)` (guard), `docs(skills)` (documents).
 
+### Changed files
+
+`src/shared/updates.ts`; `plugins/core/src/ui/{plugin/{plugin.ts,plugin.spec.ts,provide.ts},connection/{connection.service.ts,ConnectionAdapter.ts,WebSocketDispatcher.ts},shell.ts}`; `plugins/core/AGENTS.md`;
+`plugins/dummy/{AGENTS.md,src/ui/plugin.ts}`; `plugins/creator/skills/creator/harness-ui-contrib/SKILL.md`; `tests/unit/plugins/core/connection.test.ts`; `tests/unit/structure/persistent-connections.test.ts`;
+`tests/integration/server/updates.test.ts`; `workdocs/ai/skills/harness-plugin/{SKILL.md,references/updates.md}`; `workdocs/ai/skills/harness-ui-components/references/transport.md`; `workdocs/ai/project/instructions.md`;
+`workdocs/ai/specs/STATE.md`; this file; `workdocs/plugin-development.md`; `src/backend/{plugins,core}/AGENTS.md`; `AGENTS.md`; `PARITY.md`.
+
+### Documented symbols
+
+`HarnessPluginConnection`, `HarnessPluginOptions`, `HarnessPlugin.connection` and its constructor, `connectionKey`, `DcfHarnessConnectionService.for`, `HARNESS_UPDATES`, `provideHarnessPlugins`.
+
 ### Proofs
 
 C1, C2, C5, C6 (`Run zero`):

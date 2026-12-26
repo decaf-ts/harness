@@ -181,7 +181,7 @@ win.
   (`discover`/`load`, optional `save`/`watch`) and
   `ctx.skills.registerProvider(...)`.
 - **SSE / controllers** — `ctx.enableSse()` and `ctx.registerController(...)`
-  for live frames and plugin HTTP surfaces.
+  for live frames and plugin HTTP surfaces. `enableSse` is not for new code (`harness-update-sources`).
 - **Events** — `ctx.bus` is a namespaced view: `dispatch`/`emit`/`observable` are
   confined to the plugin's own channel namespace (`plugin:<id>` and
   `plugin:<id>/*`, plus `.`/`/` variants) and throw `PluginChannelError`
@@ -339,7 +339,7 @@ through the per-plugin seam for every non-catalog registration:
   (`SkillRegistryService.registerProvider`), prompt
   sections/contexts/variables (`SystemPromptService`), event handlers
   (`EventBus.register`), services (`registerService`), controllers
-  (`registerController`), routes (`registerRoute`), live streams (`registerLive`), and models
+  (`registerController`), routes (`registerRoute`), live streams (`registerLive`, not for new code), and models
   (`registerModel`) become `PluginSurfaceEntry` records on the shared
   `ContributionRegistry` via `registerSurface(entry, { pluginId })`;
 - panels/pages/flows/themes/locales/generators and open kinds (commands,

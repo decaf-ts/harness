@@ -23,10 +23,13 @@ Then `npm run plugin-list` and rebuild the application. Never register the plugi
 
 ## What the screen receives by itself
 
-A screen never opens a connection (`WebSocket`, `EventSource`, an event stream). The server registers a source
-`{ name, check(id), open(id, changed) }` in the `harness-update-sources` service inside `ctx.effect` (`check` refuses what the caller
-may not see), and the screen calls `inject(HARNESS_UPDATES).observe(name, id, changed)`, which returns how to stop. The update only
-says "changed", also once at the start and after a drop: the screen reads the item by its route.
+A screen never opens a connection (`WebSocket`, `EventSource`, an event stream). The server registers a source inside `ctx.effect`,
+`ctx.effect(Service.get("harness-update-sources").register({ name, check(id), open(id, changed) }))` (`check` refuses what the caller
+may not see; `open` returns how to stop). The screen calls `inject(HARNESS_UPDATES).observe(name, id, changed)`, which returns how to
+stop; `HARNESS_UPDATES` and `HarnessPlugin` come from `@decaf-ts/harness-core/ui/shell`.
+
+Today an update only says "changed", also once at the start and after a drop: the screen reads the newest state by its route. A flow
+that needs each piece pushed, or a source that must wait for a slow page, is not possible yet: say so instead of opening a connection.
 
 A small notice (a change, a status, the progress of a job) shares the connection: write no constructor. A continuous heavy flow
 (output of a program, images) has its own:

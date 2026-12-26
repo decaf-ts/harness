@@ -308,7 +308,8 @@ export default dummyBundle;
 Controller: plain Nest, `plugins/dummy/src/backend/ping.controller.ts` (`@Controller("dummy")`, `@Get("ping")`).
 
 Heavier backend example: `plugins/terminal/src/backend/` (services with
-`@service(...)`, tool, controller, SSE, persisted model, `bundle.ts`).
+`@service(...)`, tool, controller, SSE, persisted model, `bundle.ts`). Its stream is the old way: do not copy it
+([updates](./references/updates.md)).
 
 ### Rules of the server side
 

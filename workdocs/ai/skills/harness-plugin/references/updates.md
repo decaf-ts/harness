@@ -10,7 +10,9 @@
 | a continuous heavy flow: output of a program, images | `super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } })` | shared, it fills the queue: above 1 MiB not read the connection is cut, and everything that shares it stops and comes back |
 | the answer to a click | no update: an ordinary request | a connection open for nothing |
 
-**Today an update only says "changed".** It carries no data: the screen reads the item by its own route.
+**Today an update only says "changed".** It carries no data: on each `changed` the screen reads the newest state by its route, such
+as the last image, or the output after the last position it has. A flow that needs each piece pushed, or a source that must wait for a
+slow page, is not possible through the entry yet: stop and ask the owner, and never fall back to the old classes.
 
 **`type`**: leave it out, and the setting of the user holds. Give it only when the flow cannot work with the other one, and say why
 in the comment of the constructor. **`own`**: the connection is used by no other plugin, by SSE or by WebSocket.
@@ -26,7 +28,7 @@ import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
 export class CameraPlugin extends HarnessPlugin {
   readonly id = "camera";
 
-  /** Its own WebSocket: images arrive all the time, and only a WebSocket tells the server that the page is behind. */
+  /** Its own WebSocket: its constant updates must not hold the queue of the others, nor take one of the browser's six. */
   constructor() {
     super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } });
   }
