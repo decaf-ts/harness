@@ -169,3 +169,26 @@ Tokens of the reviewer: not available.
 REJECTED
 
 STATUS: DONE
+
+### Re-review, step 1
+
+Only `a85b4316` and `d3b7ee67`, in a clean copy of `d3b7ee67` with the Git plugin built there. **Verdict: APPROVED.**
+
+- **F1 is closed at the cause.** `connection.service.ts:87`: a new adapter rests at creation only when no wait is running. The new case of `connection.test.ts` fails without the fix (`expected [ true ] to deeply equal []`). By the real server, P2 now gives 1 connection, 1 poll and the change told; hiding and showing many times (P1), and changing workspace while hidden (P3), still lose nothing.
+- **F2 is closed.** The source is registered behind the same condition as the controller, as in the files plugin. `settings.test.ts` fails without the fix (`No Service found for harness-update-sources`) and passes with it.
+- **The 401 when a page is hidden is gone.** With two items, hiding sent `subscribe 401` and `unsubscribe 201`; now only `unsubscribe 201`, and both items are told after the return. The new case of `updates.test.ts` passes. Its failure without the fix was seen by my probe P9, not by that test, which does not run in the copy.
+- **The bug is filed**: `BUG-26-12-2026-10`, with the cause and how to see it.
+- **Note, refuses nothing.** The same `401` still appears in the log of the server tests, outside `rest`; by reading, when several items leave one by one. It was so before the step.
+
+| Gate | Result |
+| --- | --- |
+| Baseline unit line of Git, `connection`, `updates` and `persistent-connections` | 13 files, 103 passed, copy |
+| `Run entry` and `live-door` | 53 passed, 1 skipped, working tree. In the copy their worker dies, also without the fixes; cause not found |
+| `git-branches` and `live-phase2` | 29 passed, copy |
+| `tsc` server, `tsc` application, `eslint` of the core and Git plugins and the tests touched | exit 0, working tree |
+
+Not run again, as the difference does not touch them: front end specs, the rest of `tests/unit/structure`. What the owner must try is the same as above.
+
+APPROVED
+
+STATUS: DONE
