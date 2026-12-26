@@ -163,4 +163,27 @@ detailed fix report is `workdocs/ai/reports/REPORT-remote-control-1-fix2.md` (ig
 Commits: `08f0de12` (default-deny route list), `abacb995` (approval and origin owners),
 `2b92f250` (device flow, child ownership and owner page), plus the docs correction commit.
 
+### Fix after the third review
+
+The third review is in `workdocs/ai/reports/REVIEW-remote-control-1c.md`; the detailed report is
+`workdocs/ai/reports/REPORT-remote-control-1-fix3.md` (ignored by git).
+
+- Every settings write left the device list and the general settings controller also refuses a
+  device; no look-only field exception was needed. Active workspace selection left the list too.
+- Sign-in checks the door's five places before any lookup, counts two per confirmed address when
+  one exists (else the entrant cookie), bounds `tailscale whois` to two at once, runs it once per
+  connection with a short bounded confirmation cache, and validates that its input is an address.
+- A device sees Leave on its page even when the owner state is refused; the computer page no
+  longer draws it. The Remote update source refreshes the state without replacing typed settings.
+- The recovery routes use `/session-auto-resume`, `/session-auto-resume/stream` and
+  `/session-auto-resume/decide`; reference-only dummy routes left the list. C44b proves every
+  entry matches a running route (the `/live` upgrade excepted).
+- Remote integration tests choose free ports; both files pass together.
+- A device cannot write in a conversation in full (controller and plugin routes, plain words);
+  approvals of browser, worktree, goal and MCP tools wait at the computer and the page shows the
+  plain wait message; preset names use an own-key check.
+
+Commits: `38ebb3d3` (settings and real routes), `1444b370` (full-conversation writes and
+approvals), `a2414ad6` (sign-in limits, whois and Leave), plus the docs correction commit.
+
 STATUS: DONE

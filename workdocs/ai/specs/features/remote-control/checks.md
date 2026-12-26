@@ -5,6 +5,7 @@ Run entry: `npx vitest run tests/unit/server/remote/entry.test.ts --reporter=ver
 Run devices: `npx vitest run tests/unit/plugins/remote/devices.test.ts --reporter=verbose`
 Run ways: `npx vitest run tests/unit/plugins/remote/ways.test.ts --reporter=verbose`
 Run server: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/remote.test.ts --reporter=verbose`
+Run routes: `NODE_OPTIONS=--preserve-symlinks npx vitest run tests/integration/server/remote-device-routes.test.ts --reporter=verbose`
 Run policy: `npx vitest run tests/unit/structure/remote-policy.test.ts --reporter=verbose`
 Run structure: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts --reporter=verbose`
 Plan: `workdocs/ai/specs/features/remote-control/plan.md`
@@ -48,8 +49,8 @@ Proof: run server | ✓ remote.test.ts C09 approvals of a device (device, creden
 **C10** - With the PIN on, each route marked * in Surface is 401 without it on this computer: `PUT /remote/settings`, `POST /remote/start`, `POST /remote/requests/:id` (AC 7)
 Proof: run server | ✓ remote.test.ts C10 opening asks the same check
 
-**C11** - A device that asks `full`, by `POST /sessions/:id/permission`, `PUT /general-settings` or a generated model route, gets 403 and the value stays; `edits` and `auto` follow C9; a device-origin conversation stays at the ceiling through task route, fork and configured presets (AC 8)
-Proof: run server | ✓ remote.test.ts C11 the mode of a device; C45 device approval ceiling and origin; run policy | ✓ remote-policy.test.ts generated routes refused; unit | ✓ preset-gating.test.ts configured catalog
+**C11** - A device that asks `full`, by `POST /sessions/:id/permission`, `PUT /general-settings` or a generated model route, gets 403 and the value stays; `edits` and `auto` follow C9; a device-origin conversation stays at the ceiling through task route, fork and configured presets; no settings write is open to a device (AC 8)
+Proof: run server | ✓ remote.test.ts C11 the mode of a device; C45 device approval ceiling and origin; C46 settings and full conversation; run policy | ✓ remote-policy.test.ts settings writes, generated routes refused; unit | ✓ preset-gating.test.ts configured catalog
 
 **C12** - With the switch off the terminal routes that read or write a terminal are 403 to a device; on, they answer; turning the switch off cuts an open terminal stream (AC 9)
 Proof: run server | ✓ remote.test.ts C12 terminal on devices
@@ -99,7 +100,7 @@ Proof: run entry | ✓ entry.test.ts C26 the comment of a silent stream
 **C27** - Any path outside `/api` that is not a file gives `index.html` with the API at `<origin>/api` and an empty token; `/api/settings` is the route and `/settings` the page (door 4)
 Proof: run entry | ✓ entry.test.ts C27 page and API in one address
 
-**C28** - The settings page draws the state, the notice, devices, requests, the empty state and settings controls; its buttons admit, deny, put out, start, stop and Leave; a 401 opens the PIN dialog and retries with the PIN; the Remote update source refreshes by itself (AC 10, 24)
+**C28** - The settings page draws the state, the notice, devices, requests, the empty state and settings controls; its buttons admit, deny, put out, start, stop and Leave; a device sees Leave even when the state is refused and the computer does not; a 401 opens the PIN dialog and retries with the PIN; the Remote update source refreshes by itself without replacing typed settings (AC 10, 24)
 Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/layout/RemoteLayoutModel.spec.ts' '../../../plugins/remote/src/ui/components/panel/panel.component.spec.ts'`
 
 **C29** - Files, entries, decorators and layout names of the plugin follow the contract, with no row added to the pending work (AC 24, door 5)
@@ -149,11 +150,17 @@ Proof: run server | ✓ remote.test.ts C40 a temporary address ends
 **C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (the ask answer carries `code`; limits use the entrant cookie) (AC 3, 10, 12, 13, 27, 31, 32, 33)
 Proof: run server | ✓ remote.test.ts C43 every status of the surface (409 included)
 
-**C45** - A device approves only ordinary tools and preset widening within the configured ceiling; plugins, schedules, creator, runners, commands and settings tools wait for the person at the computer; the device origin and ceiling cover task route, fork and server default (AC 7, 8)
-Proof: run server | ✓ remote.test.ts C45; run unit | ✓ preset-gating.test.ts device approvals
+**C45** - A device approves only ordinary tools and preset widening within the configured ceiling; plugins, schedules, creator, runners, commands, settings, browser, worktree, goal and MCP tools wait for the person at the computer and the page says so; the device origin and ceiling cover task route, fork and server default (AC 7, 8)
+Proof: run server | ✓ remote.test.ts C45; run unit | ✓ preset-gating.test.ts device approvals; frontend | ✓ workspace.service.spec.ts plain wait message
 
-**C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; no `@ComputerOnly` mark remains (AC 6, door 6)
-Proof: run integration | ✓ remote-device-routes.test.ts C44 default and all plugins; run policy | ✓ remote-policy.test.ts list and default deny
+**C46** - A device changes no setting of the computer (every settings write 403 and values stay) and cannot write in a conversation in `full` (controller and plugin routes 403 in plain words) (AC 6, 8)
+Proof: run server | ✓ remote.test.ts C46
+
+**C47** - Sign-in limits count the door before whois, two for the confirmed address without a cookie, whois once per connection and never more than two at once, and an input that is not an address starts nothing (AC 10, 11)
+Proof: run server | ✓ remote.test.ts C47; run unit | ✓ ways.test.ts whois; devices.test.ts C14c/C14d
+
+**C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; every entry of `DEVICE_ROUTES` matches a running route (only the `/live` upgrade excepted); no `@ComputerOnly` mark remains (AC 6, door 6)
+Proof: run routes | ✓ remote-device-routes.test.ts C44 default and all plugins, C44b every entry matches; run policy | ✓ remote-policy.test.ts list and default deny
 
 ### S5 - every day
 
