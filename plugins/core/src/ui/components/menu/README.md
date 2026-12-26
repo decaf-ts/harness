@@ -36,6 +36,7 @@ const items: IHarnessMenuItem[] = [
 | `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |
 | `anchor` | else opens under this trigger |
+| `beside` | the first box opens beside `anchor` (right, else left, else over it), for a row of another panel; a press outside it and the anchor closes it; it takes no focus, the caller moves it for the keys |
 | `searchable` | field on top that filters the rows: a combobox and a list |
 | `uid` | id of the first box, for the `aria-controls` of the trigger |
 | `testId` | starts the `data-testid` of the box, of each row (`<testId>-<id>`) and action (`…-action`) |

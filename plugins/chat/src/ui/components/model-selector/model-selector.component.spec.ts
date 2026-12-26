@@ -513,4 +513,59 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
     fixture.detectChanges();
     expect(badge()).toBeNull();
   });
+
+  it('opens the efforts in a box beside the panel, which keeps its models', async () => {
+    const fixture = mount({ variant: 'panel', models: MODELS, model: MODELS[0] });
+    const changed: (string | undefined)[] = [];
+    fixture.componentInstance.effortChange.subscribe((id) => changed.push(id));
+    open(fixture);
+    const find = (selector: string) => element(fixture).querySelector<HTMLButtonElement>(selector);
+    const row = find('[data-action="effort-row"]')!;
+    const press = async (target: HTMLElement, key: string) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+
+    await press(row, 'ArrowRight');
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(find('[data-model-id="gpt-5"]')).not.toBeNull();
+    expect(find('[data-testid="effort-low"]')!.getAttribute('aria-checked')).toBe('true');
+
+    await press(find('[data-testid="effort-low"]')!, 'Escape');
+    expect(find('[data-testid="effort"]')).toBeNull();
+    expect(menuOf(fixture)).not.toBeNull();
+
+    row.click();
+    fixture.detectChanges();
+    find('[data-testid="effort-high"]')!.click();
+    fixture.detectChanges();
+    expect(changed).toEqual(['high']);
+    expect(find('[data-testid="effort"]')).toBeNull();
+    expect(menuOf(fixture)).not.toBeNull();
+  });
+
+  it('opens the efforts on hover and closes them only when the pointer stays elsewhere', async () => {
+    const fixture = mount({ variant: 'panel', models: MODELS, model: MODELS[0] });
+    open(fixture);
+    const over = (selector: string) => {
+      element(fixture).querySelector(selector)!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 300));
+    const box = () => element(fixture).querySelector('[data-testid="effort"]');
+
+    over('[data-action="effort-row"]');
+    over('[data-model-id="gpt-5"]');
+    over('[data-testid="effort"]');
+    await wait();
+    fixture.detectChanges();
+    expect(box()).not.toBeNull();
+
+    over('[data-model-id="gpt-5"]');
+    await wait();
+    fixture.detectChanges();
+    expect(box()).toBeNull();
+  });
 });

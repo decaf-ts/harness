@@ -58,6 +58,7 @@
         tabindex="-1"
         [attr.aria-label]="'harness.workspace.composer.model' | translate"
         (keydown)="onPanelKeydown($event)"
+        (pointerover)="handlePanelPointer($event)"
       >
         <div [class]="resolvedTheme().panelSearchWrap">
           <span [class]="resolvedTheme().panelSearchGlyph" aria-hidden="true"></span>
@@ -227,12 +228,15 @@
         </div>
         <div [class]="resolvedTheme().panelDivider"></div>
         <button
+          #effortRow
           type="button"
           [class]="resolvedTheme().panelSettingRow"
           [disabled]="efforts().length === 0"
+          aria-haspopup="menu"
           [attr.aria-expanded]="effortOpen()"
           data-action="effort-row"
-          (click)="toggleEffortList()"
+          (click)="openEffortList($event.detail === 0)"
+          (keydown)="handleEffortKeydown($event)"
         >
           <span [class]="resolvedTheme().panelSettingLabel">{{ 'harness.workspace.composer.effort' | translate }}</span>
           <span [class]="resolvedTheme().panelSettingValue">
@@ -244,39 +248,6 @@
           </span>
           <span [class]="resolvedTheme().panelChevron" aria-hidden="true"></span>
         </button>
-        @if (effortOpen()) {
-          <div role="group" [attr.aria-label]="'harness.workspace.composer.effort' | translate" [class]="resolvedTheme().panelList">
-            @if (!selected()?.reasoning?.defaultEffort) {
-              <button
-                type="button"
-                role="menuitemradio"
-                [attr.aria-checked]="effort() ? 'false' : 'true'"
-                [class]="resolvedTheme().panelRow"
-                data-effort=""
-                (click)="selectEffort(undefined)"
-              >
-                <span [class]="resolvedTheme().panelRowName">
-                  {{ 'harness.workspace.composer.effortDefault' | translate }}
-                </span>
-                @if (!effort()) {
-                  <span [class]="resolvedTheme().panelStarGlyph" aria-hidden="true"></span>
-                }
-              </button>
-            }
-            @for (item of efforts(); track item.id) {
-              <button
-                type="button"
-                role="menuitemradio"
-                [attr.aria-checked]="(effort() ?? selected()?.reasoning?.defaultEffort) === item.id ? 'true' : 'false'"
-                [class]="resolvedTheme().panelRow"
-                [attr.data-effort]="item.id"
-                (click)="selectEffort(item.id)"
-              >
-                <span [class]="resolvedTheme().panelRowName">{{ item.name }}</span>
-              </button>
-            }
-          </div>
-        }
         @if (showFast()) {
           <div [class]="resolvedTheme().panelSettingRow" data-slot="fast-mode-row">
             <span [class]="resolvedTheme().panelSettingText">
@@ -322,6 +293,17 @@
             }
           </span>
         </div>
+        <ngx-decaf-harness-menu
+          class="contents"
+          testId="effort"
+          label="harness.workspace.composer.effort"
+          [beside]="true"
+          [anchor]="effortRow"
+          [open]="effortOpen()"
+          [items]="effortItems()"
+          (selectEvent)="selectEffort($event.id || undefined)"
+          (closeEvent)="effortOpen.set(false)"
+        />
       </div>
     }
   } @else {

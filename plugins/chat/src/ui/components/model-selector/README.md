@@ -49,7 +49,7 @@ The English and Portuguese catalogs define `component.agent.model_selector.label
 The default and `compact` modes render exactly as before. `variant="panel"` renders a labelled
 trigger (provider mark, model name, effort) and one 256 px panel: search, provider tray with
 the manage-providers button (a "CLI" badge before it when the selected provider is a CLI of the computer), the active provider's model list (favourites first, "Default" tag),
-the Effort row, the conditional Fast mode row and the Auto-compact segmented row.
+the Effort row (its choices open in a box beside the panel, `ngx-decaf-harness-menu`), the conditional Fast mode row and the Auto-compact segmented row.
 
 | Input | Type | Default | Purpose |
 | --- | --- | --- | --- |

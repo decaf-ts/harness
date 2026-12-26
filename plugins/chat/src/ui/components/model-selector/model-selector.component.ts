@@ -37,6 +37,8 @@ import { modelKey } from '../../../shared/modelKey';
 import { isCliProvider, resolveProviderMark } from '../../../shared/providerMark';
 import type { ProviderMark } from '../../../shared/providerMark';
 import { HarnessInnerAriaDirective } from '@harness/ui';
+import { DcfHarnessMenuComponent } from '@decaf-ts/harness-core/ui/menu';
+import type { IHarnessMenuItem } from '@decaf-ts/harness-core/ui/menu';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatModelSelectorTheme } from './theme';
 import type { IChatModelSelectorTheme } from './theme';
@@ -56,6 +58,7 @@ import type { IChatModelSelectorTheme } from './theme';
     DcfInputFieldComponent,
     DcfTranslatePipe,
     DcfHarnessChatIconComponent,
+    DcfHarnessMenuComponent,
     HarnessInnerAriaDirective,
   ],
   templateUrl: './model-selector.component.html',
@@ -190,8 +193,23 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
     const active = this.providers().find((entry) => entry.key === this.activeProvider());
     return !!active && isCliProvider(active.providerId, active.baseUrl);
   });
-  /** Whether the Effort choices are expanded inside the single panel. */
+  /** Whether the box of Effort choices is open beside the single panel. */
   readonly effortOpen = signal(false);
+  private effortLeaving: ReturnType<typeof setTimeout> | undefined;
+  /** Rows of the Effort box: the provider default (empty id) when the model has none, then its efforts. */
+  protected readonly effortItems = computed<IHarnessMenuItem[]>(() => {
+    const fallback = this.selected()?.reasoning?.defaultEffort;
+    const current = this.effort() ?? fallback;
+    const rows = this.efforts().map((item) => ({
+      id: item.id,
+      label: item.name,
+      literal: true,
+      checked: current === item.id,
+    }));
+    return fallback
+      ? rows
+      : [{ id: '', label: 'harness.workspace.composer.effortDefault', checked: !this.effort() }, ...rows];
+  });
   /** Models of the active provider, favourites first in starring order then catalogue order. */
   readonly activeModels = computed<AgentChatModel[]>(() => {
     const active = this.activeProvider();
@@ -273,6 +291,7 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
     if (this.disabled() || this.isOpen()) return;
     this.pane.set('root');
     this.search.set('');
+    this.keepEffortList();
     this.effortOpen.set(false);
     if (this.variant() === 'panel') {
       const selected = this.selected();
@@ -419,10 +438,45 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
     }
   }
 
-  /** Expands or collapses the Effort choices in the single panel. */
-  protected toggleEffortList(): void {
+  /** Opens the Effort box; a key also moves the focus into it. */
+  protected openEffortList(focus: boolean): void {
+    this.keepEffortList();
     if (this.efforts().length === 0) return;
-    this.effortOpen.update((open) => !open);
+    this.effortOpen.set(true);
+    // After the box was drawn.
+    if (focus) {
+      setTimeout(() =>
+        this.elementRef.nativeElement.querySelector<HTMLElement>('ngx-decaf-harness-menu button')?.focus()
+      );
+    }
+  }
+
+  /** Right arrow opens the Effort box from its row, left arrow closes it. */
+  protected handleEffortKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowRight') this.openEffortList(true);
+    else if (event.key === 'ArrowLeft') this.effortOpen.set(false);
+    else return;
+    event.preventDefault();
+  }
+
+  /**
+   * As a submenu: the pointer on the row opens the box; on another part of the panel closes it,
+   * late enough for the pointer to cross on its way to the box.
+   */
+  protected handlePanelPointer(event: PointerEvent): void {
+    // A touch chooses by its click.
+    if (event.pointerType === 'touch') return;
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-action="effort-row"]')) this.openEffortList(false);
+    else if (target.closest('ngx-decaf-harness-menu')) this.keepEffortList();
+    else if (this.effortOpen()) {
+      this.effortLeaving ??= setTimeout(() => this.effortOpen.set(false), 250);
+    }
+  }
+
+  private keepEffortList(): void {
+    clearTimeout(this.effortLeaving);
+    this.effortLeaving = undefined;
   }
 
   /** Updates the search text from the library input event. */
@@ -440,6 +494,12 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      // The box opened by the pointer closes alone.
+      if (this.effortOpen()) {
+        this.effortOpen.set(false);
+        if (!inSearch) this.elementRef.nativeElement.querySelector<HTMLElement>('[data-action="effort-row"]')?.focus();
+        return;
+      }
       if (this.pane() !== 'root') {
         this.pane.set('root');
         setTimeout(() => this.focusFirstRow(), 0);
@@ -477,7 +537,7 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
     if (!panel) return;
     const items = Array.from(
       panel.querySelectorAll<HTMLElement>('input[type="search"], [role="menuitem"], [role="menuitemradio"], button')
-    );
+    ).filter((item) => !item.closest('ngx-decaf-harness-menu'));
     if (!items.length) return;
     const index = items.indexOf(current);
     const next = index < 0 ? 0 : (index + delta + items.length) % items.length;

@@ -79,4 +79,28 @@ describe('DcfHarnessMenuComponent', () => {
     expect(harnessMenuPoint(new MouseEvent('contextmenu', { clientX: 3, clientY: 4 }))).toEqual({ x: 3, y: 4 });
     expect(harnessMenuPoint(new KeyboardEvent('keydown', { key: 'a' }))).toBeNull();
   });
+
+  it('opens its first box beside an anchor, without the focus, and closes on the keys and outside', async () => {
+    const anchor = document.body.appendChild(document.createElement('div'));
+    const trigger = anchor.appendChild(document.createElement('button'));
+    trigger.focus();
+    await create({ point: null, anchor, beside: true });
+    let closed = 0;
+    fixture.componentInstance.closeEvent.subscribe(() => closed++);
+    const box: HTMLElement = fixture.nativeElement.querySelector('[data-testid="harness-menu"]');
+    expect(box.getAttribute('popover')).toBe('manual');
+    expect(fixture.nativeElement.querySelector('ngx-decaf-dropdown')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    box.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    trigger.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(closed).toBe(0);
+    row('open').focus();
+    await key('open', 'ArrowLeft');
+    expect(closed).toBe(1);
+    expect(document.activeElement).toBe(trigger);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(closed).toBe(2);
+    anchor.remove();
+  });
 });

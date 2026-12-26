@@ -98,6 +98,11 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   readonly point = input<IHarnessMenuPoint | null>(null);
   /** Opens under this trigger when there is no `point`. */
   readonly anchor = input<HTMLElement | null>(null);
+  /**
+   * The first box opens beside `anchor`, as the box of a row with `children` does, for a row of another
+   * panel. It takes no focus when it opens (the pointer may open it): the caller moves it for the keys.
+   */
+  readonly beside = input(false);
   /** A field on top filters the rows; the menu is then a list with search. */
   readonly searchable = input(false);
   /** Starts the `data-testid` of the box and of each row. */
@@ -130,6 +135,8 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   private leaving: ReturnType<typeof setTimeout> | undefined;
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>("search");
   private readonly boxes = viewChildren<ElementRef<HTMLElement>>("submenu");
+  private readonly sideBox = viewChild<ElementRef<HTMLElement>>("side");
+  private shown: HTMLElement | null = null;
 
   /** One entry while open, a new one for each place: the box is then built again there. */
   protected readonly places = computed(() => {
@@ -185,17 +192,38 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
       if (this.places().length) untracked(() => this.handleOpened());
     });
     afterRenderEffect(() => {
+      const side = this.sideBox()?.nativeElement;
+      const anchor = this.anchor();
+      // The rows change its size.
+      this.rows();
+      if (side && anchor) {
+        // The top layer: no panel around it clips or moves it.
+        if (this.shown !== side) (this.shown = side).showPopover?.();
+        this.place(side, anchor);
+      }
       const submenus = this.submenus();
       this.boxes().forEach((box, index) => {
         const submenu = submenus[index];
-        if (submenu) this.place(box.nativeElement, submenu.parent.id, submenu.level - 1);
+        if (!submenu) return;
+        const row = this.buttons(submenu.level - 1).find((button) => button.dataset["row"] === submenu.parent.id);
+        if (row?.parentElement) this.place(box.nativeElement, row.parentElement);
       });
       // The dropdown of the library is always `role="menu"`; a list with search is not one.
       if (this.searchable() && this.places().length) {
         this.host.nativeElement.querySelector(`[id="${this.uid()}"]`)?.setAttribute("role", "dialog");
       }
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.leaving));
+    // The dropdown of the library closes on a click outside; a box beside an anchor has none.
+    const outside = (event: Event) => {
+      const target = event.target as Node;
+      if (!this.beside() || !this.open()) return;
+      if (!this.host.nativeElement.contains(target) && !this.anchor()?.contains(target)) this.closeEvent.emit();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.leaving);
+      document.removeEventListener("pointerdown", outside, true);
+    });
   }
 
   protected isOpen(item: IHarnessMenuItem, level: number): boolean {
@@ -273,6 +301,7 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
       case "ArrowLeft":
         if (onAction) rows[index]?.focus();
         else if (level > 0) this.closeBox(level);
+        else if (this.beside()) this.close();
         break;
       case "Escape":
         if (level > 0) this.closeBox(level);
@@ -365,6 +394,7 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
     this.returnTo = anchor
       ? (anchor.querySelector<HTMLElement>("button") ?? anchor)
       : (document.activeElement as HTMLElement | null);
+    if (this.beside()) return;
     // After the dropdown gave the focus to what it could find.
     setTimeout(() => (this.searchField()?.nativeElement ?? this.buttons(0)[0])?.focus());
   }
@@ -400,9 +430,7 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
    * Beside the row: on the right, else on the left. With room for neither (a narrow screen) the box
    * goes under the row, over the first menu, so the row that opened it stays in sight.
    */
-  private place(box: HTMLElement, parent: string, level: number): void {
-    const row = this.buttons(level).find((button) => button.dataset["row"] === parent)?.parentElement;
-    if (!row) return;
+  private place(box: HTMLElement, row: HTMLElement): void {
     const rect = row.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = box;
     // The padding and border of a box, so the two do not overlap.
