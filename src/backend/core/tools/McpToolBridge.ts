@@ -497,9 +497,10 @@ export function connectorFailureMessage(failure: McpConnectorFailure): string {
  * @description Register MCP tools from the environment and return a handle
  * @summary Loads the packaged manager lazily and connects each configured server by itself: a failure
  * goes on to the next server and is kept on the handle, in `lastError()` and in the connector answer.
- * Each server's tools are registered on the supplied registry. With no configured servers this is a
- * cheap no-op. An invalid setting or a manager that cannot be loaded is captured on the handle
- * instead of rejecting unhandled.
+ * A failure is answered before any fallback, and a configured server joins its manager view by the
+ * trimmed name the manager uses. Each server's tools are registered on the supplied registry. With no
+ * configured servers this is a cheap no-op. An invalid setting or a manager that cannot be loaded is
+ * captured on the handle instead of rejecting unhandled.
  * @param {ToolRegistry} tools - the harness registry to register tools on.
  * @param {Object} [options] - config override, resolver, loader, and error hooks.
  * @returns {Object} the bundle handle: disposer, `ready`, `lastError()` and `connectors()`.
@@ -612,7 +613,11 @@ export function registerMcpBundle(
       connectors: (configs ?? []).map((config): SessionConnectorInfo => {
         const name = config.serverName;
         if (config.enabled === false) return { name, state: "off" };
-        const view = views.get(name);
+        const failure = serverFailures.get(name);
+        if (failure !== undefined) {
+          return { name, state: "failed", ...describeConnectorFailure(failure) };
+        }
+        const view = views.get(name.trim());
         if (view) {
           if (view.status.state === "connected") return { name, state: "connected" };
           if (view.status.state === "connecting") return { name, state: "connecting" };

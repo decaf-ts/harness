@@ -478,6 +478,39 @@ describe("session info service (unit)", () => {
     });
   });
 
+  it("C2b answers a refused name as failed and joins a padded name by its trimmed name", async () => {
+    const tools = registry();
+    const bundle = registerMcpBundle(tools, {
+      configs: [
+        serverConfig("my server", {
+          args: [FIXTURE],
+          env: { MCP_FIXTURE_ID: "bad" },
+          toolCallTimeoutMs: 15_000,
+        }),
+        serverConfig(" padded ", {
+          args: [FIXTURE],
+          env: { MCP_FIXTURE_ID: "padded" },
+          toolCallTimeoutMs: 15_000,
+        }),
+        serverConfig("ok", {
+          args: [FIXTURE],
+          env: { MCP_FIXTURE_ID: "ok" },
+          toolCallTimeoutMs: 15_000,
+        }),
+      ],
+      loader: loadPackagedMcpModule,
+    });
+    cleanups.push(() => bundle.dispose());
+    await bundle.ready;
+    expect(bundle.connectors().connectors).toEqual([
+      { name: "my server", state: "failed", reason: "unknown" },
+      { name: " padded ", state: "connected" },
+      { name: "ok", state: "connected" },
+    ]);
+    expect(tools.has("mcp__padded__echo")).toBe(true);
+    expect(tools.has("mcp__ok__echo")).toBe(true);
+  });
+
   it("C3 neither the answer nor the log holds a secret", async () => {
     const token = `secret-token-${randomUUID()}`;
     const address = `https://mcp.example.invalid/${token}`;
