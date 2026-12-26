@@ -118,58 +118,32 @@
           </ngx-decaf-button>
         }
         <div [class]="theme.headerActions">
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.iconButton"
-            [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-            [ariaExpanded]="viewMenuOpen()"
-            [ariaHasPopup]="'menu'"
-            [ariaControls]="viewMenuId()"
-            data-testid="sessions-list-view-options"
-            (clickEvent)="handleToggleViewMenu()"
-          >
-            <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
-          </ngx-decaf-button>
-          <ngx-decaf-dropdown
-            [id]="viewMenuId()"
-            [isOpen]="viewMenuOpen()"
-            [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-            [baseClassName]="theme.viewMenu"
-            data-testid="sessions-list-view-menu"
-            (closeEvent)="viewMenuOpen.set(false)"
-          >
-            <ngx-decaf-dropdown-item
-              [baseClassName]="theme.viewMenuItem"
-              [ariaLabel]="'harness.sessionsList.viewOptions.hideArchived' | translate"
-              [checked]="archivedFilter() === 'default'"
-              data-testid="sessions-list-archived-filter-default"
-              (clickEvent)="handleSelectArchivedFilter('default')"
+          <span #viewMenuAnchor class="inline-flex">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
+              [ariaExpanded]="viewMenuOpen()"
+              [ariaHasPopup]="'menu'"
+              [ariaControls]="viewMenuId()"
+              data-testid="sessions-list-view-options"
+              (clickEvent)="handleToggleViewMenu()"
             >
-              <ngx-decaf-icon name="archive-off" [size]="14" aria-hidden="true" />
-              <span>{{ 'harness.sessionsList.viewOptions.hideArchived' | translate }}</span>
-            </ngx-decaf-dropdown-item>
-            <ngx-decaf-dropdown-item
-              [baseClassName]="theme.viewMenuItem"
-              [ariaLabel]="'harness.sessionsList.viewOptions.showArchived' | translate"
-              [checked]="archivedFilter() === 'show'"
-              data-testid="sessions-list-archived-filter-show"
-              (clickEvent)="handleSelectArchivedFilter('show')"
-            >
-              <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
-              <span>{{ 'harness.sessionsList.viewOptions.showArchived' | translate }}</span>
-            </ngx-decaf-dropdown-item>
-            <ngx-decaf-dropdown-item
-              [baseClassName]="theme.viewMenuItem"
-              [ariaLabel]="'harness.sessionsList.viewOptions.onlyArchived' | translate"
-              [checked]="archivedFilter() === 'only'"
-              data-testid="sessions-list-archived-filter-only"
-              (clickEvent)="handleSelectArchivedFilter('only')"
-            >
-              <ngx-decaf-icon name="archive" [size]="14" aria-hidden="true" />
-              <span>{{ 'harness.sessionsList.viewOptions.onlyArchived' | translate }}</span>
-            </ngx-decaf-dropdown-item>
-          </ngx-decaf-dropdown>
+              <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+            <ngx-decaf-harness-menu
+              [open]="viewMenuOpen()"
+              [anchor]="viewMenuAnchor"
+              [uid]="viewMenuId()"
+              label="harness.sessionsList.viewOptions.label"
+              testId="sessions-list-archived-filter"
+              panelTestId="sessions-list-view-menu"
+              [items]="viewMenuItems()"
+              (selectEvent)="handleMenuItem($event)"
+              (closeEvent)="viewMenuOpen.set(false)"
+            />
+          </span>
           @if (headerActions()) {
             <ngx-decaf-button
               type="button"
@@ -355,58 +329,32 @@
                 }
                 <div [class]="theme.groupActions">
                   @if (first) {
-                    <ngx-decaf-button
-                      type="button"
-                      [unstyled]="true"
-                      [className]="theme.iconButton"
-                      [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-                      [ariaExpanded]="viewMenuOpen()"
-                      [ariaHasPopup]="'menu'"
-                      [ariaControls]="viewMenuId()"
-                      data-testid="sessions-list-view-options"
-                      (clickEvent)="handleToggleViewMenu()"
-                    >
-                      <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
-                    </ngx-decaf-button>
-                    <ngx-decaf-dropdown
-                      [id]="viewMenuId()"
-                      [isOpen]="viewMenuOpen()"
-                      [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-                      [baseClassName]="theme.viewMenu"
-                      data-testid="sessions-list-view-menu"
-                      (closeEvent)="viewMenuOpen.set(false)"
-                    >
-                      <ngx-decaf-dropdown-item
-                        [baseClassName]="theme.viewMenuItem"
-                        [ariaLabel]="'harness.sessionsList.viewOptions.hideArchived' | translate"
-                        [checked]="archivedFilter() === 'default'"
-                        data-testid="sessions-list-archived-filter-default"
-                        (clickEvent)="handleSelectArchivedFilter('default')"
+                    <span #viewMenuAnchor class="inline-flex">
+                      <ngx-decaf-button
+                        type="button"
+                        [unstyled]="true"
+                        [className]="theme.iconButton"
+                        [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
+                        [ariaExpanded]="viewMenuOpen()"
+                        [ariaHasPopup]="'menu'"
+                        [ariaControls]="viewMenuId()"
+                        data-testid="sessions-list-view-options"
+                        (clickEvent)="handleToggleViewMenu()"
                       >
-                        <ngx-decaf-icon name="archive-off" [size]="14" aria-hidden="true" />
-                        <span>{{ 'harness.sessionsList.viewOptions.hideArchived' | translate }}</span>
-                      </ngx-decaf-dropdown-item>
-                      <ngx-decaf-dropdown-item
-                        [baseClassName]="theme.viewMenuItem"
-                        [ariaLabel]="'harness.sessionsList.viewOptions.showArchived' | translate"
-                        [checked]="archivedFilter() === 'show'"
-                        data-testid="sessions-list-archived-filter-show"
-                        (clickEvent)="handleSelectArchivedFilter('show')"
-                      >
-                        <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
-                        <span>{{ 'harness.sessionsList.viewOptions.showArchived' | translate }}</span>
-                      </ngx-decaf-dropdown-item>
-                      <ngx-decaf-dropdown-item
-                        [baseClassName]="theme.viewMenuItem"
-                        [ariaLabel]="'harness.sessionsList.viewOptions.onlyArchived' | translate"
-                        [checked]="archivedFilter() === 'only'"
-                        data-testid="sessions-list-archived-filter-only"
-                        (clickEvent)="handleSelectArchivedFilter('only')"
-                      >
-                        <ngx-decaf-icon name="archive" [size]="14" aria-hidden="true" />
-                        <span>{{ 'harness.sessionsList.viewOptions.onlyArchived' | translate }}</span>
-                      </ngx-decaf-dropdown-item>
-                    </ngx-decaf-dropdown>
+                        <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
+                      </ngx-decaf-button>
+                      <ngx-decaf-harness-menu
+                        [open]="viewMenuOpen()"
+                        [anchor]="viewMenuAnchor"
+                        [uid]="viewMenuId()"
+                        label="harness.sessionsList.viewOptions.label"
+                        testId="sessions-list-archived-filter"
+                        panelTestId="sessions-list-view-menu"
+                        [items]="viewMenuItems()"
+                        (selectEvent)="handleMenuItem($event)"
+                        (closeEvent)="viewMenuOpen.set(false)"
+                      />
+                    </span>
                     <ngx-decaf-button
                       type="button"
                       [unstyled]="true"

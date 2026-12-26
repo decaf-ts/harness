@@ -247,6 +247,30 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly archivedSessionIds = signal<Set<string>>(new Set());
   /** Whether the view options menu is open. */
   readonly viewMenuOpen = signal(false);
+  /** Rows of the view options menu: the archived-row visibility, the chosen one checked. */
+  protected readonly viewMenuItems = computed<readonly MenuItem[]>(() => [
+    {
+      id: "default",
+      icon: "archive-off",
+      label: "harness.sessionsList.viewOptions.hideArchived",
+      checked: this.archivedFilter() === "default",
+      run: () => this.handleSelectArchivedFilter("default"),
+    },
+    {
+      id: "show",
+      icon: "archive-restore",
+      label: "harness.sessionsList.viewOptions.showArchived",
+      checked: this.archivedFilter() === "show",
+      run: () => this.handleSelectArchivedFilter("show"),
+    },
+    {
+      id: "only",
+      icon: "archive",
+      label: "harness.sessionsList.viewOptions.onlyArchived",
+      checked: this.archivedFilter() === "only",
+      run: () => this.handleSelectArchivedFilter("only"),
+    },
+  ]);
   /** Session whose row menu is open, or `null`. */
   readonly rowMenuSessionId = signal<string | null>(null);
   /** Pending stop-and-archive confirmation, or `null` when none is open. */
