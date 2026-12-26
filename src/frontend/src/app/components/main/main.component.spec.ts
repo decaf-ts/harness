@@ -763,7 +763,7 @@ describe('settings form save', () => {
       expect(success).not.toHaveBeenCalled();
     });
 
-    it('reads the real status when the toggle never answers, and shows what it says', async () => {
+    it('reads the real status when the toggle never answers, says it failed, and moves the switch from the read', async () => {
       await open('files-form', 'ignoreFiles', 'dist');
       api['setPluginEnabled'].mockReturnValue(deferred<unknown>().promise);
       api['pluginStatuses'].mockResolvedValue([status(false)]);
@@ -771,9 +771,21 @@ describe('settings form save', () => {
       toggle().click();
       await vi.advanceTimersByTimeAsync(30_000);
       vi.useRealTimers();
-      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      expect(failure.mock.calls[0][0]).toContain('settings.failure.offline');
       await until(() => expect([toggle().checked, screen().hasAttribute('inert')]).toEqual([false, false]));
-      expect(failure).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+    });
+
+    it('says why when the request fails, even when the status read matches the asked position', async () => {
+      await open('files-form', 'ignoreFiles', 'dist');
+      api['setPluginEnabled'].mockRejectedValue(new Error('persist refused'));
+      api['pluginStatuses'].mockResolvedValue([status(false)]);
+      toggle().click();
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      expect(failure.mock.calls[0][0]).toContain('persist refused');
+      await until(() => expect([toggle().checked, screen().hasAttribute('inert')]).toEqual([false, false]));
+      expect(success).not.toHaveBeenCalled();
     });
 
     it('is released with an error when neither the toggle nor the status answers', async () => {

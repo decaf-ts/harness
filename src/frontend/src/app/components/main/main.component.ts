@@ -810,9 +810,10 @@ export class MainComponent {
 
   /**
    * Calls the toggle endpoint and shows the resulting status in the `enabled` field, which is the
-   * one of the answer, or of a new read when there is no answer; a failure moves only that field.
-   * The other fields keep what the user typed. The screen stays locked until this ends, which each
-   * request limits to {@link withinLimit}.
+   * one of the answer, or of a new read when there is no answer. A failed request says why and
+   * never announces the change; the status read only moves the switch. The other fields keep what
+   * the user typed. The screen stays locked until this ends, which each request limits to
+   * {@link withinLimit}.
    */
   private async applyPluginEnabled(
     plugin: HarnessPluginStatus,
@@ -833,9 +834,11 @@ export class MainComponent {
     // A server that does not answer either leaves what was there, and holds the screen no longer.
     const unanswered = !status;
     status ??= plugin;
-    // What is true is announced, never what was asked for.
+    // A failed request says why and never announces the change; the status read only moves the switch.
+    // What is true is announced only when the server answered with it, never what was asked for.
+    const failed = reason.length > 0;
     this.handler.notify(
-      status.enabled === enabled
+      !failed && status.enabled === enabled
         ? { kind: "saved", text: enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast", values: { name: plugin.id } }
         : { kind: "failed", text: "main.pluginToggleError", values: { reason: reason || (status.error ?? "") } }
     );
