@@ -3,7 +3,7 @@
  * @description Rules of the values of {@link GeneralSettings}.
  */
 import type { Model } from "@decaf-ts/decorator-validation";
-import { oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
+import { CONNECTION_TYPE, CONNECTION_TYPES, oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
 import { GeneralSettingsValidationError } from "./errors.js";
 import {
   BROWSER_LANGUAGE,
@@ -27,6 +27,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   language: BROWSER_LANGUAGE,
   workDetail: "standard",
   busySend: "queue",
+  connection: CONNECTION_TYPE.SSE,
   commandEnvFilter: ["KEY", "PASSWORD", "SECRET", "TOKEN"],
   fontSize: 14,
   wideFontSize: 16,
@@ -44,6 +45,7 @@ export type GeneralSettingsField =
   | "language"
   | "workDetail"
   | "busySend"
+  | "connection"
   | "commandEnvFilter"
   | "fontSize"
   | "wideFontSize"
@@ -78,6 +80,8 @@ const READERS: {
     value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", "", refusal),
   workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", DEFAULT_GENERAL_SETTINGS.workDetail, refusal),
   busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", DEFAULT_GENERAL_SETTINGS.busySend, refusal),
+  connection: (value) =>
+    oneOf(value, CONNECTION_TYPES, "connection", DEFAULT_GENERAL_SETTINGS.connection, refusal),
   commandEnvFilter,
   fontSize: (value) => pixels(value, "fontSize"),
   wideFontSize: (value) => pixels(value, "wideFontSize"),

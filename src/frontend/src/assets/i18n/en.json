@@ -2286,6 +2286,14 @@
           "interrupt": "Stop and send"
         }
       },
+      "connection": {
+        "label": "Connection",
+        "description": "What carries the updates of the page, such as files that change. Applies after the page is loaded again.",
+        "options": {
+          "sse": "Server-sent events",
+          "websocket": "WebSocket"
+        }
+      },
       "commandEnvFilter": {
         "label": "Environment variables hidden from commands",
         "description": "Names separated by commas, spaces or semicolons. A variable whose name contains one of these pieces is not given to commands. A piece that matches PATH or HOME hides it from commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."

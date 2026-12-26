@@ -2,6 +2,7 @@
  * @module ui/harness/testing/general-values
  * @description General and workspace settings the specs of the core give as the defaults of the application.
  */
+import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
 import type { HarnessGeneralValues, HarnessWorkspaceValues } from "../settings/harness-preferences-api";
 
 export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
@@ -11,6 +12,7 @@ export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
   wideFontSize: 16,
   workDetail: "standard",
   busySend: "queue",
+  connection: CONNECTION_TYPE.SSE,
   heroHeadline: "",
   heroBadge: "",
   harnessName: "",

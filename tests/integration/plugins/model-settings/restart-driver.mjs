@@ -65,7 +65,7 @@ const SKILLS = {
 };
 
 const WORKSPACE = { workFolder: "docs", defaultEditor: "code.desktop" };
-const GENERAL = { language: "pt", fontSize: 18, heroHeadline: "Kept" };
+const GENERAL = { language: "pt", fontSize: 18, heroHeadline: "Kept", connection: "websocket" };
 
 /** Leaves groups in the general row, as an earlier version did. */
 async function writeOldGroups(groups) {

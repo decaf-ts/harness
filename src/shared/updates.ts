@@ -5,22 +5,19 @@
  * The connection types, the path, the limits and how an item is written in a topic.
  */
 
+import { CONNECTION_TYPE, CONNECTION_TYPES, type ConnectionType } from "@decaf-ts/harness-plugin-sdk/utils";
+
+export { CONNECTION_TYPE, CONNECTION_TYPES, type ConnectionType };
+
 /**
- * @description What may carry the updates of a page
- * @summary A third type is one more name here, one dispatcher in the page and its entry in the server.
- * @const CONNECTION_TYPE
- * @category Shared
+ * @description The type of connection a plugin uses
+ * @param {ConnectionType} [declared] - the one the plugin declares.
+ * @param {unknown} [stored] - the stored setting; nothing when it could not be read.
+ * @return {ConnectionType} the declared one, else the stored one, else SSE.
  */
-export const CONNECTION_TYPE = {
-  SSE: "sse",
-  WEBSOCKET: "websocket",
-} as const;
-
-/** One of {@link CONNECTION_TYPE}. */
-export type ConnectionType = (typeof CONNECTION_TYPE)[keyof typeof CONNECTION_TYPE];
-
-/** Every {@link ConnectionType}, in the order of {@link CONNECTION_TYPE}. */
-export const CONNECTION_TYPES: readonly ConnectionType[] = Object.values(CONNECTION_TYPE);
+export function connectionType(declared: ConnectionType | undefined, stored?: unknown): ConnectionType {
+  return declared ?? CONNECTION_TYPES.find((type) => type === stored) ?? CONNECTION_TYPE.SSE;
+}
 
 /** Path of the updates entry, the same for every type. */
 export const UPDATES_PATH = "/updates";

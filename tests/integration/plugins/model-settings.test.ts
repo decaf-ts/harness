@@ -120,9 +120,9 @@ describe("plugin and skill settings are stored as models", () => {
     expect(stored("harness_skill_settings")).toBe(true);
   });
 
-  it("general settings: own table, and the old groups are copied into it once", () => {
+  it("C22 general settings: own table, and the old groups are copied into it once", () => {
     expect(saved.general).toEqual({ invalid: 400, saved: 200 });
-    expect(read.general).toMatchObject({ language: "pt", fontSize: 18, heroHeadline: "Kept", busySend: "queue" });
+    expect(read.general).toMatchObject({ language: "pt", fontSize: 18, heroHeadline: "Kept", busySend: "queue", connection: "websocket" });
     expect(legacy.general).toMatchObject({ language: "pt", fontSize: 20, appTitle: "Old title", heroHeadline: "" });
     expect(legacy.generalAfter).toEqual(legacy.general);
     expect(stored("harness_general_settings")).toBe(true);

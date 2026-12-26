@@ -26,7 +26,7 @@ const cases: [string, any, string[]][] = [
   [
     "GeneralSettings",
     new GeneralSettings(row),
-    ["sessionPermission", "language", "workDetail", "busySend", "fontSize", "wideFontSize", "updatedAt"],
+    ["sessionPermission", "language", "workDetail", "busySend", "connection", "fontSize", "wideFontSize", "updatedAt"],
   ],
   [
     "WorkspaceSettings",

@@ -100,11 +100,13 @@ export class HarnessPreferencesService {
 
   /** The server answered: from here on a language change is a choice of the user. */
   private generalLoaded = false;
+  /** Settles with the first load, so a reader can wait for the stored values. */
+  readonly loaded: Promise<void>;
   private loadPromise: Promise<void> | null = null;
   private titleObserver: MutationObserver | null = null;
 
   constructor() {
-    void this.refresh();
+    this.loaded = this.refresh();
     effect(() => {
       const branding = this.branding();
       this.applyDocumentBranding(branding);

@@ -18,7 +18,11 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import {
+  CONNECTION_TYPES,
+  type ConnectionType,
+  parseSelectOptions,
+} from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   BROWSER_LANGUAGE,
   BUSY_SEND_BEHAVIOURS,
@@ -121,6 +125,18 @@ export class GeneralSettings extends Model {
     options: parseSelectOptions(BUSY_SEND_BEHAVIOURS, { label: "settings.preferences.busySend.options" }),
   })
   busySend!: BusySendBehaviour;
+
+  /** What carries the updates of a page, for the plugins that declare no type; read when the page loads. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.preferences.connection.label",
+    helperText: "settings.preferences.connection.description",
+    type: "select",
+    startEmpty: false,
+    options: parseSelectOptions(CONNECTION_TYPES, { label: "settings.preferences.connection.options" }),
+  })
+  connection!: ConnectionType;
 
   /** Pieces of environment variable names hidden from commands; empty hides none. */
   @prop()

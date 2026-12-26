@@ -7,7 +7,7 @@
  * {@link HARNESS_PREFERENCES_API} bound to its own client.
  */
 import { InjectionToken } from "@angular/core";
-import type { BrandingTarget, BrandingVersions } from "@decaf-ts/harness/shared";
+import type { BrandingTarget, BrandingVersions, ConnectionType } from "@decaf-ts/harness/shared";
 
 /** Stored settings document shape read by the preferences service. */
 export interface HarnessPreferencesDocument {
@@ -32,6 +32,8 @@ export interface HarnessGeneralValues {
   workDetail: "standard" | "detailed" | "verbose";
   /** What sending does while the agent is running. */
   busySend: "queue" | "interrupt";
+  /** What carries the updates of the page, for the plugins that declare no type. */
+  connection: ConnectionType;
   /** Headline of the empty workspace chat. */
   heroHeadline: string;
   /** Badge beside the headline. */

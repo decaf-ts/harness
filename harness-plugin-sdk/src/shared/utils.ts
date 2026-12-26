@@ -158,3 +158,22 @@ export function providerModelOptions(
     settings
   ) as SelectOption<string>[];
 }
+
+/**
+ * @description What may carry the updates of a page
+ * @summary A third type is one more name here, one dispatcher in the page and its entry in the server.
+ * The harness gives it out as `CONNECTION_TYPE` of `@decaf-ts/harness/shared`; it lives here because
+ * the settings model of a plugin reads it and a plugin build does not resolve the harness.
+ * @const CONNECTION_TYPE
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export const CONNECTION_TYPE = {
+  SSE: "sse",
+  WEBSOCKET: "websocket",
+} as const;
+
+/** One of {@link CONNECTION_TYPE}. */
+export type ConnectionType = (typeof CONNECTION_TYPE)[keyof typeof CONNECTION_TYPE];
+
+/** Every {@link ConnectionType}, in the order of {@link CONNECTION_TYPE}. */
+export const CONNECTION_TYPES: readonly ConnectionType[] = Object.values(CONNECTION_TYPE);

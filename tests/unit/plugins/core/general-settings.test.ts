@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Adapter, ModelService, Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { validationFieldForMessage } from "../../../../src/shared/settings";
+import { CONNECTION_TYPE } from "../../../../src/shared/updates";
 import { GeneralSettingsService } from "../../../../plugins/core/src/backend/services/GeneralSettingsService";
 import { GeneralSettingsValidationError } from "../../../../plugins/core/src/shared/errors";
 import { GeneralSettings } from "../../../../plugins/core/src/shared/models/GeneralSettings";
@@ -28,6 +29,7 @@ describe("general settings rules", () => {
       language: "",
       workDetail: "standard",
       busySend: "queue",
+      connection: CONNECTION_TYPE.SSE,
       fontSize: 14,
       wideFontSize: 16,
       heroHeadline: "",
@@ -42,6 +44,21 @@ describe("general settings rules", () => {
       harnessName: "",
     });
     expect(generalSettingsPatch({ heroHeadline: "a".repeat(80) }).heroHeadline).toHaveLength(80);
+  });
+
+  test("C23 an unknown connection is refused with 400 naming it, and a row without the field reads sse", () => {
+    let error: any;
+    try {
+      generalSettingsPatch({ connection: "carrier-pigeon" });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error.code).toBe(400);
+    expect(error.message.replace(/^(\[[^\]]+\])+\s*/, "")).toMatch(/^connection/);
+    expect(generalSettingsValues({ id: "general", language: "pt" }).connection).toBe(CONNECTION_TYPE.SSE);
+    expect(generalSettingsPatch({ connection: CONNECTION_TYPE.WEBSOCKET })).toEqual({
+      connection: CONNECTION_TYPE.WEBSOCKET,
+    });
   });
 
   test("the command environment filter is a list of names, edited as text", () => {
@@ -108,6 +125,7 @@ describe("general settings rules", () => {
     ["language", "xx"],
     ["workDetail", "all"],
     ["busySend", "steer"],
+    ["connection", "carrier-pigeon"],
     ["sessionPermission", "root"],
     ["heroHeadline", "a".repeat(81)],
     ["heroBadge", 1],
@@ -299,6 +317,7 @@ describe("GeneralSettings model", () => {
     );
     expect(await new GeneralSettingsService().get()).toEqual({
       ...saved,
+      connection: CONNECTION_TYPE.SSE,
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
     });
     await ModelService.forModel(GeneralSettings).delete("general");
