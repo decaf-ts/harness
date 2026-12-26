@@ -72,7 +72,7 @@ interface EnterRecord {
   readonly label: string;
   readonly address: string | null;
   readonly identity?: string | null;
-  /** Opaque per-device key, from the entrant cookie, never an address header. */
+  /** The confirmed address when known, else the entrant cookie key, else the door's shared key. */
   readonly deviceKey: string;
   readonly code: string;
   readonly createdAt: number;
@@ -135,6 +135,7 @@ export class RemoteDevicesService extends Service {
   private readonly requests = new Map<string, EnterRecord>();
   private readonly expiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly seenAt = new Map<string, number>();
+  private reserved = 0;
   private loaded = false;
   private loading?: Promise<void>;
   private disconnect?: (visitorId: string) => void;
@@ -182,10 +183,46 @@ export class RemoteDevicesService extends Service {
   }
 
   /**
+   * @description Check a name before the door starts any lookup
+   * @param {unknown} label - name sent by the phone.
+   * @return {void}
+   * @throws {RemoteValidationError} 400 when the name is invalid.
+   * @method
+   */
+  validateRequestLabel(label: unknown): void {
+    cleanLabel(label);
+  }
+
+  /**
+   * @description Reserve one of the door's waiting places before any lookup starts
+   * @summary The door has five places in all; a reservation is released by the caller.
+   * @return {function(): void} call to release the place.
+   * @throws {RemoteLimitError} 429 when the door is already full.
+   * @method
+   */
+  reserveRequestSlot(): () => void {
+    const now = Date.now();
+    this.pruneRequests(now);
+    const waiting = [...this.requests.values()].filter((row) => row.state === "waiting").length;
+    if (waiting + this.reserved >= MAX_WAITING_REQUESTS) {
+      throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
+    }
+    this.reserved += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.reserved = Math.max(0, this.reserved - 1);
+    };
+  }
+
+  /**
    * @description Ask to enter with a name
-   * @summary Refused with 429 over 5 waiting requests or 2 for the address.
+   * @summary Refused with 429 over 5 waiting requests or 2 for the address. When an address
+   * is confirmed, requests from that address share the per-device place even without a cookie.
    * @param {unknown} label the name given by the phone.
    * @param {string} address the visitor address, as the open way labels it.
+   * @param {object} [options] entrant cookie key, identity and whether a place was reserved.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
    * @return {Promise<{ id: string }>} the id the phone polls.
    * @method
@@ -193,15 +230,16 @@ export class RemoteDevicesService extends Service {
   async createRequest(
     label: unknown,
     address: string | null,
-    options: { deviceKey?: string; identity?: string | null } = {},
+    options: { deviceKey?: string; identity?: string | null; reservedSlot?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; code: string }> {
     const clean = cleanLabel(label);
     const now = Date.now();
     this.pruneRequests(now);
-    const deviceKey = options.deviceKey?.trim() || address?.trim() || "door";
+    const deviceKey = address?.trim() || options.deviceKey?.trim() || "door";
     const waiting = [...this.requests.values()].filter((row) => row.state === "waiting");
-    if (waiting.length >= MAX_WAITING_REQUESTS) {
+    const held = options.reservedSlot ? 1 : 0;
+    if (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
       throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
     }
     if (waiting.filter((row) => row.deviceKey === deviceKey).length >= MAX_WAITING_PER_DEVICE) {
@@ -420,6 +458,7 @@ export class RemoteDevicesService extends Service {
     this.requests.clear();
     this.devices.clear();
     this.seenAt.clear();
+    this.reserved = 0;
     this.loaded = false;
     this.loading = undefined;
   }

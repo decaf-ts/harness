@@ -48,6 +48,7 @@
       "saveSettings": "Save settings",
       "enteredBy": "Entered by",
       "leave": "Leave this device",
+      "deviceNotice": "Remote control settings are on the computer. Leave ends this device on it.",
       "pinPrompt": "This action needs the confirmation PIN.",
       "pinSend": "Send",
       "pinCancel": "Cancel",

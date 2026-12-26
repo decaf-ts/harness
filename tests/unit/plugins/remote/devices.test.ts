@@ -126,6 +126,24 @@ describe("RemoteDevicesService", () => {
     await expect(service.createRequest("G", "10.0.0.3")).rejects.toMatchObject({ code: 429 });
   });
 
+  it("C14c counts two waiting for one confirmed address even with a fresh entrant cookie", async () => {
+    await service.createRequest("A", "100.64.0.77", { deviceKey: "cookie-a" });
+    await service.createRequest("B", "100.64.0.77", { deviceKey: "cookie-b" });
+    await expect(
+      service.createRequest("C", "100.64.0.77", { deviceKey: "cookie-c" })
+    ).rejects.toMatchObject({ code: 429 });
+  });
+
+  it("C14d reserves the door's places before a lookup and releases them", async () => {
+    const releases = Array.from({ length: 5 }, () => service.reserveRequestSlot());
+    expect(() => service.reserveRequestSlot()).toThrow(RemoteLimitError);
+    await expect(service.createRequest("A", "10.9.0.1")).rejects.toBeInstanceOf(RemoteLimitError);
+    releases[0]();
+    const local = await service.createRequest("B", "10.9.0.1");
+    expect(local.id).toBeTruthy();
+    for (const release of releases.slice(1)) release();
+  });
+
   it("does not write a device name or an address to the log", async () => {
     const seen: unknown[] = [];
     const original = (service as any).logCtx;

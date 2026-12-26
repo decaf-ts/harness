@@ -6,7 +6,7 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { Agent, request as httpRequest } from "node:http";
 import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -111,7 +111,7 @@ async function until<T>(check: () => Promise<T | undefined> | T | undefined, tim
   throw new Error(`condition not met: ${String(last ?? "")}`);
 }
 
-async function boot(options: { token?: string; remote?: boolean; root?: string } = {}): Promise<void> {
+async function boot(options: { token?: string; remote?: boolean; root?: string; keepPort?: boolean } = {}): Promise<void> {
   if (options.token) process.env.HARNESS__AUTH__TOKEN = options.token;
   else delete process.env.HARNESS__AUTH__TOKEN;
   mainToken = options.token;
@@ -126,6 +126,10 @@ async function boot(options: { token?: string; remote?: boolean; root?: string }
   });
   base = serverUrl(server);
   entryPort = 0;
+  if (options.remote !== false && !options.keepPort) {
+    const port = await freePort();
+    expect((await mainJson("PUT", "/remote/settings", { port })).status).toBe(200);
+  }
 }
 
 async function close(): Promise<void> {
@@ -158,6 +162,7 @@ function entryCall(
       options.body === undefined ? undefined : typeof options.body === "string" ? options.body : JSON.stringify(options.body);
     const headers: Record<string, string> = {
       host: options.host ?? HOST,
+      connection: "close",
       ...(method !== "GET" && method !== "HEAD" && options.origin !== false ? { origin: options.origin ?? ORIGIN } : {}),
       ...(options.cookie ? { cookie: `__Host-harness-device=${options.cookie}` } : {}),
       ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
@@ -571,16 +576,19 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(fullSetting.status).toBe(403);
     expect((await mainJson("GET", "/general-settings")).body.sessionPermission).toBe(generalBefore.sessionPermission);
     await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
-    const autoNoPin = await entryCall(entryPort, "PUT", "/api/general-settings", { cookie, body: { sessionPermission: "auto" } });
-    expect(autoNoPin.status).toBe(401);
-    const autoWithPin = await entryCall(entryPort, "PUT", "/api/general-settings", {
-      cookie,
-      body: { sessionPermission: "auto" },
-      headers: PIN_HEADER,
-    });
-    expect(autoWithPin.status).toBe(200);
-    expect(autoWithPin.body.sessionPermission).toBe("auto");
-    await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    try {
+      const autoNoPin = await entryCall(entryPort, "PUT", "/api/general-settings", { cookie, body: { sessionPermission: "auto" } });
+      expect(autoNoPin.status).toBe(403);
+      const autoWithPin = await entryCall(entryPort, "PUT", "/api/general-settings", {
+        cookie,
+        body: { sessionPermission: "auto" },
+        headers: PIN_HEADER,
+      });
+      expect(autoWithPin.status).toBe(403);
+      expect((await mainJson("GET", "/general-settings")).body.sessionPermission).toBe(generalBefore.sessionPermission);
+    } finally {
+      await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    }
   });
 
   it("C45 a device cannot go past auto by an approval, a setting or a child conversation", async () => {
@@ -741,6 +749,127 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     }
   });
 
+  it("C46 a device changes no setting of the computer and cannot write in a full conversation", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Settings phone");
+    const beforeGeneral = (await mainJson("GET", "/general-settings")).body;
+    for (const [path, body] of [
+      ["/api/general-settings", { commandEnvFilter: [], sessionPermission: "server" }],
+      ["/api/workspace-settings", { defaultModel: "" }],
+      ["/api/files/settings", { field: "mode", value: "all" }],
+      ["/api/ai/routing", { policy: {} }],
+      ["/api/ai/budget", { limit: 999999 }],
+    ] as Array<[string, unknown]>) {
+      const res = await entryCall(entryPort, "PUT", path, { cookie, body });
+      expect([path, res.status], `${path}: ${res.text}`).toEqual([path, 403]);
+    }
+    const afterGeneral = (await mainJson("GET", "/general-settings")).body;
+    expect(afterGeneral.commandEnvFilter).toEqual(beforeGeneral.commandEnvFilter);
+    expect(afterGeneral.sessionPermission).toBe(beforeGeneral.sessionPermission);
+
+    // A conversation the owner left in full refuses a device write in plain words.
+    const created = await mainJson("POST", "/sessions", {});
+    expect(created.status).toBeLessThan(300);
+    const sessionId = created.body.sessionId ?? created.body.id;
+    expect((await mainJson("POST", `/sessions/${sessionId}/permission`, { mode: "full" }, PIN_HEADER)).status).toBe(200);
+    const write = await entryCall(entryPort, "POST", `/api/sessions/${sessionId}/messages`, {
+      cookie,
+      body: { content: "hello from the phone" },
+    });
+    expect(write.status, write.text).toBe(403);
+    expect(String(write.body?.message ?? write.text)).toMatch(/full/i);
+    expect(String(write.body?.message ?? write.text)).toMatch(/person at the computer/i);
+    const rename = await entryCall(entryPort, "PATCH", `/api/sessions/${sessionId}`, {
+      cookie,
+      body: { title: "renamed by phone" },
+    });
+    expect(rename.status, rename.text).toBe(403);
+    const pluginWrite = await entryCall(entryPort, "PUT", `/api/files/sessions/${sessionId}/quotes`, {
+      cookie,
+      body: {},
+    });
+    expect(pluginWrite.status, pluginWrite.text).toBe(403);
+    expect(String(pluginWrite.body?.message ?? pluginWrite.text)).toMatch(/full/i);
+  });
+
+  it("C47 sign-in limits count the door and the confirmed address before whois", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const whoisCalls = (): number => commands().filter((args) => args[0] === "whois").length;
+    const denyWaiting = async (): Promise<void> => {
+      for (const request of ((await state()).requests as Array<{ id: string }>) ?? []) {
+        expect((await mainJson("POST", `/remote/requests/${request.id}`, { admit: false })).status).toBe(200);
+      }
+    };
+    await denyWaiting();
+    process.env.FAKE_WHOIS = JSON.stringify({ Node: { Addresses: ["100.64.47.7"] } });
+    try {
+      const ask = (label: string, address: string) =>
+        entryCall(entryPort, "POST", "/sign-in/ask", { headers: { "x-forwarded-for": address }, body: { label } });
+      const beforeAsks = whoisCalls();
+      const one = await ask("One", "100.64.47.7");
+      const two = await ask("Two", "100.64.47.7");
+      const three = await ask("Three", "100.64.47.7");
+      expect([one.status, two.status, three.status]).toEqual([202, 202, 429]);
+      // The same confirmed address ran whois once; later requests reuse the confirmation.
+      expect(whoisCalls() - beforeAsks).toBe(1);
+      await denyWaiting();
+
+      // One connection asks twice: whois runs once for that connection.
+      delete process.env.FAKE_WHOIS;
+      process.env.FAKE_WHOIS_ECHO = "1";
+      const beforeConnection = whoisCalls();
+      const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+      const askWithAgent = (label: string, address: string): Promise<number> =>
+        new Promise((resolve, reject) => {
+          const body = JSON.stringify({ label });
+          const req = httpRequest(
+            {
+              host: "127.0.0.1",
+              port: entryPort,
+              method: "POST",
+              path: "/sign-in/ask",
+              agent,
+              headers: {
+                host: HOST,
+                origin: ORIGIN,
+                "content-type": "application/json",
+                "content-length": String(Buffer.byteLength(body)),
+                "x-forwarded-for": address,
+              },
+            },
+            (res) => {
+              res.resume();
+              res.on("end", () => resolve(res.statusCode ?? 0));
+            }
+          );
+          req.on("error", reject);
+          req.end(body);
+        });
+      try {
+        expect(await askWithAgent("Same one", "100.64.2.1")).toBe(202);
+        expect(await askWithAgent("Same two", "100.64.2.2")).toBe(202);
+      } finally {
+        agent.destroy();
+      }
+      expect(whoisCalls() - beforeConnection).toBe(1);
+      await denyWaiting();
+
+      // The door is full: the sixth request is refused before any whois starts.
+      for (let i = 1; i <= 5; i += 1) {
+        expect((await ask(`Door ${i}`, `100.64.3.${i}`)).status).toBe(202);
+      }
+      const beforeFull = whoisCalls();
+      const over = await ask("Over", "100.64.3.99");
+      expect(over.status).toBe(429);
+      expect(whoisCalls()).toBe(beforeFull);
+      await denyWaiting();
+    } finally {
+      await denyWaiting().catch(() => undefined);
+      delete process.env.FAKE_WHOIS;
+      delete process.env.FAKE_WHOIS_ECHO;
+    }
+  });
+
   it("C12 terminal routes and jobs are refused to a device while Terminal on devices is off", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const { cookie } = await addDevice(entryPort, "Phone");
@@ -864,7 +993,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     await close();
 
     // Same data root: restore opens on the same port without asking.
-    await boot({ root });
+    await boot({ root, keepPort: true });
     const restored = await until(async () => {
       const current = await state();
       if (current.status === "on") return current;
@@ -884,7 +1013,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       holder.listen(probe, "127.0.0.1", () => resolve());
     });
     try {
-      await boot({ root });
+      await boot({ root, keepPort: true });
       const blocked = await until(async () => {
         const current = await state();
         return current.status === "failed" || current.status === "missing" ? current : undefined;
@@ -897,7 +1026,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await new Promise<void>((resolve) => holder.close(() => resolve()));
     }
     // Freed again: restore opens on the same port.
-    await boot({ root });
+    await boot({ root, keepPort: true });
     const again = await until(async () => {
       const current = await state();
       return current.status === "on" ? current : undefined;

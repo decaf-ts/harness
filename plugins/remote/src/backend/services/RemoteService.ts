@@ -13,7 +13,11 @@ import { RemoteError, RemoteValidationError } from "../../shared/errors.js";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
 import { RemoteDevicesService, parseDeviceCookie } from "./RemoteDevicesService.js";
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
-import { TailscaleWay, type TailscaleChild } from "../ways/TailscaleWay.js";
+import {
+  TailscaleWay,
+  normalizeWhoisAddress,
+  type TailscaleChild,
+} from "../ways/TailscaleWay.js";
 import { signInPage } from "../sign-in-page.js";
 import { REMOTE_CHANGE_CHANNEL } from "../updates/RemoteUpdateSource.js";
 
@@ -152,6 +156,10 @@ export class RemoteService extends Service {
   private configured = false;
   /** Bumped by configure, stop and shutdown so an older start leaves nothing behind. */
   private generation = 0;
+  /** Confirmed Tailscale address per open connection, so whois runs once for it. */
+  private whoisByConnection = new WeakMap<object, Promise<string | null>>();
+  /** Recent confirmations by normalized hint, bounded and short-lived. */
+  private whoisByHint = new Map<string, { value: string | null; expiresAt: number }>();
 
   constructor() {
     super();
@@ -175,6 +183,7 @@ export class RemoteService extends Service {
     this.handle = undefined;
     this.child = undefined;
     this.settings = undefined;
+    this.clearWhoisCache();
     this.devices().configureDisconnect((id) => this.handle?.disconnect(id));
   }
 
@@ -282,6 +291,7 @@ export class RemoteService extends Service {
       }
     }
     try {
+      this.clearWhoisCache();
       await this.teardown();
       this.status = "off";
       this.address = null;
@@ -311,6 +321,7 @@ export class RemoteService extends Service {
       }
     }
     try {
+      this.clearWhoisCache();
       await this.teardown();
     } finally {
       this.stopping = false;
@@ -424,17 +435,23 @@ export class RemoteService extends Service {
         writeJson(response, 400, { statusCode: 400, message: "A JSON body is required", error: "Bad Request" });
         return true;
       }
+      let releaseSlot: (() => void) | undefined;
       try {
+        const devices = this.devices();
+        devices.validateRequestLabel(body?.label);
+        // Count the door as a whole before any whois program is started.
+        releaseSlot = devices.reserveRequestSlot();
         let deviceKey = parseEntrantCookie(headers.cookie);
         let entrantCookie: string | undefined;
         if (!deviceKey) {
           deviceKey = randomBytes(32).toString("base64url");
           entrantCookie = entrantCookieHeader(deviceKey);
         }
-        const described = await this.describeEntry(headers);
-        const created = await this.devices().createRequest(body?.label, described.address, {
+        const described = await this.describeEntry(request, headers);
+        const created = await devices.createRequest(body?.label, described.address, {
           deviceKey,
           identity: described.identity,
+          reservedSlot: true,
         });
         writeJson(response, 202, created, entrantCookie ? { "set-cookie": entrantCookie } : undefined);
         this.notifyChanged();
@@ -445,6 +462,8 @@ export class RemoteService extends Service {
           message: errorMessage(error),
           error: code === 429 ? "Too Many Requests" : "Bad Request",
         });
+      } finally {
+        releaseSlot?.();
       }
       return true;
     }
@@ -486,6 +505,7 @@ export class RemoteService extends Service {
   }
 
   private async describeEntry(
+    request: any,
     headers: Record<string, string | string[] | undefined>
   ): Promise<{ address: string | null; identity: string | null }> {
     // Tailscale Serve's official identity headers are trusted only as a display name.
@@ -494,20 +514,59 @@ export class RemoteService extends Service {
     const identity = display || login || null;
     // X-Forwarded-For is never a proof. It may only be a lookup hint for tailscale whois,
     // and the address is shown only when whois confirms a Tailscale node.
-    let address: string | null = null;
-    const settings = await this.currentSettings();
-    if (settings.way === "tailscale") {
-      const raw = headerValue(headers, "x-forwarded-for");
-      const hint = raw.split(",").map((part) => part.trim()).filter(Boolean).at(-1);
-      if (hint) {
-        try {
-          address = await this.way(settings.port).whois(hint);
-        } catch {
-          address = null;
-        }
-      }
-    }
+    const address = await this.confirmedAddress(request, headers);
     return { address, identity };
+  }
+
+  private async confirmedAddress(
+    request: any,
+    headers: Record<string, string | string[] | undefined>
+  ): Promise<string | null> {
+    const settings = await this.currentSettings();
+    if (settings.way !== "tailscale") return null;
+    const raw = headerValue(headers, "x-forwarded-for");
+    const last = raw.split(",").map((part) => part.trim()).filter(Boolean).at(-1);
+    const hint = normalizeWhoisAddress(last ?? "");
+    if (!hint) return null;
+    const socket = request?.socket && typeof request.socket === "object" ? request.socket : undefined;
+    if (socket) {
+      const seen = this.whoisByConnection.get(socket);
+      if (seen) return seen;
+    }
+    const now = Date.now();
+    const cached = this.whoisByHint.get(hint);
+    if (cached && cached.expiresAt > now) {
+      const known = Promise.resolve(cached.value);
+      if (socket) this.whoisByConnection.set(socket, known);
+      return known;
+    }
+    const pending = (async () => {
+      let value: string | null;
+      try {
+        value = await this.way(settings.port).whois(hint);
+      } catch {
+        value = null;
+      }
+      this.rememberWhois(hint, value);
+      return value;
+    })();
+    if (socket) this.whoisByConnection.set(socket, pending);
+    return pending;
+  }
+
+  private clearWhoisCache(): void {
+    this.whoisByConnection = new WeakMap<object, Promise<string | null>>();
+    this.whoisByHint = new Map<string, { value: string | null; expiresAt: number }>();
+  }
+
+  private rememberWhois(hint: string, value: string | null): void {
+    const now = Date.now();
+    this.whoisByHint.set(hint, { value, expiresAt: now + (value ? 60_000 : 10_000) });
+    while (this.whoisByHint.size > 64) {
+      const oldest = this.whoisByHint.keys().next().value;
+      if (typeof oldest !== "string") break;
+      this.whoisByHint.delete(oldest);
+    }
   }
 
   private notifyChanged(): void {

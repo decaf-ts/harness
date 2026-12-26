@@ -20,7 +20,7 @@ afterEach(() => {
 function build(
   devices: unknown[] = [],
   requests: unknown[] = [],
-  options: { updates?: unknown; settings?: unknown } = {}
+  options: { updates?: unknown; settings?: unknown; stateError?: unknown; settingsError?: unknown } = {}
 ) {
   const now = Date.now();
   const state = {
@@ -44,8 +44,8 @@ function build(
     terminal: false,
   };
   const transport = {
-    state: vi.fn().mockResolvedValue(state),
-    settings: vi.fn().mockResolvedValue(settings),
+    state: options.stateError !== undefined ? vi.fn().mockRejectedValue(options.stateError) : vi.fn().mockResolvedValue(state),
+    settings: options.settingsError !== undefined ? vi.fn().mockRejectedValue(options.settingsError) : vi.fn().mockResolvedValue(settings),
     saveSettings: vi.fn().mockImplementation((patch: unknown) => Promise.resolve({ ...settings, ...(patch as object) })),
     start: vi.fn().mockResolvedValue({ ...state, status: "on", devices: [], requests: [] }),
     stop: vi.fn().mockResolvedValue({ ...state, status: "off", address: null, devices: [], requests: [] }),
@@ -99,6 +99,15 @@ describe("DcfHarnessRemotePanelComponent", () => {
     await until(() => expect(root.querySelector('[data-testid="remote-start"]')).not.toBeNull());
     (root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
     await until(() => expect(transport.start).toHaveBeenCalled());
+    expect(root.querySelector('[data-testid="remote-leave"]')).toBeNull();
+  });
+
+  it("draws Leave on a device even when the remote state is refused", async () => {
+    const denied = { status: 403, message: "This action is not open to a remote device" };
+    const { root, transport, until } = build([], [], { stateError: denied, settingsError: denied });
+    await until(() => expect(root.querySelector('[data-testid="remote-leave"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-state"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-error"]')).toBeNull();
     (root.querySelector<HTMLElement>('[data-testid="remote-leave"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-leave"]'))!.click();
     await until(() => expect(transport.leave).toHaveBeenCalled());
   });

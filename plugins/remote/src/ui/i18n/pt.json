@@ -48,6 +48,7 @@
       "saveSettings": "Guardar definições",
       "enteredBy": "Entrou por",
       "leave": "Sair deste dispositivo",
+      "deviceNotice": "As definições do controlo remoto estão no computador. Sair termina este dispositivo nele.",
       "pinPrompt": "Esta ação precisa do PIN de confirmação.",
       "pinSend": "Enviar",
       "pinCancel": "Cancelar",

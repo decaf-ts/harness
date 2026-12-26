@@ -15,9 +15,25 @@ const mode = process.env.FAKE_SERVE || "ready";
 function say(text) { process.stdout.write(text + "\\n"); }
 function err(text) { process.stderr.write(text + "\\n"); }
 if (args[0] === "whois") {
-  if (process.env.FAKE_WHOIS === "fail") { err("unknown peer"); process.exit(1); }
-  say(process.env.FAKE_WHOIS || "{}");
-  process.exit(0);
+  const address = args[args.length - 1];
+  const trace = process.env.FAKE_WHOIS_TRACE;
+  const record = (event, extra) => {
+    if (trace) fs.appendFileSync(trace, JSON.stringify({ event, pid: process.pid, at: Date.now(), ...extra }) + "\\n");
+  };
+  record("start", { address });
+  const finish = () => {
+    record("end", { address });
+    if (process.env.FAKE_WHOIS === "fail") { err("unknown peer"); process.exit(1); }
+    const raw = process.env.FAKE_WHOIS_ECHO === "1"
+      ? JSON.stringify({ Node: { Addresses: [address] } })
+      : (process.env.FAKE_WHOIS || "{}");
+    say(raw);
+    process.exit(0);
+  };
+  const delay = Number(process.env.FAKE_WHOIS_DELAY || "0");
+  if (delay > 0) { setTimeout(finish, delay); return; }
+  finish();
+  return;
 }
 if (args[0] === "status" && args[1] === "--json") {
   if (process.env.FAKE_STATUS === "fail") { err("tailscale status failed"); process.exit(1); }

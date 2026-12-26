@@ -258,6 +258,41 @@ describe("TailscaleWay", () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
   });
 
+  it("whois checks the address, strips a port and bounds concurrent lookups", async () => {
+    const traceHolder = fixture({
+      FAKE_WHOIS: JSON.stringify({ Node: { Addresses: ["100.64.0.7"] } }),
+      FAKE_WHOIS_DELAY: "120",
+    });
+    const trace = join(traceHolder.root, "whois.trace");
+    const f = fixture({
+      FAKE_WHOIS: JSON.stringify({ Node: { Addresses: ["100.64.0.7"] } }),
+      FAKE_WHOIS_DELAY: "120",
+      FAKE_WHOIS_TRACE: trace,
+    });
+    expect(await f.way.whois("--help")).toBeNull();
+    expect(f.commands().some((args) => args[0] === "whois")).toBe(false);
+    const results = await Promise.all(
+      ["100.64.0.1", "100.64.0.2", "100.64.0.3", "100.64.0.4", "100.64.0.5"].map((address) => f.way.whois(address))
+    );
+    expect(results).toEqual(Array(5).fill("100.64.0.7"));
+    const events = readFileSync(trace, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string });
+    let active = 0;
+    let max = 0;
+    for (const event of events) {
+      if (event.event === "start") active += 1;
+      else active -= 1;
+      max = Math.max(max, active);
+    }
+    expect(max).toBeGreaterThan(0);
+    expect(max).toBeLessThanOrEqual(2);
+    const portCall = fixture({ FAKE_WHOIS: JSON.stringify({ Node: { Addresses: ["100.64.0.7"] } }) });
+    expect(await portCall.way.whois("100.64.0.7:5555")).toBe("100.64.0.7");
+    expect(portCall.commands().find((args) => args[0] === "whois")).toEqual(["whois", "--json", "100.64.0.7"]);
+  });
+
   it("C25 a child left behind is ended at the next start; an unrelated process is not touched", async () => {
     const f = fixture({ FAKE_SERVE: "ready" });
     const env = {

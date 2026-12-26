@@ -50,6 +50,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
 
   protected readonly state = signal<RemoteState | undefined>(undefined);
   protected readonly settings = signal<Partial<RemoteSettings> | undefined>(undefined);
+  protected readonly onDevice = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
   protected readonly pinOpen = signal(false);
   protected readonly pinError = signal<string | undefined>(undefined);
@@ -67,7 +68,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
 
   ngOnInit(): void {
     void this.load();
-    this.stopUpdates = this.updates?.observe("Remote", "all", () => void this.load());
+    this.stopUpdates = this.updates?.observe("Remote", "all", () => void this.reloadState());
     this.destroyRef.onDestroy(() => this.stopUpdates?.());
   }
 
@@ -76,14 +77,33 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
       this.transport.state(),
       this.transport.settings(),
     ]);
-    if (stateResult.status === "fulfilled" && stateResult.value) {
-      this.state.set(stateResult.value);
-      this.error.set(undefined);
-    } else if (stateResult.status === "rejected") {
-      this.error.set((stateResult.reason as Error)?.message ?? String(stateResult.reason));
-    }
+    this.applyState(stateResult);
     if (settingsResult.status === "fulfilled" && settingsResult.value) {
       this.settings.set(settingsResult.value);
+    }
+  }
+
+  /** Refresh the owner state without replacing settings the person may be typing. */
+  protected async reloadState(): Promise<void> {
+    this.applyState(await Promise.allSettled([this.transport.state()]).then(([result]) => result));
+  }
+
+  private applyState(result: PromiseSettledResult<RemoteState>): void {
+    if (result.status === "fulfilled" && result.value) {
+      this.state.set(result.value);
+      this.onDevice.set(false);
+      this.error.set(undefined);
+      return;
+    }
+    if (result.status === "rejected") {
+      const status = (result.reason as { status?: number })?.status;
+      if (status === 403) {
+        this.state.set(undefined);
+        this.onDevice.set(true);
+        this.error.set(undefined);
+        return;
+      }
+      this.error.set((result.reason as Error)?.message ?? String(result.reason));
     }
   }
 
@@ -158,6 +178,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     return this.run(async () => {
       await this.transport.leave();
       this.state.set(undefined);
+      this.onDevice.set(false);
     });
   }
 

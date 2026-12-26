@@ -195,6 +195,14 @@
       }
     </div>
 
+  </section>
+}
+
+@if (onDevice()) {
+  <section class="flex flex-col gap-2" aria-live="polite">
+    <p data-testid="remote-device-notice" class="text-sm text-gray-600 dark:text-gray-300">
+      {{ "remote.panel.deviceNotice" | translate }}
+    </p>
     <div>
       <ngx-decaf-button type="button" size="small" fill="clear" data-testid="remote-leave" (clickEvent)="leave()">
         {{ "remote.panel.leave" | translate }}

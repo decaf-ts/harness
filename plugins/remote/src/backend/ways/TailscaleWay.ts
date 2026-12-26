@@ -6,6 +6,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
+import { isIP } from "node:net";
 import type { RemoteMissing } from "../../shared/contracts.js";
 
 /** Longest wait for the serve command to say it is serving. */
@@ -13,6 +14,59 @@ export const TAILSCALE_START_TIMEOUT_MS = 30_000;
 
 /** Install link shown when the command is missing. */
 export const TAILSCALE_INSTALL_LINK = "https://tailscale.com/download";
+
+/** Most `tailscale whois` programs this process runs at once. */
+export const WHOIS_MAX_CONCURRENT = 2;
+
+let whoisActive = 0;
+const whoisQueue: Array<() => void> = [];
+
+function acquireWhoisSlot(): Promise<() => void> {
+  const grant = (): (() => void) => {
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      whoisActive = Math.max(0, whoisActive - 1);
+      const next = whoisQueue.shift();
+      if (next) next();
+    };
+  };
+  if (whoisActive < WHOIS_MAX_CONCURRENT) {
+    whoisActive += 1;
+    return Promise.resolve(grant());
+  }
+  return new Promise<() => void>((resolve) => {
+    whoisQueue.push(() => {
+      whoisActive += 1;
+      resolve(grant());
+    });
+  });
+}
+
+/**
+ * @description Validate an address hint before it reaches `tailscale whois`
+ * @summary Accepts one IPv4 or IPv6 address, with an optional port on IPv4 or a bracketed IPv6;
+ * any value that could be read as an option or is not an address returns null.
+ * @param {string} raw - candidate value from the request chain.
+ * @return {string | null} the bare IP address, or null.
+ * @function normalizeWhoisAddress
+ */
+export function normalizeWhoisAddress(raw: string): string | null {
+  let value = String(raw ?? "").trim();
+  if (!value || value.startsWith("-")) return null;
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    if (end <= 1) return null;
+    const inner = value.slice(1, end);
+    const rest = value.slice(end + 1);
+    if (rest && !/^:\d{1,5}$/.test(rest)) return null;
+    return isIP(inner) === 6 ? inner : null;
+  }
+  const ipv4Port = /^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/.exec(value);
+  if (ipv4Port) value = ipv4Port[1];
+  return isIP(value) ? value : null;
+}
 
 /** What this computer lacks, for `tailscale serve`. */
 export type TailscaleMissingCode = "command" | "login" | "stopped" | "https" | "permission" | "ports" | "status" | "address";
@@ -181,18 +235,24 @@ export class TailscaleWay {
    */
   async whois(address: string): Promise<string | null> {
     const binary = this.findBinary();
-    if (!binary || !address.trim()) return null;
-    const result = await this.run(binary, ["whois", "--json", address.trim()], 5_000);
-    if (result.code !== 0) return null;
-    let doc: any;
+    const input = normalizeWhoisAddress(address);
+    if (!binary || !input) return null;
+    const release = await acquireWhoisSlot();
     try {
-      doc = JSON.parse(result.stdout);
-    } catch {
-      return null;
+      const result = await this.run(binary, ["whois", "--json", input], 5_000);
+      if (result.code !== 0) return null;
+      let doc: any;
+      try {
+        doc = JSON.parse(result.stdout);
+      } catch {
+        return null;
+      }
+      const addresses = Array.isArray(doc?.Node?.Addresses) ? doc.Node.Addresses : [];
+      const normalized = addresses.find((entry: unknown) => typeof entry === "string");
+      return typeof normalized === "string" && normalized.length ? normalized : null;
+    } finally {
+      release();
     }
-    const addresses = Array.isArray(doc?.Node?.Addresses) ? doc.Node.Addresses : [];
-    const normalized = addresses.find((entry: unknown) => typeof entry === "string");
-    return typeof normalized === "string" && normalized.length ? normalized : null;
   }
 
   /**
