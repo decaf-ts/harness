@@ -28,6 +28,14 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 - The session info box gets from this plugin the branch line in Environment (`workspace.info.environment`) and the
   Changes group (`workspace.info.group`), both declared in `src/ui/panels.ts`. `helpers/info.service.ts`
   (`DcfHarnessGitInfoService`) reads the workspace status once for both and reads it again on `GIT_WORKSPACE_UPDATES`.
+  The Changes group also carries the pull-request button (`components/pull-request-button/`): "Open PR #n" as a link
+  when the branch has an open pull request, "Create PR" otherwise, drawn also with a clean tree (the clean text is a
+  row, not the `empty` input of the group). `helpers/pull-request.service.ts` (`DcfHarnessGitPullRequestStore`, in
+  the providers of `GitPlugin`) holds the view of the workspace, reads it again on demand and attaches the dialog
+  (`components/pull-request/`) to `document.body` outside the box, one at a time and loaded only when it opens;
+  it closes when `activeWorkspaceId` or `activeSessionId` of `WorkspaceService` changes, is destroyed when the plugin
+  is turned off, and gives the focus back to the control whose `aria-controls` names the session info box. Never
+  import `host.service.ts` from either, and never place the dialog inside the box or the branch selector.
 - The plugin registers its own UI. `src/ui/plugin.ts` (`GitPlugin`, in the light `ui/shell` entry, which never
   imports a component) lists the panels of `src/ui/panels.ts`, the texts, the settings model and the providers.
   `src/ui/helpers/host.service.ts` lives in the plugin's injector and is never imported by a component: the screens

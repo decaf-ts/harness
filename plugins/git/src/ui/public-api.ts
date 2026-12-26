@@ -22,3 +22,5 @@ export { DcfHarnessGitWorktreeToggleComponent } from "./components/worktree-togg
 export * from "./helpers/auto-isolation";
 export { DcfHarnessGitBranchLineComponent } from "./components/branch-line/branch-line.component";
 export { DcfHarnessGitChangesSummaryComponent } from "./components/changes-summary/changes-summary.component";
+export { DcfHarnessGitPullRequestButtonComponent } from "./components/pull-request-button/pull-request-button.component";
+export { DcfHarnessGitPullRequestComponent } from "./components/pull-request/pull-request.component";

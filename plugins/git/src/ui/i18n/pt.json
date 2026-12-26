@@ -249,6 +249,84 @@
         "files": "Arquivos alterados: {count}",
         "filesMoreThan": "Arquivos alterados: mais de {count}",
         "moreThan": "mais de"
+      },
+      "pullRequest": {
+        "label": "Pull request",
+        "create": "Criar PR",
+        "open": "Abrir PR #{number}",
+        "close": "Fechar",
+        "cancel": "Cancelar",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "checkAgain": "Verificar novamente",
+        "unknown": "Algo deu errado. Tente novamente.",
+        "command": {
+          "noRemote": "git remote add origin <address>",
+          "ghLogin": "gh auth login --hostname {host}",
+          "ghStatus": "gh auth status",
+          "gitPull": "git pull"
+        },
+        "dialog": {
+          "title": "Criar um pull request",
+          "description": "Reveja o que será enviado e para onde antes de criar o pull request.",
+          "loading": "Lendo o ramo…",
+          "repository": "Repositório",
+          "branch": "Ramo",
+          "base": "Ramo base",
+          "uncommitted": "Arquivos não commitados",
+          "commits": "Commits a enviar: {count}",
+          "nothingToPush": "Nada a enviar",
+          "titleLabel": "Título",
+          "descriptionLabel": "Descrição",
+          "draft": "Criar como rascunho",
+          "generate": {
+            "label": "Gerar",
+            "running": "Gerando…",
+            "tip": "Preenche o título e a descrição a partir dos commits e do diff com IA"
+          }
+        },
+        "confirm": {
+          "create": "Criar PR",
+          "pushBranch": "Enviar o ramo e criar PR",
+          "pushOne": "Enviar 1 commit e criar PR",
+          "pushCommits": "Enviar {count} commits e criar PR",
+          "sending": "Enviando…"
+        },
+        "result": {
+          "created": "Pull request #{number} criado.",
+          "changed": "O ramo mudou enquanto você confirmava. Reveja o novo estado e confirme novamente.",
+          "pushed": "Os commits já foram enviados."
+        },
+        "notice": {
+          "created": "Pull request #{number} criado."
+        },
+        "errors": {
+          "titleRequired": "Informe um título para o pull request.",
+          "titleLong": "O título pode ter no máximo 256 caracteres.",
+          "descriptionLong": "A descrição pode ter no máximo 65.536 caracteres.",
+          "baseInvalid": "O ramo base não é válido. Informe um ramo que exista no GitHub.",
+          "generateFailed": "Não foi possível gerar os textos. Tente novamente."
+        },
+        "code": {
+          "detached": "Nenhum ramo está em checkout. Crie um ramo com o seletor abaixo do chat e tente novamente.",
+          "no-remote": "Esta pasta não tem repositório remoto. Adicione um com o comando abaixo e tente novamente.",
+          "remote-not-github": "O remoto não é um repositório do GitHub que o gh conhece. Para um host GitHub Enterprise, faça login do gh nesse host com o comando abaixo.",
+          "gh-missing": "O GitHub CLI (gh) não está instalado. Instale-o em https://cli.github.com e verifique novamente.",
+          "gh-signed-out": "O gh não está conectado a este host. Faça login com o comando abaixo e tente novamente.",
+          "github-unreachable": "O GitHub não respondeu. Verifique sua conexão e tente novamente.",
+          "repository-not-found": "A conta conectada não vê este repositório. Veja qual conta o gh usa com o comando abaixo.",
+          "base-not-found": "O ramo base não foi encontrado no GitHub. Em um repositório vazio ainda não há ramo padrão: envie o primeiro ramo manualmente.",
+          "on-base": "O ramo é o próprio ramo base. Crie um ramo com o seletor abaixo do chat; os commits vão com ele.",
+          "behind": "O GitHub tem commits deste ramo que não estão neste computador. Rode git pull e verifique novamente.",
+          "no-commits": "O ramo não tem commits que o base não tenha. Faça commit dos arquivos na aba Alterações primeiro.",
+          "changed": "O ramo mudou enquanto você confirmava. Reveja o novo estado e confirme novamente.",
+          "push-signed-out": "O push foi recusado porque o git não tem credenciais para o remoto. Conecte o git ao remoto e tente novamente.",
+          "push-refused": "O push foi recusado pelo remoto ou por um hook do repositório. Verifique o ramo e os hooks e tente novamente.",
+          "push-timeout": "O push demorou demais e foi interrompido. Tente novamente quando o remoto responder.",
+          "draft-unsupported": "Este repositório não aceita pull requests como rascunho. Desmarque a opção de rascunho e tente novamente.",
+          "not-allowed": "Sua conta não tem permissão para criar pull requests neste repositório.",
+          "create-failed": "O GitHub recusou a criação do pull request. Tente novamente."
+        }
       }
     }
   }

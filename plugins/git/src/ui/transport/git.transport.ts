@@ -14,6 +14,11 @@ import type {
   GitGraphResult,
   GitLogEntry,
   GitMessageSuggestion,
+  GitPullRequestCreateResult,
+  GitPullRequestRequest,
+  GitPullRequestSuggestRequest,
+  GitPullRequestSuggestion,
+  GitPullRequestView,
   GitShowResult,
   GitStatusResult,
   GitSuggestInfo,
@@ -93,6 +98,20 @@ export interface IGitTransport {
   setRedaction(workspaceId: string, redactDiff: boolean): Promise<unknown>;
   suggestInfo(workspaceId: string): Promise<GitSuggestInfo>;
   suggest(workspaceId: string, target?: GitTarget): Promise<GitMessageSuggestion>;
+  /** Where the branch stands against GitHub; `base` absent uses the default branch of the repository. */
+  pullRequest(workspaceId: string, base?: string, target?: GitTarget): Promise<GitPullRequestView>;
+  /** Pushes the confirmed commit and creates the pull request, answering a code when refused. */
+  createPullRequest(
+    workspaceId: string,
+    request: GitPullRequestRequest,
+    target?: GitTarget
+  ): Promise<GitPullRequestCreateResult>;
+  /** Asks the model of the commit messages for the title and description of the pull request. */
+  suggestPullRequest(
+    workspaceId: string,
+    request: GitPullRequestSuggestRequest,
+    target?: GitTarget
+  ): Promise<GitPullRequestSuggestion>;
   /** Absolute address of one workspace file, loadable without the token. */
   preview(workspaceId: string, path: string): Promise<string>;
   history(sessionId: string, after: number): Promise<GitHistoryPage>;

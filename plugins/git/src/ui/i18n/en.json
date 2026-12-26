@@ -249,6 +249,84 @@
         "files": "Files changed: {count}",
         "filesMoreThan": "Files changed: more than {count}",
         "moreThan": "more than"
+      },
+      "pullRequest": {
+        "label": "Pull request",
+        "create": "Create PR",
+        "open": "Open PR #{number}",
+        "close": "Close",
+        "cancel": "Cancel",
+        "copy": "Copy",
+        "copied": "Copied",
+        "checkAgain": "Check again",
+        "unknown": "Something went wrong. Try again.",
+        "command": {
+          "noRemote": "git remote add origin <address>",
+          "ghLogin": "gh auth login --hostname {host}",
+          "ghStatus": "gh auth status",
+          "gitPull": "git pull"
+        },
+        "dialog": {
+          "title": "Create a pull request",
+          "description": "Review what will be pushed and where before the pull request is created.",
+          "loading": "Reading the branch…",
+          "repository": "Repository",
+          "branch": "Branch",
+          "base": "Base branch",
+          "uncommitted": "Files not committed",
+          "commits": "Commits to push: {count}",
+          "nothingToPush": "Nothing to push",
+          "titleLabel": "Title",
+          "descriptionLabel": "Description",
+          "draft": "Create as draft",
+          "generate": {
+            "label": "Generate",
+            "running": "Generating…",
+            "tip": "Fill the title and the description from the commits and the diff with AI"
+          }
+        },
+        "confirm": {
+          "create": "Create PR",
+          "pushBranch": "Push the branch and create PR",
+          "pushOne": "Push 1 commit and create PR",
+          "pushCommits": "Push {count} commits and create PR",
+          "sending": "Sending…"
+        },
+        "result": {
+          "created": "Pull request #{number} created.",
+          "changed": "The branch changed while you were confirming. Review the new state and confirm again.",
+          "pushed": "The commits were already pushed."
+        },
+        "notice": {
+          "created": "Pull request #{number} created."
+        },
+        "errors": {
+          "titleRequired": "Enter a title for the pull request.",
+          "titleLong": "The title can have at most 256 characters.",
+          "descriptionLong": "The description can have at most 65,536 characters.",
+          "baseInvalid": "The base branch is not valid. Enter a branch name that exists on GitHub.",
+          "generateFailed": "Could not generate the texts. Try again."
+        },
+        "code": {
+          "detached": "No branch is checked out. Create a branch with the selector below the chat, then try again.",
+          "no-remote": "This folder has no remote repository. Add one with the command below, then try again.",
+          "remote-not-github": "The remote is not a GitHub repository that gh knows. For a GitHub Enterprise host, sign gh in to that host with the command below.",
+          "gh-missing": "GitHub CLI (gh) is not installed. Install it from https://cli.github.com, then check again.",
+          "gh-signed-out": "gh is not signed in to this host. Sign in with the command below, then try again.",
+          "github-unreachable": "GitHub did not answer. Check your connection, then check again.",
+          "repository-not-found": "The signed-in account cannot see this repository. Check which account gh uses with the command below.",
+          "base-not-found": "The base branch was not found on GitHub. With an empty repository there is no default branch yet: push the first branch by hand.",
+          "on-base": "The branch is the base branch itself. Create a branch with the selector below the chat; the commits go with it.",
+          "behind": "GitHub has commits of this branch that are not on this computer. Run git pull, then check again.",
+          "no-commits": "The branch has no commits that the base does not have. Commit the files in the Changes tab first.",
+          "changed": "The branch changed while you were confirming. Review the new state and confirm again.",
+          "push-signed-out": "The push was refused because git has no credentials for the remote. Sign git in to the remote, then try again.",
+          "push-refused": "The push was refused by the remote or by a repository hook. Check the branch and the hooks, then try again.",
+          "push-timeout": "The push took too long and was stopped. Try again when the remote answers.",
+          "draft-unsupported": "This repository does not accept draft pull requests. Turn the draft option off and try again.",
+          "not-allowed": "Your account is not allowed to create pull requests in this repository.",
+          "create-failed": "GitHub refused to create the pull request. Try again."
+        }
       }
     }
   }

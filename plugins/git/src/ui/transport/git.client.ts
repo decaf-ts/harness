@@ -16,6 +16,11 @@ import {
   type GitLogEntry,
   type GitMessageSuggestion,
   type GitPreviewAddress,
+  type GitPullRequestCreateResult,
+  type GitPullRequestRequest,
+  type GitPullRequestSuggestRequest,
+  type GitPullRequestSuggestion,
+  type GitPullRequestView,
   type GitShowResult,
   type GitStatusResult,
   type GitSuggestInfo,
@@ -186,6 +191,30 @@ export class GitClient implements IGitTransport {
 
   suggest(workspaceId: string, target?: GitTarget): Promise<GitMessageSuggestion> {
     return this.post(workspaceId, "suggest", {}, target);
+  }
+
+  pullRequest(
+    workspaceId: string,
+    base?: string,
+    target?: GitTarget
+  ): Promise<GitPullRequestView> {
+    return this.get(workspaceId, "pull-request", target, { base });
+  }
+
+  createPullRequest(
+    workspaceId: string,
+    request: GitPullRequestRequest,
+    target?: GitTarget
+  ): Promise<GitPullRequestCreateResult> {
+    return this.post(workspaceId, "pull-request", request, target);
+  }
+
+  suggestPullRequest(
+    workspaceId: string,
+    request: GitPullRequestSuggestRequest,
+    target?: GitTarget
+  ): Promise<GitPullRequestSuggestion> {
+    return this.post(workspaceId, "pull-request/suggest", request, target);
   }
 
   async preview(workspaceId: string, path: string): Promise<string> {

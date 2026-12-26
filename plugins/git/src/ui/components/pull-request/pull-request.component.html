@@ -1,0 +1,234 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  (openChange)="handleOpenChange($event)"
+  (closeEvent)="close()"
+  [title]="'harness.git.pullRequest.dialog.title' | translate"
+  [description]="'harness.git.pullRequest.dialog.description' | translate"
+  size="default"
+  data-testid="git-pr-dialog"
+>
+  <div [class]="theme.body" data-testid="git-pr-body">
+    @if (loading()) {
+      <p [class]="theme.hint" role="status" data-testid="git-pr-loading">
+        {{ 'harness.git.pullRequest.dialog.loading' | translate }}
+      </p>
+    } @else if (created(); as pull) {
+      <div [class]="theme.result" role="status" data-testid="git-pr-created">
+        <p [class]="theme.notice">{{ 'harness.git.pullRequest.result.created' | translate: { number: pull.number } }}</p>
+        <a
+          [class]="theme.link"
+          [href]="pull.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="git-pr-result-link"
+        >{{ 'harness.git.pullRequest.open' | translate: { number: pull.number } }}</a>
+      </div>
+    } @else if (form(); as view) {
+      <div [class]="theme.summary" data-testid="git-pr-summary">
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.repository' | translate }}</span>
+          <span data-testid="git-pr-repository">{{ view.baseRepository ?? view.repository }}</span>
+        </div>
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.branch' | translate }}</span>
+          <span [class]="theme.mono" data-testid="git-pr-branch">{{ view.branch }}</span>
+        </div>
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.git.pullRequest.dialog.uncommitted' | translate }}</span>
+          <span data-testid="git-pr-uncommitted">{{ view.uncommitted }}</span>
+        </div>
+      </div>
+      <div [class]="theme.field">
+        <label [class]="theme.label" [for]="ids.base">{{ 'harness.git.pullRequest.dialog.base' | translate }}</label>
+        <ngx-decaf-input
+          [for]="ids.base"
+          [name]="ids.base"
+          type="text"
+          [value]="base()"
+          [disabled]="sending()"
+          [ariaDescribedBy]="baseErrorText() ? ids.baseError : undefined"
+          data-testid="git-pr-base"
+          (inputEvent)="handleBaseInput($event.value)"
+        />
+        @if (baseErrorText(); as error) {
+          <p [class]="theme.error" role="alert" [id]="ids.baseError" data-testid="git-pr-base-error">{{ error }}</p>
+        }
+      </div>
+      <div [class]="theme.field" data-testid="git-pr-commits-section">
+        @if (view.push; as push) {
+          <p [class]="theme.label" data-testid="git-pr-commits-total">
+            {{ 'harness.git.pullRequest.dialog.commits' | translate: { count: push.total } }}
+          </p>
+          @if (push.commits.length) {
+            <ul [class]="theme.commits" data-testid="git-pr-commits">
+              @for (commit of push.commits; track commit.hash) {
+                <li [class]="theme.commitRow">
+                  <span [class]="theme.commitHash">{{ commit.hash.slice(0, 7) }}</span>
+                  <span [class]="theme.commitSubject">{{ commit.subject }}</span>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <p [class]="theme.hint" data-testid="git-pr-nothing-to-push">
+            {{ 'harness.git.pullRequest.dialog.nothingToPush' | translate }}
+          </p>
+        }
+      </div>
+      <div [class]="theme.field">
+        <label [class]="theme.label" [for]="ids.title">{{ 'harness.git.pullRequest.dialog.titleLabel' | translate }}</label>
+        <ngx-decaf-input
+          [for]="ids.title"
+          [name]="ids.title"
+          type="text"
+          [value]="title()"
+          [disabled]="sending()"
+          [ariaDescribedBy]="titleError() ? ids.titleError : undefined"
+          data-testid="git-pr-title"
+          (inputEvent)="handleTitle($event.value)"
+        />
+        @if (titleError(); as error) {
+          <p [class]="theme.error" role="alert" [id]="ids.titleError" data-testid="git-pr-title-error">
+            {{ error | translate }}
+          </p>
+        }
+      </div>
+      <div [class]="theme.field">
+        <label [class]="theme.label" [for]="ids.description">
+          {{ 'harness.git.pullRequest.dialog.descriptionLabel' | translate }}
+        </label>
+        <ngx-decaf-text-area
+          [for]="ids.description"
+          [name]="ids.description"
+          [rows]="5"
+          [value]="description()"
+          [disabled]="sending()"
+          [ariaDescribedBy]="descriptionError() ? ids.descriptionError : undefined"
+          data-testid="git-pr-description"
+          (inputEvent)="handleDescription($event.value)"
+        ></ngx-decaf-text-area>
+        @if (descriptionError(); as error) {
+          <p [class]="theme.error" role="alert" [id]="ids.descriptionError" data-testid="git-pr-description-error">
+            {{ error | translate }}
+          </p>
+        }
+      </div>
+      <div [class]="theme.draftRow">
+        <ngx-decaf-checkbox
+          [name]="ids.draft"
+          [for]="ids.draft"
+          [checked]="draft()"
+          [disabled]="sending()"
+          [label]="'harness.git.pullRequest.dialog.draft' | translate"
+          [translatable]="false"
+          [theme]="theme.checkbox"
+          data-testid="git-pr-draft"
+          (changeEvent)="handleDraft($event)"
+        ></ngx-decaf-checkbox>
+      </div>
+      @if (suggestInfo()?.enabled) {
+        <div [class]="theme.generateRow">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            color="default"
+            fill="outline"
+            [disabled]="!canGenerate()"
+            data-testid="git-pr-generate"
+            (clickEvent)="generate()"
+          >
+            {{
+              (suggesting()
+                ? 'harness.git.pullRequest.dialog.generate.running'
+                : 'harness.git.pullRequest.dialog.generate.label') | translate
+            }}
+          </ngx-decaf-button>
+          <span [class]="theme.hint">{{ 'harness.git.pullRequest.dialog.generate.tip' | translate }}</span>
+        </div>
+      }
+      @if (changedText(); as note) {
+        <p [class]="theme.notice" role="status" data-testid="git-pr-changed">{{ note }}</p>
+      }
+      @if (refusalText(); as note) {
+        <p [class]="theme.error" role="alert" data-testid="git-pr-error">{{ note }}</p>
+      }
+      @if (formError(); as note) {
+        <p [class]="theme.error" role="alert" data-testid="git-pr-form-error">{{ note }}</p>
+      }
+    } @else if (blockedCode(); as code) {
+      <div [class]="theme.blocked" data-testid="git-pr-blocked">
+        <p [class]="theme.notice" role="alert" data-testid="git-pr-blocked-text">{{ codeText(code) }}</p>
+        @if (command(); as value) {
+          <div [class]="theme.command">
+            <code [class]="theme.commandText" data-testid="git-pr-command">{{ value }}</code>
+            <ngx-decaf-button
+              type="button"
+              size="small"
+              color="default"
+              fill="outline"
+              data-testid="git-pr-copy"
+              (clickEvent)="copy()"
+            >
+              {{ 'harness.git.pullRequest.copy' | translate }}
+            </ngx-decaf-button>
+          </div>
+          @if (copied()) {
+            <p [class]="theme.hint" role="status" data-testid="git-pr-copied">
+              {{ 'harness.git.pullRequest.copied' | translate }}
+            </p>
+          }
+        }
+      </div>
+    } @else {
+      <p [class]="theme.hint" role="alert" data-testid="git-pr-unavailable">
+        {{ 'harness.git.pullRequest.unknown' | translate }}
+      </p>
+    }
+  </div>
+  <div dcfModalFooter [class]="theme.actionsRow">
+    @if (created()) {
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        fill="solid"
+        data-testid="git-pr-close"
+        (clickEvent)="close()"
+      >
+        {{ 'harness.git.pullRequest.close' | translate }}
+      </ngx-decaf-button>
+    } @else {
+      <ngx-decaf-button
+        type="button"
+        color="default"
+        fill="clear"
+        data-testid="git-pr-cancel"
+        (clickEvent)="close()"
+      >
+        {{ 'harness.git.pullRequest.cancel' | translate }}
+      </ngx-decaf-button>
+      @if (form()) {
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          fill="solid"
+          [disabled]="confirmDisabled()"
+          data-testid="git-pr-confirm"
+          (clickEvent)="confirm()"
+        >
+          {{ confirmKey() | translate: confirmParams() }}
+        </ngx-decaf-button>
+      } @else {
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          fill="solid"
+          [disabled]="loading()"
+          data-testid="git-pr-check-again"
+          (clickEvent)="checkAgain()"
+        >
+          {{ 'harness.git.pullRequest.checkAgain' | translate }}
+        </ngx-decaf-button>
+      }
+    }
+  </div>
+</ngx-decaf-harness-modal>

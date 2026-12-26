@@ -48,6 +48,18 @@ the log holds codes only. Nothing about a pull request is stored.
 model and switch as the commit message (`commitAiEnabled`, `commitModel`), and
 splits the answer into a title of one line and a description.
 
+The Changes group of the session info box carries the pull-request button beside
+the lines added and removed: "Open PR #n" as a link when the branch has an open
+pull request, "Create PR" otherwise, also with a clean tree. `Create PR` opens
+one dialog outside the box (`DcfHarnessGitPullRequestStore` attaches it to the
+document): a blocking code is said in words with the command to copy and "Check
+again"; a ready state shows the repository, the base, the branch, the commits to
+push, the files not committed, title, description and draft, with "Generate"
+when `commitAiEnabled` is on. Confirming sends the eight confirmed fields and
+the texts exactly as shown; a refusal keeps what was typed, and `changed` reads
+again and asks again. The dialog closes when the active workspace or
+conversation changes and returns the focus to the session info icon.
+
 `gh` runs from the home of the person, never the repository, through the same
 managed start as git (30 s, started in a session of its own), with the command
 environment of the harness plus `GH_PROMPT_DISABLED=1`,

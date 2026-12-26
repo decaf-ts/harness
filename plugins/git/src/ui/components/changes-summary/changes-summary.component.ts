@@ -10,17 +10,20 @@ import { DcfHarnessInfoGroupComponent, harnessInfoRowTheme } from "@decaf-ts/har
 import { TranslatePipe } from "@ngx-translate/core";
 import type { GitLineCounts } from "../../../shared/index";
 import { DcfHarnessGitInfoService } from "../../helpers/info.service";
+import { DcfHarnessGitPullRequestButtonComponent } from "../pull-request-button/pull-request-button.component";
 import { harnessGitChangesSummaryTheme } from "./theme";
 
 /**
  * @description Changes of a workspace (`ngx-decaf-harness-git-changes-summary`)
+ * @summary Also carries the pull-request button beside the files and lines; a clean tree keeps its
+ * "No changes" row so the button is drawn too.
  * @class DcfHarnessGitChangesSummaryComponent
  */
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-git-changes-summary",
   standalone: true,
-  imports: [TranslatePipe, DcfHarnessInfoGroupComponent],
+  imports: [TranslatePipe, DcfHarnessInfoGroupComponent, DcfHarnessGitPullRequestButtonComponent],
   templateUrl: "./changes-summary.component.html",
   styleUrl: "./changes-summary.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

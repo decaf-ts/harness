@@ -4,6 +4,8 @@
  */
 import { vi } from "vitest";
 import type {
+  GitPullRequestCreateResult,
+  GitPullRequestView,
   GitStatusResult,
   GitSwitchResult,
   GitWorktreeAddResult,
@@ -26,6 +28,23 @@ export const FAKE_STATUS: GitStatusResult = {
     { path: "src/b.ts", xy: " M", unstaged: { additions: 2, deletions: 0 } },
     { path: "new.txt", xy: "??" },
   ],
+};
+
+/** A ready pull-request view: branch `feature/x` from `origin/main` with one commit to push. */
+export const FAKE_PULL_REQUEST: GitPullRequestView = {
+  host: "github.com",
+  remote: "origin",
+  repository: "o/r",
+  baseRepository: "o/r",
+  branch: "feature/x",
+  base: "main",
+  head: "1111111111111111111111111111111111111111",
+  remoteHead: null,
+  from: "2222222222222222222222222222222222222222",
+  push: { total: 1, commits: [{ hash: "1111111111111111111111111111111111111111", subject: "Add the feature" }] },
+  uncommitted: 0,
+  title: "Add the feature",
+  description: "",
 };
 
 /** The patch every diff of the fake answers. */
@@ -104,6 +123,21 @@ export function fakeTransport(status: GitStatusResult = FAKE_STATUS) {
     setRedaction: vi.fn(async () => undefined),
     suggestInfo: vi.fn(async () => ({ enabled: true, available: true })),
     suggest: vi.fn(async () => ({ message: "suggested", provider: "p", model: "m" })),
+    pullRequest: vi.fn(async (): Promise<GitPullRequestView> => FAKE_PULL_REQUEST),
+    createPullRequest: vi.fn(
+      async (): Promise<GitPullRequestCreateResult> => ({
+        ok: true,
+        number: 12,
+        url: "https://github.com/o/r/pull/12",
+        created: true,
+      })
+    ),
+    suggestPullRequest: vi.fn(async () => ({
+      title: "Suggested title",
+      description: "Suggested description",
+      provider: "p",
+      model: "m",
+    })),
     preview: vi.fn(async (_workspaceId: string, path: string) => `/git-preview/t/${path}`),
     history: vi.fn(async () => ({ records: [], hasMore: false, cursor: -1 })),
   } satisfies Partial<IGitTransport>;

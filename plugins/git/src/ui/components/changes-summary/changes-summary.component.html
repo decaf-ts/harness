@@ -4,7 +4,6 @@
     data-testid="info-changes"
     [failed]="info.failed()"
     [loading]="!info.status() && !info.failed()"
-    [empty]="summary() && !summary()!.files ? 'harness.git.info.clean' : null"
     (retryEvent)="info.reload()"
   >
     @if (summary(); as changes) {
@@ -18,6 +17,12 @@
           <span [class]="theme.removed">−{{ changes.removed }}</span>
         </span>
       </div>
+      @if (!changes.files) {
+        <div [class]="rows.row" data-testid="info-clean">
+          <span [class]="rows.label">{{ 'harness.git.info.clean' | translate }}</span>
+        </div>
+      }
+      <ngx-decaf-harness-git-pull-request-button [workspaceId]="workspaceId()" />
     }
   </ngx-decaf-harness-info-group>
 }

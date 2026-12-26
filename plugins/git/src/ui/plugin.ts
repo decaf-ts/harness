@@ -9,6 +9,7 @@ import { providerModelOptions, SELECT_DEFAULT_VALUE } from "@decaf-ts/harness-pl
 import { GitSettings, setGitCommitModelOptions } from "../shared/models/GitSettings";
 import { DcfHarnessGitHostService } from "./helpers/host.service";
 import { DcfHarnessGitInfoService } from "./helpers/info.service";
+import { DcfHarnessGitPullRequestStore } from "./helpers/pull-request.service";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { GIT_PANELS } from "./panels";
@@ -34,6 +35,7 @@ export class GitPlugin extends HarnessPlugin {
     DcfHarnessGitHostService,
     { provide: GIT_HOST, useExisting: DcfHarnessGitHostService },
     DcfHarnessGitInfoService,
+    DcfHarnessGitPullRequestStore,
   ];
 
   /** Builds the host: a new session asks it first, whether or not a git screen was opened. */
