@@ -470,8 +470,19 @@ composes these libraries and owns routing, shell layout, and transport.
   (`pages/settings/plugin-settings.registry.ts` — plugin key, decorated settings
   model, and enable/disable persistence) and renders it through the decaf
   renderer. `/settings/:plugin` deep-links the same page to a plugin's entry.
-- **Transport.** `app/transport/` implements `AgentChatTransport`; raw harness
-  SSE frames stay internal and are folded into the for-angular chat vocabulary.
+- **Transport.** `app/transport/` implements `AgentChatTransport`; the client
+  transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames
+  stay internal. A conversation is followed through the `Session` item of the
+  updates entry (`HarnessSessionFollower`,
+  `src/frontend/src/app/transport/session.follower.ts`): it observes with
+  `{ hidden: true }`, reads `GET /sessions/:id/history?after=<last seq>` on each
+  change, and hands each durable event once and each text piece once (the text
+  found in `partial` included); the chat folds them into the for-angular
+  vocabulary. `send` posts the message at once and folds the turn whose durable
+  `turn/start` carries its message id; `replay` keeps its log, its overlapping
+  turns and the calls of other turns out; an idle conversation is not followed,
+  and `HARNESS_SESSION_FOLLOWER` binds the same follower to `src/ui`, where
+  `WorkspaceService` follows a drawn action's turn.
   Plugin catalog changes are surfaced through the same client
   (`HarnessApiClient.pluginsUiContributions` / `GET /plugins/ui-contributions`).
 - **Plugin UI plane.** The server publishes the revisioned contribution catalog

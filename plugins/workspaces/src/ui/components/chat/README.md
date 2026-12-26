@@ -161,10 +161,14 @@ registered as not reading images, the chat says so below the composer and still 
   shadow; the focus border belongs to the composer card only.
 - The route-scoped layout rules in `global.scss` depend on the `[data-testid="workspace-chat"]`
   hook; removing it re-enables the library page wrapper's `min-h-screen` padding and page scroll.
-- The live frame sink is registered from `HarnessAgentChatTransport` through
-  `WorkspaceService.recordLiveFrame`; it folds only durable `session/event` frames (deduplicated
-  by sequence) so durable-only rows (`latest-reminder`, `skill-catalog`) appear live exactly as
-  after reopening; non-durable agent frames are ignored by the turn fold.
+- The page follows a turn through `HarnessSessionFollower` (`Session` item of the updates entry,
+  `{ hidden: true }`): it reads `GET /sessions/:id/history?after=<last seq>` on each change, hands
+  each durable event once and each text piece once (the text found in `partial` included), and
+  folds them into run envelopes. The live frame sink is registered from `HarnessAgentChatTransport`
+  and the GenUI action follower through `WorkspaceService.recordLiveFrame`; it folds only durable
+  `session/event` events (deduplicated by sequence) so durable-only rows (`latest-reminder`,
+  `skill-catalog`) appear live exactly as after reopening; non-durable agent frames are ignored by
+  the turn fold.
 - Turn telemetry attaches to the opening user message by the turn's durable `inputId` (user
   messages keep the durable payload id in `sessionTranscript`), falling back to input text and
   nearest timestamp for live messages with client ids; messages without `turn/start` keep

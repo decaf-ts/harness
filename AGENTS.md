@@ -238,7 +238,7 @@ src/
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-    server/      for-nest module, controllers, SSE bridge (session streams and the notices of the updates entry), the updates entry
+    server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the updates entry
                  (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the `@ComputerOnly` policy)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is

@@ -454,7 +454,7 @@ With the default `web` profile the server exposes:
 | `/genui/actions` | `POST` | Relay a rendered-component action back to the model as a `[genui-action]` user message (gen-ui plugin) |
 | `/genui/assets/:file` | `GET` | Lazy renderer engine bundles, ETag / `?rev=` revalidation (gen-ui plugin) |
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames; `?sessionId=` filters one session and is required on authenticated streams — `400` without it the unfiltered merged stream is only served on a loopback bind without a token; see [Transport security](#transport-security) |
-| `/updates`, `/updates/subscribe`, `/updates/unsubscribe` | `GET` / `POST` / WebSocket | The updates entry a page follows: short notices as the `Notice` item `all` (plugins, sessions, what a session does, removed workspaces), a conversation as the `Session` item (its durable `session/event` and its `llm/stream` text with `piece`, numbered from 1 in each step) and each other item as its own source; an update says "changed" or carries one piece; an item asked with `{ hidden: true }` stays alone on the SSE connection while the page is hidden; same bearer-token gate as the events streams |
+| `/updates`, `/updates/subscribe`, `/updates/unsubscribe` | `GET` / `POST` / WebSocket | The updates entry a page follows: short notices as the `Notice` item `all` (plugins, sessions, what a session does, removed workspaces), a conversation as the `Session` item (its durable `session/event` and its `llm/stream` text with `piece`, numbered from 1 in each step; the page's `HarnessSessionFollower` follows a turn through it and reads `GET /sessions/:id/history?after=<last seq>`) and each other item as its own source; an update says "changed" or carries one piece; an item asked with `{ hidden: true }` stays alone on the SSE connection while the page is hidden; same bearer-token gate as the events streams |
 
 The `/interactions` routes belong to the core and are always mounted; the
 `/terminal/interactions` routes exist only while the terminal plugin is
@@ -601,8 +601,7 @@ sequenceDiagram
     participant SL as SessionEvent log
 
     UI->>+TR: send(message)
-    TR->>+SV: GET /events/stream?sessionId=... (SSE)
-    SV-->>TR: stream open
+    TR->>+SV: GET /sessions/:id/history?after=... (the log the page has)
     TR->>+SV: POST /sessions/:id/messages
     SV-->>-TR: message enqueued
     SV->>+AG: run turn (serialized per session)
@@ -620,14 +619,14 @@ sequenceDiagram
     AG->>+SL: append turn events
     SL-->>-AG: appended
     AG-->>-SV: turn complete
-    SV-->>TR: SSE frames { id, type, data }
-    SV-->>-TR: terminal envelope, stream closed
+    SV-->>TR: updates of the Session item (durable events and llm/stream pieces)
+    SV-->>-TR: turn/end folds to the terminal envelope
     TR-->>-UI: AI-SDK-compatible envelopes
 ```
 
 ## Running the client
 
-The client (`src/frontend`, UI libraries in `src/ui`) talks to the harness server over REST + SSE. Its API base URL is resolved by `resolveHarnessApiBase`: the `globalThis.HARNESS_API_BASE_URL` global wins, then the generated frontend environment (`Environment.api`, written by `bin/patch-env.mjs` from the selected `.env.*` file), then the loopback default `http://127.0.0.1:3080`. If the server runs with `HARNESS__AUTH__TOKEN`, define `globalThis.HARNESS_API_TOKEN` with the same value — `harnessApiBaseInterceptor` attaches `Authorization: Bearer` to requests targeting the harness base, and SSE requests always pass the session's `sessionId`.
+The client (`src/frontend`, UI libraries in `src/ui`) talks to the harness server over REST and the updates entry (SSE or WebSocket); a conversation is followed through the `Session` item, reading `GET /sessions/:id/history?after=<last seq>` on each change and folding each durable event once and each text piece once. Its API base URL is resolved by `resolveHarnessApiBase`: the `globalThis.HARNESS_API_BASE_URL` global wins, then the generated frontend environment (`Environment.api`, written by `bin/patch-env.mjs` from the selected `.env.*` file), then the loopback default `http://127.0.0.1:3080`. If the server runs with `HARNESS__AUTH__TOKEN`, define `globalThis.HARNESS_API_TOKEN` with the same value — `harnessApiBaseInterceptor` attaches `Authorization: Bearer` to requests targeting the harness base, and SSE requests always pass the session's `sessionId`.
 
 Development (Angular dev server on `http://127.0.0.1:4210`, talking to the server's CORS-enabled API):
 

@@ -131,3 +131,12 @@ open"). Moving the terminal stream is tracked apart:
   extras/engines live classes are gone; a page opens no connection of its own for them.
 - Still open: conversation in step 3, runs and recovery in step 4, and the terminal and live image in step 5 (WebSocket, own
   connection, outside the six).
+
+## Update 2026-12-26: updates entry, step 3B
+
+- Closed here: a conversation is followed through the updates entry (`Session` item, `HarnessSessionFollower`, `{ hidden: true }` while a
+  turn runs; reads `GET /sessions/:id/history?after=<last seq>` per page and hands each durable event once and each text piece once). The
+  page's old session streams and readers are gone (`startEventStream`, `openSessionStream`, `startApprovalStream`, `ReconnectingSseStream`,
+  `session.stream.ts`, `runtime/connection`, and the `SessionStream` live class of the server); `events/stream` and `sessions/:id/stream`
+  stay for programs outside the page. A Workspace tab with a turn running holds the shared stream and no conversation stream of its own.
+- Still open: runs and recovery in step 4, and the terminal and live image in step 5 (WebSocket, own connection, outside the six).
