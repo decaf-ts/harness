@@ -28,8 +28,8 @@ const HOST_PATTERN = /^[A-Za-z0-9.-]+$/;
 /** One `owner` or `name` segment of a repository path. */
 const SEGMENT_PATTERN = /^[A-Za-z0-9._-]+$/;
 
-/** A remote name git can take as an argument without looking like an option. */
-const REMOTE_NAME_PATTERN = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
+/** A remote name git can take as an argument without looking like an option; a slash is allowed. */
+const REMOTE_NAME_PATTERN = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/;
 
 /** One parsed remote address. */
 export interface PullRequestRemote {
@@ -172,7 +172,10 @@ export function suggestPullRequestTexts(input: {
   else if (commits.length > 1) {
     description = commits.map((commit) => `- ${commit.subject}`).join("\n");
   } else description = "";
-  return { title: title.slice(0, GIT_PR_TITLE_MAX), description };
+  return {
+    title: title.slice(0, GIT_PR_TITLE_MAX),
+    description: description.slice(0, GIT_PR_DESCRIPTION_MAX),
+  };
 }
 
 function fieldString(

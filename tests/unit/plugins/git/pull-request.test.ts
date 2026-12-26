@@ -12,6 +12,7 @@ import {
 } from "../../../../plugins/git/src/backend/pull-request";
 import {
   GIT_PR_COMMITS_MAX,
+  GIT_PR_DESCRIPTION_MAX,
   GIT_PR_TITLE_MAX,
 } from "../../../../plugins/git/src/shared/contracts";
 import {
@@ -270,6 +271,12 @@ describe("pull-request rules (unit)", () => {
       splitPullRequestSuggestion("feat: title\n\nBody line\nMore")
     ).toEqual({ title: "feat: title", description: "Body line\nMore" });
     expect(splitPullRequestSuggestion("")).toEqual({ title: "", description: "" });
+    const huge = suggestPullRequestTexts({
+      branch: "feature/x",
+      commits: [{ hash: "a", subject: "one" }],
+      template: "x".repeat(GIT_PR_DESCRIPTION_MAX + 1000),
+    });
+    expect(huge.description).toHaveLength(GIT_PR_DESCRIPTION_MAX);
 
     const ctx = await setup();
     try {
@@ -732,6 +739,29 @@ describe("pull-request view against GitHub (unit)", () => {
           body,
           blocked: undefined,
         });
+      }
+    } finally {
+      await teardown(ctx);
+    }
+  });
+
+  it("PR4 an Enterprise host with no gh says gh is missing", async () => {
+    const ctx = await setup();
+    try {
+      const repo = await githubRepo(
+        ctx.workspaces,
+        "enterprise-no-gh",
+        "https://git.example.test/o/r.git"
+      );
+      git(repo.repo, "checkout", "-q", "-b", "feature/x");
+      commitFile(repo.repo, "b.txt", "b\n", "feat: b");
+      const onlyGit = await installGitOnlyPath();
+      try {
+        expect(
+          (await pullRequestService().view(repo.workspaceId)).blocked
+        ).toBe("gh-missing");
+      } finally {
+        await onlyGit.dispose();
       }
     } finally {
       await teardown(ctx);
@@ -1342,7 +1372,7 @@ describe("pull-request confirmation against GitHub (unit)", () => {
         "--porcelain",
         "--no-follow-tags",
         "--recurse-submodules=no",
-        "origin",
+        GITHUB_REMOTE_URL,
         `${s.head}:refs/heads/feature/x`,
       ]);
       expect(pushCall).not.toContain("--force");
@@ -1354,6 +1384,47 @@ describe("pull-request confirmation against GitHub (unit)", () => {
       expect(wrapper.pushOptions[0]?.read).toBe(false);
     } finally {
       await teardown(s);
+    }
+  });
+
+  it("PR12 pushes to the address that was confirmed when the configuration changes", async () => {
+    const other = join(
+      (await import("node:os")).tmpdir(),
+      `harness-git-other-${Date.now()}.git`
+    );
+    git((await import("node:os")).tmpdir(), "init", "-q", "--bare", other);
+    try {
+      const s = await confirmSetup("address-changed");
+      try {
+        const wrapper = pushWrappedRunner(s.bare, gitService().gitRunner, {
+          onCall: (argv) => {
+            if (argv[0] === "push") {
+              git(s.repo, "remote", "set-url", "--push", "origin", other);
+            }
+          },
+        });
+        gitService().useRunner(wrapper);
+        await s.gh.setAnswers([readyGraph({ main: s.main }), createAnswer()]);
+        const result = await pullRequestService().create(
+          s.workspaceId,
+          confirmBody(s)
+        );
+        expect(result.ok).toBe(true);
+        expect(git(s.bare, "rev-parse", "refs/heads/feature/x").trim()).toBe(
+          s.head
+        );
+        expect(
+          git(other, "for-each-ref", "--format=%(refname)").trim()
+        ).toBe("");
+        const pushCall = wrapper.calls.find((argv) => argv[0] === "push");
+        expect(pushCall).toContain(GITHUB_REMOTE_URL);
+        expect(pushCall).not.toContain("origin");
+      } finally {
+        await teardown(s);
+      }
+    } finally {
+      const { rm } = await import("node:fs/promises");
+      await rm(other, { recursive: true, force: true });
     }
   });
 
@@ -1538,6 +1609,28 @@ describe("pull-request confirmation against GitHub (unit)", () => {
     }
   });
 
+  it("PR14 keeps a configured upstream with no local reference", async () => {
+    const s = await confirmSetup("upstream-configured");
+    try {
+      git(s.repo, "config", "branch.feature/x.remote", "origin");
+      git(s.repo, "config", "branch.feature/x.merge", "refs/heads/other");
+      await s.gh.setAnswers([readyGraph({ main: s.main }), createAnswer()]);
+      const result = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s)
+      );
+      expect(result.ok).toBe(true);
+      expect(git(s.repo, "config", "--get", "branch.feature/x.merge").trim()).toBe(
+        "refs/heads/other"
+      );
+      expect(git(s.repo, "config", "--get", "branch.feature/x.remote").trim()).toBe(
+        "origin"
+      );
+    } finally {
+      await teardown(s);
+    }
+  });
+
   it("PR15 texts go by standard input", async () => {
     const s = await confirmSetup("stdin-texts");
     try {
@@ -1650,6 +1743,35 @@ describe("pull-request confirmation against GitHub (unit)", () => {
       } finally {
         await teardown(s);
       }
+    }
+  });
+
+  it("PR11 a remote named with a slash is a remote", async () => {
+    const s = await confirmSetup("remote-slash");
+    try {
+      git(s.repo, "remote", "rename", "origin", "team/fork");
+      await s.gh.setAnswers([
+        readyGraph({ main: s.main }),
+      ]);
+      const view = await pullRequestService().view(s.workspaceId);
+      expect(view.remote).toBe("team/fork");
+      expect(view.blocked).toBeUndefined();
+      await s.gh.setAnswers([readyGraph({ main: s.main }), createAnswer()]);
+      const result = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s, { remote: "team/fork" })
+      );
+      expect(result).toEqual({
+        ok: true,
+        number: 42,
+        url: "https://github.com/o/r/pull/42",
+        created: true,
+      });
+      expect(git(s.bare, "rev-parse", "refs/heads/feature/x").trim()).toBe(
+        s.head
+      );
+    } finally {
+      await teardown(s);
     }
   });
 

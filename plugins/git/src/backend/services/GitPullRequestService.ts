@@ -44,7 +44,10 @@ import {
   revListNotArgv,
   setUpstreamArgv,
   statusPorcelainZArgv,
+  updateTrackingRefArgv,
   upstreamArgv,
+  upstreamMergeConfigArgv,
+  upstreamRemoteConfigArgv,
   verifyCommitArgv,
 } from "../git-parsers.js";
 import {
@@ -64,7 +67,7 @@ import { parsePorcelainZ } from "../git-parsers.js";
 import type { GitRepositoryService } from "./GitRepositoryService.js";
 
 /** What a remote name may look like before it is passed as an argument. */
-const SAFE_REMOTE = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
+const SAFE_REMOTE = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/;
 
 /** Words of an error output that mean `gh` needs a sign-in. */
 const SIGN_OUT_PATTERN =
@@ -273,6 +276,27 @@ export class GitPullRequestService extends Service {
     options: GitPullRequestOptions = {},
     ...args: MaybeContextualArg<any>
   ): Promise<GitPullRequestView> {
+    return this.readState(workspaceId, options, args);
+  }
+
+  /**
+   * @description Read where the branch stands, keeping the push address for a confirmation
+   * @summary The one decision of the pull-request state; a confirmation goes through
+   * it again and pushes to the push address this read validated, so a remote
+   * configuration changed afterwards cannot redirect the push.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {GitPullRequestOptions} options - target selection and typed base.
+   * @param {MaybeContextualArg<any>[]} args - trailing decaf contextual arguments.
+   * @param {{ pushAddress?: string }} [capture] - receives the single validated push address.
+   * @return {Promise<GitPullRequestView>} the view; `blocked` when not ready.
+   * @method
+   */
+  private async readState(
+    workspaceId: string,
+    options: GitPullRequestOptions,
+    args: MaybeContextualArg<any>[],
+    capture?: { pushAddress?: string }
+  ): Promise<GitPullRequestView> {
     const { log } = (await this.logCtx(args, "view", true)).for(this.view);
     const typedBase =
       options.base === undefined || options.base === ""
@@ -391,22 +415,29 @@ export class GitPullRequestService extends Service {
     if (urls.length !== 1) return verdict(view, { "remote-not-github": true });
     const parsed = parseRemoteAddress(urls[0]!);
     if (parsed === null) return verdict(view, { "remote-not-github": true });
+    if (capture !== undefined) capture.pushAddress = urls[0]!;
     const { host } = parsed;
     const [owner, name] = parsed.repository.split("/") as [string, string];
     view.host = host;
 
     if (!isGitHubHost(host)) {
-      let authOk: boolean;
       try {
         const auth = await this._ghRunner.run(
           ["auth", "status", "--hostname", host],
           this.ghOptions({ ...(signal !== undefined ? { signal } : {}) })
         );
-        authOk = auth.exitCode === 0;
-      } catch {
-        authOk = false;
+        if (auth.exitCode !== 0) {
+          return verdict(view, { "remote-not-github": true });
+        }
+      } catch (error: unknown) {
+        if (error instanceof GhMissingError) {
+          return verdict(view, { "gh-missing": true });
+        }
+        if (error instanceof GhTimeoutError) {
+          return verdict(view, { "github-unreachable": true });
+        }
+        return verdict(view, { "remote-not-github": true });
       }
-      if (!authOk) return verdict(view, { "remote-not-github": true });
     }
 
     let read: GitRunResult;
@@ -740,10 +771,12 @@ export class GitPullRequestService extends Service {
     }
     const cwd = target.checkoutRoot;
 
-    const view = await this.view(
+    const capture: { pushAddress?: string } = {};
+    const view = await this.readState(
       workspaceId,
       { ...options, base: request.base },
-      ...args
+      args,
+      capture
     );
     if (view.blocked !== undefined) {
       // A base that no longer serves is a state that changed since the confirmation.
@@ -780,9 +813,20 @@ export class GitPullRequestService extends Service {
     let pushed = false;
 
     if (remoteHead !== head) {
-      const upstream = await this.read(runner, upstreamArgv(), cwd, signal);
+      const destination = capture.pushAddress;
+      if (destination === undefined) {
+        log.info("Pull request not created", { code: "changed" });
+        return { ok: false, code: "changed", pushed: false };
+      }
+      const [upstream, remoteConfig, mergeConfig] = await Promise.all([
+        this.read(runner, upstreamArgv(), cwd, signal),
+        this.read(runner, upstreamRemoteConfigArgv(request.branch), cwd, signal),
+        this.read(runner, upstreamMergeConfigArgv(request.branch), cwd, signal),
+      ]);
       const hadUpstream =
-        upstream.exitCode === 0 && upstream.stdout.trim() !== "";
+        (upstream.exitCode === 0 && upstream.stdout.trim() !== "") ||
+        (remoteConfig.exitCode === 0 && remoteConfig.stdout.trim() !== "") ||
+        (mergeConfig.exitCode === 0 && mergeConfig.stdout.trim() !== "");
       const pushOptions: GitRunOptions = {
         read: false,
         timeoutMs: this.timeouts.pushMs ?? GIT_PUSH_TIMEOUT_MS,
@@ -792,7 +836,7 @@ export class GitPullRequestService extends Service {
       let pushResult: GitRunResult;
       try {
         pushResult = await runner.run(
-          pushArgv(request.remote, head, request.branch),
+          pushArgv(destination, head, request.branch),
           cwd,
           pushOptions
         );
@@ -814,6 +858,16 @@ export class GitPullRequestService extends Service {
       pushed = true;
       if (!hadUpstream) {
         try {
+          // The push goes to the confirmed address, not to the remote name: keep
+          // the tracking reference up to date as a named push would.
+          await runner.run(
+            updateTrackingRefArgv(request.remote, request.branch, head),
+            cwd,
+            {
+              read: false,
+              ...(signal !== undefined ? { signal } : {}),
+            }
+          );
           await runner.run(setUpstreamArgv(request.remote, request.branch), cwd, {
             read: false,
             ...(signal !== undefined ? { signal } : {}),

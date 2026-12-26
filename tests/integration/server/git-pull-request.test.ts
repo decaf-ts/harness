@@ -310,7 +310,7 @@ describe("harness server integration: git pull request", () => {
         "--porcelain",
         "--no-follow-tags",
         "--recurse-submodules=no",
-        "origin",
+        "https://github.com/o/r.git",
         `${head}:refs/heads/feature/x`,
       ]);
       expect(gitCommand(bare, "rev-parse", "refs/heads/feature/x").trim()).toBe(

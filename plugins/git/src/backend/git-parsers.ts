@@ -273,6 +273,20 @@ export const upstreamArgv = (): string[] => [
   "@{upstream}",
 ];
 
+/** `git config --get branch.<branch>.remote` — configured upstream remote, even without a local reference. */
+export const upstreamRemoteConfigArgv = (branch: string): string[] => [
+  "config",
+  "--get",
+  `branch.${branch}.remote`,
+];
+
+/** `git config --get branch.<branch>.merge` — configured upstream merge ref, even without a local reference. */
+export const upstreamMergeConfigArgv = (branch: string): string[] => [
+  "config",
+  "--get",
+  `branch.${branch}.merge`,
+];
+
 /** `git add -A [-- <path>]`. */
 export const stageArgv = (path: string | undefined): string[] => [
   "add",
@@ -432,6 +446,13 @@ export const pushArgv = (
   remote,
   `${head}:refs/heads/${branch}`,
 ];
+
+/** `git update-ref refs/remotes/<remote>/<branch> <head>` — the tracking ref a push updates. */
+export const updateTrackingRefArgv = (
+  remote: string,
+  branch: string,
+  head: string
+): string[] => ["update-ref", `refs/remotes/${remote}/${branch}`, head];
 
 /** `git branch --set-upstream-to=refs/remotes/<remote>/<branch> <branch>`. */
 export const setUpstreamArgv = (remote: string, branch: string): string[] => [
