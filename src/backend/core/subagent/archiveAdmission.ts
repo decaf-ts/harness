@@ -5,9 +5,13 @@ import {
   WORKSPACE_SESSION_STOP_CHANNEL,
   type WorkspaceActivityPayload,
 } from "../workspace/WorkspaceRegistry";
-import type { WorkspaceSessionActivity } from "../workspace/types";
+import type {
+  WorkspaceActivityScope,
+  WorkspaceSessionActivity,
+} from "../workspace/types";
 
 const log = Logging.for("HarnessSubagentArchive");
+const ACTIVE_DESCENDANTS_KEY = "subagent:active-descendants";
 
 /**
  * @description Session-scoped seam of running subagents for archive admission
@@ -19,8 +23,34 @@ const log = Logging.for("HarnessSubagentArchive");
 export interface SubagentArchiveAdmission {
   /** Lists the running descendants of a parent session with their labels. */
   activeDescendants(parentSessionId: string): { id: string; label: string }[];
+  /** Optional batch map of descendants by ancestor, built once per activity read. */
+  activeDescendantMap?(): Map<string, { id: string; label: string }[]>;
   /** Cancels one running child and returns whether it was cancelled. */
   cancel(childSessionId: string, reason?: string): Promise<boolean>;
+}
+
+async function descendantsFor(
+  subagents: SubagentArchiveAdmission,
+  parentSessionId: string,
+  scope: WorkspaceActivityScope
+): Promise<{ id: string; label: string }[]> {
+  if (typeof subagents.activeDescendantMap !== "function") {
+    return subagents.activeDescendants(parentSessionId);
+  }
+  const existing = scope.cache.get(ACTIVE_DESCENDANTS_KEY) as
+    | Promise<Map<string, { id: string; label: string }[]>>
+    | undefined;
+  let pending = existing;
+  if (!pending) {
+    pending = Promise.resolve()
+      .then(() => subagents.activeDescendantMap!())
+      .catch((error: unknown) => {
+        scope.cache.delete(ACTIVE_DESCENDANTS_KEY);
+        throw error;
+      });
+    scope.cache.set(ACTIVE_DESCENDANTS_KEY, pending);
+  }
+  return (await pending).get(parentSessionId) ?? [];
 }
 
 /**
@@ -43,7 +73,10 @@ export function registerSubagentArchiveAdmission(
     WORKSPACE_SESSION_ACTIVITY_CHANNEL,
     "waterfall",
     async (payload, next) => {
-      const running = subagents.activeDescendants(payload.sessionId);
+      const scope: WorkspaceActivityScope = payload.scope ?? {
+        cache: new Map(),
+      };
+      const running = await descendantsFor(subagents, payload.sessionId, scope);
       const rest = await next();
       if (running.length === 0) return rest;
       const own: WorkspaceSessionActivity = {

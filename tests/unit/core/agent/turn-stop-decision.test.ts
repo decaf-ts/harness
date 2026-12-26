@@ -150,6 +150,33 @@ describe("AgentLoopService turn stop decision", () => {
     );
   });
 
+  it("ends the turn without a model call when agent/pre-step rejects", async () => {
+    const mock = await bootMock([{ text: "not used", finishReason: "stop" }]);
+    cleanups.push(
+      bus.register("agent/pre-step", "waterfall", async () =>
+        ({ kind: "reject" }) as never
+      )
+    );
+
+    const result = await loop.runTurn(sessionId, "blocked input", {
+      llm: mock,
+      model: "mock-model",
+    });
+
+    expect(result.cancelled).toBe(true);
+    expect(result.finishReason).toBe("aborted");
+    expect(result.steps).toBe(0);
+    const events = await sessions.history(sessionId);
+    expect(events.some((event) => event.type === "request/header")).toBe(false);
+    expect(events.some((event) => event.type === "assistant/message")).toBe(false);
+    const end = events.find((event) => event.type === "turn/end");
+    expect(end?.payload).toMatchObject({
+      status: "cancelled",
+      finishReason: "aborted",
+      steps: 0,
+    });
+  });
+
   it("ends after the default cap of forced continuations", async () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const responses = Array.from(

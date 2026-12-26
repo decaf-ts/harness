@@ -681,6 +681,26 @@ export class SubagentService extends Service {
     }));
   }
 
+  /**
+   * @description Running subagent descendants for every active or parent session
+   * @summary Built once for a batch activity read so each session lookup is a
+   * map access; the descendant lists keep their active-map order.
+   * @return {Map<string, { id: string; label: string }[]>} descendants by ancestor id.
+   */
+  activeDescendantMap(): Map<string, { id: string; label: string }[]> {
+    const parents = new Set<string>();
+    for (const [id, child] of this.active) {
+      parents.add(id);
+      if (child.parentSessionId) parents.add(child.parentSessionId);
+    }
+    const map = new Map<string, { id: string; label: string }[]>();
+    for (const parentId of parents) {
+      const descendants = this.activeDescendants(parentId);
+      if (descendants.length > 0) map.set(parentId, descendants);
+    }
+    return map;
+  }
+
   async childrenOf(
     parentSessionId: string,
     ...args: MaybeContextualArg<any>

@@ -1018,6 +1018,18 @@ export class AgentLoopService extends Service {
           },
           ...args
         );
+        if ((preStep as { kind?: unknown } | undefined)?.kind === "reject") {
+          // A pre-step guard refused this step: end the turn without a model call.
+          cancelled = true;
+          finishReason = "aborted";
+          await appendAndEmit("step/end", {
+            turnId,
+            step,
+            stepId,
+            cancelled: true,
+          });
+          break;
+        }
         const effective: StepPrePayload = {
           ...preStep,
           assembly: preStep?.assembly ?? assembly,

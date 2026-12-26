@@ -374,6 +374,7 @@ describe("running delegated descendants in session archive admission", () => {
     localBus.clear();
     const fake = {
       runningSessionIds: vi.fn(() => []),
+      isTurnRunning: vi.fn(() => false),
       getSession: vi.fn(),
       cancelRunningTurns: vi.fn(() => 0),
     };
@@ -397,6 +398,7 @@ describe("running delegated descendants in session archive admission", () => {
     localBus.clear();
     const fake = {
       runningSessionIds: vi.fn(() => []),
+      isTurnRunning: vi.fn(() => false),
       getSession: vi.fn(),
       cancelRunningTurns: vi.fn(() => 0),
     };
@@ -410,6 +412,201 @@ describe("running delegated descendants in session archive admission", () => {
     } finally {
       dispose();
       localBus.clear();
+    }
+  });
+
+  it("does not report a child that ends while its header is read", async () => {
+    const parent = await sessions.createSession({
+      title: "Parent with ending child",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "workflow",
+      title: "Ending child",
+      model: "mock-model",
+    });
+    const controller = new AbortController();
+    const release = sessions.beginTurn(child.sessionId, controller);
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => (releaseRead = resolve));
+    let markStarted!: () => void;
+    const readStarted = new Promise<void>((resolve) => (markStarted = resolve));
+    const originalGet = sessions.getSession.bind(sessions);
+    let delayed = false;
+    sessions.getSession = (async (sessionId: string, ...args: unknown[]) => {
+      if (sessionId === child.sessionId && !delayed) {
+        delayed = true;
+        markStarted();
+        await readGate;
+      }
+      return originalGet(sessionId, ...(args as never[]));
+    }) as typeof sessions.getSession;
+    const dispose = registerSessionArchiveAdmission(bus, sessions);
+    try {
+      const pending = bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      await readStarted;
+      sessions.cancelRunningTurns(child.sessionId, "finished");
+      release();
+      releaseRead();
+      const activity = await pending;
+      expect(sessions.isTurnRunning(child.sessionId)).toBe(false);
+      expect(activity.activity).toEqual([]);
+    } finally {
+      sessions.getSession = originalGet;
+      release();
+      dispose();
+    }
+  });
+
+  it("repeats the stop search until a child started during it is stopped too", async () => {
+    const localBus = new EventBus();
+    localBus.clear();
+    const rows = new Map([
+      [
+        "child-1",
+        {
+          sessionId: "child-1",
+          parentSessionId: "parent",
+          origin: "workflow",
+          title: "First",
+        },
+      ],
+      [
+        "child-2",
+        {
+          sessionId: "child-2",
+          parentSessionId: "parent",
+          origin: "workflow",
+          title: "Late child",
+        },
+      ],
+    ]);
+    const running = new Set(["child-1"]);
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => (releaseRead = resolve));
+    let markRead!: () => void;
+    const readStarted = new Promise<void>((resolve) => (markRead = resolve));
+    let firstRead = true;
+    const fake = {
+      runningSessionIds: vi.fn(() => [...running]),
+      isTurnRunning: vi.fn((id: string) => running.has(id)),
+      getSession: vi.fn(async (id: string) => {
+        if (id === "child-1" && firstRead) {
+          firstRead = false;
+          markRead();
+          await readGate;
+        }
+        return rows.get(id);
+      }),
+      cancelRunningTurns: vi.fn((id: string) => {
+        running.delete(id);
+        return 1;
+      }),
+    };
+    const dispose = registerSessionArchiveAdmission(localBus, fake);
+    try {
+      const pending = localBus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: "parent",
+      });
+      await readStarted;
+      running.add("child-2");
+      releaseRead();
+      await pending;
+      expect(fake.cancelRunningTurns).toHaveBeenCalledWith("child-1", "session archived");
+      expect(fake.cancelRunningTurns).toHaveBeenCalledWith("child-2", "session archived");
+      expect([...running]).toEqual([]);
+    } finally {
+      dispose();
+      localBus.clear();
+    }
+  });
+
+  it("bounds the stop search when a child keeps starting", async () => {
+    const localBus = new EventBus();
+    localBus.clear();
+    let scans = 0;
+    const fake = {
+      runningSessionIds: vi.fn(() => {
+        scans += 1;
+        if (scans > 32) throw new Error("stop loop is unbounded");
+        return [`child-${scans}`];
+      }),
+      isTurnRunning: vi.fn(() => true),
+      getSession: vi.fn(async (id: string) => ({
+        sessionId: id,
+        parentSessionId: "parent",
+        origin: "workflow",
+        title: id,
+      })),
+      cancelRunningTurns: vi.fn(() => 1),
+    };
+    const dispose = registerSessionArchiveAdmission(localBus, fake);
+    try {
+      await localBus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: "parent",
+      });
+      expect(scans).toBeLessThanOrEqual(16);
+      expect(fake.cancelRunningTurns).toHaveBeenCalled();
+    } finally {
+      dispose();
+      localBus.clear();
+    }
+  });
+
+  it("rejects pre-steps below an archived ancestor, not a fork or a normal conversation", async () => {
+    const parent = await sessions.createSession({
+      title: "Archived parent",
+      model: "mock-model",
+    });
+    const child = await sessions.createSession({
+      sessionId: `workflow-child-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "workflow",
+      title: "Workflow child",
+      model: "mock-model",
+    });
+    const fork = await sessions.createSession({
+      sessionId: `fork-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      origin: "fork",
+      title: "Fork",
+      model: "mock-model",
+    });
+    const normal = await sessions.createSession({
+      sessionId: `normal-${randomUUID()}`,
+      parentSessionId: parent.sessionId,
+      title: "Normal conversation",
+      model: "mock-model",
+    });
+    const archived = new Set([parent.sessionId]);
+    const dispose = registerSessionArchiveAdmission(bus, sessions, {
+      isArchived: (id: string) => archived.has(id),
+    });
+    try {
+      const rejected = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: child.sessionId, marker: "child" }
+      );
+      expect(rejected).toEqual({ kind: "reject" });
+      const forkStep = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: fork.sessionId, marker: "fork" }
+      );
+      expect(forkStep).toMatchObject({ marker: "fork" });
+      const normalStep = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: normal.sessionId, marker: "normal" }
+      );
+      expect(normalStep).toMatchObject({ marker: "normal" });
+    } finally {
+      dispose();
     }
   });
 
@@ -431,11 +628,16 @@ describe("running delegated descendants in session archive admission", () => {
       },
     ];
     const byId = new Map(rows.map((row) => [row.sessionId, row]));
+    const cancelled = new Set<string>();
     const fake = {
       runningSessionIds: vi.fn(() => ["child-1", "child-2"]),
+      isTurnRunning: vi.fn(
+        (id: string) => id === "child-1" || !cancelled.has(id)
+      ),
       getSession: vi.fn(async (id: string) => byId.get(id)),
       cancelRunningTurns: vi.fn((id: string) => {
         if (id === "child-1") throw new Error("cancel refused");
+        cancelled.add(id);
         return 1;
       }),
     };

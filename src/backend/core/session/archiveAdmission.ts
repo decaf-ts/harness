@@ -10,9 +10,14 @@ import {
   WORKSPACE_SESSION_STOP_CHANNEL,
   type WorkspaceActivityPayload,
 } from "../workspace/WorkspaceRegistry";
-import type { WorkspaceSessionActivity } from "../workspace/types";
+import type {
+  WorkspaceActivityScope,
+  WorkspaceSessionActivity,
+} from "../workspace/types";
 
 const log = Logging.for("HarnessSessionArchive");
+const DESCENDANT_INDEX_KEY = "session:descendants";
+const MAX_ARCHIVE_STOP_PASSES = 8;
 
 /**
  * @description Session-log seam used to find and stop running delegated descendants
@@ -26,6 +31,8 @@ const log = Logging.for("HarnessSessionArchive");
 export interface SessionArchiveAdmission {
   /** Ids of the sessions that currently have a running turn. */
   runningSessionIds(): string[];
+  /** Whether a session currently has a running turn. */
+  isTurnRunning(sessionId: string): boolean;
   /** Reads the header of one session; rejects with SessionNotFoundError when it does not exist. */
   getSession(sessionId: string): Promise<Session>;
   /** Aborts the running turns of a session with the given reason. */
@@ -33,6 +40,25 @@ export interface SessionArchiveAdmission {
     sessionId: string,
     reason?: unknown
   ): number | Promise<unknown>;
+}
+
+/**
+ * @description Extra seams of session archive admission
+ * @summary The archived-session lookup refuses later model steps beneath an
+ * archived ancestor; absent, no pre-step is refused.
+ * @interface SessionArchiveAdmissionOptions
+ * @category Session
+ */
+export interface SessionArchiveAdmissionOptions {
+  /** Whether a session is in the workspace archive set. */
+  isArchived?: (sessionId: string) => boolean | Promise<boolean>;
+}
+
+interface DescendantEntry {
+  id: string;
+  label: string;
+  depth: number;
+  time: number;
 }
 
 function sessionTime(session: Session): number {
@@ -54,47 +80,100 @@ async function readSession(
   }
 }
 
-async function delegatedDepth(
-  sessions: SessionArchiveAdmission,
-  row: Session,
-  parentSessionId: string
-): Promise<number> {
-  let current: Session | undefined = row;
-  let depth = 0;
-  const seen = new Set<string>();
-  while (current && !seen.has(current.sessionId)) {
-    seen.add(current.sessionId);
-    if (!DELEGATED_SESSION_ORIGINS.has(current.origin ?? "")) return 0;
-    const parentId = current.parentSessionId;
-    if (!parentId) return 0;
-    depth += 1;
-    if (parentId === parentSessionId) return depth;
-    current = await readSession(sessions, parentId);
+async function buildDescendantIndex(
+  sessions: SessionArchiveAdmission
+): Promise<Map<string, DescendantEntry[]>> {
+  const byParent = new Map<string, DescendantEntry[]>();
+  for (const sessionId of sessions.runningSessionIds()) {
+    if (!sessions.isTurnRunning(sessionId)) continue;
+    const row = await readSession(sessions, sessionId);
+    if (!row || !sessions.isTurnRunning(sessionId)) continue;
+    const ancestors: Array<{ parentId: string; depth: number }> = [];
+    let current: Session | undefined = row;
+    let depth = 0;
+    const seen = new Set<string>([row.sessionId]);
+    let alive = true;
+    while (current && DELEGATED_SESSION_ORIGINS.has(current.origin ?? "")) {
+      const parentId = current.parentSessionId;
+      if (!parentId) break;
+      depth += 1;
+      ancestors.push({ parentId, depth });
+      if (seen.has(parentId)) break;
+      seen.add(parentId);
+      current = await readSession(sessions, parentId);
+      if (!sessions.isTurnRunning(sessionId)) {
+        alive = false;
+        break;
+      }
+    }
+    if (!alive || !sessions.isTurnRunning(sessionId)) continue;
+    const label = row.title?.trim() || row.sessionId;
+    const time = sessionTime(row);
+    for (const ancestor of ancestors) {
+      const list = byParent.get(ancestor.parentId) ?? [];
+      list.push({
+        id: row.sessionId,
+        label,
+        depth: ancestor.depth,
+        time,
+      });
+      byParent.set(ancestor.parentId, list);
+    }
   }
-  return 0;
+  for (const [parentId, list] of byParent) {
+    list.sort(
+      (a, b) =>
+        a.depth - b.depth ||
+        a.time - b.time ||
+        a.id.localeCompare(b.id)
+    );
+    byParent.set(parentId, list);
+  }
+  return byParent;
+}
+
+function descendantIndex(
+  sessions: SessionArchiveAdmission,
+  scope: WorkspaceActivityScope
+): Promise<Map<string, DescendantEntry[]>> {
+  const existing = scope.cache.get(DESCENDANT_INDEX_KEY) as
+    | Promise<Map<string, DescendantEntry[]>>
+    | undefined;
+  if (existing) return existing;
+  const pending = buildDescendantIndex(sessions).catch((error: unknown) => {
+    scope.cache.delete(DESCENDANT_INDEX_KEY);
+    throw error;
+  });
+  scope.cache.set(DESCENDANT_INDEX_KEY, pending);
+  return pending;
 }
 
 async function runningDelegatedDescendants(
   sessions: SessionArchiveAdmission,
-  parentSessionId: string
+  parentSessionId: string,
+  scope: WorkspaceActivityScope
 ): Promise<{ id: string; label: string }[]> {
-  const running: Array<{ row: Session; depth: number }> = [];
-  for (const sessionId of sessions.runningSessionIds()) {
-    const row = await readSession(sessions, sessionId);
-    if (!row) continue;
-    const depth = await delegatedDepth(sessions, row, parentSessionId);
-    if (depth > 0) running.push({ row, depth });
+  const index = await descendantIndex(sessions, scope);
+  return (index.get(parentSessionId) ?? [])
+    .filter((entry) => sessions.isTurnRunning(entry.id))
+    .map((entry) => ({ id: entry.id, label: entry.label }));
+}
+
+async function archivedAncestor(
+  sessions: SessionArchiveAdmission,
+  isArchived: (sessionId: string) => boolean | Promise<boolean>,
+  sessionId: string
+): Promise<boolean> {
+  const seen = new Set<string>([sessionId]);
+  let current = await readSession(sessions, sessionId);
+  while (current && DELEGATED_SESSION_ORIGINS.has(current.origin ?? "")) {
+    const parentId = current.parentSessionId;
+    if (!parentId || seen.has(parentId)) break;
+    seen.add(parentId);
+    if (await isArchived(parentId)) return true;
+    current = await readSession(sessions, parentId);
   }
-  running.sort(
-    (a, b) =>
-      a.depth - b.depth ||
-      sessionTime(a.row) - sessionTime(b.row) ||
-      a.row.sessionId.localeCompare(b.row.sessionId)
-  );
-  return running.map(({ row }) => ({
-    id: row.sessionId,
-    label: row.title?.trim() || row.sessionId,
-  }));
+  return false;
 }
 
 /**
@@ -102,28 +181,42 @@ async function runningDelegatedDescendants(
  * @summary Reports every running delegated descendant of the session, made by
  * any producer and at every depth, as the `subagent` family on
  * `workspace/session-activity`, using the title of its session header as its
- * name, parents before their own descendants. On `workspace/session-stop`,
- * aborts each descendant's running turns. Both listeners live until the
- * returned disposer runs.
+ * name, parents before their own descendants. A read of many sessions shares
+ * one running-descendant index through the payload scope, and each child is
+ * checked for liveness again after the header reads and before it is named. On
+ * `workspace/session-stop`, repeats the search (bounded) until no running
+ * descendant is left, aborting each descendant's running turns. When
+ * `isArchived` is given, `agent/pre-step` refuses later steps beneath an
+ * archived ancestor, without touching forks or normal conversations. All
+ * listeners live until the returned disposer runs.
  * @param {EventBus} bus - event bus carrying the workspace session channels.
  * @param {SessionArchiveAdmission} sessions - session log seam that lists running ids, reads headers and cancels turns.
- * @return {function(): void} disposer that removes both registrations.
+ * @param {SessionArchiveAdmissionOptions} [options] - optional archived-session lookup for pre-step refusal.
+ * @return {function(): void} disposer that removes all registrations.
  * @function registerSessionArchiveAdmission
  * @category Session
  */
 export function registerSessionArchiveAdmission(
   bus: Pick<EventBus, "register">,
-  sessions: SessionArchiveAdmission
+  sessions: SessionArchiveAdmission,
+  options: SessionArchiveAdmissionOptions = {}
 ): () => void {
   const disposeActivity = bus.register<WorkspaceActivityPayload>(
     WORKSPACE_SESSION_ACTIVITY_CHANNEL,
     "waterfall",
     async (payload, next) => {
-      const running = await runningDelegatedDescendants(
+      const scope: WorkspaceActivityScope = payload.scope ?? {
+        cache: new Map(),
+      };
+      const found = await runningDelegatedDescendants(
         sessions,
-        payload.sessionId
+        payload.sessionId,
+        scope
       );
       const rest = await next();
+      const running = found.filter((child) =>
+        sessions.isTurnRunning(child.id)
+      );
       if (running.length === 0) return rest;
       const own: WorkspaceSessionActivity = {
         kind: "subagent",
@@ -139,20 +232,51 @@ export function registerSessionArchiveAdmission(
       const sessionId =
         typeof payload?.sessionId === "string" ? payload.sessionId : "";
       if (!sessionId) return;
-      const running = await runningDelegatedDescendants(sessions, sessionId);
-      for (const child of running) {
-        try {
-          await sessions.cancelRunningTurns(child.id, "session archived");
-        } catch (error: unknown) {
-          // One child refusing its cancel must not keep its siblings running for an archived parent.
-          log.warn(
-            `session: stopping running descendant "${child.id}" for an archived Session failed: ${String(error)}`
-          );
+      let emptyPasses = 0;
+      for (let pass = 0; pass < MAX_ARCHIVE_STOP_PASSES; pass += 1) {
+        const running = await runningDelegatedDescendants(
+          sessions,
+          sessionId,
+          { cache: new Map() }
+        );
+        if (running.length === 0) {
+          emptyPasses += 1;
+          if (emptyPasses >= 2) break;
+          continue;
+        }
+        emptyPasses = 0;
+        for (const child of running) {
+          if (!sessions.isTurnRunning(child.id)) continue;
+          try {
+            await sessions.cancelRunningTurns(child.id, "session archived");
+          } catch (error: unknown) {
+            // One child refusing its cancel must not keep its siblings running for an archived parent.
+            log.warn(
+              `session: stopping running descendant "${child.id}" for an archived Session failed: ${String(error)}`
+            );
+          }
         }
       }
     }
   );
+  const isArchived = options.isArchived;
+  const disposePreStep = isArchived
+    ? bus.register<Record<string, unknown>>(
+        "agent/pre-step",
+        "waterfall",
+        async (payload, next) => {
+          const sessionId =
+            typeof payload?.sessionId === "string" ? payload.sessionId : "";
+          if (!sessionId) return next();
+          if (await archivedAncestor(sessions, isArchived, sessionId)) {
+            return { kind: "reject" };
+          }
+          return next();
+        }
+      )
+    : () => undefined;
   return () => {
+    disposePreStep();
     disposeStop();
     disposeActivity();
   };

@@ -99,6 +99,18 @@ export interface WorkspaceSessionActivity {
 }
 
 /**
+ * @description Cache shared by every activity provider during one workspace activity read
+ * @summary A read of many sessions passes the same scope through the activity
+ * waterfall, so a provider can build a shared index once (running descendants,
+ * schedules, active subagents) and answer each session from it.
+ * @property {Map<string, unknown>} cache - provider-keyed values for the read.
+ * @category Workspace
+ */
+export interface WorkspaceActivityScope {
+  readonly cache: Map<string, unknown>;
+}
+
+/**
  * @description One active session of a workspace, as reported by the activity
  * descriptor
  * @property {string} sessionId - the session the entry describes.

@@ -37,6 +37,7 @@ import {
   DEFAULT_WORKSPACE_INDEX_CONCURRENCY,
   DEFAULT_WORKSPACE_INDEX_LIMIT,
   type WorkspaceActiveSessionView,
+  type WorkspaceActivityScope,
   type WorkspaceActivityView,
   type WorkspaceAdapterKind,
   type WorkspaceArchiveAllValue,
@@ -123,6 +124,8 @@ export interface WorkspaceSessionRequest {
  */
 export interface WorkspaceActivityPayload extends WorkspaceSessionRequest {
   activity: WorkspaceSessionActivity[];
+  /** Cache shared by all sessions read in one workspace operation, when present. */
+  readonly scope?: WorkspaceActivityScope;
 }
 
 const REGISTRY_STATE_ID = "workspace-registry";
@@ -692,7 +695,7 @@ export class WorkspaceRegistry extends Service {
       }
       await this.assertSessionKnown(session);
       if (options.stopActivity !== true) {
-        const activity = await this.collectActivity(session, ...args);
+        const activity = await this.collectActivity(session, undefined, ...args);
         if (activity.length > 0) {
           throw new WorkspaceError(
             "WORKSPACE_SESSION_ACTIVE",
@@ -769,8 +772,9 @@ export class WorkspaceRegistry extends Service {
         sessionId: string;
         activity: WorkspaceSessionActivity[];
       }> = [];
+      const scope: WorkspaceActivityScope = { cache: new Map() };
       for (const sessionId of candidates) {
-        const activity = await this.collectActivity(sessionId, ...args);
+        const activity = await this.collectActivity(sessionId, scope, ...args);
         if (activity.length > 0) active.push({ sessionId, activity });
       }
       if (active.length > 0) {
@@ -1536,9 +1540,10 @@ export class WorkspaceRegistry extends Service {
     const rev = nextLiveRevision();
     const waitingCounts = this.waitingCounts(...args);
     const activeSessions: WorkspaceActiveSessionView[] = [];
+    const activityScope: WorkspaceActivityScope = { cache: new Map() };
     for (const sessionId of record.sessionIds) {
       if (archived.has(sessionId)) continue;
-      const activity = await this.collectActivity(sessionId, ...args);
+      const activity = await this.collectActivity(sessionId, activityScope, ...args);
       const running = this.runsTurn(sessionId, activity, ...args);
       const waitingCount = waitingCounts.get(sessionId) ?? 0;
       const waiting = waitingCount > 0;
@@ -1588,7 +1593,7 @@ export class WorkspaceRegistry extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<SessionLiveState> {
     const rev = nextLiveRevision();
-    const activity = await this.collectActivity(sessionId, ...args);
+    const activity = await this.collectActivity(sessionId, undefined, ...args);
     return {
       sessionId,
       running: this.runsTurn(sessionId, activity, ...args),
@@ -1679,6 +1684,7 @@ export class WorkspaceRegistry extends Service {
    */
   private async collectActivity(
     sessionId: string,
+    scope?: WorkspaceActivityScope,
     ...args: MaybeContextualArg<any>
   ): Promise<WorkspaceSessionActivity[]> {
     const merged = new Map<string, WorkspaceSessionActivity>();
@@ -1711,7 +1717,11 @@ export class WorkspaceRegistry extends Service {
     for (const entry of this.builtinActivity(sessionId)) remember(entry);
     const bus = this.deps.bus;
     if (bus) {
-      const payload: WorkspaceActivityPayload = { sessionId, activity: [] };
+      const payload: WorkspaceActivityPayload = {
+        sessionId,
+        activity: [],
+        scope: scope ?? { cache: new Map() },
+      };
       const result = await bus.dispatch<WorkspaceActivityPayload>(
         WORKSPACE_SESSION_ACTIVITY_CHANNEL,
         payload,

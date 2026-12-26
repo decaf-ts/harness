@@ -943,10 +943,25 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       )
     );
 
+    const archivedSession = async (sessionId: string): Promise<boolean> => {
+      try {
+        const registry = Service.get<WorkspaceRegistry>(
+          "harness-workspace-registry"
+        );
+        return await registry.isSessionArchived(sessionId);
+      } catch {
+        return false;
+      }
+    };
+
     const subagents = new SubagentService();
     ctx.effect(subagents.initialize({}, ctx.context));
     ctx.effect(registerSubagentArchiveAdmission(ctx.bus, subagents));
-    ctx.effect(registerSessionArchiveAdmission(ctx.bus, ctx.sessions));
+    ctx.effect(
+      registerSessionArchiveAdmission(ctx.bus, ctx.sessions, {
+        isArchived: archivedSession,
+      })
+    );
     ctx.effect(
       registerSubagentTools(
         tools,
@@ -1020,17 +1035,6 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(
       registerPlanModeTools(tools, { planMode, interactions }, ctx.context)
     );
-
-    const archivedSession = async (sessionId: string): Promise<boolean> => {
-      try {
-        const registry = Service.get<WorkspaceRegistry>(
-          "harness-workspace-registry"
-        );
-        return await registry.isSessionArchived(sessionId);
-      } catch {
-        return false;
-      }
-    };
 
     const goals = Service.get<GoalService>("harness-goals");
     ctx.effect(

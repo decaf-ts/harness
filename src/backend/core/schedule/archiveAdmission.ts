@@ -5,11 +5,15 @@ import {
   WORKSPACE_SESSION_STOP_CHANNEL,
   type WorkspaceActivityPayload,
 } from "../workspace/WorkspaceRegistry";
-import type { WorkspaceSessionActivity } from "../workspace/types";
+import type {
+  WorkspaceActivityScope,
+  WorkspaceSessionActivity,
+} from "../workspace/types";
 import type { ScheduleService } from "./ScheduleService";
 import type { ScheduleView } from "./types";
 
 const log = Logging.for("HarnessScheduleArchive");
+const ACTIVE_SCHEDULES_KEY = "schedule:active-targets";
 
 /** Active schedules whose target is the given session (session or reserved new_once). */
 function activeSessionSchedules(
@@ -24,6 +28,41 @@ function activeSessionSchedules(
         row.targetSessionId === sessionId
     )
   );
+}
+
+/** Active schedules grouped by target session, built once per activity scope. */
+function activeSchedulesByTarget(
+  schedules: Pick<ScheduleService, "list">,
+  scope: WorkspaceActivityScope
+): Promise<Map<string, ScheduleView[]>> {
+  const existing = scope.cache.get(ACTIVE_SCHEDULES_KEY) as
+    | Promise<Map<string, ScheduleView[]>>
+    | undefined;
+  if (existing) return existing;
+  const pending = schedules
+    .list({ active: true })
+    .then((rows) => {
+      const byTarget = new Map<string, ScheduleView[]>();
+      for (const row of rows) {
+        if (
+          !row.active ||
+          row.target.kind === "new" ||
+          !row.targetSessionId
+        ) {
+          continue;
+        }
+        const list = byTarget.get(row.targetSessionId) ?? [];
+        list.push(row);
+        byTarget.set(row.targetSessionId, list);
+      }
+      return byTarget;
+    })
+    .catch((error: unknown) => {
+      scope.cache.delete(ACTIVE_SCHEDULES_KEY);
+      throw error;
+    });
+  scope.cache.set(ACTIVE_SCHEDULES_KEY, pending);
+  return pending;
 }
 
 /**
@@ -46,7 +85,13 @@ export function registerScheduleArchiveAdmission(
     WORKSPACE_SESSION_ACTIVITY_CHANNEL,
     "waterfall",
     async (payload, next) => {
-      const active = await activeSessionSchedules(schedules, payload.sessionId);
+      const scope: WorkspaceActivityScope = payload.scope ?? {
+        cache: new Map(),
+      };
+      const active =
+        (await activeSchedulesByTarget(schedules, scope)).get(
+          payload.sessionId
+        ) ?? [];
       const rest = await next();
       if (active.length === 0) return rest;
       const own: WorkspaceSessionActivity = {
