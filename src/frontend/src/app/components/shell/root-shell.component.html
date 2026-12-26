@@ -2,7 +2,12 @@
      The `main` element stays outside any `@if`: without it the library creates a router outlet of its own.
      `z-auto`: Ionic gives the content a layer below the menu, and a dialog drawn in a page would not cover it. -->
 <ngx-decaf-shell className="z-auto" [model]="shellModel()">
-  @if (menuMain(); as part) {
+  @if (menuTop(); as top) {
+    <!-- Library gap: anything in `menuMain` hides the item list, except what carries the class of the list itself. -->
+    <div menuMain class="dcf-menu-main-items" [class]="shellTheme.menuTop + (menuRail() ? '' : ' ' + shellTheme.menuMainInset)" data-testid="root-shell-menu-top">
+      <ng-container *ngComponentOutlet="top; inputs: { collapsed: menuRail() }" />
+    </div>
+  } @else if (menuMain(); as part) {
     <div menuMain [class]="shellTheme.menuMain + (menuRail() ? '' : ' ' + shellTheme.menuMainInset)" data-testid="root-shell-menu-main">
       <app-shell-menu-actions [collapsed]="menuRail()" />
       @if (!menuRail()) {

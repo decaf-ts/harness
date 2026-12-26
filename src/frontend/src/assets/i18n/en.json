@@ -2870,7 +2870,8 @@
       "light": "Light",
       "dark": "Dark"
     },
-    "backToMenu": "Back to main menu",
+    "search": "Search settings",
+    "searchEmpty": "No settings found",
     "pluginMenu": "Installed plugins",
     "loading": "Loading plugins…",
     "loadError": "Could not load the installed plugins.",

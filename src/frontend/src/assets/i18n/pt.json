@@ -2869,7 +2869,8 @@
       "light": "Claro",
       "dark": "Escuro"
     },
-    "backToMenu": "Voltar ao menu principal",
+    "search": "Pesquisar configurações",
+    "searchEmpty": "Nenhuma configuração encontrada",
     "pluginMenu": "Plugins instalados",
     "loading": "A carregar plugins…",
     "loadError": "Não foi possível carregar os plugins instalados.",

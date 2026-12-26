@@ -1,7 +1,7 @@
 /**
  * @module app/services/shell-menu
  * @description Agnostic shell menu bridge.
- * @summary Lets any component push menu items or the left part of a page to the side menu
+ * @summary Lets any component push menu items, a top above them or the left part of a page to the side menu
  * without the shell or the service knowing where they come from. `undefined` leaves the normal
  * route-driven menu in charge.
  */
@@ -22,12 +22,17 @@ export class MenuService {
   private readonly menuItems = signal<IDcfMenuItem[] | undefined>(undefined);
   /** Left part of the page drawn in the middle of the menu; `null` keeps the items. */
   private readonly menuMain = signal<Type<unknown> | null>(null);
+  /** Part drawn above the items, which stay; `null` draws none. */
+  private readonly menuTop = signal<Type<unknown> | null>(null);
   /** Read-only view of {@link MenuService.menuItems}. */
   readonly items: Signal<IDcfMenuItem[] | undefined> = this.menuItems.asReadonly();
   /** Changes of {@link MenuService.items}, for the refresh handler of the library menu. */
   readonly itemsChange = toObservable(this.items);
   /** Read-only view of {@link MenuService.menuMain}. */
   readonly main: Signal<Type<unknown> | null> = this.menuMain.asReadonly();
+
+  /** Read-only view of {@link MenuService.menuTop}. */
+  readonly top: Signal<Type<unknown> | null> = this.menuTop.asReadonly();
 
   /**
    * @description Pushes the given items to the shell sidebar.
@@ -45,6 +50,15 @@ export class MenuService {
    */
   setMain(component: Type<unknown> | null): void {
     this.menuMain.set(component);
+  }
+
+  /**
+   * @description Publishes a component above the items of the menu.
+   * @param {Type<unknown> | null} component - Top of the menu, or `null` to remove it. It takes a `collapsed` input.
+   * @returns {void}
+   */
+  setTop(component: Type<unknown> | null): void {
+    this.menuTop.set(component);
   }
 
   /**

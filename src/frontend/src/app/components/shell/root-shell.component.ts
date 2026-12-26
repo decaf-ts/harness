@@ -4,7 +4,7 @@
  * @summary Wraps the library `ngx-decaf-shell`, which owns the side menu, its top, its open or collapsed state, the
  * small-screen header and the split pane. The harness adds only what the library does not have: the `top`, `bottom`,
  * `footer`, movable `right` and `absolute` regions inside the content, with their persisted layout, and the left part of
- * a page in the middle of the menu.
+ * a page in the middle of the menu, or a top of it above the item list.
  */
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import type { Type, WritableSignal } from '@angular/core';
@@ -75,7 +75,7 @@ const PERSIST_DEBOUNCE_MS = 250;
  *
  * The menu state is the library's: `NgxMenuService` holds and remembers open or collapsed. How it opens is the
  * "Side menu" setting: by the button, over the page with the pointer, or always open. The left part of a page (`menuMain`) takes the place of the item list, below the actions row, and is
- * not drawn in the rail. The toggles of the footer and of the right sidebar are at the end of the `top` region.
+ * not drawn in the rail. A `menuTop` is drawn above the item list instead, in the rail too. The toggles of the footer and of the right sidebar are at the end of the `top` region.
  * The shell also opens the closed right region, or the narrow drawer, whenever an external `requestRightPanelEntry`
  * request arrives. The right sidebar menu moves it to another edge, expands it over the center column (also Ctrl+Shift+])
  * or detaches it to a floating window. Each region renders only when the caller projects content into its slot (the
@@ -243,6 +243,9 @@ export class RootShellComponent {
 
   /** Left part of the page, drawn in the menu in place of the item list; `null` keeps the items. */
   readonly menuMain = input<Type<unknown> | null>(null);
+
+  /** Part of the page drawn in the menu above the item list, which stays; it takes a `collapsed` input. */
+  readonly menuTop = input<Type<unknown> | null>(null);
 
   /** Viewport width, in pixels, at and below which the shell is narrow. */
   readonly mobileBreakpoint = input<number>(768);

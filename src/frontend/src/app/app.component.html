@@ -1,6 +1,7 @@
 <app-root-shell
   [footerToggleLabel]="'shell.toggleFooter' | translate"
   [menuMain]="menuService.main()"
+  [menuTop]="menuService.top()"
 >
   <div main [class]="theme.outlet"><ion-router-outlet /></div>
   @if (hasSlotEntries('top')) {

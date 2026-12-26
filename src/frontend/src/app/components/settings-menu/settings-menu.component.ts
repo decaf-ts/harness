@@ -4,7 +4,8 @@
  * @summary Owns the logic of the settings menu shown on the settings page: maps the settings
  * sections, static ones and those of the server catalogue, to the library menu item shape
  * (`IDcfMenuItem`) and publishes it to the sidebar through `MenuService` while the page route is
- * active. Every section is listed, its plugin enabled or not. A change of the catalogue updates the
+ * active. Every section is listed, its plugin enabled or not, unless the search of the menu
+ * top ({@link SettingsMenuTopComponent}) leaves it out. A change of the catalogue updates the
  * menu and the switch of the open section, never its form. It is also the producer of the content rendered by `main`: on each settings navigation it
  * clears {@link PageService}, publishes the loading state, resolves the selected entry (the first
  * entry of the settings menu on the bare route) and publishes the model instance, the component-backed section, or the not-found or
@@ -15,9 +16,10 @@
  * is mounted by each settings page and only starts it.
  * @memberOf module:app/components/settings-menu
  */
-import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, type Type, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, signal, type Type, untracked } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
@@ -39,6 +41,10 @@ import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
 import { PageService } from '../../services/page.service';
 import { leavesOf } from '../../utils/settings-values';
+import { SettingsMenuTopComponent } from '../settings-menu-top/settings-menu-top.component';
+
+/** Text as the search compares it: without case nor accents. */
+const plain = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 /** Whether a layout says it can be drawn while its plugin is off (`static drawnWhileOff`): nothing in it then calls the plugin. */
 const drawnWhileOff = (inputs?: Record<string, unknown>): boolean =>
@@ -148,9 +154,23 @@ export class SettingsMenuService {
   private readonly base = '/settings';
   /** Every section: the static ones and those the server catalogue lists. */
   private readonly entries = computed(() => settingsEntries(this.notices.settingsSections()));
+  private readonly translate = inject(TranslateService);
+  /** Language changes: the labels searched are the translated ones. */
+  private readonly language = toSignal(this.translate.onLangChange);
+  /** Text of the search box of the menu; empty outside the settings page. */
+  readonly query = signal('');
+  /** Sections whose label has the searched text. */
+  private readonly found = computed(() => {
+    const wanted = plain(this.query().trim());
+    if (!wanted) return this.entries();
+    this.language();
+    return this.entries().filter((entry) => plain(String(this.translate.instant(entry.label))).includes(wanted));
+  });
+  /** Whether the search left no section. */
+  readonly nothingFound = computed(() => !!this.query().trim() && this.found().length === 0);
   /** Menu items of the sections. */
   private readonly items = computed<IDcfMenuItem[]>(() =>
-    this.entries().map((entry) => ({
+    this.found().map((entry) => ({
       label: entry.label,
       title: entry.description ?? entry.label,
       url: `${this.base}/${encodeURIComponent(entry.key)}`,
@@ -225,12 +245,15 @@ export class SettingsMenuService {
     const path = this.router.url.split(/[?#]/)[0];
     const mine = path === this.base || path.startsWith(`${this.base}/`);
     if (mine) {
-      this.menuService.set([{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.items()]);
+      this.menuService.set(this.items());
+      this.menuService.setTop(SettingsMenuTopComponent);
       this.owns = true;
       return;
     }
     if (this.owns) {
       this.menuService.clear();
+      this.menuService.setTop(null);
+      this.query.set('');
       this.owns = false;
     }
   }
