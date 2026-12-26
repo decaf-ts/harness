@@ -9,6 +9,10 @@ import { describe, expect, it } from "vitest";
 import { EventBus, SESSION_CHANGE_CHANNEL, SESSION_EVENT_CHANNEL } from "../../../src/backend/core/events/EventBus";
 import { SESSION_LIVE_CHANNEL, nextLiveRevision, notifySessionLive, type SessionLiveState } from "../../../src/backend/core/session/liveState";
 import { SESSION_TITLE_EVENT } from "../../../src/backend/core/session/titles";
+import {
+  GOAL_ACTIVATION_EVENT,
+  GOAL_CHANGE_EVENT,
+} from "../../../src/backend/core/goal/types";
 import { PLUGIN_CATALOG_CHANNEL } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import { WORKSPACE_REGISTRY_CHANNEL } from "../../../src/backend/core/workspace/WorkspaceRegistry";
 import {
@@ -108,6 +112,24 @@ describe("noticeOf: the notice vocabulary map", () => {
     expect(sessionChangeNotice(undefined as never)).toBeUndefined();
   });
 
+  it("maps a durable goal change and an activation change to one notice with only the session id", () => {
+    expect(
+      noticeOf(SESSION_EVENT_CHANNEL, {
+        ...session(GOAL_CHANGE_EVENT),
+        payload: { operation: "edit", objective: "private objective" },
+      })
+    ).toEqual({ type: "session-goal", sessionId: "s" });
+    expect(
+      noticeOf(GOAL_ACTIVATION_EVENT, {
+        sessionId: "s",
+        activation: "disarmed",
+        objective: "private objective",
+      })
+    ).toEqual({ type: "session-goal", sessionId: "s" });
+    expect(noticeOf(GOAL_ACTIVATION_EVENT, { activation: "armed" })).toBeUndefined();
+    expect(noticeOf(GOAL_ACTIVATION_EVENT, undefined)).toBeUndefined();
+  });
+
   it("carries the whole live state with its order, and only that", () => {
     const state = { sessionId: "s", running: true, waiting: false, rev: 7, title: "private" };
     expect(sessionLiveNotice(state)).toEqual({
@@ -160,11 +182,15 @@ describe("SseBridgeService.noticeStream", () => {
     await bus.dispatch(SESSION_EVENT_CHANNEL, session("assistant/message"));
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
     await bus.dispatch(SESSION_EVENT_CHANNEL, session(SESSION_TITLE_EVENT));
+    await bus.dispatch(SESSION_EVENT_CHANNEL, session(GOAL_CHANGE_EVENT));
+    await bus.dispatch(GOAL_ACTIVATION_EVENT, { sessionId: "s", activation: "disarmed" });
     await bus.dispatch(WORKSPACE_REGISTRY_CHANNEL, { type: "remove", workspaceId: "ws-1" });
     expect(notices).toEqual([
       { type: "plugins" },
       { type: "session-created", sessionId: "s" },
       { type: "session-title", sessionId: "s" },
+      { type: "session-goal", sessionId: "s" },
+      { type: "session-goal", sessionId: "s" },
       { type: "workspace-removed", workspaceId: "ws-1" },
     ]);
     subscription.unsubscribe();
@@ -199,11 +225,13 @@ describe("SseBridgeService.noticeStream", () => {
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBeGreaterThan(0);
+    expect(bus.observerCount(GOAL_ACTIVATION_EVENT)).toBeGreaterThan(0);
     expect(bus.observerCount(WORKSPACE_REGISTRY_CHANNEL)).toBeGreaterThan(0);
     subscription.unsubscribe();
     expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBe(0);
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBe(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBe(0);
+    expect(bus.observerCount(GOAL_ACTIVATION_EVENT)).toBe(0);
     expect(bus.observerCount(WORKSPACE_REGISTRY_CHANNEL)).toBe(0);
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
     expect(notices).toEqual([]);

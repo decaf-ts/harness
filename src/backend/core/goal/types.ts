@@ -25,6 +25,9 @@ export const GOAL_CHANGE_EVENT = "goal/change";
 /** Live notification emitted after a durable goal mutation commits. */
 export const GOAL_CHANGED_EVENT = "goal/changed";
 
+/** Live notification emitted when the process-local activation changes without a durable mutation. */
+export const GOAL_ACTIVATION_EVENT = "goal/activation";
+
 /** Version of the durable `goal/change` payload vocabulary. */
 export const GOAL_CHANGE_VERSION = 1 as const;
 

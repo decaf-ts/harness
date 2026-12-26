@@ -191,6 +191,55 @@ describe("harness server integration: notice stream", () => {
     }
   });
 
+  it("sends one short goal notice for a durable goal change and one for an activation change, with only the session id", async () => {
+    const stream = await openSseStream(`${baseUrl}/notices/stream`, bearer);
+    try {
+      const created = await postJson<{ sessionId: string }>(
+        `${baseUrl}/sessions`,
+        { title: "Goal notice" },
+        bearer
+      );
+      expect(created.status).toBe(201);
+      const sessionId = created.body.sessionId;
+      const sessions = Service.get<any>("harness-sessions");
+      await sessions.append(sessionId, "goal/change", {
+        operation: "edit",
+        goal: { objective: "private objective" },
+      });
+      const changed = await waitForSseFrame(
+        stream.frames,
+        (frame) =>
+          frame.event === "notice" &&
+          frame.data?.type === "session-goal" &&
+          frame.data?.sessionId === sessionId
+      );
+      expect(Object.keys(changed.data).sort()).toEqual(["sessionId", "type"]);
+
+      const bus = Service.get<any>("harness-event-bus");
+      await bus.dispatch("goal/activation", {
+        sessionId,
+        activation: "disarmed",
+        objective: "private objective",
+      });
+      const activation = await waitFor(
+        async () =>
+          stream.frames.filter(
+            (frame) =>
+              frame.event === "notice" &&
+              frame.data?.type === "session-goal" &&
+              frame.data?.sessionId === sessionId
+          ),
+        (frames) => frames.length >= 2,
+        8000
+      );
+      expect(activation).toHaveLength(2);
+      expect(Object.keys(activation[1]!.data).sort()).toEqual(["sessionId", "type"]);
+      expect(JSON.stringify(activation[1]!.data)).not.toContain("private objective");
+    } finally {
+      await stream.close();
+    }
+  });
+
   it("sends waiting and resolved notices for a real tool approval", async () => {
     const stream = await openSseStream(`${baseUrl}/notices/stream`, bearer);
     const broker = Service.get<any>("harness-approval-broker");

@@ -1,5 +1,8 @@
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { GoalView } from "../../../../src/backend/core/goal/types";
+import {
+  GOAL_ACTIVATION_EVENT,
+  type GoalView,
+} from "../../../../src/backend/core/goal/types";
 import {
   bootGoalHarness,
   captureError,
@@ -267,6 +270,53 @@ describe("unit: goal lifecycle transitions (GoalService)", () => {
       await submitReport(reporter, report, {
         status: 200,
         data: { created },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "emits an activation event only when disarm changes the activation without a durable mutation",
+    async () => {
+      const report = newReport();
+      const seen: Array<Record<string, any>> = [];
+      const off = h.bus.register<Record<string, any>>(
+        GOAL_ACTIVATION_EVENT,
+        "emit",
+        (payload) => {
+          seen.push(payload);
+        }
+      );
+      const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+      try {
+        const created = await h.goals.create(h.sessionId, {
+          objective: "activation notices",
+        });
+        await settle();
+        report.assertToBe(0, seen.length, "durable create emits no activation event");
+
+        await h.goals.disarm(h.sessionId);
+        await settle();
+        report.assertToBe(1, seen.length, "disarm emits one activation event");
+        report.assertToBe(h.sessionId, seen[0]?.sessionId, "event names the session");
+        report.assertToBe("disarmed", seen[0]?.activation, "event carries the activation");
+
+        await h.goals.disarm(h.sessionId);
+        await settle();
+        report.assertToBe(1, seen.length, "repeating disarm emits nothing");
+
+        await h.goals.resume(h.sessionId, ref(created));
+        await settle();
+        report.assertToBe(1, seen.length, "durable resume emits no activation event");
+
+        await h.goals.disarm(h.sessionId);
+        await settle();
+        report.assertToBe(2, seen.length, "arm then disarm emits again");
+      } finally {
+        off();
+      }
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { seen },
       });
     }
   );

@@ -563,6 +563,9 @@ export class WorkspaceService {
       if (notice.type === 'session-removed') this.forgetArchivedSession(notice.sessionId);
       if (notice.type === 'workspace-removed') this.handleWorkspaceRemoved(notice.workspaceId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
+      if (notice.type === 'session-goal' && notice.sessionId === this.activeSessionId()) {
+        void this.refreshGoal(notice.sessionId);
+      }
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
     const stopConnected = notices?.onConnected(() => {

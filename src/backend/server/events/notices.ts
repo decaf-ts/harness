@@ -11,6 +11,10 @@ import {
 } from "../../core/events/EventBus";
 import type { SessionLiveState } from "../../core/session/liveState";
 import { SESSION_TITLE_EVENT } from "../../core/session/titles";
+import {
+  GOAL_ACTIVATION_EVENT,
+  GOAL_CHANGE_EVENT,
+} from "../../core/goal/types";
 import { WORKSPACE_REGISTRY_CHANNEL } from "../../core/workspace/WorkspaceRegistry";
 import type { SessionEvent } from "../../../shared/session/models";
 
@@ -33,7 +37,7 @@ function noticeScope(
 
 /**
  * @description Map one `session/event` payload onto a short notice
- * @summary Only the title event becomes a notice; every other durable event
+ * @summary The title event and a durable goal mutation become notices; every other durable event
  * stays on the session stream.
  * @param {SessionEvent} event - the durable session event just appended.
  * @return {HarnessNotice | undefined} the notice, or `undefined` for other events.
@@ -46,6 +50,9 @@ export function sessionEventNotice(
   if (!event || typeof event.type !== "string") return undefined;
   if (event.type === SESSION_TITLE_EVENT) {
     return { type: "session-title", sessionId: event.sessionId };
+  }
+  if (event.type === GOAL_CHANGE_EVENT) {
+    return { type: "session-goal", sessionId: event.sessionId };
   }
   return undefined;
 }
@@ -96,9 +103,9 @@ export function sessionLiveNotice(state: SessionLiveState): HarnessNotice {
 
 /**
  * @description Map one server channel payload onto a short notice
- * @summary Plugin catalogue changes, session row changes, title changes and a removed workspace. What
- * a session does now is read, not mapped: see {@link sessionLiveNotice}.
- * Anything else produces no notice.
+ * @summary Plugin catalogue changes, session row changes, title and goal changes, activation changes
+ * and a removed workspace. What a session does now is read, not mapped: see
+ * {@link sessionLiveNotice}. Anything else produces no notice.
  * @param {string} channel - the bus channel name.
  * @param {unknown} data - the dispatched payload.
  * @return {HarnessNotice | undefined} the notice, when the channel maps to one.
@@ -118,6 +125,12 @@ export function noticeOf(channel: string, data: unknown): HarnessNotice | undefi
       return { type: "workspace-removed", workspaceId: frame.workspaceId };
     }
     return undefined;
+  }
+  if (channel === GOAL_ACTIVATION_EVENT) {
+    const payload = data as { sessionId?: unknown } | null | undefined;
+    return typeof payload?.sessionId === "string" && payload.sessionId.length > 0
+      ? { type: "session-goal", sessionId: payload.sessionId }
+      : undefined;
   }
   if (channel === "session/event") {
     return sessionEventNotice(data as SessionEvent);

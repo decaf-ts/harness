@@ -26,6 +26,7 @@ import {
 } from "./state";
 import {
   DEFAULT_MAX_GOAL_ROUNDS,
+  GOAL_ACTIVATION_EVENT,
   GOAL_CHANGE_EVENT,
   GOAL_CHANGE_VERSION,
   GOAL_CHANGED_EVENT,
@@ -184,7 +185,9 @@ export class GoalService extends Service {
               // An arm made before the session's first agent exists (a `/goal`
               // in a new conversation) is not a fresh agent adopting an old one.
               if (this.awaitingAgent.delete(payload.sessionId)) return;
-              this.activations.set(payload.sessionId, "disarmed");
+              if (this.setActivation(payload.sessionId, "disarmed")) {
+                this.emitActivation(payload.sessionId, "disarmed");
+              }
             }
           },
           ...args
@@ -518,7 +521,9 @@ export class GoalService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView | undefined> {
     this.assertSessionId(sessionId);
-    this.setActivation(sessionId, "disarmed");
+    if (this.setActivation(sessionId, "disarmed")) {
+      this.emitActivation(sessionId, "disarmed", ...args);
+    }
     return this.get(sessionId, ...args);
   }
 
@@ -840,8 +845,10 @@ export class GoalService extends Service {
   private setActivation(
     sessionId: string,
     activation: GoalActivation
-  ): void {
+  ): boolean {
+    const changed = this.activationOf(sessionId) !== activation;
     this.activations.set(sessionId, activation);
+    return changed;
   }
 
   private onSessionEvent(event: SessionEvent): void {
@@ -871,6 +878,22 @@ export class GoalService extends Service {
       .dispatch(
         GOAL_CHANGED_EVENT,
         { sessionId, operation, ref, ...(goal ? { goal } : {}) },
+        ...args
+      )
+      .catch(() => undefined);
+  }
+
+  private emitActivation(
+    sessionId: string,
+    activation: GoalActivation,
+    ...args: MaybeContextualArg<any>[]
+  ): void {
+    const bus = this.busService();
+    if (!bus) return;
+    void bus
+      .dispatch(
+        GOAL_ACTIVATION_EVENT,
+        { sessionId, activation },
         ...args
       )
       .catch(() => undefined);

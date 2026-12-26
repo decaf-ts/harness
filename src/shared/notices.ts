@@ -90,6 +90,18 @@ export interface SessionTitleNotice extends SessionNoticeScope {
 }
 
 /**
+ * @description Notice that the goal of a conversation changed
+ * @summary Carries only the session id; the tab showing it reads the goal through the regular
+ * route. Sent for a durable `goal/change` and for a change of activation (arm or disarm).
+ * @interface SessionGoalNotice
+ * @category Notices
+ */
+export interface SessionGoalNotice {
+  readonly type: "session-goal";
+  readonly sessionId: string;
+}
+
+/**
  * @description Notice that a session started or stopped running or waiting for the person
  * @summary Carries the whole state the server read, not what changed, so joining, losing the order
  * of or repeating these notices does no harm: of two readings the one with the higher `rev` is
@@ -120,5 +132,6 @@ export type HarnessNotice =
   | SessionCreatedNotice
   | SessionRemovedNotice
   | SessionTitleNotice
+  | SessionGoalNotice
   | SessionLiveNotice
   | WorkspaceRemovedNotice;
