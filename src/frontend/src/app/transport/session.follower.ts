@@ -115,7 +115,7 @@ export class HarnessSessionFollower {
     let reading = false;
     let again = false;
     let queue: SessionUpdate[] = [];
-    let readers: Array<(ok: boolean) => void> = [];
+    let readers: ((ok: boolean) => void)[] = [];
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let retryDelay: number = UPDATES_LIMITS.retryMinMs;
     let readySettled = false;
