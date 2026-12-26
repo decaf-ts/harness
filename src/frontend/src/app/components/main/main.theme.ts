@@ -11,6 +11,7 @@ export interface IMainTheme {
   readonly busy: string;
   /** The same region while nothing is locked: empty, kept so that its text is announced. */
   readonly idle: string;
+  /** Centres the spinner and its text in the locked screen. */
   readonly busyBox: string;
   readonly body: string;
   /** Content of a section drawn by a component of its own, which has no space over it. */

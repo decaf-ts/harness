@@ -9,7 +9,7 @@ import { MenuService } from '../../services/menu.service';
 import { PageService } from '../../services/page.service';
 import { PLUGIN_SETTINGS } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
-import { SettingsMenuService } from './settings-menu.component';
+import { SETTINGS_REQUEST_LIMIT_MS, SettingsMenuService } from './settings-menu.component';
 
 describe('SettingsMenuService on the bare settings route', () => {
   let saved: PluginSettingsEntry[] = [];
@@ -61,6 +61,85 @@ describe('SettingsMenuService on the bare settings route', () => {
     expect(pages.select('settings', 'section')()).toBeUndefined();
     release();
     await vi.waitFor(() => expect(pages.select('settings', 'section')()).toBe('workflow'));
+  });
+});
+
+describe('SettingsMenuService retry', () => {
+  let saved: PluginSettingsEntry[] = [];
+
+  beforeEach(() => {
+    saved = (PLUGIN_SETTINGS as PluginSettingsEntry[]).splice(0);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).splice(0, PLUGIN_SETTINGS.length, ...saved);
+    TestBed.resetTestingModule();
+  });
+
+  function configure(notices: Record<string, unknown>, router: Record<string, unknown>): void {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: router },
+        { provide: MenuService, useValue: { set: vi.fn(), setTop: vi.fn(), clear: vi.fn() } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key, onLangChange: new Subject() } },
+        { provide: HarnessApiClient, useValue: { baseUrl: 'http://harness.test' } },
+        { provide: DcfHarnessNoticesService, useValue: notices },
+      ],
+    });
+  }
+
+  it('ends the menu read behind Retry within the limit, so the screen does not stay loading', async () => {
+    const sections = signal<readonly unknown[]>([]);
+    const readSettingsSections = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    configure(
+      {
+        settingsSections: sections.asReadonly(),
+        readSettingsSections,
+        pluginStatuses: vi.fn(async () => []),
+        statuses: signal([]).asReadonly(),
+      },
+      { url: '/settings', events: new Subject<Event>(), navigateByUrl: vi.fn(async () => true) }
+    );
+    const pages = TestBed.inject(PageService);
+    TestBed.inject(SettingsMenuService);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pages.select('settings', 'state')()).toBe('error');
+    const retry = pages.select<() => Promise<void>>('settings', 'retry')();
+    void retry!();
+    await vi.advanceTimersByTimeAsync(SETTINGS_REQUEST_LIMIT_MS + 10);
+    expect(pages.select('settings', 'state')()).toBe('error');
+    expect(pages.select('settings', 'error')()).toBe('settings.failure.offline');
+  });
+
+  it('ends a section read behind Retry within the limit', async () => {
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).push({ key: 'demo', label: 'Demo', load } as PluginSettingsEntry);
+    configure(
+      {
+        settingsSections: signal([]).asReadonly(),
+        readSettingsSections: vi.fn(async () => undefined),
+        pluginStatuses: vi.fn(async () => []),
+        statuses: signal([]).asReadonly(),
+      },
+      { url: '/settings/demo', events: new Subject<Event>(), navigateByUrl: vi.fn(async () => true) }
+    );
+    const pages = TestBed.inject(PageService);
+    TestBed.inject(SettingsMenuService);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pages.select('settings', 'state')()).toBe('error');
+    const retry = pages.select<() => Promise<void>>('settings', 'retry')();
+    void retry!();
+    await vi.advanceTimersByTimeAsync(SETTINGS_REQUEST_LIMIT_MS + 10);
+    expect(pages.select('settings', 'state')()).toBe('error');
+    expect(pages.select('settings', 'error')()).toBe('settings.failure.offline');
   });
 });
 

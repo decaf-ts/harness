@@ -336,6 +336,16 @@ describe("DcfHarnessNoticesService", () => {
     expect((error as HarnessError).code).toBe(409);
   });
 
+  it("does not turn an empty answer into the position asked for", async () => {
+    const service = configure(entry);
+    await vi.advanceTimersByTimeAsync(0);
+    const before = service.statuses();
+    const error = await service.setPluginEnabled("unknown", true).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HarnessError);
+    expect(service.statuses()).toEqual(before);
+    expect(isPluginActive("unknown")).toBe(false);
+  });
+
   it("updates the statuses at once after a toggle without another read", async () => {
     const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);

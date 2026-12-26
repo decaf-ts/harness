@@ -788,6 +788,16 @@ describe('settings form save', () => {
       expect(success).not.toHaveBeenCalled();
     });
 
+    it('never takes an empty answer as the position asked for', async () => {
+      await open('files-form', 'ignoreFiles', 'dist');
+      api['setPluginEnabled'].mockResolvedValue(undefined);
+      api['pluginStatuses'].mockResolvedValue([status(true)]);
+      toggle().click();
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      await until(() => expect([toggle().checked, screen().hasAttribute('inert')]).toEqual([true, false]));
+      expect(success).not.toHaveBeenCalled();
+    });
+
     it('is released with an error when neither the toggle nor the status answers', async () => {
       await open('files-form', 'ignoreFiles', 'dist');
       api['setPluginEnabled'].mockReturnValue(deferred<unknown>().promise);

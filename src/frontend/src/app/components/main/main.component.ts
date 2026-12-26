@@ -826,11 +826,14 @@ export class MainComponent {
     try {
       // The shared notices service updates its statuses and publishes the active plugins at once:
       // no second read of `/plugins` is needed here.
-      status = (await withinLimit(this.api.setPluginEnabled(plugin.name, enabled))) ?? { ...plugin, enabled };
+      const answer = await withinLimit(this.api.setPluginEnabled(plugin.name, enabled));
+      if (answer && typeof answer.enabled === "boolean") status = answer;
+      else reason = "main.pluginRefusal.unknown";
     } catch (error) {
       reason = settingsFailureReason(error);
-      status = await this.currentStatus(plugin.name);
     }
+    // No answer, or an empty one: only the status the server reports now moves the switch.
+    if (!status) status = await this.currentStatus(plugin.name);
     // A server that does not answer either leaves what was there, and holds the screen no longer.
     const unanswered = !status;
     status ??= plugin;

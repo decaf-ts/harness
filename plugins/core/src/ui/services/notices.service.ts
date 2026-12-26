@@ -234,9 +234,12 @@ export class DcfHarnessNoticesService {
 
   /**
    * Enables or disables one plugin and updates the held statuses at once.
+   * @summary The status of the held list comes only from the answer of the server; an empty
+   * answer rejects instead of becoming the position asked for.
    * @param {string} id - plugin package name or manifest id.
    * @param {boolean} enabled - whether to turn it on.
    * @return {Promise<HarnessPluginStatusView>} the updated status.
+   * @throws {HarnessError} when the server refuses, or answers without the plugin state.
    * @method
    */
   async setPluginEnabled(
@@ -251,15 +254,14 @@ export class DcfHarnessNoticesService {
       { method: "POST" }
     );
     const current = this.statusList();
-    const status: HarnessPluginStatusView =
-      result && typeof result.name === "string"
-        ? result
-        : ({
-            ...(current.find((row) => row.name === id || row.id === id) ?? {}),
-            id,
-            name: id,
-            enabled,
-          } as HarnessPluginStatusView);
+    if (!result || typeof result.name !== "string" || typeof result.enabled !== "boolean") {
+      throw new HarnessError(
+        `The server answered the toggle of "${id}" without the plugin state`,
+        "NoticesRequestError",
+        500
+      );
+    }
+    const status: HarnessPluginStatusView = result;
     if (this.toggleSeq.get(id) !== seq) return status;
     this.statusVersion += 1;
     const next = current.some((row) => row.name === status.name || row.id === status.id)

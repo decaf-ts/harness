@@ -299,7 +299,7 @@ export class SettingsMenuService {
           await this.notices.readSettingsSections();
         } catch (error) {
           if (seq === this.mainSeq)
-            this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: () => this.loadMain(null) });
+            this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: this.retryMain(null) });
           return;
         }
         if (seq !== this.mainSeq) return;
@@ -319,7 +319,7 @@ export class SettingsMenuService {
         await this.notices.readSettingsSections();
       } catch (error) {
         if (seq === this.mainSeq)
-          this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: () => this.loadMain(key) });
+          this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: this.retryMain(key) });
         return;
       }
       if (seq !== this.mainSeq) return;
@@ -449,13 +449,41 @@ export class SettingsMenuService {
     }
   }
 
+  /**
+   * Retry closure of a page that failed to load. The read ends within
+   * {@link SETTINGS_REQUEST_LIMIT_MS}; a read over the limit is left out and the failure is
+   * shown again with a new Retry, so the screen never stays loading for ever.
+   */
+  private retryMain(key: string | null): () => Promise<void> {
+    return () => {
+      const seq = this.mainSeq + 1;
+      return withinLimit(this.loadMain(key)).catch((error: unknown) => {
+        if (this.mainSeq !== seq) return;
+        this.mainSeq += 1;
+        this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: this.retryMain(key) });
+      });
+    };
+  }
+
+  /** Retry closure of a section that failed to load; its read also ends within {@link SETTINGS_REQUEST_LIMIT_MS}. */
+  private retrySection(entry: PluginSettingsEntry, page: string, seq: number): () => Promise<void> {
+    return () => {
+      const load = (this.loads.get(page) ?? 0) + 1;
+      return withinLimit(this.loadSection(entry, page, seq)).catch((error: unknown) => {
+        if (seq !== this.mainSeq || this.loads.get(page) !== load) return;
+        this.loads.set(page, load + 1);
+        this.failSection(entry, page, seq, false, error);
+      });
+    };
+  }
+
   /** Shows why a section could not be read, with how to read it again, in the place of the form of a `quiet` load. */
   private failSection(entry: PluginSettingsEntry, page: string, seq: number, quiet: boolean, error: unknown): void {
     if (quiet) this.pageService.clear(page, 'model', 'unread', 'switchable');
     this.pageService.set(page, {
       state: 'error',
       error: settingsFailureReason(error),
-      retry: () => this.loadSection(entry, page, seq),
+      retry: this.retrySection(entry, page, seq),
     });
   }
 
