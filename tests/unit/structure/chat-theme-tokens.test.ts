@@ -36,12 +36,7 @@ const ROUND: Record<string, string> = {
 };
 
 /** Colour utilities kept, by `<component>.<slot>`. */
-const PALETTE: Record<string, string> = {
-  // The app-wide `.dcf-tooltip` (global.scss) is the same dark bubble in both palettes, and no
-  // harness token is dark in both: these two bubbles match it.
-  "context-meter.tooltip": "dark bubble in both palettes",
-  "mic-button.tooltip": "dark bubble in both palettes",
-};
+const PALETTE: Record<string, string> = {};
 
 const files = SCOPE.flatMap((folder) =>
   readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" })
