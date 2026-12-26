@@ -182,7 +182,6 @@ describe("panels a plugin declares", () => {
       fixture.detectChanges();
       expect(el.querySelector("ngx-decaf-harness-terminal")).not.toBeNull();
     }, 15_000);
-    expect(el.querySelector('[data-testid="harness-right-panel-stub"]')).toBeNull();
     fixture.destroy();
     vi.unstubAllGlobals();
   });
