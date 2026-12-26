@@ -68,6 +68,9 @@ const stopPieces = this.updates.observe(Notice, "all", (piece) => {
 - By SSE a hidden page lets go of its stream 250 ms after it is hidden (`UPDATES_LIMITS.hiddenMs`) and opens it again when it is
   seen; the server then says each item once, which the screen handles as any start. By WebSocket a hidden page changes nothing.
   This holds also for an SSE connection of its own: a flow that cannot stop while the page is hidden declares WebSocket.
+- An item that must go on while the page is hidden asks it with `observe(name, id, changed, { hidden: true })`: only for what
+  must go on with the page hidden, since it holds one of the six. An item asked for while hidden opens the connection at once,
+  and one that leaves while hidden leaves the connection too.
 - To change item, observe the new one before leaving the old one.
 - Call `stop()` when the screen is destroyed. The connection opens with the first item and closes with the last.
 

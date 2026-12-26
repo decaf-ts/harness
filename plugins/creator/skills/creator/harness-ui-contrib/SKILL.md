@@ -50,6 +50,9 @@ constructor() {
 }
 ```
 
+An item that must go on while the page is hidden asks `observe(name, id, changed, { hidden: true })`: only for what must go on with
+the page hidden, since it holds one of the six; the other items rest while hidden.
+
 Give `type` only like this, with `own`: the extra connection is then outside the six that a browser gives to a server by SSE (the
 server needs Node 22.22 or a later 22, or 24.9 or later, for it). An own connection for a state uses up those six and pages stay loading. Never declare a
 `connection` property, and never poll what an update can tell.
