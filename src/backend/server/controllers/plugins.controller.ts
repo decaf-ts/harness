@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { HarnessError } from "../../../shared/errors";
-import { PluginLoaderService } from "../../plugins/PluginLoaderService";
+import { pluginRefusalReason, PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { isPathInside } from "../../core/tools/FileSystemService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginStatus } from "../../plugins/types";
@@ -194,15 +194,17 @@ export class PluginsController {
    * @description Enable a plugin's bundles
    * @summary Accepts the plugin package name or its manifest id; the enabled
    * state is saved under the package name. An unknown plugin answers `404`; an
-   * id shared by two packages answers `409` without enabling either.
+   * id shared by two packages answers `409` without enabling either. A plugin
+   * that would not end on answers with the reason, never with `200`.
    * @param {string} id - the plugin package name or manifest id.
    * @return {Promise<PluginStatus>} the updated status.
+   * @throws {HarnessError} with the reason, without paths, secrets or stack.
    * @method
    * @memberOf PluginsController
    */
   @Post(":id/enable")
   enable(@Param("id") id: string): Promise<PluginStatus> {
-    return this.loader.setEnabled(id, true, this.context);
+    return this.toggle(id, true);
   }
 
   /**
@@ -218,7 +220,17 @@ export class PluginsController {
    */
   @Post(":id/disable")
   disable(@Param("id") id: string): Promise<PluginStatus> {
-    return this.loader.setEnabled(id, false, this.context);
+    return this.toggle(id, false);
+  }
+
+  /** Turns a plugin on or off; a failure keeps its status code and tells only what may be shown. */
+  private async toggle(id: string, enabled: boolean): Promise<PluginStatus> {
+    try {
+      return await this.loader.setEnabled(id, enabled, this.context);
+    } catch (error: unknown) {
+      const { message, name, code } = error as { message?: string; name?: string; code?: number };
+      throw new HarnessError(pluginRefusalReason(message), name, code);
+    }
   }
 
   /**

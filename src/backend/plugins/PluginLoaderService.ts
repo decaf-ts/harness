@@ -1609,6 +1609,30 @@ function sanitizeStatusError(value: unknown): string | undefined {
   return sanitizeDiagnostic(value, MAX_UNWIND_MESSAGE_CHARS);
 }
 
+/** A path of the computer: absolute, or a `file:` address. A scoped package name is neither. */
+const COMPUTER_PATH = /(?:file:\/\/|(?<![\w@.\-/\\])(?:[A-Za-z]:)?(?=[\\/]))(?:[\\/][^\s"'`:,;()<>[\]\\/]+){2,}[\\/]?/g;
+
+/**
+ * @description The reason of a failure, fit to be shown to whoever asked
+ * @param {unknown} message - message of the failure.
+ * @return {string} its first line, without secrets or paths of the computer.
+ * @function pluginRefusalReason
+ * @category Plugins
+ */
+export function pluginRefusalReason(message: unknown): string {
+  const line = String(message ?? "").split("\n")[0];
+  return (sanitizeStatusError(line) ?? "").replace(COMPUTER_PATH, "<path>");
+}
+
+/** The answer to an operator toggle that did not change the plugin. */
+function refusal(plugin: string, why: string): HarnessError {
+  return new HarnessError(
+    `Plugin "${plugin}" was not changed: ${why}`,
+    "PluginToggleRefusedError",
+    409
+  );
+}
+
 function validateRegistryUrl(registry: string): string {
   let url: URL;
   try {
@@ -3568,7 +3592,9 @@ export class PluginLoaderService extends Service {
    * @param {string} name - the plugin package name or manifest id.
    * @param {boolean} enabled - the desired state.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<PluginStatus>} the updated status.
+   * @return {Promise<PluginStatus>} the updated status, always with the asked `enabled`.
+   * @throws {HarnessError} (409) when the plugin would not end as asked: turned off by the
+   * configuration of the server, not trusted, or waiting for a dependency. Nothing is kept then.
    * @method
    */
   async setEnabled(
@@ -3585,8 +3611,10 @@ export class PluginLoaderService extends Service {
     if (!enabled) this.assertNotLocked(plugin);
     return this.withLifecycleLock(plugin, async (lock) => {
       if (enabled && this.isHardDisabled(plugin)) {
-        return this.activateWithHandle(plugin, lock, args);
+        throw refusal(plugin, "it is turned off by the configuration of the server");
       }
+      const held = this.installed.get(plugin);
+      const heldState = held && { desired: held.desired, state: held.state };
       const beforeEnabled = normalizePluginNameList(
         this.config.enabled ?? []
       );
@@ -3619,6 +3647,20 @@ export class PluginLoaderService extends Service {
         status = enabled
           ? await this.activateWithHandle(plugin, lock, args)
           : await this.disableWithHandle(plugin, lock, args);
+        if (status.enabled !== enabled) {
+          // A pending activation must not happen later, behind a refused request.
+          const entry = this.installed.get(plugin);
+          if (entry && heldState) Object.assign(entry, heldState);
+          const waits = [...(status.missingDependencies ?? []), ...(status.missingServices ?? [])];
+          throw refusal(
+            plugin,
+            !enabled
+              ? "it is still on"
+              : waits.length
+                ? `it waits for: ${waits.join(", ")}`
+                : "the server does not trust it"
+          );
+        }
       } catch (error) {
         restore();
         throw error;
