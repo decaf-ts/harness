@@ -4,3 +4,5 @@
  * @summary No component of this plugin is imported from here.
  */
 export { SidePanelPlugin } from "./plugin";
+export * from "./registry";
+export * from "./services/state.service";

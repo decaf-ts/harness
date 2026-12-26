@@ -11,6 +11,8 @@ const plugins = join(process.cwd(), "plugins");
 const own = join("core", "src", "ui", "components", "settings", "empty");
 /** Menus and lists of the chat, not settings cards: they moved here as they were. */
 const chat = ["model-selector", "slash-commands", "telemetry"].map((name) => join("chat", "src", "ui", "components", name, `${name}.component.html`));
+/** The launcher of the side panel, not a settings card: it moved as it was. */
+const sidePanel = join("side-panel", "src", "ui", "components", "tabs", "tabs.component.html");
 
 describe("empty states of the plugin screens", () => {
   it("never use the library one, which draws a second border inside a card", () => {
@@ -24,7 +26,7 @@ describe("empty states of the plugin screens", () => {
           return [];
         }
       })
-      .filter((file) => file.endsWith(".html") && !file.startsWith(own) && !chat.includes(file))
+      .filter((file) => file.endsWith(".html") && !file.startsWith(own) && !chat.includes(file) && file !== sidePanel)
       .filter((file) => readFileSync(join(plugins, file), "utf8").includes("<ngx-decaf-empty-state"));
     expect(offenders).toEqual([]);
   });
