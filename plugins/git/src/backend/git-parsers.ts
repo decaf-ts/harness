@@ -447,13 +447,6 @@ export const pushArgv = (
   `${head}:refs/heads/${branch}`,
 ];
 
-/** `git update-ref refs/remotes/<remote>/<branch> <head>` — the tracking ref a push updates. */
-export const updateTrackingRefArgv = (
-  remote: string,
-  branch: string,
-  head: string
-): string[] => ["update-ref", `refs/remotes/${remote}/${branch}`, head];
-
 /** `git branch --set-upstream-to=refs/remotes/<remote>/<branch> <branch>`. */
 export const setUpstreamArgv = (remote: string, branch: string): string[] => [
   "branch",

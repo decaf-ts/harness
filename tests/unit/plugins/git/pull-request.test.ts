@@ -1372,7 +1372,7 @@ describe("pull-request confirmation against GitHub (unit)", () => {
         "--porcelain",
         "--no-follow-tags",
         "--recurse-submodules=no",
-        GITHUB_REMOTE_URL,
+        "origin",
         `${s.head}:refs/heads/feature/x`,
       ]);
       expect(pushCall).not.toContain("--force");
@@ -1387,44 +1387,123 @@ describe("pull-request confirmation against GitHub (unit)", () => {
     }
   });
 
-  it("PR12 pushes to the address that was confirmed when the configuration changes", async () => {
-    const other = join(
-      (await import("node:os")).tmpdir(),
-      `harness-git-other-${Date.now()}.git`
-    );
-    git((await import("node:os")).tmpdir(), "init", "-q", "--bare", other);
+  it("PR14 after a push the branch tracking reference is up to date", async () => {
+    const s = await confirmSetup("tracking-upstream");
     try {
-      const s = await confirmSetup("address-changed");
-      try {
-        const wrapper = pushWrappedRunner(s.bare, gitService().gitRunner, {
-          onCall: (argv) => {
-            if (argv[0] === "push") {
-              git(s.repo, "remote", "set-url", "--push", "origin", other);
-            }
-          },
-        });
-        gitService().useRunner(wrapper);
-        await s.gh.setAnswers([readyGraph({ main: s.main }), createAnswer()]);
-        const result = await pullRequestService().create(
-          s.workspaceId,
-          confirmBody(s)
-        );
-        expect(result.ok).toBe(true);
-        expect(git(s.bare, "rev-parse", "refs/heads/feature/x").trim()).toBe(
-          s.head
-        );
-        expect(
-          git(other, "for-each-ref", "--format=%(refname)").trim()
-        ).toBe("");
-        const pushCall = wrapper.calls.find((argv) => argv[0] === "push");
-        expect(pushCall).toContain(GITHUB_REMOTE_URL);
-        expect(pushCall).not.toContain("origin");
-      } finally {
-        await teardown(s);
-      }
+      git(s.repo, "push", "-q", s.bare, "feature/x:refs/heads/feature/x");
+      git(s.repo, "update-ref", "refs/remotes/origin/feature/x", s.head);
+      git(s.repo, "branch", "--set-upstream-to=origin/feature/x", "feature/x");
+      const newHead = commitFile(s.repo, "c.txt", "c\n", "feat: c");
+      await s.gh.setAnswers([
+        readyGraph({ main: s.main, remoteHead: s.head }),
+        createAnswer(),
+      ]);
+      const result = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s, { head: newHead, remoteHead: s.head })
+      );
+      expect(result.ok).toBe(true);
+      expect(git(s.repo, "rev-parse", "refs/remotes/origin/feature/x").trim()).toBe(
+        newHead
+      );
+      expect(
+        git(s.repo, "rev-list", "--left-right", "--count", "feature/x...origin/feature/x").trim()
+      ).toBe("0\t0");
+      expect(git(s.repo, "status", "-sb").split("\n")[0]).not.toContain("ahead");
     } finally {
-      const { rm } = await import("node:fs/promises");
+      await teardown(s);
+    }
+  });
+
+  it("PR12 two chained insteadOf rules push only to the confirmed repository", async () => {
+    const ctx = await setup();
+    const { tmpdir } = await import("node:os");
+    const { rm } = await import("node:fs/promises");
+    const other = join(tmpdir(), `harness-git-other-${Date.now()}-${Math.random()}.git`);
+    git(tmpdir(), "init", "-q", "--bare", other);
+    try {
+      const repo = await githubRepo(ctx.workspaces, "chained-rules");
+      git(repo.repo, "checkout", "-q", "-b", "feature/x");
+      const head = commitFile(repo.repo, "b.txt", "b\n", "feat: b");
+      git(repo.repo, "remote", "set-url", "origin", "gh:o/r.git");
+      git(repo.repo, "config", "url.https://github.com/.insteadOf", "gh:");
+      git(repo.repo, "config", `url.${other}/.insteadOf`, "https://github.com/o/r.git");
+      const original = gitService().gitRunner;
+      const calls: string[][] = [];
+      gitService().useRunner({
+        async run(argv, cwd, options) {
+          calls.push([...argv]);
+          if (argv[0] === "push") {
+            return original.run(
+              ["-c", "protocol.allow=never", "-c", "protocol.file.allow=always", ...argv],
+              cwd,
+              options
+            );
+          }
+          return original.run(argv, cwd, options);
+        },
+        dispose(): void {
+          original.dispose();
+        },
+      });
+      await ctx.gh.setAnswers([readyGraph({ main: repo.main }), createAnswer()]);
+      const result = await pullRequestService().create(repo.workspaceId, {
+        host: "github.com",
+        remote: "origin",
+        repository: "o/r",
+        baseRepository: "o/r",
+        branch: "feature/x",
+        base: "main",
+        head,
+        remoteHead: null,
+        title: "A title",
+        description: "A description",
+        draft: false,
+      });
+      expect(result.ok).toBe(false);
+      expect(
+        git(other, "for-each-ref", "--format=%(refname)").trim()
+      ).toBe("");
+      const pushCall = calls.find((argv) => argv[0] === "push");
+      expect(pushCall).toBeDefined();
+      expect(pushCall).toContain("origin");
+    } finally {
       await rm(other, { recursive: true, force: true });
+      await teardown(ctx);
+    }
+  });
+
+  it("PR11 the push address changed before the push answers changed", async () => {
+    const { tmpdir } = await import("node:os");
+    const { rm } = await import("node:fs/promises");
+    const other = join(tmpdir(), `harness-git-other-${Date.now()}-${Math.random()}.git`);
+    git(tmpdir(), "init", "-q", "--bare", other);
+    let getUrlCalls = 0;
+    let repoPath = "";
+    const s = await confirmSetup("address-recheck", {
+      onCall: (argv) => {
+        if (argv[0] === "remote" && argv[1] === "get-url") {
+          getUrlCalls += 1;
+          if (getUrlCalls === 2) {
+            git(repoPath, "remote", "set-url", "--push", "origin", other);
+          }
+        }
+      },
+    });
+    repoPath = s.repo;
+    try {
+      await s.gh.setAnswers([readyGraph({ main: s.main }), createAnswer()]);
+      const result = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s)
+      );
+      expect(result).toEqual({ ok: false, code: "changed", pushed: false });
+      expect(s.wrapper.calls.filter((argv) => argv[0] === "push")).toHaveLength(0);
+      expect(await s.gh.calls()).toHaveLength(1);
+      expect(git(other, "for-each-ref", "--format=%(refname)").trim()).toBe("");
+    } finally {
+      await rm(other, { recursive: true, force: true });
+      await teardown(s);
     }
   });
 
@@ -1626,6 +1705,30 @@ describe("pull-request confirmation against GitHub (unit)", () => {
       expect(git(s.repo, "config", "--get", "branch.feature/x.remote").trim()).toBe(
         "origin"
       );
+    } finally {
+      await teardown(s);
+    }
+  });
+
+  it("PR14 a branch remote without merge is no upstream", async () => {
+    const s = await confirmSetup("upstream-remote-only");
+    try {
+      git(s.repo, "config", "branch.feature/x.remote", "origin");
+      await s.gh.setAnswers([readyGraph({ main: s.main }), createAnswer()]);
+      const result = await pullRequestService().create(
+        s.workspaceId,
+        confirmBody(s)
+      );
+      expect(result.ok).toBe(true);
+      expect(git(s.repo, "config", "--get", "branch.feature/x.remote").trim()).toBe(
+        "origin"
+      );
+      expect(git(s.repo, "config", "--get", "branch.feature/x.merge").trim()).toBe(
+        "refs/heads/feature/x"
+      );
+      expect(
+        git(s.repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}").trim()
+      ).toBe("origin/feature/x");
     } finally {
       await teardown(s);
     }

@@ -35,9 +35,11 @@ most one blocking code (`detached`, `no-remote`, `remote-not-github`,
 `gh-missing`, `gh-signed-out`, `github-unreachable`, `repository-not-found`,
 `base-not-found`, `on-base`, `behind`, `no-commits`). `POST pull-request`
 validates the confirmed fields, reads the state again, refuses `changed` when
-one of `remote`, `repository`, `baseRepository`, `branch`, `base`, `head` or
-`remoteHead` differs, pushes the confirmed commit without force, tags or
-submodules, sets an upstream only when there was none, and creates the pull
+one of `host`, `remote`, `repository`, `baseRepository`, `branch`, `base`,
+`head` or `remoteHead` differs, reads the push address once more right before
+the push (refusing `changed` when it is another), pushes the confirmed commit
+by the name of the remote without force, tags or submodules, sets an upstream
+only when both `branch.<name>.remote` and `branch.<name>.merge` are absent, and creates the pull
 request through `gh api repos/<owner>/<name>/pulls` with the texts on standard
 input. Errors of git and `gh` never leave as text: only stable codes do, and
 the log holds codes only. Nothing about a pull request is stored.

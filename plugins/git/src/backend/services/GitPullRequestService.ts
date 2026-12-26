@@ -44,7 +44,6 @@ import {
   revListNotArgv,
   setUpstreamArgv,
   statusPorcelainZArgv,
-  updateTrackingRefArgv,
   upstreamArgv,
   upstreamMergeConfigArgv,
   upstreamRemoteConfigArgv,
@@ -282,8 +281,8 @@ export class GitPullRequestService extends Service {
   /**
    * @description Read where the branch stands, keeping the push address for a confirmation
    * @summary The one decision of the pull-request state; a confirmation goes through
-   * it again and pushes to the push address this read validated, so a remote
-   * configuration changed afterwards cannot redirect the push.
+   * it again and compares the push address this read validated with the one read
+   * once more right before the push, refusing `changed` when it is another.
    * @param {string} workspaceId - registered workspace id.
    * @param {GitPullRequestOptions} options - target selection and typed base.
    * @param {MaybeContextualArg<any>[]} args - trailing decaf contextual arguments.
@@ -716,7 +715,13 @@ export class GitPullRequestService extends Service {
    * the branch head on GitHub is not the confirmed commit (never forced, no
    * tag, no submodule), sets an upstream only when there was none, and
    * creates the pull request with its texts on standard input. A late answer
-   * or "already exists" reads the state again before answering.
+   * or "already exists" reads the state again before answering. The push goes
+   * by the name of the remote after its push address is read again right before
+   * it and must equal the confirmed one, which also keeps the remote-tracking
+   * reference up to date; a change of the remote configuration in the
+   * milliseconds between that read and the start of `git push` stays outside
+   * this check. A branch counts as having an upstream only when both
+   * `branch.<name>.remote` and `branch.<name>.merge` are configured.
    * @param {string} workspaceId - registered workspace id.
    * @param {unknown} body - the confirmed fields of `GitPullRequestRequest`.
    * @param {GitTargetOptions} [options] - repository/worktree selection.
@@ -813,8 +818,29 @@ export class GitPullRequestService extends Service {
     let pushed = false;
 
     if (remoteHead !== head) {
-      const destination = capture.pushAddress;
-      if (destination === undefined) {
+      const confirmedAddress = capture.pushAddress;
+      if (confirmedAddress === undefined) {
+        log.info("Pull request not created", { code: "changed" });
+        return { ok: false, code: "changed", pushed: false };
+      }
+      // Read the push address once more right before the push: a remote whose
+      // address changed since the confirmation is refused as changed and the
+      // push goes by the name of the remote (no second URL rewrite, and git
+      // keeps the tracking reference up to date).
+      const currentUrls = await this.read(
+        runner,
+        remotePushUrlsArgv(request.remote),
+        cwd,
+        signal
+      );
+      const current =
+        currentUrls.exitCode === 0
+          ? currentUrls.stdout
+              .split("\n")
+              .map((url) => url.trim())
+              .filter((url) => url !== "")
+          : [];
+      if (current.length !== 1 || current[0] !== confirmedAddress) {
         log.info("Pull request not created", { code: "changed" });
         return { ok: false, code: "changed", pushed: false };
       }
@@ -825,8 +851,10 @@ export class GitPullRequestService extends Service {
       ]);
       const hadUpstream =
         (upstream.exitCode === 0 && upstream.stdout.trim() !== "") ||
-        (remoteConfig.exitCode === 0 && remoteConfig.stdout.trim() !== "") ||
-        (mergeConfig.exitCode === 0 && mergeConfig.stdout.trim() !== "");
+        (remoteConfig.exitCode === 0 &&
+          remoteConfig.stdout.trim() !== "" &&
+          mergeConfig.exitCode === 0 &&
+          mergeConfig.stdout.trim() !== "");
       const pushOptions: GitRunOptions = {
         read: false,
         timeoutMs: this.timeouts.pushMs ?? GIT_PUSH_TIMEOUT_MS,
@@ -836,7 +864,7 @@ export class GitPullRequestService extends Service {
       let pushResult: GitRunResult;
       try {
         pushResult = await runner.run(
-          pushArgv(destination, head, request.branch),
+          pushArgv(request.remote, head, request.branch),
           cwd,
           pushOptions
         );
@@ -858,16 +886,6 @@ export class GitPullRequestService extends Service {
       pushed = true;
       if (!hadUpstream) {
         try {
-          // The push goes to the confirmed address, not to the remote name: keep
-          // the tracking reference up to date as a named push would.
-          await runner.run(
-            updateTrackingRefArgv(request.remote, request.branch, head),
-            cwd,
-            {
-              read: false,
-              ...(signal !== undefined ? { signal } : {}),
-            }
-          );
           await runner.run(setUpstreamArgv(request.remote, request.branch), cwd, {
             read: false,
             ...(signal !== undefined ? { signal } : {}),
