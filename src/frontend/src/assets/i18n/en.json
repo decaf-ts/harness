@@ -1614,7 +1614,6 @@
       "noFailures": "No failing cases.",
       "gateNoDrop": "no metric dropped beyond the threshold",
       "costPerRun": "Cost / run",
-      "pending": "pending",
       "playground": "playground",
       "saveAsSuite": "Save as suite",
       "runComparison": "Run comparison",
