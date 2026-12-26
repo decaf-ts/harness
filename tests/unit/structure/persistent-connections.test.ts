@@ -319,6 +319,9 @@ const WS_IMPORT = /\bfrom\s+["']ws["']|\brequire\s*\(\s*["']ws["']\s*\)/;
 /** Any spelling of a browser WebSocket or EventSource, aliased through a variable or a bracket too. */
 const BROWSER_SOCKET_NAMES = /\bWebSocket\b|\bEventSource\b|["'`](?:WebSocket|EventSource)["'`]/;
 
+/** The adapter of one connection: whoever names it can open one. */
+const ADAPTER_NAME = /\bConnectionAdapter\b/;
+
 describe("one live channel", () => {
   const client = clientRoots().flatMap(sourceFiles);
   const server = serverRoots().flatMap(sourceFiles);
@@ -330,6 +333,16 @@ describe("one live channel", () => {
 
   it("only the two socket files name WebSocket or EventSource, also through an alias", () => {
     expect(matching(client, BROWSER_SOCKET_NAMES), INSTEAD).toEqual(SOCKET_OPENERS);
+  });
+
+  it("only the core connection names its adapter, so no plugin opens one", () => {
+    const core = "plugins/core/src/ui/connection/";
+    expect(matching(client, ADAPTER_NAME), INSTEAD).toEqual(
+      ["ConnectionAdapter.ts", "WebSocketDispatcher.ts", "connection.service.ts"].map((file) => core + file)
+    );
+    for (const sample of ['new ConnectionAdapter("sse", {})', 'import { ConnectionAdapter as Own } from "x";']) {
+      expect([sample, ADAPTER_NAME.test(sample)]).toEqual([sample, true]);
+    }
   });
 
   it("exempts only a class declaration extending DcfHarnessLiveStream, not a comment or a string", () => {
