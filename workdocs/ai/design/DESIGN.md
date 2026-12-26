@@ -254,6 +254,8 @@ Status hues mark session/workflow states only and come from the palette service 
 
 The app brand override sets `--dcf-default-dynamic-font` to `Montserrat` (300, 400 and 500 faces loaded by `src/frontend/src/theme/variables.scss`). Mono uses `--dcf-harness-font-mono`: `"Geist Mono Variable", "Geist Mono"`, Nerd Font mono fallbacks, then system monospace.
 
+The base text size is fixed, never fluid: `14px`, and `16px` in windows of `2500px` or more or used with a finger. Both sizes are changed by the user in Settings > General. A component writes its sizes as a fraction of `--dcf-font-size`, never as a size of its own that grows with the window.
+
 
 Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights: `1.25` tight, `1.42` snug, `1.5` normal, `1.55` body-md, `1.6` relaxed, `1.7` loose; menu row line height `1.25rem`. Tracking: tight `-0.01em`, tight-lg `-0.015em`, tight-xl `-0.025em`, wide `0.06em`, wide-md `0.08em`, wider `0.09em`, widest `0.12em`; small uppercase labels use `0.04em` (`wide-xs`) or `0.05em` (`wide-sm`).
 

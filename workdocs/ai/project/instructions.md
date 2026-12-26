@@ -33,9 +33,26 @@ subject is `DECAF-895 <summary>`.
   skill `harness-plugin`, `references/decorators.md`.
 - Skill before, structure test after, for every change in a plugin (2026-12-23), delegated work included. The contract is never
   broken: where it does not fit, ask the owner. The three steps: root `AGENTS.md`, "Creating or changing a plugin".
-- Live connection (2026-12-26, owner; replaces "One live channel" of 2026-12-25). There is one connection service with more than one option
-  (SSE, WebSocket, whatever comes next). Which one is used is read from the database, never chosen by the front end. Changing it is done in one place.
-  No more code than needed, and names that say what the class is. The design of AD-088 to AD-090 is not to be followed.
+- Live connection (2026-12-26, owner; replaces "One live channel" of 2026-12-25). One entry for what arrives by itself, for every plugin: a screen
+  asks for an item (this folder, this conversation) with `observe()`, and no screen or plugin opens a connection by itself or knows what carries it.
+  - Types today: SSE and WebSocket. The type is stored (`GeneralSettings.connection`) and is the default. A plugin may override it once, in its class:
+    `override readonly connection = CONNECTION_TYPE.WEBSOCKET`; it then keeps its type whatever is stored. A page may hold one shared connection of each type,
+    opened only when used. A change of the stored type applies when the page is loaded again. A new type changes no caller.
+  - It is an adapter over decaf: `HttpAdapter` of for-http in the browser, the events module of for-nest in the server; only the WebSocket side is ours. No Angular inside.
+    The names of types and routes are constants in `shared`. Read the newest code of the decaf repositories before writing anything new.
+  - What is stored announces its own change; what is not (terminal, folders) is published by the adapter. After a drop the page receives the present state, not what it missed.
+  - Order: Files first, in both types; then the conversation; the terminal maybe only by WebSocket. The rest does not change until asked.
+  - Refused: one stream class per kind, the type chosen by the front end, names with "Live", repeated code, the design of AD-088 to AD-090.
+- Workspace sidebar (2026-12-26, owner). The harness wraps the shell of for-angular (`menuMain` in the menu, `main` in the page), never copies or extends it, and keeps
+  only its panels (top, right, bottom, footer, absolute). The copied template, the collapse button made by hand, our code that remembers open or collapsed and most of
+  `menu.css` go away. No CSS written over CSS. Only the Workspace: Home and Settings do not change. Not decided: conversations as items of the library menu; ask first.
+- One menu (2026-12-26, owner). Every menu of the harness is `ngx-decaf-harness-menu` (`plugins/core/src/ui/components/menu`): the caller gives the list, the component draws it;
+  search is an option and makes it a selector. A submenu opens a new box at the right with the first still open; the content of a box is never replaced. Files uses it;
+  the others move one by one, each with the owner's yes: Git, right panel, Open with, Browser, Providers, and the model selector of the chat last.
+- Right panel (2026-12-26, owner). It becomes a plugin of its own, `plugins/right-panel`: neither `workspaces`, since other pages will use it, nor `core`, since it has too much
+  logic (`TICKET-26-12-2026-01`, which also renames the plugin `open-with` to `open-in-app`).
+- Text size (2026-12-26, owner). Fixed, not fluid: 14px, and 16px in windows of 2500px or more; both can be changed in Settings > General.
+- Faded text (2026-12-26, owner). A text that looks disabled still has a measured contrast of at least 4.5:1, in light and dark.
 - This is a product, never worse than the competition (2026-12-24, owner). Before proposing, building, restricting or reviewing anything,
   compare with what the reference and the tools a user already has (Claude Code, Codex) do. What works there works here. A restriction
   they do not have needs a real harm shown and the owner's word; "a reviewer flagged a risk" is not a reason to take a capability away.
