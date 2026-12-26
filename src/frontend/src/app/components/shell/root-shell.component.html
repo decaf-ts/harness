@@ -106,6 +106,7 @@
         [regionId]="footerId"
         [available]="showDock() && !narrow() && !expanded()"
         [label]="footerToggleLabel()"
+        (closed)="handleCloseFooter()"
         [minHeight]="minFooterHeight"
         [maxHeight]="maxFooterHeight()"
         [(visibility)]="footerVisibility"

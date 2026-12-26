@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 import { ShellFooterComponent } from './footer.component';
 import { shellFooterTheme } from './theme';
 
 function create() {
+  TestBed.configureTestingModule({ providers: [provideTranslateService()] });
   const fixture = TestBed.createComponent(ShellFooterComponent);
   fixture.detectChanges();
   return { fixture, el: fixture.nativeElement as HTMLElement };
@@ -26,6 +28,19 @@ describe('ShellFooterComponent', () => {
     fixture.componentRef.setInput('available', false);
     fixture.detectChanges();
     expect(region(el).dataset['visibility']).toBe('hidden');
+  });
+
+  it('asks to be closed by its button, offered only while shown', () => {
+    const { fixture, el } = create();
+    let asked = 0;
+    fixture.componentInstance.closed.subscribe(() => asked++);
+    const close = () => el.querySelector<HTMLButtonElement>('[data-testid="root-shell-footer-close"] button');
+    expect(close()!.getAttribute('aria-label')).toBe('shell.closeFooter');
+    close()!.click();
+    expect(asked).toBe(1);
+    fixture.componentInstance.visibility.set(false);
+    fixture.detectChanges();
+    expect(close()).toBeNull();
   });
 
   it('renders the separator only while resizable', () => {

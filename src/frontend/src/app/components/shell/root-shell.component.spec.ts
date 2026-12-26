@@ -356,6 +356,18 @@ describe('RootShellComponent', () => {
     expect(normalizeShellLayout({ footer: { height: 300 } }).footer.height).toBe(300);
   });
 
+  it('closes the footer from inside it and gives the focus to the toggle', () => {
+    stubViewport(1400);
+    const { fixture, el } = create();
+    const toggle = btn(el, 'root-shell-top-footer-toggle');
+    if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    fixture.detectChanges();
+    btn(el, 'root-shell-footer-close').click();
+    fixture.detectChanges();
+    expect(q(el, 'root-shell-footer')!.dataset['visibility']).toBe('hidden');
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it('toggles the footer from the top region, before the right sidebar button', () => {
     stubViewport(1400);
     const { fixture, el, shell } = create();

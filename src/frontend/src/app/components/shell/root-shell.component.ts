@@ -598,6 +598,16 @@ export class RootShellComponent {
   }
 
   /**
+   * @description Hides the footer from the close button inside it.
+   * @summary Does what the toggle does and moves the focus to the toggle of the top bar, where there is one.
+   * @returns {void}
+   */
+  protected handleCloseFooter(): void {
+    this.handleToggleFooter();
+    this.host.nativeElement.querySelector<HTMLElement>('[data-testid="root-shell-top-footer-toggle"] button')?.focus();
+  }
+
+  /**
    * @description Opens or closes the right sidebar from the header toggle.
    * @summary At 768px and below it toggles the drawer; above it toggles `rightVisibility`.
    * @returns {void}

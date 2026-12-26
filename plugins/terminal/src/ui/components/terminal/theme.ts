@@ -10,7 +10,7 @@ export interface ITerminalTheme {
   readonly root: string;
   /** Screen-reader-only wrapper while there is nothing to show. */
   readonly live: string;
-  /** Inline notice shown when the session needs a user action. */
+  /** Inline notice shown when the session needs a user action; its end stays clear of the close button of the bottom region. */
   readonly notice: string;
   /** Status line typography. */
   readonly status: string;
@@ -30,7 +30,7 @@ export const terminalTheme = {
   root: "flex h-full min-h-0 w-full flex-col bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]",
   live: "sr-only",
   notice:
-    "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5",
+    "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] py-1.5 pe-14 ps-3",
   status: "m-0 truncate text-xs font-medium text-[var(--dcf-harness-fg-muted)]",
   actions: "flex min-w-0 flex-wrap items-center gap-1.5",
   command:

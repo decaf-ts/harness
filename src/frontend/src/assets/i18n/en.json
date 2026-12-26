@@ -2095,6 +2095,7 @@
   },
   "shell": {
     "toggleFooter": "Bottom panel",
+    "closeFooter": "Close bottom panel",
     "menuFooter": {
       "label": "Shell tools",
       "settings": "Settings",

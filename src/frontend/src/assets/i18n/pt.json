@@ -2000,6 +2000,7 @@
   },
   "shell": {
     "toggleFooter": "Painel inferior",
+    "closeFooter": "Fechar painel inferior",
     "menuFooter": {
       "label": "Ferramentas do shell",
       "settings": "Configurações",
