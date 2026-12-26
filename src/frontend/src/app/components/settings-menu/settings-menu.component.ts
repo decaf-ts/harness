@@ -223,16 +223,8 @@ export class SettingsMenuService {
     const path = this.router.url.split(/[?#]/)[0];
     const mine = path === this.base || path.startsWith(`${this.base}/`);
     if (mine) {
-      const publish = (): void =>
-        this.menuService.set([{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.items()]);
-      publish();
+      this.menuService.set([{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.items()]);
       this.owns = true;
-      // The library menu may still be finishing its async route-driven build when the
-      // page publishes explicit items; republish once after that build settles so the
-      // explicit settings items win on a direct load.
-      setTimeout(() => {
-        if (this.owns) publish();
-      }, 0);
       return;
     }
     if (this.owns) {

@@ -30,6 +30,7 @@ import type { IWorkspaceSidebarHostTheme } from "./theme";
   standalone: true,
   imports: [CommonModule, HarnessWorkspaceSidebarComponent],
   templateUrl: "./workspace-sidebar-host.component.html",
+  host: { class: "contents" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceSidebarHostComponent implements OnInit, OnDestroy {

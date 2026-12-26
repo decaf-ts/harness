@@ -1,17 +1,13 @@
 /**
  * @module components/root-shell
  * @description Application root shell of the harness client.
- * @summary Copied from for-angular `src/lib/components/structure/shell/shell.component.ts`
- * (re-sync by hand when the library shell changes) and extended with the harness extras:
- * the `top`, `bottom`, `footer`, movable `right` and `absolute` regions, the persisted
- * layout store and the header toggles for the footer and right sidebar. The left sidebar is
- * the library `ngx-decaf-imenu`, the header the shell's `app-shell-header` (search and shell
- * toggles; theme and language controls live in the menu footer). The header is narrow-only by
- * default (`headerEnabled` lets a page or shell force it on wider viewports), and the
- * menu/header visibility follows `NgxMenuService`.
+ * @summary Wraps the library `ngx-decaf-shell`, which owns the side menu, its top, its open or collapsed state, the
+ * small-screen header and the split pane. The harness adds only what the library does not have: the `top`, `bottom`,
+ * `footer`, movable `right` and `absolute` regions inside the content, with their persisted layout, and the left part of
+ * a page in the middle of the menu.
  */
-import { CommonModule } from '@angular/common';
-import type { Type } from '@angular/core';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import type { Type, WritableSignal } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,88 +25,61 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { OperationKeys, type PrimaryKeyType } from '@decaf-ts/db-decorators';
 import {
   DcfButtonComponent,
-  DcfIMenuComponent,
   DcfIconComponent,
   DcfLogoComponent,
-  DcfModelDirective,
+  DcfShellComponent,
   DcfTooltipDirective,
   Dynamic,
   NgxMenuService,
-  DECAF_MENU_CONFIG,
+  ShellHeader,
+  ShellLogo,
+  ShellMenu,
+  ShellModel,
   mergeTheme,
 } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService, DcfHarnessRightPanelStateService, rightPanelRequest } from '@harness/ui';
-import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
-import { IonSplitPane } from '@ionic/angular';
-import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
+import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ShellAbsoluteComponent } from './absolute/absolute.component';
 import { ShellBottomComponent } from './bottom/bottom.component';
 import { ShellFooterComponent } from './footer/footer.component';
-import { ShellHeaderComponent } from './header/header.component';
 import { ShellMainComponent } from './main/main.component';
 import { ShellMenuActionsComponent } from '../shell-menu-actions/shell-menu-actions.component';
 import { ShellRightComponent } from './right/right.component';
-import { ShellModel } from './ShellModel';
 import { ShellSlotDirective } from './slot.directive';
 import type { ShellSlot } from './slot.directive';
 import type { ShellLayoutState } from './store/shell-layout.store';
 import { normalizeShellLayout, shellLayoutStore } from './store/shell-layout.store';
-import { loadSidebarState, saveSidebarState } from './store/sidebar-state';
-import type { ShellHeaderBackground } from './header/theme';
 import type { IRootShellTheme } from './theme';
-import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } from './theme';
+import { rootShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
-import { MenuService } from '../../services/menu.service';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
 import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH } from './types';
+
+/** Sidebar logo size in pixels, the same on every page: icon side and full-logo height. */
+const SHELL_LOGO_SIZE = 24;
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
 
 /**
  * @description Root layout shell of the harness client.
- * @summary Application shell copied from for-angular
- * `src/lib/components/structure/shell/` (component, template, styles, theme and ShellModel)
- * and adapted to the harness: `ion-split-pane` → `ngx-decaf-imenu`
- * (route-driven, logo in `menuHeader`, optional menu footer), `ngx-decaf-header`
- * (search, theme, language, mobileOnly) and the content grid with the router outlet.
- * `NgxMenuService.visible()` controls the menu, `NgxMenuService.headerVisible()` the header;
- * configuration arrives as a {@link ShellModel} — from the `model` input (instance or registered
- * name), from the repository when a `modelId` is present, or from class defaults — and maps 1:1
- * onto the hosted components' inputs.
+ * @summary Hosts `ngx-decaf-shell` and projects the regions of the page into its content (`[top]`, `[main]`/default,
+ * `[bottom]`, `[footer]`, `[right]`, `[absolute]`). Region state is re-exposed as shell models (visibility, resizable,
+ * size, minWidth, right sidebar position, floating position, expanded) bound two-way to the regions; the grid tracks are
+ * computed from those models and sidebar widths are clamped so the center column keeps `max(mainMinWidth,
+ * bottomMinWidth)`. The layout persists through {@link shellLayoutStore} under `harness.shell-layout.v1`.
  *
- * On top of the copy, the harness adds the `top`, `bottom`, `footer`, movable `right`
- * and `absolute` regions, projected from the caller (`[top]`, `[main]`/default, `[bottom]`,
- * `[footer]`, `[right]`, `[absolute]`). Region state is re-exposed as shell models
- * (visibility, resizable, size, minWidth, right sidebar position, floating position, expanded)
- * bound two-way to the regions; the grid tracks are computed from those models and sidebar
- * widths are clamped so the center column keeps `max(mainMinWidth, bottomMinWidth)`. The layout
- * persists through the frontend runtime store ({@link shellLayoutStore}) under
- * `harness.shell-layout.v1`.
- *
- * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
- * below) in its `slot="end"` projection; without the header both sit at the end of the `top` region. The shell also opens the closed right region — or the
- * narrow drawer — whenever an external `requestRightPanelEntry` request arrives. When a page left part replaces the route menu
- * (`menuHeader`), the expanded header renders the logo row (icon-only 24 px logo unless the
- * logo config sets `iconSize`, collapse/pin button at the row end) above its own-line actions
- * row (`app-shell-menu-actions`, icons or list mode) and the page-left header; the 48px rail
- * holds a 36px logo/toggle slot (pin overlaid, revealed on hover/focus) with the actions 4px
- * below. The shell also neutralises the library imenu hover/focus auto-expand and auto-collapse
- * for its rendered menu instance so the menu changes state only when the toggle is activated.
- * With a page left part the menu is either the rail or expanded and pinned, never floating over
- * the content.
- * The right sidebar menu moves it to another edge,
- * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
- * Each region renders only when the caller projects content into its slot (the projecting
- * component imports `ShellSlotDirective`) and, when the active route hides both menu and
- * header (`NgxMenuService.visible()` and `headerVisible()` false), only the `main` region
- * renders.
+ * The menu state is the library's: `NgxMenuService` holds and remembers open or collapsed. How it opens is the
+ * "Side menu" setting: by the button, over the page with the pointer, or always open. The left part of a page (`menuMain`) takes the place of the item list, below the actions row, and is
+ * not drawn in the rail. The toggles of the footer and of the right sidebar are at the end of the `top` region.
+ * The shell also opens the closed right region, or the narrow drawer, whenever an external `requestRightPanelEntry`
+ * request arrives. The right sidebar menu moves it to another edge, expands it over the center column (also Ctrl+Shift+])
+ * or detaches it to a floating window. Each region renders only when the caller projects content into its slot (the
+ * projecting component imports `ShellSlotDirective`) and, when the active route hides both menu and header, only `main`.
  * @component RootShellComponent
  * @example
  * ```html
@@ -131,17 +100,16 @@ const PERSIST_DEBOUNCE_MS = 250;
   selector: 'app-root-shell',
   standalone: true,
   imports: [
-    CommonModule,
     DcfButtonComponent,
-    DcfIMenuComponent,
     DcfIconComponent,
     DcfLogoComponent,
+    DcfShellComponent,
     DcfTooltipDirective,
-    IonSplitPane,
+    NgComponentOutlet,
+    NgTemplateOutlet,
     ShellAbsoluteComponent,
     ShellBottomComponent,
     ShellFooterComponent,
-    ShellHeaderComponent,
     ShellMainComponent,
     ShellMenuActionsComponent,
     ShellRightComponent,
@@ -151,7 +119,7 @@ const PERSIST_DEBOUNCE_MS = 250;
   templateUrl: './root-shell.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RootShellComponent extends DcfModelDirective<ShellModel> {
+export class RootShellComponent {
   /** Consumer theme override input. */
   readonly theme = input<Partial<IRootShellTheme>>();
   /** Effective root-shell theme merged with the consumer override. */
@@ -163,43 +131,14 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     return this.resolvedTheme();
   }
 
-  /**
-   * @description Writable backing record of {@link RootShellComponent.shellModel}.
-   * @summary Seeded with the {@link ShellModel} class defaults and replaced by
-   * {@link RootShellComponent.resolveShell}.
-   * @type {WritableSignal<ShellModel>}
-   */
-  private readonly shellRecord = signal<ShellModel>(new ShellModel());
-
-  /**
-   * @description Resolved configuration in force.
-   * @summary The `model` input instance when present; otherwise the record loaded from the
-   * repository (via `modelId`) or the {@link ShellModel} defaults. Reading it in the template
-   * keeps every hosted input reactive to model changes.
-   * @type {Signal<ShellModel>}
-   */
-  readonly shellModel = this.shellRecord.asReadonly();
-
-  /**
-   * @description Content column classes in force.
-   * @summary The theme's `shell` slot plus the caller's `className`, joined once so the
-   * template needs a single `[ngClass]` binding; `shellFull` is added when the menu is hidden
-   * so the content takes the full width instead of reserving the collapsed rail margin.
-   * @type {Signal<string>}
-   */
-  override get elementClass() {
-    const menuShown = this.menuService.visible() && !this.sidebarHidden();
-    const shellMargin =
-      menuShown && !this.menuService.fixed()
-        ? 'min-[1200px]:ml-12'
-        : libraryShellTheme.shellFull;
-    return [libraryShellTheme.shell, shellMargin, rootShellTheme.root, this.className()]
-      .filter(Boolean)
-      .join(' ');
-  }
-
   /** Shared workspace and branding preferences. */
   protected readonly preferences = inject(HarnessPreferencesService);
+
+  /** Mode of the side menu, the same on every page. */
+  private readonly sideMenu = computed(() => this.preferences.general().sideMenu);
+
+  /** Whether the "Collapsed sidebar" setting applies to the page on screen. */
+  private readonly collapsesHere = computed(() => SIDEBAR_COLLAPSE_PAGES.includes(this.url().split(/[/?#;]/)[1] ?? ''));
 
   /**
    * @description Whether the collapsed sidebar is fully hidden.
@@ -210,149 +149,57 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    */
   protected readonly sidebarHidden = computed(
     () =>
-      SIDEBAR_COLLAPSE_PAGES.includes(this.url().split(/[/?#;]/)[1] ?? '') &&
+      this.collapsesHere() &&
+      this.desktop() &&
+      this.sideMenu() !== 'open' &&
       this.preferences.workspace().sidebarCollapse === 'hidden' &&
       this.menuService.collapsed() &&
       !this.menuService.fixed(),
   );
 
-  /** Custom logo asset URL at the current version, or `null` for the default assets. */
-  protected readonly logoAssetUrl = computed(() => this.preferences.logoUrl());
-  /** Logo icon source for the route menu and workspace header. */
-  protected readonly logoIconSrc = computed(
-    () => this.logoAssetUrl() ?? this.shellModel().logo.iconSrc,
-  );
-  /** Light-theme logo source for the route menu. */
-  protected readonly logoLightSrc = computed(
-    () => this.logoAssetUrl() ?? this.shellModel().logo.logoSrc,
-  );
-  /** Dark-theme logo source for the route menu. */
-  protected readonly logoDarkSrc = computed(
-    () => this.logoAssetUrl() ?? this.shellModel().logo.logoSrcDark,
-  );
-
   /**
-   * @description Brand text for a logo title or alternative text
-   * @summary Uses the configured harness name when non-empty, otherwise the
-   * supplied fallback.
-   * @param {string} [fallback] - value used when no harness name is set.
-   * @return {string} the branding text.
+   * @description Configuration of the library shell: mode of the menu (glass only where it opens over the page), header on
+   * small screens only, brand of the preferences.
+   * @type {Signal<ShellModel>}
    */
-  protected logoText(fallback?: string): string {
-    const name = this.preferences.branding().harnessName.trim();
-    return name.length ? name : (fallback ?? "");
-  }
+  protected readonly shellModel = computed(() => {
+    const logo = this.preferences.logoUrl() ?? undefined;
+    const hover = this.sideMenu() === 'hover';
+    return new ShellModel({
+      menu: new ShellMenu({ hoverable: hover, glassEffect: hover, fixedOnly: this.sideMenu() === 'open', borders: 'none' }),
+      header: new ShellHeader({ mobileOnly: true, showThemeButton: false, showLangButton: false }),
+      logo: new ShellLogo({
+        title: this.preferences.branding().harnessName.trim(),
+        iconSrc: logo,
+        logoSrc: logo,
+        logoSrcDark: logo,
+        logoWidth: 'auto',
+        logoHeight: SHELL_LOGO_SIZE,
+        iconSize: SHELL_LOGO_SIZE,
+      }),
+    });
+  });
 
   /**
    * @description Expand the sidebar from the hidden collapsed mode
    * @return {void}
    */
   protected handleExpandSidebar(): void {
-    // Pin first: a freshly mounted desktop menu re-collapses unless it is fixed.
-    this.menuService.fixed.set(true);
-    this.menuService.collapsed.set(false);
-    this.storeSidebar();
+    // Stored first: a menu that mounts takes the last choice of the user.
+    this.menuService.persistMenuState(false, true);
+    this.menuService.applyChosenMenuState();
   }
 
-  /**
-   * @description Stores a state change made by the library menu.
-   * @summary Skipped with a page left part: the library button is not rendered there, so its
-   * changes come from the breakpoint and are not a user choice.
-   * @returns {void}
-   */
-  protected saveSidebar(): void {
-    if (!this.menuHeader()) this.storeSidebar();
-  }
-
-  /** Stores the sidebar state the user just chose, so it survives a reload. */
-  private storeSidebar(): void {
-    // Below the split pane the library forces the rail open; that is not a user choice.
-    if (typeof matchMedia === 'function' && !matchMedia(this.shellModel().menu.when).matches) return;
-    saveSidebarState({
-      collapsed: this.menuService.collapsed(),
-      fixed: this.menuService.fixed(),
-    });
-  }
-
-  /**
-   * @description Stable content id shared by the split pane, the imenu and the outlet wrapper.
-   * @type {string}
-   */
-  readonly contentId: string = SHELL_CONTENT_ID;
-
-  /**
-   * @description Shared sidebar presentation state and per-route menu visibility.
-   * @summary The shell never keeps its own copy: `collapsed`/`fixed` are two-way bound from
-   * here and `visible()` decides whether the imenu renders at all.
-   * @type {NgxMenuService}
-   */
+  /** Menu state of the library: open or collapsed, and whether the menu and the header render on the route. */
   protected readonly menuService = inject(NgxMenuService);
 
-  /**
-   * @description App shell menu bridge; `layoutInstant()` suppresses the rail width transition
-   * for the entry frame (see {@link MenuService.suppressLayoutTransition}).
-   * @type {MenuService}
-   */
-  protected readonly appMenu = inject(MenuService);
-
-  /**
-   * @description Router used to delay the first menu render until the initial navigation settles,
-   * so a lazy page can publish its left part (menu expanded and pinned) before the sidebar paints.
-   * @type {Router}
-   */
   private readonly shellRouter = inject(Router);
 
   /** Address of the page on screen. */
   private readonly url = signal(this.shellRouter.url);
 
-  /**
-   * @description Whether the first navigation has settled; the sidebar stays unrendered until then
-   * so it never paints the default collapsed rail before a page applies its entry state.
-   * @type {Signal<boolean>}
-   */
-  protected readonly menuReady = signal(this.shellRouter.navigated);
-
-  /**
-   * @description Rendered library menu instance whose hover/focus auto-expand and auto-collapse are neutralised.
-   * @summary The shell replaces `handlePanelMouseEnter`/`handlePanelFocusIn` and
-   * `handlePanelMouseLeave`/`handlePanelFocusOut` on this instance (library gap: no input for
-   * either) so the collapsed rail stays collapsed on hover/focus, with the toggle revealed in
-   * place as in upstream dsh, and an open unpinned menu stays open when the pointer or focus leaves.
-   * @type {Signal<DcfIMenuComponent | undefined>}
-   */
-  private readonly imenu = viewChild(DcfIMenuComponent);
-
-  /**
-   * @description Whether the sidebar renders in its 48px collapsed rail state.
-   * @summary Drives the Workspace menu header: the 36px logo/toggle slot with Home 4px below
-   * in the rail, the logo row above the own-line actions row and page-left header when expanded.
-   * @type {Signal<boolean>}
-   */
-  protected readonly menuHeaderRail = computed(
-    () => this.menuService.collapsed() && !this.menuService.fixed(),
-  );
-
-  /**
-   * @description Switches the menu of a page left part between its two states: the collapsed rail
-   * and the expanded, pinned menu.
-   * @returns {void}
-   */
-  protected toggleMenuCollapse(): void {
-    const expand = this.menuHeaderRail();
-    this.menuService.fixed.set(expand);
-    this.menuService.collapsed.set(!expand);
-    this.storeSidebar();
-  }
-
-  protected readonly menuConfig = inject<IDecafMenuConfig | null>(DECAF_MENU_CONFIG, { optional: true });
-
-  /**
-   * @description Destroyed flag guarding model writes in async continuations.
-   * @summary Set during Angular destruction so a repository read that completes later cannot
-   * write {@link RootShellComponent.shellModel}.
-   * @type {boolean}
-   */
-  private destroyed = false;
+  /** Whether the menu is the collapsed rail. */
+  protected readonly menuRail = computed(() => this.menuService.collapsed() && !this.menuService.fixed());
 
   private readonly layoutStore = shellLayoutStore.create();
   private readonly initial: ShellLayoutState = normalizeShellLayout(this.layoutStore.getSnapshot());
@@ -394,27 +241,16 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Accessible label of the inspector region. */
   readonly inspectorLabel = input('Inspector');
 
-  /** Menu items pushed by a component; `undefined` falls back to the route-driven menu. */
-  readonly menuItems = input<IDcfMenuItem[] | undefined>(undefined);
-  /** Optional component projected into the menu header in place of the brand logo. */
-  readonly menuHeader = input<Type<unknown> | null>(null);
+  /** Left part of the page, drawn in the menu in place of the item list; `null` keeps the items. */
+  readonly menuMain = input<Type<unknown> | null>(null);
 
-  /** Menu items handed to the library menu; a custom menu header hides the route-driven menu. */
-  protected readonly effectiveMenuItems = computed<IDcfMenuItem[] | undefined>(() => {
-    const items = this.menuItems();
-    if (items !== undefined) return items;
-    return this.menuHeader() ? [] : undefined;
-  });
-
-  /** Whether a page or shell explicitly enables the header on wider viewports. */
-  readonly headerEnabled = model<boolean>(false);
-  /** Header background variant forwarded to `app-shell-header`. */
-  readonly headerBackground = input<ShellHeaderBackground>('transparent');
   /** Viewport width, in pixels, at and below which the shell is narrow. */
   readonly mobileBreakpoint = input<number>(768);
 
   /** Whether the viewport is at the drawer breakpoint or below. */
   protected readonly narrow = signal(false);
+  /** Whether the menu is beside the content; below that width it is a drawer, with no collapsed state to hide. */
+  private readonly desktop = signal(false);
   /** Whether the narrow right-sidebar drawer is open. */
   protected readonly mobileInspectorOpen = signal(false);
   private readonly panels = inject(DcfHarnessRightPanelStateService, { optional: true });
@@ -437,17 +273,6 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /** Whether the active route hides both the menu and the header (login layout). */
   protected readonly minimal = computed(() => !this.menuService.visible() && !this.menuService.headerVisible());
-  /** Whether the viewport is below the split-pane breakpoint, where the sidebar is a drawer. */
-  protected readonly compact = signal(false);
-
-  /** Whether the header renders: below the split-pane breakpoint, or wider when explicitly enabled. */
-  protected readonly headerOn = computed(
-    () =>
-      !this.minimal() &&
-      this.menuService.headerVisible() &&
-      (this.narrow() || this.compact() || this.headerEnabled()),
-  );
-
   /** Whether a top bar is on screen to hold the expand-sidebar button as its first item. */
   protected readonly expandInTopBar = computed(
     () => this.hasSlot('top') && !this.minimal() && this.topVisibility() && !this.expanded(),
@@ -536,10 +361,10 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     };
   });
 
-  /** Id of the right sidebar, referenced by the header toggle `aria-controls`. */
-  protected readonly rightId = computed(() => `${this.uid()}-right`);
+  /** Id of the right sidebar, referenced by its toggle `aria-controls`. */
+  protected readonly rightId = 'root-shell-right';
   /** Id of the footer, referenced by the footer toggle `aria-controls`. */
-  protected readonly footerId = computed(() => `${this.uid()}-footer`);
+  protected readonly footerId = 'root-shell-footer';
   /** `aria-expanded` of the header toggle. */
   protected readonly toggleExpanded = computed(() => this.rightOpen());
 
@@ -564,9 +389,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   }));
 
   constructor() {
-    super();
     const destroyRef = inject(DestroyRef);
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     // Library gap: the desktop paneModeEffect opens ion-menu and Ionic focuses its host on
     // load, stealing the first keyboard focus from the page. Keep the initial focus on the
     // page until the user interacts; once they do, the menu owns focus as usual.
@@ -587,19 +410,49 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       root.removeEventListener('pointerdown', beforeInteraction, true);
       root.removeEventListener('keydown', beforeInteraction, true);
     });
-    this.shellRouter.events
-      .pipe(
-        filter((event) => event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError),
-        takeUntilDestroyed(destroyRef)
-      )
-      .subscribe(() => {
+    // A page may publish its left part only after its chunk loads: the menu waits for the first navigation, so the items
+    // of the routes do not show before it. The library makes it visible again at the end of that navigation.
+    let waiting = !this.shellRouter.navigated;
+    if (waiting) this.menuService.visible.set(false);
+    this.shellRouter.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationEnd) {
         this.url.set(this.shellRouter.url);
-        this.menuReady.set(true);
-      });
+        waiting = false;
+        return;
+      }
+      // Stopped for good, not followed by another navigation: there is no page to wait for.
+      const stopped =
+        event instanceof NavigationError ||
+        (event instanceof NavigationCancel &&
+          event.code !== NavigationCancellationCode.Redirect &&
+          event.code !== NavigationCancellationCode.SupersededByNewNavigation);
+      if (!waiting || !stopped) return;
+      waiting = false;
+      this.menuService.visible.set(true);
+    });
+
+    // Library gap: no option hides a collapsed menu. `visible` is shared and the library resets it on each navigation, so
+    // it is read here too; what this effect hid is shown again only while the page is still one that hides it.
+    let hid = false;
     effect(() => {
-      const source = this.model() as ShellModel | string | undefined;
-      const id = this.modelId();
-      untracked(() => void this.resolveShell(source, id));
+      const hide = this.sidebarHidden();
+      const visible = this.menuService.visible();
+      const collapses = this.collapsesHere();
+      if (hide && visible) this.menuService.visible.set(false);
+      else if (!hide && hid && !visible && collapses) this.menuService.visible.set(true);
+      hid = hide;
+    });
+
+    // The hover mode starts collapsed, whatever the stored choice, which the other modes take back.
+    let previous = '';
+    effect(() => {
+      const mode = this.sideMenu();
+      const desktop = this.desktop();
+      if (mode === 'hover' && previous !== 'hover' && desktop) {
+        this.menuService.fixed.set(false);
+        this.menuService.collapsed.set(true);
+      }
+      previous = mode;
     });
 
     // An external right-panel request (requestRightPanelEntry) opens the right region on a
@@ -618,94 +471,19 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       });
     });
 
-    // Library gap: DcfIMenuComponent auto-expands an unpinned collapsed rail on mouseenter
-    // (200 ms) and on focusin, while upstream dsh keeps the rail collapsed and reveals the
-    // toggle in place (evidence: upstream-toggle.md; verified in a browser prototype). It also
-    // collapses an open unpinned menu on mouseleave and focusout, so reaching for the right
-    // sidebar toggle closed it. The library is read-only and has no input for either, so
-    // neutralise the four handlers on the rendered instance; only the button click changes the
-    // state. The effect re-applies when the rendered imenu instance changes (footer/no-footer
-    // branches).
-    effect(() => {
-      const imenu = this.imenu();
-      if (!imenu) return;
-      const handlers = imenu as unknown as {
-        handlePanelMouseEnter: () => void;
-        handlePanelFocusIn: () => void;
-        handlePanelMouseLeave: () => void;
-        handlePanelFocusOut: () => void;
-      };
-      handlers.handlePanelMouseEnter = () => undefined;
-      handlers.handlePanelFocusIn = () => undefined;
-      handlers.handlePanelMouseLeave = () => undefined;
-      handlers.handlePanelFocusOut = () => undefined;
-    });
-
-    const stored = loadSidebarState();
-    if (stored) {
-      this.menuService.fixed.set(stored.fixed);
-      this.menuService.collapsed.set(stored.collapsed);
-    }
-
-    // The header carries the only menu toggle once the split pane turns the sidebar into a drawer.
-    effect((onCleanup) => {
-      const when = this.shellModel().menu.when;
-      if (typeof matchMedia !== 'function') return;
-      const query = matchMedia(when);
-      const sync = () => this.compact.set(!query.matches);
-      sync();
-      query.addEventListener('change', sync);
-      onCleanup(() => query.removeEventListener('change', sync));
-    });
-
-    // With a page left part the menu is the rail or pinned, never open over the content. The
-    // library collapses an unpinned menu when the window grows back from the drawer, so the state
-    // of before the drawer is applied again. Runs before the drawer reset below, which discards
-    // the state a page applies on entry.
-    let rail = false;
-    let drawer = false;
-    effect(() => {
-      const collapsed = this.menuService.collapsed();
-      const fixed = this.menuService.fixed();
-      const compact = this.compact();
-      if (!this.menuHeader()) {
-        rail = drawer = false;
-        return;
-      }
-      if (compact) {
-        drawer = true;
-        if (collapsed || fixed) rail = !fixed;
-        return;
-      }
-      if (!drawer) rail = collapsed && !fixed;
-      else {
-        drawer = false;
-        // The library changed its own copy: the binding does not see a value that went and came back.
-        const imenu = untracked(this.imenu);
-        imenu?.fixed.set(!rail);
-        imenu?.collapsed.set(rail);
-        this.menuService.collapsed.set(rail);
-      }
-      if (!rail) this.menuService.fixed.set(true);
-    });
-
-    // The drawer has no rail or pinned mode. The library resets both flags only when the breakpoint
-    // is crossed, so state applied later (stored choice, page entry) is reset here.
-    effect(() => {
-      if (!this.compact() || (!this.menuService.collapsed() && !this.menuService.fixed())) return;
-      this.menuService.collapsed.set(false);
-      this.menuService.fixed.set(false);
-    });
-
-    effect((onCleanup) => {
-      const breakpoint = this.mobileBreakpoint();
-      if (typeof matchMedia !== 'function') return;
-      const query = matchMedia(`(max-width: ${breakpoint}px)`);
-      const sync = () => this.narrow.set(query.matches);
-      sync();
-      query.addEventListener('change', sync);
-      onCleanup(() => query.removeEventListener('change', sync));
-    });
+    const follow = (media: () => string, matches: WritableSignal<boolean>): void => {
+      effect((onCleanup) => {
+        const query = media();
+        if (typeof matchMedia !== 'function') return;
+        const list = matchMedia(query);
+        const sync = () => matches.set(list.matches);
+        sync();
+        list.addEventListener('change', sync);
+        onCleanup(() => list.removeEventListener('change', sync));
+      });
+    };
+    follow(() => `(max-width: ${this.mobileBreakpoint()}px)`, this.narrow);
+    follow(() => this.shellModel().menu.when, this.desktop);
 
     afterNextRender(() => {
       const root = this.shellRoot()?.nativeElement;
@@ -786,37 +564,6 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       clearTimeout(timer);
       flush();
     });
-  }
-
-  /**
-   * @description Resolves the {@link RootShellComponent.shellModel} record from the model sources.
-   * @summary A model instance wins immediately; a registered name is published to `modelName`
-   * so the repository chain can resolve, and a non-empty `modelId` delegates to the inherited
-   * `load` (pinned to {@link OperationKeys.READ}, the only way its operation gate lets a plain
-   * read through). The record the base wrote on the `model` signal replaces the local record;
-   * when no source resolves — no repository registered for the model included — the record
-   * keeps the {@link ShellModel} class defaults. Guarded against writes after teardown.
-   * @param {ShellModel | string | undefined} source - Model instance or registered name from the `model` input.
-   * @param {PrimaryKeyType} id - Primary key of the record to read when a repository is available.
-   * @return {Promise<void>} Resolves once the record signal reflects the resolved source.
-   */
-  private async resolveShell(source: ShellModel | string | undefined, id: PrimaryKeyType): Promise<void> {
-    if (typeof source === 'string') {
-      this.modelName.set(source);
-    } else if (source) {
-      if (!this.destroyed) {
-        this.shellRecord.set(source);
-      }
-      return;
-    }
-    if (id && `${id}`.trim().length) {
-      this.activeOperation.set(OperationKeys.READ);
-      await this.refresh(id);
-      const record = this.model() as ShellModel | undefined;
-      if (record && !this.destroyed) {
-        this.shellRecord.set(record);
-      }
-    }
   }
 
   /**

@@ -29,6 +29,7 @@ describe("general settings rules", () => {
       language: "",
       workDetail: "standard",
       busySend: "queue",
+      sideMenu: "button",
       connection: CONNECTION_TYPE.SSE,
       fontSize: 14,
       wideFontSize: 16,
@@ -125,6 +126,7 @@ describe("general settings rules", () => {
     ["language", "xx"],
     ["workDetail", "all"],
     ["busySend", "steer"],
+    ["sideMenu", "left"],
     ["connection", "carrier-pigeon"],
     ["sessionPermission", "root"],
     ["heroHeadline", "a".repeat(81)],
@@ -317,6 +319,7 @@ describe("GeneralSettings model", () => {
     );
     expect(await new GeneralSettingsService().get()).toEqual({
       ...saved,
+      sideMenu: "button",
       connection: CONNECTION_TYPE.SSE,
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
     });

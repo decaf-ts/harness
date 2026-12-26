@@ -111,7 +111,7 @@ export const GENERAL_SECTION: {
   icon: "ti-settings",
   tabs: [
     {
-      ...group("general", "preferences", ["sessionPermission", "language", "workDetail", "busySend", "connection", "commandEnvFilter"]),
+      ...group("general", "preferences", ["sessionPermission", "language", "sideMenu", "workDetail", "busySend", "connection", "commandEnvFilter"]),
       label: "settings.general.tabs.general",
       blocks: [],
     },

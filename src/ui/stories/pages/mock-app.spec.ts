@@ -3,6 +3,7 @@
  * @description The mock environment boots the real application against the fake server.
  */
 import { ApplicationRef, Component } from '@angular/core';
+import { Router } from '@angular/router';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { NgxMediaService, NgxMenuService } from '@decaf-ts/for-angular';
 import { HARNESS_CHAT_ENGINE, HARNESS_WORKSPACE_API, WorkspaceService, setActivePlugins } from '@harness/ui';
@@ -208,12 +209,30 @@ describe('mock application', () => {
   });
 
   it('starts the Workspace clean when storage holds a collapsed sidebar choice', async () => {
-    localStorage.setItem('harness.shell-sidebar.v1', JSON.stringify({ collapsed: true, fixed: false }));
+    localStorage.setItem(NgxMenuService.STORAGE_MENU_STATE_KEY, JSON.stringify({ collapsed: true, fixed: false }));
     ({ appRef, host } = await mount());
     await openSalesReport(appRef);
     const menu = appRef.injector.get(NgxMenuService);
     expect(menu.collapsed()).toBe(false);
     expect(menu.fixed()).toBe(true);
+  });
+
+  it('keeps the menu open from Settings to the Workspace, each page with its own middle', async () => {
+    ({ appRef, host } = await mount());
+    const router = appRef.injector.get(Router);
+    const menu = appRef.injector.get(NgxMenuService);
+    const items = () => [...document.querySelectorAll('.dcf-menu-main-items a')].map((link) => link.getAttribute('href'));
+    await waitForNewConversation(appRef);
+    await router.navigateByUrl('/settings/general');
+    await vi.waitFor(() => expect(items().filter((href) => href?.includes('/settings/')).length).toBeGreaterThan(5));
+    await router.navigateByUrl('/home');
+    await vi.waitFor(() => expect(items().some((href) => href?.includes('/settings/'))).toBe(false));
+    expect(items().some((href) => href?.endsWith('/home'))).toBe(true);
+    await router.navigateByUrl('/workspace/ws-ops');
+    await vi.waitFor(() => expect(document.querySelector('nav [data-testid="sessions-list"]')).not.toBeNull());
+    expect(items()).toEqual([]);
+    expect({ collapsed: menu.collapsed(), fixed: menu.fixed() }).toEqual({ collapsed: false, fixed: true });
+    expect(document.querySelectorAll('ngx-decaf-imenu [data-testid="shell-menu-footer"]')).toHaveLength(1);
   });
 
   it('restores the stubbed fetch when the application is destroyed', async () => {

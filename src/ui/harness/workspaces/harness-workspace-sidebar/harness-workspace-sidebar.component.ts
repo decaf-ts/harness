@@ -33,6 +33,7 @@ import type { IHarnessWorkspaceSidebarTheme } from "./theme";
   standalone: true,
   imports: [HarnessWorkspaceSessionsList],
   templateUrl: "./harness-workspace-sidebar.component.html",
+  host: { class: "contents" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceSidebarComponent implements OnInit {

@@ -35,6 +35,8 @@ import {
   SERVER_SESSION_PERMISSION,
   SESSION_PERMISSION_MODES,
   type SessionPermissionMode,
+  SIDE_MENU_MODES,
+  type SideMenuMode,
   WORK_DETAILS,
   type WorkDetail,
 } from "../constants/general.js";
@@ -125,6 +127,18 @@ export class GeneralSettings extends Model {
     options: parseSelectOptions(BUSY_SEND_BEHAVIOURS, { label: "settings.preferences.busySend.options" }),
   })
   busySend!: BusySendBehaviour;
+
+  /** How the side menu of every page opens. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.preferences.sideMenu.label",
+    helperText: "settings.preferences.sideMenu.description",
+    type: "select",
+    startEmpty: false,
+    options: parseSelectOptions(SIDE_MENU_MODES, { label: "settings.preferences.sideMenu.options" }),
+  })
+  sideMenu!: SideMenuMode;
 
   /** What carries the updates of a page, for the plugins that declare no type; read when the page loads. */
   @required()

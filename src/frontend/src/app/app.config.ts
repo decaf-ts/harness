@@ -1,13 +1,15 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import {
   CPTKN,
+  DECAF_MENU_CONFIG,
+  builMenu,
   provideDecafDarkMode,
   provideDecafDynamicComponents,
   provideDecafI18nConfig,
-  provideDecafMenu,
   provideDecafPageTransition,
   provideDecafRoutes,
 } from '@decaf-ts/for-angular';
+import type { IDecafMenuConfig } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HARNESS_PREFERENCES_API,
@@ -30,6 +32,8 @@ import { filter } from 'rxjs';
 import { provideGenui } from '@decaf-ts/harness-genui/ui/shell';
 import { SLOT_REGISTRY } from '@decaf-ts/harness-core/ui/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
+import { ShellMenuFooterComponent } from './components/menu-footer/shell-menu-footer.component';
+import { MenuService } from './services/menu.service';
 import { PageSlotsService } from './services/page-slots.service';
 import { provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
 import { AppRoutes } from './AppRoutes';
@@ -40,6 +44,25 @@ import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transp
 import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
 import { HarnessLiveStreamsService } from './transport/live-streams.service';
 import { HarnessApiClient } from './services/harness-api.client';
+
+/**
+ * @description Configuration of the library menu: the items a page pushed to {@link MenuService} in place of those of the
+ * routes, and the footer of the application.
+ * @return {IDecafMenuConfig} The configuration the library shell reads.
+ */
+function menuConfig(): IDecafMenuConfig {
+  const menu = inject(MenuService);
+  return {
+    footer: ShellMenuFooterComponent,
+    handlers: {
+      build: (routes) => menu.items() ?? builMenu(routes),
+      refresh: (refresh: () => void) => {
+        const changes = menu.itemsChange.subscribe(() => refresh());
+        return () => changes.unsubscribe();
+      },
+    },
+  };
+}
 
 export const AppName = 'Harness';
 
@@ -62,7 +85,7 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideDecafDarkMode(),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
-    provideDecafMenu(),
+    { provide: DECAF_MENU_CONFIG, useFactory: menuConfig },
     provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
     provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
     { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },

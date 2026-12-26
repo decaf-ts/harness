@@ -14,12 +14,16 @@ export const WORK_DETAILS = ["standard", "detailed", "verbose"] as const;
 /** What sending does while the agent is running. */
 export const BUSY_SEND_BEHAVIOURS = ["queue", "interrupt"] as const;
 
+/** How the side menu of every page opens: by its button, over the page with the pointer, or always open. */
+export const SIDE_MENU_MODES = ["button", "hover", "open"] as const;
+
 export type SessionPermissionMode = (typeof SESSION_PERMISSION_MODES)[number];
 /** Stored value of the empty mode: a row always names one. */
 export const SERVER_SESSION_PERMISSION = "server";
 export type InterfaceLanguage = (typeof INTERFACE_LANGUAGES)[number];
 export type WorkDetail = (typeof WORK_DETAILS)[number];
 export type BusySendBehaviour = (typeof BUSY_SEND_BEHAVIOURS)[number];
+export type SideMenuMode = (typeof SIDE_MENU_MODES)[number];
 
 /** Limits of both text sizes of the application, in pixels. */
 export const MIN_CONVERSATION_FONT_SIZE = 10;

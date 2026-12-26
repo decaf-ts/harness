@@ -2178,6 +2178,15 @@
         "label": "Tamanho da fonte em telas largas",
         "description": "Tamanho do texto do aplicativo inteiro, em pixels, em janelas com 2400 pixels de largura ou mais."
       },
+      "sideMenu": {
+        "label": "Menu lateral",
+        "description": "Como o menu lateral abre, em todas as páginas",
+        "options": {
+          "button": "Abre e recolhe pelo botão",
+          "hover": "Recolhido, abre com o mouse",
+          "open": "Sempre aberto"
+        }
+      },
       "workDetail": {
         "label": "Detalhes do trabalho",
         "description": "Escolha quantos detalhes mostrar nas chamadas de ferramentas",

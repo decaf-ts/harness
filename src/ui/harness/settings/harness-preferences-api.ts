@@ -32,6 +32,8 @@ export interface HarnessGeneralValues {
   workDetail: "standard" | "detailed" | "verbose";
   /** What sending does while the agent is running. */
   busySend: "queue" | "interrupt";
+  /** How the side menu of every page opens: by its button, over the page with the pointer, or always open. */
+  sideMenu: "button" | "hover" | "open";
   /** What carries the updates of the page, for the plugins that declare no type. */
   connection: ConnectionType;
   /** Headline of the empty workspace chat. */

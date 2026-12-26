@@ -3,12 +3,11 @@
  * @description What the application does with the regions of a routed page (`HarnessPageModel`), today. A test marked `QUIRK` proves a
  * behaviour that is wrong, and its comment says what it should be. See `workdocs/ai/analisys/settings-layout-contract.md`.
  */
-import { Component, signal } from "@angular/core";
+import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { model } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
-import { NgxMenuService } from "@decaf-ts/for-angular";
 import { HarnessPageModel, SLOT_REGISTRY, SlotRegistry, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { NEVER } from "rxjs";
 import { expect, it } from "vitest";
@@ -29,7 +28,6 @@ function openPage(modelName: string): { open: () => void; mounted: () => Record<
     providers: [
       { provide: SLOT_REGISTRY, useValue: registry },
       { provide: MenuService, useValue: {} },
-      { provide: NgxMenuService, useValue: { fixed: signal(false), collapsed: signal(false) } },
       { provide: Router, useValue: { events: NEVER, url: "/page", routerState: { snapshot: { root: { data: { modelName }, children: [] } } } } },
     ],
   });

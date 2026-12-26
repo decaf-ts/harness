@@ -12,6 +12,7 @@ export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
   wideFontSize: 16,
   workDetail: "standard",
   busySend: "queue",
+  sideMenu: "button",
   connection: CONNECTION_TYPE.SSE,
   heroHeadline: "",
   heroBadge: "",

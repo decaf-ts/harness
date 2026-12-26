@@ -16,6 +16,7 @@ import {
   SERVER_SESSION_PERMISSION,
   SESSION_PERMISSION_MODES,
   type SessionPermissionMode,
+  SIDE_MENU_MODES,
   WORK_DETAILS,
 } from "./constants/general.js";
 import type { GeneralSettings } from "./models/GeneralSettings.js";
@@ -27,6 +28,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   language: BROWSER_LANGUAGE,
   workDetail: "standard",
   busySend: "queue",
+  sideMenu: "button",
   connection: CONNECTION_TYPE.SSE,
   commandEnvFilter: ["KEY", "PASSWORD", "SECRET", "TOKEN"],
   fontSize: 14,
@@ -45,6 +47,7 @@ export type GeneralSettingsField =
   | "language"
   | "workDetail"
   | "busySend"
+  | "sideMenu"
   | "connection"
   | "commandEnvFilter"
   | "fontSize"
@@ -80,6 +83,7 @@ const READERS: {
     value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", "", refusal),
   workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", DEFAULT_GENERAL_SETTINGS.workDetail, refusal),
   busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", DEFAULT_GENERAL_SETTINGS.busySend, refusal),
+  sideMenu: (value) => oneOf(value, SIDE_MENU_MODES, "sideMenu", DEFAULT_GENERAL_SETTINGS.sideMenu, refusal),
   connection: (value) =>
     oneOf(value, CONNECTION_TYPES, "connection", DEFAULT_GENERAL_SETTINGS.connection, refusal),
   commandEnvFilter,

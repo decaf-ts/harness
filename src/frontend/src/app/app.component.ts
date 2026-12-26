@@ -11,7 +11,6 @@ import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
 import { SLOT_REGISTRY, DcfHarnessSlotOutletComponent } from "@decaf-ts/harness-core/ui/slots";
 import { HarnessPreferencesService } from "@harness/ui";
-import { ShellMenuFooterComponent } from "./components/menu-footer/shell-menu-footer.component";
 import { appTheme } from "./app.theme";
 import { MenuService } from "./services/menu.service";
 import {
@@ -20,8 +19,6 @@ import {
 } from "./components/shell/slot.directive";
 import type { ShellSlot } from "./components/shell/slot.directive";
 import { RootShellComponent } from "./components/shell/root-shell.component";
-import { Router } from "@angular/router";
-import { setHarnessApiToken } from "./services/harness-api.client";
 
 /** Regions rendered through slot outlets; `main` stays the router outlet. */
 const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter(
@@ -35,7 +32,6 @@ const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter(
     RootShellComponent,
     ShellSlotDirective,
     DcfHarnessSlotOutletComponent,
-    ShellMenuFooterComponent,
     DcfTranslatePipe,
     IonRouterOutlet,
   ],
@@ -48,7 +44,6 @@ export class AppComponent {
   private readonly registry = inject(SLOT_REGISTRY);
   /** Loads the workspace/branding preferences once at app boot. */
   private readonly preferences = inject(HarnessPreferencesService);
-  private readonly router = inject(Router);
   private readonly slotRevision = signal(0);
 
   constructor() {
@@ -70,15 +65,5 @@ export class AppComponent {
   protected hasSlotEntries(slot: ShellSlot): boolean {
     this.slotRevision();
     return this.registry.entriesOfSlot(`shell.${slot}`).length > 0;
-  }
-
-  /**
-   * @description Handles the shell logout action.
-   * @summary Clears the stored bearer token and opens the login page.
-   * @returns {Promise<void>} resolves after navigation completes.
-   */
-  protected async handleLogout(): Promise<void> {
-    setHarnessApiToken(undefined);
-    await this.router.navigateByUrl("/login");
   }
 }

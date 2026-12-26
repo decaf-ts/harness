@@ -14,8 +14,6 @@ import {
   Component,
   computed,
   inject,
-  input,
-  output,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router } from "@angular/router";
@@ -28,6 +26,7 @@ import {
   NgxMenuService,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessThemeModeComponent } from "@harness/ui";
+import { setHarnessApiToken } from "../../services/harness-api.client";
 import type { IShellMenuFooterTheme } from "./theme";
 import {
   shellMenuFooterLangToggleTheme,
@@ -64,15 +63,6 @@ export class ShellMenuFooterComponent {
   /** Whether the menu rail is currently collapsed. */
   protected readonly collapsed = this.menuService.collapsed;
 
-  /** Whether the theme control renders. */
-  readonly showTheme = input(true);
-  /** Whether the language control renders. */
-  readonly showLanguage = input(true);
-  /** Whether the settings button renders. */
-  readonly showSettings = input(true);
-  /** Whether the logout button renders. */
-  readonly showLogout = input(true);
-
   /** Current route path, without query or fragment. */
   private readonly path = toSignal(
     this.router.events.pipe(
@@ -90,19 +80,16 @@ export class ShellMenuFooterComponent {
   });
   /** Theme control after the route rule. */
   readonly themeShown = computed(
-    () => this.showTheme() && this.section() !== "settings"
+    () => this.section() !== "settings"
   );
   /** Language control after the route rule. */
   protected readonly languageShown = computed(
-    () => this.showLanguage() && this.section() === "default"
+    () => this.section() === "default"
   );
   /** Settings button after the route rule (hidden only in Settings itself). */
   protected readonly settingsShown = computed(
-    () => this.showSettings() && this.section() !== "settings"
+    () => this.section() !== "settings"
   );
-
-  /** Emitted when the logout button is clicked. */
-  readonly logoutEvent = output<void>();
 
   /**
    * @description Expands the rail before the language dropdown opens when collapsed.
@@ -123,10 +110,11 @@ export class ShellMenuFooterComponent {
   }
 
   /**
-   * @description Emits {@link ShellMenuFooterComponent.logoutEvent}.
+   * @description Clears the stored bearer token and opens the login page.
    * @returns {void}
    */
   protected handleLogout(): void {
-    this.logoutEvent.emit();
+    setHarnessApiToken(undefined);
+    void this.router.navigateByUrl("/login");
   }
 }

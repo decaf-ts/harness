@@ -17,7 +17,8 @@ import {
   input,
   provideEnvironmentInitializer,
 } from '@angular/core';
-import { NavigationStart, Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { NgxMenuService } from '@decaf-ts/for-angular';
 import { provideIonicAngular } from '@ionic/angular';
 import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
 import { AppComponent } from '../../../frontend/src/app/app.component';
@@ -29,7 +30,7 @@ import { SESSIONS } from './sessions';
 import type { MockSession } from './session-fixture';
 
 /** Storage key of the sidebar choice; the story clears it so every run starts expanded. */
-const SIDEBAR_STATE_KEY = 'harness.shell-sidebar.v1';
+const SIDEBAR_STATE_KEY = NgxMenuService.STORAGE_MENU_STATE_KEY;
 
 /**
  * @description Host component of every page story: navigates the real application to an address.
@@ -49,13 +50,6 @@ export class MockAppComponent {
 
   constructor() {
     const router = inject(Router);
-    const destroyRef = inject(DestroyRef);
-    // The application stores the library's auto-collapse after Settings (BUG-24-12-2026-09);
-    // the story drops it on each navigation so the Workspace rail stays expanded and listed.
-    const subscription = router.events.subscribe((event) => {
-      if (event instanceof NavigationStart) clearSidebarState();
-    });
-    destroyRef.onDestroy(() => subscription.unsubscribe());
     effect(() => void router.navigateByUrl(this.url()));
   }
 }

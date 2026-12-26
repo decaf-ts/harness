@@ -35,19 +35,17 @@
       }
     </ngx-decaf-button>
   }
-  @if (showLogout()) {
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="collapsed() ? theme.actionCollapsed : theme.action"
-      [ariaLabel]="'shell.menuFooter.logout' | translate"
-      data-testid="shell-menu-footer-logout"
-      (clickEvent)="handleLogout()"
-    >
-      <ngx-decaf-icon name="logout" size="small" aria-hidden="true" />
-      @if (!collapsed()) {
-        <span>{{ "shell.menuFooter.logout" | translate }}</span>
-      }
-    </ngx-decaf-button>
-  }
+  <ngx-decaf-button
+    type="button"
+    [unstyled]="true"
+    [className]="collapsed() ? theme.actionCollapsed : theme.action"
+    [ariaLabel]="'shell.menuFooter.logout' | translate"
+    data-testid="shell-menu-footer-logout"
+    (clickEvent)="handleLogout()"
+  >
+    <ngx-decaf-icon name="logout" size="small" aria-hidden="true" />
+    @if (!collapsed()) {
+      <span>{{ "shell.menuFooter.logout" | translate }}</span>
+    }
+  </ngx-decaf-button>
 </div>
