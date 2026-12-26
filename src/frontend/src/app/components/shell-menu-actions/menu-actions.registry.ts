@@ -1,13 +1,13 @@
 /**
  * @module app/components/shell-menu-actions/menu-actions.registry
- * @description App-side registry of the actions rendered in the Workspace sidebar header.
+ * @description App-side registry of the actions rendered in the Workspace sidebar actions area.
  * @summary Module-level signal registry in the style of `ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`.
  * Each entry carries a stable id, an i18n label key, a Tabler icon, an order and either a route
  * or a handler; registering returns a disposer. The registry is seeded with ONLY the Home action.
  */
 import { InjectionToken, signal } from '@angular/core';
 
-/** One action rendered in the sidebar header actions area. */
+/** One action rendered in the sidebar actions area. */
 export interface IMenuAction {
   /** Stable unique id; also the dedupe key and the button `data-testid` suffix. */
   readonly id: string;
@@ -31,7 +31,7 @@ const registered = signal<readonly IMenuAction[]>([]);
 export const menuActions = registered.asReadonly();
 
 /**
- * @description Registers an action in the sidebar header actions area.
+ * @description Registers an action in the sidebar actions area.
  * @summary Registering an id that already exists replaces the previous entry.
  * @param {IMenuAction} entry - Action to register.
  * @returns {() => void} Disposer that removes the entry.

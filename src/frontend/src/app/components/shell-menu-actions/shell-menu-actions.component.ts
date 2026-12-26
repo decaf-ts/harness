@@ -1,9 +1,9 @@
 /**
  * @module app/components/shell-menu-actions
- * @description Sidebar header actions area.
+ * @description Sidebar actions area.
  * @summary Renders the entries of {@link menuActions} as icon buttons in `order`: the first
  * {@link MAX_INLINE_ACTIONS} inline, the rest grouped in an overflow "..." button backed by the
- * library dropdown. In `list` display mode on an expanded or pinned sidebar the same actions
+ * library dropdown. In `list` display mode on an open sidebar the same actions
  * render as a vertical list of labelled rows with no overflow button; the collapsed rail always
  * falls back to icons. Route entries navigate through the Angular router; handler entries call
  * their callback. Only the Home action is seeded by the registry.
@@ -40,7 +40,7 @@ export const MAX_INLINE_ACTIONS = 4;
 const OVERFLOW_MENU_ID = "shell-menu-actions-overflow-menu";
 
 /**
- * @description Sidebar header actions area driven by {@link menuActions}.
+ * @description Sidebar actions area driven by {@link menuActions}.
  * @class ShellMenuActionsComponent
  */
 @Component({

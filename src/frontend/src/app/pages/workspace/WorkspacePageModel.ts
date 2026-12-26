@@ -3,7 +3,7 @@
  * @description Route model of the Workspace page.
  * @summary Rendered by the default lazy page through the route's `model` loader. Every part is declared with
  * `@uislot(Component)`: `main` is the page body the engine draws; the others are mounted by `PageSlotsService`
- * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
+ * into the matching shell region (`top`, `right`) or, for `left`, the middle of the menu.
  * The right region is the tabbed panel host (`HarnessRightPanelComponent`): importing the panel
  * registration modules exposes the inspector, files and browser entries it lists as launcher
  * cards and tabs. The panels of the plugins of `HARNESS_PLUGINS` come with `provideHarnessPlugins`.

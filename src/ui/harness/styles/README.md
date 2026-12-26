@@ -70,7 +70,7 @@ documents them.
 
 The app-level menu rules in `src/frontend/src/global.scss` stay in place and
 are referenced, not duplicated, here: `.dcf-menu-nav` scrollbar gutter, the
-width-only panel transition (including `[data-menu-instant]`), and the footer
+width-only panel transition (`[data-menu-instant]` is no longer set), and the footer
 divider removal on `ngx-decaf-imenu .dcf-menu-footer`.
 
 ## Adding a variable later

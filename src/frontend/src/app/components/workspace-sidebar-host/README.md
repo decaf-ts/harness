@@ -2,8 +2,8 @@
 
 App-side host of the Workspace page `left` slot (`WorkspacePageModel`). It renders
 `ngx-decaf-harness-workspace-sidebar` and owns the sessions-list actions shown on the shell
-menu header's own-line actions row below the logo line (icons or list mode) and below the
-logo/toggle slot in the collapsed rail.
+actions row in the middle of the menu (icons or list mode), which keeps Home in the collapsed
+rail.
 
 ## Behavior
 
@@ -18,4 +18,4 @@ logo/toggle slot in the collapsed rail.
 - The shell does not mount the page left part in the collapsed rail, so the rail shows Home
   only and the disposers run when the sidebar collapses.
 - The root wrapper is `display: contents` so the sidebar stays the direct layout child of the
-  menu header stack.
+  middle of the menu.

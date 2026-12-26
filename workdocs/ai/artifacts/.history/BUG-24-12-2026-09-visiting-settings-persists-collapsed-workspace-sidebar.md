@@ -11,3 +11,5 @@ date: 2026-12-24
 **Cause.** The shell treats the library's automatic collapse on navigation as a user choice whenever no page left part is shown. The comment on `storeSidebar()` only skips the breakpoint-driven case below the split pane; it does not skip the auto-collapse of `handleNavigationEnd()`. Seen in the real application and in the `Pages/Workspace` story, which boots the same `RootShellComponent` and `PageSlotsService`; the mock page clears its own stored sidebar choice so the story starts clean.
 
 **Check.** Start with no stored sidebar state, open `#/settings`, navigate back to `#/workspace/ws-ops` and confirm the menu stays expanded with the session list, including after reload.
+
+**Resolved** in ce6bcef9 (one shell, the library's); guarded by `mock-app.spec.ts`, `keeps the menu open from Settings to the Workspace`.

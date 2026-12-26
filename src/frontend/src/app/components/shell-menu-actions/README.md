@@ -1,9 +1,8 @@
 # ShellMenuActionsComponent
 
-Sidebar header actions area rendered in the Workspace left sidebar header
-(`root-shell.component.html`, `menuHeaderLogo`), on its own row below the logo row and above the
-page-left header in every expanded or pinned state, and below the logo/toggle slot in the
-collapsed rail.
+Actions area of the Workspace page, first in the middle of the menu
+(`root-shell.component.html`, `menuMain`), above the left part of the page; in the collapsed rail it
+keeps Home.
 
 ## API
 
@@ -17,9 +16,8 @@ collapsed rail.
 
 ## Behavior
 
-- On an expanded or pinned sidebar the actions render on their own row below the logo row (the
-  logo row holds only the icon logo and the collapse/pin button at its end) and above the
-  workspace selector, in both `icons` and `list` modes.
+- On an open sidebar the actions render above the workspace selector, in both `icons` and `list`
+  modes. The logo row and the collapse button are the library's.
 - In `icons` mode the first 4 actions render inline as icon buttons
   (`ngx-decaf-button`, `data-testid="shell-menu-action-<id>"`). On the workspace route the
   sidebar host registers search, refresh and new session after Home (orders 1-3), so all four
@@ -27,13 +25,13 @@ collapsed rail.
   opening the library `ngx-decaf-dropdown` with `ngx-decaf-dropdown-item` rows (route navigates;
   otherwise `handler` runs).
 - In `list` mode (`HarnessPreferencesService.workspace().sidebarActions === "list"`) the same
-  registered actions render as a vertical list of labelled rows in that same own-line slot,
+  registered actions render as a vertical list of labelled rows in that same slot,
   with no overflow button (`data-testid="shell-menu-action-row-<id>"`). Each row renders the
   icon, the translated label and, when the action names a shortcut with a bound key lookup, the
   shortcut keys right-aligned (`data-testid="shell-menu-action-shortcut"`); rows with no
   shortcut or an unbound one render no shortcut text. A row runs the same route or handler as
   the icon button.
-- In the collapsed rail the actions sit 4 px below the 36px logo/toggle slot and `list` mode
+- In the collapsed rail `list` mode
   falls back to the icon buttons (the rail has no room for labels). The mode switch is
   signal-driven and needs no reload.
 - Every button carries a translated `aria-label`; icon-only buttons also carry the library tooltip.

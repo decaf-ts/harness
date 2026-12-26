@@ -1,11 +1,11 @@
 /**
  * @module app/components/workspace-sidebar-host/workspace-sidebar-host.component
  * @description Host of the Workspace page left slot.
- * @summary Mounted as the `left` shell menu header entry of `WorkspacePageModel`. Renders
+ * @summary Mounted as the `left` left part in the middle of the menu, entry of `WorkspacePageModel`. Renders
  * `ngx-decaf-harness-workspace-sidebar` and, while mounted, registers the three sessions-list
- * actions (search, refresh, new session) on the logo line through `registerMenuAction`; the
+ * actions (search, refresh, new session) in the actions row through `registerMenuAction`; the
  * handlers call the sidebar's public `toggleSearch()`, `refresh()` and `newSession()` methods.
- * On destroy it runs its disposers so the header returns to the seeded Home action only. The
+ * On destroy it runs its disposers so the row returns to the seeded Home action only. The
  * shell does not mount the page left part in the collapsed rail, so the rail shows Home only.
  * @class WorkspaceSidebarHostComponent
  * @memberOf module:app/components/workspace-sidebar-host/workspace-sidebar-host.component

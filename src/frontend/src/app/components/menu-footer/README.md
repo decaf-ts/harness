@@ -1,12 +1,11 @@
 # ShellMenuFooterComponent
 
-App-level tools projected by `AppComponent` into the root shell left menu footer slot
-(`menuFooter`).
+App-level tools projected by `AppComponent` into the footer of the menu of the library
+shell, given by `DECAF_MENU_CONFIG` (`app.config.ts`).
 
 ## API
 
-- `logoutEvent` (`output<void>`) — emitted by the logout button.
-- `showTheme`, `showLanguage`, `showSettings`, `showLogout` (`input<boolean>`, default `true`) — per-control visibility.
+No inputs and no outputs.
 
 ## Behavior
 
@@ -20,10 +19,9 @@ App-level tools projected by `AppComponent` into the root shell left menu footer
   so it renders as a 36px square like the other rail controls. Clicking it in the collapsed rail
   expands the menu first.
 - Settings navigates to the `settings` route.
-- Logout only emits `logoutEvent`. **TODO:** wire it to the future auth/logout handler; no auth
-  service exists in this app yet.
+- Logout signs out itself: it clears the stored bearer token and opens `/login`.
 - The component reads `NgxMenuService.collapsed()`: expanded shows labels, collapsed renders
   icon-only 36px controls centred in the 48px rail with 4px gaps. In the mobile drawer the menu
   is expanded, so the controls render with labels in the drawer footer.
 - The toolbar paints the solid menu surface (`bg-white dark:bg-gray-900`) in both rail states, so
-  content in the menu header (the `/workspace` sessions list) never shows through the footer.
+  content in the middle of the menu (the `/workspace` sessions list) never shows through the footer.
