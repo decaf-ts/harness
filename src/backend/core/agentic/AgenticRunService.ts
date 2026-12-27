@@ -7,6 +7,7 @@ import type { AgentProfileView } from "../studio/types";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { ResolvedAgentHierarchyNode } from "../hierarchy/types";
 import type { ProjectService } from "../project/ProjectService";
+import { TaskError } from "../task/errors";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import {
   AgentLoopService,
@@ -519,8 +520,9 @@ export class AgenticRunService extends Service {
    * @summary Prefers an explicit `workspaceId`; otherwise asks the project
    * service for the workspace of `projectId` when the project has one. A
    * resolved workspace is validated with `WorkspaceRegistry.requireRoot` before
-   * anything is created, so an unknown workspace fails with `404`. A missing
-   * project lookup leaves the run without a workspace.
+   * anything is created, so an unknown workspace fails with `404`. A project
+   * that does not exist leaves the run without a workspace; any other project
+   * lookup failure propagates.
    * @param {AgenticRunRequest} request - the run start request.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<string | undefined>} the validated workspace id, if any.
@@ -542,8 +544,9 @@ export class AgenticRunService extends Service {
       const projects = Service.get<ProjectService>("harness-projects");
       const project = await projects.get(projectId, ...args);
       workspaceId = optionalText(project?.workspaceId);
-    } catch {
-      return undefined;
+    } catch (error: unknown) {
+      if (error instanceof TaskError && error.code === 404) return undefined;
+      throw error;
     }
     if (!workspaceId) return undefined;
     await this.workspaces.requireRoot(workspaceId);
