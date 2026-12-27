@@ -48,11 +48,9 @@
   `HarnessSessionFollower` (`src/frontend/src/app/transport/session.follower.ts`): the application binds it to `HARNESS_SESSION_FOLLOWER` of `@harness/ui`
   (`src/ui/harness/workspaces/session-follower.ts`), which `WorkspaceService` and the chat transport use; it reads `GET /sessions/:id/history?after=<last seq>`
   and hands each durable event once and each text piece once.
-- `src/ui/services/live.service.ts` and `live-stream.ts`: the one WebSocket of the browser tab and the base class of every live stream of a screen
-  (`DcfHarnessLiveStream`, exported by `@decaf-ts/harness-core/ui/shell`; the server half is `LiveStream` of the plugin sdk). `LIVE_TRANSPORT` picks the
-  carrier for the whole tab and is `"sse"`: today's streams run and no WebSocket opens. These classes take nothing new: they are a closed
-  list that only gets shorter. Besides `connection/WebSocketDispatcher.ts`, no other
-  file creates a WebSocket (`tests/unit/structure/persistent-connections.test.ts`).
+- `src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
+  (`tests/unit/structure/persistent-connections.test.ts`). What arrives by itself goes through `HARNESS_UPDATES` and a source of
+  `harness-update-sources`.
 - `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`

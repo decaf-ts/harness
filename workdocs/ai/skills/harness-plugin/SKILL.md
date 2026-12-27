@@ -323,8 +323,8 @@ Heavier backend example: `plugins/terminal/src/backend/` (services with
   do not pass the limit. End it when its tab or session closes, when the session is archived, when the plugin is turned off and
   when the server stops, also when the end arrives while it is still starting. Example:
   `plugins/terminal/src/backend/services/TerminalLiveService.ts`.
-- **A live stream** ends with the plugin and with the server, and drops a reader that stopped reading. Test the stop with a real
-  process and an open stream.
+- **A source of updates** ends with the plugin and with the server, and drops a reader that stopped reading. Test the stop with a real
+  process and an open item.
 - **A command never receives the environment of the server.** Build its `env` with `ctx.commandEnvironment` (capability `services`):
   `childEnvironment({ ...explicit })` for Node's `spawn` and a PTY, `isolatedEnvironment(childEnvironment({ ...explicit }))` for a runner
   of `@decaf-ts/integrations`, which spreads what it receives over `process.env`. Never a list of names of the plugin, and never `llm`

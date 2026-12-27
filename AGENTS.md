@@ -237,8 +237,6 @@ src/
       events/    EventBus (five dispatch modes), live observables
       registry/  HarnessRegistry capability locator
       updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages; an update says changed or carries one piece (`changed(data)`)
-      live/      the live streams offered to the WebSocket, by name (`harness-live`); while `LIVE_TRANSPORT` is `"sse"`,
-                 screens open their own event streams (`readSseStream`; files, git and terminal, for example)
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
                  SessionDataService (sessionData.ts), forks, compaction, titles,
@@ -254,9 +252,8 @@ src/
                  (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
-                 `plugins/core/src/ui/connection`), the old live channel, which takes nothing new
-                 (`live/`, one WebSocket per browser tab at `/live`, unused while `LIVE_TRANSPORT` is `"sse"`), command dispatcher,
-                 feedback and SessionExportService, bootstrap
+                 `plugins/core/src/ui/connection`; `UpdatesDoor` is the one upgrade door of `/updates`, with the Host and Origin rules, the Node
+                 check and `503` while stopping), command dispatcher, feedback and SessionExportService, bootstrap
     acp/         ACP JSON-RPC server/client over the SDK runtime
     sdk/         SDK JSON-RPC protocol, server runtime and client
     cli/         `harness` command line (`bin.ts` is the executable entry)

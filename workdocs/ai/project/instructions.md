@@ -56,7 +56,7 @@ subject is `DECAF-895 <summary>`.
     holds whatever is stored; a plugin with nothing special writes no constructor. The skills must let whoever makes a plugin decide this alone
     (skill `harness-plugin`, `references/updates.md`).
   - Order, one step at a time and each one tested by the owner: Files (done), Git, notices and files extras, conversation, workflow with agentic runs and recovery,
-    terminal and live image; then the old WebSocket goes away.
+    terminal and live image; the old WebSocket is gone.
   - Refused: one stream class per kind, the type chosen by the front end, names with "Live", repeated code, the design of AD-088 to AD-090.
 - Workspace sidebar (2026-12-26, owner). Home, Settings and Workspace wrap the shell of for-angular (`menuMain`, `main`), never copy it; our panels stay.
   The look of the menu is the library's (only `--dcf-menu-*` tokens here, no `menu.css`); no CSS written over CSS. How the menu opens is `GeneralSettings.sideMenu`, for every page,

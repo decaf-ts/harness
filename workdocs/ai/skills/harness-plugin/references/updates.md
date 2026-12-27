@@ -100,7 +100,8 @@ Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smalles
 
 ## Never
 
-- `WebSocket`, `EventSource`, `readSseStream` or a `fetch` of an event stream in a screen or plugin.
+- Opening a connection, an event stream or a class for the type in a screen or plugin: the screen asks `HARNESS_UPDATES` and the
+  server registers a source of `harness-update-sources`.
 - An address or a type of connection in a screen.
-- `registerLive`, `LiveStream`, `DcfHarnessLiveStream`, `LIVE_TRANSPORT` or `enableSse` in new code.
+- Offering a live stream by name, choosing the carrier of the page, or enabling the old SSE bridge in new code.
 - Asking again on a timer what an update can tell.
