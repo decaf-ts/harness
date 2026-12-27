@@ -373,7 +373,8 @@ values only.
   a failed `tool/result`.
 - Every way to a skill asks `chosenSkills` (`skills/chosenSkills.ts`, over
   `AgentProfileService.skillsForSession`): the catalogue, the `skill` tool and a
-  message that starts with `/name`. A chosen skill that is missing is left out,
+  message that starts with `/name`; the memory plugin asks the same service
+  before it shows a stored skill. A chosen skill that is missing is left out,
   another is refused, and an agent that cannot be read has none.
 - The approval mode is stored once by `PermissionPresetService.startAgent`, before
   the first turn of the conversation born for the agent (the call also stores it as
@@ -383,7 +384,8 @@ values only.
   `PermissionPresetService.effective` keeps a child never wider than its parent.
   `PermissionPresetService` also answers a preset with no conversation: device
   ceiling and wider-than-default. A call that fails while establishing the child
-  removes the child conversation.
+  removes the child conversation. A person changes a mode only through
+  `selectForPerson`, with the device ceiling and the human check.
 - A turn carries the text of the agent apart from the harness prompt as
   `LlmRequest.agentInstructions` and the project-instructions switch as
   `LlmRequest.projectInstructions`; a provider with its own prompt (a CLI)
