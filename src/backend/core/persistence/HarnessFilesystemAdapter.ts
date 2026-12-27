@@ -17,11 +17,19 @@ import { HarnessPersistenceLock, withDeleteLock } from "./persistenceLock";
  * coerces them back to Date instances before constructing a model so reads,
  * queries, and updates validate against the model's declared types after a
  * restart. Its table locks are {@link HarnessPersistenceLock} by default, so the
- * lock left by a dead server does not block every later write.
+ * lock left by a dead server does not block every later write. Writers of one
+ * table run one after another here, because the library's index files hold a
+ * whole-table snapshot and concurrent writes could restore an entry already
+ * removed; a delete drops the index entry before the record file so a stop
+ * between the two files leaves the row for the next delete instead of an index
+ * entry naming a record that is gone.
  * @class HarnessFilesystemAdapter
  * @category Persistence
  */
 export class HarnessFilesystemAdapter extends FilesystemAdapter {
+  /** Tail of the writers of each table, by table name. */
+  private readonly writers = new Map<string, Promise<void>>();
+
   constructor(
     conf: FilesystemConfig = { user: "harness" } as FilesystemConfig,
     alias?: string
@@ -34,12 +42,65 @@ export class HarnessFilesystemAdapter extends FilesystemAdapter {
     );
   }
 
+  /** Runs one write after the previous write of the same table, whether it failed. */
+  private exclusive<T>(tableName: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.writers.get(tableName) ?? Promise.resolve();
+    const run = previous.then(work, work);
+    this.writers.set(tableName, run.then(() => undefined, () => undefined));
+    return run;
+  }
+
+  /** Drops the index entries of one id (the library keeps that method private in TypeScript). */
+  private dropIndexes(
+    clazz: Constructor<Model>,
+    tableName: string,
+    id: PrimaryKeyType
+  ): Promise<void> {
+    return (
+      this as unknown as {
+        removeIndexesForRecord(
+          clazz: Constructor<Model>,
+          tableName: string,
+          id: PrimaryKeyType,
+          record?: Record<string, any>
+        ): Promise<void>;
+      }
+    ).removeIndexesForRecord(clazz, tableName, id);
+  }
+
+  /** Writes the index entries of one record again (the library method is private in TypeScript). */
+  private syncIndexes(
+    clazz: Constructor<Model>,
+    tableName: string,
+    id: PrimaryKeyType,
+    record: Record<string, any>
+  ): Promise<void> {
+    return (
+      this as unknown as {
+        syncIndexesForWrite(
+          clazz: Constructor<Model>,
+          tableName: string,
+          id: PrimaryKeyType,
+          record: Record<string, any>
+        ): Promise<void>;
+      }
+    ).syncIndexesForWrite(clazz, tableName, id, record);
+  }
+
+  /** Whether a write failed because the disk has no room (a delete must still free space). */
+  private static diskFull(error: unknown): boolean {
+    const code = (error as NodeJS.ErrnoException)?.code ?? "";
+    return code === "ENOSPC" || code === "EDQUOT";
+  }
+
   /**
    * @description Create a record without keeping a failed disk write in memory
    * @summary The filesystem adapter inserts the record into its in-memory table
    * before writing it to disk. When the write fails (for example, a full disk),
    * a newly inserted record is removed from that table so it cannot appear in
-   * reads until restart; an existing row is left untouched.
+   * reads until restart; an existing row is left untouched. Creates of one
+   * table run one after another so their index updates cannot overwrite each
+   * other out of order.
    * @template M - the model type.
    * @param {Constructor<M>} clazz - the model class.
    * @param {PrimaryKeyType} id - the primary key of the record.
@@ -54,24 +115,27 @@ export class HarnessFilesystemAdapter extends FilesystemAdapter {
     ...args: ContextualArgs<RamContext>
   ): Promise<Record<string, any>> {
     const tableName = Model.tableName(clazz);
-    try {
-      return await super.create(clazz, id, model, ...args);
-    } catch (error) {
-      if (
-        !(error instanceof ConflictError) &&
-        this.client.get(tableName)?.get(id) === model
-      ) {
-        this.client.get(tableName)?.delete(id);
+    return this.exclusive(tableName, async () => {
+      try {
+        return await super.create(clazz, id, model, ...args);
+      } catch (error) {
+        if (
+          !(error instanceof ConflictError) &&
+          this.client.get(tableName)?.get(id) === model
+        ) {
+          this.client.get(tableName)?.delete(id);
+        }
+        throw error;
       }
-      throw error;
-    }
+    });
   }
 
   /**
    * @description Update a record without keeping a failed disk write in memory
    * @summary The filesystem adapter replaces the in-memory row before writing
    * it to disk. When the write fails, the previous row is restored if this call
-   * still owns the table entry.
+   * still owns the table entry. Updates of one table run one after another so
+   * their index updates cannot overwrite each other out of order.
    * @template M - the model type.
    * @param {Constructor<M>} clazz - the model class.
    * @param {PrimaryKeyType} id - the primary key of the record.
@@ -86,24 +150,31 @@ export class HarnessFilesystemAdapter extends FilesystemAdapter {
     ...args: ContextualArgs<RamContext>
   ): Promise<Record<string, any>> {
     const tableName = Model.tableName(clazz);
-    const previous = this.client.get(tableName)?.get(id);
-    try {
-      return await super.update(clazz, id, model, ...args);
-    } catch (error) {
-      const table = this.client.get(tableName);
-      if (previous !== undefined && table?.get(id) === model) {
-        table.set(id, previous);
+    return this.exclusive(tableName, async () => {
+      const previous = this.client.get(tableName)?.get(id);
+      try {
+        return await super.update(clazz, id, model, ...args);
+      } catch (error) {
+        const table = this.client.get(tableName);
+        if (previous !== undefined && table?.get(id) === model) {
+          table.set(id, previous);
+        }
+        throw error;
       }
-      throw error;
-    }
+    });
   }
 
   /**
    * @description Delete a record, also on a full disk
-   * @summary The delete frees space, so its table lock may be taken without
-   * room for the owner (see {@link withDeleteLock}). When the file removal
-   * fails while the record is still on disk, the row returns to the in-memory
-   * table.
+   * @summary The index entry leaves before the record file: a stop between the
+   * two leaves a row without its index entry, which the next delete finds and
+   * removes, never an entry naming a record that is gone. On a full disk the
+   * index drop may fail first; the delete goes on and frees the record file as
+   * before. Deletes of one table run one after another so their index writes
+   * cannot land out of order. The delete frees space, so its table lock may be
+   * taken without room for the owner (see {@link withDeleteLock}). When the file
+   * removal fails while the record is still on disk, the row returns to the
+   * in-memory table and its index entry is written again.
    * @template M - the model type.
    * @param {Constructor<M>} clazz - the model class.
    * @param {PrimaryKeyType} id - the primary key of the record.
@@ -116,23 +187,35 @@ export class HarnessFilesystemAdapter extends FilesystemAdapter {
     ...args: ContextualArgs<RamContext>
   ): Promise<Record<string, any>> {
     const tableName = Model.tableName(clazz);
-    const previous = this.client.get(tableName)?.get(id);
-    try {
-      return await withDeleteLock(() => super.delete(clazz, id, ...args));
-    } catch (error) {
-      const table = this.client.get(tableName);
-      if (
-        previous !== undefined &&
-        table &&
-        !table.has(id) &&
-        existsSync(
-          join(this.getTablePath(tableName), `${encodeURIComponent(String(id))}.json`)
-        )
-      ) {
-        table.set(id, previous);
+    return this.exclusive(tableName, async () => {
+      const previous = this.client.get(tableName)?.get(id);
+      try {
+        try {
+          await this.dropIndexes(clazz, tableName, id);
+        } catch (error) {
+          // A full disk has no room for the index file; the record removal below frees some.
+          // The failed write left the library's index copy without the entry, so put it back:
+          // the delete's own index update then writes the file after the record file is gone.
+          if (!HarnessFilesystemAdapter.diskFull(error)) throw error;
+          const record = this.client.get(tableName)?.get(id);
+          if (record) await this.syncIndexes(clazz, tableName, id, record).catch(() => undefined);
+        }
+        return await withDeleteLock(() => super.delete(clazz, id, ...args));
+      } catch (error) {
+        const table = this.client.get(tableName);
+        if (
+          previous !== undefined &&
+          table &&
+          existsSync(
+            join(this.getTablePath(tableName), `${encodeURIComponent(String(id))}.json`)
+          )
+        ) {
+          if (!table.has(id)) table.set(id, previous);
+          await this.syncIndexes(clazz, tableName, id, previous).catch(() => undefined);
+        }
+        throw error;
       }
-      throw error;
-    }
+    });
   }
 
   override revert<M extends Model>(
