@@ -1,0 +1,15 @@
+#!/bin/sh
+# Remove the AppArmor rule on package removal; leave it in place on updates so
+# the postinst can replace its text.
+set -eu
+
+RULE="decaf-harness-bwrap"
+TARGET="/etc/apparmor.d/$RULE"
+
+[ "${1:-}" = "remove" ] || exit 0
+
+PARSER="$(command -v apparmor_parser 2>/dev/null || true)"
+if [ -n "$PARSER" ] && [ -f "$TARGET" ]; then
+  "$PARSER" -R "$TARGET" >/dev/null 2>&1 || true
+fi
+rm -f "$TARGET"

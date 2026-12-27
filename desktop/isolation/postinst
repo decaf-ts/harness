@@ -1,0 +1,26 @@
+#!/bin/sh
+# Install the AppArmor rule for the packaged Bubblewrap program, when the
+# system can apply it. Any missing piece is left silently: the application
+# still opens and its confined commands fail closed with the usual notice.
+set -eu
+
+RULE="decaf-harness-bwrap"
+SOURCE="/usr/share/decaf-harness/apparmor/$RULE"
+TARGET="/etc/apparmor.d/$RULE"
+
+[ "${1:-}" = "configure" ] || exit 0
+[ -r "$SOURCE" ] || exit 0
+[ -d /etc/apparmor.d ] || exit 0
+[ -r /sys/module/apparmor/parameters/enabled ] || exit 0
+[ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null || true)" = "Y" ] || exit 0
+[ -f /etc/apparmor.d/abi/4.0 ] || exit 0
+PARSER="$(command -v apparmor_parser 2>/dev/null || true)"
+[ -n "$PARSER" ] || exit 0
+
+cp "$SOURCE" "$TARGET" 2>/dev/null || exit 0
+if "$PARSER" -r "$TARGET" >/dev/null 2>&1; then
+  echo "Installed AppArmor rule $TARGET"
+else
+  rm -f "$TARGET"
+  exit 0
+fi
