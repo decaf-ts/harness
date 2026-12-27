@@ -1,0 +1,52 @@
+<div [class]="resolvedTheme().root + ' ' + className()" [attr.data-testid]="testId()">
+  <div [class]="resolvedTheme().head">
+    @if (leading(); as tpl) {
+      <ng-container [ngTemplateOutlet]="tpl" />
+    }
+    @if (label()) {
+      <ngx-decaf-label
+        [for]="inputId()"
+        [label]="label()"
+        [required]="required()"
+        [className]="resolvedTheme().label"
+      ></ngx-decaf-label>
+    }
+    @if (showModes()) {
+      <div [class]="resolvedTheme().controls">
+        @for (entry of modes; track entry.id) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="mode() === entry.id ? resolvedTheme().toggleOn : resolvedTheme().toggle"
+            [ariaPressed]="mode() === entry.id"
+            [disabled]="disabled()"
+            [attr.data-testid]="modeTestId() + '-' + entry.id"
+            (clickEvent)="selectMode(entry.id)"
+          >
+            {{ entry.label | translate }}
+          </ngx-decaf-button>
+        }
+      </div>
+    }
+  </div>
+  <div [class]="boxClass()">
+    <div #mount [class]="resolvedTheme().host" [hidden]="previewing()" [attr.data-testid]="testId() + '-editor'"></div>
+    @if (previewing()) {
+      <div #previewBox [class]="resolvedTheme().preview" tabindex="0" [attr.data-testid]="testId() + '-preview'">
+        @if (previewTemplate(); as tpl) {
+          <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: value() }" />
+        } @else {
+          <ngx-decaf-harness-markdown [text]="value()"></ngx-decaf-harness-markdown>
+        }
+      </div>
+    }
+  </div>
+  @if (error()) {
+    <p [id]="errorId()" [class]="resolvedTheme().error" role="alert" [attr.data-testid]="testId() + '-error'">
+      {{ error() }}
+    </p>
+  }
+  @if (help()) {
+    <p [id]="helpId()" [class]="resolvedTheme().help">{{ help() }}</p>
+  }
+</div>

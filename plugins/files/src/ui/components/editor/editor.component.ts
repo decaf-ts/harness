@@ -1,15 +1,14 @@
 /**
  * @module harness-files/ui/components/editor/editor.component
  * @description Editor of one workspace file (`ngx-decaf-harness-file-editor`).
- * @summary CodeMirror with Ctrl/Cmd+S, unsaved,
- * saving, saved and failed states and a Preview/Edit switch for Markdown, JSON
- * Lines, HTML and the installed sheets preview. Grammars come from the `languages`
- * extra and the scroll position is kept between Preview and Edit. Unsaved
- * text stays with its file in the memory of the page (`helpers/buffers`), with
- * undo and cursor, and a draft in browser storage covers a reload. The files setting
- * `askUnsaved` (off by default) decides whether closing asks to discard. A save
- * carries the version the text was read with; a `409` asks before overwriting, and
- * a file deleted meanwhile is created again.
+ * @summary The shared `ngx-decaf-harness-text-editor` gives CodeMirror, Ctrl/Cmd+S, the Edit and
+ * Preview switch and the dark palette; this component keeps what belongs to a file: unsaved, saving,
+ * saved and failed states, the Preview of Markdown, JSON Lines, HTML and the installed sheets
+ * preview, quotes and the scroll position kept between Preview and Edit. Unsaved text stays with its
+ * file in the memory of the page (`helpers/buffers`), with undo and cursor, and a draft in browser
+ * storage covers a reload. The files setting `askUnsaved` (off by default) decides whether closing
+ * asks to discard. A save carries the version the text was read with; a `409` asks before
+ * overwriting, and a file deleted meanwhile is created again.
  * @class DcfHarnessFileEditorComponent
  * @category Harness Files
  */
@@ -26,6 +25,7 @@ import {
   effect,
   inject,
   input,
+  OnInit,
   output,
   signal,
   untracked,
@@ -36,26 +36,24 @@ import {
   DcfIconComponent,
   DcfTranslatePipe,
   Dynamic,
-  NgxMediaService,
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslateService } from "@ngx-translate/core";
-import { HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessTextEditorComponent, HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
+import type { TextEditorSelection } from "@decaf-ts/harness-core/ui";
 import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { linesOfSelection, quoteText } from "../../../shared/quotes";
 import type { QuoteLines } from "../../../shared/quotes";
 import { WORKSPACE_FILES_CHAT } from "../../transport/chat";
 import { clearDraft, readDraft, writeDraft } from "../../helpers/draft-backup";
 import { dropFileBuffer, fileBuffer, keepFileBuffer } from "../../helpers/buffers";
-import { createFileEditor } from "../../helpers/editor-setup";
-import { languageExtensionsFor } from "../../helpers/editor-languages";
+
 import { DOCUMENT_FRAME_TIMEOUT_MS, documentExtraFiles } from "../../helpers/document-frame";
 import type { DocumentCodeFile } from "../../helpers/document-frame";
 import { WORKSPACE_FILES_EXTRAS } from "../../transport/extras.transport";
 import { DcfHarnessFileFrameComponent } from "../frame/frame.component";
 import { mediaTypeOf, resolveWorkspaceLink } from "../../helpers/markdown-media";
-import type { FileEditorHandle, FileEditorSelection } from "../../helpers/editor-setup";
 import { WORKSPACE_FILES_TRANSPORT } from "../../transport/workspace.transport";
 import type { WorkspaceFilesContent } from "../../../shared/workspace-files";
 import { dcfHarnessFileEditorTheme } from "./theme";
@@ -70,6 +68,15 @@ const SCROLL_MEMORY = new Map<string, { preview?: number; edit?: number }>();
 /** The file the editor shows, as the content route answers it. */
 export type FileEditorContent = Required<Pick<WorkspaceFilesContent, "content" | "version" | "writable">>;
 
+/** What the callers and specs of the editor drive on the mounted view. */
+interface FileEditorView {
+  setText(text: string): void;
+  reveal(start: number, end: number): void;
+  scrollTop(): number;
+  setScrollTop(value: number): void;
+  snapshot(): { doc?: string };
+}
+
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-file-editor",
@@ -78,8 +85,9 @@ export type FileEditorContent = Required<Pick<WorkspaceFilesContent, "content" |
   imports: [
     DcfButtonComponent,
     DcfIconComponent,
-    DcfTranslatePipe,
     DcfHarnessFileFrameComponent,
+    DcfHarnessTextEditorComponent,
+    DcfTranslatePipe,
     HarnessFilePreviewComponent,
     NgStyle,
     NgTemplateOutlet,
@@ -87,15 +95,15 @@ export type FileEditorContent = Required<Pick<WorkspaceFilesContent, "content" |
   templateUrl: "./editor.component.html",
   styleUrl: "./editor.component.scss",
 })
-export class DcfHarnessFileEditorComponent {
+export class DcfHarnessFileEditorComponent implements OnInit {
   /** Tailwind class slots. */
   readonly theme: IDcfHarnessFileEditorTheme = dcfHarnessFileEditorTheme;
   private readonly transport = inject(WORKSPACE_FILES_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
-  private readonly media = inject(NgxMediaService);
   private readonly extras = inject(WORKSPACE_FILES_EXTRAS);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly textEditor = viewChild<DcfHarnessTextEditorComponent>(DcfHarnessTextEditorComponent);
 
   private readonly chat = inject(WORKSPACE_FILES_CHAT, { optional: true });
 
@@ -109,7 +117,7 @@ export class DcfHarnessFileEditorComponent {
   readonly reveal = input<QuoteLines | null>(null);
   /** Selection offered to the conversation, with where to draw the button. */
   protected readonly selection = signal<
-    (Pick<FileEditorSelection, "text" | "left" | "top"> & { lines?: QuoteLines }) | null
+    (Pick<TextEditorSelection, "text" | "left" | "top"> & { lines?: QuoteLines }) | null
   >(null);
   /** Whether the host takes quotes. */
   protected readonly canQuote = !!(this.chat?.addQuote || this.chat?.addText);
@@ -123,14 +131,14 @@ export class DcfHarnessFileEditorComponent {
   /** Text, version and writability read from the server. */
   readonly file = input.required<FileEditorContent>();
 
-  private readonly host = viewChild.required<ElementRef<HTMLElement>>("host");
-  private editor: FileEditorHandle | null = null;
   private destroyed = false;
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Editor text. */
   readonly text = signal("");
   private readonly savedText = signal("");
+  /** Cursor and undo history of an unsaved text, given to the editor when it mounts. */
+  protected readonly editorState = signal<{ doc?: string } | undefined>(undefined);
   private version = "";
   /** Whether the text differs from the saved one. */
   readonly dirty = computed(() => this.text() !== this.savedText());
@@ -160,14 +168,32 @@ export class DcfHarnessFileEditorComponent {
   protected readonly sheetsBytes = signal<ArrayBuffer | null>(null);
   /** Why the table preview could not load, or `null`. */
   protected readonly sheetsError = signal<string | null>(null);
-  protected readonly modes = [
-    { id: "preview", preview: true, key: "harness.workspaces.files.editor.preview" },
-    { id: "edit", preview: false, key: "harness.workspaces.files.editor.edit" },
-  ] as const;
 
   private readonly onUnload = (): void => this.flushDraft();
   /** Whether the person agreed to throw the unsaved text away. */
   private agreed = false;
+  /** Whether the first look at the preview kind was given; then the file opens as preview unless it had unsaved text. */
+  private firstPreview = true;
+  private restoredFromBuffer = false;
+  /** Whether the editor of the file was mounted and its first steps ran. */
+  private started = false;
+  /** Fixed at start: the inputs may already name another file when this one is destroyed. */
+  private key = "";
+  /** Key of the buffer once the file is mounted. */
+  private readonly shared = signal("");
+  /** The mounted editor view of the shared text editor, once CodeMirror is there. */
+  private readonly view: FileEditorView = {
+    setText: (text) => this.textEditor()?.setText(text),
+    reveal: (start, end) => this.textEditor()?.reveal(start, end),
+    scrollTop: () => this.textEditor()?.scrollTop() ?? 0,
+    setScrollTop: (value) => this.textEditor()?.setScrollTop(value),
+    snapshot: () => this.textEditor()?.snapshot() ?? { doc: this.text() },
+  };
+
+  /** The editor view, or `null` until it is mounted. */
+  protected get editor(): FileEditorView | null {
+    return this.started && this.textEditor()?.hasEditor() ? this.view : null;
+  }
 
   constructor() {
     window.addEventListener("beforeunload", this.onUnload);
@@ -179,7 +205,6 @@ export class DcfHarnessFileEditorComponent {
       this.flushDraft();
       if (untracked(() => fileBuffer(this.key))) this.keepState();
       this.destroyed = true;
-      this.editor?.destroy();
       for (const url of this.imageUrls) URL.revokeObjectURL(url);
     });
     effect(() => {
@@ -196,8 +221,8 @@ export class DcfHarnessFileEditorComponent {
       const path = this.path();
       untracked(() => this.moveDraft(path));
     });
+    // The same file open in another tab or session changes the one buffer.
     effect(() => {
-      // The same file open in another tab or session changes the one buffer.
       const buffer = fileBuffer(this.shared());
       if (!buffer) return;
       untracked(() => {
@@ -209,17 +234,25 @@ export class DcfHarnessFileEditorComponent {
       });
     });
     effect(() => {
-      const dark = this.media.isDarkModeSignal();
-      untracked(() => this.editor?.setDark(dark));
-    });
-    effect(() => {
       const lines = this.reveal();
       if (lines) untracked(() => this.showLines(lines));
     });
-    afterNextRender(() => void this.mount());
+    // A file that previews opens in Preview, once the extras say what previews; never a change of the person.
+    effect(() => {
+      if (this.previewKind() === null || !this.firstPreview) return;
+      this.firstPreview = false;
+      untracked(() => {
+        if (!this.restoredFromBuffer) this.previewing.set(true);
+      });
+    });
+    // Once CodeMirror of the shared editor is mounted: scroll, reveal and the draft of the file.
+    effect(() => {
+      if (this.started && this.textEditor()?.ready()) untracked(() => this.afterMount());
+    });
+    afterNextRender(() => void this.loadExtrasState());
   }
 
-  private async mount(): Promise<void> {
+  ngOnInit(): void {
     const file = this.file();
     this.key = `${this.root() || this.workspaceId()}::${this.path()}`;
     this.version = file.version;
@@ -235,46 +268,27 @@ export class DcfHarnessFileEditorComponent {
     if (buffer) this.version = buffer.version;
     this.savedText.set(buffer?.saved ?? text);
     this.text.set(buffer?.text ?? text);
+    this.editorState.set(buffer?.state?.doc === buffer?.text ? buffer?.state : undefined);
     this.shared.set(this.key);
-    await this.loadExtrasState();
-    if (this.destroyed) return;
-    this.previewing.set(!!this.previewKind() && !buffer);
-    const language = await languageExtensionsFor(this.path(), this.extras);
-    const editor = await createFileEditor({
-      parent: this.host().nativeElement,
-      path: this.path(),
-      text: buffer?.text ?? file.content,
-      state: buffer?.state?.doc === buffer?.text ? buffer?.state : undefined,
-      readOnly: !file.writable,
-      dark: untracked(() => this.media.isDarkModeSignal()),
-      language,
-      events: {
-        change: (text) => this.handleChange(text),
-        save: () => void this.save(),
-        select: (found) =>
-          this.selection.set(
-            found && {
-              text: found.text,
-              left: found.left,
-              top: found.top,
-              lines: { start: found.start, end: found.end },
-            }
-          ),
-      },
-    });
-    if (this.destroyed) {
-      editor.destroy();
-      return;
-    }
-    this.editor = editor;
+    this.restoredFromBuffer = !!buffer;
+    this.started = true;
+  }
+
+  /** First steps once the editor view is mounted: scroll, revealed lines and an offered draft. */
+  private afterMount(): void {
+    if (this.offered) return;
+    this.offered = true;
     this.restoreScroll();
     const lines = this.reveal();
     if (lines) this.showLines(lines);
-    if (!buffer) await this.offerDraft();
+    void this.offerDraft();
   }
+
+  private offered = false;
 
   /** Switches between Preview and Edit, keeping the scroll of each mode (AC 241). */
   protected handleMode(preview: boolean): void {
+    this.firstPreview = false;
     if (this.previewing() === preview) return;
     this.saveScroll();
     this.previewing.set(preview);
@@ -417,6 +431,18 @@ export class DcfHarnessFileEditorComponent {
     this.editor.reveal(lines.start, lines.end);
   }
 
+  /** Offers text selected in the editor; its lines only when it occurs once. */
+  protected handleSelection(found: TextEditorSelection | null): void {
+    this.selection.set(
+      found && {
+        text: found.text,
+        left: found.left,
+        top: found.top,
+        lines: { start: found.start, end: found.end },
+      }
+    );
+  }
+
   /** Offers text selected in the preview; its lines only when it occurs once. */
   protected handlePreviewSelect(event: MouseEvent): void {
     const text = window.getSelection()?.toString() ?? "";
@@ -472,9 +498,6 @@ export class DcfHarnessFileEditorComponent {
     this.editor?.setText(draft.text);
   }
 
-  /** Fixed at mount: the inputs may already name another file when this one is destroyed. */
-  private key = "";
-
   /** Takes the draft along when the open file is renamed. */
   private moveDraft(path: string): void {
     const next = `${this.root() || this.workspaceId()}::${path}`;
@@ -492,9 +515,6 @@ export class DcfHarnessFileEditorComponent {
     return this.key;
   }
 
-  /** Key of the buffer once the file is mounted. */
-  private readonly shared = signal("");
-
   private keep(): void {
     keepFileBuffer(this.key, { text: this.text(), saved: this.savedText(), version: this.version });
   }
@@ -506,7 +526,7 @@ export class DcfHarnessFileEditorComponent {
     if (state.doc === this.text()) keepFileBuffer(this.key, { ...untracked(() => fileBuffer(this.key))!, state });
   }
 
-  private handleChange(text: string): void {
+  protected handleChange(text: string): void {
     const changed = text !== this.text();
     this.text.set(text);
     if (changed && this.key) this.keep();

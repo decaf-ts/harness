@@ -6,6 +6,8 @@
  * lands in the first load of the client. Nothing here may import a component.
  */
 export { HarnessPlugin } from "./plugin/plugin";
+export { HARNESS_EDITOR_LANGUAGES, PLAIN_LANGUAGES } from "./components/text-editor/languages";
+export type { HarnessEditorLanguages } from "./components/text-editor/languages";
 export type {
   HarnessPluginApi,
   HarnessPluginConnection,

@@ -5,6 +5,9 @@
  */
 import { type EnvironmentProviders, inject, makeEnvironmentProviders, provideAppInitializer } from "@angular/core";
 import { GENUI_ENGINE_SOURCE } from "@decaf-ts/harness-genui/ui/shell";
+import { HARNESS_EDITOR_LANGUAGES } from "@decaf-ts/harness-core/ui/shell";
+import type { HarnessEditorLanguages } from "@decaf-ts/harness-core/ui/shell";
+import { languageExtensionsFor } from "./helpers/editor-languages";
 import type { IFilesExtrasTransport } from "../shared/extras";
 import { DcfHarnessFilesChatService } from "./services/chat.service";
 import { FILES_TABS } from "./services/tabs";
@@ -32,9 +35,15 @@ const genuiEngineSource = (extras: IFilesExtrasTransport) => ({
  * @returns {EnvironmentProviders} the composer chips, the file tabs and the mermaid engine of the generated UI.
  * @function provideHarnessFiles
  */
+/** Grammars of the shared text editor, from the `languages` extra of this plugin when it is installed. */
+const editorLanguages = (extras: IFilesExtrasTransport): HarnessEditorLanguages => ({
+  extensionsFor: (path: string) => languageExtensionsFor(path, extras),
+});
+
 export function provideHarnessFiles(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: GENUI_ENGINE_SOURCE, useFactory: genuiEngineSource, deps: [WORKSPACE_FILES_EXTRAS] },
+    { provide: HARNESS_EDITOR_LANGUAGES, useFactory: editorLanguages, deps: [WORKSPACE_FILES_EXTRAS] },
     // Built at start, so the chips of a session come back with no files tab open.
     provideAppInitializer(() => void inject(DcfHarnessFilesChatService)),
     { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessFilesChatService },

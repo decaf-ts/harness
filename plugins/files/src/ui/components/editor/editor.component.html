@@ -1,4 +1,37 @@
 <div [class]="theme.root" (keydown)="handleKeydown($event)">
+  <ngx-decaf-harness-text-editor
+    #textEditor
+    [value]="text()"
+    (valueChange)="handleChange($event)"
+    [path]="path()"
+    [state]="editorState()"
+    [readOnly]="!writable()"
+    [mode]="previewing() ? 'preview' : 'edit'"
+    [previewable]="!!previewKind()"
+    (modeChange)="handleMode($event === 'preview')"
+    [leading]="bar"
+    [previewTemplate]="previewTpl"
+    [theme]="theme.textEditor"
+    testId="workspace-files-editor"
+    modeTestId="workspace-files-mode"
+    (save)="save()"
+    (selectEvent)="handleSelection($event)"
+  ></ngx-decaf-harness-text-editor>
+  @if (canQuote && selection(); as found) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.quote"
+      [ngStyle]="{ '--dcf-quote-x': found.left + 'px', '--dcf-quote-y': found.top + 'px' }"
+      data-testid="workspace-files-quote"
+      (clickEvent)="handleQuote()"
+    >
+      {{ 'harness.workspaces.files.addToConversation' | translate }}
+    </ngx-decaf-button>
+  }
+</div>
+
+<ng-template #bar>
   <div [class]="theme.bar" data-testid="workspace-files-editor-bar">
     @if (leading(); as tpl) {
       <ng-container [ngTemplateOutlet]="tpl" />
@@ -24,20 +57,6 @@
         {{ 'harness.workspaces.files.editor.readOnly' | translate }}
       }
     </span>
-    @if (previewKind()) {
-      @for (mode of modes; track mode.id) {
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="previewing() === mode.preview ? theme.toggleOn : theme.toggle"
-          [ariaPressed]="previewing() === mode.preview"
-          [attr.data-testid]="'workspace-files-mode-' + mode.id"
-          (clickEvent)="handleMode(mode.preview)"
-        >
-          {{ mode.key | translate }}
-        </ngx-decaf-button>
-      }
-    }
     @if (writable()) {
       <ngx-decaf-button
         type="button"
@@ -56,64 +75,52 @@
       <ng-container [ngTemplateOutlet]="tpl" />
     }
   </div>
-  <div #host [class]="theme.host" [hidden]="previewing()" data-testid="workspace-files-editor"></div>
-  @if (previewing()) {
-    <div [class]="theme.preview" (mouseup)="handlePreviewSelect($event)">
-      @if (previewKind() === 'sheets') {
-        @if (sheetsError(); as reason) {
-          <p [class]="theme.stateLine" role="alert" data-testid="workspace-files-sheets-error">
-            {{ 'harness.files.document.failed' | translate: { reason: reason } }}
-          </p>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.toggle"
-            data-testid="workspace-files-sheets-download"
-            (clickEvent)="handleDownload()"
-          >
-            {{ 'harness.workspaces.files.menu.download' | translate }}
-          </ngx-decaf-button>
-        } @else {
-          <ngx-decaf-harness-file-frame
-            viewer="sheets"
-            [files]="sheetsFiles()"
-            [data]="sheetsBytes()"
-            [filename]="path()"
-            (downloadEvent)="handleDownload()"
-          />
-        }
-      } @else if (previewKind() === 'html') {
-        @if (frameUrl(); as url) {
-          <iframe
-            [class]="theme.frame"
-            sandbox="allow-scripts allow-popups allow-downloads allow-modals"
-            referrerpolicy="no-referrer"
-            [src]="url"
-            [title]="path()"
-            data-testid="workspace-files-html"
-          ></iframe>
-        }
+</ng-template>
+
+<ng-template #previewTpl let-live>
+  <div [class]="theme.preview" (mouseup)="handlePreviewSelect($event)">
+    @if (previewKind() === 'sheets') {
+      @if (sheetsError(); as reason) {
+        <p [class]="theme.stateLine" role="alert" data-testid="workspace-files-sheets-error">
+          {{ 'harness.files.document.failed' | translate: { reason: reason } }}
+        </p>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.save"
+          data-testid="workspace-files-sheets-download"
+          (clickEvent)="handleDownload()"
+        >
+          {{ 'harness.workspaces.files.menu.download' | translate }}
+        </ngx-decaf-button>
       } @else {
-        <ngx-decaf-harness-file-preview
-          [path]="path()"
-          [kind]="previewKind() === 'jsonl' ? 'jsonl' : 'markdown'"
-          [text]="text()"
-          [resolveImage]="resolveImage"
-          (linkOpened)="handleLink($event)"
+        <ngx-decaf-harness-file-frame
+          viewer="sheets"
+          [files]="sheetsFiles()"
+          [data]="sheetsBytes()"
+          [filename]="path()"
+          (downloadEvent)="handleDownload()"
         />
       }
-    </div>
-  }
-  @if (canQuote && selection(); as found) {
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.quote"
-      [ngStyle]="{ '--dcf-quote-x': found.left + 'px', '--dcf-quote-y': found.top + 'px' }"
-      data-testid="workspace-files-quote"
-      (clickEvent)="handleQuote()"
-    >
-      {{ 'harness.workspaces.files.addToConversation' | translate }}
-    </ngx-decaf-button>
-  }
-</div>
+    } @else if (previewKind() === 'html') {
+      @if (frameUrl(); as url) {
+        <iframe
+          [class]="theme.frame"
+          sandbox="allow-scripts allow-popups allow-downloads allow-modals"
+          referrerpolicy="no-referrer"
+          [src]="url"
+          [title]="path()"
+          data-testid="workspace-files-html"
+        ></iframe>
+      }
+    } @else {
+      <ngx-decaf-harness-file-preview
+        [path]="path()"
+        [kind]="previewKind() === 'jsonl' ? 'jsonl' : 'markdown'"
+        [text]="live"
+        [resolveImage]="resolveImage"
+        (linkOpened)="handleLink($event)"
+      />
+    }
+  </div>
+</ng-template>

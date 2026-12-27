@@ -2390,6 +2390,10 @@
         "out": "Reduzir",
         "reset": "Redefinir zoom"
       }
+    },
+    "textEditor": {
+      "edit": "Editar",
+      "preview": "Visualizar"
     }
   },
   "at": {
