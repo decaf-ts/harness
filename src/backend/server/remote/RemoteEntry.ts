@@ -22,11 +22,11 @@ import {
   isFilesPreviewRequest,
   isGitPreviewRequest,
 } from "../../plugins/PluginHttpRegistry";
-import { serveStaticShell } from "../host/StaticShellService";
 import {
-  injectRemoteApi,
-  remoteClientAvailable,
+  isApiPath,
   resolveRemoteClientRoot,
+  serveClientPage,
+  stripApiPrefix,
 } from "./client";
 import { compressResponse } from "./compression";
 
@@ -147,17 +147,6 @@ function originMatches(request: IncomingMessage): boolean {
   } catch {
     return false;
   }
-}
-
-function isApiPath(path: string): boolean {
-  return path === "/api" || path.startsWith("/api/");
-}
-
-function stripApiPrefix(rawUrl: string): string {
-  const match = /^\/api(?=\/|\?|$)/.exec(rawUrl);
-  if (!match) return rawUrl;
-  const rest = rawUrl.slice(match[0].length);
-  return rest.length === 0 ? "/" : rest.startsWith("?") ? `/${rest}` : rest;
 }
 
 function pathOf(rawUrl: string | undefined): string {
@@ -528,61 +517,6 @@ export class RemoteEntry extends Service {
       return visitor ? { visitor } : {};
     };
 
-    const servePage = async (
-      request: IncomingMessage,
-      response: ServerResponse,
-      requestPath: string
-    ): Promise<void> => {
-      if (!remoteClientAvailable(clientRoot)) {
-        sendJson(
-          response,
-          503,
-          "The built client page is missing; run npm run build:client",
-          "Service Unavailable"
-        );
-        return;
-      }
-      try {
-        const served = await serveStaticShell(
-          {
-            requestPath,
-            method: request.method,
-            ifNoneMatch:
-              typeof request.headers["if-none-match"] === "string"
-                ? request.headers["if-none-match"]
-                : undefined,
-          },
-          { root: clientRoot, indexFile: "index.html" }
-        );
-        response.statusCode = served.status;
-        for (const [name, value] of Object.entries(served.headers)) {
-          if (served.body === undefined && name === "content-length") continue;
-          response.setHeader(name, value);
-        }
-        const isHtml = (served.headers["content-type"] ?? "").includes("text/html");
-        // index.html is written anew for each answer, so its compressed form is not kept.
-        compressResponse(request, response, isHtml ? undefined : compressedPage);
-        if (served.body !== undefined && isHtml) {
-          const body = Buffer.from(
-            injectRemoteApi(served.body.toString("utf8"), options.connection ? { connection: options.connection } : {}),
-            "utf8"
-          );
-          response.setHeader("content-length", String(body.byteLength));
-          response.end(body);
-          return;
-        }
-        response.end(served.body);
-      } catch (error) {
-        const status = (error as { status?: number })?.status;
-        sendJson(
-          response,
-          status === 403 ? 403 : 400,
-          (error as Error)?.message ?? "The page could not be served",
-          status === 403 ? "Forbidden" : "Bad Request"
-        );
-      }
-    };
-
     const forwardRequest = (
       request: IncomingMessage,
       response: ServerResponse,
@@ -678,7 +612,14 @@ export class RemoteEntry extends Service {
           });
           response.once("close", untrack);
           response.once("finish", untrack);
-          await servePage(request, response, rawUrl);
+          await serveClientPage({
+            request,
+            response,
+            clientRoot,
+            requestPath: rawUrl,
+            ...(options.connection ? { connection: options.connection } : {}),
+            compressedPage,
+          });
         }
         return;
       }
