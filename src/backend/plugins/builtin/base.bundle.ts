@@ -848,7 +848,13 @@ export const baseBundle: HarnessBundle = {
       ctx.bus.register(
         WORKSPACE_REGISTRY_CHANNEL,
         "emit",
-        () => provider.refreshRoots(),
+        (frame: { type?: unknown } | null | undefined) => {
+          // Only workspace add/remove change the work-folder roots; `index`
+          // frames come from reading the list and would loop with discovery.
+          if (frame?.type === "upsert" || frame?.type === "remove") {
+            provider.refreshRoots();
+          }
+        },
         ctx.context
       )
     );
