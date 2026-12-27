@@ -35,6 +35,9 @@ private requireTransport(): TerminalPtyTransport {
 - An answer that arrives after the session, workspace or file changed is dropped.
 - An action (save, delete, rename) carries the workspace and session it started in, and its late answer changes only those,
   never the ones on screen. Test it: start the action, change workspace, then let the answer arrive.
+- A plugin drawn in the Workspace page asks the open page through `HARNESS_WORKSPACE_PAGE` (`@harness/ui`, bound to
+  `WorkspaceService` by the application): never import the workspaces plugin for it. Where no page may be bound (a story,
+  a spec, the plugin turned off) inject the token with `{ optional: true }` and decide what an absent page means.
 
 ## What arrives by itself
 

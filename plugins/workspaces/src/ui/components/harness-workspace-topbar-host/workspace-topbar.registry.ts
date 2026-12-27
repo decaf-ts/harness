@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/harness-workspace-topbar-host/workspace-topbar.registry
+ * @module harness-workspaces/ui/components/harness-workspace-topbar-host/workspace-topbar.registry
  * @description Workspace topbar plugin action registry.
  * @summary Module-level registry of the plugin actions available in the Workspace topbar
  * (`ngx-decaf-harness-workspace-topbar-host`). Each plugin registers one {@link WorkspaceTopbarEntry} — a

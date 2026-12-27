@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-page/harness-workspaces-page.component
+ * @module harness-workspaces/ui/undrawn/harness-workspaces-page/harness-workspaces-page.component
  * @description Harness workspaces page. See the class JSDoc below.
  */
 import { CommonModule } from "@angular/common";

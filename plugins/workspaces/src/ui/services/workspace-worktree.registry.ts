@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/workspace-worktree.registry
+ * @module harness-workspaces/ui/services/workspace-worktree.registry
  * @description Workspace chat worktree seat registry.
  * @summary Module-level registry of the one component drawn at the end of the new-conversation
  * row above the composer (`chat-region.composer.worktree`): the git plugin registers its worktree

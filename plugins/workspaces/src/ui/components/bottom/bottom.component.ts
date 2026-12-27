@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/bottom/bottom.component
+ * @module harness-workspaces/ui/components/bottom/bottom.component
  * @description Bottom part of the Workspace page.
  * @summary Mounted as the `footer` shell slot of `WorkspacePageModel`, which the shell shows and hides.
  * Draws the component a plugin registered (`workspaceBottomEntry`), the terminal today. The shell builds
@@ -7,7 +7,7 @@
  * After that the component stays mounted while the part is hidden, and a change of workspace while
  * hidden waits until it is shown.
  * @class DcfHarnessWorkspacesBottomComponent
- * @memberOf module:ui/harness/workspaces/bottom/bottom.component
+ * @memberOf module:harness-workspaces/ui/components/bottom/bottom.component
  */
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {

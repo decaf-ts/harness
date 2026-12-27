@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-page
+ * @module harness-workspaces/ui/services/workspace.service
  * @description Shared state of the Workspace page slots.
  * @summary Holds the workspace/session lists, the active workspace and session, the open tabs, the
  * inspector visibility, the curated model/effort selection and the approval mode. Slot components
@@ -291,7 +291,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
  * leaving (a) selection and (f) `init()` for last.
  *
  * @class WorkspaceService
- * @memberOf module:harness-ui/workspaces/workspace-page
+ * @memberOf module:harness-workspaces/ui/services/workspace.service
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceService implements HarnessWorkspacePage {

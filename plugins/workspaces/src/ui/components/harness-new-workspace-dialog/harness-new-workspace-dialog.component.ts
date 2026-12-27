@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component
+ * @module harness-workspaces/ui/components/harness-new-workspace-dialog/harness-new-workspace-dialog.component
  * @description Harness new-workspace dialog. See the class JSDoc below.
  */
 import { CommonModule } from "@angular/common";

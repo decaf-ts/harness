@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/model-choice
+ * @module harness-workspaces/ui/helpers/model-choice
  * @description Which model a conversation starts with.
  */
 import type { IModelRoute } from '@decaf-ts/harness/shared';

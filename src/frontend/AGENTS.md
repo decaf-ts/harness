@@ -10,9 +10,13 @@ transport services, plugin contribution plane and i18n dictionaries.
 No component of a feature lives here: it lives in the plugin that owns it
 (`plugins/<id>/src/ui`). Harness, agent and files components that have not moved yet live in
 `src/ui` and are imported through the `@harness/ui`,
-`@harness/agent` and `@harness/files` aliases. The side menu of the Workspace is plugin UI in
-`plugins/workspaces/src/ui/components` (`actions`, `sidebar`, `folder`, `filter`, `pinned`, `conversations`, `row`,
-`archive-dialog`, `list`), imported as `@decaf-ts/harness-workspaces/ui` (`.../ui/menu` for the actions). The slots are part of the core plugin, `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`). Before any
+`@harness/agent` and `@harness/files` aliases. The side menu and the rest of the Workspace page are plugin UI in
+`plugins/workspaces/src/ui` (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`
+for the menu; `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}`
+and `services/workspace.service.ts` `WorkspaceService` for the page), imported as `@decaf-ts/harness-workspaces/ui`
+(`.../ui/menu` for the actions, `.../ui/shell` for the plugin class, the services and the helpers). The application binds
+`HARNESS_WORKSPACE_PAGE` to `WorkspaceService` in `app.config.ts`; the plugins drawn in the page ask it by that
+contract. The slots are part of the core plugin, `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`). Before any
 UI edit read `workdocs/ai/skills/harness-ui-components/SKILL.md` and the
 "Frontend" section of the root `AGENTS.md` (project-local skills, OOCSS +
 Tailwind rules, `dcf-` prefix, library components first).

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-list/harness-workspaces-list.component
+ * @module harness-workspaces/ui/components/harness-workspaces-list/harness-workspaces-list.component
  * @description Harness workspaces list (`ngx-decaf-harness-workspaces-list`).
  * @summary Lists the registered workspaces through the shared search/select controls and a
  * Cards/Table tab pair. The Cards tab is an infinite library list (pages of 12) rendering

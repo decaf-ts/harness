@@ -43,7 +43,9 @@ allowlist.
   `WORKSPACE_FILES_TABS`). `FilesPlugin` (`plugin.ts`, `panels.ts`) declares the
   tab, `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
   plugins and the generated UI with the plugin on or off, `FILES_SECTION`
-  (`helpers/settings-section.ts`) is the settings group, texts are in `i18n/`.
+  (`helpers/settings-section.ts`) is the settings group, texts are in `i18n/`. The chat service
+  (`services/chat.service.ts`) reads the open conversation through `HARNESS_WORKSPACE_PAGE`,
+  the contract the application binds to `WorkspaceService`.
 - Root-level `contracts.ts`, `defaults.ts`, `errors.ts`, `files.ts`,
   `mention.ts`, `paste.ts`, `config.ts`, `models/`, `services/`, `http/`, and
   `bundle.ts` are thin re-export shims kept for existing deep-import consumers

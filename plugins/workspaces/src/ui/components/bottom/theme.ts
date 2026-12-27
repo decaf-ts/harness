@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/bottom/theme
+ * @module harness-workspaces/ui/components/bottom/theme
  * @description Tailwind class map of the bottom part of the Workspace page.
  */
 export interface IWorkspacesBottomTheme {

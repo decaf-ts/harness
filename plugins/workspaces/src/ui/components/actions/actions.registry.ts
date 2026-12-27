@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/actions
  * @description App-side registry of the actions rendered in the Workspace sidebar actions area.
- * @summary Module-level signal registry in the style of the shared registries of `src/ui/harness/workspaces`.
+ * @summary Module-level signal registry in the style of the shared registries of the Workspace page (`plugins/workspaces/src/ui`).
  * Each entry carries a stable id, an i18n label key, a Tabler icon, an order and either a route
  * or a handler; registering returns a disposer. The registry is seeded with ONLY the Home action.
  */

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/theme
+ * @module harness-workspaces/ui/undrawn/harness-workspace-session/theme
  * @description Tailwind class slots of the harness workspace session page.
  * @summary Holds the class strings rendered by
  * {@link HarnessWorkspaceSessionPage}. Every slot is a plain Tailwind class string;
@@ -79,7 +79,7 @@
  * @property {string} stateError - Error state message.
  * @property {string} empty - Empty state message.
  * @interface IHarnessWorkspaceSessionTheme
- * @memberOf module:harness-ui/workspaces/theme
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspace-session/theme
  */
 export interface IHarnessWorkspaceSessionTheme {
   readonly root: string;
@@ -162,7 +162,7 @@ const SESSION_BASE =
  * enforces that every slot of {@link IHarnessWorkspaceSessionTheme} is covered.
  * @const harnessWorkspaceSessionTheme
  * @type {IHarnessWorkspaceSessionTheme}
- * @memberOf module:harness-ui/workspaces/theme
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspace-session/theme
  */
 export const harnessWorkspaceSessionTheme = {
   root: 'flex h-full flex-col gap-3 p-3 text-[var(--dcf-harness-fg)]',

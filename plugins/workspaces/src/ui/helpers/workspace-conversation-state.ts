@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-conversation-state
+ * @module harness-workspaces/ui/helpers/workspace-conversation-state
  * @description The states of the open conversation, and what moves it between them.
  * @summary {@link WorkspaceService} holds one {@link ConversationState}. A read that answers after the state
  * it was made for is gone changes nothing, and what is learned while a read is on its way is never dropped:

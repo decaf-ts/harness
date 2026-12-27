@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-list/harness-workspaces-list.component.spec
+ * @module harness-workspaces/ui/components/harness-workspaces-list/harness-workspaces-list.component.spec
  * @summary Coverage for the "New workspace" toolbar action of {@link HarnessWorkspacesList}: the
  * button sits in the toolbar row, opens {@link DcfHarnessNewWorkspaceDialogComponent} in place
  * (no navigation), reloads the list when the dialog creates a workspace and does not reload on

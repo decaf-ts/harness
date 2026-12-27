@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace.service.spec
+ * @module harness-workspaces/ui/services/workspace.service.spec
  * @summary Fork and rewind of {@link WorkspaceService}: a fork opens the child in a tab of its own
  * and switches to it; a rewind continues in the tab of the archived source.
  */

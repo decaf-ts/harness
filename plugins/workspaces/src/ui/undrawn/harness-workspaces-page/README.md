@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Workspaces page of the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It lists the registered workspaces beside a read-only
+Workspaces page of the harness workspace (`plugins/workspaces/src/ui/undrawn/harness-workspaces-page`, entry
+`@decaf-ts/harness-workspaces/ui`). It lists the registered workspaces beside a read-only
 file tree and an inline preview, shows the active workspace's assigned projects and hosted
 credential/integration sections, projects the active and archived sessions with a bounded-index
 tag, and opens `ngx-decaf-harness-new-workspace-dialog` (`DcfHarnessNewWorkspaceDialogComponent`,

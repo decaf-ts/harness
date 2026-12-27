@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
+ * @module harness-workspaces/ui/components/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  * @description Approval-mode selector of the workspace composer.
  * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state, which mirrors
  * the mode the server applies to the session; a note says when no OS sandbox confines commands.
@@ -7,7 +7,7 @@
  * and a check on the active row; Bypass permissions (`full`) renders in the danger text color
  * (`--dcf-harness-color-text-danger`).
  * @class HarnessWorkspaceApprovalSelectorComponent
- * @memberOf module:harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
+ * @memberOf module:harness-workspaces/ui/components/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  */
 import { CommonModule } from "@angular/common";
 import {

@@ -40,8 +40,19 @@
 ## What stays outside
 
 - The workspace registry (`src/backend/core/workspace`) and the files API (`src/backend/server`, `plugins/files`).
-- The workspaces page, `WorkspaceService` and the hosts and registries the slots feed: `src/ui/harness/workspaces`
-  and `src/ui/harness` (the side menu is no longer there: it is in this plugin's `src/ui/components`).
+- The rest of the Workspace page is this plugin's UI too: `services/` (`WorkspaceService`, `leave-workspace.guard.ts`,
+  the branch and worktree registries, `session-list.store.ts`), `helpers/` (the page state of the conversation, draft,
+  fast mode and queue, the activity and session models, the model choice, the transcript, the conversation menu, the
+  section classes, the notices and `settings-section.ts`), `components/` (`bottom/`, `harness-new-workspace-dialog/`,
+  `harness-workspace-approval-selector/`, `harness-workspace-topbar/`, `harness-workspace-topbar-host/`,
+  `harness-workspaces-list/` with its card) and `undrawn/` (`harness-workspaces-page/` and
+  `harness-workspace-session/`, drawn by no route, slot or template; `undrawn/package.json` says `sideEffects: false`).
+  The light entry `@decaf-ts/harness-workspaces/ui/shell` exports the plugin class, the services and the helpers and
+  imports no component; `@decaf-ts/harness-workspaces/ui` exports the components.
+- The plugins drawn in the page (files, git, terminal) ask it only through `HARNESS_WORKSPACE_PAGE`
+  (`src/ui/harness/workspaces/workspace-page.ts`, exported by `@harness/ui` until part 3a of `src-ui-move` moves it to
+  the core); the application binds the token to `WorkspaceService` in `app.config.ts`. The page itself, `WorkspaceService`
+  and the hosts and registries are no longer in `src/ui/harness/workspaces`.
 - `src/frontend` mounts the chat on the page and the group in the settings (`plugin-settings.registry.ts`).
 
 ## Tests

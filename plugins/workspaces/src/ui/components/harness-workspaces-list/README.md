@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Workspaces list of the harness workspace (`src/ui/harness`, entry
-`@decaf-ts/for-angular/harness-ui`). It loads the registered workspaces through
+Workspaces list of the harness workspace (`plugins/workspaces/src/ui/components/harness-workspaces-list`, entry
+`@decaf-ts/harness-workspaces/ui`). It loads the registered workspaces through
 `HarnessUiApi.workspaces()` (`GET /workspaces`) and renders the shared toolbar (library
 `ngx-decaf-searchbar`, filter select, sort select, "New workspace" button), a library `ngx-decaf-tab` pair
 (Cards / Table), and the two views. The component root wraps the content in
@@ -103,7 +103,7 @@ No bespoke spec is included in this step (delegate task instructed no tests).
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/harness/workspaces/harness-workspaces-list/*.spec.ts'
+npm run test:frontend -- '../../../plugins/workspaces/src/ui/components/harness-workspaces-list/*.spec.ts'
 ```
 
 `harness-workspaces-list.component.spec.ts` proves the toolbar placement of the New workspace

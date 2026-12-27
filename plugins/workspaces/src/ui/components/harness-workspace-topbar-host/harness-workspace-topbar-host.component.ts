@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component
+ * @module harness-workspaces/ui/components/harness-workspace-topbar-host/harness-workspace-topbar-host.component
  * @description Host of the Workspace page top slot.
  * @summary Mounted as the `top` shell slot entry of `WorkspacePageModel`. Renders
  * `ngx-decaf-harness-workspace-topbar` and projects every registered topbar action
@@ -8,7 +8,7 @@
  * Each action loads its component when the entry arrives and draws it once it is there; while it
  * loads, or when it fails, nothing is drawn.
  * @class HarnessWorkspaceTopbarHostComponent
- * @memberOf module:ui/harness/workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component
+ * @memberOf module:harness-workspaces/ui/components/harness-workspace-topbar-host/harness-workspace-topbar-host.component
  */
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';

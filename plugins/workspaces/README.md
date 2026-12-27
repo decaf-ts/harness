@@ -32,6 +32,10 @@ and branch coordination live outside it.
   the folder selector or its name, the filter of archived rows, the search box, the Fixadas and Sessões sections, one
   conversation row and the stop-and-archive question, put together by `ngx-decaf-harness-workspaces-list` in one
   workspace or in all of them. The state is one store for each list (`src/ui/services/session-list.store.ts`).
+- **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state),
+  the top bar host and its tab bar, the bottom part and the new-workspace dialog, the approval selector, and the lists of
+  workspaces on the Home page with their card. The undrawn `harness-workspaces-page` and `harness-workspace-session`
+  screens live in `src/ui/undrawn/`. Files, git and terminal ask the page through `HARNESS_WORKSPACE_PAGE`.
 - **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: an action in the top
   bar after the new conversation button, the tabs of the right panel, the branch seat under the chat, the microphone seat
   of the composer, the bottom part and the two places of the session info box. `WorkspacesPlugin` (`src/ui/plugin.ts`)

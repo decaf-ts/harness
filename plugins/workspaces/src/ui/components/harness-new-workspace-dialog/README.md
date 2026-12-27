@@ -9,7 +9,7 @@ Modal form that registers a folder on disk as a harness workspace. Extracted fro
 `HarnessWorkspacesPage` so the home list (`HarnessWorkspacesList`, toolbar "New workspace") and
 the page share one dialog. It owns the whole create flow: path, optional name, optional project,
 the server-side folder browser (list, up, use, create folder) and the `POST /workspaces` call.
-Hosts only open it and react to the result. Exported from `@harness/ui`.
+Hosts only open it and react to the result. Exported from `@decaf-ts/harness-workspaces/ui`.
 
 ## Consumer API
 
@@ -81,7 +81,7 @@ Keys: `harness.workspaces.createTitle`, `createHint`, `loading`, `filesEmpty`, `
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/harness/workspaces/harness-new-workspace-dialog/*.spec.ts'
+npm run test:frontend -- '../../../plugins/workspaces/src/ui/components/harness-new-workspace-dialog/*.spec.ts'
 ```
 
 `harness-new-workspace-dialog.component.spec.ts` proves open/close, reset, project catalog,

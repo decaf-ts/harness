@@ -119,7 +119,7 @@ In a place for one component the last panel registered wins. What a tab of the r
 `plugins/side-panel/src/ui/components/tabs/README.md`; the bottom part, in `plugins/workspaces/src/ui/components/bottom/README.md`.
 
 **A new page adds its own** in the plugin that owns it: a host component and its registry in that plugin's `src/ui` (copy `bottom/`;
-the ones of the Workspace page are in `src/ui/harness` because they came first), the host mounted by the page model with `@uislot`,
+the hosts of the Workspace page are in `plugins/workspaces/src/ui`), the host mounted by the page model with `@uislot`,
 and `"<page>.<place>"` declared with `registerPanelSlots` in `start()`. `entry.injector` is `null` while the plugin of the panel is off: the
 owner decides what stays. Then add the row to the table above. `tests/unit/structure/plugin-list.test.ts` stops the application from
 naming a plugin: the import of the host by the page model needs an exception there, as `WORKSPACES_CONTRACT` is.

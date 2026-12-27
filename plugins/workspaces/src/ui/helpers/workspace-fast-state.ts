@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-fast-state
+ * @module harness-workspaces/ui/helpers/workspace-fast-state
  * @description Pure sessionStorage persistence for the Fast mode choice of one conversation.
  * @summary Stores one explicit choice per conversation under `dcf-harness-workspace-fast-mode:<conversationId>`:
  * `"fast"` or `"standard"`; absence means no choice was stored. Every helper tolerates missing

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-queue-state
+ * @module harness-workspaces/ui/helpers/workspace-queue-state
  * @description Pure localStorage persistence for queued workspace composer messages.
  * @summary Stores one JSON array of `{ id, text, attachments }` per session under
  * `dcf-harness-workspace-queue:<sessionId>`. Every helper tolerates missing storage,

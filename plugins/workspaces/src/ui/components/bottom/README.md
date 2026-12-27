@@ -27,4 +27,4 @@ The only input of the host itself is `theme`.
   creates another one, only when the part is shown.
 - While the plugin is off, the part shows the "Enable to use" link of the right panel.
 
-Tests: `npm run test:frontend -- '../../ui/harness/workspaces/bottom/*.spec.ts'`.
+Tests: `npm run test:frontend -- '../../../plugins/workspaces/src/ui/components/bottom/*.spec.ts'`.

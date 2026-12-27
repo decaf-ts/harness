@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec
+ * @module harness-workspaces/ui/undrawn/harness-workspaces-page/harness-workspaces-page.component.spec
  * @summary Unit and contract coverage for {@link HarnessWorkspacesPage}: the workspace load and
  * selection, the files tree and preview lifecycle, the activity session rows and archive flow,
  * the new-workspace dialog wiring (the dialog itself is covered by its own spec), every `theme.ts` slot and session tone through the DOM,

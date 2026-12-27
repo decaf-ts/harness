@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec
+ * @module harness-workspaces/ui/components/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec
  * @summary Unit and contract coverage for {@link DcfHarnessNewWorkspaceDialogComponent}: open/close
  * through the `open` model, form reset, project catalog, create (with and without a project),
  * create failure, cancel/Escape/backdrop, the folder browser, every `theme.ts` slot through the

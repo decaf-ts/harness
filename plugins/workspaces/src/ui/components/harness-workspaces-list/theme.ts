@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-list/theme
+ * @module harness-workspaces/ui/components/harness-workspaces-list/theme
  * @description Tailwind class slots of the harness workspaces list.
  * @summary Holds the class strings rendered by {@link HarnessWorkspacesList} and
  * {@link HarnessWorkspaceCardComponent}. Every slot is a plain Tailwind class string; colours
@@ -15,21 +15,21 @@ type ButtonThemeInput = NonNullable<ReturnType<DcfButtonComponent["theme"]>>;
 /**
  * @description Filter mode of the workspaces list.
  * @typedef {'all' | 'withSessions' | 'withoutSessions'} WorkspaceListFilter
- * @memberOf module:harness-ui/workspaces/harness-workspaces-list/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-workspaces-list/theme
  */
 export type WorkspaceListFilter = 'all' | 'withSessions' | 'withoutSessions';
 
 /**
  * @description Sort mode of the workspaces list.
  * @typedef {'updatedDesc' | 'updatedAsc' | 'titleAsc'} WorkspaceListSort
- * @memberOf module:harness-ui/workspaces/harness-workspaces-list/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-workspaces-list/theme
  */
 export type WorkspaceListSort = 'updatedDesc' | 'updatedAsc' | 'titleAsc';
 
 /**
  * @description Tailwind class slots rendered by the harness workspaces list and its cards.
  * @interface IHarnessWorkspacesListTheme
- * @memberOf module:harness-ui/workspaces/harness-workspaces-list/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-workspaces-list/theme
  */
 export interface IHarnessWorkspacesListTheme {
   readonly container: string;
@@ -67,7 +67,7 @@ export interface IHarnessWorkspacesListTheme {
  * @description Theme of the harness workspaces list.
  * @const harnessWorkspacesListTheme
  * @type {IHarnessWorkspacesListTheme}
- * @memberOf module:harness-ui/workspaces/harness-workspaces-list/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-workspaces-list/theme
  */
 export const harnessWorkspacesListTheme = {
   container: 'flex w-full flex-col text-sm text-gray-700 dark:text-gray-200',

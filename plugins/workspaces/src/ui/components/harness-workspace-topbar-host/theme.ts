@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/harness-workspace-topbar-host/theme
+ * @module harness-workspaces/ui/components/harness-workspace-topbar-host/theme
  * @description Tailwind class map of the Workspace topbar host.
  */
 export interface IHarnessWorkspaceTopbarHostTheme {

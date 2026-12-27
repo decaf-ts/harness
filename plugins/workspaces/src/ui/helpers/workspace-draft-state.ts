@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-draft-state
+ * @module harness-workspaces/ui/helpers/workspace-draft-state
  * @description Pure localStorage persistence for the unsent composer text of each conversation.
  * @summary Stores one text per conversation under `dcf-harness-workspace-draft:<workspaceId>:<conversationId>`.
  * The workspace is part of the key, so the unstarted conversation of each workspace and an unsent `+` tab

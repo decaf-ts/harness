@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/leave-workspace.guard
+ * @module harness-workspaces/ui/services/leave-workspace.guard
  * @description The question asked on every route out of a workspace.
  */
 import { inject } from "@angular/core";

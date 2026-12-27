@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-new-workspace-dialog/theme
+ * @module harness-workspaces/ui/components/harness-new-workspace-dialog/theme
  * @description Tailwind class slots of the harness new-workspace dialog.
  * @summary Holds the constants and interfaces that belong only to
  * {@link DcfHarnessNewWorkspaceDialogComponent}. Controls (inputs, select, buttons) are styled by
@@ -29,7 +29,7 @@
  * @property {string} browserCreate - Folder picker create row.
  * @property {string} actions - Footer row: confirm first, then cancel, aligned to the start.
  * @interface IHarnessNewWorkspaceDialogTheme
- * @memberOf module:harness-ui/workspaces/harness-new-workspace-dialog/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-new-workspace-dialog/theme
  */
 export interface IHarnessNewWorkspaceDialogTheme {
   readonly overlay: string;
@@ -55,7 +55,7 @@ export interface IHarnessNewWorkspaceDialogTheme {
  * border-0`) so the top-layer scrim covers the whole viewport.
  * @const harnessNewWorkspaceDialogTheme
  * @type {IHarnessNewWorkspaceDialogTheme}
- * @memberOf module:harness-ui/workspaces/harness-new-workspace-dialog/theme
+ * @memberOf module:harness-workspaces/ui/components/harness-new-workspace-dialog/theme
  */
 export const harnessNewWorkspaceDialogTheme = {
   overlay:

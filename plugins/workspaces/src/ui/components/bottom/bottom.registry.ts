@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/bottom/bottom.registry
+ * @module harness-workspaces/ui/components/bottom/bottom.registry
  * @description Registry of the component drawn in the bottom part of the Workspace page.
  * @summary The bottom part is one seat: a plugin that declares a panel for the slot `workspace.dock.bottom` fills it.
  */

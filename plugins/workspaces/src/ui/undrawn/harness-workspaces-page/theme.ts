@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-page/theme
+ * @module harness-workspaces/ui/undrawn/harness-workspaces-page/theme
  * @description Tailwind class slots of the harness workspaces page.
  * @summary Holds the constants, interfaces and types that belong only to
  * {@link HarnessWorkspacesPage}. Every slot is a plain Tailwind class string; a colour utility
@@ -20,7 +20,7 @@
  * @summary Keys the `sessionStateTone` record of the theme: `running`, `waiting` and `idle` paint
  * the active-session rows and `archived` paints the archived details list.
  * @typedef {'running' | 'waiting' | 'idle' | 'archived'} WorkspaceSessionStateTone
- * @memberOf module:harness-ui/workspaces/harness-workspaces-page/theme
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspaces-page/theme
  */
 export type WorkspaceSessionStateTone = 'running' | 'waiting' | 'idle' | 'archived';
 
@@ -84,7 +84,7 @@ export type WorkspaceSessionStateTone = 'running' | 'waiting' | 'idle' | 'archiv
  * @property {string} terminal - Embedded terminal box surface.
  * @property {Readonly<Record<WorkspaceSessionStateTone, string>>} sessionStateTone - Session state badge per tone, each entry repeating the badge base.
  * @interface IHarnessWorkspacesPageTheme
- * @memberOf module:harness-ui/workspaces/harness-workspaces-page/theme
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspaces-page/theme
  */
 export interface IHarnessWorkspacesPageTheme {
   readonly root: string;
@@ -147,7 +147,7 @@ export interface IHarnessWorkspacesPageTheme {
  * decide.
  * @const harnessWorkspacesPageTheme
  * @type {IHarnessWorkspacesPageTheme}
- * @memberOf module:harness-ui/workspaces/harness-workspaces-page/theme
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspaces-page/theme
  */
 export const harnessWorkspacesPageTheme = {
   root:

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-approval-selector/theme
+ * @module harness-workspaces/ui/components/harness-workspace-approval-selector/theme
  * @description Tailwind class map of the composer approval-mode selector.
  */
 export interface IHarnessWorkspaceApprovalSelectorTheme {

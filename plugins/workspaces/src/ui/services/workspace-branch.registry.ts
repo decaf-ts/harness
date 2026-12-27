@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/workspace-branch.registry
+ * @module harness-workspaces/ui/services/workspace-branch.registry
  * @description Workspace chat footer branch seat registry.
  * @summary Module-level registry of the one component drawn in place of the footer branch label
  * (`workspace-footer-branch`): the git plugin registers its branch selector here, with the id of

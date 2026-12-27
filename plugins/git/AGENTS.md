@@ -33,14 +33,15 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   row, not the `empty` input of the group). `helpers/pull-request.service.ts` (`DcfHarnessGitPullRequestStore`, in
   the providers of `GitPlugin`) holds the view of the workspace, reads it again on demand and attaches the dialog
   (`components/pull-request/`) to `document.body` outside the box, one at a time and loaded only when it opens;
-  it closes when `activeWorkspaceId` or `activeSessionId` of `WorkspaceService` changes, is destroyed when the plugin
+  it closes when `activeWorkspaceId` or `activeSessionId` of `HARNESS_WORKSPACE_PAGE` changes, is destroyed when the plugin
   is turned off, and gives the focus back to the control whose `aria-controls` names the session info box. A pull
   request link is drawn only for an `https://` address on the confirmed host (`helpers/pull-request-link.ts`). Never
   import `host.service.ts` from either, and never place the dialog inside the box or the branch selector.
 - The plugin registers its own UI. `src/ui/plugin.ts` (`GitPlugin`, in the light `ui/shell` entry, which never
   imports a component) lists the panels of `src/ui/panels.ts`, the texts, the settings model and the providers.
   `src/ui/helpers/host.service.ts` lives in the plugin's injector and is never imported by a component: the screens
-  ask for `GIT_HOST` and work without it.
+  ask for `GIT_HOST` and work without it. The worktree toggle (`components/worktree-toggle/`) reads the worktree choice
+  of the new conversation from `HARNESS_WORKSPACE_PAGE`, the contract the application binds to `WorkspaceService`.
 - Texts live in `src/ui/i18n/{en,pt}.json`, the same keys in both; a text of the application wins.
 - `DEFAULT_GIT_SETTINGS` holds every default of the row. `normalizeGitSettings` answers only the fields of the
   plugin configuration: `id`, `enabled` and `redactDiff` are never set

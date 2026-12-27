@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-workspaces-list/harness-workspaces-card.component
+ * @module harness-workspaces/ui/components/harness-workspaces-list/harness-workspaces-card.component
  * @description One workspace card rendered inside the harness workspaces list.
  * @summary Consumes a {@link WorkspaceView} record through the generic `item`/`model` renderer
  * inputs and emits `startEvent` and `deleteEvent` so the hosting list owns the confirm dialog and
