@@ -77,6 +77,8 @@ vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface Behavior extends LlmOfflineResponse {
   fail?: string;
+  /** Streams the text, then fails with this message. */
+  failAfter?: string;
   delayMs?: number;
   before?: () => void | Promise<void>;
 }
@@ -152,6 +154,13 @@ class ScriptedClient implements LlmClient {
       throw new LlmServiceError(behavior.fail);
     }
     const client = new MockLlmClient(this.config, [behavior]);
+    if (behavior.failAfter) {
+      for await (const piece of client.stream(body, options)) {
+        if (piece.includes("finish_reason")) break;
+        yield piece;
+      }
+      throw new LlmServiceError(behavior.failAfter);
+    }
     yield* client.stream(body, options);
   }
 }
@@ -1574,6 +1583,51 @@ describe("agents plugin slice 1c: the callers", () => {
       .get("skill")!
       .execute({}, { sessionId, workspaceRoot, workingDirectory: workspaceRoot });
     expect((listed as { content: string }).content).not.toContain("skill-");
+  });
+
+  it("the text of a failed model is not kept beside the answer of its reserve", async () => {
+    const agent = await createAgent({
+      name: "C23 partial",
+      persona: "partial",
+      provider: "palpha",
+      model: "palpha-model",
+      cheapProvider: "pbravo",
+      cheapModel: "pbravo-model",
+    });
+    const partial: Behavior = { text: "PARTIAL-A", failAfter: "cut" };
+    script("palpha", partial);
+    script("pbravo", { text: "ANSWER-B", finishReason: "stop" });
+    const sessionId = await agentSession(agent.id);
+    const result = await ctx.loop.runTurn(sessionId, "hello");
+    expect(result.response?.message.content).toBe("ANSWER-B");
+    expect(JSON.stringify(await historyOf(sessionId))).not.toContain("PARTIAL-A");
+
+    script("palpha", partial);
+    script("pbravo", { text: "ANSWER-B", finishReason: "stop" });
+    const workflow = await ctx.workflows.create({
+      name: "C23 partial workflow",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "agent", kind: "agent", agentId: agent.id, prompt: "Work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "agent" },
+          { from: "agent", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+    });
+    const ran = await ctx.workflows.run(workflow.id, { input: "go" });
+    expect(ran.output).toBe("ANSWER-B");
+    let shown = "";
+    for (const event of await ctx.workflows.listRunEvents(ran.id)) {
+      if (event.type !== "workflow/chunk") continue;
+      if (event.payload["restart"] === true) shown = "";
+      shown += event.payload["text"] ?? "";
+    }
+    expect(shown).toBe("ANSWER-B");
   });
 });
 

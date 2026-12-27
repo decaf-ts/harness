@@ -138,6 +138,16 @@ describe('workflow live-run reducer', () => {
       expect(block?.output).toBe('Hello world');
     });
 
+    it('starts the block output again when a reserve model takes over', () => {
+      let live = seed();
+      live = applyWorkflowRunEvent(live, event(1, 'workflow/block-start', { nodeId: 'llm', kind: 'llm' }));
+      live = applyWorkflowRunEvent(live, event(2, 'workflow/chunk', { nodeId: 'llm', text: 'Half' }));
+      live = applyWorkflowRunEvent(live, event(3, 'workflow/chunk', { nodeId: 'llm', text: '', restart: true }));
+      live = applyWorkflowRunEvent(live, event(4, 'workflow/chunk', { nodeId: 'llm', text: 'Answer' }));
+
+      expect(live.blocks.find((entry) => entry.nodeId === 'llm')?.output).toBe('Answer');
+    });
+
     it('marks block-start running and block-end terminal with output/error', () => {
       let live = seed();
       live = applyWorkflowRunEvent(live, event(1, 'workflow/block-start', { nodeId: 'llm', kind: 'llm' }));

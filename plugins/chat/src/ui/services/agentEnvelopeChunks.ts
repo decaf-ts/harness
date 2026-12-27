@@ -11,6 +11,8 @@
  *   (cumulative payloads are diffed into deltas);
  * - `NODE_OUTPUT` reasoning / tool / code / attachment parts → `reasoning-*`,
  *   `tool-input-*` + `tool-output-*`, `custom` (`decaf.code`) and `file` chunks;
+ * - `NODE_OUTPUT` `restart: true` → the open text and reasoning end marked as discarded, since another
+ *   model answers from the start; {@link agentChatMessagesFromUI} leaves them out;
  * - `NODE_OUTPUT` `durableMessageId` → a `message-metadata` chunk with `durableId`;
  *   the message keeps its own id, so nothing rendered for it is recreated;
  * - `WORKFLOW_STARTED` `inputId` → a `message-metadata` chunk with `inputId`, the user message answered;
@@ -194,6 +196,7 @@ export class AgentChatEnvelopeChunkProducer {
     const payload = recordOf(envelope.payload);
     const response = stringMemberOf(envelope.payload, 'response') ?? stringMemberOf(envelope.payload, 'text');
     const streaming = payload?.['streaming'] === true;
+    if (payload?.['restart'] === true) chunks.push(...this.discardChunks());
     if (response !== undefined) {
       chunks.push(...this.textChunks(response, streaming));
     }
@@ -250,6 +253,22 @@ export class AgentChatEnvelopeChunkProducer {
     if (!streaming && this.textStarted && !this.textEnded) {
       chunks.push({ type: 'text-end', id: this.textId });
       this.textEnded = true;
+    }
+    return chunks;
+  }
+
+  /** Ends what is still being written, marked as discarded; a part that already ended stays. */
+  private discardChunks(): UIMessageChunk[] {
+    const chunks: UIMessageChunk[] = [];
+    const providerMetadata = { decaf: { discarded: true } };
+    if (!this.textEnded) {
+      if (this.textStarted) chunks.push({ type: 'text-end', id: this.textId, providerMetadata });
+      this.beginNewTextPart();
+    }
+    for (const [id, state] of this.reasoning) {
+      if (state.ended) continue;
+      if (state.started) chunks.push({ type: 'reasoning-end', id, providerMetadata });
+      this.reasoning.delete(id);
     }
     return chunks;
   }

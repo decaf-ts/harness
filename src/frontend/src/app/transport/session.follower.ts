@@ -161,6 +161,11 @@ export class HarnessSessionFollower {
         shownText = 0;
         shownReasoning = 0;
       }
+      // A reserve answers from the start: what the failed model wrote is no longer shown.
+      if (full.type === "request/header") {
+        shownText = 0;
+        shownReasoning = 0;
+      }
       handlers.onDurable?.(full);
     };
 

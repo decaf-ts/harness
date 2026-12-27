@@ -479,7 +479,7 @@ function errorTextOf(err: unknown): string {
 /**
  * @description Project SDK `UIMessage`s into the decaf transcript read model
  * @summary Maps the SDK messages the chat renders into {@link AgentChatMessageView}
- * rows: error data parts become `error` rows, whose `parts` hold what the reply said before it failed, durable `data-command` parts
+ * rows: text and reasoning a failed model left behind when another answered are left out, error data parts become `error` rows, whose `parts` hold what the reply said before it failed, durable `data-command` parts
  * become `command` rows with a `command` part, and every other message is a
  * `user`, `system` or `assistant` row. Exported for hosts that keep their own
  * message store (the workspace transcript merge).
@@ -489,7 +489,8 @@ function errorTextOf(err: unknown): string {
  * @category Agent
  */
 export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentChatMessageView[] {
-  return messages.map((message) => {
+  return messages.map((source) => {
+    const message = { ...source, parts: source.parts.filter((part) => !isDiscarded(part)) };
     const metadata = message.metadata ?? {};
     const errorPart = message.parts.find(
       (part): part is { type: 'data-error'; data: { message: string; name?: string } } => part.type === 'data-error'
@@ -535,6 +536,12 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
       ...(metadata.editedAt ? { editedAt: metadata.editedAt } : {}),
     };
   });
+}
+
+/** Whether a part is what a failed model wrote before another one answered from the start. */
+function isDiscarded(part: { type: string }): boolean {
+  const { providerMetadata } = part as { providerMetadata?: Record<string, Record<string, unknown>> };
+  return providerMetadata?.['decaf']?.['discarded'] === true;
 }
 
 /** Whether a part is still growing; a replayed text that came whole never is. */

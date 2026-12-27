@@ -9,7 +9,7 @@ import type {
 /**
  * @description Per-block lifecycle state derived from a run's event stream.
  * @summary `output` accumulates streamed `workflow/chunk` text while a block is
- * running; `logs` holds the block-scoped `workflow/log` and `workflow/notify`
+ * running, and starts again when a chunk says `restart`; `logs` holds the block-scoped `workflow/log` and `workflow/notify`
  * lines.
  * @interface WorkflowLiveBlock
  * @category Harness UI
@@ -215,7 +215,8 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
     }
     case 'workflow/chunk': {
       const text = textOf(payload['text']) ?? '';
-      if (!blockId || !text) {
+      const restart = payload['restart'] === true;
+      if (!blockId || (!text && !restart)) {
         return { ...state, lastSeq: event.seq };
       }
       return {
@@ -223,7 +224,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
         blocks: withBlock(state, blockId, (block) => ({
           ...block,
           status: block.status === 'running' ? 'running' : block.status,
-          output: block.output + text,
+          output: restart ? text : block.output + text,
         })),
         lastSeq: event.seq,
       };

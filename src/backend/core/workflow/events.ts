@@ -44,7 +44,8 @@ export const WORKFLOW_BLOCK_END_EVENT = "workflow/block-end";
 
 /**
  * @description Emitted for each streamed LLM text delta inside an LLM/agent
- * block, so a client can render output as it arrives.
+ * block, so a client can render output as it arrives. With `restart: true` a
+ * reserve model takes over and the text of the block so far is dropped.
  * @const WORKFLOW_CHUNK_EVENT
  * @category Workflow
  * @memberOf module:harness/core/workflow

@@ -275,6 +275,48 @@ describe('a session opened while its turn runs', () => {
     expect(rows()).toEqual([['user', 'Go on'], ['assistant', `${ANSWER} Then more.`]]);
   });
 
+  it('draws only the answer of the reserve after a model that failed halfway', async () => {
+    const at = (seq: number, type: string, payload: Record<string, unknown>): HarnessSessionEvent => ({
+      id: `${RUNNING}:${seq}`,
+      sessionId: RUNNING,
+      seq,
+      type,
+      payload: { sessionId: RUNNING, stepId: STEP, ...payload },
+      ts: Date.now(),
+    });
+    const think = (text: string): void =>
+      server.live('llm/stream', { chunk: { type: 'reasoning-delta', text }, stepId: STEP });
+    const reasoning = (): string[] =>
+      chat.messages().flatMap((message) =>
+        (message.parts ?? []).flatMap((part) => (part.kind === 'reasoning' ? [part.content] : []))
+      );
+    server.write([...turn.slice(0, 3), at(3, 'request/header', { provider: 'a', model: 'a-model' })]);
+    await open(RUNNING);
+    await settle(() => expect(server.following).toEqual([RUNNING]));
+    think('A long thought of the first model.');
+    server.delta('Half of the first');
+    await settle(() => expect(rows()[1]).toEqual(['assistant', 'Half of the first']));
+
+    server.write([at(4, 'request/header', { provider: 'b', model: 'b-model' })]);
+    await settle(() => expect(rows()[1]?.[1] ?? '').toBe(''));
+    expect(reasoning()).toEqual([]);
+    think('Short.');
+    server.delta('The answer');
+    await settle(() => expect(rows()[1]).toEqual(['assistant', 'The answer']));
+    expect(reasoning()).toEqual(['Short.']);
+    expect(chat.messages()[1]!.streaming).toBe(true);
+
+    server.write([
+      at(5, 'assistant/message', {
+        message: { content: [{ type: 'reasoning', text: 'Short.' }, { type: 'text', text: 'The answer.' }] },
+      }),
+      at(6, 'turn/end', { status: 'done' }),
+    ]);
+    await settle(() => expect(chat.running()).toBe(false));
+    expect(rows()).toEqual([['user', 'Go on'], ['assistant', 'The answer.']]);
+    expect(reasoning()).toEqual(['Short.']);
+  });
+
   it('loses nothing that arrives between the read of the log and the stream, and draws it once', async () => {
     server.write(turn.slice(0, 2));
     server.beforeRead = () => {

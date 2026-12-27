@@ -171,6 +171,7 @@ export class HarnessTurnFolder {
           {
             messageId: this.messageId(),
             response: "",
+            restart: true,
             streaming: true,
             parts: [],
           },

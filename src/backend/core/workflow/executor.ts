@@ -746,6 +746,7 @@ export async function executeWorkflow(
                         ]
                       : []),
                   ];
+            let failedText = false;
             const outcome = await routing!.executeWithFallback<{
               response: LlmResponse;
               text: string;
@@ -760,11 +761,19 @@ export async function executeWorkflow(
                   selection.provider,
                   selection.model
                 );
+                if (failedText) {
+                  // What the failed model wrote is not part of this answer.
+                  emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: "", restart: true });
+                  failedText = false;
+                }
                 let text = "";
                 const result = await client.stream(
                   buildRequest(selection.model),
                   (chunk) => {
-                    if (chunk.type === "text-delta") text += chunk.text;
+                    if (chunk.type === "text-delta") {
+                      text += chunk.text;
+                      failedText = true;
+                    }
                     onChunk(chunk);
                   }
                 );
