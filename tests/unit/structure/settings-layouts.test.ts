@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import * as ts from "typescript";
+import { uiFolders } from "../../support/ui-folders";
 import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -77,9 +78,9 @@ function check(
 const contract = classesOf([readFileSync(join(ROOT, "plugins/core/src/ui/slots/layout-model.ts"), "utf8")]).get(BASE)!;
 const POSITIONS = propertiesOf(contract).map(({ name }) => name.getText());
 
-// The CLIs are a second entry of the providers plugin, with a screen of their own.
-const folders = readdirSync(join(ROOT, "plugins"))
-  .flatMap((id) => [join("plugins", id, "src/ui/layout"), join("plugins", id, "src/cli/ui/layout")])
+// The CLIs are a second entry of the providers plugin, with a screen of their own; the helper lists every UI folder.
+const folders = uiFolders()
+  .map((folder) => join(folder, "layout"))
   .filter((folder) => existsSync(join(ROOT, folder)));
 const filesOf = (folder: string): string[] =>
   readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" }).map((file) => join(folder, file));

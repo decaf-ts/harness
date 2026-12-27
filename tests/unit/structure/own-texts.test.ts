@@ -5,6 +5,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { uiFolders } from "../../support/ui-folders";
 import { describe, it, expect } from "vitest";
 
 /** First segments of the keys that are ours. A key of another family is the library's. */
@@ -18,9 +19,13 @@ const PREFIX = new RegExp(`["'\`]((?:${OURS})(?:\\.[\\w-]+)*)\\.(?=["'\`]|\\$\\{
 const plugins = readdirSync("plugins").filter(
   (id) => existsSync(`plugins/${id}/package.json`) && !JSON.parse(readFileSync(`plugins/${id}/package.json`, "utf8")).decaf?.plugin?.reference,
 );
+/** The UI folders the application loads: the reference plugin's screens and texts do not count. */
+const screens = uiFolders().filter(
+  (folder) => !readdirSync("plugins").some((id) => folder.startsWith(`plugins/${id}/`) && !plugins.includes(id)),
+);
 
 /** Every source file of the screens and of what they share with the server. `src/ui/agent` is drawn by no screen. */
-const sources = ["src/ui", "src/frontend/src", "src/shared", ...plugins.flatMap((id) => [`plugins/${id}/src/ui`, `plugins/${id}/src/shared`])]
+const sources = [...screens, "src/frontend/src", "src/shared", ...plugins.map((id) => `plugins/${id}/src/shared`)]
   .filter((root) => existsSync(root))
   .flatMap((root) => readdirSync(root, { recursive: true, encoding: "utf8" }).map((file) => join(root, file)))
   .filter((file) => /\.(ts|html)$/.test(file) && !/\.(spec|test|stories|d)\.ts$/.test(file))
@@ -56,7 +61,7 @@ const NO_TEXT: readonly string[] = [
 
 /** Quoted keys that are the start of other keys, not a text: a layout, a translate service or a model completes them. */
 const GROUPS: readonly string[] = [
-  "goal.phase", "harness.ai.providers", "harness.workspaces.list.table", "settings.commands", "settings.fields",
+  "goal.phase", "harness.ai.cli", "harness.ai.providers", "harness.workspaces.list.table", "settings.commands", "settings.fields",
   "settings.genui.fenceSections", "settings.preferences.busySend.options", "settings.preferences.connection.options",
   "settings.preferences.language.options", "settings.preferences.sideMenu.options", "settings.preferences.workDetail.options",
   "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
@@ -162,7 +167,7 @@ function catalogue(language: string): Map<string, unknown> {
     if (path && (!entries.has(path) || (isGroup(node) && !isGroup(entries.get(path))))) entries.set(path, node);
     if (node && typeof node === "object") for (const [key, child] of Object.entries(node)) visit(child, path ? `${path}.${key}` : key);
   };
-  for (const folder of ["src/frontend/src/assets", ...plugins.map((id) => `plugins/${id}/src/ui`)]) {
+  for (const folder of ["src/frontend/src/assets", ...screens]) {
     const file = `${folder}/i18n/${language}.json`;
     if (existsSync(file)) visit(JSON.parse(readFileSync(file, "utf8")), "");
   }

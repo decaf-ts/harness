@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, matchesGlob, resolve } from "node:path";
 import * as ts from "typescript";
+import { uiFolders } from "../../support/ui-folders";
 import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -8,10 +9,7 @@ const FRONTEND = join(ROOT, "src/frontend");
 
 /** Every UI spec of the core and of the plugins, as absolute paths. */
 function uiSpecs(): string[] {
-  const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(ROOT, "plugins", entry.name, "src/ui"));
-  return [join(ROOT, "src/ui"), ...plugins].flatMap((dir) => ts.sys.readDirectory(dir, [".spec.ts"], ["**/node_modules"]));
+  return uiFolders().flatMap((folder) => ts.sys.readDirectory(join(ROOT, folder), [".spec.ts"], ["**/node_modules"]));
 }
 
 describe("the default frontend run holds every UI spec", () => {

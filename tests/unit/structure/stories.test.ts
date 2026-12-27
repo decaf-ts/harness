@@ -8,6 +8,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import * as ts from "typescript";
 
 import moved from "./stories.moved.json";
+import { uiFolders } from "../../support/ui-folders";
 import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -15,10 +16,8 @@ const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 /** Their component left the harness with the old providers screen, before the stories came. */
 const GONE = ["harness-provider-manager.stories.ts", "harness-providers-page.stories.ts"];
 
-const uiFolders = ["src/ui", "src/frontend/src/app/pages", ...readdirSync(join(ROOT, "plugins")).map((id) => `plugins/${id}/src/ui`)].filter((folder) =>
-  existsSync(join(ROOT, folder)),
-);
-const uiFiles = uiFolders.flatMap((folder) =>
+const folders = [...uiFolders(), "src/frontend/src/app/pages"];
+const uiFiles = folders.flatMap((folder) =>
   readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`),
 );
 const stories = uiFiles.filter((file) => file.endsWith(".stories.ts"));
