@@ -112,10 +112,16 @@ export class DcfHarnessWorkspacesInfoComponent implements InfoBox {
     });
   }
 
-  /** Closes the box and gives the focus back to the icon. */
+  /**
+   * @description Closes the box and gives the focus back to the icon
+   * @summary Only when the focus is on `body` or inside the component: it is never taken from another place, an iframe
+   * included.
+   * @return {void}
+   */
   close(): void {
     this.open.set(false);
-    this.button().nativeElement.focus();
+    const active = document.activeElement;
+    if (active === document.body || this.host.nativeElement.contains(active)) this.button().nativeElement.focus();
   }
 
   protected handleToggle(): void {

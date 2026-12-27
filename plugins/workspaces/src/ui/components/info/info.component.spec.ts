@@ -162,6 +162,18 @@ describe("DcfHarnessWorkspacesInfoComponent", () => {
     outside.remove();
   });
 
+  it("does not take the focus from another place when the box closes", async () => {
+    const outside = document.body.appendChild(document.createElement("iframe"));
+    await mount();
+    await open();
+    outside.focus();
+    fixture.componentInstance.close();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
   it("F1 keeps the focus in the box when a button takes itself away, and leaves on Tab", async () => {
     entry("self", { loadComponent: async () => SelfRemovingComponent });
     entry("retry", { order: 2, loadComponent: async () => RetryComponent });
