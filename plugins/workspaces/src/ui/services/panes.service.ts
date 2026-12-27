@@ -575,10 +575,6 @@ export class DcfHarnessPanesService {
         if (this.nodes.indexOf(node) < 0) return;
         if (workspaceId) node.workspaceId = workspaceId;
         if (this.nodes[0] === node) this.syncDraftScope(workspaceId);
-        if (!this.applying && this.nodes.indexOf(node) === this.focusAt) {
-          // The address follows a workspace chosen in this pane.
-          void this.writeAddress();
-        }
       },
       mayHoldDraft: () => this.nodes[0] === node,
       sessionGone: (sessionId) => this.onSessionGone(node, sessionId),
@@ -615,7 +611,7 @@ export class DcfHarnessPanesService {
     node.injector = undefined;
     node.conversation = undefined;
     node.loaded = false;
-    injector?.destroy();
+    if (injector && !injector.destroyed) injector.destroy();
   }
 
   private releaseNode(node: PaneNode): void {

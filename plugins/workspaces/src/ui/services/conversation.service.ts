@@ -11,7 +11,7 @@
  */
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from '@decaf-ts/harness-chat/ui/shell';
-import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
+import { AgentChatConversationGoneError, HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
 import {
   DcfHarnessComposerInsertService,
   GenuiActionEvents,
@@ -102,6 +102,20 @@ interface WaitingApproval {
 /** Normalizes a stored auto-compact value, defaulting to `auto`. */
 function normalizeAutoCompact(value: unknown): WorkspaceAutoCompact {
   return value === '200k' || value === '1m' ? value : 'auto';
+}
+
+/** Text of a stored user message event, or an empty string for any other event. */
+function userMessageText(event: HarnessSessionEvent): string {
+  if (event.type !== 'user/message') return '';
+  const content = (event.payload as Record<string, unknown> | undefined)?.['content'];
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((block) => {
+      const record = block as { type?: unknown; text?: unknown } | null;
+      return record?.type === 'text' && typeof record.text === 'string' ? record.text : '';
+    })
+    .join('');
 }
 
 /** Whether a message on screen is the one stored under this id. */
@@ -282,6 +296,10 @@ export class DcfHarnessConversationService {
   /** The queue as it was restored with the session. */
   private restoredQueue: readonly WorkspaceQueuedMessage[] = [];
   private restoredQueueTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Set once the pane injector is destroyed: no timer, poll or listener may run again. */
+  private destroyed = false;
+  /** Stops the GenUI follower loop and its pending look timer. */
+  private genuiStop: (() => void) | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -382,11 +400,18 @@ export class DcfHarnessConversationService {
       // Storage unavailable (private mode, sandbox): no saved approval token for this tab.
     }
     destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      const stop = this.genuiStop;
+      this.genuiStop = null;
+      if (stop) stop();
       this.closeGenuiStream();
       this.clearApprovalTimer();
       this.clearRestoredQueueTimer();
       this.approvalRefreshSeq += 1;
+      this.permissionSeq += 1;
       this.goalSeq += 1;
+      this.branchSeq += 1;
+      this.transcriptSeq += 1;
     });
   }
 
@@ -450,12 +475,13 @@ export class DcfHarnessConversationService {
    */
   private flushAfterLoad(sessionId: string): void {
     this.clearRestoredQueueTimer();
+    if (this.destroyed) return;
     if (this.queued() !== this.restoredQueue) {
       this.flushQueued();
     } else if (this.queued().length > 0) {
       this.restoredQueueTimer = setTimeout(() => {
         this.restoredQueueTimer = null;
-        this.flushRestored(sessionId);
+        if (!this.destroyed) this.flushRestored(sessionId);
       }, RESTORED_QUEUE_FLUSH_DELAY_MS);
     }
   }
@@ -646,6 +672,7 @@ export class DcfHarnessConversationService {
    * error. Questions of a source that failed stay, so a half-typed answer is not lost.
    */
   private async refreshPendingApprovals(): Promise<void> {
+    if (this.destroyed) return;
     const sessionId = this.activeSessionId();
     const seq = ++this.approvalRefreshSeq;
     if (!sessionId) {
@@ -660,7 +687,7 @@ export class DcfHarnessConversationService {
       this.terminalInteractions(sessionId),
       this.coreInteractions(sessionId),
     ]);
-    if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
+    if (this.destroyed || seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
     const broker = (Array.isArray(requests) ? requests : []).map(
       (request): TerminalInteractionSnapshot => ({
         id: request.id,
@@ -721,13 +748,13 @@ export class DcfHarnessConversationService {
    * keeping the previous one, and the poll reads it again.
    */
   private async loadPermission(sessionId: string | null): Promise<void> {
-    if (!sessionId) return;
+    if (this.destroyed || !sessionId) return;
     this.permissionFailed = null;
     while (this.permissionWrite) await this.permissionWrite;
     const seq = ++this.permissionSeq;
     try {
       const view = await this.api.sessionPermission(sessionId);
-      if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
+      if (this.destroyed || seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
       this.permissionOf = sessionId;
       this.approvalMode.set(
         (this.drafts.isUntouched(sessionId) && this.newSessionMode) || view.mode
@@ -788,16 +815,16 @@ export class DcfHarnessConversationService {
   /** Schedules the next quiet pending-approval refresh while a session is active. */
   private scheduleApprovalRefresh(): void {
     this.clearApprovalTimer();
-    if (!this.activeSessionId()) return;
+    if (this.destroyed || !this.activeSessionId()) return;
     this.approvalTimer = setTimeout(() => {
       this.approvalTimer = null;
-      if (!this.activeSessionId()) return;
+      if (this.destroyed || !this.activeSessionId()) return;
       if (this.permissionFailed === this.activeSessionId()) {
         void this.loadPermission(this.permissionFailed);
       }
       this.pollFollowed();
       void this.refreshPendingApprovals().finally(() => {
-        if (this.activeSessionId()) this.scheduleApprovalRefresh();
+        if (!this.destroyed && this.activeSessionId()) this.scheduleApprovalRefresh();
       });
     }, APPROVAL_POLL_INTERVAL_MS);
   }
@@ -928,6 +955,7 @@ export class DcfHarnessConversationService {
     const finish = (): void => {
       if (closed) return;
       closed = true;
+      if (this.genuiStop === finish) this.genuiStop = null;
       if (lookTimer !== undefined) {
         clearTimeout(lookTimer);
         lookTimer = undefined;
@@ -938,6 +966,7 @@ export class DcfHarnessConversationService {
       if (this.genuiFollower === handle) this.genuiFollower = null;
       handle?.close();
     };
+    this.genuiStop = finish;
     const checkSession = (): void => {
       if (checking || closed) return;
       checking = true;
@@ -1006,6 +1035,10 @@ export class DcfHarnessConversationService {
       },
       { after: this.lastSeqOf(sessionId) }
     );
+    if (closed) {
+      handle?.close();
+      return;
+    }
     this.genuiFollower = handle;
     void handle.ready.catch(() => finish());
   }
@@ -1261,6 +1294,7 @@ export class DcfHarnessConversationService {
    */
   forgetDeletedSession(sessionId: string): void {
     if (!sessionId) return;
+    this.chat.forgetSession?.(sessionId);
     this.workspaces.forgetShown(sessionId);
     this.workspaces.removeSession(sessionId);
     this.forgetArchivedSession(sessionId);
@@ -1594,29 +1628,49 @@ export class DcfHarnessConversationService {
   ): Promise<void> {
     const { kind } = this.current();
     const key = this.sendKey();
+    const requestAttachments = [...attachments];
+    const choice = this.modelSelection();
+    const targetWorkspace = this.activeWorkspaceId();
+    const targetSession = this.activeSessionId() ?? this.chat.sessionId ?? null;
     const busy = this.drafts.isSending(key) || this.chat.running() || kind === 'loading' || kind === 'following';
     // Behind what already waits, so the order is kept.
     if (busy || this.queued().length > 0) {
-      let queuedAttachments = attachments;
+      let queuedAttachments = requestAttachments;
       if (
-        attachments.some((attachment) => !attachment.attachmentId) &&
+        requestAttachments.some((attachment) => !attachment.attachmentId) &&
         typeof this.chat.uploadAttachments === 'function'
       ) {
         try {
-          queuedAttachments = await this.chat.uploadAttachments(attachments);
+          queuedAttachments = await this.chat.uploadAttachments(requestAttachments);
         } catch (error) {
           this.chat.error.set(errorMessageOf(error));
           throw error;
         }
       }
+      if (targetSession && this.chat.isSessionGone?.(targetSession)) {
+        throw new AgentChatConversationGoneError();
+      }
       const entry: WorkspaceQueuedMessage = {
         id: `queued:${++this.queuedSequence}`,
         text: message,
         attachments: queuedAttachments,
-        ...(this.modelSelection() ? { modelSelection: this.modelSelection() } : {}),
+        ...(choice ? { modelSelection: choice } : {}),
       };
-      const next = interrupt ? [entry, ...this.queued()] : [...this.queued(), entry];
-      const sessionId = this.activeSessionId() ?? this.chat.sessionId ?? null;
+      const stillHere =
+        this.sendKey() === key &&
+        (this.activeSessionId() ?? this.chat.sessionId ?? null) === targetSession &&
+        this.activeWorkspaceId() === targetWorkspace;
+      const existing = stillHere
+        ? this.queued()
+        : targetSession
+          ? loadQueue(this.queueStorage(), targetSession)
+          : [];
+      const next = interrupt ? [entry, ...existing] : [...existing, entry];
+      if (!stillHere) {
+        this.persistQueue(targetSession, next);
+        return;
+      }
+      const sessionId = targetSession ?? this.activeSessionId() ?? this.chat.sessionId ?? null;
       if (sessionId) this.queuedSessionId = sessionId;
       this.queued.set(next);
       this.persistQueue(sessionId, next);
@@ -1660,18 +1714,44 @@ export class DcfHarnessConversationService {
       // Only a pending write delays the message.
       if (this.permissionWrite) await this.permissionWrite;
       if (left()) throw this.conversationChanged();
-      const selection = this.modelSelection();
+      const selection = choice;
       this.rememberModel(selection);
-      await this.chat.send(message, attachments, [], selection);
-      // A sent text never comes back, also when the composer did not report its clearing yet.
       const sentWorkspace = this.activeWorkspaceId() ?? initialWorkspace;
-      this.drafts.forgetStoredDraft(initialWorkspace, initialStored);
-      const sentStored = this.drafts.storedConversationId(conversation ?? key, sentWorkspace, this.draftContext());
-      if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
-        this.drafts.forgetStoredDraft(sentWorkspace, sentStored);
+      const sentConversation = conversation ?? key;
+      const sentStored = this.drafts.storedConversationId(sentConversation, sentWorkspace, this.draftContext());
+      const tracked = this.chat.tracksSendOutcome === true;
+      let outcome: { onStored?: () => void; onRefused?: (error?: unknown) => void } | undefined;
+      if (tracked) {
+        const pendingAfter = this.lastSeqOf(sentConversation);
+        this.drafts.markPendingSend(sentWorkspace, sentStored, message, pendingAfter);
+        outcome = {
+          onStored: () => {
+            this.drafts.settlePendingSend(sentWorkspace, sentStored, true);
+            this.drafts.deleteComposerDraft(key);
+            this.drafts.deleteComposerDraft(sentConversation);
+            if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
+              this.drafts.forgetStoredDraft(initialWorkspace, initialStored);
+            }
+          },
+          onRefused: () => this.drafts.settlePendingSend(sentWorkspace, sentStored, false),
+        };
       }
-      this.drafts.deleteComposerDraft(key);
-      this.drafts.deleteComposerDraft(conversation ?? '');
+      try {
+        if (outcome) await this.chat.send(message, requestAttachments, [], selection, outcome);
+        else await this.chat.send(message, requestAttachments, [], selection);
+      } catch (error) {
+        if (tracked) this.drafts.settlePendingSend(sentWorkspace, sentStored, false);
+        throw error;
+      }
+      if (!tracked) {
+        // A sent text never comes back, also when the composer did not report its clearing yet.
+        this.drafts.forgetStoredDraft(initialWorkspace, initialStored);
+        if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
+          this.drafts.forgetStoredDraft(sentWorkspace, sentStored);
+        }
+        this.drafts.deleteComposerDraft(key);
+        this.drafts.deleteComposerDraft(sentConversation);
+      }
     } catch (error) {
       if (held) this.drafts.setComposerDraft(key, held);
       throw error;
@@ -2571,6 +2651,21 @@ export class DcfHarnessConversationService {
         log = await readLog();
         cut = cutTurn(log, session);
         if (cut?.seq !== open.seq) cut = undefined;
+      }
+      const workspaceId = this.activeWorkspaceId();
+      if (workspaceId) {
+        const storedConversation = this.drafts.storedConversationId(sessionId, workspaceId, this.draftContext());
+        const pending = this.drafts.pendingSend(workspaceId, storedConversation);
+        if (pending) {
+          const after = this.drafts.pendingSendAfter(workspaceId, storedConversation);
+          const accepted = log.some(
+            (event) =>
+              event.type === 'user/message' &&
+              userMessageText(event).trim() === pending.trim() &&
+              (after < 0 || (typeof event.seq === 'number' && event.seq > after))
+          );
+          this.drafts.settlePendingSend(workspaceId, storedConversation, accepted);
+        }
       }
       if (this.conversation() !== state) return;
       if (this.current() === state) {

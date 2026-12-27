@@ -1088,7 +1088,8 @@ describe('DcfHarnessChatComponent with any host', () => {
 
   it('C29 the column fits a narrow chat and keeps the saved width', () => {
     localStorage.setItem(CHAT_WIDTH_STORAGE_KEY, '900');
-    const component = chat.fixture.componentInstance as unknown as { regionWidth: { set(width: number): void } };
+    const component = chat.fixture.componentInstance as unknown as { regionWidth: { set(width: number): void }; widthPreference: { set(width: number): void } };
+    component.widthPreference.set(900);
     const chatRoot = () => root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
     const handles = () => [...root().querySelectorAll<HTMLElement>('[data-testid="shell-resize-handle"]')];
     const variable = () => chatRoot().style.getPropertyValue('--dcf-chat-width');
@@ -1098,7 +1099,7 @@ describe('DcfHarnessChatComponent with any host', () => {
     };
     region(600);
     expect(handles()).toEqual([]);
-    expect(chatRoot().className).toContain('max-w-[var(--dcf-chat-width');
+    expect(variable()).toBe('768px');
     region(1000);
     expect(handles().length).toBeGreaterThan(0);
     expect(variable()).toBe('900px');

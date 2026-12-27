@@ -8,7 +8,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { NgxMediaService, NgxMenuService } from '@decaf-ts/for-angular';
 import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
 import { HARNESS_WORKSPACE_API, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
-import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
+import { DcfHarnessPanesService, WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
 import { MockAppComponent, mockAppProviders } from './mock-app';
@@ -17,6 +17,10 @@ import { SESSIONS } from './sessions';
 import { HARNESS_PLUGINS } from '../../../frontend/src/app/plugins/plugins.generated';
 import type { MockRoute } from './mock-server';
 import { WorkspaceMockServer } from './workspace-mock-server';
+
+/** The chat engine of the focused pane: slice 3 moved a chat off the root injector. */
+const chatEngine = (appRef: ApplicationRef) =>
+  appRef.injector.get(DcfHarnessPanesService).focusedInjector().get(HARNESS_CHAT_ENGINE);
 
 /** Mock server whose worktree creation fails with a known reason. */
 class FailingWorktreeServer extends WorkspaceMockServer {
@@ -424,12 +428,11 @@ describe('mock application', () => {
     await vi.waitFor(
       () => {
         expect(document.body.textContent?.split('Staging is ready: the migration ran')).toHaveLength(2);
-        expect(appRef!.injector.get(HARNESS_CHAT_ENGINE).running()).toBe(false);
+        expect(chatEngine(appRef!).running()).toBe(false);
       },
       { timeout: 15000 }
     );
-    const tools = appRef.injector
-      .get(HARNESS_CHAT_ENGINE)
+    const tools = chatEngine(appRef)
       .transcript()!
       .messages.flatMap((message) => message.parts.filter((part) => part.type.startsWith('tool-')));
     expect(tools.map((tool) => [tool.type, (tool as { state?: string }).state])).toEqual([
@@ -460,7 +463,7 @@ describe('mock application', () => {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     await openSession(appRef, 'empty', 'Empty');
     await vi.waitFor(() => expect(document.body.textContent?.split(written)).toHaveLength(2), { timeout: 15000 });
-    expect(appRef.injector.get(HARNESS_CHAT_ENGINE).running()).toBe(true);
+    expect(chatEngine(appRef).running()).toBe(true);
     observer.disconnect();
     expect(fades).toBe(0);
   });
@@ -642,7 +645,7 @@ describe('mock application', () => {
     expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
     expect(workspaces.activeSessionId()).toBeNull();
     expect(document.querySelector('[data-role="user"]')).toBeNull();
-    expect(appRef.injector.get(HARNESS_CHAT_ENGINE).running()).toBe(false);
+    expect(chatEngine(appRef).running()).toBe(false);
   });
 
   it('keeps only the workspace in the new-conversation row while the git plugin is off', async () => {

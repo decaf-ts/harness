@@ -36,6 +36,8 @@ interface StoredDraft {
   command?: string;
   /** Text of a sent message the server has not stored or refused yet. */
   pending?: string;
+  /** Last durable sequence known before the send; only a newer user message proves it stored. */
+  pendingAfter?: number;
 }
 
 /** The stored unsent text of one conversation and its optional command claim. */
@@ -75,11 +77,13 @@ function readDraftRecord(value: unknown): StoredDraft | null {
   const updatedAt = (value as { updatedAt?: unknown }).updatedAt;
   const command = (value as { command?: unknown }).command;
   const pending = (value as { pending?: unknown }).pending;
+  const pendingAfter = (value as { pendingAfter?: unknown }).pendingAfter;
   return {
     text,
     updatedAt: typeof updatedAt === "number" ? updatedAt : 0,
     ...(typeof command === "string" && command !== "" ? { command } : {}),
     ...(typeof pending === "string" && pending !== "" ? { pending } : {}),
+    ...(typeof pendingAfter === "number" ? { pendingAfter } : {}),
   };
 }
 
@@ -97,6 +101,7 @@ function writeDraftRecord(
         updatedAt: record.updatedAt,
         ...(record.command ? { command: record.command } : {}),
         ...(record.pending ? { pending: record.pending } : {}),
+        ...(typeof record.pendingAfter === "number" ? { pendingAfter: record.pendingAfter } : {}),
       })
     );
   } catch {
@@ -253,6 +258,7 @@ export function saveDraft(
       existing = null;
     }
     let pending: string | undefined;
+    let pendingAfter: number | undefined;
     if (existing !== null) {
       let record: StoredDraft | null = null;
       try {
@@ -262,6 +268,7 @@ export function saveDraft(
       }
       if (record && record.updatedAt > updatedAt) return;
       pending = record?.pending;
+      pendingAfter = record?.pendingAfter;
     }
     storage.setItem(
       key,
@@ -270,6 +277,7 @@ export function saveDraft(
         updatedAt,
         ...(command ? { command } : {}),
         ...(pending ? { pending } : {}),
+        ...(typeof pendingAfter === "number" ? { pendingAfter } : {}),
       })
     );
   } catch {
@@ -487,19 +495,21 @@ export function clearDraftAttachmentsMark(
  * @param {string} workspaceId - workspace the conversation belongs to.
  * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
  * @param {string} message - text sent for this draft.
+ * @param {number} [after] - last durable sequence known before the send, or `-1` when none.
  * @return {void}
  */
 export function markDraftPendingSent(
   storage: WorkspaceDraftStorage | null | undefined,
   workspaceId: string,
   conversationId: string,
-  message: string
+  message: string,
+  after = -1
 ): void {
   if (!storage || !message) return;
   const record = readDraftAt(storage, workspaceId, conversationId);
   const next: StoredDraft = record?.text
-    ? { ...record, pending: message }
-    : { text: message, updatedAt: Date.now(), pending: message };
+    ? { ...record, pending: message, pendingAfter: after }
+    : { text: message, updatedAt: Date.now(), pending: message, pendingAfter: after };
   writeDraftRecord(storage, workspaceId, conversationId, next);
 }
 
@@ -516,6 +526,21 @@ export function pendingDraftMessage(
   conversationId: string
 ): string | null {
   return readDraftAt(storage, workspaceId, conversationId)?.pending ?? null;
+}
+
+/**
+ * @description Sequence known before the pending send was marked
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace the conversation belongs to.
+ * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
+ * @return {number} the last durable sequence before the send, or `-1` when none was kept.
+ */
+export function pendingDraftSentAfter(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string
+): number {
+  return readDraftAt(storage, workspaceId, conversationId)?.pendingAfter ?? -1;
 }
 
 /**

@@ -23,8 +23,12 @@ import {
   joinDrafts,
   loadStoredDraft,
   markDraftAttachmentsUnloaded,
+  markDraftPendingSent,
+  pendingDraftSentAfter,
   moveDraft,
+  pendingDraftMessage,
   saveDraft,
+  settleDraftPendingSent,
   takeDraftAttachmentsUnloaded,
   workspaceDraftStorageKey,
 } from '../helpers/workspace-draft-state';
@@ -483,7 +487,9 @@ export class DcfHarnessDraftsService {
     if (!text) {
       this.pendingDraftWrites.delete(key);
       this.draftBaselines.delete(key);
-      clearDraft(this.draftStorage(), workspaceId, conversationId);
+      if (!pendingDraftMessage(this.draftStorage(), workspaceId, conversationId)) {
+        clearDraft(this.draftStorage(), workspaceId, conversationId);
+      }
       return;
     }
     this.draftBaselines.set(key, draftSignature(text, command));
@@ -513,6 +519,49 @@ export class DcfHarnessDraftsService {
     const storage = this.draftStorage();
     for (const { workspaceId, conversationId, text, updatedAt, command } of pending) {
       saveDraft(storage, workspaceId, conversationId, text, updatedAt, command);
+    }
+  }
+
+  /**
+   * Marks the stored draft as awaiting the server's answer for a sent message.
+   * @param {string} workspaceId - workspace of the conversation.
+   * @param {string} conversationId - storage id of the conversation.
+   * @param {string} message - message text sent.
+   * @param {number} [after] - last durable sequence known before the send.
+   * @return {void}
+   */
+  markPendingSend(workspaceId: string, conversationId: string, message: string, after = -1): void {
+    this.flushDraftWrites();
+    markDraftPendingSent(this.draftStorage(), workspaceId, conversationId, message, after);
+  }
+
+  /** The message still waiting for the server's answer in one scope, or `null`. */
+  pendingSend(workspaceId: string, conversationId: string): string | null {
+    return pendingDraftMessage(this.draftStorage(), workspaceId, conversationId);
+  }
+
+  /** Last durable sequence kept with the pending send, or `-1` when none. */
+  pendingSendAfter(workspaceId: string, conversationId: string): number {
+    return pendingDraftSentAfter(this.draftStorage(), workspaceId, conversationId);
+  }
+
+  /**
+   * @description Applies the server's answer to a marked send
+   * @summary Accepted: the stored draft goes away when it still holds the sent text; a newer text
+   * stays. Refused or never stored: the draft stays for the next page load.
+   * @param {string} workspaceId - workspace of the conversation.
+   * @param {string} conversationId - storage id of the conversation.
+   * @param {boolean} accepted - whether the server stored the message.
+   * @return {void}
+   */
+  settlePendingSend(workspaceId: string, conversationId: string, accepted: boolean): void {
+    this.flushDraftWrites();
+    const key = workspaceDraftStorageKey(workspaceId, conversationId);
+    const removed = settleDraftPendingSent(this.draftStorage(), workspaceId, conversationId, accepted);
+    if (removed) {
+      this.pendingDraftWrites.delete(key);
+      this.restoredDrafts.delete(key);
+      this.draftBaselines.delete(key);
     }
   }
 

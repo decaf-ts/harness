@@ -102,6 +102,7 @@ import {
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 import { errorMessageOf } from "../../helpers/error-message";
+import { sendChatMessageWithRecovery } from "../../helpers/send-recovery";
 import { splitFailedReplies, stopCancelled, tellsError, withFailedTurns } from "../../helpers/failed-turns";
 import { messageTextOf, normalizeNavigationText } from "../../helpers/message-text";
 import {
@@ -648,78 +649,31 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * send succeeds, and the composer is cleared only while it still holds what was sent. A message
    * whose conversation was deleted meanwhile comes back to the composer without covering newer text.
    */
-  private async sendChatMessage(text: string, interrupt = false): Promise<void> {
-    if (this.host().composerBusy()) return;
-    const staged = [...this.attachments()];
-    const key = this.host().sessionId() ?? "";
-    const draft = this.readDraft();
-    const claim = this.slash.claim();
-    const sent = this.composerInsert.readReferences(key);
-    const blocks = [text, ...sent.map((chip) => chip.reference.text)];
-    const message = blocks.filter(Boolean).join("\n\n");
-    try {
-      await this.host().sendMessage(message, staged, interrupt);
-      if ((this.host().sessionId() ?? "") === key) {
-        this.conversationView()?.followLatest();
-        const now = this.readDraft();
-        if (
-          now.text === draft.text &&
-          now.command === draft.command &&
-          now.attachments.length === draft.attachments.length &&
-          now.attachments.every((entry, index) => entry.id === draft.attachments[index]?.id)
-        ) {
-          this.slash.clearComposer();
-        }
-      }
-      for (const { writer, reference } of sent) {
-        if (this.composerInsert.readReference(key, writer) !== reference) continue;
-        reference.remove?.();
-        this.composerInsert.writeReference(key, null, writer);
-      }
-    } catch (error) {
-      this.showCommandError(errorMessageOf(error));
-      if (error instanceof AgentChatConversationGoneError) {
-        this.mergeIntoComposer({
-          text: message,
-          attachments: staged,
-          ...(claim ? { command: claim.token } : {}),
-        });
-      } else if ((this.host().sessionId() ?? "") !== key) {
-        this.host().keepDraft(key, {
-          text: message,
-          attachments: staged,
-          ...(claim ? { command: claim.token } : {}),
-        });
-      }
-    }
-  }
-  /** Gives a draft back to the composer, after what is written there, never covering it. */
-  private mergeIntoComposer(draft: WorkspaceComposerDraft): void {
-    const now = this.readDraft();
-    const hasText = !draft.text || now.text.includes(draft.text);
-    const text = hasText ? now.text : now.text ? `${now.text}\n\n${draft.text}` : draft.text;
-    const attachments = [...now.attachments];
-    for (const entry of draft.attachments) {
-      if (
-        attachments.some(
-          (known) =>
-            known.id === entry.id ||
-            (!!known.file && known.file === entry.file) ||
-            (!!known.attachmentId && known.attachmentId === entry.attachmentId)
-        )
-      ) {
-        continue;
-      }
-      attachments.push(entry);
-    }
-    if (text === now.text && attachments.length === now.attachments.length) return;
-    const merged: WorkspaceComposerDraft = {
+  private sendChatMessage(text: string, interrupt = false): Promise<void> {
+    return sendChatMessageWithRecovery(
+      {
+        busy: () => this.host().composerBusy(),
+        attachments: () => this.attachments(),
+        sessionId: () => this.host().sessionId() ?? "",
+        readDraft: () => this.readDraft(),
+        showDraft: (draft) => {
+          this.showDraft(draft);
+          this.host().draftChanged?.(this.readDraft());
+        },
+        send: (message, attachments, windowInterrupt) =>
+          this.host().sendMessage(message, [...attachments], windowInterrupt),
+        followLatest: () => this.conversationView()?.followLatest(),
+        claim: () => this.slash.claim(),
+        clearComposer: () => this.slash.clearComposer(),
+        references: (key) => this.composerInsert.readReferences(key),
+        readReference: (key, writer) => this.composerInsert.readReference(key, writer),
+        writeReference: (key, writer, value) => this.composerInsert.writeReference(key, value, writer),
+        showError: (error) => this.showCommandError(error),
+        keepDraft: (conversation, draft) => this.host().keepDraft(conversation, draft),
+      },
       text,
-      attachments,
-      ...(now.command ? { command: now.command } : draft.command && !now.text ? { command: draft.command } : {}),
-    };
-    this.showDraft(merged);
-    this.host().draftChanged?.(this.readDraft());
+      interrupt
+    );
   }
   /** Shows a transient error toast with the given text. */
   private showCommandError(text: string): void {

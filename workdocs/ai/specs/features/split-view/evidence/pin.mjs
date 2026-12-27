@@ -12,7 +12,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const ROOT = resolve(process.argv[2] ?? ".");
-const BASE = process.argv[3] ?? "cc2fafd4f5ba177b5015fd2a7bdee34ffc29fab4";
+const BASE = process.argv[3] ?? "f96f01e51a19ca859113b35ff194a334b6842191";
 
 const FOLDERS = [
   "plugins/workspaces/src/ui",

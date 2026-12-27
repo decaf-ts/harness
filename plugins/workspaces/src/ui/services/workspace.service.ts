@@ -504,9 +504,9 @@ export class WorkspaceService implements HarnessWorkspacePage {
   }
 
   /**
-   * @description Records the worktree choice of the open new conversation
-   * @summary See {@link DcfHarnessConversationService.setNewSessionIsolate}.
-   * @param {string} workspaceId - workspace whose list is reloaded.
+   * @description Reloads the registered workspaces list
+   * @summary Ignores an older answer that lands after a newer request and keeps listed ids for
+   * the route checks.
    * @return {Promise<void>}
    */
   async loadWorkspaces(): Promise<void> {
