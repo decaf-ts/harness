@@ -89,7 +89,7 @@ export interface IHarnessMenuTheme {
  */
 export const harnessMenuTheme = {
   // Where the menu opens from: it takes no click, the box inside it does.
-  mark: "pointer-events-none fixed z-50",
+  mark: "pointer-events-none fixed z-50 m-0 border-0 bg-transparent p-0",
   panel:
     "pointer-events-auto absolute top-full z-50 mt-1 flex max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
   submenu:

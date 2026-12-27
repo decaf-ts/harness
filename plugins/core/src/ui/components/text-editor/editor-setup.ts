@@ -167,7 +167,7 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
     placeholderSlot.of(placeholderExtension(options.placeholder ?? "")),
     palette.of(colours(options.dark)),
     EditorView.theme({
-      "&": { height: "100%", fontSize: "12px", backgroundColor: token("bg"), color: token("fg") },
+      "&": { height: "100%", fontSize: "12px", backgroundColor: token("card-background"), color: token("fg") },
       "&.cm-focused": { outline: "none" },
       ".cm-scroller": { overflow: "auto" },
       // Every element: the app sets its own font on descendants.
@@ -176,12 +176,12 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
       },
       ".cm-content": { caretColor: token("fg") },
       ".cm-cursor": { borderLeftColor: token("fg") },
-      ".cm-gutters": { backgroundColor: token("bg"), color: token("fg-muted"), border: "none" },
+      ".cm-gutters": { backgroundColor: token("card-background"), color: token("fg-muted"), border: "none" },
       ".cm-activeLine": { backgroundColor: token("interactive-hover") },
       ".cm-flash": { backgroundColor: token("interactive-active") },
       ".cm-panels": { backgroundColor: token("bg-2"), color: token("fg") },
       ".cm-panel.cm-search input.cm-textfield": {
-        backgroundColor: token("bg"),
+        backgroundColor: token("card-background"),
         border: `1px solid ${token("color-border")}`,
       },
       ".cm-panel.cm-search button.cm-button": {

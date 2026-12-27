@@ -145,11 +145,14 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
     const rect = point
       ? { left: point.x, top: untracked(() => this.fitTop(point.y)), width: 0, height: 0 }
       : (this.anchor()?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 });
+    // A `fixed` marker inside an ancestor with a transform is placed against that ancestor, not the
+    // window: subtract where the browser puts a `fixed` zero at, so the marker lands on the trigger.
+    const origin = this.fixedOrigin();
     return [
       {
         style: {
-          left: `${rect.left}px`,
-          top: `${rect.top}px`,
+          left: `${rect.left - origin.x}px`,
+          top: `${rect.top - origin.y}px`,
           width: `${rect.width}px`,
           height: `${rect.height}px`,
         },
@@ -158,6 +161,16 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
       },
     ];
   });
+
+  /** Where a `fixed` element at zero lands on this page: the origin of its containing block. */
+  private fixedOrigin(): { x: number; y: number } {
+    const probe = this.host.nativeElement.ownerDocument.createElement("span");
+    probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    this.host.nativeElement.appendChild(probe);
+    const rect = probe.getBoundingClientRect();
+    probe.remove();
+    return { x: rect.left, y: rect.top };
+  }
 
   /** Rows of the first box. */
   protected readonly rows = computed(() => {

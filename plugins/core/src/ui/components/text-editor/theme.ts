@@ -51,7 +51,7 @@ export const harnessTextEditorTheme = {
   toggleOn:
     "cursor-pointer rounded border-0 bg-[var(--dcf-harness-interactive-active)] px-1.5 py-0.5 text-xs text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
   frame:
-    "flex min-w-0 flex-col overflow-hidden rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] focus-within:ring-2 focus-within:ring-[var(--dcf-harness-color-brand-primary)]",
+    "flex min-w-0 flex-col overflow-hidden rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] focus-within:ring-2 focus-within:ring-[var(--dcf-harness-color-brand-primary)]",
   invalid: "border-[var(--dcf-harness-color-text-danger)]!",
   resizable: "resize-y",
   host: "min-h-0 flex-1 overflow-hidden",
