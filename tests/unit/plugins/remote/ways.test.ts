@@ -4,13 +4,15 @@
  * a child that ends by itself and a child a killed server left behind.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TailscaleWay, TAILSCALE_INSTALL_LINK } from "../../../../plugins/remote/src/backend/ways/TailscaleWay";
+import { CloudflareWay } from "../../../../plugins/remote/src/backend/ways/CloudflareWay";
 import { removeDir } from "../../core/tools/support";
 import { makeFakeTailscale } from "./fake-tailscale";
+import { makeFakeCloudflared } from "./fake-cloudflared";
 
 const HOST = "box.tail1234.ts.net";
 const ENTRY_PORT = 3123;
@@ -325,6 +327,167 @@ describe("TailscaleWay", () => {
     expect(started.ok).toBe(true);
     await leftExit;
     expect(alive(leftover.pid)).toBe(false);
+    expect(alive(unrelated.pid)).toBe(true);
+    if (started.ok) await started.child.stop();
+  });
+});
+
+
+const CF_HOST = "box.example.com";
+const CF_TOKEN = "test-tunnel-token-not-a-real-secret-0123456789";
+
+interface CloudflareFixture {
+  root: string;
+  dir: string;
+  binary: string;
+  log: string;
+  configPath: string;
+  way: CloudflareWay;
+  logEntries(): Array<{ pid: number; args: string[]; tunnelVars: string[] }>;
+}
+
+function cloudflareFixture(
+  env: Record<string, string> = {},
+  extra: { withBinary?: boolean; startTimeoutMs?: number; token?: string; hostname?: string; configPath?: string } = {}
+): CloudflareFixture {
+  const root = mkdtempSync(join(tmpdir(), "harness-cloudflare-way-"));
+  roots.push(root);
+  const fake = makeFakeCloudflared(root);
+  const withBinary = extra.withBinary !== false;
+  const pathValue = withBinary ? fake.dir : join(root, "empty");
+  const baseEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${pathValue}${delimiter}${process.env.PATH ?? ""}`,
+    FAKE_LOG: fake.log,
+    TUNNEL_TOKEN: "inherited-token-must-not-pass",
+    TUNNEL_OTHER: "inherited-variable-must-not-pass",
+    ...env,
+  };
+  const childEnvironment = (overrides?: NodeJS.ProcessEnv) => ({
+    ...baseEnv,
+    ...(overrides ?? {}),
+  });
+  const configPath = extra.configPath ?? join(root, "externals", "cloudflared", "config.yml");
+  const way = new CloudflareWay({
+    path: pathValue,
+    childEnvironment,
+    environment: () => baseEnv,
+    platform: "linux",
+    configPath,
+    hostname: extra.hostname ?? CF_HOST,
+    ...("token" in extra ? { token: extra.token } : { token: CF_TOKEN }),
+    startTimeoutMs: extra.startTimeoutMs ?? 5_000,
+  });
+  return {
+    root,
+    dir: fake.dir,
+    binary: fake.binary,
+    log: fake.log,
+    configPath,
+    way,
+    logEntries: () => {
+      if (!existsSync(fake.log)) return [];
+      return readFileSync(fake.log, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as { pid: number; args: string[]; tunnelVars: string[] });
+    },
+  };
+}
+
+describe("CloudflareWay", () => {
+  it("C36 named tunnel: program, token and domain; token only by env; private config; ready", async () => {
+    const noProgram = cloudflareFixture({}, { withBinary: false });
+    expect((await noProgram.way.inspect(ENTRY_PORT)).missing).toMatchObject({ code: "program" });
+    const noToken = cloudflareFixture({}, { token: undefined });
+    expect((await noToken.way.inspect(ENTRY_PORT)).missing).toMatchObject({ code: "token" });
+    for (const hostname of ["", "https://box.example.com", "box.example.com:443", "box.example.com/path", "Box.Example.com", "box example.com"]) {
+      const badDomain = cloudflareFixture({}, { hostname });
+      expect((await badDomain.way.inspect(ENTRY_PORT)).missing, hostname).toMatchObject({ code: "domain" });
+    }
+    const f = cloudflareFixture({});
+    expect(f.way.requiresAcceptance).toBe(true);
+    expect(await f.way.inspect(ENTRY_PORT)).toMatchObject({ hostname: CF_HOST, publicPort: 443 });
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.hostname).toBe(CF_HOST);
+    expect(started.address).toBe(`https://${CF_HOST}`);
+    expect(f.way.hosts(CF_HOST, 443)).toEqual([CF_HOST]);
+    const entries = f.logEntries();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].args).toEqual([
+      "tunnel",
+      "--config",
+      f.configPath,
+      "--no-autoupdate",
+      "--protocol",
+      "http2",
+      "--metrics",
+      "127.0.0.1:0",
+      "--grace-period",
+      "2s",
+      "run",
+    ]);
+    expect(entries[0].args.join(" ")).not.toContain(CF_TOKEN);
+    expect(entries[0].tunnelVars).toEqual(["TUNNEL_TOKEN"]);
+    expect(readFileSync(f.configPath, "utf8").trim()).toBe("no-autoupdate: true");
+    expect(statSync(f.configPath).mode & 0o777).toBe(0o600);
+    await started.child.stop();
+  });
+
+  it("C36 an error shows a redacted line, never the token nor long text", async () => {
+    const f = cloudflareFixture({
+      FAKE_CLOUDFLARED: "exit",
+      FAKE_EXIT_MESSAGE: `ERR rejected __TOKEN__ ${"x".repeat(80)}`,
+    });
+    const failed = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(failed).toMatchObject({ ok: false, state: "failed" });
+    if (failed.ok) return;
+    expect(failed.reason).toContain("ERR rejected");
+    expect(failed.reason).not.toContain(CF_TOKEN);
+    expect(failed.reason).not.toContain("x".repeat(40));
+  });
+
+  it("C38 named tunnel fails: 30 s without a connection and an early end stop the child and show why", async () => {
+    const silent = cloudflareFixture({ FAKE_CLOUDFLARED: "silent" }, { startTimeoutMs: 250 });
+    const timedOut = await silent.way.start({ entryPort: ENTRY_PORT });
+    expect(timedOut).toMatchObject({ ok: false, state: "failed" });
+    if (!timedOut.ok) expect(timedOut.reason).toContain("did not start serving within");
+    const silentPid = silent.logEntries()[0]?.pid;
+    expect(silentPid).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(() => process.kill(silentPid as number, 0)).toThrow();
+
+    const early = cloudflareFixture({
+      FAKE_CLOUDFLARED: "exit",
+      FAKE_EXIT_MESSAGE: "ERR provided tunnel token is not valid",
+    });
+    const ended = await early.way.start({ entryPort: ENTRY_PORT });
+    expect(ended).toMatchObject({ ok: false, state: "failed" });
+    if (!ended.ok) expect(ended.reason).toContain("ERR provided tunnel token is not valid");
+  });
+
+  it("a child left behind is ended only with the owner variable and a dead parent", async () => {
+    const f = cloudflareFixture({});
+    const unrelated = spawn(f.binary, ["tunnel", "--config", f.configPath, "run"], {
+      stdio: "ignore",
+      env: { ...process.env, FAKE_CLOUDFLARED: "silent", FAKE_LOG: f.log },
+    });
+    children.push(unrelated);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const alive = (pid: number | undefined): boolean => {
+      if (!pid) return false;
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(alive(unrelated.pid)).toBe(true);
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
     expect(alive(unrelated.pid)).toBe(true);
     if (started.ok) await started.child.stop();
   });

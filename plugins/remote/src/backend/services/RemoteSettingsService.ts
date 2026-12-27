@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { BadRequestError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
+import { isDnsName } from "../ways/way.js";
 import {
   DEFAULT_REMOTE_SETTINGS,
   REMOTE_ACCESSES,
@@ -13,10 +14,12 @@ import {
 const RULES: Record<string, [accepts: (value: unknown) => boolean, rule: string]> = {
   way: [(value) => (REMOTE_WAYS as readonly unknown[]).includes(value), `must be one of ${REMOTE_WAYS.join(", ")}`],
   tunnel: [(value) => (REMOTE_TUNNELS as readonly unknown[]).includes(value), `must be one of ${REMOTE_TUNNELS.join(", ")}`],
-  hostname: [(value) => typeof value === "string" && value.length <= 253, "must be a text of at most 253 characters"],
+  hostname: [
+    (value) => typeof value === "string" && (value.length === 0 || isDnsName(value)),
+    "must be one DNS name in lower case, without scheme, port or path",
+  ],
   port: [(value) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535, "must be a whole number from 1 to 65535"],
   restore: [(value) => typeof value === "boolean", "must be true or false"],
-  open: [(value) => typeof value === "boolean", "must be true or false"],
   terminal: [(value) => typeof value === "boolean", "must be true or false"],
   access: [
     (value) => (REMOTE_ACCESSES as readonly unknown[]).includes(value),
@@ -52,10 +55,18 @@ export class RemoteSettingsService extends Service {
       if (!accepts(value)) throw new BadRequestError(`${field} ${rule}`);
       fields[field] = value;
     }
-    const saved = await this.change(async () =>
-      this.repo().update(new RemoteSettings({ ...(await this.readOrCreate(...ctxArgs)), ...fields }), ...ctxArgs)
-    );
-    log.info("Updated the remote settings", { fields: Object.keys(fields) });
+    const saved = await this.change(async () => {
+      const current = await this.readOrCreate(...ctxArgs);
+      const closed =
+        ("way" in fields && fields.way !== current.way) ||
+        ("tunnel" in fields && fields.tunnel !== current.tunnel) ||
+        ("hostname" in fields && fields.hostname !== current.hostname);
+      return this.repo().update(
+        new RemoteSettings({ ...current, ...fields, ...(closed ? { open: false } : {}) }),
+        ...ctxArgs
+      );
+    });
+    log.info("Updated the remote settings", { fields: Object.keys(fields), ...(saved.open ? {} : { open: false }) });
     return saved;
   }
 

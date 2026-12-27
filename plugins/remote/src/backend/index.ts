@@ -6,3 +6,4 @@ export * from "./services/RemoteDevicesService.js";
 export * from "./services/RemoteService.js";
 export * from "./services/RemoteSettingsService.js";
 export * from "./ways/TailscaleWay.js";
+export * from "./ways/CloudflareWay.js";

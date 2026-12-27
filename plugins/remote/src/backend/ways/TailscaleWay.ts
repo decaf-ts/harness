@@ -25,7 +25,6 @@ import {
   type WayInspection,
   type WayNotStarted,
   type WayStartRequest,
-  type WayStartResult,
   type WayStarted,
   type WayChild,
 } from "./way.js";

@@ -1271,7 +1271,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     if ((await state()).status === "on") {
       expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
     }
-    expect((await mainJson("PUT", "/remote/settings", { port: probe, restore: true, open: false })).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/settings", { port: probe, restore: true })).status).toBe(200);
     const started = await startRemote();
     expect(started.status).toBe(200);
     const first = await until(async () => {
@@ -1508,7 +1508,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       holder.listen(takenPort, "127.0.0.1", () => resolve());
     });
     try {
-      expect((await mainJson("PUT", "/remote/settings", { port: takenPort, restore: false, open: false })).status).toBe(200);
+      expect((await mainJson("PUT", "/remote/settings", { port: takenPort, restore: false })).status).toBe(200);
       const serveBefore = commands().filter((args) => args[0] === "serve" && !args.includes("status")).length;
       expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(409);
       // The entry was refused before tailscale serve could be started for another program.
@@ -1521,7 +1521,6 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await mainJson("PUT", "/remote/settings", {
         port: settingsBefore.port ?? 3085,
         restore: true,
-        open: false,
       });
     }
     entryPort = 0;

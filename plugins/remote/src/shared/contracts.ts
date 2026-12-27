@@ -27,6 +27,9 @@ export interface RemoteMissing {
     | "port"
     | "status"
     | "address"
+    | "program"
+    | "token"
+    | "domain"
     | "failed";
   readonly message: string;
   /** The command the user runs, when one fixes it. */

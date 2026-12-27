@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -25,9 +26,15 @@ import {
   deviceCookieHeader,
   parseDeviceCookie,
 } from "./RemoteDevicesService.js";
-import { RemoteCodesService } from "./RemoteCodesService.js";
+import { RemoteCodesService, type RemoteSecretStoreLike } from "./RemoteCodesService.js";
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
 import { TailscaleWay } from "../ways/TailscaleWay.js";
+import {
+  CLOUDFLARED_DESTINATION,
+  CloudflareWay,
+  cloudflaredRelease,
+  type RemoteInstallerLike,
+} from "../ways/CloudflareWay.js";
 import type { ConnectionWay, WayChild } from "../ways/way.js";
 import { signInPage } from "../sign-in-page.js";
 import { REMOTE_CHANGE_CHANNEL } from "../updates/RemoteUpdateSource.js";
@@ -37,6 +44,18 @@ export const REMOTE_CLIENT_COMMAND = "npm run build:client";
 
 /** Environment variable that moves the built client page folder. */
 export const REMOTE_CLIENT_ROOT_ENV = "HARNESS__REMOTE__CLIENT_ROOT";
+
+/** Vault secret that holds the Cloudflare tunnel token. */
+export const TUNNEL_TOKEN_SECRET = "remote.tunnel-token";
+
+/** Vault-safe fallback for stores whose secret-name rule refuses a dot. */
+export const TUNNEL_TOKEN_VAULT_FALLBACK = "remote-tunnel-token";
+
+function invalidSecretName(error: unknown): boolean {
+  const code = String((error as { code?: unknown })?.code ?? "");
+  const message = String((error as { message?: unknown })?.message ?? "");
+  return code === "SECRET_INVALID_NAME" || /invalid secret name/i.test(message);
+}
 
 /** What the core entry service offers a plugin. */
 interface RemoteEntryLike {
@@ -67,6 +86,12 @@ export interface RemoteServiceOptions {
   readonly path?: string;
   /** `proc` root scanned for a leftover child; tests point it at a temp folder. */
   readonly procRoot?: string;
+  /** Platform of this computer; tests may hand another. */
+  readonly platform?: NodeJS.Platform;
+  /** Secret vault that holds the tunnel token. */
+  readonly secrets?: RemoteSecretStoreLike;
+  /** Installer of the external program of the named tunnel. */
+  readonly installer?: RemoteInstallerLike;
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
@@ -396,17 +421,26 @@ export class RemoteService extends Service {
    */
   async start(body?: { accepted?: unknown }, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
     if (this.starting) return this.starting;
+    const generation = this.generation;
     const settings = await this.settingsService().get(...args);
     this.applySettings(settings);
+    const way = await this.wayFor(settings);
+    if (generation !== this.generation || this.disposed) return this.state(...args);
+    if (way.requiresAcceptance && body?.accepted !== true) {
+      throw new RemoteValidationError(
+        "Starting this way needs the owner's acceptance because the address is public"
+      );
+    }
     if (body?.accepted !== undefined && body.accepted !== true) {
       throw new RemoteValidationError("The acceptance must be true");
     }
-    const run = this.startInternal(...args);
+    if (this.starting) return this.starting;
+    const run = this.startInternal(way, settings, generation, ...args);
     this.starting = run;
     try {
       return await run;
     } finally {
-      this.starting = undefined;
+      if (this.starting === run) this.starting = undefined;
     }
   }
 
@@ -485,7 +519,15 @@ export class RemoteService extends Service {
     if (generation !== this.generation || this.disposed) return;
     if (!settings.restore || !settings.open) return;
     try {
-      await this.start(undefined, ...args);
+      const way = await this.wayFor(settings);
+      if (generation !== this.generation || this.disposed) return;
+      const run = this.startInternal(way, settings, generation, ...args);
+      this.starting = run;
+      try {
+        await run;
+      } finally {
+        if (this.starting === run) this.starting = undefined;
+      }
     } catch (error: unknown) {
       if (this.status === "on") return;
       this.status = "failed";
@@ -761,29 +803,67 @@ export class RemoteService extends Service {
   }
 
   /** The one place that chooses a way from the settings. */
-  private wayFor(settings: RemoteSettings): ConnectionWay {
-    if (settings.way === "cloudflare") {
+  private async wayFor(settings: RemoteSettings): Promise<ConnectionWay> {
+    if (settings.way === "tailscale") {
+      if (this.options.tailscale) return this.options.tailscale(settings.port);
+      return new TailscaleWay({
+        path: this.options.path ?? process.env.PATH,
+        ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+        childEnvironment:
+          this.options.childEnvironment ??
+          ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
+      });
+    }
+    if (settings.tunnel === "quick") {
       throw new RemoteValidationError(
-        "The Cloudflare address is not available in this version; choose Tailscale"
+        "The temporary Cloudflare address is not available in this version; choose the named tunnel"
       );
     }
-    if (this.options.tailscale) return this.options.tailscale(settings.port);
-    return new TailscaleWay({
+    const token = await this.readTunnelToken();
+    const installer = this.options.installer;
+    const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
+    return new CloudflareWay({
       path: this.options.path ?? process.env.PATH,
       ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+      ...(this.options.platform ? { platform: this.options.platform } : {}),
+      ...(token ? { token } : {}),
+      hostname: settings.hostname,
+      configPath: installer
+        ? installer.path("cloudflared", "config.yml")
+        : join(tmpdir(), "harness-remote-cloudflared", "config.yml"),
+      ...(installer && release
+        ? { downloadedBinary: installer.path(CLOUDFLARED_DESTINATION, release.file) }
+        : {}),
       childEnvironment:
         this.options.childEnvironment ??
         ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
     });
   }
 
-  private async startInternal(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+  /** Reads the tunnel token from the vault; never logged or returned by state. */
+  private async readTunnelToken(): Promise<string | undefined> {
+    const secrets = this.options.secrets;
+    if (!secrets) return undefined;
+    for (const name of [TUNNEL_TOKEN_SECRET, TUNNEL_TOKEN_VAULT_FALLBACK]) {
+      try {
+        if (await secrets.exists(name)) return await secrets.retrieve(name);
+      } catch (error: unknown) {
+        if (!invalidSecretName(error)) return undefined;
+      }
+    }
+    return undefined;
+  }
+
+  private async startInternal(
+    way: ConnectionWay,
+    settings: RemoteSettings,
+    generation: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<RemoteState> {
     if (this.disposed) {
       throw new RemoteError("Remote control is shutting down", "RemoteError", 503);
     }
-    const generation = this.generation;
-    const settings = await this.settingsService().get(...args);
-    this.applySettings(settings);
+    if (generation !== this.generation) return this.state(...args);
     this.missing = null;
     this.reason = null;
     if (!this.clientAvailable()) {
@@ -799,7 +879,6 @@ export class RemoteService extends Service {
       return this.state(...args);
     }
     if (this.status === "on" && this.handle) return this.state(...args);
-    const way = this.wayFor(settings);
     this.status = "starting";
     const controller = new AbortController();
     this.startController = controller;

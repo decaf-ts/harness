@@ -7,6 +7,12 @@ import type { RemoteMissing } from "../../shared/contracts.js";
 /** Headers a way may inspect for a visitor's address or display name. */
 export type WayHeaders = Record<string, string | string[] | undefined>;
 
+/** Whether a text is one lower-case DNS name, without scheme, port or path. */
+export function isDnsName(value: string): boolean {
+  if (typeof value !== "string" || value.length < 3 || value.length > 253) return false;
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(value);
+}
+
 /** Read one header value from a request's headers. */
 export function headerText(headers: WayHeaders, name: string): string {
   const value = headers[name];

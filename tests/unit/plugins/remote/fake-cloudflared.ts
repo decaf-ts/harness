@@ -1,0 +1,55 @@
+/**
+ * @module harness/tests/unit/plugins/remote/fake-cloudflared
+ * @summary A small program in a temporary folder that stands in for `cloudflared`.
+ * Nothing here touches the network: it logs its arguments and the names of its
+ * `TUNNEL_*` variables, never their values, and prints what the test asked.
+ */
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const FAKE_CLOUDFLARED_SOURCE = `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const tunnelVars = Object.keys(process.env)
+  .filter((name) => name.startsWith("TUNNEL_"))
+  .sort();
+const log = process.env.FAKE_LOG;
+if (log) fs.appendFileSync(log, JSON.stringify({ pid: process.pid, args, tunnelVars }) + "\\n");
+const mode = process.env.FAKE_CLOUDFLARED || "ready";
+function say(text) { process.stdout.write(text + "\\n"); }
+function err(text) {
+  process.stderr.write(text.replace(/__TOKEN__/g, process.env.TUNNEL_TOKEN || "") + "\\n");
+}
+if (mode === "silent") {
+  setInterval(() => {}, 1000);
+  return;
+}
+if (mode === "exit") {
+  err(process.env.FAKE_EXIT_MESSAGE || "ERR failed to register tunnel");
+  process.exit(Number(process.env.FAKE_EXIT_CODE || 1));
+}
+if (!process.env.TUNNEL_TOKEN) {
+  err("ERR missing tunnel token");
+  process.exit(1);
+}
+say("INF Starting tunnel tunnelID=test");
+say(process.env.FAKE_READY_LINE || "INF Registered tunnel connection connIndex=0");
+if (mode === "exit-after-ready") {
+  setTimeout(() => {
+    err(process.env.FAKE_EXIT_MESSAGE || "ERR connection lost");
+    process.exit(Number(process.env.FAKE_EXIT_CODE || 3));
+  }, 150);
+  return;
+}
+setInterval(() => {}, 1000);
+`;
+
+/** Writes the fake program into a new folder and returns its path. */
+export function makeFakeCloudflared(root: string): { dir: string; binary: string; log: string } {
+  const dir = join(root, "bin");
+  mkdirSync(dir, { recursive: true });
+  const binary = join(dir, "cloudflared");
+  writeFileSync(binary, FAKE_CLOUDFLARED_SOURCE, "utf8");
+  chmodSync(binary, 0o755);
+  return { dir, binary, log: join(root, "cloudflared.log") };
+}

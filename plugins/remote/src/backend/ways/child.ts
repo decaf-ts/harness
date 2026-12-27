@@ -67,10 +67,11 @@ export function lastErrorLineOf(output: string, secrets: readonly string[] = [])
     .split(/\r?\n/)
     .map((line) => redactLine(line, secrets))
     .filter((line) => line.length > 0);
-  const error = [...lines].reverse().find((line) =>
-    /error|fail|invalid|denied|refused|cannot|unable|fatal|ERR\b/i.test(line)
+  return (
+    [...lines]
+      .reverse()
+      .find((line) => /error|fail|invalid|denied|refused|cannot|unable|fatal|ERR\b/i.test(line)) ?? ""
   );
-  return error ?? lines.at(-1) ?? "";
 }
 
 /** Helpers given to a caller that turns an ending into its own reason. */
@@ -91,7 +92,7 @@ export interface ForegroundChildOptions {
   readonly args: readonly string[];
   readonly env: NodeJS.ProcessEnv;
   readonly startTimeoutMs: number;
-  readonly timeoutReason: string;
+  readonly timeoutReason: string | ((helpers: ChildOutputHelpers) => string);
   readonly signal?: AbortSignal;
   readonly secrets?: readonly string[];
   /** Called for every complete line; stateful checks live in the caller. */
@@ -250,10 +251,14 @@ export function spawnForegroundChild(options: ForegroundChildOptions): Promise<F
     child.stderr?.on("data", onChunk);
 
     const timer = setTimeout(() => {
+      const reason =
+        typeof options.timeoutReason === "function"
+          ? options.timeoutReason(helpers)
+          : options.timeoutReason;
       fail({
         ok: false,
         state: "failed",
-        reason: options.timeoutReason,
+        reason,
       });
     }, options.startTimeoutMs);
     timer.unref?.();

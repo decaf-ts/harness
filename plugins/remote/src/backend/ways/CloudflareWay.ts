@@ -1,0 +1,419 @@
+/**
+ * @module harness-remote/backend/ways/CloudflareWay
+ * @description Runs `cloudflared tunnel ... run` in the foreground for the entry.
+ */
+import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { delimiter, dirname, join } from "node:path";
+import type { RemoteMissing } from "../../shared/contracts.js";
+import {
+  endLeftoverChildren,
+  redactLine,
+  spawnForegroundChild,
+  type ChildLineDecision,
+  type ChildOutputHelpers,
+} from "./child.js";
+import {
+  isDnsName,
+  type ConnectionWay,
+  type WayExitInfo,
+  type WayHeaders,
+  type WayInspection,
+  type WayNotStarted,
+  type WayStartRequest,
+  type WayStartResult,
+} from "./way.js";
+
+/** Version of the official release this plugin downloads. */
+export const CLOUDFLARED_VERSION = "2026.12.2";
+
+/** Base address of the pinned official release. */
+export const CLOUDFLARED_RELEASES =
+  "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2";
+
+/** Page that lists the official downloads and instructions. */
+export const CLOUDFLARED_DOWNLOAD_PAGE =
+  "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/";
+
+/** Instruction shown on macOS, where no pinned file is downloaded. */
+export const CLOUDFLARED_MAC_INSTRUCTION = "brew install cloudflared";
+
+/** Longest wait for the first registered connection. */
+export const CLOUDFLARED_START_TIMEOUT_MS = 30_000;
+
+/** Id of the install plan of the downloaded program. */
+export const CLOUDFLARED_PLAN_ID = `cloudflared-${CLOUDFLARED_VERSION}`;
+
+/** Folder inside `externals` that holds the downloaded program. */
+export const CLOUDFLARED_DESTINATION = `cloudflared-${CLOUDFLARED_VERSION}`;
+
+/** One official file offered for download. */
+export interface CloudflaredRelease {
+  readonly platform: NodeJS.Platform;
+  readonly arch: string;
+  readonly file: string;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** The release files with their size and sha-256. */
+export const CLOUDFLARED_RELEASES_TABLE: readonly CloudflaredRelease[] = [
+  {
+    platform: "linux",
+    arch: "x64",
+    file: "cloudflared-linux-amd64",
+    bytes: 40_733_367,
+    sha256: "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2",
+  },
+  {
+    platform: "linux",
+    arch: "arm64",
+    file: "cloudflared-linux-arm64",
+    bytes: 38_129_246,
+    sha256: "4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947",
+  },
+  {
+    platform: "win32",
+    arch: "x64",
+    file: "cloudflared-windows-amd64.exe",
+    bytes: 56_006_800,
+    sha256: "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264",
+  },
+];
+
+/**
+ * @description The release file for a system, when one is offered
+ * @param {NodeJS.Platform} [platform] - system; this one by default.
+ * @param {string} [arch] - processor; this one by default.
+ * @return {CloudflaredRelease | undefined} the release file, or undefined on macOS and others.
+ * @function cloudflaredRelease
+ * @category Plugins
+ */
+export function cloudflaredRelease(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): CloudflaredRelease | undefined {
+  return CLOUDFLARED_RELEASES_TABLE.find((entry) => entry.platform === platform && entry.arch === arch);
+}
+
+/** Full download address of one release file. */
+export function cloudflaredReleaseUrl(release: CloudflaredRelease): string {
+  return `${CLOUDFLARED_RELEASES}/${release.file}`;
+}
+
+/** State of an install plan, the shape of the core installer answers. */
+export interface RemoteInstallStateLike {
+  readonly id: string;
+  readonly state:
+    | "absent"
+    | "downloading"
+    | "verifying"
+    | "extracting"
+    | "authorizing"
+    | "ready"
+    | "failed";
+  readonly progress?: number;
+  readonly code?:
+    | "network"
+    | "integrity"
+    | "too-large"
+    | "extract"
+    | "verify"
+    | "unsupported"
+    | "declined"
+    | "unavailable"
+    | "cancelled"
+    | "failed";
+  readonly manualCommand?: string;
+}
+
+/** One file of an install plan. */
+export interface RemoteInstallDownloadLike {
+  readonly url: string;
+  readonly hash: { readonly sha256: string };
+  readonly bytes?: number;
+  readonly maxBytes: number;
+}
+
+/** A download plan of the core installer. */
+export interface RemoteInstallPlanLike {
+  readonly id: string;
+  readonly destination: string;
+  readonly downloads: readonly RemoteInstallDownloadLike[];
+  verify?(folder: string): Promise<void>;
+}
+
+/** The part of the core installer the plugin uses, as structural types. */
+export interface RemoteInstallerLike {
+  register(plan: RemoteInstallPlanLike): () => void;
+  start(id: string): RemoteInstallStateLike;
+  cancel(id: string): Promise<RemoteInstallStateLike>;
+  state(id: string): Promise<RemoteInstallStateLike>;
+  path(...segments: string[]): string;
+}
+
+/** What the named tunnel needs to run. */
+export interface CloudflareWayOptions {
+  /** Explicit binary path; found on `PATH` when absent. */
+  readonly binary?: string;
+  /** The downloaded program path, when an install plan made it available. */
+  readonly downloadedBinary?: string;
+  readonly platform?: NodeJS.Platform;
+  /** `PATH`-like search value; tests point it at the fake program folder. */
+  readonly path?: string;
+  /** Builder of the child environment, from `ctx.commandEnvironment`. */
+  readonly childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
+  /** Inherited environment to find the TUNNEL_* names to remove; `process.env` by default. */
+  readonly environment?: () => NodeJS.ProcessEnv;
+  /** Folder holding `proc` to scan for a leftover child; defaults to `/proc` on Linux. */
+  readonly procRoot?: string;
+  readonly startTimeoutMs?: number;
+  /** File written with `0600`, holding only `no-autoupdate: true`. */
+  readonly configPath: string;
+  /** Domain of the named tunnel, one lower-case DNS name. */
+  readonly hostname: string;
+  /** Token from the vault; given to the child only by its environment. */
+  readonly token?: string;
+}
+
+function missingProgram(platform: NodeJS.Platform): RemoteMissing {
+  if (platform === "darwin") {
+    return {
+      code: "program",
+      message: "cloudflared is not installed.",
+      instruction: CLOUDFLARED_MAC_INSTRUCTION,
+      link: CLOUDFLARED_DOWNLOAD_PAGE,
+    };
+  }
+  return {
+    code: "program",
+    message: "cloudflared is not installed.",
+    instruction: `Download cloudflared from ${CLOUDFLARED_DOWNLOAD_PAGE}`,
+    link: CLOUDFLARED_DOWNLOAD_PAGE,
+  };
+}
+
+function missingToken(): RemoteMissing {
+  return {
+    code: "token",
+    message: "The Cloudflare tunnel token is not saved.",
+    instruction: "Save the tunnel token in the settings.",
+  };
+}
+
+function missingDomain(): RemoteMissing {
+  return {
+    code: "domain",
+    message: "The Cloudflare tunnel domain is missing or not valid.",
+    instruction: "Type one DNS name in lower case, without scheme, port or path.",
+  };
+}
+
+/**
+ * @description The Cloudflare named-tunnel way
+ * @summary Starts the pinned `cloudflared` for the entry with an own configuration
+ * file and the token only in the child environment. The domain, token and
+ * program are checked with no child; readiness is the first registered
+ * connection; a leftover child is ended only when it carries our owner
+ * variable and its parent is gone.
+ * @class CloudflareWay
+ * @category Plugins
+ */
+export class CloudflareWay implements ConnectionWay {
+  readonly requiresAcceptance = true;
+  private readonly platform: NodeJS.Platform;
+  private readonly startTimeoutMs: number;
+  private readonly owner = randomUUID();
+
+  constructor(private readonly options: CloudflareWayOptions) {
+    this.platform = options.platform ?? process.platform;
+    this.startTimeoutMs = options.startTimeoutMs ?? CLOUDFLARED_START_TIMEOUT_MS;
+  }
+
+  /** The command found on `PATH`, else the downloaded one, else the given one. */
+  findBinary(): string | undefined {
+    if (this.options.binary) return this.options.binary;
+    const names = this.platform === "win32" ? ["cloudflared.exe"] : ["cloudflared"];
+    const pathValue = this.options.path ?? process.env.PATH ?? "";
+    for (const dir of pathValue.split(delimiter)) {
+      if (!dir) continue;
+      for (const name of names) {
+        const candidate = join(dir, name);
+        try {
+          accessSync(candidate, constants.X_OK);
+          return candidate;
+        } catch {
+          // keep looking
+        }
+      }
+    }
+    if (this.options.downloadedBinary) {
+      try {
+        accessSync(this.options.downloadedBinary, constants.X_OK);
+        return this.options.downloadedBinary;
+      } catch {
+        // not installed yet
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * @description Check the program, token and domain before starting anything
+   * @param {number} entryPort - port of the entry listener on 127.0.0.1.
+   * @return {Promise<WayInspection>} the domain and port, or what is missing.
+   * @method
+   */
+  async inspect(entryPort: number): Promise<WayInspection> {
+    void entryPort;
+    if (!this.findBinary()) return { missing: missingProgram(this.platform) };
+    if (!this.options.token) return { missing: missingToken() };
+    const hostname = this.options.hostname.trim();
+    if (!isDnsName(hostname)) return { missing: missingDomain() };
+    return { hostname, publicPort: 443 };
+  }
+
+  /**
+   * @description Start the named tunnel for the entry
+   * @param {WayStartRequest} request - port of the entry and optional plan values.
+   * @return {Promise<WayStartResult>} the child and address, or why it did not start.
+   * @method
+   */
+  async start(request: WayStartRequest): Promise<WayStartResult> {
+    if (request.signal?.aborted) {
+      return { ok: false, state: "failed", reason: "The start was cancelled" };
+    }
+    const binary = this.findBinary();
+    if (!binary) return { ok: false, state: "missing", missing: missingProgram(this.platform) };
+    const token = this.options.token;
+    if (!token) return { ok: false, state: "missing", missing: missingToken() };
+    const hostname = (request.hostname ?? this.options.hostname).trim();
+    if (!isDnsName(hostname)) return { ok: false, state: "missing", missing: missingDomain() };
+    await this.endLeftover(binary);
+    if (request.signal?.aborted) {
+      return { ok: false, state: "failed", reason: "The start was cancelled" };
+    }
+    mkdirSync(dirname(this.options.configPath), { recursive: true });
+    writeFileSync(this.options.configPath, "no-autoupdate: true\n", { mode: 0o600 });
+    chmodSync(this.options.configPath, 0o600);
+    const source = this.options.environment?.() ?? process.env;
+    const tunnelOverrides: NodeJS.ProcessEnv = {};
+    for (const name of Object.keys(source)) {
+      if (name.startsWith("TUNNEL_")) tunnelOverrides[name] = undefined;
+    }
+    const env = this.options.childEnvironment({
+      ...tunnelOverrides,
+      TUNNEL_TOKEN: token,
+      HARNESS_REMOTE_CHILD_OWNER: this.owner,
+    });
+    const args = [
+      "tunnel",
+      "--config",
+      this.options.configPath,
+      "--no-autoupdate",
+      "--protocol",
+      "http2",
+      "--metrics",
+      "127.0.0.1:0",
+      "--grace-period",
+      "2s",
+      "run",
+    ];
+    const result = await spawnForegroundChild({
+      binary,
+      args,
+      env,
+      startTimeoutMs: this.startTimeoutMs,
+      timeoutReason: (helpers: ChildOutputHelpers): string =>
+        helpers.lastErrorLine() ||
+        `Cloudflare did not start serving within ${Math.round(this.startTimeoutMs / 1000)} s`,
+      ...(request.signal ? { signal: request.signal } : {}),
+      secrets: [token],
+      onLine: (line): ChildLineDecision =>
+        line.includes("Registered tunnel connection")
+          ? { kind: "ready" }
+          : { kind: "continue" },
+      onExit: ({ code, signal, output }, helpers): WayNotStarted => ({
+        ok: false,
+        state: "failed",
+        reason:
+          helpers.lastErrorLine() ||
+          this.endedReason({ code, signal, output }),
+      }),
+      onError: (error): WayNotStarted => {
+        if (error.code === "ENOENT") {
+          return { ok: false, state: "missing", missing: missingProgram(this.platform) };
+        }
+        return {
+          ok: false,
+          state: "failed",
+          reason: `Cloudflare could not start: ${redactLine(error.message, [token])}`,
+        };
+      },
+    });
+    if (!result.ok) return result;
+    return {
+      ok: true,
+      hostname,
+      publicPort: 443,
+      address: `https://${hostname}`,
+      child: result.child,
+    };
+  }
+
+  /**
+   * @description Hosts the entry answers for this way
+   * @param {string} hostname - the domain.
+   * @param {number} publicPort - unused; the address has no port.
+   * @return {readonly string[]} only the domain.
+   * @method
+   */
+  hosts(hostname: string, publicPort: number): readonly string[] {
+    void publicPort;
+    return [hostname];
+  }
+
+  /**
+   * @description The text used when the child ended without a useful line
+   * @param {WayExitInfo} info - how the child ended.
+   * @return {string} the ended reason.
+   * @method
+   */
+  endedReason(info: WayExitInfo): string {
+    return `Cloudflare ended (${info.signal ?? info.code ?? "unknown"})`;
+  }
+
+  /**
+   * @description The display address under Cloudflare is never known
+   * @param {WayHeaders} headers - request headers.
+   * @return {Promise<null>} always null.
+   * @method
+   */
+  async addressOf(headers: WayHeaders): Promise<null> {
+    void headers;
+    return null;
+  }
+
+  /**
+   * @description No identity header is trusted under Cloudflare
+   * @param {WayHeaders} headers - request headers.
+   * @return {null} always null.
+   * @method
+   */
+  identityOf(headers: WayHeaders): null {
+    void headers;
+    return null;
+  }
+
+  private async endLeftover(binary: string): Promise<number> {
+    return endLeftoverChildren({
+      platform: this.platform,
+      ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+      binary,
+      includes: [],
+      isProgram: () => true,
+      requireOwnerMarker: true,
+      owner: this.owner,
+    });
+  }
+}

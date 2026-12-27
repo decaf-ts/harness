@@ -7,6 +7,7 @@ import { RemoteDevice } from "./models/RemoteDevice.js";
 import { RemoteController } from "./http/RemoteController.js";
 import { RemoteCodesService, type RemoteSecretStoreLike } from "./services/RemoteCodesService.js";
 import { RemoteService } from "./services/RemoteService.js";
+import type { RemoteInstallerLike } from "./ways/CloudflareWay.js";
 import { RemoteUpdateSource } from "./updates/RemoteUpdateSource.js";
 
 // Only the services check the values: no generated route may write the rows.
@@ -14,6 +15,7 @@ expose("never")(RemoteSettings);
 
 interface RemoteBundleContext extends PluginContext {
   secrets?: RemoteSecretStoreLike;
+  installer?: RemoteInstallerLike;
   commandEnvironment?: {
     childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
   };
@@ -51,6 +53,8 @@ export const remoteBundle = defineBundle({
       ...(typeof builder === "function"
         ? { childEnvironment: (overrides?: NodeJS.ProcessEnv) => builder(overrides) }
         : {}),
+      ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
+      ...(ctx.installer ? { installer: ctx.installer } : {}),
     });
     ctx.effect(() => service.shutdown());
     await service.initializeAccess((context as any).context).catch(() => undefined);
