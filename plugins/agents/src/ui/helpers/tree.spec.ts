@@ -98,9 +98,9 @@ describe('layoutAgentHierarchy (SAA-4568)', () => {
       expect(node.x + node.width).toBeLessThanOrEqual(layout.width);
       expect(node.y + node.height).toBeLessThanOrEqual(layout.height);
     }
-    // Two levels under the root fit in the pane: 16 + 176 + 2 * 212 + 16 = 632 px wide.
-    expect(layout.width).toBeGreaterThan(0);
-    expect(layout.height).toBeGreaterThan(0);
+    // Two levels under the root fit in the pane: 16 + 176 + 2 * 212 + 16 = 632 px wide; three leaf rows make 160 px.
+    expect(layout.width).toBe(632);
+    expect(layout.height).toBe(160);
   });
 
   it('handles a single-node tree with no wires', () => {
@@ -181,8 +181,8 @@ describe('layoutAgentHierarchyNodes (SAA-4568)', () => {
     expect(layout.nodes.map((entry) => entry.node.id).sort()).toEqual(['a', 'b', 'orphan']);
     expect(layout.nodes.find((entry) => entry.node.id === 'orphan')?.depth).toBe(0);
     expect(layout.edges.map((edge) => edge.id)).toEqual(['a->b']);
-    // Two levels under the root fit in the pane: 16 + 176 + 2 * 212 + 16 = 632 px wide.
-    expect(layout.width).toBeGreaterThan(0);
-    expect(layout.height).toBeGreaterThan(0);
+    // One level under the root: 16 + 176 + 212 + 16 = 420 px wide; two leaf rows make 160 px.
+    expect(layout.width).toBe(420);
+    expect(layout.height).toBe(160);
   });
 });

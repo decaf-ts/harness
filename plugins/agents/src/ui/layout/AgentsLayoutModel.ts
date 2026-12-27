@@ -136,7 +136,7 @@ export class AgentsLayoutModel extends HarnessLayoutModel {
     centered: false,
     theme: {
       layout:
-        "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden " +
+        "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden max-[640px]:gap-y-6 " +
         FULL_FRAME_STATES,
     },
   })

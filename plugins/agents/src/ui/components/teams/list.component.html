@@ -1,12 +1,12 @@
 <div [class]="classes.root + ' ' + className()" data-testid="teams-list">
-  @if (state.error(); as message) {
+  @if (state.loadError(); as message) {
     <ngx-decaf-alert
       data-testid="hierarchy-load-error"
       color="danger"
       [closable]="false"
       [animated]="false"
       [translatable]="false"
-      [message]="'agents.tree.loadError' | translate: { reason: loadReason(message) }"
+      [message]="'agents.tree.loadError' | translate: { reason: message }"
       [buttons]="retryButtons()"
       [className]="'flex-wrap [&>.alert-content]:min-w-[min(100%,14rem)]'"
     ></ngx-decaf-alert>

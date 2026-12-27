@@ -88,4 +88,36 @@ describe("DcfHarnessAgentsTeamNewComponent", () => {
     expect(byId("hierarchy-new-no-agents")!.textContent).toContain("Create an agent first.");
     expect(byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
   });
+
+  it("B10 draws a refused create in the window with its reason and issues", async () => {
+    const transport = await mount();
+    const name = byId("hierarchy-new-name")!.querySelector<HTMLInputElement>("input")!;
+    name.value = "Time novo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    byId("hierarchy-new-root")!.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
+    });
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent!.trim() === "Arquiteto")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false);
+    });
+    const refusal = Object.assign(new Error("A team cannot close a cycle"), {
+      status: 422,
+      error: { issues: [{ code: "cycle", message: "The team does not close" }] },
+    });
+    transport.createHierarchy.mockRejectedValueOnce(refusal);
+    byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-error")).not.toBeNull();
+    });
+    expect(byId("hierarchy-new-error")).not.toBeNull();
+    expect(byId("hierarchy-new-issues")!.textContent).toContain("The team does not close");
+    expect(byId("hierarchy-new-issues")!.querySelector('[data-issue-code="cycle"]')).not.toBeNull();
+    expect(byId("hierarchy-new-modal")!.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
 });

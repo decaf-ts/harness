@@ -21,6 +21,7 @@ import {
   viewChild,
 } from "@angular/core";
 import {
+  DcfAlertComponent,
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -34,6 +35,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { confirmDiscard } from "../../helpers/confirm";
+import { numberOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 
 /**
@@ -46,6 +48,7 @@ import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
   selector: "ngx-decaf-harness-agents-team-new",
   standalone: true,
   imports: [
+    DcfAlertComponent,
     DcfButtonComponent,
     DcfHarnessModalComponent,
     DcfInputFieldComponent,
@@ -76,6 +79,9 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   private readonly nameField = viewChild<ElementRef<HTMLElement>>("nameField");
+
+  protected readonly textOf = textOf;
+  protected readonly numberOf = numberOf;
 
   /** The window on screen; the modal writes it false on a user close. */
   protected readonly shown = linkedSignal(() => this.state.newTeam());
@@ -120,21 +126,6 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
         });
       });
     });
-  }
-
-  /** Value of a library field event or a bare value, as text. */
-  protected valueOf(value: unknown): string {
-    const raw =
-      value && typeof value === "object" && "value" in (value as Record<string, unknown>)
-        ? (value as { value?: unknown }).value
-        : value;
-    return raw === null || raw === undefined ? "" : String(raw);
-  }
-
-  /** Value of a library number field, at least 1, or the fallback. */
-  protected numberOf(value: unknown, fallback: number): number {
-    const parsed = Number(this.valueOf(value));
-    return Number.isFinite(parsed) && parsed >= 1 ? Math.trunc(parsed) : fallback;
   }
 
   /** Escape, the mask or the close button: asks when something was typed. */

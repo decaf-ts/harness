@@ -12,10 +12,8 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
-  effect,
   inject,
   signal,
-  untracked,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import {
@@ -38,7 +36,8 @@ import {
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { AgentHierarchyNodeView } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import { isNoAnswerReason } from "../../helpers/values";
+import { retryAlertButtons } from "../../helpers/actions";
+import { numberOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { DcfHarnessAgentsTeamGraphComponent } from "./graph.component";
 import { harnessTeamTheme, type IHarnessTeamTheme } from "./theme";
@@ -92,10 +91,6 @@ export class DcfHarnessAgentsTeamPaneComponent {
   protected readonly menuOpen = signal(false);
   /** Agent chosen in the add row. */
   protected readonly addAgentId = signal("");
-  /** Draft of the name of the place in this team. */
-  protected readonly labelDraft = signal("");
-  /** Draft of the instructions of the place in this team. */
-  protected readonly instructionsDraft = signal("");
 
   /** Rows of the team menu: Delete only. */
   protected readonly menuItems = computed<readonly IHarnessMenuItem[]>(() => [
@@ -153,16 +148,6 @@ export class DcfHarnessAgentsTeamPaneComponent {
   protected readonly teamName = computed(() => this.state.selected()?.name ?? "");
 
   constructor() {
-    effect(() => {
-      this.state.selectedNode();
-      this.state.selected();
-      untracked(() => {
-        const node = this.state.selectedNode();
-        // The field shows the name in use: the label of the place, or the agent name when it has none.
-        this.labelDraft.set(node ? this.state.nodeLabel(node) : "");
-        this.instructionsDraft.set(node?.instructions ?? "");
-      });
-    });
     afterRenderEffect(() => {
       const name = this.teamName();
       const panel = this.host.nativeElement.closest("ngx-decaf-section");
@@ -173,24 +158,12 @@ export class DcfHarnessAgentsTeamPaneComponent {
     });
   }
 
-  /** Reason of a failed request in the language of the page: no answer is the translated sentence. */
-  protected noticeReason(message: string): string {
-    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
-  }
+  protected readonly textOf = textOf;
+  protected readonly numberOf = numberOf;
 
-  /** Value of a library field event or a bare value, as text. */
-  protected valueOf(value: unknown): string {
-    const raw =
-      value && typeof value === "object" && "value" in (value as Record<string, unknown>)
-        ? (value as { value?: unknown }).value
-        : value;
-    return raw === null || raw === undefined ? "" : String(raw);
-  }
-
-  /** Value of a library number field, at least 1, or the fallback. */
-  protected numberOf(value: unknown, fallback: number): number {
-    const parsed = Number(this.valueOf(value));
-    return Number.isFinite(parsed) && parsed >= 1 ? Math.trunc(parsed) : fallback;
+  /** Retry of a tree that failed to resolve, at the end of its alert line. */
+  protected resolveRetryButtons() {
+    return retryAlertButtons(this.translate, () => void this.state.resolveSelected());
   }
 
   /** Whether a place can move one step among its siblings. */
@@ -231,14 +204,26 @@ export class DcfHarnessAgentsTeamPaneComponent {
     void this.state.addChild(agentId, parent).then(() => this.addAgentId.set(""));
   }
 
-  /** Saves the name and the instructions of the chosen place. */
+  /**
+   * Saves the name and the instructions of the chosen place
+   * @summary A name equal to the agent name is stored as no label, so a later rename of the agent
+   * still shows; only a name typed by the person becomes a label of the place.
+   */
   protected saveNode(): void {
     const node = this.node();
     if (!node) return;
+    const label = this.state.labelDraft().trim();
+    const agentName = this.state.agentName(node.agentProfileId).trim();
     void this.state.saveNode(node.id, {
-      label: this.labelDraft().trim() || null,
-      instructions: this.instructionsDraft().trim() || null,
+      label: label && label !== agentName ? label : null,
+      instructions: this.state.instructionsDraft().trim() || null,
     });
+  }
+
+  /** Confirms the deletion of the team: the question closes and the team goes. */
+  protected confirmDeleteTeam(): void {
+    this.deleteTeamOpen.set(false);
+    void this.state.deleteHierarchy();
   }
 
   /** Closes the team menu; the menu gives the focus back to its button. */

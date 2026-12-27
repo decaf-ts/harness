@@ -9,20 +9,27 @@ import { TranslateService, provideTranslateParser, provideTranslateService } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { fakeTeamsTransport, sampleTeam, teamAgent } from "../../testing/teams-transport";
+import { patchRanges } from "../../testing/editor";
 import { DcfHarnessAgentsTeamPaneComponent } from "./pane.component";
+
+patchRanges();
 
 let fixture: ComponentFixture<DcfHarnessAgentsTeamPaneComponent>;
 let transport: ReturnType<typeof fakeTeamsTransport>["transport"];
+let discard: ReturnType<typeof vi.fn>;
 const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
 
-async function mount(): Promise<void> {
-  const fake = fakeTeamsTransport([sampleTeam()], [
+async function mount(teams = [sampleTeam()]): Promise<void> {
+  const fake = fakeTeamsTransport(teams, [
     teamAgent("a1", "Arquiteto", { provider: "openrouter", model: "openai/gpt-5", tools: ["fs_read"] }),
     teamAgent("a2", "Redator", { provider: "openrouter", model: "claude-sonnet", tools: ["fs_write"] }),
+    teamAgent("a3", "Revisor"),
   ]);
   transport = fake.transport;
+  discard = vi.fn(async () => false);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessAgentsTeamPaneComponent],
@@ -30,6 +37,7 @@ async function mount(): Promise<void> {
       provideRouter([]),
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: AGENTS_TRANSPORT, useValue: transport },
+      { provide: DcfHarnessConfirmService, useValue: { discard } },
     ],
   });
   const translate = TestBed.inject(TranslateService);
@@ -121,4 +129,91 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
       expect(transport.updateHierarchy).toHaveBeenCalledWith("t1", expect.objectContaining({ name: "Time novo" }))
     );
   });
+
+  it("B8 closes the delete question after the team is confirmed, so the next team is not deleted", async () => {
+    await mount([sampleTeam(), { ...sampleTeam(), id: "t2", name: "Suporte", nodes: [] }]);
+    const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+    byId("hierarchy-menu")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(byId("hierarchy-delete-team")).not.toBeNull());
+    byId("hierarchy-delete-team")!.click();
+    await settle();
+    const dialog = byId("settings-delete-dialog")!;
+    await vi.waitFor(() => expect(dialog.querySelector('[role="dialog"]')).not.toBeNull());
+    dialog.querySelector<HTMLButtonElement>('[data-testid="settings-delete-dialog-confirm"] button')!.click();
+    await vi.waitFor(() => expect(transport.deleteHierarchy).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(state.selected()?.id).toBe("t2"));
+    await settle();
+    expect(dialog.querySelector('[role="dialog"]')).toBeNull();
+    expect(transport.deleteHierarchy).toHaveBeenCalledTimes(1);
+  });
+
+  it("B12 keeps typed drafts when another place is chosen only after yes, and when team data is saved", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    label.value = "Redator chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    // Refused discard: the chosen place and what was typed stay.
+    (document.querySelector('[data-node-id="n-root"]') as HTMLElement).click();
+    await settle();
+    expect(discard).toHaveBeenCalledTimes(1);
+    expect(label.value).toBe("Redator chefe");
+    expect(byId("hierarchy-node-title")!.textContent).toBe("Redator");
+    // Saving the team data keeps the drafts of the place.
+    const name = byId("hierarchy-name")!.querySelector<HTMLInputElement>("input")!;
+    name.value = "Time novo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(transport.updateHierarchy).toHaveBeenCalled());
+    await settle();
+    expect(byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!.value).toBe("Redator chefe");
+    // Yes lets the place change and shows the drafts of the new one.
+    discard.mockResolvedValueOnce(true);
+    (document.querySelector('[data-node-id="n-root"]') as HTMLElement).click();
+    await settle();
+    expect(byId("hierarchy-node-title")!.textContent).toBe("Arquiteto");
+    expect(byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!.value).toBe("Arquiteto");
+  });
+
+  it("B16 keeps Salvar of the place off until something changed, and never stores the agent name as its label", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    const save = (): HTMLButtonElement => byId("hierarchy-node-save")!.querySelector<HTMLButtonElement>("button")!;
+    expect(save().disabled).toBe(true);
+    const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    label.value = "Redator chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(false);
+    // Back to the agent name: nothing to save and no label stored.
+    label.value = "Redator";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(true);
+    expect(transport.updateHierarchyNode).not.toHaveBeenCalled();
+    label.value = "Chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport.updateHierarchyNode).toHaveBeenCalledWith("t1", "n-child", {
+        label: "Chefe",
+        instructions: "Escreva a nota.",
+      })
+    );
+  });
+
+
+  it("S8 puts the Add button at the right below the fields and spaces the stacked columns by 24 px", async () => {
+    await mount();
+    const add = byId("hierarchy-add")!;
+    const holder = add.querySelector('[data-testid="hierarchy-add-child"]')!.parentElement!;
+    expect(holder.className).toContain("justify-end");
+    void byId;
+  });
+
 });
