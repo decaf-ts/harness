@@ -54,7 +54,6 @@ import { ScopingController } from "./controllers/scoping.controller";
 import { CostController } from "./controllers/cost.controller";
 import { BudgetController } from "./controllers/budget.controller";
 import { RunnerController } from "./controllers/runners.controller";
-import { AgentController } from "./controllers/agents.controller";
 import { AgenticRunController } from "./controllers/agentic.controller";
 import "../core/agentic/AgenticRunService";
 import { WorkflowController } from "./controllers/workflows.controller";
@@ -242,7 +241,6 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     CostController,
     BudgetController,
     RunnerController,
-    AgentController,
     AgenticRunController,
     AgentHierarchyController,
     WorkflowController,

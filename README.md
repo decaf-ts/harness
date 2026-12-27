@@ -39,14 +39,14 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, harness registry, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/backend/core/ai` and `src/backend/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/backend/core/studio` and `src/backend/core/workflow` |
 | Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition; the `PluginHttpRegistry` gateway mounts plugin controllers, runtime routes, and plugin-model REST routes live |
 | Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program): AppRoutes (`/login`, `/home`, `/workspace`, `/usage`, `/settings`, `/settings/:plugin`), root shell regions, `@uislot` page models, workspace chat/transport, settings model renderer, and the side panel plugin's registry. The slot registry and outlet are `@decaf-ts/harness-core/ui/slots` (core plugin); shared UI libraries live in `src/ui` (`@harness/ui` harness screens, `@harness/gen-ui`; the chat is the plugin `@decaf-ts/harness-chat`) |
-| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, contribution catalog, and the built-in bundles/profiles; the 36 npm-workspace packages under `plugins/*` cover the parity capability plugins (`terminal`, `workflow`, `files`, `git`, `gen-ui`, `memory`, `modlens`), AI screens (`providers`, `runners`, `usage`), board/projects/workspaces/integrations (`board`, `board-jira`, `board-github`, `projects`, `workspaces`, `extensions-marketplace`, `inbox`, `audit`), Studio (`studio-agents`, `studio-workflows`), creator, compliance/session helpers (`rewind`, `session-auto-resume`, `sandbox-bwrap`, `browser`, `evals`, `dummy`), the chat (`chat`), voice dictation (`voice`), hooks and webhook ingress (`hooks`, `webhook`), the open-in-app plugin (`open-in-app`, which owns its split button of the Workspace top bar), the side panel (`side-panel`, on and locked), and the standalone backend-only `office` package. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
+| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, contribution catalog, and the built-in bundles/profiles; the 36 npm-workspace packages under `plugins/*` cover the parity capability plugins (`terminal`, `workflow`, `files`, `git`, `gen-ui`, `memory`, `modlens`), AI screens (`providers`, `runners`, `usage`), board/projects/workspaces/integrations (`board`, `board-jira`, `board-github`, `projects`, `workspaces`, `extensions-marketplace`, `inbox`, `audit`), Studio (`agents`, `studio-workflows`), creator, compliance/session helpers (`rewind`, `session-auto-resume`, `sandbox-bwrap`, `browser`, `evals`, `dummy`), the chat (`chat`), voice dictation (`voice`), hooks and webhook ingress (`hooks`, `webhook`), the open-in-app plugin (`open-in-app`, which owns its split button of the Workspace top bar), the side panel (`side-panel`, on and locked), and the standalone backend-only `office` package. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with one adapter by protocol, `ChatCompletionsLlmService`, owned by `@decaf-ts/harness-providers`, and the offline `MockLlmService` (`mock`). Nothing is listed until a provider is added in Settings, AI providers, or set with `HARNESS__LLM__PROVIDER`, `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`. The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
 - **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/backend/core/ai` and `src/backend/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `usage` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Provider descriptor fields are validated before credential provisioning, so an invalid write never touches the secret store or existing bindings. Disabling cost collection (`HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
-- **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/backend/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
+- **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/backend/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE. A fresh data root starts with no prepopulated sessions or scopes; sessions persist their project/workspace scope and optional per-session settings. The merged client shell routes `/login`, `/home` (workspaces list), `/workspace` (topbar session tabs, sidebar, chat/composer, tabbed right panel), `/settings`, and `/settings/:plugin`; page parts are composed into shell regions with `@uislot` and the `@decaf-ts/harness-core/ui/slots` registry.
 - **Onboarding API and workspace exploration.** Providers are configured over `POST /providers` with a raw API key accepted once and encrypted server-side (only `credentialRef` and `hasCredential` are returned); `GET /providers/default` supplies the default for sessions. Projects capture name, key, description, branch, and visibility; workspaces bind to canonical real folders on disk within the allowed-root policy (`HARNESS__WORKSPACES__ROOTS`; protected or outside paths and symlink escapes are refused with `403`) and can be assigned to a project; markdown/code/text and raster previews are served by the workspace APIs (the raw endpoint serves only raster formats, answers `415` for SVG and other types, and SVG is shown as code/text), and `@` file references plus all built-in tools are confined to the session's workspace folder and fail closed when that binding is missing or escaped.
 - **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
@@ -140,7 +140,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
 | `init` | Install, build plugins, build library, and run onboarding |
 | `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, clears the Angular cache unless `--keep-cache`, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
-| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `chat`, `commands`, `core`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `git`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `open-in-app`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `skills`, `studio-agents`, `studio-workflows`, `terminal`, `usage`, `voice`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
+| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`agents`, `audit`, `board`, `board-github`, `board-jira`, `browser`, `chat`, `commands`, `core`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `git`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `open-in-app`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `skills`, `studio-workflows`, `terminal`, `usage`, `voice`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Vitest over `tests/unit` and the plugin-package `tests/unit` suites; Angular `*.spec.ts` specs beside their sources under `src/frontend/src/` run through `test:frontend` |
 | `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Vitest over `tests/integration` and the plugin-package `tests/integration` suites (real adapters, real HTTP loopback). Direct `npx vitest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
@@ -1527,39 +1527,43 @@ Limits and repairs:
 
 See `plugins/voice/README.md` for the routes and every setting.
 
-### Shipped plugin: `@decaf-ts/harness-studio-agents` and `@decaf-ts/harness-studio-workflows`
+### Shipped plugin: `@decaf-ts/harness-agents` and `@decaf-ts/harness-studio-workflows`
 
-The two Studio plugins are **surface-only** v2 plugins (`apiVersion: 2`,
-`capabilities: ["panels"]`). The Studio and workflow **services, models, and
-REST routes are core** — they are registered in `bootstrap.ts` and
-`HARNESS_SERVER_MODELS` and are available whether or not these plugins are
-enabled. The plugins contribute the screens and are reversible on disable:
+The agents plugin (`@decaf-ts/harness-agents`, id `agents`) is on by default and can never be turned
+off (`DEFAULT_ENABLED_PLUGINS` and `LOCKED_PLUGINS`; whoever named the old
+`@decaf-ts/harness-studio-agents` keeps it on, as the old name is read as the new one). It owns the
+`/agents` routes (profiles, versions, publishing, restore, the test bench and the tool roster) and
+the one `AgentsSettings` row at `GET`/`PUT /agents/settings`, which holds the limits of a team run
+and of the test bench and hands them to the core services at the start and after every save. The
+agent record, versions, hierarchy and run engine stay in core; `/agents/runs*` stays with the core
+controller.
+
+The Studio workflows plugin is **surface-only** (`apiVersion: 2`, `capabilities: ["panels"]`):
+the workflow services, models and REST routes are core and are available whether or not it is
+enabled.
 
 | Plugin (id) | Package | Contributes |
 |:--|:--|:--|
-| `studio.agents` | `@decaf-ts/harness-studio-agents` | `page` `/studio/agents` → `HarnessAgentLibrary`; `inspectorTab` scope `agent` → `HarnessAgentEditor` |
+| `agents` | `@decaf-ts/harness-agents` | `GET`/`POST /agents`, `/agents/:id` (`GET`, `PATCH`, `DELETE`), `/agents/:id/publish`, `/agents/:id/versions`, `/agents/:id/versions/:revision`, `/agents/:id/versions/:revision/restore`, `/agents/:id/test`, `GET /agents/tools`, `GET`/`PUT /agents/settings`; on and locked |
 | `studio.workflows` | `@decaf-ts/harness-studio-workflows` | `page` `/studio/workflows` → `HarnessWorkflowCanvas`; `inspectorTab` scope `workflow` → `HarnessBlockInspector` |
 
 The workflows screen is a single mixed-block canvas over the nine block kinds
 (`trigger`, `llm`, `agent`, `human`, `command`, `branch`, `parallel`, `merge`,
 `notify`) with a derived `deterministic`/`llm`/`mixed` badge, a block palette,
 an inspector, client and server validation, versioned publish, run, and the
-human-gate decision buttons. The agents screen is an agent library, a
-persona/model/tools editor, the published-version list, and the test bench.
-Both call the `/agents` and `/workflows` routes above through the
+human-gate decision buttons. It calls the `/workflows` routes through the
 `@harness/ui` API layer.
 
-Enable them through the normal allowlist (after `npm run build:plugins`):
+Enable the workflows plugin through the normal allowlist (after `npm run build:plugins`):
 
 ```bash
-PLUGINS__ENABLED__0=@decaf-ts/harness-studio-agents \
-PLUGINS__ENABLED__1=@decaf-ts/harness-studio-workflows \
+PLUGINS__ENABLED__0=@decaf-ts/harness-studio-workflows \
 HARNESS__LLM__PROVIDER=mock \
 node bin/harness.cjs web
 ```
 
-Disabling either removes only its page/inspector contributions; agent-profile
-and workflow persistence, `/agents`, and `/workflows` keep working. See
+Disabling the workflows plugin removes only its page/inspector contributions; workflow
+persistence and `/workflows` keep working. See
 [Architecture Handbook §13.11](https://github.com/decaf-ts/decaf-ts/blob/master/workdocs/ai/project/technical-docs/architecture-handbook/13-harness.md)
 for the block taxonomy, executor, human-gate, publish, and per-block-cost
 design.

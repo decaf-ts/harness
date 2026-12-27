@@ -8,6 +8,7 @@
  * @summary Every name exists in the Tabler sprite bundled with `@decaf-ts/for-angular`.
  */
 export const PLUGIN_ICONS = {
+  agents: "ti-robot",
   audit: "ti-shield-check",
   board: "ti-layout-kanban",
   "board.github": "ti-brand-github",
@@ -30,7 +31,6 @@ export const PLUGIN_ICONS = {
   runners: "ti-player-play",
   "sandbox-bwrap": "ti-lock",
   "session-auto-resume": "ti-restore",
-  "studio.agents": "ti-robot",
   "studio.workflows": "ti-route",
   terminal: "ti-terminal",
   workflow: "ti-hierarchy-2",

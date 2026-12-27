@@ -63,7 +63,7 @@ const ZERO_USAGE: AgenticRunUsage = {
  * the run streamed from the P9-B SSE contract: the main-agent transcript, a
  * parent→child delegation tree, each child's conversation, run status/usage,
  * cancel, and explicit error states. It is contributed by the
- * `harness-studio-agents` plugin, so disabling that plugin removes the route.
+ * `harness-agents` plugin, which is on and locked.
  *
  * The `data-testid` selectors (`studio-agentic-page`, `agentic-orchestrator`,
  * `agentic-request`, `agentic-run`, `agentic-stop`, `agentic-status`,

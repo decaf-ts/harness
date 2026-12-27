@@ -85,8 +85,6 @@ export const P9V_ROWS: P9VRow[] = [
   { id: 'PLUG-runners-89', plugin: '@decaf-ts/harness-runners', kind: 'agentRunner', name: 'opencode', expect: [{ surface: 'agentRunner', id: 'opencode' }] },
   { id: 'PLUG-runners-90', plugin: '@decaf-ts/harness-runners', kind: 'agentRunner', name: 'claude-code', expect: [{ surface: 'agentRunner', id: 'claude-code' }] },
   { id: 'PLUG-runners-91', plugin: '@decaf-ts/harness-runners', kind: 'agentRunner', name: 'codex', expect: [{ surface: 'agentRunner', id: 'codex' }] },
-  { id: 'PLUG-studio-agents-92', plugin: '@decaf-ts/harness-studio-agents', kind: 'page', name: 'studio.agents (/studio/agents)', expect: [{ surface: 'page', id: 'studio.agents' }] },
-  { id: 'PLUG-studio-agents-93', plugin: '@decaf-ts/harness-studio-agents', kind: 'inspectorTab', name: 'studio.agent', expect: [{ surface: 'inspectorTab', id: 'studio.agent' }] },
   { id: 'PLUG-studio-workflows-94', plugin: '@decaf-ts/harness-studio-workflows', kind: 'page', name: 'studio.workflows (/studio/workflows)', expect: [{ surface: 'page', id: 'studio.workflows' }] },
   { id: 'PLUG-studio-workflows-95', plugin: '@decaf-ts/harness-studio-workflows', kind: 'inspectorTab', name: 'studio.workflow.block', expect: [{ surface: 'inspectorTab', id: 'studio.workflow.block' }] },
   { id: 'PLUG-terminal-97', plugin: '@decaf-ts/harness-terminal', kind: 'model', name: 'TerminalInteraction (harness_terminal_interactions)', expect: [{ surface: 'model', id: 'TerminalInteraction' }] },

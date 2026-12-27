@@ -57,7 +57,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | `plugins/workspaces` | Browsing and switching project workspaces, plus the workspace file tree in the session inspector. |
 | `plugins/usage` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent, and `GET /usage/accounts` with what is left at each provider (one reader by host). |
 | `plugins/runners` | The Runners page and descriptors for seeing and selecting how agent turns are executed. |
-| `plugins/studio-agents` | The Studio agent library, agent editor tab, orchestrator-to-child hierarchy builder, and live team-run page. |
+| `plugins/agents` | The agents plugin, on and locked (`DEFAULT_ENABLED_PLUGINS`, `LOCKED_PLUGINS`): the `/agents` routes (profiles, versions, publish, restore, test bench, tool roster), and the one `AgentsSettings` row at `/agents/settings` for the limits of team runs and the test bench. The agent record, versions, hierarchy and run engine stay in core. |
 | `plugins/studio-workflows` | The Studio workflow canvas for composing, inspecting, and running mixed-block workflows, plus the block inspector tab. |
 | `plugins/evals` | Eval management and prompt-evaluation pages for running suites, inspecting results, and comparing prompt variants. |
 | `plugins/board` | The agent board: a kanban surface with canonical columns and a local board source for turning intake into delegated agent work. |

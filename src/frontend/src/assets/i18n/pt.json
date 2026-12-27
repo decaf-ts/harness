@@ -901,6 +901,7 @@
         "audit": "Auditoria"
       },
       "description": {
+        "agents": "Lista de agentes, as suas definições e os limites das execuções em time e do banco de testes.",
         "audit": "Registo de auditoria de alterações a plugins e ao creator.",
         "board": "Quadro de tarefas, origens de intake e encaminhamento para agentes/fluxos.",
         "board-github": "Importa issues do GitHub para o quadro e espelha o progresso.",
@@ -918,7 +919,6 @@
         "projects": "Gestão multi-projeto com âmbito, credenciais e predefinições.",
         "providers": "Fornecedores de modelos, política de encaminhamento e limites.",
         "runners": "Runners do harness e estado de saúde para execução de agentes.",
-        "studio-agents": "Biblioteca de agentes, editor, identidade, ferramentas, memória e test bench.",
         "studio-workflows": "Biblioteca de fluxos e editor único de blocos mistos.",
         "terminal": "Perguntas de agentes, aprovações e a superfície de shell interativa.",
         "workflow": "Skills, modelos, papéis, subagentes, presets e planeamento readonly.",

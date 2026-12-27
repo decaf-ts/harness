@@ -36,7 +36,7 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
  * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
  * `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`,
- * `@decaf-ts/harness-side-panel`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
+ * `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
  * and `PLUGINS__DISABLED__N` is the only way to turn a default off. An explicit
  * `enabledPlugins` boot option replaces defaults and environment alike. `LOCKED_PLUGINS` stay on whatever
  * these lists say.
@@ -276,7 +276,7 @@ export function envStringArray(value: unknown): string[] {
  * @summary Ships `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
  * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
  * `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`,
- * `@decaf-ts/harness-chat` and `@decaf-ts/harness-side-panel`.
+ * `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel` and `@decaf-ts/harness-agents`.
  * The default plugin layer is applied by `resolveEnabledPlugins`, so
  * seeded values never live inside the `plugins.enabled` environment array and
  * cannot be erased by an indexed `PLUGINS__ENABLED__0` override. Operators turn
@@ -298,18 +298,21 @@ export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
   "@decaf-ts/harness-usage",
   "@decaf-ts/harness-chat",
   "@decaf-ts/harness-side-panel",
+  "@decaf-ts/harness-agents",
 ];
 
 /**
  * @description Plugin packages that changed name
  * @summary An installation made before the change may still name the old package in the environment,
  * on the command line or in the patch overlay. Reads resolve the old name through {@link currentPluginName}.
+ * The agents plugin was `@decaf-ts/harness-studio-agents`; its old name is read as `@decaf-ts/harness-agents`.
  * @const RENAMED_PLUGINS
  * @category Core
  */
 const RENAMED_PLUGINS: ReadonlyMap<string, string> = new Map([
   ["@decaf-ts/harness-settings", "@decaf-ts/harness-core"],
   ["@decaf-ts/harness-open-with", "@decaf-ts/harness-open-in-app"],
+  ["@decaf-ts/harness-studio-agents", "@decaf-ts/harness-agents"],
 ]);
 
 /**
@@ -326,9 +329,11 @@ export function currentPluginName(name: string): string {
 
 /**
  * @description Plugin packages that can never be turned off
- * @summary The screens need them. `PLUGINS__DISABLED__N`, an explicit `enabledPlugins` boot option, the
- * patch overlay, the disable and remove routes and the `harness_plugins` tool do not reach them;
- * every other plugin keeps its switch.
+ * @summary The screens and the agent roster need them: `@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`,
+ * `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel` and `@decaf-ts/harness-agents`. `PLUGINS__DISABLED__N`,
+ * an explicit `enabledPlugins` boot option, the patch overlay, the disable and remove routes and the `harness_plugins`
+ * tool do not reach them; every other plugin keeps its switch. The agents plugin is on by the owner's word:
+ * whoever had the old plugin off gets it back.
  * @const LOCKED_PLUGINS
  * @category Core
  */
@@ -337,6 +342,7 @@ export const LOCKED_PLUGINS: readonly string[] = [
   "@decaf-ts/harness-workspaces",
   "@decaf-ts/harness-chat",
   "@decaf-ts/harness-side-panel",
+  "@decaf-ts/harness-agents",
 ];
 
 /**

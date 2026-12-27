@@ -66,7 +66,7 @@ export const HARNESS_DESTINATIONS: readonly HarnessDestination[] = [
     labelKey: 'harness.nav.studio',
     route: '/studio',
     icon: '✎',
-    plugins: ['harness-studio-agents', 'harness-studio-workflows'],
+    plugins: ['harness-agents', 'harness-studio-workflows'],
   },
   {
     id: 'extensions',

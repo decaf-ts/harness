@@ -45,7 +45,7 @@ const DEFAULT_PLUGINS = [
   "@decaf-ts/harness-projects",
   "@decaf-ts/harness-providers",
   "@decaf-ts/harness-runners",
-  "@decaf-ts/harness-studio-agents",
+  "@decaf-ts/harness-agents",
   "@decaf-ts/harness-studio-workflows",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",

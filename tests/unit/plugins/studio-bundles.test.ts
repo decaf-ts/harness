@@ -1,10 +1,5 @@
 import "reflect-metadata";
 import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
-import studioAgentsBundle, {
-  AGENTS_PAGE_ID,
-  AGENT_INSPECTOR_ID,
-  TEAM_RUN_PAGE_ID,
-} from "../../../plugins/studio-agents/src/index";
 import studioWorkflowsBundle, {
   BLOCK_INSPECTOR_ID,
   WORKFLOWS_PAGE_ID,
@@ -58,21 +53,16 @@ function ids(contributions: Contribution[]): string[] {
   return contributions.map((contribution) => contribution.id).sort();
 }
 
+/** The Studio workflow bundle; the agents plugin no longer announces pages and this file keeps its half. */
 describe("M4 Studio plugin bundles (unit)", () => {
-  it("declares the expected bundle names and ids", () => {
-    expect(studioAgentsBundle.name).toBe("studio.agents");
+  it("declares the expected bundle name and ids", () => {
     expect(studioWorkflowsBundle.name).toBe("studio.workflows");
-    expect(AGENTS_PAGE_ID).toBe("studio.agents");
-    expect(AGENT_INSPECTOR_ID).toBe("studio.agent");
-    expect(TEAM_RUN_PAGE_ID).toBe("studio.team-run");
     expect(WORKFLOWS_PAGE_ID).toBe("studio.workflows");
     expect(BLOCK_INSPECTOR_ID).toBe("studio.workflow.block");
   });
 
-  it("contributes a page and an inspector tab for each studio bundle", () => {
+  it("contributes the workflow page and the block inspector tab", () => {
     const contributions = new ContributionRegistry();
-
-    const agents = activate(studioAgentsBundle, "studio.agents", contributions);
     const workflows = activate(
       studioWorkflowsBundle,
       "studio.workflows",
@@ -80,22 +70,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
     );
 
     const pages = contributions.contributionsOfKind("page");
-    expect(ids(pages)).toEqual([
-      "studio.agents",
-      "studio.hierarchy",
-      "studio.team-run",
-      "studio.workflows",
-    ]);
-    expect(pages.find((page) => page.id === "studio.agents")).toMatchObject({
-      path: "/studio/agents",
-      component: "HarnessAgentLibrary",
-      order: 30,
-    });
-    expect(pages.find((page) => page.id === "studio.team-run")).toMatchObject({
-      path: "/studio/team-run",
-      component: "HarnessAgenticRunPage",
-      order: 35,
-    });
+    expect(ids(pages)).toEqual(["studio.workflows"]);
     expect(pages.find((page) => page.id === "studio.workflows")).toMatchObject({
       path: "/studio/workflows",
       component: "HarnessWorkflowCanvas",
@@ -103,66 +78,14 @@ describe("M4 Studio plugin bundles (unit)", () => {
     });
 
     const tabs = contributions.contributionsOfKind("inspectorTab");
-    expect(ids(tabs)).toEqual(["studio.agent", "studio.workflow.block"]);
-    expect(tabs.find((tab) => tab.id === "studio.agent")).toMatchObject({
-      component: "HarnessAgentEditor",
-      scope: ["agent"],
-      order: 30,
-    });
+    expect(ids(tabs)).toEqual(["studio.workflow.block"]);
     expect(tabs.find((tab) => tab.id === "studio.workflow.block")).toMatchObject({
       component: "HarnessBlockInspector",
       scope: ["workflow"],
       order: 40,
     });
 
-    agents.dispose();
     workflows.dispose();
-    expect(contributions.contributions()).toEqual([]);
-  });
-
-  it("disposing one bundle removes only its own entries", () => {
-    const contributions = new ContributionRegistry();
-    const agents = activate(studioAgentsBundle, "studio.agents", contributions);
-    const workflows = activate(
-      studioWorkflowsBundle,
-      "studio.workflows",
-      contributions
-    );
-
-    agents.dispose();
-
-    expect(ids(contributions.contributionsOfKind("page"))).toEqual([
-      "studio.workflows",
-    ]);
-    expect(ids(contributions.contributionsOfKind("inspectorTab"))).toEqual([
-      "studio.workflow.block",
-    ]);
-
-    workflows.dispose();
-    expect(contributions.contributions()).toEqual([]);
-  });
-
-  it("disabling one bundle leaves the other fully intact", () => {
-    const contributions = new ContributionRegistry();
-    const agents = activate(studioAgentsBundle, "studio.agents", contributions);
-    const workflows = activate(
-      studioWorkflowsBundle,
-      "studio.workflows",
-      contributions
-    );
-
-    workflows.dispose();
-
-    expect(ids(contributions.contributionsOfKind("page"))).toEqual([
-      "studio.agents",
-      "studio.hierarchy",
-      "studio.team-run",
-    ]);
-    expect(ids(contributions.contributionsOfKind("inspectorTab"))).toEqual([
-      "studio.agent",
-    ]);
-
-    agents.dispose();
     expect(contributions.contributions()).toEqual([]);
   });
 
@@ -170,18 +93,16 @@ describe("M4 Studio plugin bundles (unit)", () => {
     const contributions = new ContributionRegistry();
     const effects: Array<() => void> = [];
     const ctx = {
-      pluginId: "studio.agents",
+      pluginId: "studio.workflows",
       contributions,
       effect(disposer: () => void): void {
         effects.push(disposer);
       },
     };
 
-    studioAgentsBundle.register(ctx);
+    studioWorkflowsBundle.register(ctx);
     expect(ids(contributions.contributionsOfKind("page"))).toEqual([
-      "studio.agents",
-      "studio.hierarchy",
-      "studio.team-run",
+      "studio.workflows",
     ]);
 
     for (const dispose of effects.splice(0).reverse()) dispose();
@@ -189,13 +110,6 @@ describe("M4 Studio plugin bundles (unit)", () => {
   });
 
   it("throws when the bundle context cannot register contributions", () => {
-    expect(() =>
-      studioAgentsBundle.register({
-        effect(): void {
-          void 0;
-        },
-      } as never)
-    ).toThrow(/cannot register contributions/);
     expect(() =>
       studioWorkflowsBundle.register({
         effect(): void {

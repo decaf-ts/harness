@@ -1,0 +1,162 @@
+import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
+import { RamAdapter } from "@decaf-ts/core/ram";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  AgentsController,
+  AgentsSettingsController,
+  AgentsSettingsService,
+  DEFAULT_AGENTS_SETTINGS,
+  agentsBundle,
+} from "../../src/index";
+
+describe("agents bundle", () => {
+  it("registers the settings model and both controllers, each with its disposer", async () => {
+    const registered: unknown[] = [];
+    const given: unknown[] = [];
+    const kept: unknown[] = [];
+    const register = (value: unknown) => {
+      registered.push(value);
+      const dispose = () => undefined;
+      given.push(dispose);
+      return dispose;
+    };
+    const spy = vi.spyOn(Service, "get").mockReturnValue({
+      applyStored: vi.fn(async () => DEFAULT_AGENTS_SETTINGS),
+    } as any);
+    try {
+      await agentsBundle.register!({
+        registerModel: register,
+        registerController: register,
+        effect: (dispose: unknown) => kept.push(dispose),
+      } as never);
+    } finally {
+      spy.mockRestore();
+    }
+    // The settings routes come before the agent routes: `settings` and `tools` must match before `:id`.
+    expect(registered[1]).toBe(AgentsSettingsController);
+    expect(registered[2]).toBe(AgentsController);
+    expect(given).toHaveLength(3);
+    expect(given.filter((dispose) => !kept.includes(dispose))).toEqual([]);
+  });
+});
+
+describe("agents settings service", () => {
+  const settings = new AgentsSettingsService();
+
+  beforeAll(() => new RamAdapter({}, "agents-settings"));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("starts with the defaults and creates the row once", async () => {
+    const { repo } = settings as unknown as {
+      repo(): { create: (...args: unknown[]) => Promise<unknown> };
+    };
+    const create = vi.spyOn(repo.call(settings), "create");
+    const answers = await Promise.all([
+      settings.get(),
+      settings.get(),
+      settings.update({}),
+      settings.get(),
+    ]);
+    for (const answer of answers) {
+      expect({ ...answer }).toEqual(DEFAULT_AGENTS_SETTINGS);
+    }
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a value, keeps it and hands it to the team runs and the test bench", async () => {
+    const initialize = vi.fn(() => () => undefined);
+    const configureTestBenchLimits = vi.fn();
+    vi.spyOn(Service, "get").mockImplementation(((key: string) => {
+      if (key === "harness-agentic-runs") return { initialize };
+      if (key === "harness-agent-profiles")
+        return { configureTestBenchLimits };
+      throw new Error(`unexpected service ${key}`);
+    }) as any);
+
+    const saved = await settings.update({
+      maxChildren: 3,
+      maxOutputTokens: 2048,
+      testCalls: 4,
+    });
+    expect({ ...saved }).toMatchObject({
+      maxChildren: 3,
+      maxOutputTokens: 2048,
+      testCalls: 4,
+    });
+    expect(initialize).toHaveBeenCalledWith({
+      maxDepth: 1,
+      maxChildren: 3,
+      maxSteps: 4,
+      maxTokens: 24_000,
+      maxOutputTokens: 2048,
+    });
+    expect(configureTestBenchLimits).toHaveBeenCalledWith({
+      maxCalls: 4,
+      maxSpend: 5,
+    });
+
+    await settings.applyStored();
+    expect(initialize).toHaveBeenCalledTimes(2);
+    expect(configureTestBenchLimits).toHaveBeenCalledTimes(2);
+
+    await settings.update({
+      maxChildren: 6,
+      maxOutputTokens: 1024,
+      testCalls: 30,
+    });
+  });
+
+  it.each([
+    [{ maxDepth: 0 }],
+    [{ maxDepth: 4 }],
+    [{ maxDepth: 1.5 }],
+    [{ maxChildren: 13 }],
+    [{ maxSteps: 9 }],
+    [{ maxTokens: 999 }],
+    [{ maxTokens: 100_001 }],
+    [{ maxOutputTokens: 0 }],
+    [{ maxOutputTokens: 4097 }],
+    [{ testCalls: 0 }],
+    [{ testCalls: 301 }],
+    [{ testSpend: 0 }],
+    [{ testSpend: 100.01 }],
+    [{ maxChildren: "3" }],
+    [{ maxChildren: null }],
+    [{ unknown: 1 }],
+    [{ id: "other" }],
+    [null],
+    [[]],
+  ])("refuses %j and stores nothing", async (patch) => {
+    const before = { ...(await settings.get()) };
+    await expect(settings.update(patch)).rejects.toMatchObject({ code: 400 });
+    expect({ ...(await settings.get()) }).toEqual(before);
+  });
+
+  it("refuses a value over the ceiling of the operator environment", async () => {
+    const previous = process.env.HARNESS__AGENTIC__MAX_CHILDREN;
+    process.env.HARNESS__AGENTIC__MAX_CHILDREN = "2";
+    try {
+      const before = { ...(await settings.get()) };
+      await expect(settings.update({ maxChildren: 3 })).rejects.toMatchObject({
+        code: 400,
+      });
+      expect({ ...(await settings.get()) }).toEqual(before);
+      expect({ ...(await settings.update({ maxChildren: 2 })) }).toMatchObject(
+        { maxChildren: 2 }
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.HARNESS__AGENTIC__MAX_CHILDREN;
+      } else {
+        process.env.HARNESS__AGENTIC__MAX_CHILDREN = previous;
+      }
+    }
+    expect({ ...(await settings.update({ maxChildren: 6 })) }).toMatchObject({
+      maxChildren: 6,
+    });
+  });
+});
