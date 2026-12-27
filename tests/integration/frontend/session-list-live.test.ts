@@ -32,6 +32,7 @@ import type { ApprovalBrokerService } from "../../../src/backend/core/tools/Appr
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace";
 import { HARNESS_UI_API_BASE, HarnessUiApi } from "../../../plugins/core/src/ui/api/harness-api.service";
 import { HARNESS_PREFERENCES_API } from "../../../plugins/core/src/ui/preferences/harness-preferences-api";
+import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { HARNESS_PROVIDERS_API } from "../../../plugins/core/src/ui/preferences/harness-providers-api";
 import { UPDATES_LIMITS } from "../../../src/shared/updates";
 import {
@@ -139,6 +140,15 @@ describe("marks of the session list, over a real server", () => {
           },
         },
         { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
+        // The connection and the store read preferences; the stub keeps this node injector from booting the router.
+        {
+          provide: HarnessPreferencesService,
+          useValue: {
+            loaded: Promise.resolve(),
+            general: () => generalSettingsValues(),
+            workspace: () => workspaceSettingsValues(),
+          },
+        },
         { provide: DcfHarnessNoticesService, useClass: DcfHarnessNoticesService },
         { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
         { provide: DcfHarnessWorkspacesListStore, useClass: DcfHarnessWorkspacesListStore },
