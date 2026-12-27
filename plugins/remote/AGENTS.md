@@ -8,9 +8,10 @@ Remote control of the harness of this computer from another device.
   requests the screen reads; never a secret) and `errors.ts`.
 - `src/backend/`: `bundle.ts` registers the models, the controller and the shutdown of the service; `models/RemoteDevice.ts`
   is a device row closed to generated routes (`tokenHash` only, never the cookie); `services/RemoteDevicesService.ts` owns
-  requests to enter, cookies and devices; `services/RemoteSettingsService.ts` the settings row; `services/RemoteService.ts`
-  the connection state, start/stop/restore and the sign-in routes; `ways/TailscaleWay.ts` runs `tailscale serve` in the
-  foreground.
+  requests to enter, cookies and devices (the one `createDevice` place); `services/RemoteCodesService.ts` owns the one
+  entry code, the 8-digit entry PIN in the vault as a scrypt hash and the wrong tries; `services/RemoteSettingsService.ts`
+  the settings row; `services/RemoteService.ts` the connection state, start/stop/restore, the sign-in routes and the
+  QR/PIN owner routes; `ways/TailscaleWay.ts` runs `tailscale serve` in the foreground.
 - `src/ui/`: the settings layout and its components. The plugin starts off and opens nothing by itself.
 
 ## Boundaries
@@ -18,7 +19,9 @@ Remote control of the harness of this computer from another device.
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
 - The entry listener, the admission check and the "computer only" policy belong to the core (`src/backend/server/remote/`);
   the plugin knows no way of connecting beyond what it starts.
-- No secret (cookie, tunnel token) is written to a log, the state or an error. Only the SHA-256 of a device cookie is stored.
+- No secret (cookie, entry code, entry PIN, tunnel token) is written to a log, the state or an error. Only the SHA-256 of a
+  device cookie and of the entry code are stored; the entry PIN is a scrypt hash in the vault (`remote-entry-pin`; the vault
+  secret name allows letters, digits, `_` and `-` only). The entry code travels only in the link fragment.
 - Every registration goes through `ctx.effect(...)`; the shutdown closes the entry, ends the child and leaves no `serve`
   configuration it created.
 - `tailscale` is never installed, never signed in and never run with `sudo`; a missing piece is shown with its command or link.

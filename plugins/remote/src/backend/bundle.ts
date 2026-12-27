@@ -5,6 +5,7 @@ import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { RemoteSettings } from "../shared/models/RemoteSettings.js";
 import { RemoteDevice } from "./models/RemoteDevice.js";
 import { RemoteController } from "./http/RemoteController.js";
+import { RemoteCodesService, type RemoteSecretStoreLike } from "./services/RemoteCodesService.js";
 import { RemoteService } from "./services/RemoteService.js";
 import { RemoteUpdateSource } from "./updates/RemoteUpdateSource.js";
 
@@ -12,6 +13,7 @@ import { RemoteUpdateSource } from "./updates/RemoteUpdateSource.js";
 expose("never")(RemoteSettings);
 
 interface RemoteBundleContext extends PluginContext {
+  secrets?: RemoteSecretStoreLike;
   commandEnvironment?: {
     childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
   };
@@ -40,6 +42,9 @@ export const remoteBundle = defineBundle({
     } catch {
       // the updates entry is optional in a bare boot
     }
+    const codes = Service.get<RemoteCodesService>("harness-remote-codes");
+    codes.attachSecrets(ctx.secrets);
+    ctx.effect(() => codes.clearCode());
     const service = Service.get<RemoteService>("harness-remote-service");
     const builder = ctx.commandEnvironment?.childEnvironment;
     service.configure({

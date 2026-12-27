@@ -74,6 +74,10 @@ export interface RemoteState {
   readonly reason: string | null;
   readonly port: number | null;
   readonly terminal: boolean;
+  /** Whether the entry PIN is on; never the PIN itself. */
+  readonly pin: boolean;
+  /** When the one entry code ends, or null when none is current. */
+  readonly qrExpiresAt: number | null;
   /** How much admitted devices may do now. */
   readonly access: RemoteAccess;
   /** True when this answer is shown to an admitted device (the page offers Leave). */
@@ -90,4 +94,10 @@ export interface RemoteStartBody {
 /** Body of `POST /remote/requests/:id`. */
 export interface RemoteRequestDecisionBody {
   readonly admit?: unknown;
+}
+
+/** The one code of entry and its end, shown to the owner once. */
+export interface RemoteQrView {
+  readonly link: string;
+  readonly expiresAt: number;
 }

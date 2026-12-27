@@ -20,7 +20,7 @@ import {
 import type { RemoteDevicesService } from "./RemoteDevicesService.js";
 
 /** Name of the vault secret that holds the entry PIN; its presence means on. */
-export const ENTRY_PIN_SECRET = "remote.entry-pin";
+export const ENTRY_PIN_SECRET = "remote-entry-pin";
 
 /** Lifetime of one entry code in milliseconds. */
 export const CODE_TTL_MS = 120_000;
@@ -178,7 +178,7 @@ export class RemoteCodesService extends Service {
    * @return {Promise<boolean>} true when a PIN exists in the vault.
    * @method
    */
-  async pinEnabled(...args: MaybeContextualArg<any>[]): Promise<boolean> {
+  async pinEnabled(...args: MaybeContextualArg<any>): Promise<boolean> {
     void args;
     const secrets = this.secrets;
     if (!secrets) return false;
@@ -197,7 +197,7 @@ export class RemoteCodesService extends Service {
    * @return {Promise<string>} the new entry PIN.
    * @method
    */
-  async createPin(...args: MaybeContextualArg<any>[]): Promise<string> {
+  async createPin(...args: MaybeContextualArg<any>): Promise<string> {
     void args;
     const secrets = this.secrets;
     if (!secrets) {
@@ -220,7 +220,7 @@ export class RemoteCodesService extends Service {
    * @return {Promise<void>} resolves when the secret is gone or absent.
    * @method
    */
-  async clearPin(...args: MaybeContextualArg<any>[]): Promise<void> {
+  async clearPin(...args: MaybeContextualArg<any>): Promise<void> {
     void args;
     this.resetPinPause();
     const secrets = this.secrets;
@@ -243,7 +243,7 @@ export class RemoteCodesService extends Service {
     code: unknown,
     context: RemoteEntryContext,
     lookup?: () => Promise<string | null>,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<string> {
     const address = await this.lookup(lookup);
     const now = Date.now();
@@ -280,7 +280,7 @@ export class RemoteCodesService extends Service {
     pin: unknown,
     context: RemoteEntryContext,
     lookup?: () => Promise<string | null>,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<string> {
     this.assertPinNotPaused(Date.now());
     const address = await this.lookup(lookup);

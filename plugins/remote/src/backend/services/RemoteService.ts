@@ -6,12 +6,22 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type {
   RemoteMissing,
+  RemoteQrView,
   RemoteState,
   RemoteStatus,
 } from "../../shared/contracts.js";
-import { RemoteError, RemoteValidationError } from "../../shared/errors.js";
+import {
+  RemoteConflictError,
+  RemoteError,
+  RemoteValidationError,
+} from "../../shared/errors.js";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
-import { RemoteDevicesService, parseDeviceCookie } from "./RemoteDevicesService.js";
+import {
+  RemoteDevicesService,
+  deviceCookieHeader,
+  parseDeviceCookie,
+} from "./RemoteDevicesService.js";
+import { RemoteCodesService } from "./RemoteCodesService.js";
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
 import {
   TailscaleWay,
@@ -127,6 +137,34 @@ function errorMessage(error: unknown): string {
   return typeof message === "string" && message.length ? message : String(error);
 }
 
+function errorLabel(code: number): string {
+  if (code === 401) return "Unauthorized";
+  if (code === 403) return "Forbidden";
+  if (code === 409) return "Conflict";
+  if (code === 429) return "Too Many Requests";
+  return code >= 500 ? "Internal Server Error" : "Bad Request";
+}
+
+/**
+ * @description Short device name for a phone that enters by code or PIN
+ * @summary Only one of these fixed names, chosen from the user agent; the
+ * header is never shown as text.
+ * @param {string} value - the User-Agent header value.
+ * @return {string} iPhone, iPad, Android, Mac, Windows, Linux or Device.
+ * @function deviceLabelFromUserAgent
+ * @category Plugins
+ */
+export function deviceLabelFromUserAgent(value: string): string {
+  const ua = String(value ?? "").toLowerCase();
+  if (ua.includes("ipad")) return "iPad";
+  if (ua.includes("iphone") || ua.includes("ipod")) return "iPhone";
+  if (ua.includes("android")) return "Android";
+  if (ua.includes("windows")) return "Windows";
+  if (ua.includes("macintosh") || ua.includes("mac os x")) return "Mac";
+  if (ua.includes("linux")) return "Linux";
+  return "Device";
+}
+
 /**
  * @description Remote control of this computer from another device
  * @summary Owns the connection state: opens the entry of the core while a way
@@ -179,6 +217,7 @@ export class RemoteService extends Service {
     this.handle = undefined;
     this.child = undefined;
     this.settings = undefined;
+    this.endCode();
     this.devices().configureDisconnect((id) => this.handle?.disconnect(id));
   }
 
@@ -188,6 +227,19 @@ export class RemoteService extends Service {
 
   private devices(): RemoteDevicesService {
     return Service.get<RemoteDevicesService>("harness-remote-devices");
+  }
+
+  private codes(): RemoteCodesService {
+    return Service.get<RemoteCodesService>("harness-remote-codes");
+  }
+
+  /** End the one entry code; stop, restore, shutdown, a child end and configure call it. */
+  private endCode(): void {
+    try {
+      this.codes().clearCode();
+    } catch {
+      // the codes owner is optional in a bare boot
+    }
   }
 
   private entry(): RemoteEntryLike {
@@ -213,6 +265,8 @@ export class RemoteService extends Service {
   async state(...args: MaybeContextualArg<any>): Promise<RemoteState> {
     const settings = await this.currentSettings(...args);
     const devices = await this.devices().views(...args);
+    const codes = this.codes();
+    const pin = await codes.pinEnabled(...args);
     return {
       status: this.status,
       way: settings.way,
@@ -222,6 +276,8 @@ export class RemoteService extends Service {
       reason: this.reason,
       port: this.port,
       terminal: settings.terminal,
+      pin,
+      qrExpiresAt: codes.qrExpiresAt(),
       access: settings.access,
       device: false,
       devices,
@@ -265,6 +321,62 @@ export class RemoteService extends Service {
   }
 
   /**
+   * @description Make one new code of entry and its sign-in link
+   * @summary Only while remote control is on. A new code ends any code before;
+   * the link carries the code only in its fragment and is returned once.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteQrView>} the link and when the code ends.
+   * @throws {RemoteConflictError} 409 when remote control is not on.
+   * @method
+   */
+  async showQr(...args: MaybeContextualArg<any>): Promise<RemoteQrView> {
+    void args;
+    if (this.status !== "on" || !this.address) {
+      throw new RemoteConflictError("Remote control is not on");
+    }
+    const code = this.codes().createCode();
+    this.notifyChanged();
+    return {
+      link: `${this.address.replace(/\/+$/, "")}/sign-in#code=${code.code}`,
+      expiresAt: code.expiresAt,
+    };
+  }
+
+  /**
+   * @description End the current code of entry
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state now.
+   * @method
+   */
+  async cancelQr(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    this.codes().clearCode();
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  /**
+   * @description Turn the entry PIN on with a new 8-digit PIN, or off
+   * @param {unknown} on - true or false.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<{ pin?: string }>} the new PIN once when on; empty when off.
+   * @throws {RemoteValidationError} 400 when `on` is not a boolean.
+   * @method
+   */
+  async setPin(on: unknown, ...args: MaybeContextualArg<any>): Promise<{ pin?: string }> {
+    if (typeof on !== "boolean") {
+      throw new RemoteValidationError("on must be true or false");
+    }
+    if (on) {
+      const pin = await this.codes().createPin(...args);
+      this.notifyChanged();
+      return { pin };
+    }
+    await this.codes().clearPin(...args);
+    this.notifyChanged();
+    return {};
+  }
+
+  /**
    * @description Start remote control
    * @summary The built page and the way are checked first; nothing opens or
    * runs while one is missing. A taken entry port answers 409 and leaves the
@@ -302,6 +414,7 @@ export class RemoteService extends Service {
    * @method
    */
   async stop(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    this.endCode();
     this.stopping = true;
     this.generation += 1;
     this.startController?.abort();
@@ -330,6 +443,7 @@ export class RemoteService extends Service {
 
   /** Closes the listener and ends the child without changing the stored `open` flag. */
   async shutdown(): Promise<void> {
+    this.endCode();
     this.disposed = true;
     this.generation += 1;
     this.stopping = true;
@@ -358,6 +472,7 @@ export class RemoteService extends Service {
    * @method
    */
   async restore(...args: MaybeContextualArg<any>): Promise<void> {
+    this.endCode();
     if (!this.configured) this.configure({});
     const generation = this.generation;
     const settings = await this.settingsService().get(...args);
@@ -438,13 +553,13 @@ export class RemoteService extends Service {
     const headers = (request?.headers ?? {}) as Record<string, string | string[] | undefined>;
     if (path !== "/sign-in" && !path.startsWith("/sign-in/")) {
       if ((method === "GET" || method === "HEAD") && !path.startsWith("/api")) {
-        writeHtml(response, 401, signInPage());
+        writeHtml(response, 401, signInPage(await this.codes().pinEnabled()));
         return true;
       }
       return false;
     }
     if (path === "/sign-in" && (method === "GET" || method === "HEAD")) {
-      writeHtml(response, 200, signInPage());
+      writeHtml(response, 200, signInPage(await this.codes().pinEnabled()));
       return true;
     }
     if (path === "/sign-in/ask" && method === "POST") {
@@ -501,6 +616,78 @@ export class RemoteService extends Service {
         { state: answer.state },
         answer.setCookie ? { "set-cookie": answer.setCookie } : undefined
       );
+      return true;
+    }
+    if (path === "/sign-in/qr" && method === "POST") {
+      const raw = await readBody(request);
+      if (remoteVisitorOf(request)) {
+        writeJson(response, 200, {});
+        return true;
+      }
+      let body: any;
+      try {
+        body = JSON.parse(raw ?? "{}");
+      } catch {
+        body = {};
+      }
+      const settings = await this.currentSettings();
+      try {
+        const cookie = await this.codes().enterByCode(
+          body?.code,
+          {
+            label: deviceLabelFromUserAgent(headerValue(headers, "user-agent")),
+            way: settings.way,
+            host: this.hostname,
+            enteredBy: "qr",
+          },
+          () => this.confirmedAddress(headers)
+        );
+        writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
+        this.notifyChanged();
+      } catch (error: unknown) {
+        const status = Number((error as { code?: number })?.code) || 400;
+        writeJson(response, status, {
+          statusCode: status,
+          message: errorMessage(error),
+          error: errorLabel(status),
+        });
+      }
+      return true;
+    }
+    if (path === "/sign-in/pin" && method === "POST") {
+      const raw = await readBody(request);
+      if (remoteVisitorOf(request)) {
+        writeJson(response, 200, {});
+        return true;
+      }
+      let body: any;
+      try {
+        body = JSON.parse(raw ?? "{}");
+      } catch {
+        body = {};
+      }
+      const settings = await this.currentSettings();
+      try {
+        const cookie = await this.codes().enterByPin(
+          body?.pin,
+          {
+            label: deviceLabelFromUserAgent(headerValue(headers, "user-agent")),
+            way: settings.way,
+            host: this.hostname,
+            enteredBy: "pin",
+          },
+          () => this.confirmedAddress(headers)
+        );
+        writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
+        this.notifyChanged();
+      } catch (error: unknown) {
+        const status = Number((error as { code?: number })?.code) || 400;
+        writeJson(response, status, {
+          statusCode: status,
+          message: errorMessage(error),
+          error: errorLabel(status),
+        });
+      }
       return true;
     }
     if (path === "/sign-in/leave" && method === "POST") {
@@ -713,6 +900,7 @@ export class RemoteService extends Service {
         if (this.child !== child || this.stopping) return;
         this.child = undefined;
         this.handle = undefined;
+        this.endCode();
         void handle.close().catch(() => undefined);
         this.status = "failed";
         this.address = null;

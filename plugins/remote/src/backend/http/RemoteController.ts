@@ -9,6 +9,7 @@ import {
   Param,
   Post,
   Put,
+  Res,
 } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
@@ -17,12 +18,16 @@ import {
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import type { RemoteState } from "../../shared/contracts.js";
+import type { RemoteQrView, RemoteState } from "../../shared/contracts.js";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
 import { RemoteService } from "../services/RemoteService.js";
 
 interface ApprovalAccessLike {
   verify(headers?: ApprovalAccessHeaders): Promise<unknown>;
+}
+
+interface HeaderWriter {
+  setHeader(name: string, value: string): void;
 }
 
 async function requireApproval(headers?: ApprovalAccessHeaders): Promise<void> {
@@ -96,6 +101,36 @@ export class RemoteController {
   @HttpCode(200)
   stop(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
     return this.shown(this.service().stop(this.context), headers);
+  }
+
+  /** Shows one new code of entry and its link to the sign-in page; never a secret in state. */
+  @Post("qr")
+  @HttpCode(200)
+  async showQr(
+    @Headers() headers: ApprovalAccessHeaders = {},
+    @Res({ passthrough: true }) response?: HeaderWriter
+  ): Promise<RemoteQrView> {
+    await requireApproval(headers);
+    response?.setHeader("cache-control", "no-store");
+    return this.service().showQr(this.context);
+  }
+
+  /** Ends the current code of entry. */
+  @Delete("qr")
+  async cancelQr(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().cancelQr(this.context), headers);
+  }
+
+  /** Turns the entry PIN on with a new PIN, or off; a new PIN is returned once. */
+  @Put("pin")
+  async setPin(
+    @Body() body: { on?: unknown } = {},
+    @Headers() headers: ApprovalAccessHeaders = {},
+    @Res({ passthrough: true }) response?: HeaderWriter
+  ): Promise<{ pin?: string }> {
+    await requireApproval(headers);
+    response?.setHeader("cache-control", "no-store");
+    return this.service().setPin(body?.on, this.context);
   }
 
   /** Admits or denies a waiting request to enter. */

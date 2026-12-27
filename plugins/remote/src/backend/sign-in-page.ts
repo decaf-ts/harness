@@ -5,14 +5,26 @@
 
 /**
  * @description HTML of the sign-in page
- * @summary No script or style comes from outside. The page asks to enter, polls
- * the owner's decision and reloads once admitted. Everything the phone typed is
- * put on the page with `textContent`, so a name with markup shows as text.
+ * @summary No script or style comes from outside. The page asks to enter, waits
+ * for the owner's decision and reloads once admitted; it also accepts the
+ * one-use code from the link fragment and the 8-digit entry PIN when the PIN is
+ * on. The fragment leaves the address bar before anything else and the code is
+ * posted once. Everything the phone typed is put on the page with `textContent`,
+ * so a name with markup shows as text.
+ * @param {boolean} [pinEnabled=false] - whether the entry PIN form is drawn.
  * @return {string} the page markup.
  * @function signInPage
  * @category Plugins
  */
-export function signInPage(): string {
+export function signInPage(pinEnabled: boolean = false): string {
+  const pinForm = pinEnabled
+    ? `<form id="pin-form">
+<label for="pin"><span id="pin-label"></span>
+<input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required>
+</label>
+<button id="pin-submit" type="submit"></button>
+</form>`
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -38,6 +50,7 @@ p { margin: 0; line-height: 1.4; }
 <main>
 <h1 id="title">Decaf Harness</h1>
 <p id="code" hidden></p>
+${pinForm}
 <form id="ask-form">
 <label for="name"><span id="name-label">Your name</span>
 <input id="name" name="label" maxlength="40" autocomplete="off" required>
@@ -49,11 +62,16 @@ p { margin: 0; line-height: 1.4; }
 </main>
 <script>
 (function () {
+  var linkCode = "";
+  if (location.hash && location.hash.indexOf("#code=") === 0) {
+    linkCode = location.hash.slice(6);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
   var pt = (navigator.language || "").toLowerCase().indexOf("pt") === 0;
   document.documentElement.lang = pt ? "pt" : "en";
   var text = pt
-    ? { name: "O seu nome", ask: "Pedir para entrar", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres.", code: "Código: ", leave: "Sair deste dispositivo" }
-    : { name: "Your name", ask: "Ask to enter", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters.", code: "Code: ", leave: "Leave this device" };
+    ? { name: "O seu nome", ask: "Pedir para entrar", pinLabel: "PIN de entrada", pinSubmit: "Entrar com o PIN de entrada", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", codeInvalid: "O código de entrada não é válido. Peça um novo.", pinInvalid: "O PIN de entrada não é válido.", tooMany: "Demasiadas tentativas. Tente daqui a pouco.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres.", code: "Código: ", leave: "Sair deste dispositivo" }
+    : { name: "Your name", ask: "Ask to enter", pinLabel: "Entry PIN", pinSubmit: "Enter with the entry PIN", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", codeInvalid: "The entry code is not valid. Ask for a new one.", pinInvalid: "The entry PIN is not valid.", tooMany: "Too many attempts. Try again shortly.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters.", code: "Code: ", leave: "Leave this device" };
   document.getElementById("name-label").textContent = text.name;
   document.getElementById("submit").textContent = text.ask;
   var form = document.getElementById("ask-form");
@@ -62,22 +80,35 @@ p { margin: 0; line-height: 1.4; }
   var button = document.getElementById("submit");
   var code = document.getElementById("code");
   var leave = document.getElementById("leave");
+  var pinForm = document.getElementById("pin-form");
+  if (pinForm) {
+    document.getElementById("pin-label").textContent = text.pinLabel;
+    document.getElementById("pin-submit").textContent = text.pinSubmit;
+  }
   leave.textContent = text.leave;
   leave.addEventListener("click", function () {
     fetch("/sign-in/leave", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
       .then(function () { window.location.reload(); });
   });
-  var timer = null;
   function show(message) { status.textContent = message; }
+  function post(path, body, onInvalid, onSuccess) {
+    return fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (response) {
+        if (response.ok) { onSuccess(); return; }
+        if (response.status === 429) { show(text.tooMany); return; }
+        show(onInvalid);
+      })
+      .catch(function () { show(text.error); });
+  }
   function poll(id) {
     fetch("/sign-in/ask/" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" })
       .then(function (response) { return response.status === 404 ? { state: "expired" } : response.json(); })
       .then(function (body) {
-        if (body.state === "admitted") { show(text.admitted); leave.hidden = false; setTimeout(function () { window.location.reload(); }, 800); return; }
+        if (body.state === "admitted") { show(text.admitted); leave.hidden = false; setTimeout(function () { location.replace("/"); }, 800); return; }
         if (body.state === "denied") { show(text.denied); button.disabled = false; return; }
         if (body.state === "expired") { show(text.expired); button.disabled = false; return; }
         show(text.waiting);
-        timer = setTimeout(function () { poll(id); }, 1500);
+        setTimeout(function () { poll(id); }, 1500);
       })
       .catch(function () { show(text.error); button.disabled = false; });
   }
@@ -96,6 +127,21 @@ p { margin: 0; line-height: 1.4; }
       })
       .catch(function () { show(text.error); button.disabled = false; });
   });
+  if (pinForm) {
+    var pinInput = document.getElementById("pin");
+    var pinButton = document.getElementById("pin-submit");
+    pinForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var pin = pinInput.value.trim();
+      if (!/^\\d{8}$/.test(pin)) { show(text.pinInvalid); return; }
+      pinButton.disabled = true;
+      post("/sign-in/pin", { pin: pin }, text.pinInvalid, function () { location.replace("/"); })
+        .then(function () { pinButton.disabled = false; });
+    });
+  }
+  if (linkCode) {
+    post("/sign-in/qr", { code: linkCode }, text.codeInvalid, function () { location.replace("/"); });
+  }
 })();
 </script>
 </body>

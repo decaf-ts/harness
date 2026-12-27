@@ -58,7 +58,9 @@
         "cloudflare": "Cloudflare"
       },
       "owners": {
-        "owner": "dono"
+        "owner": "dono",
+        "qr": "Código QR",
+        "pin": "PIN de entrada"
       },
       "missingCodes": {
         "client": "Falta a página cliente construída.",

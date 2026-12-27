@@ -217,6 +217,36 @@ async function mainJson(method: string, path: string, body?: unknown, headers: R
   return { status: res.status, headers: {}, text: res.text, body: res.body };
 }
 
+async function mainFetch(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {}
+): Promise<{ status: number; headers: Record<string, string>; body: any; text: string }> {
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(mainToken ? { authorization: `Bearer ${mainToken}` } : {}),
+      ...headers,
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  let parsed: any;
+  try {
+    parsed = text.length ? JSON.parse(text) : undefined;
+  } catch {
+    parsed = undefined;
+  }
+  return {
+    status: res.status,
+    headers: Object.fromEntries(res.headers.entries()),
+    body: parsed,
+    text,
+  };
+}
+
 async function state(headers: Record<string, string> = {}): Promise<any> {
   const res = await mainJson("GET", "/remote/state", undefined, headers);
   expect(res.status).toBe(200);
@@ -1403,11 +1433,72 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await mainJson("DELETE", `/remote/devices/${cookie.length ? "unknown" : ""}`)).status).toBe(404);
     expect((await entryCall(entryPort, "DELETE", "/api/devices", { cookie })).status).toBe(404);
     expect((await entryCall(entryPort, "DELETE", "/api/remote/devices", { cookie })).status).toBe(403);
+    // S2 entry routes: statuses for QR, entry PIN and the owner routes, stranger/limited/full.
+    const firstQr = await mainFetch("POST", "/remote/qr");
+    expect(firstQr.status).toBe(200);
+    const secondQr = await mainFetch("POST", "/remote/qr");
+    expect(secondQr.status).toBe(200);
+    const firstCode = String(firstQr.body.link).split("#code=")[1];
+    const secondCode = String(secondQr.body.link).split("#code=")[1];
+    expect((await entryCall(entryPort, "POST", "/sign-in/qr", { body: { code: firstCode } })).status).toBe(401);
+    const enteredByQr = await entryCall(entryPort, "POST", "/sign-in/qr", { body: { code: secondCode } });
+    expect(enteredByQr.status).toBe(200);
+    expect(enteredByQr.headers["set-cookie"]).toBeDefined();
+    expect((await mainJson("DELETE", "/remote/qr")).status).toBe(200);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "12345678" } })).status).toBe(401);
+    expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
+    expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
+    const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
+    expect(pinOn.status).toBe(200);
+    const entryPin = String(pinOn.body.pin);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: entryPin } })).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
+
+    expect((await entryCall(entryPort, "POST", "/api/remote/qr", { body: {} })).status).toBe(401);
+    expect((await entryCall(entryPort, "DELETE", "/api/remote/qr")).status).toBe(401);
+    expect((await entryCall(entryPort, "PUT", "/api/remote/pin", { body: { on: false } })).status).toBe(401);
+    expect((await entryCall(entryPort, "POST", "/api/remote/qr", { cookie, body: {} })).status).toBe(403);
+    expect((await entryCall(entryPort, "DELETE", "/api/remote/qr", { cookie })).status).toBe(403);
+    expect((await entryCall(entryPort, "PUT", "/api/remote/pin", { cookie, body: { on: false } })).status).toBe(403);
+    expect((await mainJson("PUT", "/remote/settings", { access: "full" })).status).toBe(200);
+    try {
+      expect((await entryCall(entryPort, "POST", "/api/remote/qr", { cookie, body: {} })).status).toBe(200);
+      expect((await entryCall(entryPort, "DELETE", "/api/remote/qr", { cookie })).status).toBe(200);
+      expect((await entryCall(entryPort, "PUT", "/api/remote/pin", { cookie, body: { on: false } })).status).toBe(200);
+    } finally {
+      expect((await mainJson("PUT", "/remote/settings", { access: "limited" })).status).toBe(200);
+    }
+    process.env.FAKE_WHOIS_ECHO = "1";
+    try {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        expect(
+          (await entryCall(entryPort, "POST", "/sign-in/qr", {
+            body: { code: "wrong" },
+            headers: { "x-forwarded-for": "100.64.90.9" },
+          })).status
+        ).toBe(401);
+      }
+      expect(
+        (await entryCall(entryPort, "POST", "/sign-in/qr", {
+          body: { code: "wrong" },
+          headers: { "x-forwarded-for": "100.64.90.9" },
+        })).status
+      ).toBe(429);
+      expect(
+        (await entryCall(entryPort, "POST", "/sign-in/pin", {
+          body: { pin: "12345678" },
+          headers: { "x-forwarded-for": "100.64.90.9" },
+        })).status
+      ).toBe(429);
+    } finally {
+      delete process.env.FAKE_WHOIS_ECHO;
+    }
     expect((await mainJson("DELETE", "/remote/devices")).status).toBe(200);
     for (const request of (await state()).requests as Array<{ id: string }>) {
       expect((await mainJson("POST", `/remote/requests/${request.id}`, { admit: false })).status).toBe(200);
     }
     expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    expect((await mainJson("POST", "/remote/qr")).status).toBe(409);
     // A taken entry port answers 409 and leaves the state failed with no port.
     const settingsBefore = (await mainJson("GET", "/remote/settings")).body;
     const takenPort = await freePort();
@@ -1462,6 +1553,136 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       "/harness-workspace-registry",
     ]) {
       expect([path, (await mainJson("GET", path)).status]).toEqual([path, 404]);
+    }
+  });
+
+
+  it("C33 the entry PIN is off at first, is shown once, enters, changes and turns off", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const fresh = await state();
+    expect(fresh.pin).toBe(false);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "12345678" } })).status).toBe(401);
+    expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
+    expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
+
+    const turnedOn = await mainFetch("PUT", "/remote/pin", { on: true });
+    expect(turnedOn.status, turnedOn.text).toBe(200);
+    expect(turnedOn.headers["cache-control"]).toContain("no-store");
+    expect(turnedOn.body.pin).toMatch(/^\d{8}$/);
+    const firstPin = String(turnedOn.body.pin);
+    const afterOn = await state();
+    expect(afterOn.pin).toBe(true);
+    expect(JSON.stringify(afterOn)).not.toContain(firstPin);
+    expect(JSON.stringify(await mainJson("GET", "/remote/settings"))).not.toContain(firstPin);
+
+    const entered = await entryCall(entryPort, "POST", "/sign-in/pin", {
+      body: { pin: firstPin },
+      headers: { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" },
+    });
+    expect(entered.status, entered.text).toBe(200);
+    expect(entered.headers["cache-control"]).toContain("no-store");
+    const firstCookie = /^__Host-harness-device=([A-Za-z0-9_-]{43});/.exec(
+      String(entered.headers["set-cookie"] ?? "")
+    )?.[1];
+    expect(firstCookie).toBeTruthy();
+    const afterEntry = await state();
+    const phone = (afterEntry.devices as Array<{ label: string; enteredBy: string }>).find(
+      (row) => row.label === "iPhone" && row.enteredBy === "pin"
+    );
+    expect(phone).toBeTruthy();
+    const devicesAfterFirst = (afterEntry.devices as unknown[]).length;
+
+    // A phone that is already in gets 200 and spends nothing.
+    const again = await entryCall(entryPort, "POST", "/sign-in/pin", {
+      cookie: firstCookie as string,
+      body: { pin: "00000000" },
+    });
+    expect(again.status).toBe(200);
+    expect((await state()).devices.length).toBe(devicesAfterFirst);
+
+    const changed = await mainFetch("PUT", "/remote/pin", { on: true });
+    expect(changed.status, changed.text).toBe(200);
+    expect(changed.body.pin).toMatch(/^\d{8}$/);
+    const secondPin = String(changed.body.pin);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: firstPin } })).status).toBe(401);
+    const second = await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } });
+    expect(second.status, second.text).toBe(200);
+    expect((await entryCall(entryPort, "GET", "/api/sessions", { cookie: firstCookie as string })).status).toBe(200);
+    expect((await state()).devices.length).toBe(devicesAfterFirst + 1);
+
+    const turnedOff = await mainFetch("PUT", "/remote/pin", { on: false });
+    expect(turnedOff.status, turnedOff.text).toBe(200);
+    expect(turnedOff.body).toEqual({});
+    expect((await state()).pin).toBe(false);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } })).status).toBe(401);
+    expect((await state()).devices.length).toBe(devicesAfterFirst + 1);
+  });
+
+  it("C32 entry code and PIN secrets stay out of state, logs and addresses", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const codes = Service.get<any>("harness-remote-codes");
+    const seenLogs: unknown[] = [];
+    const original = codes.logCtx;
+    codes.logCtx = async () => ({
+      for: () => ({
+        log: {
+          info: (_message: string, meta?: unknown) => {
+            if (meta !== undefined) seenLogs.push(meta);
+          },
+          debug: () => undefined,
+          warn: () => undefined,
+        },
+      }),
+    });
+    try {
+      const shown = await mainFetch("POST", "/remote/qr");
+      expect(shown.status, shown.text).toBe(200);
+      expect(shown.headers["cache-control"]).toContain("no-store");
+      expect(shown.body.expiresAt).toBeGreaterThan(Date.now());
+      const link = String(shown.body.link);
+      expect(link.startsWith(`${ORIGIN}/sign-in#code=`)).toBe(true);
+      const code = link.split("#code=")[1] ?? "";
+      expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(JSON.stringify(await state())).not.toContain(code);
+
+      const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
+      expect(pinOn.status, pinOn.text).toBe(200);
+      expect(pinOn.headers["cache-control"]).toContain("no-store");
+      const pin = String(pinOn.body.pin);
+      expect(pin).toMatch(/^\d{8}$/);
+      const current = await state();
+      expect(current.pin).toBe(true);
+      expect(current.qrExpiresAt).toBe(shown.body.expiresAt);
+      expect(JSON.stringify(current)).not.toContain(code);
+      expect(JSON.stringify(current)).not.toContain(pin);
+
+      const page = await entryCall(entryPort, "GET", "/sign-in");
+      expect(page.status).toBe(200);
+      expect(page.text).not.toContain(code);
+      expect(page.text).not.toContain(pin);
+
+      const entered = await entryCall(entryPort, "POST", "/sign-in/qr", { body: { code } });
+      expect(entered.status, entered.text).toBe(200);
+      const cookie = /^__Host-harness-device=([A-Za-z0-9_-]{43});/.exec(
+        String(entered.headers["set-cookie"] ?? "")
+      )?.[1];
+      expect(cookie).toBeTruthy();
+      const after = await state();
+      const serialized = JSON.stringify(after);
+      expect(serialized).not.toContain(code);
+      expect(serialized).not.toContain(pin);
+      expect(serialized).not.toContain(cookie as string);
+      expect(JSON.stringify(seenLogs)).not.toContain(code);
+      expect(JSON.stringify(seenLogs)).not.toContain(pin);
+      expect(JSON.stringify(seenLogs)).not.toContain(cookie as string);
+      const log = existsSync(fake.log) ? readFileSync(fake.log, "utf8") : "";
+      expect(log).not.toContain(code);
+      expect(log).not.toContain(pin);
+      expect(log).not.toContain(cookie as string);
+    } finally {
+      codes.logCtx = original;
+      await mainJson("DELETE", "/remote/qr");
+      await mainJson("PUT", "/remote/pin", { on: false });
     }
   });
 });
