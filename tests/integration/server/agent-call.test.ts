@@ -28,6 +28,8 @@ import type { SubagentService } from "../../../src/backend/core/subagent/Subagen
 import type { PermissionPresetService } from "../../../src/backend/core/interaction/PermissionPresetService";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import type { SessionEvent } from "../../../src/shared/session/models";
+import { runWithDeviceOrigin } from "../../../src/backend/core/context/device-origin";
+import { setRemoteAccessSetting } from "../../../src/backend/core/context/remote-access";
 import {
   bootHarness,
   postJson,
@@ -93,6 +95,8 @@ interface RecordedCall {
   effort?: string;
   tools: string[];
   system: string;
+  agentInstructions?: string;
+  projectInstructions?: boolean;
   messages: LlmRequest["messages"];
 }
 
@@ -182,6 +186,12 @@ function scriptedProvider(id: string) {
         effort: req.reasoning?.effort,
         tools: (req.tools ?? []).map((tool) => tool.name),
         system: requestSystem(req),
+        ...(req.agentInstructions !== undefined
+          ? { agentInstructions: req.agentInstructions }
+          : {}),
+        ...(req.projectInstructions !== undefined
+          ? { projectInstructions: req.projectInstructions }
+          : {}),
         messages: [...(req.messages ?? [])],
       });
       return super.stream(req, onChunk, ...args);
@@ -1181,6 +1191,170 @@ describe("agent calls in a conversation (real server)", () => {
           archiveChild: archiveChild[0].id,
           followChild: childId,
         },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a called agent has no step cap of its own",
+    async () => {
+      const report = newReport();
+      const agent = await createAgent({
+        name: "C44 Stepper",
+        persona: "C44_PERSONA",
+        provider: "pbravo",
+        model: "pbravo-model",
+      });
+      const parent = await createSession({ title: "c44 parent" });
+      script("pbravo", { text: "C44_ANSWER", finishReason: "stop" });
+      const result = await ctx.subagents.spawn({
+        parentSessionId: parent,
+        prompt: "work",
+        agentProfileId: agent.id,
+        maxSteps: 8,
+      });
+      report.assertToBe("stop", result.finishReason, "turn finished");
+      report.assertToContain("C44_ANSWER", result.content, "agent answered");
+      report.assertToEqual(
+        1,
+        result.steps,
+        "one step of the normal conversation limit is allowed"
+      );
+      await submitReport(reporter, report, {
+        data: { steps: result.steps, finishReason: result.finishReason },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a called agent is narrowed to what its caller may use",
+    async () => {
+      const report = newReport();
+      setRemoteAccessSetting("limited");
+      const agent = await createAgent({
+        name: "C45 Wide",
+        persona: "C45_PERSONA",
+        provider: "pbravo",
+        model: "pbravo-model",
+        approvalMode: "full",
+      });
+      const parent = await runWithDeviceOrigin(true, () =>
+        ctx.sessions.createSession({ title: "c45 device parent", workspaceId })
+      );
+      await ctx.presets.select(parent.sessionId, "auto");
+      script("pbravo", { text: "C45_ANSWER", finishReason: "stop" });
+      const result = await ctx.subagents.spawn({
+        parentSessionId: parent.sessionId,
+        prompt: "work",
+        agentProfileId: agent.id,
+      });
+      report.assertToBe("stop", result.finishReason, "agent turn finished");
+      report.assertToContain("C45_ANSWER", result.content, "agent answered");
+      const effective = await ctx.presets.effective(result.childSessionId);
+      report.assertToBe("auto", effective.preset, "child narrowed to caller mode");
+      await submitReport(reporter, report, {
+        data: { finishReason: result.finishReason, mode: effective.preset },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "the agent text and the instruction switch travel with the request",
+    async () => {
+      const report = newReport();
+      const agent = await createAgent({
+        name: "C46 Plain",
+        persona: "C46_PERSONA",
+        provider: "pbravo",
+        model: "pbravo-model",
+        projectInstructions: false,
+      });
+      const parent = await createSession({ title: "c46 parent" });
+      script("pbravo", { text: "C46_ANSWER", finishReason: "stop" });
+      await ctx.subagents.spawn({
+        parentSessionId: parent,
+        prompt: "work",
+        agentProfileId: agent.id,
+      });
+      const call = calls.filter((entry) => entry.provider === "pbravo").at(-1);
+      report.assertToContain(
+        String(call?.agentInstructions ?? ""),
+        "C46_PERSONA",
+        "agent text travels apart from the harness prompt"
+      );
+      report.assertToBe(
+        false,
+        call?.projectInstructions,
+        "project instruction switch travels with the request"
+      );
+      await submitReport(reporter, report, {
+        data: {
+          agentInstructions: call?.agentInstructions,
+          projectInstructions: call?.projectInstructions,
+        },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "two agents asked together run at the same time",
+    async () => {
+      const report = newReport();
+      const settings = ctx.tools.settings();
+      report.assertToBe(
+        true,
+        settings.maxConcurrent >= 2,
+        "the default tool pipeline allows parallel calls"
+      );
+      const one = await createAgent({
+        name: "C47 One",
+        persona: "one",
+        provider: "pbravo",
+        model: "pbravo-model",
+      });
+      const two = await createAgent({
+        name: "C47 Two",
+        persona: "two",
+        provider: "pbravo",
+        model: "pbravo-model",
+      });
+      const parent = await createSession({ title: "c47 parent" });
+      script(
+        "palpha",
+        {
+          toolCalls: [
+            {
+              id: "call-spawn-c47-one",
+              name: "subagent_spawn",
+              arguments: JSON.stringify({ agent: one.callName, prompt: "one" }),
+            },
+            {
+              id: "call-spawn-c47-two",
+              name: "subagent_spawn",
+              arguments: JSON.stringify({ agent: two.callName, prompt: "two" }),
+            },
+          ],
+          finishReason: "tool-calls",
+        },
+        { text: "C47_DONE", finishReason: "stop" }
+      );
+      script(
+        "pbravo",
+        { text: "C47_ONE", delayMs: 600, finishReason: "stop" },
+        { text: "C47_TWO", delayMs: 600, finishReason: "stop" }
+      );
+      const started = Date.now();
+      await ctx.loop.runTurn(parent, "call both");
+      const elapsed = Date.now() - started;
+      const replies = calls.filter((call) => call.provider === "pbravo");
+      report.assertToBe(2, replies.length, "two agent calls ran");
+      report.assertToBe(
+        true,
+        elapsed < 1000,
+        `the two calls shared the time (${elapsed} ms)`
+      );
+      await submitReport(reporter, report, {
+        data: { elapsed, agents: replies.length },
       });
     }
   );

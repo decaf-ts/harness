@@ -47,6 +47,49 @@ describe("CliService", () => {
     expect(naming).toEqual([join("backend", "drivers.ts")]);
   });
 
+  it("gives every driver the agent text and the project instructions switch", async () => {
+    const seen: unknown[] = [];
+    const { service } = await open({
+      honorsProjectInstructions: true,
+      async *turn(request) {
+        seen.push(request);
+        yield { type: "text", text: request.prompt };
+        yield { type: "usage", inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+      },
+    });
+    await service.update("other", { on: true });
+    const request = {
+      model: "small",
+      messages: [{ id: "u-1", role: "user" as const, content: "hello" }],
+      agentInstructions: "PERSONA",
+      projectInstructions: false,
+    };
+    for await (const _ of service.conversations.turn("other", request)) void _;
+    expect(seen).toEqual([
+      expect.objectContaining({
+        prompt: "hello",
+        agentInstructions: "PERSONA",
+        projectInstructions: false,
+      }),
+    ]);
+  });
+
+  it("refuses a turn whose program cannot leave project instructions out", async () => {
+    const { service } = await open({ honorsProjectInstructions: false });
+    await service.update("other", { on: true });
+    await expect(
+      (async () => {
+        for await (const _ of service.conversations.turn("other", {
+          model: "small",
+          messages: [{ id: "u-1", role: "user" as const, content: "hello" }],
+          projectInstructions: false,
+        })) void _;
+      })()
+    ).rejects.toMatchObject({
+      message: expect.stringContaining("project instructions"),
+    });
+  });
+
   it("C6 offers the models only while the CLI and the plugin are on", async () => {
     const { service } = await open();
     await service.update("other", { on: true });

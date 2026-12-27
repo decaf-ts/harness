@@ -80,7 +80,7 @@
 - `CliGate` decides every tool that reaches it: a write to the data of the server (`isSandboxData`) is denied in every
   mode, full access allows the rest, and otherwise a read passes and anything else asks; a doubt denies or asks. A driver
   names what each tool does (`CliToolCall.access`), asks `forbids` before the rules of its program, has the harness decide
-  each tool in `ask` and `read-only`, and never stays in a wider mode than `currentPermission` answers. The system prompt and tools of the harness never reach a CLI. After something was
+  each tool in `ask` and `read-only`, and never stays in a wider mode than `currentPermission` answers. The system prompt and tools of the harness never reach a CLI, nor the harness-only marks (`skill-catalog-*`, `skill-invoke-*`, `agent-call-*`): the person's newest message wins, the agent's own text travels apart as `agentInstructions` and the driver appends it, and `projectInstructions: false` leaves `CLAUDE.md` and the `project` setting source out (a driver that does not declare `honorsProjectInstructions` is refused with a message instead of loading them). After something was
   shown, an error has `noFallback`.
 - `CliConversations` keeps the processes that stay (`CliDriver.open`): one for each conversation, at most 5. What a
   process is started with is its `signature`: a message that needs something else takes a new one. The `gate`, `forbids`

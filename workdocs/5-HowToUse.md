@@ -113,7 +113,7 @@ The `harness.tools` subgroup defaults:
 | Key | Env override | Default |
 |:--|:--|:--|
 | `harness.tools.workspaceRoot` | `HARNESS__TOOLS__WORKSPACE_ROOT` | current working directory |
-| `harness.tools.maxConcurrent` | `HARNESS__TOOLS__MAX_CONCURRENT` | `1` |
+| `harness.tools.maxConcurrent` | `HARNESS__TOOLS__MAX_CONCURRENT` | `4` |
 | `harness.tools.shell.allowedCommands` | `HARNESS__TOOLS__SHELL__ALLOWED_COMMANDS` | `node, npm, npx, git, ls, cat, pwd, echo, mkdir, grep, find, cp, mv, sed, awk` |
 | `harness.tools.shell.timeoutMs` | `HARNESS__TOOLS__SHELL__TIMEOUT_MS` | `30000` |
 | `harness.tools.shell.maxOutputBytes` | `HARNESS__TOOLS__SHELL__MAX_OUTPUT_BYTES` | `1048576` |
@@ -714,7 +714,7 @@ Demo flow with the offline mock provider (no network, no LLM key):
 
 ## Tools and guard mode
 
-The `base` bundle registers the built-in tools — `fs`, `shell`, `todo`, `web-fetch`, and `skill` — confined to the configured workspace root or, when the session carries a `workspaceId`, to that session's registered workspace root resolved through `WorkspaceRegistry.requireRoot()`. All workspace-affecting tools (`fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`, `bash_persistent`, `pty`, `job_create`) receive the resolved session root; a session whose workspace binding is unknown, deleted, or symlink-swapped outside the allowed roots fails closed before any tool executes. Shell command allowlisting and byte/timeout limits come from the `harness.tools` environment group. Tool execution runs through a guarded pipeline that emits `tools/pre-execute` and `tools/post-execute` events; concurrency is capped by `harness.tools.maxConcurrent` (default `1`).
+The `base` bundle registers the built-in tools — `fs`, `shell`, `todo`, `web-fetch`, and `skill` — confined to the configured workspace root or, when the session carries a `workspaceId`, to that session's registered workspace root resolved through `WorkspaceRegistry.requireRoot()`. All workspace-affecting tools (`fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`, `bash_persistent`, `pty`, `job_create`) receive the resolved session root; a session whose workspace binding is unknown, deleted, or symlink-swapped outside the allowed roots fails closed before any tool executes. Shell command allowlisting and byte/timeout limits come from the `harness.tools` environment group. Tool execution runs through a guarded pipeline that emits `tools/pre-execute` and `tools/post-execute` events; concurrency is capped by `harness.tools.maxConcurrent` (default `4`).
 
 Only tools that declare `requiresApproval` consult the guard mode:
 

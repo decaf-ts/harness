@@ -169,6 +169,21 @@ export interface LlmReasoningRequest {
 export interface LlmRequest {
   messages?: LlmMessage[];
   system?: string;
+  /**
+   * @description Text of the agent of the conversation, apart from the harness system prompt
+   * @summary Set by `AgentLoopService` from the resolved agent runtime or the caller's
+   * `systemPrompt`. Provider adapters ignore it; a provider that runs a system prompt of its own
+   * (a CLI) appends it instead. Never serialized as a wire field.
+   * @type {string}
+   */
+  agentInstructions?: string;
+  /**
+   * @description Whether the turn may load the project instruction files
+   * @summary Set by `AgentLoopService` from the resolved agent runtime; `false` keeps every
+   * instruction file out of the turn. Absent means true. Never serialized as a wire field.
+   * @type {boolean}
+   */
+  projectInstructions?: boolean;
   model?: string;
   tools?: LlmToolDefinition[];
   toolChoice?:

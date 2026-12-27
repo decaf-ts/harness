@@ -76,6 +76,10 @@ export interface CliRequest {
   conversation?: string;
   /** Instructions of a request without a conversation. */
   instructions?: string;
+  /** Text of the agent of the conversation, appended to the program's own instructions. */
+  agentInstructions?: string;
+  /** Whether the program may load project instruction files; `false` keeps every one out. */
+  projectInstructions?: boolean;
   /** What the mode of the chat lets the CLI do by itself; `ask` when absent. */
   permission?: CliPermission;
   /**
@@ -146,6 +150,11 @@ export interface CliDriver {
   models(config: CliConfig): Promise<ProviderModelRecord[]>;
   /** Quota of the plan of the login. */
   usage(config: CliConfig): Promise<CliUsage>;
+  /**
+   * Whether the driver can leave project instruction files out when `request.projectInstructions`
+   * is `false`. A driver that does not declare `true` has the turn refused instead of loading them.
+   */
+  readonly honorsProjectInstructions?: boolean;
   /** One message answered by a process of its own. */
   turn(request: CliRequest): AsyncIterable<CliChunk>;
   /**

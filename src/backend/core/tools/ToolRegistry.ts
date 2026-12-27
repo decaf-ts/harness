@@ -75,7 +75,7 @@ export interface HarnessToolsEnvironmentOptions {
  * loads. The guard mode defaults to `ask`, so approval-requiring tools fail
  * closed until an approval handler is wired or `HARNESS__GUARD__MODE=auto`
  * explicitly opts in. The shell allowlist covers common read/build commands,
- * concurrency is sequential (1), read/write/shell limits are 1 MiB, and the
+ * concurrency is bounded at four (4), read/write/shell limits are 1 MiB, and the
  * web-fetch allowlist is empty so no host is reachable until configured.
  * @const DefaultHarnessToolsEnvironment
  * @category Tools
@@ -87,7 +87,7 @@ export const DefaultHarnessToolsEnvironment: HarnessToolsEnvironmentOptions = {
     },
     tools: {
       workspaceRoot: process.cwd(),
-      maxConcurrent: 1,
+      maxConcurrent: 4,
       shell: {
         allowedCommands: [
           "node",

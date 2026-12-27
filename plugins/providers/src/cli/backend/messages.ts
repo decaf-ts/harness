@@ -4,7 +4,7 @@ import type { LlmRequest } from "@decaf-ts/harness/llm";
 type Message = NonNullable<LlmRequest["messages"]>[number];
 
 /** Messages the harness writes as the user and that are about its own tools and skills. */
-const HARNESS_ONLY = /^skill-(catalog|invoke)-/;
+const HARNESS_ONLY = /^(?:skill-(?:catalog|invoke)-|agent-call-)/;
 /** The summary a compaction leaves in place of what it took out of the conversation. */
 const SUMMARY = /:compact:\d+$/;
 
@@ -71,7 +71,7 @@ export function fencePriorTranscript(prior: string): string {
 /**
  * @description Split the messages of a request for a CLI
  * @summary A CLI has a system prompt and tools of its own: the system messages of the harness and
- * what it says about its skills are left out. The summary of a compaction, which is a system message
+ * what it says about its skills and agents are left out. The summary of a compaction, which is a system message
  * too, stays with the earlier conversation.
  * @param {LlmMessage[]} [messages] - the messages of the request.
  * @param {string} [system] - the system prompt of the request.

@@ -421,12 +421,12 @@ describe("ToolRegistry pipeline, guards and batching", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 9 - the module default config is sequential with guard mode ask",
+    "STEP 9 - the module default config runs up to four tools at once with guard mode ask",
     async () => {
       const report = newReport();
       const defaults = defaultToolRegistryConfig();
 
-      report.assertToBe(1, defaults.maxConcurrent, "default maxConcurrent");
+      report.assertToBe(4, defaults.maxConcurrent, "default maxConcurrent");
       report.assertToBe("ask", defaults.guardMode, "default guardMode");
       report.assertToBeTruthy(defaults.workspaceRoot, "default workspaceRoot");
 
@@ -476,7 +476,7 @@ describe("ToolRegistry pipeline, guards and batching", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 11 - default maxConcurrent 1 keeps a batch strictly sequential",
+    "STEP 11 - maxConcurrent 1 keeps a batch strictly sequential",
     async () => {
       const report = newReport();
       registry.configure({

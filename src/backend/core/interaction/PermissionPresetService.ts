@@ -821,6 +821,10 @@ export class PermissionPresetService extends Service {
    * starts from the effective mode of its source, and a conversation that already
    * had a turn keeps what it has; in both, a mode of the agent is stored only when
    * nobody in the lineage chose one and it is not wider than what applies now.
+   * A mode stored at birth is narrowed to what the conversation may use: never
+   * wider than its parent, and never above the ceiling of a device that opened
+   * it. It narrows instead of refusing, so a called agent runs at the mode its
+   * caller may have.
    * @param {string} sessionId - conversation about to run.
    * @param {PermissionMode} mode - approval mode of its agent.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -834,7 +838,7 @@ export class PermissionPresetService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     if ((await this.selection(sessionId, ...args)).updatedAt) return;
-    const preset = PERMISSION_MODE_PRESETS[mode];
+    let preset: string = PERMISSION_MODE_PRESETS[mode];
     const session = await this.sessions.getSession(sessionId, ...args);
     const born =
       !detachedFromParent(session) &&
@@ -844,6 +848,22 @@ export class PermissionPresetService extends Service {
     if (!born) {
       const { selected } = await this.effective(sessionId);
       if (selected || (await this.widens(sessionId, preset))) return;
+    } else if (session.parentSessionId) {
+      const parent = await this.effective(session.parentSessionId);
+      if (
+        rankOf(this.resolve(preset)) > rankOf(this.resolve(parent.preset))
+      ) {
+        preset = parent.preset;
+      }
+    }
+    const ceiling = this.deviceCeiling();
+    if (
+      born &&
+      ceiling &&
+      rankOf(this.resolve(preset)) > DEVICE_MAX_RANK &&
+      (await this.deviceControlled(sessionId))
+    ) {
+      preset = ceiling;
     }
     await this.select(sessionId, preset, ...args);
   }

@@ -1184,6 +1184,12 @@ export class AgentLoopService extends Service {
           tools: assembly.tools,
           sessionId,
           signal: options.signal,
+          ...(effectiveSystemPrompt
+            ? { agentInstructions: effectiveSystemPrompt }
+            : {}),
+          ...(agentRuntime
+            ? { projectInstructions: agentRuntime.projectInstructions }
+            : {}),
           ...(reasoningEffort
             ? { reasoning: { effort: reasoningEffort } }
             : {}),

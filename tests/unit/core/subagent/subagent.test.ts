@@ -182,20 +182,36 @@ describe("SubagentService lifecycle (RAM session log)", () => {
       expect(failure).toBeInstanceOf(SubagentError);
       expect((failure as SubagentError).subagentCode).toBe("INVALID_REQUEST");
     }
-
-    const tooManySteps = await captureRejection(
-      graph.subagents.start({
-        parentSessionId: parent.sessionId,
-        prompt: "too many steps",
-        agentProfileId: "agent-1",
-        maxSteps: 8,
-      })
-    );
-    expect(tooManySteps).toBeInstanceOf(SubagentError);
-    expect((tooManySteps as SubagentError).subagentCode).toBe(
-      "INVALID_REQUEST"
-    );
     expect((await graph.sessions.listSessions()).length).toBe(sessionsBefore);
+  });
+
+  it("removes the child when establishing it fails", async () => {
+    const parent = await createParent();
+    const sessionsBefore = (await graph.sessions.listSessions()).length;
+    const original = graph.sessions.append.bind(graph.sessions);
+    graph.sessions.append = (async (sessionId: string, type: string, ...rest: any[]) => {
+      if (type === "subagent/descriptor") {
+        throw new Error("descriptor write failed");
+      }
+      return original(sessionId, type, ...rest);
+    }) as typeof graph.sessions.append;
+    try {
+      const failure = await captureRejection(
+        graph.subagents.spawn({
+          parentSessionId: parent.sessionId,
+          prompt: "fails after creation",
+        })
+      );
+      expect(failure).toBeInstanceOf(SubagentError);
+      expect((failure as SubagentError).subagentCode).toBe("CHILD_FAILED");
+    } finally {
+      graph.sessions.append = original;
+    }
+    expect((await graph.sessions.listSessions()).length).toBe(sessionsBefore);
+    const parentEvents = await graph.sessions.history(parent.sessionId);
+    expect(
+      parentEvents.filter((event) => event.type === "subagent/child")
+    ).toHaveLength(0);
   });
 
   it("rejects a nested spawn beyond maxDepth without creating a child", async () => {

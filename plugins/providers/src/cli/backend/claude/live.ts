@@ -109,15 +109,20 @@ function mcpServers(config: CliConfig): NonNullable<Options["mcpServers"]> {
 async function sources(request: CliRequest): Promise<Options> {
   const { config, cwd, instructions, conversation } = request;
   if (!conversation) {
+    const system = instructions ?? request.agentInstructions;
     return {
       ...BARE,
       tools: [],
       persistSession: false,
       permissionMode: "dontAsk",
-      ...(instructions ? { systemPrompt: instructions } : {}),
+      ...(system ? { systemPrompt: system } : {}),
     };
   }
-  const append = config.isolated ? readProjectInstructions(cwd) : undefined;
+  const projectInstructions = request.projectInstructions !== false;
+  const project =
+    config.isolated && projectInstructions ? readProjectInstructions(cwd) : undefined;
+  const agent = request.agentInstructions?.trim() ? request.agentInstructions : undefined;
+  const append = [project, agent].filter((part) => !!part?.trim()).join("\n\n") || undefined;
   const permission = request.permission ?? "ask";
   const shared: Options = {
     // Always given: a `defaultMode` of the settings of the computer never wins over the chat.
@@ -128,7 +133,7 @@ async function sources(request: CliRequest): Promise<Options> {
   if (config.isolated) return { ...shared, ...BARE, mcpServers: mcpServers(config) };
   return {
     ...shared,
-    settingSources: ["user", "project", "local"],
+    settingSources: projectInstructions ? ["user", "project", "local"] : ["user", "local"],
     strictMcpConfig: false,
     ...(config.folder ? await computerSettings(config.inherited) : {}),
   };

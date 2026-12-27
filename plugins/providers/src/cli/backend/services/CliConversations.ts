@@ -138,11 +138,22 @@ export class CliConversations {
       if (signal.aborted) {
         throw new ProviderConflictError(`The answer of ${label} ended: ${String(signal.reason)}`);
       }
+      if (
+        request.projectInstructions === false &&
+        driver.honorsProjectInstructions !== true
+      ) {
+        throw new ProviderConflictError(
+          `${label} cannot leave project instructions out of this turn`
+        );
+      }
       const { prompt, history, system, lastAnswer, summary } = splitMessages(
         request.messages,
         request.system
       );
       const effort = request.reasoning?.effort;
+      const agentInstructions = request.agentInstructions?.trim()
+        ? request.agentInstructions
+        : undefined;
       const message: CliRequest = {
         config,
         cwd,
@@ -151,6 +162,10 @@ export class CliConversations {
         ...(history ? { history } : {}),
         ...(request.model ? { model: request.model } : {}),
         ...(effort && effort !== "off" ? { effort } : {}),
+        ...(agentInstructions ? { agentInstructions } : {}),
+        ...(request.projectInstructions !== undefined
+          ? { projectInstructions: request.projectInstructions }
+          : {}),
       };
       if (!sessionId) {
         for await (const chunk of driver.turn({
@@ -224,6 +239,8 @@ export class CliConversations {
                 cwd,
                 message.model,
                 message.effort,
+                message.agentInstructions,
+                message.projectInstructions ?? true,
                 // The permission mode of the program, and its right to skip every question, are of
                 // its start.
                 allowed,

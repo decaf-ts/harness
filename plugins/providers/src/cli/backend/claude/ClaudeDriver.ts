@@ -14,6 +14,7 @@ import { claudeUsage } from "./usage";
 export class ClaudeDriver implements CliDriver {
   readonly id = "claude";
   readonly command = "claude";
+  readonly honorsProjectInstructions = true;
   readonly status = claudeStatus;
   readonly models = claudeModels;
   readonly usage = claudeUsage;

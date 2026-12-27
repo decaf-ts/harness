@@ -13,6 +13,7 @@ import type { LlmResponse } from "../llm/LlmService";
 import type { Session } from "../../../shared/session/models";
 import type { AgentRuntime } from "../../../shared/agents";
 import type { AgentProfileService } from "../studio/AgentProfileService";
+import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { SubagentError } from "./errors";
 import {
   registerSubagentEventTypes,
@@ -59,7 +60,6 @@ interface ActiveChild {
 }
 
 const DEFAULT_MAX_DEPTH = 1;
-const DEFAULT_AGENT_MAX_STEPS = 8;
 
 function tryService<T>(key: string): T | undefined {
   try {
@@ -292,9 +292,9 @@ export class SubagentService extends Service {
    * stores the agent approval mode, and leaves the agent's text, model,
    * reserves, effort, limits, tools, skills, memory and instructions to the
    * agent loop. `model`, `systemPrompt` and `maxDepth` are refused with an agent,
-   * `maxSteps` may only be smaller than the default, and a conversation already
-   * running an agent cannot call another. Without an agent, the existing
-   * subagent behavior is unchanged.
+   * an explicit `maxSteps` is the per-turn limit of a normal conversation, and a
+   * conversation already running an agent cannot call another. Without an agent,
+   * the existing subagent behavior is unchanged.
    * @param {SubagentStartRequest} request - the child request and optional agent.
    * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
    * @return {Promise<SubagentRunResult>} the settled child turn result.
@@ -366,15 +366,6 @@ export class SubagentService extends Service {
           "INVALID_REQUEST"
         );
       }
-      if (request.maxSteps !== undefined) {
-        const ceiling = this.maxStepsRef ?? DEFAULT_AGENT_MAX_STEPS;
-        if (request.maxSteps >= ceiling) {
-          throw new SubagentError(
-            `maxSteps ${request.maxSteps} must be smaller than the default maxSteps ${ceiling} when an agent is named`,
-            "INVALID_REQUEST"
-          );
-        }
-      }
       const profiles = this.profileService();
       if (!profiles) {
         throw new SubagentError(
@@ -419,7 +410,17 @@ export class SubagentService extends Service {
       createdAt,
     };
 
+    let created = false;
     try {
+      const parentHistory = provider.inheritsParentContext
+        ? await this.sessionLog.history(parentSessionId, ...args)
+        : [];
+      const prepared = await provider.prepare({
+        parentSessionId,
+        childSessionId,
+        prompt,
+        parentHistory,
+      });
       await this.sessionLog.createSession(
         {
           sessionId: childSessionId,
@@ -445,28 +446,22 @@ export class SubagentService extends Service {
         },
         ...args
       );
+      created = true;
+      if (agentRuntime?.approvalMode) {
+        await tryService<PermissionPresetService>(
+          "harness-permissions"
+        )?.startAgent(
+          childSessionId,
+          agentRuntime.approvalMode,
+          ...args
+        );
+      }
       await this.sessionLog.append(
         childSessionId,
         SUBAGENT_DESCRIPTOR_EVENT_TYPE,
         { ...descriptor },
         ...args
       );
-      await this.sessionLog.append(
-        parentSessionId,
-        SUBAGENT_CHILD_EVENT_TYPE,
-        { ...descriptor, childSessionId },
-        ...args
-      );
-
-      const parentHistory = provider.inheritsParentContext
-        ? await this.sessionLog.history(parentSessionId, ...args)
-        : [];
-      const prepared = await provider.prepare({
-        parentSessionId,
-        childSessionId,
-        prompt,
-        parentHistory,
-      });
       for (const seed of prepared.seed ?? []) {
         await this.sessionLog.append(
           childSessionId,
@@ -475,7 +470,23 @@ export class SubagentService extends Service {
           ...args
         );
       }
+      await this.sessionLog.append(
+        parentSessionId,
+        SUBAGENT_CHILD_EVENT_TYPE,
+        { ...descriptor, childSessionId },
+        ...args
+      );
     } catch (error: unknown) {
+      if (created) {
+        await tryService<PermissionPresetService>(
+          "harness-permissions"
+        )
+          ?.forgetSession(childSessionId, ...args)
+          .catch(() => undefined);
+        await this.sessionLog
+          .deleteSession(childSessionId, ...args)
+          .catch(() => undefined);
+      }
       const message =
         error instanceof Error ? error.message : String(error);
       throw new SubagentError(

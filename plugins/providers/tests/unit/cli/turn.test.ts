@@ -369,6 +369,77 @@ describe("a message to Claude Code", () => {
     expect(last().content).toBe("hello");
   });
 
+  it("keeps the words of the person when an agent mark follows them", async () => {
+    await open();
+    const mark = (id: string) => ({
+      id,
+      role: "user" as const,
+      content: `MARK ${id} subagent_spawn`,
+    });
+    const firstWithMark = {
+      ...first,
+      messages: [system, user("hello"), mark("agent-call-user-hello-agent-1")],
+    };
+    await send(firstWithMark);
+    expect(last().content).toBe("hello");
+    expect(JSON.stringify(last())).not.toContain("MARK");
+
+    // Also when the conversation resumes with its earlier messages and the new mark.
+    await send({
+      ...first,
+      messages: [
+        system,
+        user("hello"),
+        mark("agent-call-user-hello-agent-1"),
+        assistant("one"),
+        user("again"),
+        mark("agent-call-user-again-agent-1"),
+      ],
+    });
+    expect(last().options.resume).toBe("n-1");
+    expect(last().content).toBe("again");
+    expect(JSON.stringify(last())).not.toContain("MARK");
+  });
+
+  it("appends the text of the agent to the program", async () => {
+    const service = await open();
+    for (const isolated of [true, false]) {
+      await service.update("claude", { isolated });
+      await send({
+        ...first,
+        sessionId: `s-agent-${isolated}`,
+        agentInstructions: "PERSONA_CLI",
+      });
+      expect(last().options.systemPrompt).toMatchObject({
+        type: "preset",
+        preset: "claude_code",
+        append: "PERSONA_CLI",
+      });
+    }
+  });
+
+  it("leaves the project instructions out when the switch is off", async () => {
+    const service = await open();
+    writeFileSync(join(cwd, "CLAUDE.md"), "RULE_CLAUDE_MD");
+    for (const isolated of [true, false]) {
+      await service.update("claude", { isolated });
+      await send({
+        ...first,
+        sessionId: `s-no-instructions-${isolated}`,
+        projectInstructions: false,
+        agentInstructions: "PERSONA_CLI",
+      });
+      const { options } = last();
+      expect(options.systemPrompt).toEqual({
+        type: "preset",
+        preset: "claude_code",
+        append: "PERSONA_CLI",
+      });
+      expect(JSON.stringify(options)).not.toContain("RULE_CLAUDE_MD");
+      if (!isolated) expect(options.settingSources).not.toContain("project");
+    }
+  });
+
   it("C30 needs a workspace", async () => {
     await open();
     workspaceId = undefined;

@@ -274,9 +274,9 @@ values only.
 - `tools/post-execute` is a `serial` channel and may replace the result object;
   the persisted payload is `{ call, result, message }`, where `message` makes the
   result visible to `deriveMessages` as a `tool` message.
-- `execute(...)` keeps results in batch order. `maxConcurrent` defaults to 1, so
-  a batch is sequential unless the caller explicitly raises it; dependent calls
-  must stay in separate sequential batches.
+- `execute(...)` keeps results in batch order. `maxConcurrent` defaults to 4, so
+  up to four calls of a batch run at once; dependent calls must stay in separate
+  sequential batches.
 - Built-in guards are defensive, not a sandbox: `fs_*` rejects paths escaping the
   workspace root and shell rejects non-allowlisted executables, absolute-path
   arguments outside the root, and parent-directory escapes.
@@ -374,10 +374,19 @@ values only.
   message that starts with `/name`. A chosen skill that is missing is left out,
   another is refused, and an agent that cannot be read has none.
 - The approval mode is stored once by `PermissionPresetService.startAgent`, before
-  the first turn of the conversation born for the agent. A fork or a rewind starts
-  from the effective mode of its source; `PermissionPresetService.effective` keeps
-  a child never wider than its parent. `PermissionPresetService` also answers a preset with no
-  conversation: device ceiling and wider-than-default.
+  the first turn of the conversation born for the agent (the call also stores it as
+  the child is created). A mode stored at birth is narrowed to the effective mode
+  of its parent and to the ceiling of a device that opened it, instead of being
+  refused. A fork or a rewind starts from the effective mode of its source;
+  `PermissionPresetService.effective` keeps a child never wider than its parent.
+  `PermissionPresetService` also answers a preset with no conversation: device
+  ceiling and wider-than-default. A call that fails while establishing the child
+  removes the child conversation.
+- A turn carries the text of the agent apart from the harness prompt as
+  `LlmRequest.agentInstructions` and the project-instructions switch as
+  `LlmRequest.projectInstructions`; a provider with its own prompt (a CLI)
+  appends the agent text and leaves project instruction files out when the switch
+  is false.
 - A provider whose descriptor carries `ownTools: true` (a CLI program of this
   computer) runs its own tools: the turn is refused when the agent narrowed its
   tools or skills, and such a reserve is skipped and recorded.
@@ -404,9 +413,10 @@ values only.
 - `subagent_spawn` derives its optional `agent` argument from the in-memory
   roster at each `definition()`: at most 50 described agents, call-name order,
   one line per agent and no template braces. With `agent`, `model`,
-  `systemPrompt` and `maxDepth` are refused, `maxSteps` must be smaller, and an
-  unknown agent refusal names the agents that exist. A called agent cannot call
-  another, and `subagent_fork` takes no agent.
+  `systemPrompt` and `maxDepth` are refused, an explicit `maxSteps` is the
+  per-turn limit of a normal conversation, and an unknown agent refusal names the
+  agents that exist. A called agent cannot call another, and `subagent_fork`
+  takes no agent.
 - `SubagentStartRequest.agentProfileId` resolves `runtimeForRun` once, marks the
   child session with the profile id and revision, titles it with the agent
   name and then lets the loop supply text, model, reserves, effort, limits,
