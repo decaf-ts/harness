@@ -91,6 +91,19 @@ const BARE: Options = {
   settings: { autoMemoryEnabled: false },
 };
 
+/**
+ * Globs of the user, project and local instruction files excluded by
+ * `claudeMdExcludes`; the `.claude` folder needs its own patterns because a
+ * glob does not enter a dot folder by itself.
+ */
+const CLAUDE_MD_EXCLUDES = [
+  "**/CLAUDE.md",
+  "**/.claude/CLAUDE.md",
+  "**/CLAUDE.local.md",
+  "**/.claude/CLAUDE.local.md",
+  "**/.claude/rules/**",
+];
+
 /** The MCP servers of the settings, as the program takes them. */
 function mcpServers(config: CliConfig): NonNullable<Options["mcpServers"]> {
   const servers: NonNullable<Options["mcpServers"]> = {};
@@ -130,12 +143,30 @@ async function sources(request: CliRequest): Promise<Options> {
     ...(permission === "full" ? { allowDangerouslySkipPermissions: true } : {}),
     systemPrompt: { type: "preset", preset: "claude_code", ...(append ? { append } : {}) },
   };
-  if (config.isolated) return { ...shared, ...BARE, mcpServers: mcpServers(config) };
+  const exclusions = projectInstructions ? undefined : [...CLAUDE_MD_EXCLUDES];
+  if (config.isolated) {
+    return {
+      ...shared,
+      ...BARE,
+      ...(exclusions
+        ? { settings: { ...BARE.settings, claudeMdExcludes: exclusions } }
+        : {}),
+      mcpServers: mcpServers(config),
+    };
+  }
+  const computer = config.folder ? await computerSettings(config.inherited) : {};
+  const settings = {
+    ...(computer.settings ?? {}),
+    ...(exclusions ? { claudeMdExcludes: exclusions } : {}),
+  };
   return {
     ...shared,
-    settingSources: projectInstructions ? ["user", "project", "local"] : ["user", "local"],
+    // Project settings stay loaded even when the instructions are off, so their
+    // permission rules and hooks remain; claudeMdExcludes leaves the files out.
+    settingSources: ["user", "project", "local"],
     strictMcpConfig: false,
-    ...(config.folder ? await computerSettings(config.inherited) : {}),
+    ...(Object.keys(settings).length > 0 ? { settings } : {}),
+    ...(computer.mcpServers ? { mcpServers: computer.mcpServers } : {}),
   };
 }
 

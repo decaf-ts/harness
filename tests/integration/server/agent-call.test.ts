@@ -1227,6 +1227,79 @@ describe("agent calls in a conversation (real server)", () => {
   );
 
   void itReportsOnFailure(
+    "a called agent runs past eight steps to its thirteenth step",
+    async () => {
+      const report = newReport();
+      const agent = await createAgent({
+        name: "C48 Looper",
+        persona: "C48_PERSONA",
+        provider: "pbravo",
+        model: "pbravo-model",
+        toolsMode: "only",
+        tools: ["fs_list"],
+      });
+      const parent = await createSession({ title: "c48 parent", workspaceId });
+      script(
+        "palpha",
+        {
+          toolCalls: [
+            {
+              id: "call-spawn-c48",
+              name: "subagent_spawn",
+              arguments: JSON.stringify({
+                agent: agent.callName,
+                prompt: "keep going",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+        },
+        { text: "C48_DONE", finishReason: "stop" }
+      );
+      script(
+        "pbravo",
+        ...Array.from({ length: 12 }, (_, index) => ({
+          text: `partial ${index}`,
+          toolCalls: [
+            { id: `step-${index}`, name: "fs_list", arguments: "{}" },
+          ],
+          finishReason: "tool-calls" as const,
+        })),
+        { text: "C48_FINAL", finishReason: "stop" }
+      );
+      await ctx.loop.runTurn(parent, `@agent:${agent.callName} go`);
+      const children = await ctx.subagents.childrenOf(parent);
+      report.assertToBe(1, children.length, "one child opened");
+      const childId = children[0].childSessionId;
+      const childEvents = await historyOf(childId);
+      const ended = childEvents.find((event) => event.type === "subagent/end");
+      report.assertToBe(
+        "stop",
+        (ended?.payload as Record<string, any>)?.finishReason,
+        "the agent finished by itself"
+      );
+      report.assertToBe(
+        13,
+        (ended?.payload as Record<string, any>)?.steps,
+        "the agent used thirteen steps"
+      );
+      const callsToAgent = calls.filter((call) => call.provider === "pbravo");
+      report.assertToBe(13, callsToAgent.length, "thirteen model calls");
+      report.assertToContain(
+        callsToAgent.at(-1)?.messages?.map((message) => JSON.stringify(message)).join(" ") ?? "",
+        "partial 11",
+        "the agent carried its earlier steps"
+      );
+      await submitReport(reporter, report, {
+        data: {
+          finishReason: (ended?.payload as Record<string, any>)?.finishReason,
+          steps: (ended?.payload as Record<string, any>)?.steps,
+        },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
     "a called agent is narrowed to what its caller may use",
     async () => {
       const report = newReport();

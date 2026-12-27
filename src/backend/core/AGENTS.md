@@ -427,7 +427,9 @@ values only.
   child session with the profile id and revision, titles it with the agent
   name and then lets the loop supply text, model, reserves, effort, limits,
   tools, skills, mode, memory and instructions; continuation
-  keeps the stored agent and revision.
+  keeps the stored agent and revision. A conversation with an agent runs until
+  it ends unless a turn names `maxSteps`; the normal conversation limit does not
+  cap it.
 
 ## Model decorator rules
 

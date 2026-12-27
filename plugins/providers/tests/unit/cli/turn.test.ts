@@ -436,8 +436,47 @@ describe("a message to Claude Code", () => {
         append: "PERSONA_CLI",
       });
       expect(JSON.stringify(options)).not.toContain("RULE_CLAUDE_MD");
-      if (!isolated) expect(options.settingSources).not.toContain("project");
+      expect(options.settings?.claudeMdExcludes).toEqual(
+        expect.arrayContaining([
+          "**/CLAUDE.md",
+          "**/.claude/CLAUDE.md",
+          "**/CLAUDE.local.md",
+          "**/.claude/CLAUDE.local.md",
+          "**/.claude/rules/**",
+        ])
+      );
+      if (!isolated) expect(options.settingSources).toEqual(["user", "project", "local"]);
     }
+  });
+
+  it("keeps the project settings and their rules when the instructions are off", async () => {
+    const service = await open();
+    const computer = join(bench!.root, "home", ".claude");
+    mkdirSync(computer, { recursive: true });
+    const hooks = { PreToolUse: [{ hooks: [{ type: "command", command: "true" }] }] };
+    const permissions = { deny: ["Bash(rm *)"] };
+    writeFileSync(
+      join(computer, "settings.json"),
+      JSON.stringify({ hooks, permissions })
+    );
+    const profile = await service.profiles.create("claude", "keep-settings");
+    const folder = join(bench!.root, "harness", "cli", "claude", profile.id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "fake-login.json"),
+      JSON.stringify({ ...FAKE_LOGIN, email: "keep-settings@example.test" })
+    );
+    await service.profiles.update("claude", profile.id, { isDefault: true });
+    await service.update("claude", { isolated: false });
+    await send({
+      ...first,
+      sessionId: "s-no-instructions-keep-settings",
+      projectInstructions: false,
+    });
+    const { options } = last();
+    expect(options.settingSources).toEqual(["user", "project", "local"]);
+    expect(options.settings).toMatchObject({ hooks, permissions });
+    expect(options.settings?.claudeMdExcludes).toContain("**/CLAUDE.md");
   });
 
   it("C30 needs a workspace", async () => {

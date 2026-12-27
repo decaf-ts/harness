@@ -376,6 +376,8 @@ export interface AgentTurnStopPayload extends AgentTurnStopDecision {
 }
 
 const DEFAULT_MAX_STEPS = 8;
+/** A conversation of an agent has no step cap of its own; an explicit per-turn cap still applies. */
+const AGENT_DEFAULT_MAX_STEPS = Number.MAX_SAFE_INTEGER;
 
 /** Tools that can read a saved attachment path for the model. */
 const FILE_READING_TOOL_NAMES = new Set([
@@ -1054,7 +1056,9 @@ export class AgentLoopService extends Service {
         | undefined);
     /** The provider the last request went to; a stopped answer never returns its own. */
     let usedSelection: LlmSelection | undefined;
-    const maxSteps = options.maxSteps ?? this.maxSteps;
+    const maxSteps =
+      options.maxSteps ??
+      (agentRuntime ? AGENT_DEFAULT_MAX_STEPS : this.maxSteps);
     const events: SessionEvent[] = [];
     const usage = zeroUsage();
     let finishReason: LlmFinishReason = "stop";
