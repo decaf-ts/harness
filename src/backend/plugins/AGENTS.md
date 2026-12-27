@@ -61,6 +61,11 @@ V2 is the standard (`apiVersion: 2`; no legacy fields required):
   `@panel` of its settings model with the same `id`. `settingsSections()` publishes it in the `settings` list of
   `GET /plugins/ui-contributions` also while the plugin is off, without loading its code; the
   registered panel wins while it is on. A block without `id` or `title` is ignored.
+- `onboarding` (`{ order?, optional?, selected?, title: { en, pt? }, description?: { en, pt? } }`) says how the onboarding
+  window's plugin step lists the plugin. No `optional` means information only, no `selected` means not ticked at first; an
+  absent block means not listed. `title.en` is required (at most 40 characters), a description at most 80; an invalid or
+  empty block is ignored with one warning that names the plugin, and the plugin still loads. `GET /plugins` carries the
+  block (also while the plugin is off), as it does `settings`.
 - `reference: true` marks an example to copy (`plugins/dummy`): every scan of a folder skips it, and only a directory
   given in `pluginDirs` loads it.
 - `dependsOn` is enforced, not informational: semver ranges are validated and

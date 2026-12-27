@@ -1,0 +1,12 @@
+# onboarding
+
+`DcfHarnessOnboardingComponent` (`ngx-decaf-harness-onboarding`): the window of the first-run onboarding, drawn by the route `/onboarding` with no menu and no header.
+
+It shows the brand, the wizard of the library with one page for each panel of the slot `onboarding.step` (by `order`) and, below the card, the language and the theme. The window names no plugin: the pages come from the registry of the slot and each step is mounted by `DcfHarnessOnboardingStepHostComponent` (`ngx-decaf-harness-onboarding-step-host`) in the injector of its plugin. The wizard is changed only by `theme`, `locale`, `handlers` and the region `[wizardActions]`:
+
+- `complete()` of the step is the gate of Next; it runs once per press, in the injector of the plugin. While it waits, the wizard disables Back and Next and the host marks its content `inert`.
+- `action()` and `status()` give the extra button and the status line between Back and Next; a step with `props.skippable` gets Skip, which opens the address of `leave()`, or `/home`.
+- The focus moves to the content region, named by the title of the step, when a page is shown. Back stays hidden on the first page.
+- Language is stored in `language` of the general settings; theme goes through `ThemeModeService`, as the buttons of the menu do.
+
+The theme of the window and the slots of the wizard live in `theme.ts` (`harnessOnboardingTheme`, `onboardingWizardTheme`, `harnessOnboardingStepTheme`). The state of the window is `DcfHarnessOnboardingService`.

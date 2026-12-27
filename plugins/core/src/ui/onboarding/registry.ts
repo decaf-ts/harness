@@ -4,6 +4,7 @@
  * @summary A panel whose plugin is off (`injector` null) gives no step. The window names no plugin: the steps come
  * only from this registry, ordered by the `order` of their panels.
  */
+import { computed, signal } from "@angular/core";
 import type { PluginPanel } from "../plugin/panels";
 import { ONBOARDING_STEP_SLOT } from "./slot";
 import type { OnboardingStepHooks, OnboardingStepProps } from "./types";
@@ -70,3 +71,25 @@ export function onboardingStepsOf(entries: readonly PluginPanel[]): readonly Onb
     .filter((step): step is OnboardingStep => step !== undefined)
     .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
 }
+
+/** Panels registered for the step slot, in any order and including those of a plugin that is off. */
+const registered = signal<readonly PluginPanel[]>([]);
+
+/** The panels registered for the slot `onboarding.step`, as they arrive. */
+export const onboardingStepPanels = registered.asReadonly();
+
+/**
+ * @description Adds a panel of the slot to the registry
+ * @summary A panel of the same id replaces the previous one (its plugin turned on or off). The steps of the
+ * window are {@link onboardingSteps}, which order them and drop the ones of a plugin that is off.
+ * @param {PluginPanel} entry - panel of the slot, as the owner of the slot got it.
+ * @return {() => void} disposer that takes this exact registration back.
+ * @function registerOnboardingStep
+ */
+export function registerOnboardingStep(entry: PluginPanel): () => void {
+  registered.update((list) => [...list.filter((existing) => existing.panel.id !== entry.panel.id), entry]);
+  return () => registered.update((list) => list.filter((existing) => existing !== entry));
+}
+
+/** The steps of the window, ordered by the `order` of their panels. */
+export const onboardingSteps = computed<readonly OnboardingStep[]>(() => onboardingStepsOf(registered()));

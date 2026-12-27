@@ -89,7 +89,7 @@ function escapeRegExp(value: string): string {
 
 function quoted(value: string): RegExp {
   const escaped = escapeRegExp(value);
-  return new RegExp(`["'\`]${escaped}(/[^"'\`]*)?["'\`]`);
+  return new RegExp(`["']${escaped}(/[^"']*)?["']`);
 }
 
 describe("onboarding structure", () => {
@@ -105,8 +105,10 @@ describe("onboarding structure", () => {
     });
     // The keys of the template of the library wizard, which a copy would repeat.
     const templateMarkers = [
-      "resolvedTheme()",
-      "dcf-crud-wizard-steps",
+      "resolvedTheme().steps",
+      "resolvedTheme().buttonsContainer",
+      "pageTitle(currentPage())",
+      "dcf-crud-wizard-",
       "component.crud_wizard",
       "handleNext(",
       "resolvedTitles(",

@@ -1,0 +1,30 @@
+{
+  "onboarding": {
+    "skip": "Pular por enquanto",
+    "language": {
+      "label": "Idioma"
+    },
+    "wizard": {
+      "previous": "Voltar",
+      "next": "Próximo",
+      "submit": "Criar e começar",
+      "saving": "Salvando…"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "description": "O que já vem no app e o que você pode ligar. Dá para mudar nas Configurações.",
+      "headings": {
+        "information": "Já vêm ligados",
+        "optional": "Opcionais"
+      },
+      "status": {
+        "on": "Ligando {name}…",
+        "off": "Desligando {name}…"
+      },
+      "refused": {
+        "on": "Não foi possível ligar. Tente de novo ou desmarque para seguir.",
+        "off": "Não foi possível desligar. Tente de novo ou marque para seguir."
+      }
+    }
+  }
+}

@@ -49,6 +49,9 @@ const WORKSPACE_PAGE_CONTRACT = /^import \{ (DcfHarnessWorkspacesInfoComponent, 
 /** The shell and the Settings menu draw the actions of the Workspace side menu, light enough for the first load. */
 const WORKSPACES_MENU_CONTRACT = /^import \{ DcfHarnessWorkspacesActionsComponent \} from ["']@decaf-ts\/harness-workspaces\/ui\/menu["'];$/gm;
 
+/** The shell, the pages and the onboarding window mount what the core plugin gives every screen. */
+const CORE_CONTRACT = /^(import|export) (type )?\{[^}]*\} from ["']@decaf-ts\/harness-core\/(ui(\/[a-z-]+)?|shell|shared)["'];$/gm;
+
 /** The Usage page mounts the screens of the usage plugin. */
 const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
 
@@ -65,6 +68,7 @@ const SIDE_PANEL_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harne
  */
 const recoveryTypesOnly = (text: string): string =>
   text
+    .replace(CORE_CONTRACT, "")
     .replace(/^import type \{[^}]*\} from ["']@decaf-ts\/harness-session-auto-resume\/ui["'];$/gm, "")
     .replace(/^ {2}packageName: "@decaf-ts\/harness-session-auto-resume",$/gm, "");
 
@@ -79,7 +83,7 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-agents", "@decaf-ts/harness-board", "@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-evals", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-open-in-app", "@decaf-ts/harness-projects", "@decaf-ts/harness-providers", "@decaf-ts/harness-remote", "@decaf-ts/harness-runners", "@decaf-ts/harness-session-auto-resume", "@decaf-ts/harness-side-panel", "@decaf-ts/harness-skills", "@decaf-ts/harness-studio-workflows", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-agents", "@decaf-ts/harness-board", "@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-core", "@decaf-ts/harness-evals", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-open-in-app", "@decaf-ts/harness-projects", "@decaf-ts/harness-providers", "@decaf-ts/harness-remote", "@decaf-ts/harness-runners", "@decaf-ts/harness-session-auto-resume", "@decaf-ts/harness-side-panel", "@decaf-ts/harness-skills", "@decaf-ts/harness-studio-workflows", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);

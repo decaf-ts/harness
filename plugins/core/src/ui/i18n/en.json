@@ -1,0 +1,30 @@
+{
+  "onboarding": {
+    "skip": "Skip for now",
+    "language": {
+      "label": "Language"
+    },
+    "wizard": {
+      "previous": "Back",
+      "next": "Next",
+      "submit": "Create and start",
+      "saving": "Saving…"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "description": "What comes with the app and what you can turn on. You can change it in Settings.",
+      "headings": {
+        "information": "Already on",
+        "optional": "Optional"
+      },
+      "status": {
+        "on": "Turning on {name}…",
+        "off": "Turning off {name}…"
+      },
+      "refused": {
+        "on": "It could not be turned on. Try again, or untick it to go on.",
+        "off": "It could not be turned off. Try again, or tick it to go on."
+      }
+    }
+  }
+}

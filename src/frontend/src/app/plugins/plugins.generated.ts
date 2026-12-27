@@ -8,6 +8,7 @@ import { BoardPlugin } from "@decaf-ts/harness-board/ui/shell";
 import { BrowserPlugin } from "@decaf-ts/harness-browser/ui/shell";
 import { ChatPlugin } from "@decaf-ts/harness-chat/ui/shell";
 import { CommandsPlugin } from "@decaf-ts/harness-commands/ui/shell";
+import { CorePlugin } from "@decaf-ts/harness-core/ui/shell";
 import { EvalsPlugin } from "@decaf-ts/harness-evals/ui/shell";
 import { FilesPlugin } from "@decaf-ts/harness-files/ui/shell";
 import { GenuiPlugin } from "@decaf-ts/harness-genui/ui/shell";
@@ -31,4 +32,4 @@ import { WebhookPlugin } from "@decaf-ts/harness-webhook/ui/shell";
 import { WorkflowPlugin } from "@decaf-ts/harness-workflow/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 
-export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BoardPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new EvalsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProjectsPlugin(), new ProvidersPlugin(), new RemotePlugin(), new RunnersPlugin(), new SessionAutoResumePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new StudioWorkflowsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];
+export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BoardPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new CorePlugin(), new EvalsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProjectsPlugin(), new ProvidersPlugin(), new RemotePlugin(), new RunnersPlugin(), new SessionAutoResumePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new StudioWorkflowsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];

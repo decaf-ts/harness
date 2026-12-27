@@ -66,8 +66,22 @@
   `harness-update-sources`.
 - `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
-  to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`
-  (the Workspace page: `plugins/workspaces/src/ui/slots.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
+  to the owner of its slot, in any order of arrival. The mechanism names no slot: the plugin that draws one declares it with `registerPanelSlots`
+  (the Workspace page: `plugins/workspaces/src/ui/slots.ts`; the onboarding window: `plugins/core/src/ui/plugin.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
+- `plugins/core/src/ui/plugin.ts` (`CorePlugin`): the core plugin in the browser, its new texts (`plugins/core/src/ui/i18n`) and
+  the one slot the core names, `onboarding.step`, since it owns the onboarding window.
+- `plugins/core/src/ui/onboarding/`: the contract of a step (`OnboardingStepHooks`, `OnboardingStepProps`), the slot, the
+  registry of the panels (`onboardingSteps` orders them by `order` and drops a plugin that is off), `DcfHarnessOnboardingService`
+  (steps, page, busy, leaving) and `DcfHarnessOnboardingPluginsService` (the rules of the plugins step: the two lists,
+  the switch start state, turning on and off only what differs, one at a time).
+- `plugins/core/src/ui/components/onboarding/`: the onboarding window (`ngx-decaf-harness-onboarding`): the library wizard
+  (`ngx-decaf-crud-wizard`) changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` (the gate of
+  `complete()`) and the projected `[wizardActions]`; `DcfHarnessOnboardingStepHostComponent` mounts each step with the
+  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own step, `core.onboarding` (order 20).
+- `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
+  `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
+- `GeneralSettings.onboarding` (`""`, `"done"` or the id of a panel matching `/^[a-z][a-z0-9.-]{0,63}$/`): progress of the
+  first-run onboarding; hidden from the settings form. The first-start flow that opens and resumes the window is the next slice.
 
 - `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.

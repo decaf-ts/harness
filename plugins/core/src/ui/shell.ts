@@ -31,7 +31,21 @@ export type {
   HarnessPluginStatusView,
   HarnessSettingsSectionView,
 } from "./services/notices.service";
-export { ONBOARDING_STEP_SLOT, onboardingStepOf, onboardingStepsOf } from "./onboarding";
+export { CorePlugin } from "./plugin";
+export {
+  ONBOARDING_STEP_SLOT,
+  onboardingStepOf,
+  onboardingStepPanels,
+  onboardingSteps,
+  onboardingStepsOf,
+  registerOnboardingStep,
+} from "./onboarding";
+export { DcfHarnessOnboardingService } from "./onboarding/onboarding.service";
+export { DcfHarnessOnboardingPluginsService } from "./onboarding/onboarding-plugins.service";
+export type {
+  OnboardingPluginDirection,
+  OnboardingPluginRow,
+} from "./onboarding/onboarding-plugins.service";
 export type {
   OnboardingStep,
   OnboardingStepAction,

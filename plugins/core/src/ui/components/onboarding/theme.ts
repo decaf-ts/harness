@@ -1,0 +1,113 @@
+/**
+ * @module harness-core/ui/components/onboarding/theme
+ * @description Tailwind class slots of the onboarding window and the theme of its library wizard.
+ * @summary Classes only: no colour, radius or shadow of its own; the tokens of the harness flip with the dark
+ * palette. Movement is only the spinner of the wizard, stopped by the global reduced-motion rule.
+ */
+
+/** Theme of the onboarding window. */
+export interface IHarnessOnboardingTheme {
+  /** The page, centred both ways and scrolling when taller. */
+  readonly page: string;
+  /** Brand line: logo and name. */
+  readonly brand: string;
+  /** Logo of the brand. */
+  readonly brandLogo: string;
+  /** Card that holds the wizard. */
+  readonly card: string;
+  /** Language and theme below the card. */
+  readonly footer: string;
+  /** Small clear button of the footer. */
+  readonly footerButton: string;
+  /** Region for actions between Back and Next. */
+  readonly actions: string;
+  /** With Skip: the region takes the end of the row. */
+  readonly actionsEnd: string;
+  /** With an extra button: the region takes its own line at 390. */
+  readonly actionsExtra: string;
+  /** Status line of a step. */
+  readonly status: string;
+  /** Status line when the step finished well. */
+  readonly statusOk: string;
+  /** Status line while the step works. */
+  readonly statusBusy: string;
+}
+
+/** Class map of the onboarding window. */
+export const harnessOnboardingTheme = {
+  page: "flex min-h-full flex-col items-center justify-center gap-4 bg-[var(--dcf-harness-bg)] px-4 py-8 text-[var(--dcf-harness-fg)]",
+  brand: "m-0 flex items-center gap-2 text-lg font-medium",
+  brandLogo: "size-6",
+  card: "w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
+  footer: "flex flex-wrap items-center justify-center gap-1 text-xs text-[var(--dcf-harness-fg-muted)]",
+  footerButton: "gap-1 rounded-md px-2 text-xs normal-case! text-[var(--dcf-harness-fg-muted)]",
+  actions: "flex min-w-0 flex-auto flex-wrap items-center gap-3",
+  actionsEnd: "justify-end",
+  actionsExtra: "max-sm:basis-full",
+  status: "text-xs",
+  statusOk: "text-[var(--dcf-harness-color-text-success)]",
+  statusBusy: "text-[var(--dcf-harness-fg-muted)]",
+} as const satisfies IHarnessOnboardingTheme;
+
+/** Theme of the library wizard: only the slots the design fixes; the others keep the default. */
+export interface IHarnessOnboardingWizardTheme {
+  readonly steps: string;
+  readonly step: string;
+  readonly stepBadge: string;
+  readonly stepActive: string;
+  readonly stepPassed: string;
+  readonly stepUpcoming: string;
+  readonly stepConnector: string;
+  readonly stepConnectorPassed: string;
+  readonly stepDescription: string;
+  readonly stepInfo: string;
+  readonly stepTitle: string;
+  readonly currentStep: string;
+  readonly currentStepTitle: string;
+  readonly currentStepDescription: string;
+  readonly buttonsContainer: string;
+  readonly backButton: string;
+  readonly nextButton: string;
+}
+
+/**
+ * @description Theme of the wizard for the page shown
+ * @summary The bar becomes badges without connectors; the step names stay for a screen reader. Back is hidden on
+ * the first page; every button of the wizard keeps the case of its word (`normal-case!`).
+ * @param {number} page - one-based page shown.
+ * @return {IHarnessOnboardingWizardTheme} the slots of the wizard theme.
+ * @function onboardingWizardTheme
+ */
+export function onboardingWizardTheme(page: number): IHarnessOnboardingWizardTheme {
+  const passed = "bg-[var(--dcf-harness-color-primary)] forced-colors:bg-[Highlight]";
+  return {
+    steps: "mb-6 flex gap-2",
+    step: "min-w-0 flex-1",
+    stepBadge: "h-1 overflow-hidden rounded-full text-[0px]",
+    stepActive: passed,
+    stepPassed: passed,
+    stepUpcoming: "bg-black/15 dark:bg-white/15 forced-colors:bg-[GrayText]",
+    stepConnector: "hidden",
+    stepConnectorPassed: "hidden",
+    stepDescription: "hidden",
+    stepInfo: "sr-only",
+    stepTitle: "",
+    currentStep: "mb-5 flex flex-col gap-1",
+    currentStepTitle: "m-0 text-xl font-semibold text-[var(--dcf-harness-fg)]",
+    currentStepDescription: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
+    buttonsContainer: "mt-6 flex flex-wrap items-center gap-2",
+    backButton: page <= 1 ? "hidden!" : "[&_button]:normal-case!",
+    nextButton: "ms-auto [&_button]:normal-case!",
+  };
+}
+
+/** Theme of the region that mounts the content of a step. */
+export interface IHarnessOnboardingStepTheme {
+  /** Region that holds the content of the step: focused on a move, with no outline of its own. */
+  readonly region: string;
+}
+
+/** Class map of the step host. */
+export const harnessOnboardingStepTheme = {
+  region: "flex flex-col gap-4 outline-none",
+} as const satisfies IHarnessOnboardingStepTheme;

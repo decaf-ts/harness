@@ -1,0 +1,16 @@
+<div
+  #region
+  role="group"
+  tabindex="-1"
+  [attr.aria-label]="(step()?.title ?? '') | translate"
+  [class]="resolvedTheme().region"
+  [attr.inert]="busy() ? '' : null"
+  data-testid="onboarding-step-region"
+>
+  @if (component(); as type) {
+    <ng-container
+      [ngComponentOutlet]="type"
+      [ngComponentOutletEnvironmentInjector]="injector()"
+    ></ng-container>
+  }
+</div>

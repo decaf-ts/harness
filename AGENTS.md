@@ -108,6 +108,20 @@ design; update it with every token or menu change.
     connections too. The entry itself is unchanged: nothing without an admitted device gets in,
     and admission, codes, limits, revocation, expiry and the address shown stay as they are.
 
+16. First-run onboarding: the route `/onboarding` (no menu, no header) draws the core window
+    (`plugins/core/src/ui/components/onboarding`), which mounts the library `ngx-decaf-crud-wizard`
+    changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` and the projected
+    `[wizardActions]`. One page per panel of the slot `onboarding.step`, ordered by the panel's
+    `order`; `core` is the only plugin that names a slot (it owns the window) and its own step is
+    `core.onboarding` (order 20). A step's `hooks` (`OnboardingStepHooks`) run in the injector of its
+    plugin: `complete()` is the gate of Next, `action()` and `status()` draw the extra button and the
+    status line, `leave()` gives the address of Skip, `closed()` runs when the window is left without
+    finishing. A plugin says how the plugin step lists it in `decaf.plugin.onboarding` of its
+    manifest (`{ order, optional, selected, title, description }`, both languages): no `optional` is
+    information only, no `selected` is not ticked, absent is not listed; an invalid block is ignored
+    with one warning. Progress is `GeneralSettings.onboarding`: `""` never opened, `"done"` finished,
+    else the id of the panel to continue at (`/^[a-z][a-z0-9.-]{0,63}$/`).
+
 ## Upstream reference
 
 `harness/upstream/deepseek` is the vendored copy of the upstream DeepSeek

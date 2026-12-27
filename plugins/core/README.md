@@ -13,6 +13,12 @@ exports them.
 The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and the outlet
 `ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`.
 
+The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
+It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from
+the manifests and each plugin's `@panel`, and the window names no plugin. Its own step is the plugins one (`core.onboarding`, order 20),
+whose rules live in `DcfHarnessOnboardingPluginsService`. Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
+(`{ order, optional, selected, title, description }`, both languages). Progress is the field `onboarding` of the general settings.
+
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
 
 The token stylesheets are `plugins/core/src/ui/styles/variables.css` and `plugins/core/src/ui/styles/tokens.css`; `angular.json` registers `variables.css` as the single harness stylesheet.

@@ -1,0 +1,119 @@
+<main [class]="resolvedTheme().page" data-testid="onboarding-window">
+  <h1 [class]="resolvedTheme().brand">
+    <img [class]="resolvedTheme().brandLogo" [src]="logo()" alt="" />
+    <span>{{ brand() | translate }}</span>
+  </h1>
+  <section [class]="resolvedTheme().card" data-testid="onboarding-card">
+    @if (ready()) {
+      <ngx-decaf-crud-wizard
+        [pages]="titles().length"
+        [pageTitles]="titles()"
+        [startPage]="1"
+        [locale]="'onboarding.wizard'"
+        [theme]="wizardTheme()"
+        [handlers]="handlers()"
+        [parentForm]="parentForm()"
+        [children]="wizardChildren()"
+        (pageEvent)="onPageEvent($event)"
+        (submitEvent)="finish()"
+      >
+        <div wizardActions [class]="actionsClass()" data-testid="onboarding-actions">
+          @if (action(); as extra) {
+            <ngx-decaf-button
+              fill="outline"
+              type="button"
+              [disabled]="extra.busy || busy()"
+              data-testid="onboarding-action"
+              (clickEvent)="extra.run()"
+            >
+              {{ extra.label }}
+            </ngx-decaf-button>
+          }
+          @if (status(); as line) {
+            <span
+              role="status"
+              [class]="line.kind === 'ok' ? resolvedTheme().statusOk : resolvedTheme().statusBusy"
+              [attr.data-kind]="line.kind"
+              data-testid="onboarding-status"
+            >
+              @if (line.kind === "ok") {
+                <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />
+              }
+              {{ line.text }}
+            </span>
+          }
+          @if (current()?.props?.skippable) {
+            <ngx-decaf-button
+              fill="clear"
+              color="default"
+              type="button"
+              [disabled]="busy()"
+              data-testid="onboarding-skip"
+              (clickEvent)="skip()"
+            >
+              {{ "onboarding.skip" | translate }}
+            </ngx-decaf-button>
+          }
+        </div>
+      </ngx-decaf-crud-wizard>
+    }
+  </section>
+  <footer [class]="resolvedTheme().footer" data-testid="onboarding-footer">
+    <span #languageAnchor class="inline-flex">
+      <ngx-decaf-button
+        fill="clear"
+        color="default"
+        size="small"
+        type="button"
+        [className]="resolvedTheme().footerButton"
+        [ariaLabel]="'onboarding.language.label' | translate"
+        [ariaExpanded]="openMenu() === 'language'"
+        ariaHasPopup="menu"
+        ariaControls="onboarding-language-menu"
+        data-testid="onboarding-language"
+        (clickEvent)="toggleMenu('language')"
+      >
+        {{ languageName() }}
+        <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-harness-menu
+        [open]="openMenu() === 'language'"
+        [anchor]="languageAnchor"
+        uid="onboarding-language-menu"
+        testId="onboarding-language"
+        label="onboarding.language.label"
+        [items]="languageItems()"
+        (selectEvent)="chooseLanguage($event)"
+        (closeEvent)="openMenu.set(null)"
+      />
+    </span>
+    <span #themeAnchor class="inline-flex">
+      <ngx-decaf-button
+        fill="clear"
+        color="default"
+        size="small"
+        type="button"
+        [className]="resolvedTheme().footerButton"
+        [ariaLabel]="('harness.theme.' + themeMode.mode()) | translate"
+        [ariaExpanded]="openMenu() === 'theme'"
+        ariaHasPopup="menu"
+        ariaControls="onboarding-theme-menu"
+        data-testid="onboarding-theme"
+        (clickEvent)="toggleMenu('theme')"
+      >
+        {{ ("harness.theme." + themeMode.mode()) | translate }}
+        <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-harness-menu
+        [open]="openMenu() === 'theme'"
+        [anchor]="themeAnchor"
+        uid="onboarding-theme-menu"
+        testId="onboarding-theme"
+        label="harness.theme.toggle"
+        [items]="themeItems()"
+        (selectEvent)="chooseTheme($event)"
+        (closeEvent)="openMenu.set(null)"
+      />
+    </span>
+  </footer>
+</main>
