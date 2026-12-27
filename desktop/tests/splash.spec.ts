@@ -587,6 +587,7 @@ test("keyboard, contrast and motion", async ({ browser }) => {
     await themed.emit({ type: "start", locale: "en", dark, prepares: true });
     await themed.emit({ type: "step", step: "node" });
     await openDetails(themed);
+    await themed.page.mouse.move(0, 0);
     await themed.emit({
       type: "log",
       lines: [
@@ -614,6 +615,7 @@ test("keyboard, contrast and motion", async ({ browser }) => {
       expect(row.ratio, `${row.name} on ${row.backgroundToken} (dark=${dark})`).toBeGreaterThanOrEqual(4.5);
     }
     await themed.emit({ type: "failed", reason: "The first start needs internet." });
+    await themed.page.mouse.move(0, 0);
     const failurePairs: ContrastPair[] = [
       { name: "status-failure", selector: '[data-testid="status"]', backgroundToken: "--dcf-harness-bg-1" },
       { name: "status-failure", selector: '[data-testid="status"]', backgroundToken: "--dcf-harness-bg" },
