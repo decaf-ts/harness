@@ -16,6 +16,15 @@ registration and the core policy falls back to logical-only.
 > PID namespace) only. It does **not** isolate the network: a confined command
 > can still open sockets unless the host adds its own network policy. Do not
 > treat this runner as a network sandbox.
+>
+> **`build` profile and the AppArmor rule.** The `build` profile
+> (`profile: "build"` / `minimalRoot: true`, used by the `creator` plugin to run
+> a confined build with `--unshare-net`) creates a network namespace and brings
+> its loopback up; under the AppArmor rule that ships with the desktop app that
+> needs `capability net_admin,` in the program profile. The packaged rule does
+> not grant it because `creator` is not in the desktop pack; add that line to
+> the local override (`/etc/apparmor.d/local/decaf-harness-bwrap`) if a host
+> uses the `build` profile with that rule.
 
 ## Enable
 
