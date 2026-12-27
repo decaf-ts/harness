@@ -2,6 +2,7 @@ export * from "../core/config";
 export * from "./module";
 export * from "./bootstrap";
 export * from "./patch";
+export * from "./local/LocalPage";
 export { closeOnSignal } from "./shutdown";
 export { endCommandsOnSignal } from "../core/tools/processTree";
 export * from "./events/sse";

@@ -209,7 +209,8 @@ export async function serveClientPage(options: ClientPageOptions): Promise<void>
     }
     response.end(served.body);
   } catch (error) {
-    const status = (error as { status?: number })?.status;
+    const status =
+      (error as { status?: number })?.status ?? (error as { code?: number })?.code;
     sendClientError(
       response,
       status === 403 ? 403 : 400,

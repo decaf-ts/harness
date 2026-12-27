@@ -67,6 +67,7 @@ import { resolve as resolvePath } from "node:path";
 import { homedir } from "node:os";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
 import type { INestApplication } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { NestFactory } from "@nestjs/core";
@@ -181,6 +182,8 @@ import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { UpdatesDoor } from "./updates/UpdatesDoor";
 import "./remote/RemoteEntry";
 import type { RemoteEntry } from "./remote/RemoteEntry";
+import "./local/LocalPage";
+import type { LocalPage } from "./local/LocalPage";
 import { RemotePolicyGuard } from "./remote/policy";
 import { runWithRemoteVisitor } from "../core/context/device-origin";
 import {
@@ -282,6 +285,18 @@ export interface HarnessBootstrapOptions {
    * stdio protocol: nobody can answer a question, so it fails at once.
    */
   listens?: boolean;
+  /**
+   * Version of the harness given by the boot, for the plugin loader's manifest
+   * compatibility check. The desktop server reads it from its pack; without it
+   * the loader reads the package beside the code or the current folder.
+   */
+  harnessVersion?: string;
+  /**
+   * Open the local page of the desktop app (`LocalPage`): the server's own
+   * listener stays private and the page listens on the first free port of
+   * 17480 to 17489, serving the built client and forwarding `/api`.
+   */
+  localPage?: boolean;
 }
 
 /**
@@ -325,6 +340,10 @@ export interface ResolvedHarnessBootConfig {
   agentDefaultModel?: AgentDefaultModelConfig;
   /** Arguments the harness did not recognize, handed to the application. */
   rest: string[];
+  /** Harness version given by the boot for plugin manifest compatibility. */
+  harnessVersion?: string;
+  /** Whether the local page of the desktop app is opened on `listen()`. */
+  localPage: boolean;
 }
 
 /**
@@ -1445,6 +1464,10 @@ export function resolveHarnessBootConfig(
       firstDefined(options.agentDefaultModel, cli.agentDefaultModel)
     ),
     rest: parsed.rest,
+    ...(typeof options.harnessVersion === "string" && options.harnessVersion.trim().length
+      ? { harnessVersion: options.harnessVersion.trim() }
+      : {}),
+    localPage: options.localPage === true,
   };
 }
 
@@ -2236,6 +2259,7 @@ export async function bootstrapHarnessServer(
           }`
         );
       },
+      ...(config.harnessVersion ? { harnessVersion: config.harnessVersion } : {}),
       persistConfig: async (
         name: string,
         config: Record<string, unknown>
@@ -2580,14 +2604,17 @@ export async function bootstrapHarnessServer(
   const remoteEntry = Service.get<RemoteEntry>("harness-remote-entry");
   const expressApp = app.getHttpAdapter().getInstance();
   const mainHttpServer = app.getHttpServer();
-  remoteEntry.attach({
-    request: (request, response) => {
+  const forwardToApp = {
+    request: (request: IncomingMessage, response: ServerResponse) => {
       (expressApp as unknown as (req: unknown, res: unknown) => void)(request, response);
     },
-    upgrade: (request, socket, head) => {
+    upgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => {
       mainHttpServer.emit("upgrade", request, socket, head);
     },
-  });
+  };
+  remoteEntry.attach(forwardToApp);
+  const localPage = Service.get<LocalPage>("harness-local-page");
+  localPage.attach(forwardToApp);
   const hostConfig = resolveHostConfig();
   // The pre-router plugin middleware authenticates its own routes because the
   // REST guard exempts `/host` and hands it to the Nest host controllers. It
@@ -2671,6 +2698,18 @@ export async function bootstrapHarnessServer(
       await app.listen(port, host);
       const address = app.getHttpServer().address();
       listeningPort = typeof address === "object" && address !== null ? address.port : port;
+      if (config.localPage) {
+        try {
+          const handle = await localPage.open({
+            app: forwardToApp,
+          });
+          listeningPort = handle.port;
+          server.port = listeningPort;
+        } catch (error) {
+          await app.close().catch(() => undefined);
+          throw error;
+        }
+      }
       detachSurface ??= interactions.attachSurface();
       log.info(`Harness server listening on http://${host}:${listeningPort}`, {
         profile: profile.name,
@@ -2679,6 +2718,11 @@ export async function bootstrapHarnessServer(
     },
     async close(): Promise<void> {
       streams.drain();
+      try {
+        await Service.get<LocalPage>("harness-local-page").closeAll();
+      } catch {
+        // A missing local page must not block server shutdown.
+      }
       try {
         await Service.get<RemoteEntry>("harness-remote-entry").closeAll();
       } catch {

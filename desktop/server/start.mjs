@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/**
+ * Desktop server entry: boots the harness from the packed (or repository)
+ * server build, opens the local page on the first free port of 17480 to 17489
+ * and prints one `ready` line with the port it really bound.
+ *
+ * Standard output carries only the JSON lines the shell reads (`ready`); log
+ * output goes to standard error. The end of standard input means close: the
+ * process sends itself `SIGTERM`, which `closeOnSignal` turns into an orderly
+ * shutdown of turns, commands and the server, and ends with code 0.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+// Everything except the JSON lines is log, and log goes to standard error.
+for (const method of ["log", "info", "debug", "warn", "trace"]) {
+  console[method] = (...args) => console.error(...args);
+}
+
+const SANDBOX_PLUGIN = "@decaf-ts/harness-sandbox-bwrap";
+const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
+
+function firstExisting(candidates) {
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
+function readJson(path) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+const serverModule = firstExisting([
+  join(here, "lib", "esm", "backend", "server", "index.js"),
+  resolve(here, "..", "..", "lib", "esm", "backend", "server", "index.js"),
+]);
+const pluginsRoot = firstExisting([
+  join(here, "plugins"),
+  resolve(here, "..", "..", "plugins"),
+]);
+const clientRoot = firstExisting([
+  join(here, "..", "client", "index.html"),
+  resolve(here, "..", "..", "build", "client", "browser", "index.html"),
+]);
+const pack = readJson(join(here, "..", "pack.json"));
+const rootPackage = readJson(resolve(here, "..", "..", "package.json"));
+
+if (!serverModule) {
+  console.error("The compiled harness server is missing from the desktop server folder");
+  process.exit(1);
+}
+if (!process.env.HARNESS__REMOTE__CLIENT_ROOT) {
+  process.env.HARNESS__REMOTE__CLIENT_ROOT = clientRoot
+    ? dirname(clientRoot)
+    : resolve(here, "..", "client");
+}
+
+const { startHarnessServer, closeOnSignal, DEFAULT_ENABLED_PLUGINS } =
+  await import(pathToFileURL(serverModule).href);
+
+const version =
+  (typeof pack?.version === "string" && pack.version) ||
+  (typeof rootPackage?.version === "string" && rootPackage.version) ||
+  "0.0.0";
+
+let server;
+try {
+  server = await startHarnessServer({
+    port: 0,
+    host: "127.0.0.1",
+    localPage: true,
+    harnessVersion: version,
+    enabledPlugins: [...DEFAULT_ENABLED_PLUGINS, SANDBOX_PLUGIN, TERMINAL_PLUGIN],
+    ...(pluginsRoot ? { pluginSourceRoots: [pluginsRoot] } : {}),
+  });
+} catch (error) {
+  console.error(error?.message ?? String(error));
+  process.exit(1);
+}
+
+const closing = closeOnSignal(server, (line) => console.error(line));
+process.stdin.resume();
+process.stdin.on("end", () => {
+  process.kill(process.pid, "SIGTERM");
+});
+process.stdin.on("close", () => {
+  process.kill(process.pid, "SIGTERM");
+});
+process.stdout.write(`${JSON.stringify({ event: "ready", port: server.port })}\n`);
+await closing;

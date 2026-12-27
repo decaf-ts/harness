@@ -119,10 +119,18 @@ export default [
       "tests/bundling/**/*",
       "tests/web/**/*",
       "src/**/*.js",
+      "desktop/pack",
+      "desktop/.cache",
+      "desktop/splash/dist",
+      "desktop/src-tauri/target",
+      "desktop/**/node_modules",
     ],
   },
   { languageOptions: { globals: globals.browser, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
-  { files: ["bench/**/*.mjs", "tests/integration/server/fixtures/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
+  {
+    files: ["bench/**/*.mjs", "tests/integration/server/fixtures/**/*.mjs", "desktop/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node } },
+  },
   {
     // Node-executed CommonJS fixtures and bins: `require`, `process`,
     // `__dirname`, `Buffer`, etc. are language-level globals here.

@@ -14,6 +14,7 @@ import { InteractionsController } from "./controllers/interactions.controller";
 import "../core/tools/ApprovalBrokerService";
 import "./auth/approval-access";
 import "./remote/RemoteEntry";
+import "./local/LocalPage";
 import { SessionsController } from "./controllers/sessions.controller";
 import { SessionInfoController } from "./controllers/session-info.controller";
 import { SettingsController } from "./controllers/settings.controller";
