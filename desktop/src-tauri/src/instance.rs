@@ -47,21 +47,36 @@ pub fn guard_without_bus(folders: &Folders) -> InstancePlace {
         Ok(file) => file,
         Err(_) => return InstancePlace::First(InstanceGuard { _file: lock_dummy() }),
     };
-    match file.try_lock() {
-        Ok(()) => {
-            let _ = file.set_len(0);
-            let _ = file.seek(SeekFrom::Start(0));
-            let _ = writeln!(file, "{}", std::process::id());
-            let _ = file.flush();
-            InstancePlace::First(InstanceGuard { _file: file })
+    // A transient `WouldBlock` can come from a child forked by another thread
+    // before its `exec` closes the inherited descriptor; retry briefly so a
+    // live holder is still reported while a fork window is not.
+    let mut locked = false;
+    for attempt in 0..25 {
+        match file.try_lock() {
+            Ok(()) => {
+                locked = true;
+                break;
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {
+                if attempt < 24 {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
+            Err(_) => break,
         }
-        Err(_) => {
-            let mut text = String::new();
-            let _ = file.seek(SeekFrom::Start(0));
-            let _ = file.read_to_string(&mut text);
-            let pid = text.trim().parse::<u32>().ok();
-            InstancePlace::AlreadyRunning { pid }
-        }
+    }
+    if locked {
+        let _ = file.set_len(0);
+        let _ = file.seek(SeekFrom::Start(0));
+        let _ = writeln!(file, "{}", std::process::id());
+        let _ = file.flush();
+        InstancePlace::First(InstanceGuard { _file: file })
+    } else {
+        let mut text = String::new();
+        let _ = file.seek(SeekFrom::Start(0));
+        let _ = file.read_to_string(&mut text);
+        let pid = text.trim().parse::<u32>().ok();
+        InstancePlace::AlreadyRunning { pid }
     }
 }
 
@@ -90,16 +105,19 @@ mod tests {
     fn one_holder_at_a_time() {
         let dir = temp_dir("lock");
         let folders = Folders::from_env(|_| None, &dir);
-        let first = guard_without_bus(&folders);
-        assert!(matches!(first, InstancePlace::First(_)));
-        let second = guard_without_bus(&folders);
-        match second {
+        let guard = match guard_without_bus(&folders) {
+            InstancePlace::First(guard) => guard,
+            InstancePlace::AlreadyRunning { .. } => panic!("first must take the place"),
+        };
+        match guard_without_bus(&folders) {
             InstancePlace::AlreadyRunning { pid } => assert_eq!(pid, Some(std::process::id())),
             InstancePlace::First(_) => panic!("second must not take the place"),
         }
-        drop(first);
-        let third = guard_without_bus(&folders);
-        assert!(matches!(third, InstancePlace::First(_)));
+        drop(guard);
+        match guard_without_bus(&folders) {
+            InstancePlace::First(_) => {}
+            InstancePlace::AlreadyRunning { .. } => panic!("third must take the place after the first ended"),
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

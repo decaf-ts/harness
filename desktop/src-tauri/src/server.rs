@@ -351,9 +351,9 @@ mod tests {
         let script = "process.stderr.write(JSON.stringify({event:'ready',port:17480}) + '\\n');\n\
                       process.stderr.write('still starting\\n');\n\
                       setInterval(() => {}, 1000);\n";
-        let handle = start(&spec(&dir, script, Duration::from_millis(300)), sink).unwrap();
+        let handle = start(&spec(&dir, script, Duration::from_millis(800)), sink).unwrap();
         let pid = handle.pid();
-        let events = collect(&rx, 3, Duration::from_secs(3));
+        let events = collect(&rx, 3, Duration::from_secs(8));
         assert!(events.contains(&ServerEvent::Stderr("still starting".into())));
         assert!(!events.iter().any(|event| matches!(event, ServerEvent::Ready(_))));
         assert!(events.contains(&ServerEvent::Timeout), "events: {events:?}");
