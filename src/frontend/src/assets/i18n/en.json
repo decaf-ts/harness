@@ -2893,6 +2893,10 @@
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
       },
+      "deleteConversations": {
+        "label": "Delete conversations for good",
+        "description": "When on, a conversation can be deleted for good from its menu. This cannot be undone. Off by default."
+      },
       "approvalPin": {
         "label": "Enable PIN",
         "help": "The PIN confirms it is you when you allow or deny what the agent asks to run, and when you widen the approval mode.",

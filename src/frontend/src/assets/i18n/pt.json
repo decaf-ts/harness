@@ -2893,6 +2893,10 @@
         "label": "Marcas de turnos após",
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
       },
+      "deleteConversations": {
+        "label": "Excluir conversas definitivamente",
+        "description": "Quando ligado, uma conversa pode ser excluída definitivamente pelo menu dela. Não dá para desfazer. Desligado por padrão."
+      },
       "approvalPin": {
         "label": "Ativar PIN",
         "help": "O PIN confirma que é você ao permitir ou negar o que o agente pede para executar, e ao ampliar o modo de aprovação.",
