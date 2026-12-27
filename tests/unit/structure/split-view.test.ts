@@ -53,4 +53,22 @@ describe("the split of one conversation", () => {
     const rootProviders = provide.slice(provide.indexOf("return makeEnvironmentProviders"));
     expect(rootProviders).not.toMatch(/AgentChatService|HARNESS_CHAT_ENGINE|AGENT_CHAT_TRANSPORT/);
   });
+
+  it("the texts of the split view exist in both languages", () => {
+    const en = JSON.parse(read("plugins/workspaces/src/ui/i18n/en.json"));
+    const pt = JSON.parse(read("plugins/workspaces/src/ui/i18n/pt.json"));
+    const keys = [
+      "harness.workspace.split.close",
+      "harness.workspace.split.closeHint",
+      "harness.workspace.split.showOther",
+      "harness.workspace.split.resize",
+      "harness.workspace.sessionsList.session.splitView",
+    ];
+    const readKey = (doc: Record<string, unknown>, key: string): unknown =>
+      key.split(".").reduce<unknown>((value, part) => (value as Record<string, unknown>)?.[part], doc);
+    for (const key of keys) {
+      expect(readKey(en, key)).toBeTruthy();
+      expect(readKey(pt, key)).toBeTruthy();
+    }
+  });
 });

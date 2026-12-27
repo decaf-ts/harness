@@ -90,3 +90,8 @@ See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 - **A path is rejected** — the core workspace policy rejected it
   (`WORKSPACE_FORBIDDEN_ROOT`/`WORKSPACE_PATH_NOT_ALLOWED`); choose a path inside
   an allowed root.
+
+
+## Split view
+
+The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; `DcfHarnessPanesService` owns the focused pane and the address (`split`, `splitWorkspace`), and each pane has its own `DcfHarnessConversationService`. `HARNESS_WORKSPACE_PAGE` answers for the focused pane outside a chat and for the pane's own conversation inside a chat.

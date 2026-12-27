@@ -134,6 +134,11 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
     sessionId: string;
     workspaceId?: string;
   }>();
+  /** Emitted when a conversation is sent to the second pane. */
+  readonly sessionSplit = output<{
+    sessionId: string;
+    workspaceId?: string;
+  }>();
   /** Emitted when the new-session button is triggered. */
   readonly newSession = output<{ workspaceId?: string }>();
   /** Emitted when a workspace is selected (multi-mode header or switch button). */
@@ -188,6 +193,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
       },
       {
         sessionSelected: this.sessionSelected,
+        sessionSplit: this.sessionSplit,
         newSession: this.newSession,
         workspaceSelected: this.workspaceSelected,
         orchestrationClick: this.orchestrationClick,

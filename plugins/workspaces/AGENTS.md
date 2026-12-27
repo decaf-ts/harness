@@ -84,3 +84,8 @@
 
 `tests/unit/plugins/workspaces` and the specs in `src/ui` with
 `npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/*.spec.ts'`.
+
+
+## Split view
+
+The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; `DcfHarnessPanesService` owns the focused pane and the address (`split`, `splitWorkspace`), and each pane has its own `DcfHarnessConversationService`. `HARNESS_WORKSPACE_PAGE` answers for the focused pane outside a chat and for the pane's own conversation inside a chat.

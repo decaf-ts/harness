@@ -1646,3 +1646,5 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
 - **Questions:** `ask_user` and the `exit_plan_mode` review are answered in the dock of the approvals through the core `/interactions` routes, with `ngx-decaf-terminal-question`; legacy `ask_user_question` rows read as before.
 - **Rewind:** "Roll back to here" asks in the harness modal before it calls the rewind route.
 - **Left behind:** `src/ui/agent` holds only components no screen draws (`src/ui/agent/UNUSED.md`).
+
+- Workspace split view: `DcfHarnessPanesService`, `DcfHarnessConversationService` and `DcfHarnessWorkspacesPanesComponent` draw two conversations side by side; the address carries `split` and `splitWorkspace`.

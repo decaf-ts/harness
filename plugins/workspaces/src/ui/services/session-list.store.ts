@@ -147,6 +147,7 @@ export interface IHarnessWorkspacesListScope {
 /** The outputs of the list, emitted by the actions of the store. */
 export interface IHarnessWorkspacesListOutputs {
   readonly sessionSelected: OutputEmitterRef<{ sessionId: string; workspaceId?: string }>;
+  readonly sessionSplit?: OutputEmitterRef<{ sessionId: string; workspaceId?: string }>;
   readonly newSession: OutputEmitterRef<{ workspaceId?: string }>;
   readonly workspaceSelected: OutputEmitterRef<{ workspaceId?: string }>;
   readonly orchestrationClick: OutputEmitterRef<{ workspaceId: string }>;
@@ -747,12 +748,19 @@ export class DcfHarnessWorkspacesListStore {
    * @return {void}
    * @method
    */
-  handleSelectSession(row: IHarnessSessionRow): void {
+  handleSelectSession(row: IHarnessSessionRow, event?: Event & { altKey?: boolean }): void {
     this.rowMenuSessionId.set(null);
     if (row.archived) {
       void getNgxToast().error(
         this.translate.instant("harness.sessionsList.session.archivedNotOpenable")
       );
+      return;
+    }
+    if (event?.altKey) {
+      this.outputs?.sessionSplit?.emit({
+        sessionId: row.sessionId,
+        ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+      });
       return;
     }
     this.outputs?.sessionSelected.emit({
@@ -803,6 +811,13 @@ export class DcfHarnessWorkspacesListStore {
         export: (target) => this.handleExportSession(target),
         delete: (target) => this.handleDeleteSession(target),
         newWindow: (target) => this.openNewWindow(target),
+        split: (target) => {
+          this.closeRowMenu();
+          this.outputs?.sessionSplit?.emit({
+            sessionId: target.sessionId,
+            ...(target.workspaceId ? { workspaceId: target.workspaceId } : {}),
+          });
+        },
         openInApp: (target, app) => this.launchOpenInApp(target, app),
       },
       {

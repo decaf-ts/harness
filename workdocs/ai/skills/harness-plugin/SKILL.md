@@ -423,3 +423,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 8. `tests/unit/structure/plugin-structure.test.ts` passes: files, entries, wiring, components and decorators of every plugin. A new
    plugin starts at zero, with no row in its table of pending work, which only goes down. How to run only it:
    [decorators](./references/decorators.md), The test.
+
+
+## HARNESS_WORKSPACE_PAGE
+
+Outside a chat the token gives the focused pane; inside a chat the chat re-provides it for its own conversation and the lists. The address carries `split` and `splitWorkspace` for two panes.

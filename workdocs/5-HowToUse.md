@@ -2151,3 +2151,7 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui` and the core light entries (`/shell`, `/menu`, `/markdown`), or a plugin's own `/ui` entry (`@decaf-ts/harness-<id>/ui`); `src/ui` keeps only `agent/`, `stories/` and `testing/` (`@harness/agent`, `@harness/stories/*`, `@harness/testing/*`). Register side-panel entries through `registerRightPanelEntry` of `@decaf-ts/harness-side-panel/ui/shell`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@decaf-ts/harness-genui/ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.
+
+### Split view
+
+Use Open in > Split view in a conversation menu or Alt+click a conversation to open it beside the current one. Ctrl+Alt+W (Cmd+Ctrl+W on a Mac) or the pane close button closes the focused pane.

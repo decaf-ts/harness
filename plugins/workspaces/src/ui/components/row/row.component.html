@@ -19,7 +19,7 @@
       }"
       [attr.data-archived]="row.archived ? 'true' : null"
       [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
-      (clickEvent)="store.handleSelectSession(row)"
+      (clickEvent)="store.handleSelectSession(row, $event)"
     >
       <span [class]="theme.searchResultHeading">
         <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
@@ -71,7 +71,7 @@
       [attr.data-depth]="row.depth"
       [attr.data-archived]="row.archived ? 'true' : null"
       [attr.data-testid]="'sessions-list-session-' + row.sessionId"
-      (clickEvent)="store.handleSelectSession(row)"
+      (clickEvent)="store.handleSelectSession(row, $event)"
     >
       <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />

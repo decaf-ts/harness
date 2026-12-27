@@ -149,6 +149,15 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
     );
   }
 
+  /** Opens a conversation in the second pane, with the focus. */
+  protected handleSessionSplit(event: { sessionId: string; workspaceId?: string }): void {
+    void this.page.openSplit(
+      event.sessionId,
+      undefined,
+      event.workspaceId ?? this.page.activeWorkspaceId()
+    );
+  }
+
   /** Starts a new session in the active workspace. */
   protected handleNewSession(): void {
     void this.page.newSession();

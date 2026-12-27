@@ -36,3 +36,8 @@
 Angular specs beside `src/ui` run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`;
 the structure tests are `tests/unit/structure/chat-*.test.ts`, the server ones
 `tests/integration/server/chat-plugin.test.ts`.
+
+
+## Split view
+
+The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; `DcfHarnessPanesService` owns the focused pane and the address (`split`, `splitWorkspace`), and each pane has its own `DcfHarnessConversationService`. `HARNESS_WORKSPACE_PAGE` answers for the focused pane outside a chat and for the pane's own conversation inside a chat.

@@ -47,6 +47,8 @@ export interface IConversationMenuActions {
   readonly delete: (row: IHarnessSessionRow) => void;
   /** Opens the conversation in another window. */
   readonly newWindow: (row: IHarnessSessionRow) => void;
+  /** Opens the conversation in the second pane, with the focus. */
+  readonly split?: (row: IHarnessSessionRow) => void;
   /** Opens the workspace folder in one installed application. */
   readonly openInApp: (row: IHarnessSessionRow, app: OpenInApp) => void;
 }
@@ -128,6 +130,17 @@ export function conversationMenu(
         key: "N",
         run: () => actions.newWindow(row),
       },
+      ...(actions.split
+        ? [
+            {
+              id: "split",
+              icon: "layout-columns",
+              label: "harness.sessionsList.session.splitView",
+              key: "S",
+              run: () => actions.split!(row),
+            },
+          ]
+        : []),
       ...options.openInApps.map(({ app, icon }): IHarnessListMenuItem => ({
         id: `app-${app.id}`,
         icon,
