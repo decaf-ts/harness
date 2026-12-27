@@ -21,9 +21,10 @@
 - `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
   `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave` in `src/ui/panels.ts`).
   All rules live in `src/ui/services/onboarding.service.ts` (`DcfHarnessWorkspacesOnboardingService`, in the providers
-  of `WorkspacesPlugin`): the name follows the folder until typed, "Create and start" stores the mode in
-  `sessionPermission`, creates the workspace and refreshes the page list, and a refused folder keeps the values and
-  says why under the field. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn inside
+  of `WorkspacesPlugin`): the name follows the folder until typed, the work folder field stores
+  `WorkspaceSettings.workFolder` (default `workdocs/ai`) before the mode in `sessionPermission`, "Create and start"
+  creates the workspace and refreshes the page list, and a refused folder or work folder keeps the values and
+  says why under the field; the step also draws the core `ngx-decaf-harness-home-row`. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn inside
   the form by the new-workspace dialog and by the onboarding step: breadcrumb (`~` home, middle cut), folder rows with
   the server's Git flag, inline new folder, keyboard navigation and loading/empty/refused/cut states.
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;

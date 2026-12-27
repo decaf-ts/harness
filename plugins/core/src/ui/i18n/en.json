@@ -37,5 +37,28 @@
     "end": {
       "error": "It could not be saved. Try again."
     }
+  },
+  "home": {
+    "label": "Global folder",
+    "description": "Commands, skills, plugins, downloads and the key of the secrets. Changing it takes effect when the app restarts.",
+    "change": "Change",
+    "newFolder": "New folder",
+    "pathPlaceholder": "/home/you/harness-home",
+    "save": "Save",
+    "cancel": "Cancel",
+    "readOnly": "Set by the environment variable HARNESS__HOME; it cannot be changed here.",
+    "hint": "Takes effect when the app restarts. The current folder stays where it is.",
+    "restart": "Saved. It takes effect when the app restarts. The current folder stays in use until then.",
+    "inUse": "In use",
+    "afterRestart": "After restart",
+    "failed": "It failed: {reason}",
+    "failedCopy": "Could not switch to {path}: {reason}. The current folder stays in use.",
+    "errors": {
+      "empty": "Type the folder path.",
+      "relative": "Type the full path of the folder.",
+      "notEmpty": "Choose a new or empty folder.",
+      "insideWorkspace": "This folder is inside a workspace. Choose another folder.",
+      "protected": "This folder is protected. Choose another folder."
+    }
   }
 }

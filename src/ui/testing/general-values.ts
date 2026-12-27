@@ -27,4 +27,5 @@ export const WORKSPACE_VALUES: Readonly<HarnessWorkspaceValues> = {
   turnRailThreshold: 5,
   defaultEditor: null,
   deleteConversations: false,
+  workFolder: "workdocs/ai",
 };

@@ -155,6 +155,12 @@
       },
       "error": {
         "failed": "Falhou: {reason}"
+      },
+      "workFolder": {
+        "label": "Pasta de trabalho",
+        "placeholder": "workdocs/ai",
+        "description": "Onde a IA guarda documentos, planos e especificações, relativo ao workspace. Criado quando a IA escreve ali pela primeira vez.",
+        "invalid": "Use um caminho relativo dentro do workspace."
       }
     }
   }

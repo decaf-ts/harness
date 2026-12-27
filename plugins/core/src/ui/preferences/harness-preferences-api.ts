@@ -63,6 +63,8 @@ export interface HarnessWorkspaceValues {
   defaultEditor: string | null;
   /** Whether a conversation can be deleted for good from its menu; off by default. */
   deleteConversations: boolean;
+  /** Relative folder inside the workspace where the AI keeps documents, plans and specs. */
+  workFolder: string;
 }
 
 /** Branding texts and the versions of the stored images. */

@@ -7,6 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ElementRef, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -49,6 +51,29 @@ const TRANSLATIONS = {
         },
       },
     },
+    home: {
+      label: 'Global folder',
+      description: 'Commands, skills, plugins, downloads and the key of the secrets. Changing it takes effect when the app restarts.',
+      change: 'Change',
+      newFolder: 'New folder',
+      pathPlaceholder: '/home/you/harness-home',
+      hint: 'Takes effect when the app restarts. The current folder stays where it is.',
+      save: 'Save',
+      cancel: 'Cancel',
+      readOnly: 'Set by the environment variable HARNESS__HOME; it cannot be changed here.',
+      restart: 'Saved. It takes effect when the app restarts. The current folder stays in use until then.',
+      inUse: 'In use',
+      afterRestart: 'After restart',
+      failed: 'It failed: {reason}',
+      failedCopy: 'Could not switch to {path}: {reason}. The current folder stays in use.',
+      errors: {
+        empty: 'Type the folder path.',
+        relative: 'Type the full path of the folder.',
+        notEmpty: 'Choose a new or empty folder.',
+        insideWorkspace: 'This folder is inside a workspace. Choose another folder.',
+        protected: 'This folder is protected. Choose another folder.',
+      },
+    },
     workspaces: {
       field: {
         browse: 'Browse folders',
@@ -83,23 +108,33 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
   let api: Record<HarnessApiMethod, Mock>;
   let general: WritableSignal<HarnessGeneralValues>;
   let saveGeneral: Mock;
+  let workspace: WritableSignal<{ workFolder: string }>;
+  let saveWorkspace: Mock;
+  let http: HttpTestingController;
 
-  function configure(values: Partial<HarnessGeneralValues> = {}): void {
+  function configure(values: Partial<HarnessGeneralValues> = {}, workFolder = 'workdocs/ai'): void {
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
     general = signal<HarnessGeneralValues>({ ...GENERAL_VALUES, ...values });
     saveGeneral = vi.fn(async (patch: Partial<HarnessGeneralValues>) => {
       general.set({ ...general(), ...patch });
       return general();
     });
+    workspace = signal({ workFolder });
+    saveWorkspace = vi.fn(async (patch: { workFolder: string }) => {
+      workspace.set({ ...workspace(), ...patch });
+      return workspace();
+    });
     TestBed.configureTestingModule({
       imports: [DcfHarnessWorkspacesOnboardingComponent],
       providers: [
         DcfHarnessWorkspacesOnboardingService,
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         provideRouter([]),
         mediaProvider(),
         { provide: HarnessUiApi, useValue: api },
-        { provide: HarnessPreferencesService, useValue: { general, loaded: Promise.resolve(), saveGeneral } },
+        { provide: HarnessPreferencesService, useValue: { general, workspace, loaded: Promise.resolve(), saveGeneral, saveWorkspace } },
         {
           provide: HARNESS_WORKSPACE_PAGE,
           useValue: { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) },
@@ -121,7 +156,20 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', TRANSLATIONS);
     translate.use('en');
+    http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(DcfHarnessWorkspacesOnboardingComponent);
+    fixture.detectChanges();
+    for (const request of http.match('/harness-home')) {
+      request.flush({
+        home: '/home/voce/.decaf-harness',
+        source: 'default',
+        readOnly: false,
+        pending: null,
+        restartRequired: false,
+        error: null,
+        defaultHome: '/home/voce/.decaf-harness',
+      });
+    }
     fixture.detectChanges();
     fixture.detectChanges();
     return fixture;
@@ -306,6 +354,37 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     expect(TestBed.inject(DcfHarnessWorkspacesOnboardingService).mode()).toBe('edits');
     expect(root(empty).textContent).toContain('Accept edits');
     expect(root(empty).textContent).toContain('File edits apply without asking');
+  });
+
+  it('draws the work folder field and the global folder row', async () => {
+    TestBed.resetTestingModule();
+    configure({}, 'docs/ai');
+    const fixture = mount();
+    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(input(fixture, 'onboarding-workspace-workfolder').value).toBe('docs/ai');
+    expect(root(fixture).querySelector('[data-testid="onboarding-workspace-workfolder-description"]')?.textContent).toContain(
+      'Created when the AI first writes there.'
+    );
+    const row = root(fixture).querySelector('ngx-decaf-harness-home-row');
+    expect(row, 'global folder row').toBeTruthy();
+    expect(row?.querySelector('[data-testid="home-path"]')?.textContent?.trim()).toBe('/home/voce/.decaf-harness');
+
+    type(fixture, 'onboarding-workspace-workfolder', '/etc/absolute');
+    expect(service.workFolder()).toBe('/etc/absolute');
+    saveWorkspace.mockRejectedValueOnce({ status: 400, error: 'Work folder must be a relative path' });
+    type(fixture, 'onboarding-workspace-folder', '/tmp/proj');
+    await expect(service.complete()).resolves.toBe(false);
+    fixture.detectChanges();
+    const error = root(fixture).querySelector('[data-testid="onboarding-workspace-workfolder-error"]');
+    expect(error?.textContent).toContain('Use a relative path inside the workspace.');
+    const field = input(fixture, 'onboarding-workspace-workfolder');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(fixture.componentInstance.workFolderErrorId);
+    expect(document.activeElement).toBe(field);
+    expect(api.createWorkspace).not.toHaveBeenCalled();
   });
 
   it('creates the workspace and leaves for its chat', async () => {

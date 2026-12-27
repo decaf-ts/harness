@@ -19,6 +19,7 @@ import {
 } from "@decaf-ts/harness-core/ui/common";
 import type { WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
+import { DEFAULT_WORKSPACE_SETTINGS } from "../../shared/settings";
 
 /** Approval mode of the step: the stored modes without the empty "server default" value. */
 export type OnboardingApprovalMode = Exclude<SessionPermissionMode, "">;
@@ -58,10 +59,10 @@ export function onboardingFolderName(path: string): string {
 
 /**
  * @description Rules and state of the first-workspace onboarding step
- * @summary Lives in the injector of the workspaces plugin. "Create and start" stores the approval
- * mode in `sessionPermission` of the general settings, creates the workspace (or takes the one an
- * already-registered folder gives back), refreshes the workspace list of the page and leaves for
- * `/workspace/<id>`. Skipping stores and creates nothing and leaves for the workspace in use, or
+ * @summary Lives in the injector of the workspaces plugin. "Create and start" stores the work
+ * folder in the workspace settings, stores the approval mode in `sessionPermission` of the
+ * general settings, creates the workspace (or takes the one an already-registered folder gives
+ * back), refreshes the workspace list of the page and leaves for `/workspace/<id>`. Skipping stores and creates nothing and leaves for the workspace in use, or
  * Home when there is none. A refused folder keeps the typed values and says why under the field.
  * @class DcfHarnessWorkspacesOnboardingService
  * @category Harness UI
@@ -77,10 +78,14 @@ export class DcfHarnessWorkspacesOnboardingService {
   readonly folder = signal("");
   /** Workspace name; follows the folder until the person types another. */
   readonly name = signal("");
+  /** Work folder of the AI inside the workspace, e.g. `workdocs/ai`. */
+  readonly workFolder = signal<string>(DEFAULT_WORKSPACE_SETTINGS.workFolder);
   /** Approval mode of the step; starts at the stored one, or `edits`. */
   readonly mode = signal<OnboardingApprovalMode>(ONBOARDING_DEFAULT_APPROVAL_MODE);
   /** Error under the folder field, or `null`. */
   readonly error = signal<OnboardingWorkspaceError | null>(null);
+  /** Error under the work folder field, or `null`. */
+  readonly workFolderError = signal<OnboardingWorkspaceError | null>(null);
   /** `true` while "Create and start" is running. */
   readonly busy = signal(false);
   /** Workspace created or found by the last successful run of {@link complete}, or `null`. */
@@ -100,11 +105,15 @@ export class DcfHarnessWorkspacesOnboardingService {
   private nameTyped = false;
   /** Whether the person chose a mode; a late settings load no longer moves it. */
   private modeChosen = false;
+  /** Whether the person typed a work folder; a late settings load no longer moves it. */
+  private workFolderTyped = false;
 
   constructor() {
     this.mode.set(this.storedMode());
+    this.workFolder.set(this.storedWorkFolder());
     void this.preferences.loaded.then(() => {
       if (!this.modeChosen) this.mode.set(this.storedMode());
+      if (!this.workFolderTyped) this.workFolder.set(this.storedWorkFolder());
     });
   }
 
@@ -129,6 +138,18 @@ export class DcfHarnessWorkspacesOnboardingService {
   setName(value: string): void {
     this.nameTyped = true;
     this.name.set(value ?? "");
+  }
+
+  /**
+   * @description Store the work folder typed in the step
+   * @param {string} value - relative folder inside the workspace.
+   * @returns {void}
+   * @method
+   */
+  setWorkFolder(value: string): void {
+    this.workFolderTyped = true;
+    this.workFolder.set(value ?? "");
+    if (this.workFolderError()) this.workFolderError.set(null);
   }
 
   /**
@@ -160,7 +181,15 @@ export class DcfHarnessWorkspacesOnboardingService {
     }
     this.busy.set(true);
     this.error.set(null);
+    this.workFolderError.set(null);
     try {
+      const workFolder = this.workFolder().trim() || DEFAULT_WORKSPACE_SETTINGS.workFolder;
+      try {
+        await this.preferences.saveWorkspace({ workFolder });
+      } catch (cause: unknown) {
+        this.workFolderError.set(workFolderError(cause));
+        return false;
+      }
       try {
         await this.preferences.saveGeneral({ sessionPermission: this.mode() });
       } catch (cause: unknown) {
@@ -205,6 +234,12 @@ export class DcfHarnessWorkspacesOnboardingService {
       ? (stored as OnboardingApprovalMode)
       : ONBOARDING_DEFAULT_APPROVAL_MODE;
   }
+
+  /** Work folder stored in the workspace settings, or the default for an empty one. */
+  private storedWorkFolder(): string {
+    const stored = this.preferences.workspace().workFolder;
+    return typeof stored === "string" && stored.trim() ? stored : DEFAULT_WORKSPACE_SETTINGS.workFolder;
+  }
 }
 
 /** Error text under the folder field for a folder the server refused. */
@@ -212,6 +247,13 @@ function createError(error: unknown): OnboardingWorkspaceError {
   const status = (error as { status?: unknown } | null)?.status;
   if (status === 403) return { key: "onboarding.workspace.folder.protected" };
   if (status === 400) return { key: "onboarding.workspace.folder.notFound" };
+  return failedError(error);
+}
+
+/** Error text under the work folder field for a folder settings save that failed. */
+function workFolderError(error: unknown): OnboardingWorkspaceError {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (status === 400) return { key: "onboarding.workspace.workFolder.invalid" };
   return failedError(error);
 }
 

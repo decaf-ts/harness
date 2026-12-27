@@ -38,14 +38,21 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
   let api: Record<HarnessApiMethod, Mock>;
   let general: WritableSignal<HarnessGeneralValues>;
   let saveGeneral: Mock;
+  let workspace: WritableSignal<{ workFolder: string }>;
+  let saveWorkspace: Mock;
   let loaded: Promise<void>;
   let page: PageStub;
 
-  function configure(values: Partial<HarnessGeneralValues> = {}): void {
+  function configure(values: Partial<HarnessGeneralValues> = {}, workFolder = 'workdocs/ai'): void {
     general = signal<HarnessGeneralValues>({ ...GENERAL_VALUES, ...values });
     saveGeneral = vi.fn(async (patch: Partial<HarnessGeneralValues>) => {
       general.set({ ...general(), ...patch });
       return general();
+    });
+    workspace = signal({ workFolder });
+    saveWorkspace = vi.fn(async (patch: { workFolder: string }) => {
+      workspace.set({ ...workspace(), ...patch });
+      return workspace();
     });
     loaded = Promise.resolve();
     page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
@@ -57,7 +64,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
         { provide: HarnessUiApi, useValue: api },
         {
           provide: HarnessPreferencesService,
-          useValue: { general, loaded, saveGeneral },
+          useValue: { general, workspace, loaded, saveGeneral, saveWorkspace },
         },
         { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
       ],
@@ -105,6 +112,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     const created = await subject.complete();
 
     expect(created).toBe(true);
+    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'workdocs/ai' });
     expect(saveGeneral).toHaveBeenCalledWith({ sessionPermission: 'edits' });
     expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/tmp/proj', title: 'proj' });
     expect(saveGeneral.mock.invocationCallOrder[0]).toBeLessThan(api.createWorkspace.mock.invocationCallOrder[0]);
@@ -126,6 +134,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     page.activeWorkspaceId.set('ws-active');
     await expect(skip.leave()).resolves.toBe('/workspace/ws-active');
     expect(saveGeneral).not.toHaveBeenCalled();
+    expect(saveWorkspace).not.toHaveBeenCalled();
     expect(api.createWorkspace).not.toHaveBeenCalled();
     page.activeWorkspaceId.set(null);
     await expect(skip.leave()).resolves.toBe('/home');
@@ -224,6 +233,11 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
       general.set({ ...general(), ...patch });
       return general();
     });
+    workspace = signal({ workFolder: 'docs/ai' });
+    saveWorkspace = vi.fn(async (patch: { workFolder: string }) => {
+      workspace.set({ ...workspace(), ...patch });
+      return workspace();
+    });
     page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
     TestBed.configureTestingModule({
@@ -231,7 +245,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
         DcfHarnessWorkspacesOnboardingService,
         provideTranslateService(),
         { provide: HarnessUiApi, useValue: api },
-        { provide: HarnessPreferencesService, useValue: { general, loaded, saveGeneral } },
+        { provide: HarnessPreferencesService, useValue: { general, workspace, loaded, saveGeneral, saveWorkspace } },
         { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
       ],
     });
@@ -245,6 +259,76 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     expect(late.mode()).toBe('full');
     late.setMode('nope' as never);
     expect(late.mode()).toBe('full');
+  });
+
+  it('the work folder starts at the stored value', async () => {
+    TestBed.resetTestingModule();
+    configure({}, 'docs/ai');
+    const subject = service();
+    await loaded;
+    expect(subject.workFolder()).toBe('docs/ai');
+
+    TestBed.resetTestingModule();
+    configure({}, '');
+    const fallback = service();
+    await loaded;
+    expect(fallback.workFolder()).toBe('workdocs/ai');
+
+    fallback.setWorkFolder('plans/ai');
+    expect(fallback.workFolder()).toBe('plans/ai');
+  });
+
+  it('stores the work folder before creating the workspace', async () => {
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-new' }), created: true }));
+    const subject = service();
+    subject.setFolder('/tmp/proj');
+    subject.setName('proj');
+    subject.setWorkFolder('docs/ai');
+    subject.setMode('auto');
+
+    await expect(subject.complete()).resolves.toBe(true);
+
+    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'docs/ai' });
+    expect(saveGeneral).toHaveBeenCalledWith({ sessionPermission: 'auto' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/tmp/proj', title: 'proj' });
+    expect(saveWorkspace.mock.invocationCallOrder[0]).toBeLessThan(saveGeneral.mock.invocationCallOrder[0]);
+    expect(saveGeneral.mock.invocationCallOrder[0]).toBeLessThan(api.createWorkspace.mock.invocationCallOrder[0]);
+
+    TestBed.resetTestingModule();
+    configure();
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-empty' }), created: true }));
+    const empty = service();
+    empty.setFolder('/tmp/proj');
+    empty.setWorkFolder('   ');
+    await expect(empty.complete()).resolves.toBe(true);
+    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'workdocs/ai' });
+  });
+
+  it('says why the work folder was refused', async () => {
+    saveWorkspace.mockRejectedValueOnce({ status: 400, error: 'Work folder must be a relative path' });
+    const subject = service();
+    subject.setFolder('/tmp/proj');
+    subject.setWorkFolder('/absolute');
+
+    await expect(subject.complete()).resolves.toBe(false);
+
+    expect(subject.workFolderError()?.key).toBe('onboarding.workspace.workFolder.invalid');
+    expect(subject.error()).toBeNull();
+    expect(saveGeneral).not.toHaveBeenCalled();
+    expect(api.createWorkspace).not.toHaveBeenCalled();
+    expect(subject.workFolder()).toBe('/absolute');
+    expect(subject.folder()).toBe('/tmp/proj');
+    subject.setWorkFolder('docs/ai');
+    expect(subject.workFolderError()).toBeNull();
+
+    TestBed.resetTestingModule();
+    configure();
+    saveWorkspace.mockRejectedValueOnce({ status: 500, error: 'disk full' });
+    const failed = service();
+    failed.setFolder('/tmp/proj');
+    await expect(failed.complete()).resolves.toBe(false);
+    expect(failed.workFolderError()?.key).toBe('onboarding.workspace.error.failed');
+    expect(failed.workFolderError()?.params?.['reason']).toBe('disk full');
   });
 
   it('the panel offers the step with its hooks in the plugin injector', async () => {

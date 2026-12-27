@@ -27,6 +27,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessHomeRowComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessWorkspacesFolderBrowserComponent } from "../folder-browser/folder-browser.component";
 import { DcfHarnessWorkspacesOnboardingService } from "../../services/onboarding.service";
 import type { OnboardingApprovalMode } from "../../services/onboarding.service";
@@ -36,9 +37,10 @@ import type { IOnboardingTheme } from "./theme";
 /**
  * @description First-workspace step content (`ngx-decaf-harness-workspaces-onboarding`)
  * @summary A folder field and its Choose button on one line that open the shared folder browser
- * below; a name that follows the folder until the person types another; and the approval mode with
- * the text of the chosen one below. An error under the folder field marks the field and takes the
- * focus. The step services every rule through {@link DcfHarnessWorkspacesOnboardingService}.
+ * below; a name that follows the folder until the person types another; the approval mode with the
+ * text of the chosen one below; the work folder field with its explanation; and the shared global
+ * folder row of the core plugin. An error under the folder or work folder field marks the field and
+ * takes the focus. The step services every rule through {@link DcfHarnessWorkspacesOnboardingService}.
  * @class DcfHarnessWorkspacesOnboardingComponent
  * @category Harness UI
  */
@@ -55,6 +57,7 @@ import type { IOnboardingTheme } from "./theme";
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
+    DcfHarnessHomeRowComponent,
     DcfHarnessWorkspacesFolderBrowserComponent,
   ],
   templateUrl: "./onboarding.component.html",
@@ -74,6 +77,12 @@ export class DcfHarnessWorkspacesOnboardingComponent {
   readonly nameInputId = `dcf-harness-workspaces-onboarding-name-${generateRandomValue()}`;
   /** Id of the approval mode select, shared with its label. */
   readonly modeSelectId = `dcf-harness-workspaces-onboarding-mode-${generateRandomValue()}`;
+  /** Id of the work folder input, shared with its label. */
+  readonly workFolderInputId = `dcf-harness-workspaces-onboarding-workfolder-${generateRandomValue()}`;
+  /** Id of the helper line of the work folder field. */
+  readonly workFolderHintId = `dcf-harness-workspaces-onboarding-workfolder-hint-${generateRandomValue()}`;
+  /** Id of the error line under the work folder field. */
+  readonly workFolderErrorId = `dcf-harness-workspaces-onboarding-workfolder-error-${generateRandomValue()}`;
 
   /** Whether the shared folder browser is open below the folder line. */
   readonly browserOpen = signal(false);
@@ -90,12 +99,14 @@ export class DcfHarnessWorkspacesOnboardingComponent {
 
   constructor() {
     effect(() => {
-      if (!this.service.error()) return;
+      const workFolderError = this.service.workFolderError();
+      const folderError = this.service.error();
+      if (!workFolderError && !folderError) return;
       untracked(() => {
-        const input = this.host.nativeElement.querySelector<HTMLInputElement>(
-          'ngx-decaf-input[data-testid="onboarding-workspace-folder"] input'
-        );
-        input?.focus();
+        const testId = workFolderError ? "onboarding-workspace-workfolder" : "onboarding-workspace-folder";
+        this.host.nativeElement
+          .querySelector<HTMLInputElement>(`ngx-decaf-input[data-testid="${testId}"] input`)
+          ?.focus();
       });
     });
   }
@@ -108,6 +119,16 @@ export class DcfHarnessWorkspacesOnboardingComponent {
    */
   handleFolderInput(value: unknown): void {
     this.service.setFolder((value ?? "").toString());
+  }
+
+  /**
+   * @description Store a work folder typed in its field
+   * @param {unknown} value - raw value from the input `inputEvent`.
+   * @returns {void}
+   * @method
+   */
+  handleWorkFolderInput(value: unknown): void {
+    this.service.setWorkFolder((value ?? "").toString());
   }
 
   /**

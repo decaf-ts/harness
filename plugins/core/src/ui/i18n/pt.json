@@ -37,5 +37,28 @@
     "end": {
       "error": "Não foi possível salvar. Tente de novo."
     }
+  },
+  "home": {
+    "label": "Pasta global",
+    "description": "Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar.",
+    "change": "Alterar",
+    "newFolder": "Nova pasta",
+    "pathPlaceholder": "/home/voce/harness-home",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "readOnly": "Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui.",
+    "hint": "Passa a valer quando o app reiniciar. A pasta atual continua onde está.",
+    "restart": "Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá.",
+    "inUse": "Em uso",
+    "afterRestart": "Depois de reiniciar",
+    "failed": "Falhou: {reason}",
+    "failedCopy": "Não foi possível mudar para {path}: {reason}. A pasta atual continua em uso.",
+    "errors": {
+      "empty": "Informe o caminho da pasta.",
+      "relative": "Informe o caminho completo da pasta.",
+      "notEmpty": "Escolha uma pasta nova ou vazia.",
+      "insideWorkspace": "Esta pasta está dentro de um workspace. Escolha outra pasta.",
+      "protected": "Esta pasta é protegida. Escolha outra pasta."
+    }
   }
 }

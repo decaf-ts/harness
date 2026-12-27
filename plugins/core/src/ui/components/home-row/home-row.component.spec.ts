@@ -1,0 +1,178 @@
+import { provideHttpClient } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
+import type { HarnessHomeState } from "@decaf-ts/harness/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HARNESS_UI_API_BASE } from "../../api/harness-api.service";
+import en from "../../i18n/en.json";
+import { DcfHarnessHomeRowComponent } from "./home-row.component";
+import { harnessHomeRowTheme } from "./theme";
+
+const DEFAULT_HOME = "/home/you/.decaf-harness";
+
+function state(overrides: Partial<HarnessHomeState> = {}): HarnessHomeState {
+  return {
+    home: DEFAULT_HOME,
+    source: "default",
+    readOnly: false,
+    pending: null,
+    restartRequired: false,
+    error: null,
+    defaultHome: DEFAULT_HOME,
+    ...overrides,
+  };
+}
+
+describe("DcfHarnessHomeRowComponent", () => {
+  let fixture: ComponentFixture<DcfHarnessHomeRowComponent>;
+  let http: HttpTestingController;
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const find = <T extends Element = HTMLElement>(selector: string): T | null =>
+    root().querySelector<T>(selector);
+  const click = (testId: string): void => {
+    find<HTMLElement>(`[data-testid="${testId}"] button`)?.click();
+    fixture.detectChanges();
+  };
+  const input = (): HTMLInputElement =>
+    find<HTMLInputElement>('ngx-decaf-input[data-testid="home-path-input"] input')!;
+  const type = (value: string): void => {
+    input().value = value;
+    input().dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+  };
+
+  async function mount(current: HarnessHomeState): Promise<void> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessHomeRowComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: HARNESS_UI_API_BASE, useValue: "/api" },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", { home: en.home });
+    translate.use("en");
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(DcfHarnessHomeRowComponent);
+    fixture.detectChanges();
+    http.expectOne("/api/harness-home").flush(current);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    http?.verify();
+  });
+
+  it("draws the global folder row closed and open", async () => {
+    await mount(state());
+    expect(find('[data-testid="home-label"]')?.textContent?.trim()).toBe("Global folder");
+    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+    expect(find('[data-testid="home-path-input"]')).toBeNull();
+    expect(find('[data-testid="home-change"] button')).toBeTruthy();
+    const rendered: HTMLElement[] = Array.from(root().querySelectorAll<HTMLElement>("*"));
+
+    click("home-change");
+    expect(find('[data-testid="home-path-input"]')).toBeTruthy();
+    expect(find('[data-testid="home-hint"]')?.textContent).toContain("restarts");
+    expect(input().value).toBe(DEFAULT_HOME);
+    rendered.push(...Array.from(root().querySelectorAll<HTMLElement>("*")));
+    for (const slot of Object.values(harnessHomeRowTheme)) {
+      if (["pairs", "pair", "pairLabel"].includes(Object.entries(harnessHomeRowTheme).find(([, value]) => value === slot)?.[0] ?? "")) {
+        continue;
+      }
+      const tokens = slot.split(/\s+/).filter(Boolean);
+      expect(
+        rendered.some((candidate) => tokens.every((token) => candidate.classList.contains(token))),
+        `theme slot classes: ${slot}`
+      ).toBeTruthy();
+    }
+
+    click("home-cancel");
+    expect(find('[data-testid="home-path-input"]')).toBeNull();
+    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+  });
+
+  it("shows the read-only state set by the environment variable", async () => {
+    await mount(
+      state({
+        home: "/custom/from-env",
+        source: "env",
+        readOnly: true,
+      })
+    );
+    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe("/custom/from-env");
+    expect(find('[data-testid="home-readonly"]')?.textContent).toContain("HARNESS__HOME");
+    expect(find('[data-testid="home-change"]')).toBeNull();
+  });
+
+  it("says that a saved change waits for a restart", async () => {
+    await mount(state());
+    click("home-change");
+    type("/home/you/new-harness-home");
+    click("home-save");
+    const request = http.expectOne("/api/harness-home");
+    expect(request.request.method).toBe("PUT");
+    expect(request.request.body).toEqual({ path: "/home/you/new-harness-home" });
+    request.flush(
+      state({
+        pending: "/home/you/new-harness-home",
+        restartRequired: true,
+      })
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+    expect(find('[data-testid="home-pending"]')?.textContent?.trim()).toBe("/home/you/new-harness-home");
+    expect(find('[data-testid="home-restart"]')?.textContent).toContain("restarts");
+    expect(find('[data-testid="home-path-input"]')).toBeNull();
+    const rendered = Array.from(root().querySelectorAll<HTMLElement>("*"));
+    for (const slot of [harnessHomeRowTheme.pairs, harnessHomeRowTheme.pair, harnessHomeRowTheme.pairLabel]) {
+      const tokens = slot.split(/\s+/).filter(Boolean);
+      expect(
+        rendered.some((candidate) => tokens.every((token) => candidate.classList.contains(token))),
+        `theme slot classes: ${slot}`
+      ).toBeTruthy();
+    }
+  });
+
+  it("shows the reason of a refused folder and of a failed copy", async () => {
+    await mount(state());
+    click("home-change");
+    type("/home/you/project/sub");
+    click("home-save");
+    const refused = http.expectOne("/api/harness-home");
+    refused.flush(
+      { status: 400, reason: "HARNESS_HOME_INSIDE_WORKSPACE", error: "inside a workspace" },
+      { status: 400, statusText: "Bad Request" }
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(find('[data-testid="home-error"]')?.textContent).toContain("inside a workspace");
+    expect(find('[data-testid="home-path-input"]')).toBeTruthy();
+
+    fixture.destroy();
+    http.verify();
+    await mount(
+      state({
+        pending: "/home/you/new-harness-home",
+        restartRequired: true,
+        error: "disk full",
+      })
+    );
+    expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("disk full");
+    expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("/home/you/new-harness-home");
+    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+  });
+});

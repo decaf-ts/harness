@@ -68,6 +68,9 @@ export type {
   IHarnessOnboardingTheme,
   IHarnessOnboardingWizardTheme,
 } from "./components/onboarding/theme";
+export { DcfHarnessHomeRowComponent } from "./components/home-row/home-row.component";
+export { harnessHomeRowTheme } from "./components/home-row/theme";
+export type { HomeRowErrorText, IHarnessHomeRowTheme } from "./components/home-row/theme";
 export { DcfHarnessOnboardingRowComponent } from "./components/onboarding-row/onboarding-row.component";
 export { harnessOnboardingRowTheme } from "./components/onboarding-row/theme";
 export type { IHarnessOnboardingRowTheme } from "./components/onboarding-row/theme";

@@ -155,6 +155,12 @@
       },
       "error": {
         "failed": "It failed: {reason}"
+      },
+      "workFolder": {
+        "label": "Work folder",
+        "placeholder": "workdocs/ai",
+        "description": "Where the AI keeps documents, plans and specs, relative to the workspace. Created when the AI first writes there.",
+        "invalid": "Use a relative path inside the workspace."
       }
     }
   }

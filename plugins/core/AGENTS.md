@@ -86,6 +86,12 @@
   with its alert when it cannot.
 - `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
   `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
+- `plugins/core/src/ui/components/home-row/`: `ngx-decaf-harness-home-row`, the row of the global folder of the harness
+  (`GET`/`PUT /harness-home`), shared by the onboarding step 3 and Settings > General (drawn as the `above` component of
+  the General preferences group in `settings-tabs.ts`): closed with the current path and "Alterar" (no button when
+  `HARNESS__HOME` sets the folder, read-only sentence), open with the full path field ("Salvar"/"Cancelar"), waiting for a
+  restart (in use / after restart), and the reason of a refused path or a failed copy. The server applies a chosen folder
+  at the next start (`src/backend/core/home/`); the row copies nothing.
 - `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
   "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
   the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.
