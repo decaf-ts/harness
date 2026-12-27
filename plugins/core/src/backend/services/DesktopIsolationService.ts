@@ -17,12 +17,21 @@ interface SandboxPolicyProbe {
   ): Promise<unknown>;
 }
 
+/** Whether an error is the sandbox runner failing to create its namespace. */
+function isNamespaceRefusal(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /namespace/i.test(message);
+}
+
 /**
  * @description Whether the desktop app can isolate commands
- * @summary Probes the active OS sandbox runner once with a confined `true` command in a
- * read-only profile and keeps the answer for the life of the process. When the runner refuses the
- * probe, the refusal is written to the log once as one line; the application shows the same
- * notice through its notices service.
+ * @summary Probes the active OS sandbox runner with a confined `true` command in a
+ * read-only profile. A confirmed `true` is kept for the life of the process; a
+ * refusal is asked again on the next call, so loading the AppArmor rule and asking
+ * again recovers without a restart. Only a namespace refusal writes the refused
+ * notice to the log once per refusal; another failure (for example the sandbox
+ * plugin turned off) is logged with its own reason and thrown. The application
+ * shows the notice through its notices service.
  * @class DesktopIsolationService
  * @extends Service
  * @category Plugins
@@ -35,12 +44,15 @@ export class DesktopIsolationService extends Service {
    * @description Whether the confined modes can isolate commands on this computer
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<boolean>} `true` when the sandbox runner can create its namespace;
-   * `false` when it cannot, which is also logged once.
+   * `false` when the namespace cannot be created, which is also logged once.
+   * @throws {unknown} another failure of the sandbox runner other than a namespace refusal; it
+   * is not reported as the isolation notice.
    * @method isolated
    */
   async isolated(...args: MaybeContextualArg<any>): Promise<boolean> {
     const { log } = (await this.logCtx(args, "isolated", true)).for(this.isolated);
-    this.answer ??= (async () => {
+    if (this.answer) return this.answer;
+    const pending = (async () => {
       try {
         const policy = Service.get("harness-sandbox-policy") as unknown as SandboxPolicyProbe;
         await policy.confine(
@@ -50,11 +62,24 @@ export class DesktopIsolationService extends Service {
           ...args
         );
         return true;
-      } catch {
-        log.warn(DESKTOP_ISOLATION_REFUSED_MESSAGE);
-        return false;
+      } catch (error: unknown) {
+        if (isNamespaceRefusal(error)) {
+          log.warn(DESKTOP_ISOLATION_REFUSED_MESSAGE);
+          return false;
+        }
+        const reason = error instanceof Error ? error.message : String(error ?? "");
+        log.warn(`The desktop isolation check failed: ${reason}`);
+        throw error;
       }
     })();
-    return this.answer;
+    this.answer = pending;
+    try {
+      const isolated = await pending;
+      if (!isolated) this.answer = undefined;
+      return isolated;
+    } catch (error) {
+      this.answer = undefined;
+      throw error;
+    }
   }
 }

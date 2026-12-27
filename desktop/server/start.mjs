@@ -94,9 +94,26 @@ process.stdin.on("close", () => {
 });
 process.stdout.write(`${JSON.stringify({ event: "ready", port: server.port })}\n`);
 // The desktop choices go to the shell as a `settings` line now and after every save.
-const { Service } = await import("@decaf-ts/core");
-const generalSettings = Service.get("harness-general-settings");
-await generalSettings.attachDesktopSettings(({ closeToTray, startWithComputer }) => {
-  process.stdout.write(`${JSON.stringify({ event: "settings", closeToTray, startWithComputer })}\n`);
-});
+let Service;
+try {
+  ({ Service } = await import("@decaf-ts/core"));
+  const generalSettings = Service.get("harness-general-settings");
+  await generalSettings.attachDesktopSettings(({ closeToTray, startWithComputer }) => {
+    process.stdout.write(`${JSON.stringify({ event: "settings", closeToTray, startWithComputer })}\n`);
+  });
+} catch (error) {
+  // The window is already open: a failed settings read must not end the server.
+  console.error(`Could not read the desktop settings: ${error?.message ?? String(error)}`);
+  process.stdout.write(
+    `${JSON.stringify({ event: "settings", closeToTray: true, startWithComputer: false })}\n`
+  );
+}
+// Criterion 39: the isolation line is written at start, also when no page asks.
+try {
+  if (!Service) ({ Service } = await import("@decaf-ts/core"));
+  const isolation = Service.get("harness-desktop-isolation");
+  if (isolation && typeof isolation.isolated === "function") await isolation.isolated();
+} catch (error) {
+  console.error(`Could not check the desktop isolation: ${error?.message ?? String(error)}`);
+}
 await closing;

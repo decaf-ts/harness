@@ -153,7 +153,9 @@ export class GeneralSettingsService extends Service {
   /**
    * @description Tell a listener the two desktop choices
    * @summary The listener receives the stored choices at once (the defaults when no row exists)
-   * and again after every save, so the desktop shell follows a change with no restart.
+   * and again after every save, so the desktop shell follows a change with no restart. The
+   * first read runs in the same queue as saves, so a save in flight is never followed by older
+   * values.
    * @param {DesktopSettingsListener} listener - receives `closeToTray` and `startWithComputer`.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<void>} resolves once the listener received the current choices.
@@ -164,8 +166,10 @@ export class GeneralSettingsService extends Service {
   ): Promise<void> {
     await this.logCtx(args, "attachDesktopSettings", true);
     this.desktopListener = listener;
-    const row = await this.row(...args);
-    this.applyDesktopSettings(generalSettingsValues(row ?? undefined));
+    await this.exclusive(async () => {
+      const row = await this.row(...args);
+      this.applyDesktopSettings(generalSettingsValues(row ?? undefined));
+    });
   }
 
   /**

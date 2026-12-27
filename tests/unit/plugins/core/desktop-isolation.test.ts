@@ -63,10 +63,13 @@ describe("desktop isolation notice", () => {
     lookup.mockRestore();
   });
 
-  it("answers not isolated and logs one line once when the runner cannot create its namespace", async () => {
-    const confine = vi.fn(async () => {
-      throw new Error("bwrap: Creating new namespace failed: Operation not permitted");
-    });
+  it("asks again after a namespace refusal and recovers once the rule is loaded", async () => {
+    const confine = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("bwrap: Creating new namespace failed: Operation not permitted")
+      )
+      .mockResolvedValueOnce({ enforcement: "full" });
     const lookup = vi.spyOn(Service, "get").mockImplementation(((key: unknown) =>
       key === "harness-sandbox-policy" ? { confine } : undefined) as never);
     const warn = vi.fn();
@@ -75,10 +78,33 @@ describe("desktop isolation notice", () => {
       for: () => ({ log: { warn } }),
     } as never);
     await expect(service.isolated()).resolves.toBe(false);
-    await expect(service.isolated()).resolves.toBe(false);
-    expect(confine).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(DESKTOP_ISOLATION_REFUSED_MESSAGE);
+    await expect(service.isolated()).resolves.toBe(true);
+    expect(confine).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // A confirmed answer stays for the life of the process.
+    await expect(service.isolated()).resolves.toBe(true);
+    expect(confine).toHaveBeenCalledTimes(2);
+    lookup.mockRestore();
+  });
+
+  it("does not report another sandbox failure as a missing namespace", async () => {
+    const confine = vi.fn(async () => {
+      throw new Error(
+        'the sandbox runner reported "partial" enforcement for the confined mode "read-only"; refusing to run the command unconfined'
+      );
+    });
+    const lookup = vi.spyOn(Service, "get").mockImplementation(((key: unknown) =>
+      key === "harness-sandbox-policy" ? { confine } : undefined) as never);
+    const warn = vi.fn();
+    const service = Object.create(DesktopIsolationService.prototype) as DesktopIsolationService;
+    vi.spyOn(service, "logCtx").mockResolvedValue({
+      for: () => ({ log: { warn } }),
+    } as never);
+    await expect(service.isolated()).rejects.toThrow(/partial/);
+    expect(warn).not.toHaveBeenCalledWith(DESKTOP_ISOLATION_REFUSED_MESSAGE);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("partial"));
     lookup.mockRestore();
   });
 

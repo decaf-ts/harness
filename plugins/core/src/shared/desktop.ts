@@ -14,4 +14,4 @@ export const DESKTOP_ISOLATION_NOTICE_KEY = "desktop.isolation.refused";
  * @const DESKTOP_ISOLATION_REFUSED_MESSAGE
  */
 export const DESKTOP_ISOLATION_REFUSED_MESSAGE =
-  "Commands are refused in the confined modes: the isolation program cannot create its namespace. Load the AppArmor rule (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap) or reinstall decaf-harness to allow it.";
+  "Commands are refused in the confined modes: the isolation program cannot create its namespace. Load the AppArmor rule (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap), or reinstall decaf-harness to create it, then restart the app.";

@@ -43,9 +43,7 @@ describe("general settings rules", () => {
       closeToTray: true,
       startWithComputer: false,
     });
-    expect(
-      generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })
-    ).toMatchObject({
+    expect(generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })).toEqual({
       fontSize: 18,
       busySend: "queue",
       harnessName: "",
@@ -293,6 +291,26 @@ describe("GeneralSettingsService", () => {
     await service.attachCommandEnvironmentFilter(applyRead);
     expect(applied.at(-1)).toEqual(["TOKEN"]);
     observe.mockRestore();
+  });
+
+  test("the first desktop read waits for a save in flight", async () => {
+    const seen: Array<{ closeToTray: boolean; startWithComputer: boolean }> = [];
+    let release!: () => void;
+    const inFlight = new Promise<void>((done) => (release = done));
+    const originalWrites = (service as unknown as { writes: Promise<unknown> }).writes;
+    (service as unknown as { writes: Promise<unknown> }).writes = inFlight;
+    (service as unknown as { row: () => Promise<unknown> }).row = vi.fn(async () => ({
+      closeToTray: false,
+      startWithComputer: true,
+    }));
+    const attached = service.attachDesktopSettings((value) => seen.push(value));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(seen).toEqual([]);
+    release();
+    await attached;
+    expect(seen).toEqual([{ closeToTray: false, startWithComputer: true }]);
+    delete (service as unknown as { row?: unknown }).row;
+    (service as unknown as { writes: Promise<unknown> }).writes = originalWrites;
   });
 
   test("desktop choices of the general settings", async () => {
