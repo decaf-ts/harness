@@ -90,7 +90,10 @@ export type ChildLineDecision =
 export interface ForegroundChildOptions {
   readonly binary: string;
   readonly args: readonly string[];
-  readonly env: NodeJS.ProcessEnv;
+  /** Builder from `ctx.commandEnvironment`; the child environment comes only from it. */
+  readonly childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
+  /** Explicit entries or removals passed to the builder. */
+  readonly env?: NodeJS.ProcessEnv;
   readonly startTimeoutMs: number;
   readonly timeoutReason: string | ((helpers: ChildOutputHelpers) => string);
   readonly signal?: AbortSignal;
@@ -129,11 +132,12 @@ export function spawnForegroundChild(options: ForegroundChildOptions): Promise<F
     const exitListeners = new Set<(info: WayExitInfo) => void>();
     let exited = false;
     let exitInfo: WayExitInfo = { code: null, signal: null, output: "" };
+    const env = options.childEnvironment(options.env);
     const child: ChildProcess = spawn(options.binary, [...options.args], {
       stdio: ["ignore", "pipe", "pipe"],
       shell: false,
       windowsHide: true,
-      env: options.env,
+      env,
     });
 
     const kill = (): void => {

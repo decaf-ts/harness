@@ -383,11 +383,11 @@ export class CloudflareWay implements ConnectionWay {
     for (const name of Object.keys(source)) {
       if (name.startsWith("TUNNEL_")) tunnelOverrides[name] = undefined;
     }
-    const env = this.options.childEnvironment({
+    const env = {
       ...tunnelOverrides,
       TUNNEL_TOKEN: token,
       HARNESS_REMOTE_CHILD_OWNER: this.owner,
-    });
+    };
     const args = [
       "tunnel",
       "--config",
@@ -404,6 +404,7 @@ export class CloudflareWay implements ConnectionWay {
     const result = await spawnForegroundChild({
       binary,
       args,
+      childEnvironment: this.options.childEnvironment,
       env,
       startTimeoutMs: this.startTimeoutMs,
       timeoutReason: (helpers: ChildOutputHelpers): string =>

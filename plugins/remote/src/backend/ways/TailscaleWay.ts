@@ -529,9 +529,10 @@ export class TailscaleWay implements ConnectionWay {
     const result = await spawnForegroundChild({
       binary,
       args,
-      env: this.options.childEnvironment({
+      childEnvironment: this.options.childEnvironment,
+      env: {
         HARNESS_REMOTE_CHILD_OWNER: this.owner,
-      }),
+      },
       startTimeoutMs: this.startTimeoutMs,
       timeoutReason: `Tailscale did not start serving within ${Math.round(this.startTimeoutMs / 1000)} s`,
       ...(plan.signal ? { signal: plan.signal } : {}),
