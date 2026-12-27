@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@decaf-ts/harness-chat/ui';
 import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
 import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
@@ -1821,7 +1822,8 @@ describe('WorkspaceService unsent drafts across reloads', () => {
   const read = (workspaceId: string, conversationId: string): string | null =>
     localStorage.getItem(workspaceDraftStorageKey(workspaceId, conversationId));
 
-  const build = (workspaceId = 'ws-1', sessionId: string | null = 'source'): WorkspaceService => {
+  /** Builds the page again; with `transport` the chat is the real `AgentChatService` over it. */
+  const build = (workspaceId = 'ws-1', sessionId: string | null = 'source', transport?: object): WorkspaceService => {
     TestBed.resetTestingModule();
     engine = {
       running: signal(false),
@@ -1844,7 +1846,13 @@ describe('WorkspaceService unsent drafts across reloads', () => {
           },
         },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
-        { provide: HARNESS_CHAT_ENGINE, useValue: engine },
+        ...(transport
+          ? [
+              AgentChatService,
+              { provide: AGENT_CHAT_TRANSPORT, useValue: transport },
+              { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
+            ]
+          : [{ provide: HARNESS_CHAT_ENGINE, useValue: engine }]),
       ],
     });
     service = TestBed.inject(WorkspaceService);
@@ -2609,43 +2617,269 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expectNewConversationKept(id, service.takeComposerDraft());
   });
 
-  it('C25 keeps a new conversation whose first message is on its way when the server answers 404', async () => {
-    build('ws-1', null);
-    let release!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    engine.send = vi.fn(async () => pending);
-    await service.newSession();
-    const id = service.activeSessionId()!;
-    service.keepDraft(id, { text: 'first message on its way', attachments: [] });
-    await waitForDraft('ws-1', id, 'first message on its way');
-    const sending = service.sendMessage('first message on its way');
-    await vi.waitFor(() => expect(engine.send).toHaveBeenCalled());
-    const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
-    api.getSession.mockRejectedValue(gone);
-    api.history.mockRejectedValue(gone);
-    reconnect();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(service.activeSessionId()).toBe(id);
-    expect(service.draftSessionId()).toBeNull();
-    expect(service.openTabs()).toEqual([{ sessionId: id, title: '' }]);
-    expect(read('ws-1', id)).toContain('first message on its way');
-    release();
-    await sending;
-  });
+  describe('a conversation is deleted only by the word of the server', () => {
+    /** Conversations the server has; every other id is a 404 from the start. */
+    let onServer: Set<string>;
+    const settle = (ms = 60): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+    const gone = (): Error => Object.assign(new Error('Session not found'), { code: 404, status: 404 });
+    const offline = (): Error => Object.assign(new Error('offline'), { status: 0 });
+    const file = (name: string): never =>
+      ({ id: `attachment:${name}`, name, mime: 'text/plain', size: 5, attachmentId: `stored-${name}` }) as never;
 
-  it('C25 forgetDeletedSession never takes an unsent new conversation', async () => {
-    build('ws-1', null);
-    await service.newSession();
-    const id = service.activeSessionId()!;
-    service.keepDraft(id, { text: 'typed before the notice', attachments: [] });
-    await waitForDraft('ws-1', id, 'typed before the notice');
-    service.forgetDeletedSession(id);
-    expect(service.activeSessionId()).toBe(id);
-    expect(service.draftSessionId()).toBeNull();
-    expect(service.openTabs()).toEqual([{ sessionId: id, title: '' }]);
-    expect(read('ws-1', id)).toContain('typed before the notice');
+    /** Transport of the real chat: each send takes the next answer, and waits when there is none. */
+    const transportOf = (...answers: Array<() => Promise<unknown>>) => ({
+      send: vi.fn(() => (answers.shift() ?? (() => new Promise(() => undefined)))()),
+      stream: vi.fn(),
+      cancel: vi.fn(async () => undefined),
+      stop: vi.fn(async () => true),
+      detach: vi.fn(),
+    });
+
+    const compose = (conversation: string, text: string, attachments: never[] = []): (() => void) =>
+      service.registerComposer({
+        conversation: () => conversation,
+        read: () => ({ text, attachments }),
+        show: vi.fn(),
+        mayFocus: () => true,
+      });
+
+    const liveEvent = (sessionId: string): void =>
+      service.recordLiveFrame({
+        kind: 'session',
+        channel: 'session/event',
+        sessionId,
+        data: { id: `${sessionId}:0`, sessionId, seq: 0, type: 'user/message', payload: { id: 'u1', content: 'first', role: 'user' }, ts: 0 },
+      } as never);
+
+    beforeEach(() => {
+      onServer = new Set();
+      api.getSession.mockImplementation(async (sessionId: string) => {
+        if (!onServer.has(sessionId)) throw gone();
+        return { sessionId, running: false, pendingMessages: [] };
+      });
+      api.history.mockImplementation((async (sessionId: string) => {
+        if (!onServer.has(sessionId)) throw gone();
+        return [];
+      }) as never);
+      api.listSessions.mockImplementation((async () => [...onServer].map((id) => row(id, id))) as never);
+    });
+
+    afterEach(() => {
+      api.listSessions.mockReset().mockResolvedValue([]);
+    });
+
+    const expectKept = (id: string): void => {
+      expect(service.activeSessionId()).toBe(id);
+      expect(service.openTabs().map((tab) => tab.sessionId)).toEqual([id]);
+    };
+
+    it.each(['loaded again', 'opened in a second tab'])('keeps a new conversation whose address is %s', async (how) => {
+      build('ws-1', null, transportOf());
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      service.noteComposerDraft({ text: 'typed before', attachments: [] });
+      if (how === 'loaded again') window.dispatchEvent(new Event('pagehide'));
+      else await waitForDraft('ws-1', id, 'typed before');
+
+      build('ws-1', null, transportOf());
+      await service.openSession(id, undefined, 'ws-1');
+      expect(service.takeComposerDraft()?.text).toBe('typed before');
+      reconnect();
+      await settle();
+      expectKept(id);
+      expect(read('ws-1', id)).toContain('typed before');
+    });
+
+    it('keeps a refused first message on screen, also after a second reconnection', async () => {
+      build('ws-1', null, transportOf(() => Promise.reject(offline())));
+      const chat = TestBed.inject(AgentChatService);
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      await service.sendMessage('my first long message');
+      await vi.waitFor(() => expect(chat.error()).toBe('offline'));
+      reconnect();
+      await settle();
+      reconnect();
+      await settle();
+      expectKept(id);
+      expect(chat.messages().some((message) => message.content === 'my first long message')).toBe(true);
+    });
+
+    it('keeps a first message on its way and the one queued behind it', async () => {
+      build('ws-1', null, transportOf());
+      const chat = TestBed.inject(AgentChatService);
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      await service.sendMessage('first on its way');
+      await vi.waitFor(() => expect(chat.running()).toBe(true));
+      await service.sendMessage('queued behind it');
+      reconnect();
+      await settle();
+      expectKept(id);
+      expect(chat.messages().some((message) => message.content === 'first on its way')).toBe(true);
+      expect(service.queued().map(({ text }) => text)).toEqual(['queued behind it']);
+      expect(localStorage.getItem(workspaceQueueStorageKey(id))).toContain('queued behind it');
+    });
+
+    it('keeps the text of a first message stopped before it left', async () => {
+      let release!: (view: unknown) => void;
+      const held = new Promise((resolve) => (release = resolve));
+      const permission = api as unknown as { selectSessionPermission?: unknown };
+      permission.selectSessionPermission = vi.fn(() => held);
+      onServer.add('source');
+      const transport = transportOf();
+      try {
+        build('ws-1', null, transport);
+        service.setNewSessionMode('agent');
+        await service.newSession();
+        const id = service.activeSessionId()!;
+        service.keepDraft(id, { text: 'never left', attachments: [] });
+        await waitForDraft('ws-1', id, 'never left');
+        const sending = service.sendMessage('never left').then(() => 'sent', () => 'refused');
+        await settle();
+        const opening = service.openSession('source', 'Source', 'ws-1');
+        await vi.waitFor(() => expect(service.activeSessionId()).toBe('source'));
+        release({ mode: 'agent', enforced: true });
+        expect(await sending).toBe('refused');
+        await opening;
+        expect(transport.send).not.toHaveBeenCalled();
+        await service.openSession(id, undefined, 'ws-1');
+        reconnect();
+        await settle();
+        expect(service.activeSessionId()).toBe(id);
+        expect(read('ws-1', id)).toContain('never left');
+        expect(service.takeComposerDraft()?.text).toBe('never left');
+      } finally {
+        delete permission.selectSessionPermission;
+      }
+    });
+
+    it('obeys a real delete after a refused first message and a good retry', async () => {
+      build('ws-1', null, transportOf(() => Promise.reject(offline())));
+      const chat = TestBed.inject(AgentChatService);
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      await service.sendMessage('one');
+      await vi.waitFor(() => expect(chat.running()).toBe(false));
+      await settle();
+      await service.sendMessage('one');
+      await vi.waitFor(() => expect(chat.running()).toBe(true));
+      notify({ type: 'session-deleted', sessionId: id });
+      expect(service.activeSessionId()).toBeNull();
+      expect(service.openTabs()).toEqual([]);
+    });
+
+    it('obeys a real delete after an attachment of the first message was refused', async () => {
+      const upload = vi.fn().mockRejectedValueOnce(new Error('upload refused')).mockImplementation(async (files: unknown[]) => files);
+      build('ws-1', null, { ...transportOf(), uploadAttachments: upload });
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      const picked = { id: 'attachment:1', name: 'a.txt', mime: 'text/plain', size: 1 } as never;
+      await expect(service.sendMessage('one', [picked])).rejects.toThrow('upload refused');
+      await service.sendMessage('one', [picked]);
+      notify({ type: 'session-deleted', sessionId: id });
+      expect(service.activeSessionId()).toBeNull();
+    });
+
+    it('keeps everything through a cut and a restart of the server', async () => {
+      onServer.add('known');
+      build('ws-1', null, transportOf());
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      service.noteComposerDraft({ text: 'typed in the new one', attachments: [] });
+      await waitForDraft('ws-1', id, 'typed in the new one');
+      build('ws-1', null, transportOf());
+      await service.openSession(id, undefined, 'ws-1');
+      api.getSession.mockRejectedValueOnce(offline());
+      reconnect();
+      await settle();
+      reconnect();
+      await settle();
+      expectKept(id);
+      expect(read('ws-1', id)).toContain('typed in the new one');
+
+      await service.openSession('known', 'Known', 'ws-1');
+      service.noteComposerDraft({ text: 'typed in the known one', attachments: [] });
+      await waitForDraft('ws-1', 'known', 'typed in the known one');
+      api.getSession.mockRejectedValueOnce(Object.assign(new Error('restarting'), { status: 503 }));
+      reconnect();
+      await settle();
+      reconnect();
+      await settle();
+      expect(service.activeSessionId()).toBe('known');
+      expect(read('ws-1', 'known')).toContain('typed in the known one');
+    });
+
+    it('never takes a 404 that arrives after the first message was accepted', async () => {
+      build('ws-1', null, transportOf());
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      await service.sendMessage('first');
+      const refusals: Array<(error: Error) => void> = [];
+      api.getSession.mockImplementation(() => new Promise<never>((_, reject) => refusals.push(reject)));
+      reconnect();
+      onServer.add(id);
+      liveEvent(id);
+      for (const answer of refusals) answer(gone());
+      await settle();
+      expectKept(id);
+    });
+
+    it('leaves a conversation begun here that was stored and then deleted while the tab slept', async () => {
+      build('ws-1', null, transportOf());
+      await service.newSession();
+      const id = service.activeSessionId()!;
+      await service.sendMessage('first');
+      onServer.add(id);
+      liveEvent(id);
+      onServer.delete(id);
+      reconnect();
+      await vi.waitFor(() => expect(service.activeSessionId()).toBeNull());
+      expect(service.openTabs()).toEqual([]);
+    });
+
+    it.each(['a 404 after the tab slept', 'the notice', 'the answer to the delete'])(
+      'takes what was typed, queued and attached to a new conversation when the open one is deleted by %s',
+      async (how) => {
+        onServer.add('source');
+        build('ws-1', null, transportOf());
+        const chat = TestBed.inject(AgentChatService);
+        saveDraft(localStorage, 'ws-1', '', 'already waiting');
+        await service.openSession('source', 'Source', 'ws-1');
+        await service.sendMessage('being answered');
+        await vi.waitFor(() => expect(chat.running()).toBe(true));
+        await service.sendMessage('queued one', [file('queued.txt')]);
+        const dispose = compose('source', 'half written', [file('draft.txt')]);
+        onServer.delete('source');
+        if (how === 'the notice') notify({ type: 'session-deleted', sessionId: 'source' });
+        else if (how === 'the answer to the delete') service.forgetDeletedSession('source');
+        else reconnect();
+        await vi.waitFor(() => expect(service.activeSessionId()).toBeNull());
+        dispose();
+
+        const whole = 'already waiting\n\nqueued one\n\nhalf written';
+        expect(loadStoredDraft(localStorage, 'ws-1', '').text).toBe(whole);
+        const draft = service.takeComposerDraft();
+        expect(draft?.text).toBe(whole);
+        expect(draft?.attachments.map(({ name }) => name)).toEqual(['queued.txt', 'draft.txt']);
+        expect(service.queued()).toEqual([]);
+        expect(service.openTabs()).toEqual([]);
+        expect(read('ws-1', 'source')).toBeNull();
+        expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+      }
+    );
+
+    it('does not write the same text twice when two tabs had the deleted conversation open', async () => {
+      onServer.add('source');
+      for (let tab = 0; tab < 2; tab += 1) {
+        build('ws-1', null, transportOf());
+        await service.openSession('source', 'Source', 'ws-1');
+        const dispose = compose('source', 'half written');
+        notify({ type: 'session-deleted', sessionId: 'source' });
+        dispose();
+      }
+      expect(service.takeComposerDraft()?.text).toBe('half written');
+    });
   });
 
   it('C21 a session-title notice that changes nothing leaves the sessions and tabs signals as they are', async () => {
