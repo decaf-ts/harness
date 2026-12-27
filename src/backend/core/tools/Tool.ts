@@ -111,6 +111,11 @@ export interface ConcurrencyLimits {
   maxConcurrent?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /**
+   * Names of the tools offered to this turn, by canonical name; a call to any
+   * other tool is refused after alias resolution and before the guards.
+   */
+  toolNames?: readonly string[];
 }
 
 /**

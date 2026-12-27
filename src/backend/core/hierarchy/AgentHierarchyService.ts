@@ -9,7 +9,7 @@ import {
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
 import { AgentProfileService } from "../studio/AgentProfileService";
-import type { AgentProfileView } from "../studio/types";
+import type { AgentRuntime } from "../../../shared/agents";
 import { AgentHierarchy, AgentHierarchyNode } from "./models";
 import {
   HierarchyError,
@@ -901,9 +901,9 @@ export class AgentHierarchyService extends Service {
     agentProfileId: string,
     field: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<AgentProfileView> {
+  ): Promise<AgentRuntime> {
     try {
-      return await this.profiles.get(agentProfileId, ...args);
+      return await this.profiles.runtimeOf(agentProfileId, undefined, undefined, ...args);
     } catch (error: unknown) {
       if (error instanceof HarnessError && error.code === 404) {
         throw new HierarchyValidationError(
@@ -1123,10 +1123,8 @@ export class AgentHierarchyService extends Service {
     }
     for (const group of childrenOf.values()) group.sort(compareSiblings);
 
-    const cache = new Map<string, AgentProfileView>();
-    const profileOf = async (
-      agentProfileId: string
-    ): Promise<AgentProfileView> => {
+    const cache = new Map<string, AgentRuntime>();
+    const profileOf = async (agentProfileId: string): Promise<AgentRuntime> => {
       const cached = cache.get(agentProfileId);
       if (cached) return cached;
       const profile = await this.assertProfile(
@@ -1147,15 +1145,15 @@ export class AgentHierarchyService extends Service {
       );
       return {
         nodeId: node.id,
-        agentProfileId: profile.id,
-        name: profile.name,
+        agentProfileId: profile.agentId,
+        name: profile.name ?? profile.agentId,
         description: profile.description,
-        persona: profile.persona ?? "",
-        provider: profile.provider,
-        model: profile.model ?? "",
-        cheapModel: profile.cheapModel,
-        fallbackModel: profile.fallbackModel,
-        tools: Array.isArray(profile.tools) ? [...profile.tools] : [],
+        persona: profile.persona ?? profile.systemPrompt,
+        provider: profile.route.provider || undefined,
+        model: profile.route.model ?? "",
+        cheapModel: profile.reserves[0]?.model,
+        fallbackModel: profile.reserves[1]?.model,
+        tools: [...profile.tools],
         memory: profile.memory,
         handoff: profile.handoff,
         settings: profile.settings,

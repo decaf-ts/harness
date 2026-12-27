@@ -137,6 +137,10 @@ export interface CreateSessionInput {
   origin?: string;
   /** Number of events inherited from the parent before the child's live writes. */
   inheritedEventCount?: number;
+  /** Agent profile whose conversation this is, when one owns it. */
+  agentProfileId?: string;
+  /** Published agent revision frozen for this conversation; absent is the draft. */
+  agentRevision?: number;
 }
 
 /**
@@ -1325,6 +1329,12 @@ export class SessionLogService extends Service {
           parentSessionId: input.parentSessionId ?? sourceSessionId,
           origin: input.origin ?? "fork",
           inheritedEventCount: prefix.length,
+          ...(source.agentProfileId
+            ? { agentProfileId: source.agentProfileId }
+            : {}),
+          ...(source.agentRevision !== undefined
+            ? { agentRevision: source.agentRevision }
+            : {}),
         },
         ...args
       );
@@ -1965,6 +1975,12 @@ export class SessionLogService extends Service {
       parentSessionId: input.parentSessionId,
       origin: input.origin,
       inheritedEventCount: input.inheritedEventCount,
+      ...(input.agentProfileId
+        ? { agentProfileId: input.agentProfileId }
+        : {}),
+      ...(input.agentRevision !== undefined
+        ? { agentRevision: input.agentRevision }
+        : {}),
       ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
     try {

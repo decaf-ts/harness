@@ -2,7 +2,8 @@
  * @module shared/agents/call-name
  * @description Call name of an agent, used to call it by name from a conversation.
  * @summary Pure: lower-case letters without accents, runs of other characters turned into
- * one `-`; equal names are told apart by the first four characters of the older id.
+ * one `-`; equal names keep the base for the older agent and add the first four characters
+ * of the newer agent's id to the others.
  */
 
 /**

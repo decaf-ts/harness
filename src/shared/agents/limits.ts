@@ -77,3 +77,49 @@ export const AGENT_CONVERSATIONAL_REPLY_STYLE_TEXT =
  * @category Agents
  */
 export const AGENT_DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+
+/**
+ * @description Environment variable that sets the output-token ceiling of one call
+ * @const AGENT_OUTPUT_TOKENS_CEILING_ENV
+ * @category Agents
+ */
+export const AGENT_OUTPUT_TOKENS_CEILING_ENV =
+  "HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL";
+
+/**
+ * @description Output-token ceiling of the server for one call
+ * @summary The one reader of {@link AGENT_OUTPUT_TOKENS_CEILING_ENV}: a positive
+ * number from the environment, else the maximum of {@link AGENT_PROFILE_LIMITS.maxTokens}.
+ * @return {number} the ceiling of output tokens for one call.
+ * @function agentOutputTokensCeiling
+ * @category Agents
+ */
+export function agentOutputTokensCeiling(): number {
+  const runtime = (
+    globalThis as typeof globalThis & {
+      process?: { env?: Record<string, string | undefined> };
+    }
+  ).process;
+  const parsed = Number(runtime?.env?.[AGENT_OUTPUT_TOKENS_CEILING_ENV]);
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : AGENT_PROFILE_LIMITS.maxTokens.max;
+}
+
+/**
+ * @description Output limit sent in one call of an agent
+ * @summary The smallest between the agent's `maxTokens` (or the fallback when it
+ * sets none) and {@link agentOutputTokensCeiling}.
+ * @param {number} [agentMaxTokens] - the agent's output limit.
+ * @param {number} [fallback] - limit used when the agent sets none; defaults to
+ * {@link AGENT_DEFAULT_MAX_OUTPUT_TOKENS}.
+ * @return {number} the output limit of the call.
+ * @function agentOutputLimit
+ * @category Agents
+ */
+export function agentOutputLimit(
+  agentMaxTokens?: number,
+  fallback: number = AGENT_DEFAULT_MAX_OUTPUT_TOKENS
+): number {
+  return Math.min(agentMaxTokens ?? fallback, agentOutputTokensCeiling());
+}

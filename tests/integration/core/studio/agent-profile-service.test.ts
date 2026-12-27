@@ -56,7 +56,7 @@ describe("AgentProfileService contract over a RAM adapter", () => {
       second.id,
     ]);
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(fetched.persona).toBe("You are a careful reviewer.");
 
     const updated = await unit.agents.update(created.id, {
@@ -70,7 +70,7 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     expect(updated.revision).toBe(0);
 
     await unit.agents.remove(created.id);
-    await expect(unit.agents.get(created.id)).rejects.toBeInstanceOf(
+    await expect(unit.agents.getStored(created.id)).rejects.toBeInstanceOf(
       AgentProfileNotFoundError
     );
   });
@@ -89,7 +89,7 @@ describe("AgentProfileService contract over a RAM adapter", () => {
       tools: ["read", "grep"],
     });
 
-    const afterPublish = await unit.agents.get(created.id);
+    const afterPublish = await unit.agents.getStored(created.id);
     expect(afterPublish.revision).toBe(1);
     expect(afterPublish.publishedRevision).toBe(1);
     expect(afterPublish.publishedAt).toBeGreaterThan(0);
@@ -126,26 +126,6 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     await expect(unit.agents.publish(created.id)).rejects.toBeInstanceOf(
       AgentProfileValidationError
     );
-  });
-
-  it("resolves and loads the agent selection used by workflow blocks", async () => {
-    const created = await unit.agents.create(createRequest());
-
-    // The cache is populated by get/list.
-    await unit.agents.get(created.id);
-    expect(unit.agents.resolveAgent(created.id)).toMatchObject({
-      id: created.id,
-      persona: "You are a careful reviewer.",
-      provider: "deepseek",
-      model: "deepseek-chat",
-      cheapModel: "deepseek-chat",
-      fallbackModel: "deepseek-chat",
-    });
-    expect(unit.agents.resolveAgent("missing")).toBeUndefined();
-
-    const loaded = await unit.agents.loadAgentSelection(created.id);
-    expect(loaded).toMatchObject({ id: created.id, model: "deepseek-chat" });
-    expect(await unit.agents.loadAgentSelection("missing")).toBeUndefined();
   });
 
   it("runs the test bench through a stub LLM and records its cost", async () => {

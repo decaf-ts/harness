@@ -78,8 +78,8 @@ export class AgentDelegateTool extends Tool {
       .map(
         (child) =>
           `${child.agentId} (${child.name}${
-            child.description ? ` - ${child.description}` : ""
-          })`
+            child.role ? `, ${child.role}` : ""
+          }${child.description ? ` - ${child.description}` : ""})`
       )
       .join("; ");
     this.description =

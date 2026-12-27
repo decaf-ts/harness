@@ -39,6 +39,15 @@ import { resolveContextWindow } from "../../../shared/session/projections";
 import type { SessionPartialText } from "../../../shared/session/info";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
+import type { AgentProfileService } from "../studio/AgentProfileService";
+import type { PermissionPresetService } from "../interaction/PermissionPresetService";
+import { PERMISSION_MODE_PRESETS } from "../interaction/types";
+import {
+  AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  agentOutputLimit,
+  type AgentRuntime,
+} from "../../../shared/agents";
+import { SKILL_TOOL_NAME } from "../tools/builtin/skill.tool";
 import type {
   LlmChunkHandler,
   LlmFinishReason,
@@ -298,6 +307,8 @@ interface StepPrePayload {
   turnId: string;
   step: number;
   model: AgentModelSelection;
+  /** False when the agent of the conversation asked for no memory. */
+  useMemory?: boolean;
   /**
    * @description User input entering the turn on step 0, before it is committed
    * @summary Present only on step 0. A `agent/pre-step` listener may inspect it
@@ -900,6 +911,38 @@ export class AgentLoopService extends Service {
       this.runTurn
     );
     const session = await this.sessions.getSession(sessionId, ...args);
+    let agentRuntime: AgentRuntime | undefined;
+    if (session.agentProfileId) {
+      const profiles = tryService<AgentProfileService>(
+        "harness-agent-profiles"
+      );
+      if (!profiles) {
+        throw new HarnessError(
+          `The agent profile service is unavailable for session "${sessionId}"`,
+          "AgentProfileUnavailableError",
+          503
+        );
+      }
+      agentRuntime = await profiles.runtimeOf(
+        session.agentProfileId,
+        session.agentRevision,
+        undefined,
+        ...args
+      );
+    }
+    if (agentRuntime?.approvalMode) {
+      const presets = tryService<PermissionPresetService>("harness-permissions");
+      if (presets) {
+        const current = await presets.selection(sessionId, ...args);
+        if (!current.updatedAt) {
+          await presets.select(
+            sessionId,
+            PERMISSION_MODE_PRESETS[agentRuntime.approvalMode],
+            ...args
+          );
+        }
+      }
+    }
     // Without an override the turn runs where the session does: a resumed or
     // delegated turn must not move to the booted provider.
     const selector0 = this.llm instanceof LlmSelector ? this.llm : undefined;
@@ -909,27 +952,37 @@ export class AgentLoopService extends Service {
         : undefined;
     const read = kept && (selector0?.replacedSelection(kept) ?? kept);
     const stored = read && this.llm?.hasProvider(read.provider) ? read : undefined;
-    const agent = this.createAgent(
-      {
-        id: options.agentId,
-        sessionId,
-        model: options.model ?? stored ?? session.model,
-      },
-      ...args
-    );
-    agent.setStatus("running");
-    const entry = agent.enqueue(input);
+    const requestedModel = (():
+      | string
+      | AgentModelSelection
+      | undefined => {
+      if (!agentRuntime) return options.model ?? stored ?? session.model;
+      const route = agentRuntime.route;
+      if (options.model === undefined) {
+        return route.model
+          ? { provider: route.provider || undefined, model: route.model }
+          : undefined;
+      }
+      if (typeof options.model === "string") {
+        return {
+          provider: route.provider || undefined,
+          model: options.model,
+        };
+      }
+      return {
+        ...options.model,
+        provider: options.model.provider ?? (route.provider || undefined),
+      };
+    })();
     const llm = await this.resolveLlm(options, ...args);
     const model = this.normalizeModel(
-      options.model ?? stored ?? agent.model ?? session.model ?? llm.modelName
+      requestedModel ?? stored ?? session.model ?? llm.modelName
     );
     if (!model) {
       throw new HarnessError(
         `Cannot run a turn for session "${sessionId}" without a model`
       );
     }
-    agent.model = model;
-    const turnId = randomUUID();
     const selector = llm instanceof LlmSelector ? llm : undefined;
     const named = {
       provider:
@@ -941,12 +994,73 @@ export class AgentLoopService extends Service {
       ...(selector?.replacedSelection(named) ?? named),
       role: "primary",
     };
+    const narrowedAgent = Boolean(
+      agentRuntime &&
+        (agentRuntime.toolsMode !== "all" || agentRuntime.skills.length > 0)
+    );
+    if (
+      agentRuntime &&
+      narrowedAgent &&
+      this.providerOwnTools(llm, primary.provider)
+    ) {
+      throw new HarnessError(
+        `Agent "${agentRuntime.agentId}" cannot run on provider "${primary.provider}": that program runs its own tools, and the agent chose a list of tools or skills that cannot be handed to it`,
+        "AgentOwnToolsError",
+        400
+      );
+    }
+    const registeredTools = this.tools.list(...args).map((tool) => tool.name);
+    const canonicalOf = (name: string): string =>
+      this.tools.get(name, ...args)?.name ?? name;
+    const allowedToolNames = agentRuntime
+      ? agentToolNames(agentRuntime, registeredTools, canonicalOf, options.toolNames)
+      : options.toolNames
+        ? [...new Set(options.toolNames.map(canonicalOf))]
+        : undefined;
+    const effectiveReserves =
+      options.reserves ??
+      (agentRuntime && agentRuntime.reserves.length > 0
+        ? agentRuntime.reserves
+        : undefined);
+    const effectiveMaxTokens = agentRuntime
+      ? Math.min(
+          agentOutputLimit(
+            agentRuntime.maxTokens,
+            options.maxTokens ?? AGENT_DEFAULT_MAX_OUTPUT_TOKENS
+          ),
+          options.maxTokens ?? Number.POSITIVE_INFINITY
+        )
+      : options.maxTokens;
+    const effectiveSystemPrompt =
+      options.systemPrompt !== undefined
+        ? options.systemPrompt
+        : agentRuntime?.systemPrompt;
+    const skipSelection =
+      agentRuntime && narrowedAgent
+        ? (selection: LlmSelection): string | undefined =>
+            this.providerOwnTools(llm, selection.provider)
+              ? `Skipped reserve "${selection.provider}/${selection.model}": that program runs its own tools, and the agent chose a list of tools or skills that cannot be handed to it`
+              : undefined
+        : undefined;
+    const agent = this.createAgent(
+      {
+        id: agentRuntime?.agentId ?? options.agentId,
+        sessionId,
+        model,
+      },
+      ...args
+    );
+    agent.setStatus("running");
+    agent.model = model;
+    const entry = agent.enqueue(input);
+    const turnId = randomUUID();
     const runId = options.runId ?? turnId;
     const credentialScope = this.credentialScopeOf(options);
-    // A turn without an explicit effort follows the conversation's, as the
-    // session already stores its provider and model.
+    // A turn without an explicit effort follows the runtime, then the session,
+    // as the session already stores its provider and model.
     const reasoningEffort =
       options.reasoningEffort ??
+      (agentRuntime?.effort as LlmReasoningRequest["effort"] | undefined) ??
       ((session as { reasoningEffort?: string }).reasoningEffort as
         | LlmReasoningRequest["effort"]
         | undefined);
@@ -966,6 +1080,7 @@ export class AgentLoopService extends Service {
     let committedSystem: string | undefined;
     let windowRoute: string | undefined;
     let continuations = 0;
+    let turnToolNames = allowedToolNames;
     const attachmentCache = createAttachmentTurnCache();
     const closing = (): boolean => options.signal?.reason === SERVER_CLOSING;
 
@@ -1066,7 +1181,7 @@ export class AgentLoopService extends Service {
           {
             sessionId,
             agentId: agent.id,
-            toolNames: options.toolNames,
+            toolNames: allowedToolNames,
             signal: options.signal,
           },
           ...args
@@ -1081,8 +1196,8 @@ export class AgentLoopService extends Service {
           ...(reasoningEffort
             ? { reasoning: { effort: reasoningEffort } }
             : {}),
-          ...(options.maxTokens !== undefined
-            ? { maxTokens: options.maxTokens }
+          ...(effectiveMaxTokens !== undefined
+            ? { maxTokens: effectiveMaxTokens }
             : {}),
           ...(options.fastMode === true ? { fastMode: true } : {}),
           ...(credentialScope ? { credentialScope } : {}),
@@ -1097,6 +1212,7 @@ export class AgentLoopService extends Service {
             turnId,
             step,
             model,
+            ...(agentRuntime ? { useMemory: agentRuntime.useMemory } : {}),
             ...(step === 0 ? { input: entry.message } : {}),
           },
           ...args
@@ -1119,6 +1235,15 @@ export class AgentLoopService extends Service {
           assembly: preStep?.assembly ?? assembly,
           request: preStep?.request ?? request,
         };
+        if (step === 0 && allowedToolNames !== undefined) {
+          turnToolNames = effective.assembly.tools.map((tool) => tool.name);
+        }
+        if (effective.request === request) {
+          effective.request = {
+            ...request,
+            tools: effective.assembly.tools,
+          };
+        }
 
         if (!inputCommitted) {
           const message = entry.message;
@@ -1188,8 +1313,8 @@ export class AgentLoopService extends Service {
             const systemMessage = {
               id: `system-${turnId}`,
               role: "system" as const,
-              content: options.systemPrompt
-                ? `${effective.assembly.system}\n\n${options.systemPrompt}`
+              content: effectiveSystemPrompt
+                ? `${effective.assembly.system}\n\n${effectiveSystemPrompt}`
                 : effective.assembly.system,
             };
             committedSystem = systemMessage.content;
@@ -1220,7 +1345,7 @@ export class AgentLoopService extends Service {
           prepared,
           ...args
         );
-        const maxTokens = maxTokensOf(contextual?.maxTokens, options.maxTokens);
+        const maxTokens = maxTokensOf(contextual?.maxTokens, effectiveMaxTokens);
         request = {
           ...contextual,
           model: contextual?.model ?? model.model,
@@ -1292,8 +1417,9 @@ export class AgentLoopService extends Service {
             agent.id,
             recordRequestHeader,
             attachmentCache,
-            options.reserves,
+            effectiveReserves,
             options.wrapClient,
+            skipSelection,
             ...args
           );
           response = streamed.response;
@@ -1414,6 +1540,9 @@ export class AgentLoopService extends Service {
               {
                 ...(options.toolLimits ?? {}),
                 ...(options.signal ? { signal: options.signal } : {}),
+                ...(turnToolNames !== undefined
+                  ? { toolNames: turnToolNames }
+                  : {}),
               },
               ...args
             ))
@@ -1707,6 +1836,7 @@ export class AgentLoopService extends Service {
     attachmentCache: AttachmentTurnCache,
     reserves?: readonly { provider: string; model: string }[],
     wrapClient?: (client: LlmServiceLike) => LlmServiceLike,
+    skipSelection?: (selection: LlmSelection) => string | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
     const wrap = (client: LlmServiceLike): LlmServiceLike =>
@@ -1740,17 +1870,17 @@ export class AgentLoopService extends Service {
     }
     // A turn that names another provider than the booted one (or one whose
     // saved settings changed) is sent through that provider's own client.
-    const direct =
-      llm instanceof LlmSelector &&
-      llm.ready &&
-      llm.hasProvider(primary.provider) &&
-      (primary.provider !== llm.provider || llm.hasOverride(primary.provider))
-        ? wrap(await llm.clientFor(primary.provider, primary.model, ...args))
-        : wrap(llm);
     const streamDirect = async (): Promise<{
       response: LlmResponse;
       selection?: LlmSelection;
     }> => {
+      const direct =
+        llm instanceof LlmSelector &&
+        llm.ready &&
+        llm.hasProvider(primary.provider) &&
+        (primary.provider !== llm.provider || llm.hasOverride(primary.provider))
+          ? wrap(await llm.clientFor(primary.provider, primary.model, ...args))
+          : wrap(llm);
       const scoped = this.requestForSelection(request, primary, llm);
       await recordHeader(primary, scoped);
       const outbound = await this.resolveAttachmentBlocks(
@@ -1795,6 +1925,7 @@ export class AgentLoopService extends Service {
             sessionId,
             attachmentCache,
             wrapClient,
+            skipSelection,
             ...args
           ).catch((error: unknown) => {
             if (request.signal?.aborted) throw noFallbackError(error);
@@ -1835,10 +1966,15 @@ export class AgentLoopService extends Service {
     sessionId: string,
     attachmentCache: AttachmentTurnCache,
     wrapClient?: (client: LlmServiceLike) => LlmServiceLike,
+    skipSelection?: (selection: LlmSelection) => string | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
     if (request.signal?.aborted) {
       throw noFallbackError(new LlmServiceError("LLM request was aborted"));
+    }
+    const skipReason = skipSelection?.(selection);
+    if (skipReason) {
+      throw new LlmServiceError(skipReason);
     }
     const scoped = this.requestForSelection(request, selection, llm);
     const client = await this.clientForSelection(llm, selection, ...args);
@@ -1870,6 +2006,15 @@ export class AgentLoopService extends Service {
    * @return {Promise<LlmServiceLike>} the client for this selection.
    * @private
    */
+  private providerOwnTools(llm: LlmServiceLike, provider: string): boolean {
+    const descriptor = llm as unknown as {
+      providerDescriptor?: (id: string) =>
+        | { ownTools?: boolean }
+        | undefined;
+    };
+    return descriptor.providerDescriptor?.(provider)?.ownTools === true;
+  }
+
   private async clientForSelection(
     llm: LlmServiceLike,
     selection: LlmSelection,
@@ -1960,6 +2105,53 @@ function maxTokensOf(
   if (requested === undefined) return limit;
   if (limit === undefined) return requested;
   return Math.min(requested, limit);
+}
+
+const DELEGATION_TOOL_PREFIXES = [
+  "subagent_",
+  "pstack_",
+  "team_",
+  "agent_delegate_",
+];
+
+function isDelegationToolName(name: string): boolean {
+  return DELEGATION_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
+function agentToolNames(
+  runtime: AgentRuntime,
+  registered: readonly string[],
+  canonicalOf: (name: string) => string,
+  extra: readonly string[] | undefined
+): string[] {
+  const registeredSet = new Set(registered);
+  const chosen = runtime.tools
+    .map(canonicalOf)
+    .filter((name) => registeredSet.has(name));
+  let names: string[];
+  if (runtime.toolsMode === "all") {
+    names = [...registered];
+  } else if (runtime.toolsMode === "except") {
+    const excluded = new Set(chosen);
+    names = registered.filter((name) => !excluded.has(name));
+  } else {
+    names = chosen;
+  }
+  names = names.filter((name) => !isDelegationToolName(name));
+  for (const raw of extra ?? []) {
+    const name = canonicalOf(raw);
+    if (registeredSet.has(name) && isDelegationToolName(name)) {
+      if (!names.includes(name)) names.push(name);
+    }
+  }
+  if (
+    runtime.skills.length > 0 &&
+    registeredSet.has(SKILL_TOOL_NAME) &&
+    !names.includes(SKILL_TOOL_NAME)
+  ) {
+    names.push(SKILL_TOOL_NAME);
+  }
+  return [...new Set(names)];
 }
 
 /**

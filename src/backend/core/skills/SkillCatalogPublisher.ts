@@ -5,9 +5,11 @@ import { withHarnessContext } from "../context";
 import { EventBus, type NextHandler } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
 import { AgentLoopService } from "../agent/AgentLoopService";
+import type { AgentProfileService } from "../studio/AgentProfileService";
 import {
   SKILLS_CHANGE_EVENT,
   SkillRegistryService,
+  type SkillCatalogSnapshot,
   type SkillSummary,
 } from "./SkillRegistryService";
 
@@ -411,9 +413,13 @@ export class SkillCatalogPublisher extends Service {
     const { log } = (await this.logCtx(args, "refreshAll", true)).for(
       this.refreshAll
     );
-    const snapshot = await this.buildSnapshot(...args);
-    const digest = snapshot.digest;
+    const base = await this.skills.snapshot(...args);
     for (const sessionId of this.agents.sessionIds(...args)) {
+      const snapshot = this.snapshotOf(
+        base,
+        await this.allowedSkills(sessionId, ...args)
+      );
+      const digest = snapshot.digest;
       const previous = this.digests.get(sessionId);
       if (previous === undefined) {
         this.digests.set(sessionId, digest);
@@ -456,7 +462,7 @@ export class SkillCatalogPublisher extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const snapshot = await this.buildSnapshot(...args);
+    const snapshot = await this.buildSnapshot(sessionId, ...args);
     const last = await this.lastCatalogEvent(sessionId, ...args);
     const normalizedLast = last
       ? normalizeSkillCatalogUpdate(last.payload as Record<string, any>)
@@ -493,7 +499,7 @@ export class SkillCatalogPublisher extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     if (this.digests.has(sessionId)) return;
-    const snapshot = await this.buildSnapshot(...args);
+    const snapshot = await this.buildSnapshot(sessionId, ...args);
     this.digests.set(sessionId, snapshot.digest);
   }
 
@@ -508,6 +514,7 @@ export class SkillCatalogPublisher extends Service {
   }
 
   private async buildSnapshot(
+    sessionId: string | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<{
     catalog: SkillSummary[];
@@ -515,9 +522,28 @@ export class SkillCatalogPublisher extends Service {
     digest: string;
   }> {
     const snapshot = await this.skills.snapshot(...args);
+    return this.snapshotOf(
+      snapshot,
+      sessionId ? await this.allowedSkills(sessionId, ...args) : undefined
+    );
+  }
+
+  private snapshotOf(
+    snapshot: SkillCatalogSnapshot,
+    allowed?: readonly string[]
+  ): {
+    catalog: SkillSummary[];
+    complete: boolean;
+    digest: string;
+  } {
+    const chosen = allowed ? new Set(allowed) : undefined;
     const maxLength = this.skills.preferences().catalogDescriptionMaxLength;
     const catalog = snapshot.skills
-      .filter((entry) => entry.invocation.modelInvocable)
+      .filter(
+        (entry) =>
+          entry.invocation.modelInvocable &&
+          (!chosen || chosen.has(entry.name))
+      )
       .sort((left, right) => left.name.localeCompare(right.name))
       .map((entry) => ({
         ...entry,
@@ -528,6 +554,23 @@ export class SkillCatalogPublisher extends Service {
       complete: snapshot.complete,
       digest: digestSkillCatalog(catalog, snapshot.complete),
     };
+  }
+
+  private async allowedSkills(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<readonly string[] | undefined> {
+    try {
+      const profiles = Service.get<AgentProfileService>(
+        "harness-agent-profiles"
+      );
+      if (profiles && typeof profiles.skillsForSession === "function") {
+        return await profiles.skillsForSession(sessionId, ...args);
+      }
+    } catch {
+      // A registry without agent profiles leaves every skill available.
+    }
+    return undefined;
   }
 
   private async lastCatalogEvent(

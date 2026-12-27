@@ -239,6 +239,22 @@ export class Session extends Model {
    */
   @prop()
   deviceOrigin?: boolean;
+
+  /**
+   * Agent profile whose conversation this is, when one owns it. Written when
+   * the conversation is created and never changed; every later turn asks
+   * `AgentProfileService.runtimeOf` for its text, model, tools, skills, mode
+   * and limits.
+   */
+  @prop()
+  agentProfileId?: string;
+
+  /**
+   * Published agent revision frozen for this conversation; absent means the
+   * draft, as `AgentProfileService.runtimeOf` decides when no revision is named.
+   */
+  @prop()
+  agentRevision?: number;
 }
 
 /**

@@ -326,6 +326,8 @@ interface ProviderDescriptorLike {
   baseUrl?: string;
   order?: number;
   pluginId?: string;
+  /** True for a program of this computer that runs its own tools. */
+  ownTools?: boolean;
   settings?: { fields: unknown[] };
 }
 

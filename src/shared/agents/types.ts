@@ -128,6 +128,20 @@ export interface AgentProfileFillInput {
  */
 export interface AgentRuntime {
   agentId: string;
+  /** Name of the agent, for a roster of the agents another agent may call. */
+  name?: string;
+  /** Role of the agent, for a roster of the agents another agent may call. */
+  role?: string;
+  /** Description of the agent, for a roster of the agents another agent may call. */
+  description?: string;
+  /** Raw persona text, for a place in a team that shows the agent parts. */
+  persona?: string;
+  /** Raw notes text, for a place in a team that shows the agent parts. */
+  memory?: string;
+  /** Raw handoff text, for a place in a team that shows the agent parts. */
+  handoff?: string;
+  /** Stored agent settings, for the delegation defaults of an older row. */
+  settings?: Record<string, any>;
   revision?: number;
   systemPrompt: string;
   route: AgentModelRoute;

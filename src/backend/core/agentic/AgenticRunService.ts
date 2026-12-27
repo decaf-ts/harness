@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { Observable } from "rxjs";
 import type { AgentProfileService } from "../studio/AgentProfileService";
-import type { AgentProfileView } from "../studio/types";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { ResolvedAgentHierarchyNode } from "../hierarchy/types";
 import type { ProjectService } from "../project/ProjectService";
@@ -39,6 +38,12 @@ import type { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent } from "../../../shared/session/models";
 import { usageTokens } from "../../../shared/session/projections";
 import {
+  AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  agentOutputLimit,
+  agentOutputTokensCeiling,
+  type AgentRuntime,
+} from "../../../shared/agents";
+import {
   SUBAGENT_CHILD_EVENT_TYPE,
   SUBAGENT_DESCRIPTOR_EVENT_TYPE,
 } from "../subagent/events";
@@ -71,26 +76,15 @@ const DEFAULT_BUDGET: AgenticRunBudget = {
   maxChildren: 6,
   maxSteps: 4,
   maxTokens: 24_000,
-  maxOutputTokensPerCall: 1024,
+  maxOutputTokensPerCall: AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
 };
 
 const HARD_MAX_DEPTH = envLimit("HARNESS__AGENTIC__MAX_DEPTH", 3);
 const HARD_MAX_CHILDREN = envLimit("HARNESS__AGENTIC__MAX_CHILDREN", 12);
 const HARD_MAX_STEPS = envLimit("HARNESS__AGENTIC__MAX_STEPS", 8);
 const HARD_MAX_TOKENS = envLimit("HARNESS__AGENTIC__MAX_TOKENS", 100_000);
-const HARD_MAX_OUTPUT_TOKENS = envLimit(
-  "HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL",
-  4096
-);
 
 const MAX_PROMPT_CHARS = 20_000;
-
-const DELEGATION_TOOL_PREFIXES = [
-  "subagent_",
-  "pstack_",
-  "team_",
-  "agent_delegate_",
-];
 
 function envLimit(name: string, fallback: number): number {
   if (typeof process === "undefined" || !process.env) return fallback;
@@ -134,7 +128,7 @@ function budgetFrom(input: AgenticRunBudgetInput | undefined): AgenticRunBudget 
     maxOutputTokensPerCall: positiveInt(
       raw.maxOutputTokensPerCall,
       DEFAULT_BUDGET.maxOutputTokensPerCall,
-      HARD_MAX_OUTPUT_TOKENS
+      agentOutputTokensCeiling()
     ),
   };
 }
@@ -203,80 +197,55 @@ function settingsDelegates(settings: Record<string, any> | undefined): string[] 
   return ids;
 }
 
-function toChildResolution(profile: AgentProfileView): AgenticChildResolution {
+function toChildResolution(
+  runtime: AgentRuntime,
+  instructions?: string,
+  nodeId?: string
+): AgenticChildResolution {
   return {
-    agentId: profile.id,
-    name: profile.name,
-    description: profile.description,
-    persona: profile.persona ?? "",
-    model: optionalText(profile.model),
-    provider: optionalText(profile.provider),
-    tools: Array.isArray(profile.tools) ? [...profile.tools] : [],
-    memory: optionalText(profile.memory),
-    handoff: optionalText(profile.handoff),
-    settings: profile.settings,
+    agentId: runtime.agentId,
+    name: runtime.name ?? runtime.agentId,
+    ...(runtime.role ? { role: runtime.role } : {}),
+    ...(runtime.description ? { description: runtime.description } : {}),
+    persona: runtime.persona ?? "",
+    model: runtime.route.model || undefined,
+    provider: runtime.route.provider || undefined,
+    tools: [...runtime.tools],
+    ...(runtime.memory ? { memory: runtime.memory } : {}),
+    ...(runtime.handoff ? { handoff: runtime.handoff } : {}),
+    ...(runtime.settings ? { settings: runtime.settings } : {}),
+    ...(instructions !== undefined ? { instructions } : {}),
+    ...(nodeId !== undefined ? { nodeId } : {}),
+    runtime,
   };
 }
 
 function composeSystemPrompt(
-  profile: Pick<
-    AgenticChildResolution,
-    "name" | "persona" | "memory" | "handoff" | "instructions"
-  >,
+  profile: Pick<AgenticChildResolution, "agentId" | "name" | "role" | "description">,
   children: readonly AgenticChildResolution[],
   toolName?: string
 ): string {
-  const parts: string[] = [];
-  if (profile.persona?.trim()) parts.push(profile.persona.trim());
-  if (profile.instructions?.trim()) {
-    parts.push(`Instructions:\n${profile.instructions.trim()}`);
-  }
-  if (profile.memory?.trim()) parts.push(`Memory:\n${profile.memory.trim()}`);
-  if (profile.handoff?.trim()) parts.push(`Handoff:\n${profile.handoff.trim()}`);
-  if (children.length > 0 && toolName) {
-    parts.push(
-      [
-        `You are the orchestrator "${profile.name}".`,
-        `You can distribute work to the following child agents by calling the "${toolName}" tool:`,
-        ...children.map(
-          (child) =>
-            `- ${child.agentId}: ${child.name}${
-              child.description ? ` - ${child.description}` : ""
-            }`
-        ),
-        "Delegate only work that matches a child's role; answer directly otherwise. Combine the child results into your final reply.",
-      ].join("\n")
-    );
-  }
-  return parts.join("\n\n");
-}
-
-function sanitizeToolNames(names: readonly string[] | undefined): string[] {
-  const out: string[] = [];
-  for (const raw of names ?? []) {
-    if (typeof raw !== "string") continue;
-    const name = raw.trim();
-    if (!name) continue;
-    if (DELEGATION_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix))) {
-      continue;
-    }
-    if (!out.includes(name)) out.push(name);
-  }
-  return out;
-}
-
-function modelSelection(profile: AgenticChildResolution): AgentTurnOptions["model"] {
-  if (profile.provider && profile.model) {
-    return { provider: profile.provider, model: profile.model };
-  }
-  return profile.model;
+  if (children.length === 0 || !toolName) return "";
+  return [
+    `You are the orchestrator "${profile.name ?? profile.agentId}".`,
+    `You can distribute work to the following child agents by calling the "${toolName}" tool:`,
+    ...children.map(
+      (child) =>
+        `- ${child.agentId}: ${child.name}${
+          child.role ? ` [${child.role}]` : ""
+        }${child.description ? ` - ${child.description}` : ""}`
+    ),
+    "Delegate only work that matches a child's role; answer directly otherwise. Combine the child results into your final reply.",
+  ].join("\n");
 }
 
 interface RunState {
   runId: string;
   rootSessionId: string;
   rootAgentId: string;
-  rootProfile: AgentProfileView;
+  rootRuntime: AgentRuntime;
+  runtimes: Map<string, AgentRuntime>;
+  requestedOutputCap?: number;
   prompt: string;
   /**
    * Credential scope shared by the root turn and every delegated turn, copied
@@ -471,6 +440,13 @@ export class AgenticRunService extends Service {
     if (deps.maxTokens !== undefined) {
       this.defaultsRef.maxTokens = positiveInt(deps.maxTokens, DEFAULT_BUDGET.maxTokens, HARD_MAX_TOKENS);
     }
+    if (deps.maxOutputTokens !== undefined) {
+      this.defaultsRef.maxOutputTokensPerCall = positiveInt(
+        deps.maxOutputTokens,
+        AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+        agentOutputTokensCeiling()
+      );
+    }
     log.info("Initialized agentic Studio run service", {
       defaults: this.defaultsRef,
       llmInjected: !!this.llmRef,
@@ -609,17 +585,22 @@ export class AgenticRunService extends Service {
     const childAgentIds = hierarchy
       ? undefined
       : this.normalizeChildIds(request?.childAgentIds, budget.maxChildren);
-    const rootProfile = await this.profiles.get(rootAgentId, ...args);
-    if (!rootProfile.model?.trim()) {
-      throw new AgenticRunError(
-        `Agent profile "${rootAgentId}" has no model configured and cannot start a run`,
-        "INVALID_REQUEST"
-      );
-    }
+    const rootNode = hierarchy?.byAgent.get(rootAgentId);
+    const rootRuntime = await this.profiles.runtimeOf(
+      rootAgentId,
+      undefined,
+      rootNode?.instructions,
+      ...args
+    );
+    const requestedOutputCap =
+      request?.budget?.maxOutputTokensPerCall !== undefined
+        ? budget.maxOutputTokensPerCall
+        : undefined;
     const workspaceId = await this.workspaceIdFor(request, ...args);
     const runId = `agentic-${randomUUID()}`;
     const rootSessionId = runId;
-    const label = optionalText(request?.label) ?? rootProfile.name;
+    const label =
+      optionalText(request?.label) ?? rootRuntime.name ?? rootAgentId;
     const now = Date.now();
     const credentialScope =
       request?.organizationId || request?.projectId || request?.workspaceId
@@ -645,7 +626,12 @@ export class AgenticRunService extends Service {
       {
         sessionId: rootSessionId,
         title: label,
-        model: rootProfile.model ?? "",
+        model: rootRuntime.route.model ?? "",
+        provider: rootRuntime.route.provider || undefined,
+        agentProfileId: rootAgentId,
+        ...(rootRuntime.revision !== undefined
+          ? { agentRevision: rootRuntime.revision }
+          : {}),
         status: "active",
         ...(workspaceId ? { workspaceId } : {}),
       },
@@ -660,7 +646,9 @@ export class AgenticRunService extends Service {
       runId,
       rootSessionId,
       rootAgentId,
-      rootProfile,
+      rootRuntime,
+      runtimes: new Map([[rootAgentId, rootRuntime]]),
+      requestedOutputCap,
       prompt,
       credentialScope,
       budget,
@@ -988,6 +976,7 @@ export class AgenticRunService extends Service {
         await this.selector.ensureReady(...args);
       }
       state.baseLlm = this.llmRef ?? this.selector;
+      await this.preloadRuntimes(state, ...args);
       const outcome = await this.runAgent(
         state,
         this.rootResolution(state),
@@ -1061,8 +1050,16 @@ export class AgenticRunService extends Service {
       disposeTool = this.tools.register(tool, ...args);
     }
     try {
-      const toolNames = sanitizeToolNames(profile.tools);
-      if (toolName) toolNames.push(toolName);
+      const runtime =
+        profile.runtime ??
+        state.runtimes.get(profile.agentId) ??
+        (await this.profiles.runtimeOf(
+          profile.agentId,
+          undefined,
+          profile.instructions,
+          ...args
+        ));
+      state.runtimes.set(profile.agentId, runtime);
       if (!state.baseLlm) {
         throw new HarnessError(
           `Agentic run "${state.runId}" has no LLM available`,
@@ -1070,19 +1067,28 @@ export class AgenticRunService extends Service {
           503
         );
       }
+      const roster = composeSystemPrompt(
+        toChildResolution(runtime, profile.instructions, profile.nodeId),
+        children,
+        toolName
+      );
+      const systemPrompt = [runtime.systemPrompt, roster]
+        .filter((text) => text.trim().length > 0)
+        .join("\n\n");
+      const cap = state.requestedOutputCap ?? agentOutputTokensCeiling();
       const options: AgentTurnOptions = {
         agentId: profile.agentId,
         runId: state.runId,
         signal: state.controller.signal,
         maxSteps: state.budget.maxSteps,
         ...(state.credentialScope ? state.credentialScope : {}),
-        toolNames,
+        ...(toolName ? { toolNames: [toolName] } : {}),
         toolLimits: { maxConcurrent: 1 },
-        systemPrompt: composeSystemPrompt(profile, children, toolName),
-        llm: new BudgetedLlm(state.baseLlm as LlmServiceLike, state, state.budget.maxOutputTokensPerCall),
+        ...(systemPrompt ? { systemPrompt } : {}),
+        maxTokens: this.outputLimitFor(state, runtime),
+        llm: state.baseLlm as LlmServiceLike,
+        wrapClient: (client) => new BudgetedLlm(client, state, cap),
       };
-      const model = modelSelection(profile);
-      if (model !== undefined) options.model = model;
       const turn = await this.agents.runTurn(sessionId, prompt, options, ...args);
       const cancelled = Boolean(turn.cancelled);
       if (cancelled && parentSessionId === null && !state.controller.signal.aborted) {
@@ -1157,13 +1163,33 @@ export class AgenticRunService extends Service {
     state.childCount += 1;
     state.updatedAt = Date.now();
 
+    const childRuntime = child.runtime ?? state.runtimes.get(child.agentId);
+    const parentRuntime =
+      parentProfile.runtime ?? state.runtimes.get(parentProfile.agentId);
+    const childModel =
+      childRuntime?.route.model ||
+      child.model ||
+      parentRuntime?.route.model ||
+      state.rootRuntime.route.model ||
+      "";
+    const childProvider =
+      childRuntime?.route.provider ||
+      child.provider ||
+      parentRuntime?.route.provider ||
+      state.rootRuntime.route.provider ||
+      undefined;
     await this.sessions.createSession(
       {
         sessionId: childSessionId,
         parentSessionId,
         origin: "agentic",
         title: childLabel,
-        model: child.model ?? parentProfile.model ?? state.rootProfile.model ?? "",
+        model: childModel,
+        ...(childProvider ? { provider: childProvider } : {}),
+        agentProfileId: child.agentId,
+        ...(childRuntime?.revision !== undefined
+          ? { agentRevision: childRuntime.revision }
+          : {}),
         status: "active",
       },
       ...args
@@ -1324,41 +1350,85 @@ export class AgenticRunService extends Service {
    * @memberOf module:harness/core/agentic
    */
   private rootResolution(state: RunState): AgenticChildResolution {
-    const resolution = toChildResolution(state.rootProfile);
     const node = state.hierarchy?.byAgent.get(state.rootAgentId);
-    if (node) {
-      resolution.instructions = node.instructions;
-      resolution.nodeId = node.nodeId;
-    }
-    return resolution;
+    return toChildResolution(
+      state.rootRuntime,
+      node?.instructions,
+      node?.nodeId
+    );
   }
 
-  /**
-   * @description Convert one resolved hierarchy node into a child resolution.
-   * @summary Copies the profile fields the runtime needs and carries the node's
-   * per-node `instructions` override and `nodeId` through to the child.
-   * @param {ResolvedAgentHierarchyNode} node - the resolved hierarchy node.
-   * @returns {AgenticChildResolution} the child resolution for that node.
-   * @category Agentic
-   * @memberOf module:harness/core/agentic
-   */
-  private hierarchyResolution(
-    node: ResolvedAgentHierarchyNode
-  ): AgenticChildResolution {
-    return {
-      agentId: node.agentProfileId,
-      name: node.name,
-      description: node.description,
-      persona: node.persona ?? "",
-      model: optionalText(node.model),
-      provider: optionalText(node.provider),
-      tools: Array.isArray(node.tools) ? [...node.tools] : [],
-      memory: optionalText(node.memory),
-      handoff: optionalText(node.handoff),
-      settings: node.settings,
-      instructions: node.instructions,
-      nodeId: node.nodeId,
+  private outputLimitFor(state: RunState, runtime: AgentRuntime): number {
+    const limit = agentOutputLimit(
+      runtime.maxTokens,
+      state.budget.maxOutputTokensPerCall
+    );
+    return state.requestedOutputCap !== undefined
+      ? Math.min(limit, state.requestedOutputCap)
+      : limit;
+  }
+
+  private async preloadRuntimes(
+    state: RunState,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const load = async (
+      agentId: string,
+      instructions?: string
+    ): Promise<AgentRuntime | undefined> => {
+      const cached = state.runtimes.get(agentId);
+      if (cached) return cached;
+      try {
+        const runtime = await this.profiles.runtimeOf(
+          agentId,
+          undefined,
+          instructions,
+          ...args
+        );
+        state.runtimes.set(agentId, runtime);
+        return runtime;
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        await this.appendSafe(
+          state.rootSessionId,
+          AGENTIC_WARNING_EVENT,
+          { runId: state.runId, agentId, message },
+          ...args
+        );
+        return undefined;
+      }
     };
+    if (state.hierarchy) {
+      const walk = async (node: ResolvedAgentHierarchyNode) => {
+        await load(node.agentProfileId, node.instructions);
+        for (const child of node.children) await walk(child);
+      };
+      for (const child of state.hierarchy.resolved.root.children) {
+        await walk(child);
+      }
+      return;
+    }
+    const queue: Array<{ runtime: AgentRuntime; depth: number }> = [
+      { runtime: state.rootRuntime, depth: 0 },
+    ];
+    const seen = new Set([state.rootAgentId]);
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if (current.depth >= state.budget.maxDepth) continue;
+      const configured =
+        current.depth === 0 && state.childAgentIds
+          ? state.childAgentIds
+          : settingsDelegates(current.runtime.settings);
+      let count = 0;
+      for (const agentId of configured) {
+        if (count >= state.budget.maxChildren) break;
+        if (agentId === current.runtime.agentId || seen.has(agentId)) continue;
+        seen.add(agentId);
+        count += 1;
+        const runtime = await load(agentId);
+        if (runtime) queue.push({ runtime, depth: current.depth + 1 });
+      }
+    }
   }
 
   /**
@@ -1367,8 +1437,8 @@ export class AgenticRunService extends Service {
    * (deduplicated and capped at `budget.maxChildren`); an agent missing from the
    * hierarchy yields no children and records a warning event. Otherwise the
    * configured `childAgentIds` (at depth 0) or `settings.delegates` are looked
-   * up as agent profiles, and a missing profile is recorded as a warning instead
-   * of failing the run.
+   * up in the run's pinned runtimes, and a missing profile is recorded as a
+   * warning instead of failing the run.
    * @param {RunState} state - the active run state.
    * @param {AgenticChildResolution} profile - the delegating agent.
    * @param {number} depth - the delegating agent's depth.
@@ -1405,31 +1475,47 @@ export class AgenticRunService extends Service {
         if (children.some((entry) => entry.agentId === child.agentProfileId)) {
           continue;
         }
-        children.push(this.hierarchyResolution(child));
+        let runtime = state.runtimes.get(child.agentProfileId);
+        if (!runtime) {
+          runtime = await this.profiles
+            .runtimeOf(child.agentProfileId, undefined, child.instructions, ...args)
+            .catch(() => undefined);
+          if (runtime) state.runtimes.set(child.agentProfileId, runtime);
+        }
+        if (!runtime) continue;
+        children.push(
+          toChildResolution(runtime, child.instructions, child.nodeId)
+        );
         if (children.length >= state.budget.maxChildren) break;
       }
       return children;
     }
+    const runtime = profile.runtime ?? state.runtimes.get(profile.agentId);
     const configured =
       depth === 0 && state.childAgentIds
         ? state.childAgentIds
-        : settingsDelegates(profile.settings);
+        : settingsDelegates(runtime?.settings ?? profile.settings);
     const children: AgenticChildResolution[] = [];
     for (const agentId of configured) {
       if (agentId === profile.agentId) continue;
       if (children.some((child) => child.agentId === agentId)) continue;
-      try {
-        const view = await this.profiles.get(agentId, ...args);
-        children.push(toChildResolution(view));
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
-        await this.appendSafe(
-          state.rootSessionId,
-          AGENTIC_WARNING_EVENT,
-          { runId: state.runId, agentId, message },
-          ...args
-        );
+      let childRuntime = state.runtimes.get(agentId);
+      if (!childRuntime) {
+        try {
+          childRuntime = await this.profiles.runtimeOf(agentId, undefined, undefined, ...args);
+          state.runtimes.set(agentId, childRuntime);
+        } catch (error: unknown) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          await this.appendSafe(
+            state.rootSessionId,
+            AGENTIC_WARNING_EVENT,
+            { runId: state.runId, agentId, message },
+            ...args
+          );
+        }
       }
+      if (childRuntime) children.push(toChildResolution(childRuntime));
       if (children.length >= state.budget.maxChildren) break;
     }
     return children;

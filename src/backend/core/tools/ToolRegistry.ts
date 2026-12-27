@@ -497,6 +497,7 @@ export class ToolRegistry extends Service {
           batch[index],
           limits.timeoutMs,
           limits.signal,
+          limits.toolNames,
           ...args
         );
       }
@@ -517,6 +518,7 @@ export class ToolRegistry extends Service {
     call: ToolCall,
     timeoutMs: number | undefined,
     batchSignal: AbortSignal | undefined,
+    allowedToolNames: readonly string[] | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
@@ -532,8 +534,19 @@ export class ToolRegistry extends Service {
         description: "",
         parameters: {},
       };
+    const allowed = allowedToolNames ? new Set(allowedToolNames) : undefined;
 
-    if (batchSignal?.aborted) {
+    if (allowed && !allowed.has(call.name)) {
+      result = this.errorResult(
+        call,
+        new HarnessError(
+          `Tool "${call.name}" is not offered to this turn`,
+          "ToolNotAllowedError",
+          403
+        ),
+        started
+      );
+    } else if (batchSignal?.aborted) {
       result = this.errorResult(call, this.cancelledCall(), started);
     } else if (!tool) {
       result = this.errorResult(

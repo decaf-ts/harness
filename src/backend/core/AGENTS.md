@@ -354,6 +354,37 @@ values only.
   rejects a skill whose `modelInvocable` is false. `/name` resolution is
   `parseSkillInvocation(...)`.
 
+## Agent runtime invariants
+
+- `Session.agentProfileId` and `Session.agentRevision` are written by
+  `createSession` (and carried by a fork) and never changed. A conversation with
+  an agent asks `AgentProfileService.runtimeOf` at the start of every turn for
+  its text, model, reserves, effort, output limit, tools, skills, approval
+  mode and memory switch; an agent that is gone refuses the turn with its
+  reason.
+- Agent tools are worked out once per turn: `toolsMode` `all`/`except`/`only`
+  over registered canonical names, without delegation tools except the run's
+  own, plus the `skill` tool when skills were chosen. The same list filters the
+  prompt and travels as `ConcurrencyLimits.toolNames`; `ToolRegistry.runOne`
+  refuses a call outside it after alias resolution and before the guards with
+  a failed `tool/result`.
+- The skill catalogue (`SkillCatalogPublisher`) and the `skill` tool ask
+  `AgentProfileService.skillsForSession`; a chosen skill that is missing is left
+  out and loading another is refused.
+- The approval mode is stored once with `PermissionPresetService.select` before
+  the first turn; `PermissionPresetService.effective` keeps a child never wider
+  than its parent. `PermissionPresetService` also answers a preset with no
+  conversation: device ceiling and wider-than-default.
+- A provider whose descriptor carries `ownTools: true` (a CLI program of this
+  computer) runs its own tools: the turn is refused when the agent narrowed its
+  tools or skills, and such a reserve is skipped and recorded.
+- `agent/pre-step` carries `useMemory`; when false the memory plugin adds no
+  section and offers no memory tool.
+- Team runs, workflow agent blocks and task routes resolve every agent through
+  `runtimeOf` at the start and keep that version. The output limit follows the
+  agent, the settings value and the server ceiling read by
+  `agentOutputLimit`/`agentOutputTokensCeiling`.
+
 ## Model decorator rules
 
 - Primary keys: `@pk()` alone — no `@id()`, no `@column()` on the key.

@@ -165,10 +165,11 @@ async function bootServer(options: { withDevice?: boolean } = {}): Promise<TestS
   });
   if (options.withDevice) {
     const device = { id: "device-c6", label: "Phone", terminal: false };
-    server.app.use((req: any, _res: any, next: () => void) => {
-      withRemoteVisitor(req.headers, device);
-      next();
-    });
+    server.app
+      .getHttpServer()
+      .prependListener("request", (req: any) =>
+        withRemoteVisitor(req.headers, device)
+      );
   }
   await server.listen();
   return { server, baseUrl: serverUrl(server) };
@@ -313,6 +314,13 @@ describe("an older row on the file adapter", () => {
       expect(stored.toolsMode).toBeUndefined();
       expect(stored.cheapProvider).toBeUndefined();
       expect(stored.maxTokens).toBeUndefined();
+
+      // Clearing the limit of an older row also drops the setting it came from.
+      const cleared = await agents.update(legacy.id, {
+        maxTokens: null as any,
+      });
+      expect(cleared.maxTokens).toBeUndefined();
+      expect((await agents.runtimeOf(legacy.id)).maxTokens).toBeUndefined();
     } finally {
       await dispose(adapter);
       await removeDir(root);
@@ -338,6 +346,12 @@ describe("agent runtime over the real server", () => {
         return { ...super.resolveConfig(explicit), apiKey: "fixture-key" };
       }
     }
+    selector.registerProvider({
+      kind: "llm-provider",
+      id: "custom",
+      models: ["alpha", "alpha-two"],
+      defaultModel: "alpha",
+    });
     selector.registerProvider({
       kind: "llm-provider",
       id: "fixture-b",
@@ -543,6 +557,40 @@ describe("agent runtime over the real server", () => {
       provider: "fixture-b",
       model: "b-model",
       agentId: agent.id,
+    });
+
+    // Same provider as the application, another model: the answer and the cost
+    // name the model that was asked, not the model of the active client.
+    const sameProvider = await createAgent(base, {
+      name: "C4 same provider",
+      persona: "Same provider persona",
+      provider: "custom",
+      model: "alpha-two",
+    });
+    seen.length = 0;
+    const sameRes = await call(base, "POST", `/agents/${sameProvider.id}/test`, {
+      input: "hello same provider",
+    });
+    expect(sameRes.status, sameRes.text).toBe(201);
+    expect(sameRes.body).toMatchObject({
+      agentProfileId: sameProvider.id,
+      provider: "custom",
+      model: "alpha-two",
+      output: "ok",
+    });
+    const sameCallsA = seen.filter((entry) => entry.host === "a");
+    expect(sameCallsA).toHaveLength(1);
+    expect(sameCallsA[0].body.model).toBe("alpha-two");
+    const sameRow = Service.get<any>("harness-cost")
+      .rows()
+      .find(
+        (entry: any) => entry.blockId === `test-bench:${sameProvider.id}`
+      );
+    expect(sameRow, JSON.stringify(Service.get<any>("harness-cost").rows())).toBeTruthy();
+    expect(sameRow).toMatchObject({
+      provider: "custom",
+      model: "alpha-two",
+      agentId: sameProvider.id,
     });
   });
 

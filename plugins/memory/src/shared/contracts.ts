@@ -1391,4 +1391,6 @@ export interface MemoryStepPrePayload {
   step: number;
   /** Model descriptor. */
   model: Record<string, any>;
+  /** False when the agent of the conversation asked for no memory. */
+  useMemory?: boolean;
 }

@@ -39,10 +39,10 @@ export interface TaskRoutingTaskStore {
  * @category Tasks
  */
 export interface TaskRoutingAgentProfiles {
-  get(
+  runtimeOf(
     id: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<{ id: string; name?: string; model?: string }>;
+  ): Promise<{ agentId: string; name?: string }>;
 }
 
 /**
@@ -352,7 +352,7 @@ export class TaskRoutingService {
     const profiles = requireDependency(this.deps.profiles, "agent profile");
     const agentic = requireDependency(this.deps.agentic, "agentic run");
     try {
-      await profiles.get(agentProfileId, ...args);
+      await profiles.runtimeOf(agentProfileId, undefined, undefined, ...args);
     } catch (error: unknown) {
       if (error instanceof HarnessError) {
         if (error.code === 404) {
@@ -446,7 +446,7 @@ export class TaskRoutingService {
     if (workflowAgentProfileId) {
       const profiles = requireDependency(this.deps.profiles, "agent profile");
       try {
-        await profiles.get(workflowAgentProfileId, ...args);
+        await profiles.runtimeOf(workflowAgentProfileId, undefined, undefined, ...args);
       } catch (error: unknown) {
         if (error instanceof HarnessError) {
           if (error.code === 404) {

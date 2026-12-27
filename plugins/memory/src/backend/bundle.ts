@@ -109,6 +109,16 @@ function withoutMemorySections(
   return assembly.sections.filter((section) => !owned.has(section.name));
 }
 
+const MEMORY_PROMPT_SECTIONS = new Set([
+  SNAPSHOT_SECTION,
+  ROUTING_SECTION,
+  SNAPSHOT_CONTEXT_SECTION,
+  VIEW_SECTION,
+  STRATEGY_SECTION,
+]);
+
+const MEMORY_TOOL_NAMES = new Set(["mnemon_view_route", "mnemon_view_action"]);
+
 /**
  * @description Per-turn cache of composed memory
  * @interface TurnMemory
@@ -273,6 +283,24 @@ export const memoryBundle: MemoryHarnessBundle = {
           try {
             if (!payload || !payload.assembly || !payload.sessionId) {
               return payload;
+            }
+            if (payload.useMemory === false) {
+              const sections = payload.assembly.sections.filter(
+                (section) => !MEMORY_PROMPT_SECTIONS.has(section.name)
+              );
+              const tools = (payload.assembly.tools ?? []).filter(
+                (tool) =>
+                  !MEMORY_TOOL_NAMES.has(String((tool as { name?: unknown })?.name ?? ""))
+              );
+              return {
+                ...payload,
+                assembly: {
+                  ...payload.assembly,
+                  sections,
+                  tools,
+                  system: renderSections(sections),
+                },
+              };
             }
             let cached = turnMemory.get(payload.sessionId);
             if (!cached || cached.turnId !== payload.turnId) {

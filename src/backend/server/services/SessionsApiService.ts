@@ -62,6 +62,10 @@ export interface CreateSessionBody {
   settings?: Record<string, any>;
   /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
+  /** Agent profile whose conversation this is, when one owns it. */
+  agentProfileId?: string;
+  /** Published agent revision frozen for this conversation; absent is the draft. */
+  agentRevision?: number;
 }
 
 /**
@@ -1067,6 +1071,9 @@ export class SessionsApiService extends Service {
       );
     }
     const session = this.shown(await this.sessions.getSession(sessionId, ...args));
+    const agentOwned = Boolean(
+      (session as unknown as { agentProfileId?: string }).agentProfileId
+    );
     const resolved = this.llm.resolveSelection({
       ...(session.provider ? { provider: session.provider } : {}),
       ...(session.model ? { model: session.model } : {}),
@@ -1082,9 +1089,10 @@ export class SessionsApiService extends Service {
     );
     const reasoningEffort = this.effortOf(picked, session, selection);
     if (
-      selection.provider !== session.provider ||
-      selection.model !== session.model ||
-      reasoningEffort !== session.reasoningEffort
+      !agentOwned &&
+      (selection.provider !== session.provider ||
+        selection.model !== session.model ||
+        reasoningEffort !== session.reasoningEffort)
     ) {
       try {
         await this.sessions.updateSession(
@@ -1100,7 +1108,7 @@ export class SessionsApiService extends Service {
         // a stale routing hint must not fail the turn
       }
     }
-    await this.rememberModel(session, selection, log, ...args);
+    if (!agentOwned) await this.rememberModel(session, selection, log, ...args);
     this.failures.delete(sessionId);
     const message = composed
       ? { content, id: messageId, message: composed }
@@ -1113,8 +1121,8 @@ export class SessionsApiService extends Service {
         sessionId,
         message,
         {
-          ...selection,
-          ...(reasoningEffort ? { reasoningEffort } : {}),
+          ...(agentOwned ? {} : selection),
+          ...(!agentOwned && reasoningEffort ? { reasoningEffort } : {}),
           ...(typed?.fastMode === true ? { fastMode: true } : {}),
         },
         controller,
@@ -1527,8 +1535,8 @@ export class SessionsApiService extends Service {
     sessionId: string,
     message: { id: string; content: string; message?: LlmMessage },
     selection: {
-      provider: string;
-      model: string;
+      provider?: string;
+      model?: string;
       reasoningEffort?: string;
       fastMode?: boolean;
     },
@@ -1563,7 +1571,14 @@ export class SessionsApiService extends Service {
         sessionId,
         message,
         {
-          model: { provider: selection.provider, model: selection.model },
+          ...(selection.provider && selection.model
+            ? {
+                model: {
+                  provider: selection.provider,
+                  model: selection.model,
+                },
+              }
+            : {}),
           ...(selection.reasoningEffort
             ? { reasoningEffort: selection.reasoningEffort as never }
             : {}),

@@ -564,6 +564,54 @@ export class PermissionPresetService extends Service {
     }
   }
 
+  /**
+   * @description Refuse a preset above the ceiling of a device
+   * @summary The one refusal for a preset a remote device may not use; the
+   * message names the preset and the ceiling of the device.
+   * @param {string} preset - preset above the ceiling.
+   * @return {never} always throws.
+   * @throws {PermissionPresetError} status 403.
+   * @private
+   */
+  private refuseDevicePreset(preset: string): never {
+    const ceiling = this.deviceCeiling() ?? "auto";
+    throw new PermissionPresetError(
+      `A device cannot use the "${preset}" mode; the most a device may use is "${ceiling}". Only a person at the computer may widen this conversation past "${ceiling}".`,
+      403
+    );
+  }
+
+  /**
+   * @description Whether a preset is over the ceiling of a remote device
+   * @summary For a preset with no conversation, such as an agent profile being
+   * written: a device may not choose or store a preset wider than its ceiling.
+   * @param {string} preset - preset about to be stored or applied.
+   * @param {boolean} [device=false] - true when an admitted device asks.
+   * @return {void} resolves when the preset is within the ceiling.
+   * @throws {PermissionPresetError} status 403 when the preset is over the ceiling.
+   * @method
+   */
+  assertPresetAllowedForDevice(preset: string, device: boolean = false): void {
+    const spec = this.resolve(preset);
+    if (rankOf(spec) <= DEVICE_MAX_RANK) return;
+    if (device) this.refuseDevicePreset(preset);
+  }
+
+  /**
+   * @description Whether a preset is wider than the default preset of the server
+   * @summary The one comparison used when a mode is stored outside a
+   * conversation, where a human approval is required to widen past the default.
+   * @param {string} preset - preset about to be stored or applied.
+   * @return {boolean} true when the preset allows more than the default.
+   * @method
+   */
+  widerThanDefault(preset: string): boolean {
+    return (
+      rankOf(this.resolve(preset)) >
+      rankOf(this.resolve(this.defaultPreset))
+    );
+  }
+
   async assertDeviceAllowed(
     sessionId: string,
     preset: string,
@@ -573,11 +621,7 @@ export class PermissionPresetService extends Service {
     const spec = this.resolve(preset);
     if (rankOf(spec) <= DEVICE_MAX_RANK) return;
     if (device || (await this.deviceControlled(sessionId))) {
-      const ceiling = this.deviceCeiling() ?? "auto";
-      throw new PermissionPresetError(
-        `A device cannot use the "${preset}" mode; the most a device may use is "${ceiling}". Only a person at the computer may widen this conversation past "${ceiling}".`,
-        403
-      );
+      this.refuseDevicePreset(preset);
     }
   }
 

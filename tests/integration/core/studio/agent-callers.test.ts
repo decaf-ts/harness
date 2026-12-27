@@ -1,0 +1,1414 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service, type MaybeContextualArg } from "@decaf-ts/core";
+import {
+  BaseLlmService,
+  MockLlmClient,
+  resolveLlmConfig,
+  type LlmChunkHandler,
+  type LlmClient,
+  type LlmClientStreamOptions,
+  type LlmOfflineResponse,
+  type LlmRequest,
+  type LlmResponse,
+  type LlmServiceConfig,
+} from "../../../../src/backend/core/llm/LlmService";
+import { LlmServiceError } from "../../../../src/shared/errors";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import type { EventBus } from "../../../../src/backend/core/events/EventBus";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import type { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import type { AgenticRunService } from "../../../../src/backend/core/agentic/AgenticRunService";
+import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
+import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import type { PermissionPresetService } from "../../../../src/backend/core/interaction/PermissionPresetService";
+import type { SkillRegistryService, SkillProvider } from "../../../../src/backend/core/skills/SkillRegistryService";
+import {
+  Tool,
+  type ToolExecutionContext,
+  type ToolOutput,
+} from "../../../../src/backend/core/tools/Tool";
+import type { LlmMessage, SessionEvent } from "../../../../src/shared/session/models";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
+import {
+  bootHarness,
+  postJson,
+  request,
+  resetHarnessProcessState,
+  serverUrl,
+} from "../../server/server-support";
+import { removeDir, waitFor } from "../../../unit/core/tools/support";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-agent-callers-ws-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-agent-callers-home-"));
+const APPROVAL_TOKEN = "callers-approval-token";
+const APPROVAL_HEADERS = { "x-harness-approval-token": APPROVAL_TOKEN };
+const ENV_KEYS = [
+  "HARNESS__HOME",
+  "HARNESS__LLM__PROVIDER",
+  "HARNESS__LLM__BASE_URL",
+  "HARNESS__LLM__API_KEY",
+  "HARNESS__LLM__MODEL",
+  "HARNESS__GUARD",
+  "HARNESS__SANDBOX__MODE",
+  "HARNESS__TOOLS__WORKSPACE_ROOT",
+  "HARNESS__APPROVAL__TOKEN",
+  "HARNESS__AUTH__TOKEN",
+];
+const previousEnv = new Map<string, string | undefined>();
+for (const key of ENV_KEYS) previousEnv.set(key, process.env[key]);
+for (const key of Object.keys(process.env)) {
+  if (/^(HARNESS__LLM__|LLM__)|_API_KEY$/.test(key)) delete process.env[key];
+  if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
+}
+process.env.HARNESS__HOME = harnessHome;
+process.env.HARNESS__GUARD = "ask";
+process.env.HARNESS__SANDBOX__MODE = "workspace-write";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__APPROVAL__TOKEN = APPROVAL_TOKEN;
+delete process.env.HARNESS__AUTH__TOKEN;
+
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
+
+interface Behavior extends LlmOfflineResponse {
+  fail?: string;
+  delayMs?: number;
+  before?: () => void | Promise<void>;
+}
+
+interface RecordedCall {
+  provider: string;
+  model?: string;
+  maxTokens?: number;
+  effort?: string;
+  tools: string[];
+  system: string;
+  messages: LlmMessage[];
+}
+
+const scripts = new Map<string, Behavior[]>();
+const calls: RecordedCall[] = [];
+
+function script(provider: string, ...behaviors: Behavior[]): void {
+  scripts.set(provider, [...behaviors]);
+}
+
+function takeBehavior(provider: string): Behavior {
+  const queue = scripts.get(provider);
+  const next = queue?.shift();
+  return next ?? { text: `${provider}-default` };
+}
+
+function fail(message: string): Behavior {
+  return { fail: message };
+}
+
+function textContent(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter(
+      (block): block is { text?: string } =>
+        Boolean(block) && typeof block === "object"
+    )
+    .map((block) => block.text ?? "")
+    .join("");
+}
+
+function requestSystem(request: LlmRequest): string {
+  const parts: string[] = [];
+  if (typeof request.system === "string" && request.system.length > 0) {
+    parts.push(request.system);
+  }
+  for (const message of request.messages ?? []) {
+    if (message.role === "system") parts.push(textContent(message.content));
+  }
+  return parts.join("\n\n");
+}
+
+class ScriptedClient implements LlmClient {
+  constructor(
+    private readonly id: string,
+    private readonly config: LlmServiceConfig
+  ) {}
+
+  get provider(): string {
+    return this.id;
+  }
+
+  async *stream(
+    body: Record<string, unknown>,
+    options: LlmClientStreamOptions = {}
+  ): AsyncIterable<string> {
+    const behavior = takeBehavior(this.id);
+    if (behavior.before) await behavior.before();
+    if (behavior.fail) {
+      if (behavior.delayMs) await remaining(behavior.delayMs, options.signal);
+      throw new LlmServiceError(behavior.fail);
+    }
+    const client = new MockLlmClient(this.config, [behavior]);
+    yield* client.stream(body, options);
+  }
+}
+
+function remaining(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new LlmServiceError("LLM request was aborted"));
+      },
+      { once: true }
+    );
+  });
+}
+
+function scriptedProvider(id: string) {
+  return class extends BaseLlmService {
+    protected readonly providerId = id;
+
+    protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
+      const resolved = resolveLlmConfig(id, explicit);
+      return {
+        ...resolved,
+        provider: id,
+        baseUrl: resolved.baseUrl || `mock://${id}`,
+        model: resolved.model || `${id}-model`,
+      };
+    }
+
+    protected createClient(config: LlmServiceConfig): LlmClient {
+      return new ScriptedClient(id, config);
+    }
+
+    async stream(
+      req: LlmRequest,
+      onChunk: LlmChunkHandler,
+      ...args: MaybeContextualArg<any>[]
+    ): Promise<LlmResponse> {
+      calls.push({
+        provider: id,
+        model: req.model,
+        maxTokens: req.maxTokens,
+        effort: req.reasoning?.effort,
+        tools: (req.tools ?? []).map((tool) => tool.name),
+        system: requestSystem(req),
+        messages: [...(req.messages ?? [])],
+      });
+      return super.stream(req, onChunk, ...args);
+    }
+  };
+}
+
+const PROVIDER_IDS = ["palpha", "pbravo", "pcharlie", "pcli"] as const;
+
+class NamedTool extends Tool {
+  readonly description = "A test tool";
+  readonly parameters = { type: "object", properties: {} };
+  override aliases: readonly string[] = [];
+
+  constructor(
+    readonly name: string,
+    private readonly aliasesList: string[] = [],
+    readonly requiresApproval = false
+  ) {
+    super();
+    if (aliasesList.length) this.aliases = aliasesList;
+  }
+
+  calls = 0;
+
+  async execute(
+    _args: Record<string, any>,
+    _context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    this.calls += 1;
+    return { content: `${this.name} ran` };
+  }
+}
+
+const DELEGATION_PREFIXES = [
+  "subagent_",
+  "pstack_",
+  "team_",
+  "agent_delegate_",
+];
+
+function isDelegation(name: string): boolean {
+  return DELEGATION_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
+function sortedNames(names: readonly string[]): string[] {
+  return [...names].sort();
+}
+
+async function bootSource(
+  options: {
+    profile?: string;
+    persistence?: { adapter: "ram" | "fs"; alias: string; root?: string };
+    pluginRoots?: string[];
+    enabledPlugins?: string[];
+  } = {}
+): Promise<{
+  server: HarnessServer;
+  baseUrl: string;
+  selector: LlmSelector;
+  loop: AgentLoopService;
+  sessions: SessionLogService;
+  tools: ToolRegistry;
+  bus: EventBus;
+  presets: PermissionPresetService;
+  profiles: AgentProfileService;
+  agentic: AgenticRunService;
+  workflows: WorkflowService;
+  skills: SkillRegistryService;
+}> {
+  const server = await bootHarness({
+    persistence:
+      options.persistence ?? {
+        adapter: "ram",
+        alias: `agent-callers-${randomUUID()}`,
+      },
+    port: 0,
+    host: "127.0.0.1",
+    profile: options.profile ?? "base",
+    patchPath: false,
+    pluginRoots: options.pluginRoots ?? [],
+    enabledPlugins: options.enabledPlugins ?? [],
+  });
+  return {
+    server,
+    baseUrl: serverUrl(server),
+    selector: Service.get<LlmSelector>("harness-llm"),
+    loop: Service.get<AgentLoopService>("harness-agents"),
+    sessions: Service.get<SessionLogService>("harness-sessions"),
+    tools: Service.get<ToolRegistry>("harness-tools"),
+    bus: Service.get<EventBus>("harness-event-bus"),
+    presets: Service.get<PermissionPresetService>("harness-permissions"),
+    profiles: Service.get<AgentProfileService>("harness-agent-profiles"),
+    agentic: Service.get<AgenticRunService>("harness-agentic-runs"),
+    workflows: Service.get<WorkflowService>("harness-workflows"),
+    skills: Service.get<SkillRegistryService>("harness-skills"),
+  };
+}
+
+function registerProviders(selector: LlmSelector): void {
+  for (const id of PROVIDER_IDS) {
+    selector.registerProvider({
+      kind: "llm-provider",
+      id,
+      label: id,
+      models: [`${id}-model`, `${id}-other`],
+      defaultModel: `${id}-model`,
+      service: scriptedProvider(id),
+    });
+  }
+  selector.registerProvider({
+    kind: "llm-provider",
+    id: "pcli",
+    label: "pcli",
+    models: ["pcli-model", "pcli-other"],
+    defaultModel: "pcli-model",
+    ownTools: true,
+    service: scriptedProvider("pcli"),
+  });
+}
+
+describe("agents plugin slice 1c: the callers", () => {
+  let ctx: Awaited<ReturnType<typeof bootSource>>;
+  let base = "";
+  const disposers: Array<() => void> = [];
+
+  beforeAll(async () => {
+    ctx = await bootSource({ profile: "web" });
+    base = ctx.baseUrl;
+    registerProviders(ctx.selector);
+    await ctx.selector.selectProvider("palpha", { model: "palpha-model" });
+  });
+
+  afterAll(async () => {
+    for (const dispose of disposers.splice(0)) dispose();
+    await ctx?.server.close();
+    resetHarnessProcessState();
+  });
+
+  beforeEach(async () => {
+    scripts.clear();
+    calls.length = 0;
+    if (ctx.selector.provider !== "palpha") {
+      await ctx.selector.selectProvider("palpha", { model: "palpha-model" });
+    }
+  });
+
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+  });
+
+  const createAgent = async (
+    body: Record<string, unknown>,
+    headers: Record<string, string> = {}
+  ): Promise<any> => {
+    const res = await postJson<any>(`${base}/agents`, body, headers);
+    expect(res.status, res.text).toBe(201);
+    return res.body;
+  };
+
+  const agentSession = async (
+    agentId: string,
+    extra: Record<string, unknown> = {}
+  ): Promise<string> => {
+    const session = await ctx.sessions.createSession({
+      title: "agent session",
+      agentProfileId: agentId,
+      provider: "palpha",
+      model: "palpha-model",
+      ...extra,
+    });
+    return session.sessionId;
+  };
+
+  const answerApproval = async (
+    sessionId: string,
+    approved: boolean
+  ): Promise<Record<string, any>> => {
+    const pending = await waitFor(
+      async () => {
+        const res = await request<Array<Record<string, any>>>(
+          `${base}/sessions/${encodeURIComponent(sessionId)}/approvals`
+        );
+        return res.body;
+      },
+      (list) => list.length > 0,
+      10000,
+      20
+    );
+    const first = pending[0];
+    const res = await postJson(
+      `${base}/approvals/${encodeURIComponent(String(first.id))}`,
+      { approved },
+      APPROVAL_HEADERS
+    );
+    expect(res.status, res.text).toBeLessThan(400);
+    return first;
+  };
+
+  const historyOf = (sessionId: string): Promise<SessionEvent[]> =>
+    ctx.sessions.history(sessionId);
+
+  it("each caller goes to the provider of the agent", async () => {
+    // Team: application on palpha, root on palpha, child on pbravo.
+    const child = await createAgent({
+      name: "C23 Child",
+      description: "The child worker",
+      persona: "CHILD_PERSONA",
+      replyStyle: "conversational",
+      memory: "CHILD_NOTES",
+      handoff: "CHILD_HANDOFF",
+      provider: "pbravo",
+      model: "pbravo-model",
+    });
+    const root = await createAgent({
+      name: "C23 Root",
+      description: "The root orchestrator",
+      persona: "ROOT_PERSONA",
+      provider: "palpha",
+      model: "palpha-model",
+      settings: { delegates: [child.id] },
+    });
+    let enqueued = false;
+    disposers.push(
+      ctx.bus.register("agent/request", "waterfall", (llmRequest: LlmRequest) => {
+        if (enqueued) return undefined;
+        const delegate = (llmRequest.tools ?? []).find(
+          (tool: any) =>
+            typeof tool?.name === "string" &&
+            tool.name.startsWith("agent_delegate_")
+        );
+        if (!delegate) return undefined;
+        enqueued = true;
+        script(
+          "palpha",
+          {
+            toolCalls: [
+              {
+                id: "call-child",
+                name: (delegate as any).name,
+                arguments: JSON.stringify({
+                  agent: child.id,
+                  prompt: "Do the child work",
+                  label: "child-work",
+                }),
+              },
+            ],
+            finishReason: "tool-calls",
+          },
+          { text: "ROOT_FINAL", finishReason: "stop" }
+        );
+        script("pbravo", { text: "CHILD_REPLY", finishReason: "stop" });
+        return undefined;
+      })
+    );
+    const run = await ctx.agentic.start({
+      rootAgentId: root.id,
+      prompt: "Delegate the work",
+      wait: true,
+    });
+    expect(run.status).toBe("done");
+    expect(enqueued).toBe(true);
+    const byProvider = (provider: string) =>
+      calls.filter((call) => call.provider === provider);
+    expect(byProvider("palpha")).toHaveLength(2);
+    expect(byProvider("pbravo")).toHaveLength(1);
+    expect(byProvider("palpha").every((call) => call.model === "palpha-model")).toBe(
+      true
+    );
+    expect(byProvider("pbravo")[0]).toMatchObject({
+      model: "pbravo-model",
+    });
+    expect(byProvider("palpha")[0].system).toContain("ROOT_PERSONA");
+    expect(byProvider("pbravo")[0].system).toContain("CHILD_PERSONA");
+
+    const rows = await waitFor(
+      () => ctx.bus ? Service.get<any>("harness-cost").rows() : [],
+      (list: any[]) =>
+        list.some((row) => row.agentId === root.id) &&
+        list.some((row) => row.agentId === child.id),
+      5000,
+      20
+    );
+    expect(
+      rows.find((row: any) => row.agentId === root.id && row.sessionId === run.rootSessionId)
+    ).toMatchObject({ provider: "palpha", model: "palpha-model" });
+    const childSessionId = run.sessions.find(
+      (session) => session.agentId === child.id
+    )?.sessionId;
+    expect(childSessionId).toBeTruthy();
+    expect(
+      rows.find(
+        (row: any) => row.agentId === child.id && row.sessionId === childSessionId
+      )
+    ).toMatchObject({ provider: "pbravo", model: "pbravo-model" });
+
+    // Workflow block on pbravo, whole system text, cost under pbravo.
+    calls.length = 0;
+    const workflow = await ctx.workflows.create({
+      name: "C23 workflow",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "agent", kind: "agent", agentId: child.id, prompt: "Work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "agent" },
+          { from: "agent", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+    });
+    script("pbravo", { text: "WORKFLOW_FROM_B", finishReason: "stop" });
+    const ran = await ctx.workflows.run(workflow.id, { input: "go" });
+    expect(ran.status, JSON.stringify(ran)).toBe("succeeded");
+    expect(ran.output).toBe("WORKFLOW_FROM_B");
+    expect(calls.map((call) => `${call.provider}/${call.model}`)).toEqual([
+      "pbravo/pbravo-model",
+    ]);
+    const runtime = await ctx.profiles.runtimeOf(child.id);
+    expect(calls[0].system).toBe(runtime.systemPrompt);
+    expect(calls[0].system).toContain("CHILD_PERSONA");
+    expect(calls[0].system).toContain("CHILD_HANDOFF");
+    const workflowRow = Service.get<any>("harness-cost")
+      .rows()
+      .find((row: any) => row.blockId === "agent");
+    expect(workflowRow).toMatchObject({
+      provider: "pbravo",
+      model: "pbravo-model",
+      agentId: child.id,
+    });
+  });
+
+  it("a run keeps its version", async () => {
+    const publishMidRun = async (agentId: string, persona: string) => {
+      const edited = await request(`${base}/agents/${agentId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ persona }),
+      });
+      expect(edited.status, edited.text).toBe(200);
+      const published = await request(`${base}/agents/${agentId}/publish`, {
+        method: "POST",
+      });
+      expect(published.status, published.text).toBe(201);
+    };
+
+    // Team run.
+    const team = await createAgent({
+      name: "C24 Team",
+      persona: "TEAM_V1",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    await request(`${base}/agents/${team.id}/publish`, { method: "POST" });
+    await request(`${base}/agents/${team.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: "TEAM_V2" }),
+    });
+    script("palpha", {
+      text: "team first",
+      finishReason: "stop",
+      before: () => publishMidRun(team.id, "TEAM_V2"),
+    });
+    const teamRun = await ctx.agentic.start({
+      rootAgentId: team.id,
+      prompt: "run",
+      wait: true,
+    });
+    expect(teamRun.status).toBe("done");
+    const teamSystem = calls[0].system;
+    expect(teamSystem).toContain("TEAM_V1");
+    expect(teamSystem).not.toContain("TEAM_V2");
+
+    calls.length = 0;
+    script("palpha", { text: "team second", finishReason: "stop" });
+    await ctx.agentic.start({ rootAgentId: team.id, prompt: "run again", wait: true });
+    expect(calls[0].system).toContain("TEAM_V2");
+
+    // Workflow run.
+    const agent = await createAgent({
+      name: "C24 Workflow",
+      persona: "WORKFLOW_V1",
+      provider: "pcharlie",
+      model: "pcharlie-model",
+    });
+    await request(`${base}/agents/${agent.id}/publish`, { method: "POST" });
+    await request(`${base}/agents/${agent.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: "WORKFLOW_V2" }),
+    });
+    const workflow = await ctx.workflows.create({
+      name: "C24 workflow",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "agent", kind: "agent", agentId: agent.id, prompt: "Work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "agent" },
+          { from: "agent", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+    });
+    calls.length = 0;
+    script("pcharlie", {
+      text: "workflow first",
+      finishReason: "stop",
+      before: () => publishMidRun(agent.id, "WORKFLOW_V2"),
+    });
+    const firstWorkflow = await ctx.workflows.run(workflow.id, { input: "one" });
+    expect(firstWorkflow.status).toBe("succeeded");
+    expect(calls[0].system).toContain("WORKFLOW_V1");
+    expect(calls[0].system).not.toContain("WORKFLOW_V2");
+    calls.length = 0;
+    script("pcharlie", { text: "workflow second", finishReason: "stop" });
+    const secondWorkflow = await ctx.workflows.run(workflow.id, { input: "two" });
+    expect(secondWorkflow.status).toBe("succeeded");
+    expect(calls[0].system).toContain("WORKFLOW_V2");
+
+    // Task run.
+    const taskAgent = await createAgent({
+      name: "C24 Task",
+      persona: "TASK_V1",
+      provider: "pbravo",
+      model: "pbravo-model",
+    });
+    await request(`${base}/agents/${taskAgent.id}/publish`, { method: "POST" });
+    await request(`${base}/agents/${taskAgent.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: "TASK_V2" }),
+    });
+    const createTask = async (title: string) => {
+      const res = await postJson<any>(`${base}/tasks`, { title });
+      expect(res.status, res.text).toBe(201);
+      return res.body;
+    };
+    const firstTask = await createTask("C24 task one");
+    calls.length = 0;
+    script("pbravo", {
+      text: "task first",
+      finishReason: "stop",
+      before: () => publishMidRun(taskAgent.id, "TASK_V2"),
+    });
+    const routed = await postJson<any>(
+      `${base}/tasks/${firstTask.id}/route`,
+      { target: "agent", agentProfileId: taskAgent.id, wait: true }
+    );
+    expect(routed.status, routed.text).toBe(201);
+    expect(calls[0].system).toContain("TASK_V1");
+    expect(calls[0].system).not.toContain("TASK_V2");
+    const secondTask = await createTask("C24 task two");
+    calls.length = 0;
+    script("pbravo", { text: "task second", finishReason: "stop" });
+    const routedAgain = await postJson<any>(
+      `${base}/tasks/${secondTask.id}/route`,
+      { target: "agent", agentProfileId: taskAgent.id, wait: true }
+    );
+    expect(routedAgain.status, routedAgain.text).toBe(201);
+    expect(calls[0].system).toContain("TASK_V2");
+  });
+
+  it("three ways to choose the tools", async () => {
+    const delegate = new NamedTool("agent_delegate_c25_1");
+    const otherDelegate = new NamedTool("agent_delegate_c25_other");
+    const alpha = new NamedTool("alpha_tool");
+    const beta = new NamedTool("beta_tool");
+    for (const tool of [delegate, otherDelegate, alpha, beta]) {
+      disposers.push(ctx.tools.register(tool));
+    }
+    const allRegistered = ctx.tools.list().map((tool) => tool.name);
+    const offeredFor = async (body: Record<string, unknown>): Promise<string[]> => {
+      const agent = await createAgent({
+        name: `C25 ${String(body.toolsMode)}`,
+        persona: "tools persona",
+        provider: "palpha",
+        model: "palpha-model",
+        ...body,
+      });
+      const sessionId = await agentSession(agent.id);
+      calls.length = 0;
+      script("palpha", { text: "ok", finishReason: "stop" });
+      await ctx.loop.runTurn(sessionId, "hello", {
+        toolNames: [delegate.name],
+      });
+      expect(calls).toHaveLength(1);
+      return calls[0].tools;
+    };
+
+    const all = await offeredFor({ toolsMode: "all", tools: [] });
+    expect(all).toContain("alpha_tool");
+    expect(all).toContain("beta_tool");
+    expect(all).toContain("agent_delegate_c25_1");
+    expect(all).toContain("skill");
+    expect(all).not.toContain("agent_delegate_c25_other");
+    expect(all.filter(isDelegation)).toEqual(["agent_delegate_c25_1"]);
+    expect(sortedNames(all)).toEqual(
+      sortedNames(
+        allRegistered.filter(
+          (name) =>
+            !isDelegation(name) || name === "agent_delegate_c25_1"
+        )
+      )
+    );
+
+    const except = await offeredFor({
+      toolsMode: "except",
+      tools: ["alpha_tool"],
+    });
+    expect(except).not.toContain("alpha_tool");
+    expect(except).toContain("beta_tool");
+    expect(except).toContain("fs_read");
+    expect(except).toContain("agent_delegate_c25_1");
+    expect(except).not.toContain("agent_delegate_c25_other");
+    expect(except.filter(isDelegation)).toEqual(["agent_delegate_c25_1"]);
+
+    const only = await offeredFor({
+      toolsMode: "only",
+      tools: ["alpha_tool"],
+    });
+    expect(sortedNames(only)).toEqual(
+      sortedNames(["alpha_tool", "agent_delegate_c25_1"])
+    );
+  });
+
+  it("a tool that was not offered is refused", async () => {
+    const secret = new NamedTool("secret_tool", ["alias_secret"], true);
+    disposers.push(ctx.tools.register(secret));
+    const agent = await createAgent({
+      name: "C26 Agent",
+      persona: "only reads",
+      provider: "palpha",
+      model: "palpha-model",
+      toolsMode: "only",
+      tools: ["fs_read"],
+    });
+    const sessionId = await agentSession(agent.id);
+    script(
+      "palpha",
+      {
+        toolCalls: [
+          { id: "call-name", name: "secret_tool", arguments: "{}" },
+          { id: "call-alias", name: "alias_secret", arguments: "{}" },
+        ],
+        finishReason: "tool-calls",
+      },
+      { text: "done", finishReason: "stop" }
+    );
+    await ctx.loop.runTurn(sessionId, "call it");
+    expect(secret.calls).toBe(0);
+    const results = (await historyOf(sessionId)).filter(
+      (event) => event.type === "tool/result"
+    );
+    expect(results).toHaveLength(2);
+    for (const event of results) {
+      const result = event.payload.result;
+      expect(result.isError).toBe(true);
+      expect(String(result.content)).toMatch(/not offered/i);
+      expect((result.name ?? result.callId) || result.name).toBe("secret_tool");
+    }
+    const approvals = await request<Array<Record<string, any>>>(
+      `${base}/sessions/${encodeURIComponent(sessionId)}/approvals`
+    );
+    expect(approvals.body).toEqual([]);
+
+    // An ordinary conversation, with no list, runs the same tool.
+    const ordinary = await ctx.sessions.createSession({
+      title: "ordinary",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    script(
+      "palpha",
+      {
+        toolCalls: [{ id: "call-ordinary", name: "secret_tool", arguments: "{}" }],
+        finishReason: "tool-calls",
+      },
+      { text: "ordinary done", finishReason: "stop" }
+    );
+    const turn = ctx.loop.runTurn(ordinary.sessionId, "run it");
+    await answerApproval(ordinary.sessionId, true);
+    await turn;
+    expect(secret.calls).toBe(1);
+    const ordinaryResults = (await historyOf(ordinary.sessionId)).filter(
+      (event) => event.type === "tool/result"
+    );
+    expect(ordinaryResults[0].payload.result.isError).toBe(false);
+  });
+
+  it("only the chosen skills", async () => {
+    const provider: SkillProvider = {
+      name: "callers-skills",
+      discover: async () => ({
+        skills: [
+          {
+            name: "skill-keep",
+            description: "Kept skill",
+            source: "custom",
+            invocation: { modelInvocable: true, userInvocable: true },
+          },
+          {
+            name: "skill-other",
+            description: "Other skill",
+            source: "custom",
+            invocation: { modelInvocable: true, userInvocable: true },
+          },
+        ],
+        complete: true,
+      }),
+      load: async (name: string) =>
+        name === "skill-keep" || name === "skill-other"
+          ? {
+              name,
+              description: `${name} description`,
+              source: "custom",
+              invocation: { modelInvocable: true, userInvocable: true },
+              content: `${name} body`,
+            }
+          : undefined,
+    };
+    disposers.push(ctx.skills.registerProvider(provider));
+    const agent = await createAgent({
+      name: "C27 chosen",
+      persona: "skills persona",
+      provider: "palpha",
+      model: "palpha-model",
+      toolsMode: "only",
+      tools: ["fs_read"],
+      skills: ["skill-keep", "skill-gone"],
+    });
+    const sessionId = await agentSession(agent.id);
+    script("palpha", { text: "skills done", finishReason: "stop" });
+    await ctx.loop.runTurn(sessionId, "use skills");
+    expect(calls[0].tools).toContain("skill");
+    expect(calls[0].tools).toContain("fs_read");
+    expect(calls[0].tools).not.toContain("fs_write");
+    const catalogEvents = (await historyOf(sessionId)).filter(
+      (event) => event.type === "skills/catalog-update"
+    );
+    const lastCatalog = catalogEvents.at(-1)?.payload.catalog ?? [];
+    expect(lastCatalog.map((entry: any) => entry.name)).toEqual(["skill-keep"]);
+
+    const skillTool = ctx.tools.get("skill") as {
+      execute(args: Record<string, any>, context: ToolExecutionContext): Promise<ToolOutput>;
+    };
+    const toolContext: ToolExecutionContext = {
+      sessionId,
+      workspaceRoot,
+      workingDirectory: workspaceRoot,
+    };
+    const listed = await skillTool.execute({}, toolContext);
+    expect(listed.content).toContain("skill-keep");
+    expect(listed.content).not.toContain("skill-other");
+    const loaded = await skillTool.execute({ name: "skill-keep" }, toolContext);
+    expect(loaded.content).toContain("skill-keep body");
+    await expect(
+      skillTool.execute({ name: "skill-other" }, toolContext)
+    ).rejects.toMatchObject({ code: 403 });
+
+    // None chosen: every skill in the catalogue.
+    const open = await createAgent({
+      name: "C27 all",
+      persona: "all skills",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    const openSession = await agentSession(open.id);
+    script("palpha", { text: "all done", finishReason: "stop" });
+    await ctx.loop.runTurn(openSession, "list skills");
+    const openCatalog =
+      (await historyOf(openSession))
+        .filter((event) => event.type === "skills/catalog-update")
+        .at(-1)?.payload.catalog.map((entry: any) => entry.name) ?? [];
+    expect(openCatalog).toContain("skill-keep");
+    expect(openCatalog).toContain("skill-other");
+  });
+
+  it("the mode never widens", async () => {
+    // Orchestrator edits, child full: the child works as edits.
+    const parent = await postJson<{ sessionId: string }>(`${base}/sessions`, {
+      title: "parent edits",
+    });
+    expect(parent.status).toBe(201);
+    const parentEdits = await postJson<any>(
+      `${base}/sessions/${parent.body.sessionId}/permission`,
+      { mode: "edits" },
+      APPROVAL_HEADERS
+    );
+    expect(parentEdits.status, parentEdits.text).toBeLessThan(300);
+    const childFullAgent = await createAgent(
+      {
+        name: "C28 child full",
+        persona: "child full",
+        provider: "palpha",
+        model: "palpha-model",
+        approvalMode: "full",
+      },
+      APPROVAL_HEADERS
+    );
+    const childFull = await ctx.sessions.createSession({
+      title: "child full",
+      parentSessionId: parent.body.sessionId,
+      origin: "subagent",
+      agentProfileId: childFullAgent.id,
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    script(
+      "palpha",
+      {
+        toolCalls: [
+          {
+            id: "call-write-child",
+            name: "fs_write",
+            arguments: JSON.stringify({ path: "child-write.txt", content: "ok" }),
+          },
+        ],
+        finishReason: "tool-calls",
+      },
+      { text: "written", finishReason: "stop" }
+    );
+    const firstTurn = await ctx.loop.runTurn(childFull.sessionId, "write it");
+    expect(firstTurn.cancelled).toBe(false);
+    expect(existsSync(join(workspaceRoot, "child-write.txt"))).toBe(true);
+    expect((await ctx.presets.effective(childFull.sessionId)).preset).toBe(
+      "workspace-write"
+    );
+    const childMode = await request<Record<string, any>>(
+      `${base}/sessions/${encodeURIComponent(childFull.sessionId)}/permission`
+    );
+    expect(childMode.body.mode).toBe("edits");
+
+    // Orchestrator full, child agent: the write waits for an approval.
+    const parentFullSession = await postJson<{ sessionId: string }>(
+      `${base}/sessions`,
+      { title: "parent full" }
+    );
+    await ctx.presets.select(parentFullSession.body.sessionId, "danger-full-access");
+    const childAgentMode = await createAgent({
+      name: "C28 child agent",
+      persona: "child agent",
+      provider: "palpha",
+      model: "palpha-model",
+      approvalMode: "agent",
+    });
+    const childAsk = await ctx.sessions.createSession({
+      title: "child ask",
+      parentSessionId: parentFullSession.body.sessionId,
+      origin: "subagent",
+      agentProfileId: childAgentMode.id,
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    script(
+      "palpha",
+      {
+        toolCalls: [
+          {
+            id: "call-write-ask",
+            name: "fs_write",
+            arguments: JSON.stringify({ path: "ask-write.txt", content: "no" }),
+          },
+        ],
+        finishReason: "tool-calls",
+      },
+      { text: "after approval", finishReason: "stop" }
+    );
+    const turn = ctx.loop.runTurn(childAsk.sessionId, "write it");
+    const asked = await answerApproval(childAsk.sessionId, false);
+    expect(asked.tool).toBe("fs_write");
+    await turn;
+    expect(existsSync(join(workspaceRoot, "ask-write.txt"))).toBe(false);
+    expect((await ctx.presets.effective(childAsk.sessionId)).preset).toBe("ask");
+    const mode = await request<Record<string, any>>(
+      `${base}/sessions/${encodeURIComponent(childAsk.sessionId)}/permission`
+    );
+    expect(mode.body.mode).toBe("agent");
+  });
+
+  it("a program with its own tools is not given a narrowed agent", async () => {
+    const narrowed = await createAgent({
+      name: "C31 narrowed",
+      persona: "narrowed",
+      provider: "pcli",
+      model: "pcli-model",
+      toolsMode: "only",
+      tools: ["fs_read"],
+    });
+    const narrowedSession = await agentSession(narrowed.id, {
+      provider: "pcli",
+      model: "pcli-model",
+    });
+    await expect(
+      ctx.loop.runTurn(narrowedSession, "hello")
+    ).rejects.toThrow(/own tools/i);
+    expect(calls).toHaveLength(0);
+
+    const chosenSkills = await createAgent({
+      name: "C31 skills",
+      persona: "skills",
+      provider: "pcli",
+      model: "pcli-model",
+      skills: ["skill-keep"],
+    });
+    const skillsSession = await agentSession(chosenSkills.id, {
+      provider: "pcli",
+      model: "pcli-model",
+    });
+    await expect(
+      ctx.loop.runTurn(skillsSession, "hello")
+    ).rejects.toThrow(/own tools/i);
+    expect(calls).toHaveLength(0);
+
+    // As a reserve: skipped, logged, and the next reserve answers.
+    const withReserve = await createAgent({
+      name: "C31 reserve",
+      persona: "reserve",
+      provider: "palpha",
+      model: "palpha-model",
+      cheapProvider: "pcli",
+      cheapModel: "pcli-model",
+      fallbackProvider: "pbravo",
+      fallbackModel: "pbravo-model",
+      toolsMode: "only",
+      tools: ["fs_read"],
+    });
+    const reserveSession = await agentSession(withReserve.id);
+    script("palpha", fail("primary unavailable"));
+    script("pbravo", { text: "fallback answered", finishReason: "stop" });
+    const result = await ctx.loop.runTurn(reserveSession, "hello");
+    expect(result.cancelled).toBe(false);
+    expect(result.response?.message.content).toBe("fallback answered");
+    expect(calls.map((call) => call.provider)).toEqual(["palpha", "pbravo"]);
+    const fallbackEvents = (await historyOf(reserveSession)).filter(
+      (event) => event.type === "ai/routing-fallback"
+    );
+    expect(
+      fallbackEvents.some((event) =>
+        /own tools/i.test(String(event.payload?.detail ?? ""))
+      )
+    ).toBe(true);
+
+    // Every tool and every skill: it runs.
+    calls.length = 0;
+    const open = await createAgent({
+      name: "C31 open",
+      persona: "open",
+      provider: "pcli",
+      model: "pcli-model",
+    });
+    const openSession = await agentSession(open.id, {
+      provider: "pcli",
+      model: "pcli-model",
+    });
+    script("pcli", { text: "cli answered", finishReason: "stop" });
+    const openResult = await ctx.loop.runTurn(openSession, "hello");
+    expect(openResult.response?.message.content).toBe("cli answered");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("the test and the workflow take the reserves in order", async () => {
+    const agent = await createAgent({
+      name: "C23 reserves",
+      persona: "reserves persona",
+      provider: "palpha",
+      model: "palpha-model",
+      cheapProvider: "pbravo",
+      cheapModel: "pbravo-model",
+      fallbackProvider: "pcharlie",
+      fallbackModel: "pcharlie-model",
+    });
+    script("palpha", fail("primary unavailable"));
+    script("pbravo", { text: "bench from bravo", finishReason: "stop" });
+    const tested = await postJson<any>(`${base}/agents/${agent.id}/test`, {
+      input: "hello bench",
+    });
+    expect(tested.status, tested.text).toBe(201);
+    expect(tested.body).toMatchObject({
+      provider: "pbravo",
+      model: "pbravo-model",
+      output: "bench from bravo",
+    });
+    expect(calls.map((call) => call.provider)).toEqual(["palpha", "pbravo"]);
+    const benchRow = Service.get<any>("harness-cost")
+      .rows()
+      .find((row: any) => row.blockId === `test-bench:${agent.id}`);
+    expect(benchRow).toMatchObject({
+      provider: "pbravo",
+      model: "pbravo-model",
+      agentId: agent.id,
+    });
+
+    calls.length = 0;
+    script("palpha", fail("primary unavailable"));
+    script("pbravo", { text: "workflow from bravo", finishReason: "stop" });
+    const workflow = await ctx.workflows.create({
+      name: "C23 reserves workflow",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "agent", kind: "agent", agentId: agent.id, prompt: "Work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "agent" },
+          { from: "agent", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+    });
+    const ran = await ctx.workflows.run(workflow.id, { input: "go" });
+    expect(ran.status, JSON.stringify(ran)).toBe("succeeded");
+    expect(ran.output).toBe("workflow from bravo");
+    expect(calls.map((call) => call.provider)).toEqual(["palpha", "pbravo"]);
+    const workflowRow = Service.get<any>("harness-cost")
+      .rows()
+      .find(
+        (row: any) => row.blockId === "agent" && row.agentId === agent.id
+      );
+    expect(workflowRow).toMatchObject({
+      provider: "pbravo",
+      model: "pbravo-model",
+      agentId: agent.id,
+    });
+  });
+});
+
+describe("agents plugin slice 1c: the agent of a conversation", () => {
+  it("every later turn keeps the agent", async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), "harness-agent-callers-data-"));
+    const fsAlias = `agent-callers-restart-${randomUUID()}`;
+    const autoResumePlugin = "@decaf-ts/harness-session-auto-resume";
+    const extraEnv = [
+      "SESSION_AUTO_RESUME__POLICY",
+      "SESSION_AUTO_RESUME__UNSETTLED_POLICY",
+      "SESSION_AUTO_RESUME__SETTLE_MS",
+    ];
+    const saved = new Map(
+      extraEnv.map((key) => [key, process.env[key]] as const)
+    );
+    process.env.SESSION_AUTO_RESUME__POLICY = "ask";
+    process.env.SESSION_AUTO_RESUME__UNSETTLED_POLICY = "ask";
+    process.env.SESSION_AUTO_RESUME__SETTLE_MS = "10";
+    let booted = await bootSource({
+      profile: "web",
+      persistence: {
+        adapter: "fs",
+        root: dataRoot,
+        alias: fsAlias,
+      },
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: [autoResumePlugin],
+    });
+    try {
+      registerProviders(booted.selector);
+      await booted.selector.selectProvider("palpha", { model: "palpha-model" });
+      calls.length = 0;
+      const agent = await booted.profiles.create({
+        name: "C30 Agent",
+        persona: "reads only",
+        provider: "palpha",
+        model: "palpha-model",
+        toolsMode: "only",
+        tools: ["fs_read"],
+      });
+      const session = await booted.sessions.createSession({
+        title: "C30",
+        agentProfileId: agent.id,
+        provider: "palpha",
+        model: "palpha-model",
+      });
+      const sessionId = session.sessionId;
+      writeFileSync(join(workspaceRoot, "allowed.txt"), "allowed-content");
+      const assistantCount = async (): Promise<number> =>
+        (await booted.sessions.history(sessionId)).filter(
+          (event) => event.type === "assistant/message"
+        ).length;
+      const offered = (index: number): string[] =>
+        sortedNames(calls[index]?.tools ?? []);
+
+      // Message.
+      script(
+        "palpha",
+        {
+          toolCalls: [
+            {
+              id: "call-c30-read",
+              name: "fs_read",
+              arguments: JSON.stringify({ path: "allowed.txt" }),
+            },
+          ],
+          finishReason: "tool-calls",
+        },
+        { text: "message reply", finishReason: "stop" }
+      );
+      const sent = await postJson<any>(
+        `${booted.baseUrl}/sessions/${encodeURIComponent(sessionId)}/messages`,
+        { content: "read the file" }
+      );
+      expect(sent.status, sent.text).toBeLessThan(300);
+      await waitFor(
+        async () =>
+          (await booted.sessions.history(sessionId)).filter(
+            (event) => event.type === "tool/result"
+          ).length,
+        (count) => count >= 1,
+        10000,
+        20
+      );
+      await waitFor(assistantCount, (count) => count >= 2, 10000, 20);
+      expect(offered(0)).toEqual(["fs_read"]);
+      const readResult = (await booted.sessions.history(sessionId)).find(
+        (event) => event.type === "tool/result"
+      );
+      expect(readResult?.payload?.result?.isError).toBe(false);
+      expect(String(readResult?.payload?.result?.content ?? "")).toContain(
+        "allowed-content"
+      );
+
+      // Goal, with one round so the goal stops by itself.
+      const beforeGoal = await assistantCount();
+      calls.length = 0;
+      script("palpha", { text: "goal reply", finishReason: "stop" });
+      const goals = Service.get<any>("harness-goals");
+      await goals.create(sessionId, {
+        objective: "C30 goal",
+        maxGoalRounds: 1,
+      });
+      await waitFor(assistantCount, (count) => count > beforeGoal, 10000, 20);
+      expect(offered(0)).toEqual(["fs_read"]);
+
+      // Schedule.
+      const beforeSchedule = await assistantCount();
+      calls.length = 0;
+      script("palpha", { text: "schedule reply", finishReason: "stop" });
+      const scheduled = await (
+        booted.tools.get("schedule_create") as {
+          execute(
+            args: Record<string, any>,
+            context: Record<string, any>
+          ): Promise<ToolOutput>;
+        }
+      ).execute(
+        {
+          title: "C30 schedule",
+          prompt: "answer the schedule",
+          timing: { kind: "at", at: Date.now() + 150 },
+        },
+        { sessionId }
+      );
+      expect(scheduled.isError).not.toBe(true);
+      await waitFor(
+        assistantCount,
+        (count) => count > beforeSchedule,
+        15000,
+        50
+      );
+      expect(offered(0)).toEqual(["fs_read"]);
+
+      // Restart: leave an open turn with the auto-resume plugin attached.
+      const beforeRestart = await assistantCount();
+      await booted.sessions.append(sessionId, "turn/start", {
+        turnId: "c30-crashed",
+        sessionId,
+        model: "palpha-model",
+      });
+      await booted.sessions.append(sessionId, "user/message", {
+        id: "c30-crashed-user",
+        role: "user",
+        content: "continue after restart",
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await booted.server.close();
+      resetHarnessProcessState();
+
+      booted = await bootSource({
+        profile: "web",
+        persistence: {
+          adapter: "fs",
+          root: dataRoot,
+          alias: fsAlias,
+        },
+        pluginRoots: [join(process.cwd(), "node_modules")],
+        enabledPlugins: [autoResumePlugin],
+      });
+      registerProviders(booted.selector);
+      await booted.selector.selectProvider("palpha", { model: "palpha-model" });
+      await waitFor(
+        async () => {
+          const res = await request<Record<string, any>>(
+            `${booted.baseUrl}/session-auto-resume`
+          );
+          return res.body?.items ?? [];
+        },
+        (items: any[]) =>
+          items.some(
+            (item) =>
+              item.sessionId === sessionId &&
+              item.status === "awaiting-decision"
+          ),
+        10000,
+        50
+      );
+      calls.length = 0;
+      script("palpha", { text: "restart reply", finishReason: "stop" });
+      const decided = await postJson<Record<string, any>>(
+        `${booted.baseUrl}/session-auto-resume/decide`,
+        { resume: [sessionId] }
+      );
+      expect(decided.status, decided.text).toBe(201);
+      await waitFor(
+        async () => {
+          const res = await booted.sessions.history(sessionId);
+          return res.filter((event) => event.type === "assistant/message")
+            .length;
+        },
+        (count) => count > beforeRestart,
+        15000,
+        50
+      );
+      expect(offered(0)).toEqual(["fs_read"]);
+
+      // After the agent is deleted, the turn is refused with its reason.
+      await booted.profiles.remove(agent.id);
+      const callsBefore = calls.length;
+      await expect(
+        booted.loop.runTurn(sessionId, "after delete")
+      ).rejects.toThrow(/agent|not found/i);
+      expect(calls.length).toBe(callsBefore);
+    } finally {
+      await booted?.server.close().catch(() => undefined);
+      resetHarnessProcessState();
+      await removeDir(dataRoot);
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+});
+
+describe("agents plugin slice 1c: memory of an agent", () => {
+  it("no memory for who asked for none", async () => {
+    const memoryPlugin = "@decaf-ts/harness-memory";
+    const booted = await bootSource({
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: [memoryPlugin],
+    });
+    try {
+      registerProviders(booted.selector);
+      await booted.selector.selectProvider("palpha", { model: "palpha-model" });
+      const off = await booted.profiles.create({
+        name: "C29 off",
+        persona: "memory off persona",
+        provider: "palpha",
+        model: "palpha-model",
+        useMemory: false,
+      });
+      const on = await booted.profiles.create({
+        name: "C29 on",
+        persona: "memory on persona",
+        provider: "palpha",
+        model: "palpha-model",
+      });
+      const turnFor = async (agentId: string) => {
+        const session = await booted.sessions.createSession({
+          title: `C29 ${agentId}`,
+          agentProfileId: agentId,
+          provider: "palpha",
+          model: "palpha-model",
+        });
+        calls.length = 0;
+        script("palpha", { text: "memory turn", finishReason: "stop" });
+        await booted.loop.runTurn(session.sessionId, "hello");
+        expect(calls).toHaveLength(1);
+        return calls[0];
+      };
+      const offCall = await turnFor(off.id);
+      const onCall = await turnFor(on.id);
+
+      expect(offCall.tools).not.toContain("mnemon_view_route");
+      expect(offCall.tools).not.toContain("mnemon_view_action");
+      expect(offCall.system).not.toContain("Mnemon memory snapshots");
+      expect(offCall.system).not.toContain("mnemon_view_route");
+      expect(offCall.system).not.toContain("[MNEMON VIEW");
+
+      expect(onCall.tools).toContain("mnemon_view_route");
+      expect(onCall.tools).toContain("mnemon_view_action");
+      expect(onCall.system).toContain("Mnemon memory snapshots");
+      expect(onCall.system).toContain("[MNEMON VIEW");
+    } finally {
+      await booted?.server.close().catch(() => undefined);
+      resetHarnessProcessState();
+    }
+  });
+});
+
+afterAll(async () => {
+  await removeDir(workspaceRoot);
+  await removeDir(harnessHome);
+  for (const key of ENV_KEYS) {
+    const value = previousEnv.get(key);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});

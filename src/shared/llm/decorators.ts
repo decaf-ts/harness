@@ -86,6 +86,11 @@ export interface LlmProviderDescriptor {
   order?: number;
   pluginId?: string;
   /**
+   * True when the provider is a program of this computer that runs its own
+   * tools, so the tool schemas and the tool list of a turn do not reach it.
+   */
+  ownTools?: boolean;
+  /**
    * Set on the `GET /ai/providers` list for the active provider so clients can
    * default to its model; omitted on every other descriptor.
    */
@@ -259,6 +264,7 @@ export function llmProvider(options: LlmProviderOptions): ClassDecorator {
     ...(defaultModel ? { defaultModel } : {}),
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
     ...(typeof options.order === "number" ? { order: options.order } : {}),
+    ...(options.ownTools === true ? { ownTools: true } : {}),
     ...(options.settings ? { settings: normalizeSettings(options.settings) } : {}),
   };
 

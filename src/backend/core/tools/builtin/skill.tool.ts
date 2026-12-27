@@ -1,10 +1,12 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
+import { Service } from "@decaf-ts/core";
 import {
   SkillError,
   isSkillName,
   type SkillRegistryService,
   type SkillSummary,
 } from "../../skills/SkillRegistryService";
+import type { AgentProfileService } from "../../studio/AgentProfileService";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 import type { ToolRegistry } from "../ToolRegistry";
 
@@ -261,10 +263,13 @@ export class SkillTool extends Tool {
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
+    const chosen = await this.chosenSkills(context.sessionId);
     if (args.name === undefined || args.name === null || args.name === "") {
       const snapshot = await this.skills.snapshot();
       const catalog = snapshot.skills.filter(
-        (entry) => entry.invocation.modelInvocable
+        (entry) =>
+          entry.invocation.modelInvocable &&
+          (!chosen || chosen.includes(entry.name))
       );
       return {
         content: renderSkillCatalog(catalog),
@@ -275,6 +280,13 @@ export class SkillTool extends Tool {
     if (!isSkillName(name)) {
       throw new SkillError(
         `Invalid skill name "${name}"; expected kebab-case`
+      );
+    }
+    if (chosen && !chosen.includes(name)) {
+      throw new SkillError(
+        `Skill "${name}" is not available to this agent`,
+        "SKILL_NOT_AVAILABLE",
+        403
       );
     }
     const skill = await this.skills.load(name);
@@ -295,6 +307,19 @@ export class SkillTool extends Tool {
         sessionId: context.sessionId,
       },
     };
+  }
+
+  private async chosenSkills(
+    sessionId: string | undefined
+  ): Promise<readonly string[] | undefined> {
+    if (!sessionId) return undefined;
+    let profiles: AgentProfileService | undefined;
+    try {
+      profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    } catch {
+      return undefined;
+    }
+    return profiles.skillsForSession(sessionId);
   }
 }
 

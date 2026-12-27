@@ -1,7 +1,10 @@
 import type { LlmServiceLike } from "../agent/AgentLoopService";
+import type { LlmSelection } from "../ai/models";
+import { agentOutputLimit } from "../../../shared/agents";
 import type {
   LlmChunkHandler,
   LlmRequest,
+  LlmResponse,
   LlmUsage,
 } from "../llm/LlmService";
 import {
@@ -81,6 +84,53 @@ export interface WorkflowAgentSelection {
   model?: string;
   cheapModel?: string;
   fallbackModel?: string;
+  /** Whole system text of the agent when resolved by `runtimeOf`. */
+  systemPrompt?: string;
+  /** Reserves of the agent, tried in order through the routing chain. */
+  reserves?: readonly { provider: string; model: string }[];
+  /** Reasoning effort of each call. */
+  effort?: string;
+  /** Output limit of the agent, before the ceiling of the server. */
+  maxTokens?: number;
+}
+
+/**
+ * @description Minimal selector surface used by an agent block
+ * @summary A workflow block asks the selector's `clientFor` for each selection
+ * and never switches the active provider.
+ * @interface WorkflowSelectorLike
+ * @category Workflow
+ */
+export interface WorkflowSelectorLike extends LlmServiceLike {
+  clientFor?(
+    provider: string,
+    model: string,
+    ...args: any[]
+  ): Promise<LlmServiceLike>;
+  replacedSelection?<T extends { provider?: string; model?: string }>(
+    selection: T
+  ): T;
+}
+
+/**
+ * @description Minimal routing surface used by an agent block
+ * @summary The routing service runs the primary and reserve selections in
+ * order and records fallback triggers.
+ * @interface WorkflowRoutingLike
+ * @category Workflow
+ */
+export interface WorkflowRoutingLike {
+  executeWithFallback<T>(
+    options: {
+      requestedRole?: "primary";
+      agentId?: string;
+      blockId?: string;
+      selection?: LlmSelection;
+      reserves?: readonly { provider: string; model: string }[];
+      execute: (selection: LlmSelection) => Promise<T>;
+    },
+    ...args: any[]
+  ): Promise<{ result: T; selection: LlmSelection }>;
 }
 
 /**
@@ -129,6 +179,7 @@ export interface WorkflowExecutorOptions {
   runId?: string;
   agentProfileId?: string;
   llm?: LlmServiceLike;
+  routing?: WorkflowRoutingLike;
   cost?: WorkflowCostSink;
   commands?: Map<string, WorkflowCommandHandler>;
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
@@ -621,20 +672,26 @@ export async function executeWorkflow(
           (options.llm as { modelName?: string } | undefined)?.modelName ??
           "unknown";
         const systemPrompt =
-          kind === "agent" && agent?.persona
-            ? agent.persona
-            : interpolate(node.prompt, variables, input, lastOutput);
+          kind === "agent" && agent?.systemPrompt !== undefined
+            ? agent.systemPrompt
+            : kind === "agent" && agent?.persona
+              ? agent.persona
+              : interpolate(node.prompt, variables, input, lastOutput);
         if (options.llm) {
-          let streamed = "";
           const onChunk: LlmChunkHandler = (chunk) => {
             if (chunk.type === "text-delta") {
-              streamed += chunk.text;
               emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
             }
           };
-          const request: LlmRequest = {
-            model,
+          const buildRequest = (modelId: string): LlmRequest => ({
+            model: modelId,
             ...(options.signal ? { signal: options.signal } : {}),
+            ...(kind === "agent" && agent?.effort
+              ? { reasoning: { effort: agent.effort } }
+              : {}),
+            ...(kind === "agent"
+              ? { maxTokens: agentOutputLimit(agent?.maxTokens) }
+              : {}),
             messages: [
               ...(systemPrompt
                 ? [{ id: `system-${node.id}`, role: "system" as const, content: systemPrompt }]
@@ -645,14 +702,94 @@ export async function executeWorkflow(
                 content: lastOutput ?? input,
               },
             ],
-          };
-          const response = await options.llm.stream(request, onChunk);
+          });
+          let streamed = "";
+          let response: LlmResponse;
+          let answeredProvider = provider;
+          let answeredModel = model;
+          const selector = options.llm as WorkflowSelectorLike;
+          const routing = options.routing;
+          const canRoute =
+            kind === "agent" &&
+            Boolean(agent) &&
+            Boolean(routing) &&
+            typeof selector.clientFor === "function";
+          if (canRoute) {
+            const replaced =
+              selector.replacedSelection?.({ provider, model }) ?? {
+                provider,
+                model,
+              };
+            const primary: LlmSelection = {
+              provider: replaced.provider || provider,
+              model: replaced.model || model,
+              role: "primary",
+            };
+            const reserves =
+              agent?.reserves !== undefined
+                ? agent.reserves
+                : [
+                    ...(agent?.cheapModel
+                      ? [
+                          {
+                            provider: agent.provider ?? provider,
+                            model: agent.cheapModel,
+                          },
+                        ]
+                      : []),
+                    ...(agent?.fallbackModel
+                      ? [
+                          {
+                            provider: agent.provider ?? provider,
+                            model: agent.fallbackModel,
+                          },
+                        ]
+                      : []),
+                  ];
+            const outcome = await routing!.executeWithFallback<{
+              response: LlmResponse;
+              text: string;
+            }>({
+              requestedRole: "primary",
+              agentId: kind === "agent" ? node.agentId : undefined,
+              blockId: node.id,
+              selection: primary,
+              reserves,
+              execute: async (selection) => {
+                const client = await selector.clientFor!(
+                  selection.provider,
+                  selection.model
+                );
+                let text = "";
+                const result = await client.stream(
+                  buildRequest(selection.model),
+                  (chunk) => {
+                    if (chunk.type === "text-delta") text += chunk.text;
+                    onChunk(chunk);
+                  }
+                );
+                return {
+                  response: result,
+                  text: text || messageText(result.message.content),
+                };
+              },
+            });
+            response = outcome.result.response;
+            streamed = outcome.result.text;
+            answeredProvider = outcome.selection.provider;
+            answeredModel = outcome.selection.model;
+          } else {
+            response = await options.llm.stream(buildRequest(model), (chunk) => {
+              if (chunk.type === "text-delta") streamed += chunk.text;
+              onChunk(chunk);
+            });
+          }
           usage = response.usage;
           output = streamed || messageText(response.message.content) || lastOutput;
           if (options.cost) {
             const row = options.cost.record({
-              provider,
-              model,
+              provider: answeredProvider,
+              model: answeredModel,
               usage: response.usage,
               runId: options.runId,
               projectId: options.projectId,

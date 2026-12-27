@@ -43,6 +43,21 @@ describe("PermissionPresetService gate (preset modes)", () => {
     ]);
   });
 
+  it("answers the width of a preset with no conversation", () => {
+    expect(presets.widerThanDefault("workspace-write")).toBe(false);
+    expect(presets.widerThanDefault("auto")).toBe(true);
+    expect(presets.widerThanDefault("danger-full-access")).toBe(true);
+    expect(() =>
+      presets.assertPresetAllowedForDevice("auto", true)
+    ).not.toThrow();
+    expect(() =>
+      presets.assertPresetAllowedForDevice("danger-full-access", true)
+    ).toThrow(PermissionPresetError);
+    expect(() =>
+      presets.assertPresetAllowedForDevice("danger-full-access", false)
+    ).not.toThrow();
+  });
+
   it("classifies read and write tools", () => {
     expect(classifyTool({ name: "fs_read" })).toBe("read");
     expect(classifyTool({ name: "glob" })).toBe("read");

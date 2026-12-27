@@ -10,6 +10,7 @@ import type {
 } from "../hierarchy/types";
 import type { LlmSelector } from "../llm/LlmSelector";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
+import type { AgentRuntime } from "../../../shared/agents";
 
 /**
  * @description Lifecycle status of an agentic run.
@@ -199,6 +200,8 @@ export interface AgenticRunDependencies {
   maxChildren?: number;
   maxSteps?: number;
   maxTokens?: number;
+  /** Output-token limit of one call; the settings value until slice 2 reads the row. */
+  maxOutputTokens?: number;
 }
 
 /**
@@ -215,6 +218,7 @@ export interface AgenticRunDependencies {
 export interface AgenticChildResolution {
   agentId: string;
   name: string;
+  role?: string;
   description?: string;
   persona: string;
   model?: string;
@@ -227,6 +231,8 @@ export interface AgenticChildResolution {
   instructions?: string;
   /** Hierarchy node id this resolution came from, when present. */
   nodeId?: string;
+  /** What the agent is when it runs, resolved once at the start of the run. */
+  runtime?: AgentRuntime;
 }
 
 /**

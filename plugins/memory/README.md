@@ -49,7 +49,9 @@ Composable, layered memory for the decaf harness, ported from upstream
 - **Prompt assembly:** `agent/pre-step` adds `mnemon:strategy`,
   `mnemon:runtime-memory` and `mnemon:view` sections. Memory text is always
   inside a labeled quoted envelope; the snapshot and View are composed once per
-  turn.
+  turn. When the agent of the conversation asks for no memory
+  (`payload.useMemory === false`), the handler adds no section and removes the
+  memory sections and the two memory tools from that turn.
 - **Skills:** `MemorySkillProvider` catalogues project and cross-session skill
   entries through `SkillRegistryService`; `save()` writes them back to memory.
 - **Session info line:** the session info box shows whether memory is on, with a link to its settings (slot

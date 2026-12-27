@@ -79,7 +79,7 @@ class FakeTaskStore implements TaskRoutingTaskStore {
 interface Harness {
   routing: TaskRoutingService;
   store: FakeTaskStore;
-  profiles: { get: Mock };
+  profiles: { runtimeOf: Mock };
   agentic: { start: Mock; get: Mock };
   workflows: { get: Mock; run: Mock; getRun: Mock };
   sessions: { create: Mock; get: Mock };
@@ -93,7 +93,7 @@ function harness(
 ): Harness {
   let store = new FakeTaskStore(initial);
   const profiles: TaskRoutingAgentProfiles = {
-    get: vi.fn(async (id: string) => {
+    runtimeOf: vi.fn(async (id: string) => {
       if (id !== "profile-known") {
         throw new HarnessError(
           `Agent profile "${id}" was not found`,
@@ -101,7 +101,7 @@ function harness(
           404
         );
       }
-      return { id, name: "Reviewer" };
+      return { agentId: id, name: "Reviewer" };
     }),
   };
   let runCounter = 0;
@@ -174,7 +174,7 @@ function harness(
     get store() {
       return store;
     },
-    profiles: profiles as unknown as { get: Mock },
+    profiles: profiles as unknown as { runtimeOf: Mock },
     agentic: agentic as unknown as { start: Mock; get: Mock },
     workflows: workflows as unknown as {
       get: Mock;

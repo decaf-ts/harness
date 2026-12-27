@@ -17,17 +17,14 @@ import {
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import { HarnessError } from "../../../shared/errors";
+
 import { AgentProfileService } from "../../core/studio/AgentProfileService";
 import type {
   AgentTestBenchRequest,
   CreateAgentProfileRequest,
   UpdateAgentProfileRequest,
 } from "../../core/studio/types";
-import {
-  DEVICE_MAX_RANK,
-  type PermissionPresetService,
-} from "../../core/interaction/PermissionPresetService";
+import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
 import {
   PERMISSION_MODE_PRESETS,
   type PermissionMode,
@@ -40,27 +37,12 @@ function agents(): AgentProfileService {
 }
 
 /**
- * @description Width of one permission preset
- * @summary Mirrors the private rank order of `PermissionPresetService`: a higher
- * number allows more without asking.
- * @param {object} spec - the preset spec.
- * @return {number} the rank of the preset.
- * @function presetRank
- * @category Server
- */
-function presetRank(spec: { sandbox?: string; allow?: string }): number {
-  if (spec.sandbox === "read-only") return 0;
-  if (spec.sandbox === "danger-full-access") return 4;
-  return spec.allow === "all" ? 3 : spec.allow === "edits" ? 2 : 1;
-}
-
-/**
  * @description Check an approval mode about to be stored on an agent
  * @summary The one check used by create, edit and restore. A mode over the
- * ceiling of a remote device answers `403`; a mode wider than the default
- * preset of the server asks `ApprovalAccessService.verify` (401 without a
- * valid human credential or PIN). An unknown mode is left to the service
- * validation, which answers `400`.
+ * ceiling of a remote device answers `403` (decided by
+ * `PermissionPresetService`); a mode wider than the default preset of the server
+ * asks `ApprovalAccessService.verify` (401 without a valid human credential or
+ * PIN). An unknown mode is left to the service validation, which answers `400`.
  * @param {unknown} mode - the approval mode in the request or version.
  * @param {ApprovalAccessHeaders} [headers] - the request headers.
  * @return {Promise<void>}
@@ -79,20 +61,12 @@ async function assertAgentApprovalMode(
     return;
   }
   const presets = Service.get<PermissionPresetService>("harness-permissions");
-  const requested = presets.resolve(PERMISSION_MODE_PRESETS[key]);
-  const rank = presetRank(requested);
+  const preset = PERMISSION_MODE_PRESETS[key];
   const visitor = remoteVisitorOf({
     headers: (headers ?? {}) as Record<string | symbol, unknown>,
   });
-  if (visitor && rank > DEVICE_MAX_RANK) {
-    throw new HarnessError(
-      `A device cannot store the "${key}" approval mode; the most a device may use is auto`,
-      "ApprovalModeForbiddenError",
-      403
-    );
-  }
-  const defaultPreset = presets.defaultPreset;
-  if (rank > presetRank(presets.resolve(defaultPreset))) {
+  presets.assertPresetAllowedForDevice(preset, visitor !== undefined);
+  if (presets.widerThanDefault(preset)) {
     await Service.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
       headers ?? {}
     );
