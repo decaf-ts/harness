@@ -26,6 +26,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import { Chat } from '@ai-sdk/angular';
 import { getOnWindow } from '@decaf-ts/for-angular';
 import { GraphBackendUnavailableError } from '@decaf-ts/for-angular/diagrams';
+import { HarnessError } from '@decaf-ts/harness/shared';
 import { AGENT_CHAT_SESSION_PREFIX, AGENT_CHAT_TRANSPORT } from '../tokens/agent-chat.tokens';
 import { AgentChatLegacyChatTransportAdapter } from './AgentChatLegacyChatTransportAdapter';
 import type { AgentChatTransportBody } from './GraphRunAgentChatTransport';
@@ -41,6 +42,7 @@ import type {
   AgentChatRoundtripTelemetry,
   AgentChatRunDescriptor,
   AgentChatSdkTransport,
+  AgentChatSendOutcome,
   AgentChatSideChannelHandlers,
   AgentChatStructuredObjectView,
   AgentChatTransport,
@@ -54,6 +56,18 @@ let agentChatMessageSequence = 0;
 
 /** Lifecycle statuses after which the run is no longer active. */
 const TERMINAL_ROUNDTRIP_STATUSES = new Set(['succeeded', 'failed', 'cancelled']);
+
+/**
+ * @description Error (409) raised when the conversation of a send is deleted while its upload is on its way
+ * @summary Nothing is sent and the caller gives the text back to the composer.
+ * @class AgentChatConversationGoneError
+ * @category Errors
+ */
+export class AgentChatConversationGoneError extends HarnessError {
+  constructor() {
+    super('The conversation was deleted while the message was on its way', 'AgentChatConversationGoneError', 409);
+  }
+}
 
 /**
  * Conversation state service provided per `ngx-decaf-harness-chat` instance
@@ -149,6 +163,21 @@ export class AgentChatService {
     return this.chat;
   }
 
+  /** Conversations deleted while a send was still on its way. */
+  private readonly forgottenSessions = new Set<string>();
+  /** `true`: send reports stored/refused through its outcome argument. */
+  readonly tracksSendOutcome = true;
+
+  /** Marks a conversation as deleted; sends still uploading for it are dropped. */
+  forgetSession(sessionId: string): void {
+    if (sessionId) this.forgottenSessions.add(sessionId);
+  }
+
+  /** `true` when the conversation was deleted. */
+  isSessionGone(sessionId: string): boolean {
+    return this.forgottenSessions.has(sessionId);
+  }
+
   /** Creates a chat and its side channel; both go quiet once another chat takes its place. */
   private createChat(messages: AgentChatUIMessage[] = []): Chat<AgentChatUIMessage> {
     const chat: Chat<AgentChatUIMessage> = new Chat<AgentChatUIMessage>({
@@ -214,44 +243,94 @@ export class AgentChatService {
     message: string,
     attachments: AgentChatAttachment[] = [],
     knowledgeSourceIds: string[] = [],
-    modelSelection?: AgentChatModelSelection
+    modelSelection?: AgentChatModelSelection,
+    outcome?: AgentChatSendOutcome
   ): Promise<void> {
     const text = message.trim();
     if ((!text && attachments.length === 0) || this.running()) return;
-    let staged = attachments;
+    // Read the conversation, chat, choice and attachments once, when the person sends.
+    const sessionId = this.sessionId;
+    const chat = this.chat;
+    const sideChannel = this.sideChannel;
+    const knowledge = [...knowledgeSourceIds];
+    const selection = modelSelection ? { ...modelSelection } : undefined;
+    const requested = attachments.map((attachment) => ({ ...attachment }));
+    const createdAt = new Date().toISOString();
+    if (this.forgottenSessions.has(sessionId)) throw new AgentChatConversationGoneError();
+    let staged: AgentChatAttachment[] = requested;
     if (
-      attachments.some((attachment) => !attachment.attachmentId) &&
+      requested.some((attachment) => !attachment.attachmentId) &&
       this.injectedTransport.uploadAttachments
     ) {
       try {
-        staged = await this.injectedTransport.uploadAttachments(attachments);
-        attachments.forEach((attachment, index) => {
+        staged = await this.injectedTransport.uploadAttachments(requested);
+        requested.forEach((attachment, index) => {
           const uploaded = staged[index];
-          if (uploaded?.attachmentId) attachment.attachmentId = uploaded.attachmentId;
+          if (uploaded?.attachmentId) {
+            attachment.attachmentId = uploaded.attachmentId;
+            const original = attachments[index];
+            if (original) original.attachmentId = uploaded.attachmentId;
+          }
         });
       } catch (err) {
-        this.error.set(errorTextOf(err));
+        if (chat === this.chat) this.error.set(errorTextOf(err));
+        outcome?.onRefused?.(err);
         throw err;
       }
-      if (this.running()) return;
+      if (this.forgottenSessions.has(sessionId)) {
+        const gone = new AgentChatConversationGoneError();
+        outcome?.onRefused?.(gone);
+        throw gone;
+      }
+      if (chat.status === 'submitted' || chat.status === 'streaming') return;
     }
-    this.error.set(null);
-    this.chat.clearError();
     const metadata: AgentChatUIMessageMetadata = {
       attachments: staged,
-      knowledgeSourceIds,
-      sessionId: this.sessionId,
-      createdAt: new Date().toISOString(),
+      knowledgeSourceIds: knowledge,
+      sessionId,
+      createdAt,
     };
-    void this.chat
+    if (chat === this.chat) {
+      this.error.set(null);
+      chat.clearError();
+    }
+    let settled = false;
+    const stored = (): void => {
+      if (settled) return;
+      settled = true;
+      outcome?.onStored?.();
+    };
+    const refused = (err?: unknown): void => {
+      if (settled) return;
+      settled = true;
+      outcome?.onRefused?.(err);
+    };
+    const sendSideChannel: AgentChatSideChannelHandlers = {
+      ...sideChannel,
+      onUserMessageStored: (messageId, durableId) => {
+        sideChannel.onUserMessageStored?.(messageId, durableId);
+        stored();
+      },
+      onError: (error) => {
+        sideChannel.onError?.(error);
+        refused(error);
+      },
+    };
+    void chat
       .sendMessage(
         { text, metadata },
         {
-          body: this.requestBody(staged, knowledgeSourceIds, undefined, modelSelection),
-          metadata: { sideChannel: this.sideChannel },
+          body: this.requestBody(staged, knowledge, undefined, selection, sessionId),
+          metadata: { sideChannel: sendSideChannel },
         }
       )
-      .catch((err) => this.surfaceStreamError(err));
+      .then(
+        () => stored(),
+        (err) => {
+          if (chat === this.chat) this.surfaceStreamError(err);
+          refused(err);
+        }
+      );
   }
 
   /**
@@ -437,12 +516,13 @@ export class AgentChatService {
     attachments: AgentChatAttachment[],
     knowledgeSourceIds: string[],
     descriptor?: AgentChatRunDescriptor,
-    modelSelection?: AgentChatModelSelection
+    modelSelection?: AgentChatModelSelection,
+    sessionId: string = this.sessionId
   ): AgentChatTransportBody {
     return {
       workflow: this.configuration.workflow,
       workflowId: this.configuration.workflowId ?? undefined,
-      sessionId: this.sessionId,
+      sessionId,
       userId: this.userId(),
       attachments,
       knowledgeSourceIds,

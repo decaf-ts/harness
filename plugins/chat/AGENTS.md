@@ -20,6 +20,7 @@
   providers of one whole chat (transport, command transport, `AgentChatService`, command catalogue, client commands):
   `createEnvironmentInjector([...parts], parent)` makes another chat that shares nothing of a conversation.
 - The Workspace page binds the chat in `plugins/workspaces/src/ui/components/chat/`.
+- `AgentChatService.send` reads the conversation, chat, model choice, knowledge ids and attachments once when called; a conversation forgotten meanwhile (`forgetSession`, dropped sends raise `AgentChatConversationGoneError`) sends nothing, and results reach the caller through `AgentChatSendOutcome` (`tracksSendOutcome`). The chat clears the composer only while it still holds what was sent; a gone conversation gives the draft back after newer text, never over it.
 
 ## Boundaries
 

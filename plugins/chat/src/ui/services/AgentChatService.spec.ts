@@ -24,7 +24,7 @@ import type {
   AgentChatStagedAttachment,
   AgentChatUIMessage,
 } from '../../shared/types';
-import { AgentChatService, agentChatMessagesFromUI } from './AgentChatService';
+import { AgentChatConversationGoneError, AgentChatService, agentChatMessagesFromUI } from './AgentChatService';
 import { AgentChatEnvelopeChunkProducer } from './agentEnvelopeChunks';
 
 const RUN_ID = 'run-1';
@@ -234,6 +234,118 @@ describe('AgentChatService', () => {
       await flush();
 
       expect(stub.runs[0].options.body).toMatchObject({ modelSelection });
+    });
+
+    it('sends to the conversation, model choice and attachments chosen when the person sent, though the conversation changes while a file uploads', async () => {
+      const stub = sdkTransportStub();
+      let finishUpload!: () => void;
+      const uploadAttachments = vi.fn(
+        (attachments: AgentChatStagedAttachment[]) =>
+          new Promise<AgentChatStagedAttachment[]>((resolve) => {
+            finishUpload = () =>
+              resolve(attachments.map((attachment, index) => ({ ...attachment, attachmentId: `srv-${index}` })));
+          })
+      );
+      (stub.transport as unknown as { uploadAttachments: typeof uploadAttachments }).uploadAttachments =
+        uploadAttachments;
+      const service = mount(stub);
+      service.configure({ sessionId: 'X' });
+      const file = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+      const attachments: AgentChatStagedAttachment[] = [
+        { id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5, file },
+      ];
+      const knowledge = ['kb-1'];
+      const modelSelection = { provider: 'OpenAI', model: 'gpt-5', reasoningEffort: 'high' };
+      const sending = service.send('only for X', attachments, knowledge, modelSelection);
+      await vi.waitFor(() => expect(uploadAttachments).toHaveBeenCalled());
+
+      // The person opens another conversation and changes the model choice while the file is on its way.
+      service.reset();
+      service.configure({ sessionId: 'Y' });
+      modelSelection.model = 'other-model';
+      modelSelection.reasoningEffort = 'low';
+      knowledge.push('kb-2');
+      attachments.push({ id: 'attachment:2', name: 'later.txt', mime: 'text/plain', size: 3, file });
+
+      finishUpload();
+      await sending;
+      await flush();
+
+      expect(stub.sendMessages).toHaveBeenCalledTimes(1);
+      expect(stub.runs[0].options.body).toMatchObject({
+        sessionId: 'X',
+        knowledgeSourceIds: ['kb-1'],
+        modelSelection: { provider: 'OpenAI', model: 'gpt-5', reasoningEffort: 'high' },
+      });
+      expect(stub.runs[0].options.body?.['attachments']).toHaveLength(1);
+      expect(stub.runs[0].options.body?.['attachments']).toMatchObject([
+        { id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5, attachmentId: 'srv-0' },
+      ]);
+      expect(service.sessionId).toBe('Y');
+      expect(service.messages()).toEqual([]);
+    });
+
+    it('sends nothing when the conversation was deleted while the file was on its way', async () => {
+      const stub = sdkTransportStub();
+      let finishUpload!: () => void;
+      const uploadAttachments = vi.fn(
+        (attachments: AgentChatStagedAttachment[]) =>
+          new Promise<AgentChatStagedAttachment[]>((resolve) => {
+            finishUpload = () => resolve(attachments.map((attachment) => ({ ...attachment, attachmentId: 'srv-0' })));
+          })
+      );
+      (stub.transport as unknown as { uploadAttachments: typeof uploadAttachments }).uploadAttachments =
+        uploadAttachments;
+      const service = mount(stub);
+      service.configure({ sessionId: 'X' });
+      const attachments: AgentChatStagedAttachment[] = [
+        {
+          id: 'attachment:1',
+          name: 'notes.txt',
+          mime: 'text/plain',
+          size: 5,
+          file: new File(['notes'], 'notes.txt', { type: 'text/plain' }),
+        },
+      ];
+      const sending = service.send('only for X', attachments);
+      await vi.waitFor(() => expect(uploadAttachments).toHaveBeenCalled());
+      service.forgetSession('X');
+      finishUpload();
+
+      await expect(sending).rejects.toBeInstanceOf(AgentChatConversationGoneError);
+      await flush();
+      expect(stub.sendMessages).not.toHaveBeenCalled();
+      expect(service.messages()).toEqual([]);
+    });
+
+    it('reports the send stored once when the server stores its message', async () => {
+      const stub = sdkTransportStub();
+      const service = mount(stub);
+      service.configure({ sessionId: 'X' });
+      const outcome = { onStored: vi.fn(), onRefused: vi.fn() };
+      await service.send('stored text', [], [], undefined, outcome);
+      await flush();
+      const side = stub.runs[0].options.metadata?.sideChannel;
+      side?.onUserMessageStored?.('user-1', 'durable-1');
+      side?.onUserMessageStored?.('user-1', 'durable-2');
+
+      expect(outcome.onStored).toHaveBeenCalledTimes(1);
+      expect(outcome.onRefused).not.toHaveBeenCalled();
+    });
+
+    it('reports the send refused when an error comes before its message is stored', async () => {
+      const stub = sdkTransportStub();
+      const service = mount(stub);
+      service.configure({ sessionId: 'X' });
+      const outcome = { onStored: vi.fn(), onRefused: vi.fn() };
+      await service.send('refused text', [], [], undefined, outcome);
+      await flush();
+      const side = stub.runs[0].options.metadata?.sideChannel;
+      side?.onError?.(new Error('offline'));
+      side?.onUserMessageStored?.('user-1', 'durable-1');
+
+      expect(outcome.onRefused).toHaveBeenCalledTimes(1);
+      expect(outcome.onStored).not.toHaveBeenCalled();
     });
 
     it('uploads staged attachments before submitting and keeps the server ids', async () => {

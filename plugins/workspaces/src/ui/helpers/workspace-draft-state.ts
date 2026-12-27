@@ -34,6 +34,8 @@ interface StoredDraft {
   text: string;
   updatedAt: number;
   command?: string;
+  /** Text of a sent message the server has not stored or refused yet. */
+  pending?: string;
 }
 
 /** The stored unsent text of one conversation and its optional command claim. */
@@ -72,11 +74,49 @@ function readDraftRecord(value: unknown): StoredDraft | null {
   if (typeof text !== "string") return null;
   const updatedAt = (value as { updatedAt?: unknown }).updatedAt;
   const command = (value as { command?: unknown }).command;
+  const pending = (value as { pending?: unknown }).pending;
   return {
     text,
     updatedAt: typeof updatedAt === "number" ? updatedAt : 0,
     ...(typeof command === "string" && command !== "" ? { command } : {}),
+    ...(typeof pending === "string" && pending !== "" ? { pending } : {}),
   };
+}
+
+function writeDraftRecord(
+  storage: WorkspaceDraftStorage,
+  workspaceId: string,
+  conversationId: string,
+  record: StoredDraft
+): void {
+  try {
+    storage.setItem(
+      workspaceDraftStorageKey(workspaceId, conversationId),
+      JSON.stringify({
+        text: record.text,
+        updatedAt: record.updatedAt,
+        ...(record.command ? { command: record.command } : {}),
+        ...(record.pending ? { pending: record.pending } : {}),
+      })
+    );
+  } catch {
+    // Storage full or unavailable: the draft stays in memory only.
+  }
+}
+
+function readDraftAt(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string
+): StoredDraft | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(workspaceDraftStorageKey(workspaceId, conversationId));
+    if (!raw) return null;
+    return readDraftRecord(JSON.parse(raw) as unknown);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -212,6 +252,7 @@ export function saveDraft(
     } catch {
       existing = null;
     }
+    let pending: string | undefined;
     if (existing !== null) {
       let record: StoredDraft | null = null;
       try {
@@ -220,8 +261,17 @@ export function saveDraft(
         record = null;
       }
       if (record && record.updatedAt > updatedAt) return;
+      pending = record?.pending;
     }
-    storage.setItem(key, JSON.stringify({ text, updatedAt, ...(command ? { command } : {}) }));
+    storage.setItem(
+      key,
+      JSON.stringify({
+        text,
+        updatedAt,
+        ...(command ? { command } : {}),
+        ...(pending ? { pending } : {}),
+      })
+    );
   } catch {
     // Storage full or unavailable: the draft stays in memory only.
     return;
@@ -427,6 +477,109 @@ export function clearDraftAttachmentsMark(
   } catch {
     // Storage unavailable; the mark stays but is harmless.
   }
+}
+
+/**
+ * @description Marks the stored draft as having a sent message the server has not answered yet
+ * @summary The stored text stays so a reload keeps the message when the server refuses or never stores
+ * it. A missing record is created from the sent message.
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace the conversation belongs to.
+ * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
+ * @param {string} message - text sent for this draft.
+ * @return {void}
+ */
+export function markDraftPendingSent(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string,
+  message: string
+): void {
+  if (!storage || !message) return;
+  const record = readDraftAt(storage, workspaceId, conversationId);
+  const next: StoredDraft = record?.text
+    ? { ...record, pending: message }
+    : { text: message, updatedAt: Date.now(), pending: message };
+  writeDraftRecord(storage, workspaceId, conversationId, next);
+}
+
+/**
+ * @description Reads the sent message still waiting for a server answer
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace the conversation belongs to.
+ * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
+ * @return {string | null} the pending message, or `null` when the draft has none.
+ */
+export function pendingDraftMessage(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string
+): string | null {
+  return readDraftAt(storage, workspaceId, conversationId)?.pending ?? null;
+}
+
+/**
+ * @description Removes the pending-send mark without touching the stored text
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace the conversation belongs to.
+ * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
+ * @return {void}
+ */
+export function clearDraftPendingSent(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string
+): void {
+  if (!storage) return;
+  const record = readDraftAt(storage, workspaceId, conversationId);
+  if (!record?.pending) return;
+  writeDraftRecord(storage, workspaceId, conversationId, {
+    text: record.text,
+    updatedAt: record.updatedAt,
+    ...(record.command ? { command: record.command } : {}),
+  });
+}
+
+/**
+ * @description Removes the pending-send mark and, when accepted, the stored draft it describes
+ * @summary On acceptance, a draft equal to the sent message (or its raw text before appended
+ * references) goes away; a later text stays. A refused or unstored message keeps its draft for the
+ * next page load.
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace the conversation belongs to.
+ * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
+ * @param {boolean} accepted - whether the server stored the message.
+ * @return {boolean} `true` when the stored draft was removed.
+ */
+export function settleDraftPendingSent(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string,
+  accepted: boolean
+): boolean {
+  if (!storage) return false;
+  const record = readDraftAt(storage, workspaceId, conversationId);
+  if (!record?.pending) return false;
+  const pending = record.pending.trim();
+  const draft = record.text.trim();
+  if (
+    accepted &&
+    draft &&
+    (pending === draft || pending.startsWith(draft))
+  ) {
+    clearDraft(storage, workspaceId, conversationId);
+    return true;
+  }
+  if (!accepted && draft && !record.text.includes(record.pending)) {
+    writeDraftRecord(storage, workspaceId, conversationId, {
+      text: `${record.pending}\n\n${record.text}`,
+      updatedAt: Date.now(),
+      ...(record.command ? { command: record.command } : {}),
+    });
+    return false;
+  }
+  clearDraftPendingSent(storage, workspaceId, conversationId);
+  return false;
 }
 
 /**

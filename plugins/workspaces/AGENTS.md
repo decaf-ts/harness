@@ -49,7 +49,10 @@
   notice and the list's `sessionDeleted` answer, always obeyed, and a `404` when the connection comes back for the open
   conversation, only when the server has shown that id to this page (a list, a good read or a stored event). Any other
   conversation keeps its draft, queue, attachments, tab and address: never add a list of exceptions here. What was typed,
-  queued and attached in the open conversation that is deleted or archived goes to the new one that takes its place; a
+  queued and attached in the open conversation that is deleted or archived goes to the new one that takes its place;
+  deleting the open conversation also marks it gone for the chat, so a file still uploading for it sends nothing and
+  gives its text back after what was typed later; a sent message keeps its stored draft marked pending until the
+  server stores it, so a refusal survives a reload while an accepted one drops it; a
   `session-title` notice re-reads the conversation and updates `sessions` and `openTabs` at once, keeping the same
   arrays when nothing changed;
   the list's focus helper gives the focus after a row moves or leaves only when it was lost (`body` or a removed

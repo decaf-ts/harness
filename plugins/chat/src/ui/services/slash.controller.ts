@@ -32,6 +32,7 @@ import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/commo
 import { WORKSPACE_APPROVAL_MODES } from "./workspace-composer";
 import type { WorkspaceApprovalMode } from "./workspace-composer";
 import { errorMessageOf } from "../helpers/error-message";
+import { AgentChatConversationGoneError } from "./AgentChatService";
 import type { HarnessChatHost } from "../components/chat/host";
 
 /** The parts of the chat the commands read and write. */
@@ -520,7 +521,7 @@ export class DcfHarnessChatSlashController {
     line: string,
     row?: CommandMenuRow
   ): Promise<void> {
-    const staged = this.attachments();
+    const staged = [...this.attachments()];
     const acceptsAttachments = row?.attachments === true;
     if (staged.length > 0 && !acceptsAttachments) {
       this.showCommandError(
@@ -533,7 +534,43 @@ export class DcfHarnessChatSlashController {
     const kept = { text: this.lineOf(draft), attachments: staged };
     const conversation = this.view.sessionId();
     this.clearComposer();
-    const restore = (): void => {
+    const restore = (gone = false): void => {
+      if (gone) {
+        if (this.destroyed) return;
+        const current = this.claim() ? this.lineOf(this.draft()) : this.draft();
+        if (!current.trim() && !this.attachments().length) {
+          this.draft.set(draft);
+          this.composer()?.setDraft(draft);
+          this.claim.set(claim);
+          this.attachments.set(staged);
+          this.view.draftChanged?.();
+          return;
+        }
+        if (kept.text && !current.includes(kept.text)) {
+          const text = current ? `${current}\n\n${kept.text}` : kept.text;
+          this.draft.set(text);
+          this.composer()?.setDraft(text);
+          this.attachments.update((list) => {
+            const next = [...list];
+            for (const entry of staged) {
+              if (
+                next.some(
+                  (known) =>
+                    known.id === entry.id ||
+                    (!!known.file && known.file === entry.file) ||
+                    (!!known.attachmentId && known.attachmentId === entry.attachmentId)
+                )
+              ) {
+                continue;
+              }
+              next.push(entry);
+            }
+            return next;
+          });
+          this.view.draftChanged?.();
+        }
+        return;
+      }
       if (this.destroyed || this.view.sessionId() !== conversation) {
         this.host().keepDraft(conversation, kept);
         return;
@@ -556,7 +593,7 @@ export class DcfHarnessChatSlashController {
     row: CommandMenuRow | undefined,
     staged: AgentChatStagedAttachment[],
     conversation: string,
-    restore: () => void
+    restore: (gone?: boolean) => void
   ): Promise<void> {
     // a line runs, and its prompt is sent, only in the conversation where it was written
     const assertOpen = (): void => {
@@ -593,7 +630,7 @@ export class DcfHarnessChatSlashController {
       }
       await this.afterDispatchSuccess(result, row, sessionId);
     } catch (error) {
-      restore();
+      restore(error instanceof AgentChatConversationGoneError);
       // a refused custom command carries a code; the prose is ours
       const refused = (error as { detail?: { code: string; params?: Record<string, unknown> } })
         .detail;

@@ -607,6 +607,14 @@ export interface AgentChatSideChannelHandlers {
   onDemoEvent?(event: AgentChatDemoEvent): void;
 }
 
+/** Reports to the caller once the server stores the sent user message or refuses it. */
+export interface AgentChatSendOutcome {
+  /** The server stored the user message of this send. */
+  onStored?(): void;
+  /** The send was refused or ended without the server storing its user message. */
+  onRefused?(error?: unknown): void;
+}
+
 /** Optional side-channel surface implemented by transports that feed decaf state. */
 export interface AgentChatSideChannelSource {
   /** Installs the decaf side-channel handlers (replacing any previous ones). */

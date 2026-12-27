@@ -3452,6 +3452,106 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     setItem.mockRestore();
     getItem.mockRestore();
   });
+  describe('a refused message stays with its draft', () => {
+    const settle = (ms = 60): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+    const offline = (): Error => Object.assign(new Error('offline'), { status: 0 });
+    const pendingTransport = () => {
+      let handlers: { onUserMessageStored?: (durableId: string) => void } | undefined;
+      let settleResolve!: (value: { runId: string }) => void;
+      let settleReject!: (error: unknown) => void;
+      const transport = {
+        send: vi.fn(
+          (
+            _request: unknown,
+            received: { onUserMessageStored?: (durableId: string) => void }
+          ) => {
+            handlers = received;
+            return new Promise<{ runId: string }>((res, rej) => {
+              settleResolve = res;
+              settleReject = rej;
+            });
+          }
+        ),
+        stream: vi.fn(),
+        cancel: vi.fn(async () => undefined),
+        stop: vi.fn(async () => true),
+        detach: vi.fn(),
+      };
+      return {
+        transport,
+        stored: () => handlers?.onUserMessageStored?.('durable-1'),
+        resolve: () => settleResolve({ runId: 'r1' }),
+        reject: (error: unknown) => settleReject(error),
+      };
+    };
+
+    it('keeps the stored draft until the server stores the message', async () => {
+      const pending = pendingTransport();
+      build('ws-1', 'source', pending.transport);
+      service.noteComposerDraft({ text: 'kept until stored', attachments: [] });
+      await waitForDraft('ws-1', 'source', 'kept until stored');
+      await service.sendMessage('kept until stored');
+      await settle();
+      expect(read('ws-1', 'source')).toContain('"pending":"kept until stored"');
+
+      pending.stored();
+      await vi.waitFor(() => expect(read('ws-1', 'source')).toBeNull());
+    });
+
+    it('keeps a refused message with the draft and gives it back after a reload', async () => {
+      const pending = pendingTransport();
+      build('ws-1', 'source', pending.transport);
+      service.noteComposerDraft({ text: 'refused text', attachments: [] });
+      await waitForDraft('ws-1', 'source', 'refused text');
+      await service.sendMessage('refused text');
+      await settle();
+      expect(read('ws-1', 'source')).toContain('"pending":"refused text"');
+      pending.reject(offline());
+      await settle();
+      expect(read('ws-1', 'source')).toContain('refused text');
+      expect(read('ws-1', 'source')).not.toContain('"pending"');
+
+      build('ws-1', 'source');
+      expect(service.takeComposerDraft()?.text).toBe('refused text');
+    });
+
+    it('keeps a message the server never stored after a reload, and drops one already stored while the page was closed', async () => {
+      for (const stored of [false, true]) {
+        const pending = pendingTransport();
+        const text = stored ? 'accepted while closed' : 'never stored';
+        build('ws-1', 'source', pending.transport);
+        service.noteComposerDraft({ text, attachments: [] });
+        await waitForDraft('ws-1', 'source', text);
+        await service.sendMessage(text);
+        await settle();
+        expect(read('ws-1', 'source')).toContain(`"pending":"${text}"`);
+
+        build('ws-1', null);
+        api.history.mockResolvedValue(
+          stored
+            ? ([
+                {
+                  id: 'source:1',
+                  sessionId: 'source',
+                  seq: 1,
+                  type: 'user/message',
+                  payload: { id: 'u1', role: 'user', content: text },
+                  ts: 1,
+                },
+              ] as never)
+            : ([] as never)
+        );
+        await service.openSession('source', 'Source', 'ws-1');
+        if (stored) {
+          expect(read('ws-1', 'source')).toBeNull();
+          expect(service.takeComposerDraft()).toBeNull();
+        } else {
+          expect(read('ws-1', 'source')).toContain(text);
+          expect(service.takeComposerDraft()?.text).toBe(text);
+        }
+      }
+    });
+  });
 });
 
 describe('WorkspaceService goal strip state', () => {

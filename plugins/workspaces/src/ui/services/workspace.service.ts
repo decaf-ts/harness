@@ -14,7 +14,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from '@decaf-ts/harness-chat/ui/shell';
 import type { HarnessWorkspacePage } from '@decaf-ts/harness-core/ui/common';
-import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
+import { AgentChatConversationGoneError, HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
 import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
 import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '@decaf-ts/harness-side-panel/ui/registry';
@@ -67,8 +67,11 @@ import {
   joinDrafts,
   loadStoredDraft,
   markDraftAttachmentsUnloaded,
+  markDraftPendingSent,
   moveDraft,
+  pendingDraftMessage,
   saveDraft,
+  settleDraftPendingSent,
   takeDraftAttachmentsUnloaded,
   workspaceDraftStorageKey,
 } from '../helpers/workspace-draft-state';
@@ -207,6 +210,20 @@ interface PendingDraft {
 /** Storage baseline of one draft, including its command claim so a claim change is a change. */
 function draftSignature(text: string, command?: string): string {
   return command ? `${command}\u0000${text}` : text;
+}
+
+/** Text of a stored user message event, or an empty string for any other event. */
+function userMessageText(event: HarnessSessionEvent): string {
+  if (event.type !== 'user/message') return '';
+  const content = (event.payload as Record<string, unknown> | undefined)?.['content'];
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((block) => {
+      const record = block as { type?: unknown; text?: unknown } | null;
+      return record?.type === 'text' && typeof record.text === 'string' ? record.text : '';
+    })
+    .join('');
 }
 
 /** Whether a message on screen is the one stored under this id. */
@@ -1657,6 +1674,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
    */
   forgetDeletedSession(sessionId: string): void {
     if (!sessionId) return;
+    this.chat.forgetSession?.(sessionId);
     this.shown.delete(sessionId);
     this.sessions.update((list) => list.filter((session) => session.sessionId !== sessionId));
     this.forgetArchivedSession(sessionId);
@@ -2001,7 +2019,9 @@ export class WorkspaceService implements HarnessWorkspacePage {
     if (!text) {
       this.pendingDraftWrites.delete(key);
       this.draftBaselines.delete(key);
-      clearDraft(this.draftStorage(), workspaceId, conversationId);
+      if (!pendingDraftMessage(this.draftStorage(), workspaceId, conversationId)) {
+        clearDraft(this.draftStorage(), workspaceId, conversationId);
+      }
       return;
     }
     this.draftBaselines.set(key, draftSignature(text, command));
@@ -2031,6 +2051,29 @@ export class WorkspaceService implements HarnessWorkspacePage {
     const storage = this.draftStorage();
     for (const { workspaceId, conversationId, text, updatedAt, command } of pending) {
       saveDraft(storage, workspaceId, conversationId, text, updatedAt, command);
+    }
+  }
+
+  /** Marks the stored draft as awaiting the server's answer for a sent message. */
+  private markPendingSend(workspaceId: string, conversationId: string, message: string): void {
+    this.flushDraftWrites();
+    markDraftPendingSent(this.draftStorage(), workspaceId, conversationId, message);
+  }
+
+  /** The message still waiting for the server's answer in one scope, or `null`. */
+  private pendingSend(workspaceId: string, conversationId: string): string | null {
+    return pendingDraftMessage(this.draftStorage(), workspaceId, conversationId);
+  }
+
+  /** Applies the server's answer to a marked send: accepted clears the matching draft; refused keeps it. */
+  private settlePendingSend(workspaceId: string, conversationId: string, accepted: boolean): void {
+    this.flushDraftWrites();
+    const key = workspaceDraftStorageKey(workspaceId, conversationId);
+    const removed = settleDraftPendingSent(this.draftStorage(), workspaceId, conversationId, accepted);
+    if (removed) {
+      this.pendingDraftWrites.delete(key);
+      this.restoredDrafts.delete(key);
+      this.draftBaselines.delete(key);
     }
   }
 
@@ -2273,29 +2316,49 @@ export class WorkspaceService implements HarnessWorkspacePage {
   ): Promise<void> {
     const { kind } = this.current();
     const key = this.sendKey();
+    const requestAttachments = [...attachments];
+    const choice = this.modelSelection();
+    const targetWorkspace = this.activeWorkspaceId();
+    const targetSession = this.activeSessionId() ?? this.chat.sessionId ?? null;
     const busy = this.sends.has(key) || this.chat.running() || kind === 'loading' || kind === 'following';
     // Behind what already waits, so the order is kept.
     if (busy || this.queued().length > 0) {
-      let queuedAttachments = attachments;
+      let queuedAttachments = requestAttachments;
       if (
-        attachments.some((attachment) => !attachment.attachmentId) &&
+        requestAttachments.some((attachment) => !attachment.attachmentId) &&
         typeof this.chat.uploadAttachments === 'function'
       ) {
         try {
-          queuedAttachments = await this.chat.uploadAttachments(attachments);
+          queuedAttachments = await this.chat.uploadAttachments(requestAttachments);
         } catch (error) {
           this.chat.error.set(errorMessageOf(error));
           throw error;
         }
       }
+      if (targetSession && this.chat.isSessionGone?.(targetSession)) {
+        throw new AgentChatConversationGoneError();
+      }
       const entry: WorkspaceQueuedMessage = {
         id: `queued:${++this.queuedSequence}`,
         text: message,
         attachments: queuedAttachments,
-        ...(this.modelSelection() ? { modelSelection: this.modelSelection() } : {}),
+        ...(choice ? { modelSelection: choice } : {}),
       };
-      const next = interrupt ? [entry, ...this.queued()] : [...this.queued(), entry];
-      const sessionId = this.activeSessionId() ?? this.chat.sessionId ?? null;
+      const stillHere =
+        this.sendKey() === key &&
+        (this.activeSessionId() ?? this.chat.sessionId ?? null) === targetSession &&
+        this.activeWorkspaceId() === targetWorkspace;
+      const existing = stillHere
+        ? this.queued()
+        : targetSession
+          ? loadQueue(this.queueStorage(), targetSession)
+          : [];
+      const next = interrupt ? [entry, ...existing] : [...existing, entry];
+      if (!stillHere) {
+        this.persistQueue(targetSession, next);
+        return;
+      }
+      const sessionId = targetSession ?? this.activeSessionId() ?? this.chat.sessionId ?? null;
       if (sessionId) this.queuedSessionId = sessionId;
       this.queued.set(next);
       this.persistQueue(sessionId, next);
@@ -2340,18 +2403,43 @@ export class WorkspaceService implements HarnessWorkspacePage {
       // Only a pending write delays the message.
       if (this.permissionWrite) await this.permissionWrite;
       if (left()) throw this.conversationChanged();
-      const selection = this.modelSelection();
+      const selection = choice;
       this.rememberModel(selection);
-      await this.chat.send(message, attachments, [], selection);
-      // A sent text never comes back, also when the composer did not report its clearing yet.
       const sentWorkspace = this.activeWorkspaceId() ?? initialWorkspace;
-      this.forgetStoredDraft(initialWorkspace, initialStored);
-      const sentStored = this.storedConversationId(conversation ?? key, sentWorkspace);
-      if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
-        this.forgetStoredDraft(sentWorkspace, sentStored);
+      const sentConversation = conversation ?? key;
+      const sentStored = this.storedConversationId(sentConversation, sentWorkspace);
+      const tracked = this.chat.tracksSendOutcome === true;
+      let outcome: { onStored?: () => void; onRefused?: (error?: unknown) => void } | undefined;
+      if (tracked) {
+        this.markPendingSend(sentWorkspace, sentStored, message);
+        outcome = {
+          onStored: () => {
+            this.settlePendingSend(sentWorkspace, sentStored, true);
+            this.composerDrafts.delete(key);
+            this.composerDrafts.delete(sentConversation);
+            if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
+              this.forgetStoredDraft(initialWorkspace, initialStored);
+            }
+          },
+          onRefused: () => this.settlePendingSend(sentWorkspace, sentStored, false),
+        };
       }
-      this.composerDrafts.delete(key);
-      this.composerDrafts.delete(conversation ?? '');
+      try {
+        if (outcome) await this.chat.send(message, requestAttachments, [], selection, outcome);
+        else await this.chat.send(message, requestAttachments, [], selection);
+      } catch (error) {
+        if (tracked) this.settlePendingSend(sentWorkspace, sentStored, false);
+        throw error;
+      }
+      if (!tracked) {
+        // A sent text never comes back, also when the composer did not report its clearing yet.
+        this.forgetStoredDraft(initialWorkspace, initialStored);
+        if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
+          this.forgetStoredDraft(sentWorkspace, sentStored);
+        }
+        this.composerDrafts.delete(key);
+        this.composerDrafts.delete(sentConversation);
+      }
     } catch (error) {
       if (held) this.composerDrafts.set(key, held);
       throw error;
@@ -3440,6 +3528,17 @@ export class WorkspaceService implements HarnessWorkspacePage {
         log = await readLog();
         cut = cutTurn(log, session);
         if (cut?.seq !== open.seq) cut = undefined;
+      }
+      const workspaceId = this.activeWorkspaceId();
+      if (workspaceId) {
+        const storedConversation = this.storedConversationId(sessionId, workspaceId);
+        const pending = this.pendingSend(workspaceId, storedConversation);
+        if (pending) {
+          const accepted = log.some(
+            (event) => event.type === 'user/message' && userMessageText(event).trim() === pending.trim()
+          );
+          this.settlePendingSend(workspaceId, storedConversation, accepted);
+        }
       }
       if (this.conversation() !== state) return;
       if (this.current() === state) {

@@ -12,6 +12,7 @@ import type {
   AgentChatConfiguration,
   AgentChatModelSelection,
   AgentChatRunDescriptor,
+  AgentChatSendOutcome,
   AgentChatStagedAttachment,
 } from "@decaf-ts/harness-chat/shared";
 import type { UIMessage } from "ai";
@@ -26,13 +27,20 @@ export interface HarnessChatEngine {
   readonly sessionId: string;
   /** Merges the conversation settings. */
   configure(configuration: AgentChatConfiguration): void;
-  /** Starts a turn with the text. */
+  /** Starts a turn with the text; the conversation, model and attachments are those of the call. */
   send(
     message: string,
     attachments?: AgentChatAttachment[],
     knowledgeSourceIds?: string[],
     modelSelection?: AgentChatModelSelection,
+    outcome?: AgentChatSendOutcome,
   ): Promise<void>;
+  /** `true` when the engine reports stored/refused through the send outcome. */
+  readonly tracksSendOutcome?: boolean;
+  /** Marks a conversation as deleted; sends still uploading for it are dropped. */
+  forgetSession?(sessionId: string): void;
+  /** `true` when the conversation was deleted and its pending sends are dropped. */
+  isSessionGone?(sessionId: string): boolean;
   /** Uploads staged attachments that still hold browser bytes, returning their server references. */
   uploadAttachments?(
     attachments: AgentChatStagedAttachment[],
