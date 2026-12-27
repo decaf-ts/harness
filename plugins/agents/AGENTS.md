@@ -90,3 +90,7 @@ root: `npx vitest run tests/integration/server/agents-plugin.test.ts --reporter=
 server from the builds on disk: build this plugin first),
 `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts`
 and the screens with `npm run test:frontend -- '../../../plugins/agents/src/ui/**/*.spec.ts'`.
+The screen specs drive the real section through `src/ui/testing/fake-transport.ts`
+(`fakeAgentsTransport`), which applies the rules of the server: the provider/model pairs together,
+the field limits and allowed values, a persona before publish, a known version on restore, a team
+blocking removal and the settings bounds.
