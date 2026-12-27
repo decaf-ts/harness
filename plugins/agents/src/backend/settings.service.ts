@@ -9,10 +9,11 @@ import { BadRequestError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   AGENTS_SETTINGS_FIELDS,
-  AGENTS_SETTINGS_LIMITS,
   AgentsSettings,
   DEFAULT_AGENTS_SETTINGS,
-  agentsSettingCeiling,
+  acceptsAgentSetting,
+  agentsSettingRule,
+  effectiveAgentsSettings,
   type AgentsSettingField,
 } from "../shared/index.js";
 import {
@@ -31,27 +32,15 @@ function tryService<T>(key: string): T | undefined {
   }
 }
 
-/** Whether a value is a number the field accepts, inside the bounds and the ceiling of the operator. */
-function accepts(field: AgentsSettingField, value: unknown): boolean {
-  const limit = AGENTS_SETTINGS_LIMITS[field];
-  if (typeof value !== "number" || !Number.isFinite(value)) return false;
-  if (field !== "testSpend" && !Number.isInteger(value)) return false;
-  return value >= limit.min && value <= agentsSettingCeiling(field);
-}
-
-/** What the field accepts, with its name first, so the page shows the refusal under it. */
-function ruleOf(field: AgentsSettingField): string {
-  const limit = AGENTS_SETTINGS_LIMITS[field];
-  const kind = field === "testSpend" ? "a number" : "a whole number";
-  return `must be ${kind} from ${limit.min} to ${agentsSettingCeiling(field)}`;
-}
-
 /**
  * @description Reads and writes the settings row of the agents plugin
  * @summary The one owner of the row: validates every field against its bounds and the
- * ceiling of the operator environment, saves it through `ModelService`, and hands the
- * saved values to the team run service (`initialize`) and the agent profile service
- * (`configureTestBenchLimits`), at the start of the plugin and after every save.
+ * ceiling of the operator environment, saves it through `ModelService`, and hands the values
+ * to the team run service (`initialize`) and the agent profile service
+ * (`configureTestBenchLimits`), at the start of the plugin and after every save. What it
+ * answers and what it hands to the core is `effectiveAgentsSettings`: the stored value cut at
+ * the operator ceiling, so a value above that ceiling never reaches the core and saving back
+ * what was read is always accepted.
  * @class AgentsSettingsService
  * @extends Service
  * @category Plugins
@@ -66,26 +55,28 @@ export class AgentsSettingsService extends Service {
   }
 
   /**
-   * @description The settings row of the plugin
-   * @summary The first call creates the row with the defaults.
+   * @description The settings at the value that really holds
+   * @summary Each field is the stored value (or its default) cut at the operator ceiling; the
+   * first call creates the row with the defaults.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @return {Promise<AgentsSettings>} the row.
+   * @return {Promise<AgentsSettings>} the effective values.
    * @method get
    */
   async get(...args: MaybeContextualArg<any>): Promise<AgentsSettings> {
     const { ctxArgs } = (await this.logCtx(args, "get", true)).for(this.get);
-    return (
+    const stored =
       (await this.read(...ctxArgs)) ??
-      this.change(() => this.readOrCreate(...ctxArgs))
-    );
+      (await this.change(() => this.readOrCreate(...ctxArgs)));
+    return new AgentsSettings(effectiveAgentsSettings(stored));
   }
 
   /**
    * @description Push the stored values to the core services
    * @summary Runs at the start of the plugin: the team runs and the test bench obey the
-   * saved row from the first request on, without a restart.
+   * saved row from the first request on, without a restart, inside the ceiling of the
+   * operator.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @return {Promise<AgentsSettings>} the row that was applied.
+   * @return {Promise<AgentsSettings>} the effective values that were applied.
    * @method applyStored
    */
   async applyStored(
@@ -102,11 +93,13 @@ export class AgentsSettingsService extends Service {
   /**
    * @description Save the given fields of the settings
    * @summary Refuses `400` a field that is unknown, of another type, out of its bounds or
-   * over the ceiling of the server, and stores nothing. The saved values are handed to the
-   * team runs and the test bench at once.
+   * over the ceiling of the server, and stores nothing. The row is stored at the value that
+   * really holds (every field cut at the operator ceiling) and handed to the team runs and
+   * the test bench at once. `id` is accepted when it is the fixed id of the row, so the
+   * values `get` answered may be saved back whole.
    * @param {unknown} patch - the fields to change.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @return {Promise<AgentsSettings>} the row after the save.
+   * @return {Promise<AgentsSettings>} the effective values after the save.
    * @throws {BadRequestError} `400` with the name of the refused field.
    * @method update
    */
@@ -121,39 +114,44 @@ export class AgentsSettingsService extends Service {
       throw new BadRequestError("The settings must be an object");
     }
     for (const [field, value] of Object.entries(patch)) {
+      if (field === "id") {
+        if (value !== DEFAULT_AGENTS_SETTINGS.id) {
+          throw new BadRequestError(`Unknown field "${field}"`);
+        }
+        continue;
+      }
       if (!(AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
         throw new BadRequestError(`Unknown field "${field}"`);
       }
-      if (!accepts(field as AgentsSettingField, value)) {
+      if (!acceptsAgentSetting(field as AgentsSettingField, value)) {
         throw new BadRequestError(
-          `${field} ${ruleOf(field as AgentsSettingField)}`
+          `${field} ${agentsSettingRule(field as AgentsSettingField)}`
         );
       }
     }
-    const saved = await this.change(async () =>
-      this.repo().update(
-        new AgentsSettings({
-          ...(await this.readOrCreate(...ctxArgs)),
-          ...patch,
-        }),
-        ...ctxArgs
-      )
-    );
+    const saved = await this.change(async () => {
+      const next = effectiveAgentsSettings({
+        ...(await this.readOrCreate(...ctxArgs)),
+        ...patch,
+      });
+      return this.repo().update(new AgentsSettings(next), ...ctxArgs);
+    });
     this.push(saved);
     log.info("Updated the agents settings", { fields: Object.keys(patch) });
-    return saved;
+    return new AgentsSettings(effectiveAgentsSettings(saved));
   }
 
-  /** Hands the values to the core services that read them; absent in a plugin-only test. */
+  /** Hands the effective values to the core services that read them; absent in a plugin-only test. */
   private push(settings: AgentsSettings): void {
+    const effective = effectiveAgentsSettings(settings);
     const agentic = tryService<AgenticRunServiceLike>(AGENTIC_RUN_SERVICE_KEY);
     if (agentic && typeof agentic.initialize === "function") {
       agentic.initialize({
-        maxDepth: settings.maxDepth,
-        maxChildren: settings.maxChildren,
-        maxSteps: settings.maxSteps,
-        maxTokens: settings.maxTokens,
-        maxOutputTokens: settings.maxOutputTokens,
+        maxDepth: effective.maxDepth,
+        maxChildren: effective.maxChildren,
+        maxSteps: effective.maxSteps,
+        maxTokens: effective.maxTokens,
+        maxOutputTokens: effective.maxOutputTokens,
       });
     }
     const profiles = tryService<AgentProfileServiceLike>(
@@ -161,8 +159,8 @@ export class AgentsSettingsService extends Service {
     );
     if (profiles && typeof profiles.configureTestBenchLimits === "function") {
       profiles.configureTestBenchLimits({
-        maxCalls: settings.testCalls,
-        maxSpend: settings.testSpend,
+        maxCalls: effective.testCalls,
+        maxSpend: effective.testSpend,
       });
     }
   }

@@ -393,4 +393,66 @@ describe("harness server integration: the agents plugin", () => {
       await close(server);
     }
   });
+
+  it("the operator's ceilings win over the settings, at the start and on a save", async () => {
+    process.env.HARNESS__STUDIO__TESTBENCH__MAX_CALLS = "1";
+    let booted = await boot();
+    try {
+      const { base } = booted;
+      const read = await call(base, "GET", "/agents/settings");
+      expect(read.status, read.text).toBe(200);
+      expect(read.body.testCalls).toBe(1);
+      const saved = await call(base, "PUT", "/agents/settings", read.body);
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body).toEqual(read.body);
+      const above = await call(base, "PUT", "/agents/settings", { testCalls: 30 });
+      expect(above.status, above.text).toBe(400);
+      const agent = await createAgent(base, { name: "Ceiling agent", persona: "persona" });
+      const first = await call(base, "POST", `/agents/${agent.id}/test`, { input: "first" });
+      expect(first.status, first.text).toBe(201);
+      const second = await call(base, "POST", `/agents/${agent.id}/test`, { input: "second" });
+      expect(second.status, second.text).toBe(429);
+      const third = await call(base, "POST", `/agents/${agent.id}/test`, { input: "third" });
+      expect(third.status, third.text).toBe(429);
+    } finally {
+      await close(booted.server);
+      delete process.env.HARNESS__STUDIO__TESTBENCH__MAX_CALLS;
+    }
+
+    process.env.HARNESS__AGENTIC__MAX_CHILDREN = "1";
+    process.env.HARNESS__AGENTIC__MAX_TOKENS = "10000";
+    booted = await boot();
+    try {
+      const { base } = booted;
+      const read = await call(base, "GET", "/agents/settings");
+      expect(read.status, read.text).toBe(200);
+      expect(read.body.maxChildren).toBe(1);
+      expect(read.body.maxTokens).toBe(10_000);
+      const saved = await call(base, "PUT", "/agents/settings", read.body);
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body).toEqual(read.body);
+      const aboveChildren = await call(base, "PUT", "/agents/settings", { maxChildren: 6 });
+      expect(aboveChildren.status, aboveChildren.text).toBe(400);
+      const aboveTokens = await call(base, "PUT", "/agents/settings", { maxTokens: 24_000 });
+      expect(aboveTokens.status, aboveTokens.text).toBe(400);
+      const another = await call(base, "PUT", "/agents/settings", { testCalls: 2 });
+      expect(another.status, another.text).toBe(200);
+      expect(another.body.maxChildren).toBe(1);
+      expect(another.body.maxTokens).toBe(10_000);
+
+      const root = await createAgent(base, { name: "Ceiling root", persona: "root" });
+      const started = await call(base, "POST", "/agents/runs", {
+        rootAgentId: root.id,
+        prompt: "Answer once.",
+        wait: true,
+      });
+      expect(started.status, started.text).toBe(201);
+      expect(started.body.budget.maxChildren).toBe(1);
+      expect(started.body.budget.maxTokens).toBe(10_000);
+    } finally {
+      await close(booted.server);
+      delete process.env.HARNESS__AGENTIC__MAX_CHILDREN;
+      delete process.env.HARNESS__AGENTIC__MAX_TOKENS;
+    }
+  });
 });

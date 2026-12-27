@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   AgentsController,
   AgentsSettingsController,
@@ -9,6 +9,33 @@ import {
   DEFAULT_AGENTS_SETTINGS,
   agentsBundle,
 } from "../../src/index";
+
+/** The seven operator ceilings the shared table reads. */
+const ENV_KEYS = [
+  "HARNESS__AGENTIC__MAX_DEPTH",
+  "HARNESS__AGENTIC__MAX_CHILDREN",
+  "HARNESS__AGENTIC__MAX_STEPS",
+  "HARNESS__AGENTIC__MAX_TOKENS",
+  "HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL",
+  "HARNESS__STUDIO__TESTBENCH__MAX_CALLS",
+  "HARNESS__STUDIO__TESTBENCH__MAX_SPEND",
+];
+const previousEnv = new Map<string, string | undefined>();
+
+beforeAll(() => {
+  for (const key of ENV_KEYS) {
+    previousEnv.set(key, process.env[key]);
+    delete process.env[key];
+  }
+});
+
+afterAll(() => {
+  for (const key of ENV_KEYS) {
+    const value = previousEnv.get(key);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 
 describe("agents bundle", () => {
   it("registers the settings model and both controllers, each with its disposer", async () => {
@@ -158,5 +185,85 @@ describe("agents settings service", () => {
     expect({ ...(await settings.update({ maxChildren: 6 })) }).toMatchObject({
       maxChildren: 6,
     });
+  });
+
+  it("answers the value that really holds and saves it back without a refusal", async () => {
+    const initialize = vi.fn(() => () => undefined);
+    const configureTestBenchLimits = vi.fn();
+    vi.spyOn(Service, "get").mockImplementation(((key: string) => {
+      if (key === "harness-agentic-runs") return { initialize };
+      if (key === "harness-agent-profiles")
+        return { configureTestBenchLimits };
+      throw new Error(`unexpected service ${key}`);
+    }) as any);
+
+    process.env.HARNESS__AGENTIC__MAX_TOKENS = "10000";
+    try {
+      const read = { ...(await settings.get()) };
+      expect(read.maxTokens).toBe(10_000);
+      const saved = await settings.update(read);
+      expect({ ...saved }).toEqual(read);
+      await settings.applyStored();
+      expect(initialize).toHaveBeenLastCalledWith({
+        maxDepth: 1,
+        maxChildren: 6,
+        maxSteps: 4,
+        maxTokens: 10_000,
+        maxOutputTokens: 1024,
+      });
+      await expect(settings.update({ maxTokens: 24_000 })).rejects.toMatchObject(
+        { code: 400 }
+      );
+    } finally {
+      delete process.env.HARNESS__AGENTIC__MAX_TOKENS;
+    }
+    expect({ ...(await settings.update({ maxTokens: 24_000 })) }).toMatchObject(
+      { maxTokens: 24_000 }
+    );
+  });
+
+  it("the ceilings of the test bench win over the default and over a save", async () => {
+    const initialize = vi.fn(() => () => undefined);
+    const configureTestBenchLimits = vi.fn();
+    vi.spyOn(Service, "get").mockImplementation(((key: string) => {
+      if (key === "harness-agentic-runs") return { initialize };
+      if (key === "harness-agent-profiles")
+        return { configureTestBenchLimits };
+      throw new Error(`unexpected service ${key}`);
+    }) as any);
+
+    process.env.HARNESS__STUDIO__TESTBENCH__MAX_CALLS = "1";
+    process.env.HARNESS__STUDIO__TESTBENCH__MAX_SPEND = "0.5";
+    try {
+      const applied = await settings.applyStored();
+      expect({ ...applied }).toMatchObject({ testCalls: 1, testSpend: 0.5 });
+      expect(configureTestBenchLimits).toHaveBeenLastCalledWith({
+        maxCalls: 1,
+        maxSpend: 0.5,
+      });
+      await expect(settings.update({ testCalls: 30 })).rejects.toMatchObject({
+        code: 400,
+      });
+      await expect(settings.update({ testSpend: 5 })).rejects.toMatchObject({
+        code: 400,
+      });
+      expect(
+        { ...(await settings.update({ testCalls: 1, testSpend: 0.25 })) }
+      ).toMatchObject({ testCalls: 1, testSpend: 0.25 });
+
+      configureTestBenchLimits.mockClear();
+      await settings.update({ maxChildren: 2 });
+      expect(configureTestBenchLimits).toHaveBeenLastCalledWith({
+        maxCalls: 1,
+        maxSpend: 0.25,
+      });
+      await settings.update({ maxChildren: 6 });
+    } finally {
+      delete process.env.HARNESS__STUDIO__TESTBENCH__MAX_CALLS;
+      delete process.env.HARNESS__STUDIO__TESTBENCH__MAX_SPEND;
+    }
+    expect(
+      { ...(await settings.update({ testCalls: 30, testSpend: 5 })) }
+    ).toMatchObject({ testCalls: 30, testSpend: 5 });
   });
 });

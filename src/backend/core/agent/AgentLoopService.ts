@@ -45,6 +45,7 @@ import { PERMISSION_MODE_PRESETS } from "../interaction/types";
 import {
   AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
   agentOutputLimit,
+  isAgentDelegationToolName,
   type AgentRuntime,
 } from "../../../shared/agents";
 import { SKILL_TOOL_NAME } from "../tools/builtin/skill.tool";
@@ -2110,17 +2111,16 @@ function maxTokensOf(
   return Math.min(requested, limit);
 }
 
-const DELEGATION_TOOL_PREFIXES = [
-  "subagent_",
-  "pstack_",
-  "team_",
-  "agent_delegate_",
-];
-
-function isDelegationToolName(name: string): boolean {
-  return DELEGATION_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix));
-}
-
+/**
+ * @description Tools offered to an agent turn: the mode of the agent, without the delegation
+ * tools of another conversation, plus the one of the run itself.
+ * @param {AgentRuntime} runtime - what the agent is when it runs.
+ * @param {readonly string[]} registered - canonical names registered in the registry.
+ * @param {function(string): string} canonicalOf - resolves an alias to its canonical name.
+ * @param {readonly string[]} [extra] - the delegate tool the run itself registered.
+ * @return {string[]} the tool names of the turn.
+ * @function agentToolNames
+ */
 function agentToolNames(
   runtime: AgentRuntime,
   registered: readonly string[],
@@ -2140,10 +2140,10 @@ function agentToolNames(
   } else {
     names = chosen;
   }
-  names = names.filter((name) => !isDelegationToolName(name));
+  names = names.filter((name) => !isAgentDelegationToolName(name));
   for (const raw of extra ?? []) {
     const name = canonicalOf(raw);
-    if (registeredSet.has(name) && isDelegationToolName(name)) {
+    if (registeredSet.has(name) && isAgentDelegationToolName(name)) {
       if (!names.includes(name)) names.push(name);
     }
   }

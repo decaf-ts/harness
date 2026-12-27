@@ -19,10 +19,17 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
 - Settings: `GET`/`PUT /agents/settings` reads and saves `AgentsSettings`
   (table `harness_agents_settings`), the limits of a team run (`maxDepth`,
   `maxChildren`, `maxSteps`, `maxTokens`, `maxOutputTokens`) and of the test
-  bench (`testCalls`, `testSpend`). The values are handed to
+  bench (`testCalls`, `testSpend`). The operator ceilings win over the row and
+  over the defaults at the start and after every save: `HARNESS__AGENTIC__MAX_DEPTH`,
+  `HARNESS__AGENTIC__MAX_CHILDREN`, `HARNESS__AGENTIC__MAX_STEPS`,
+  `HARNESS__AGENTIC__MAX_TOKENS`, `HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL`,
+  `HARNESS__STUDIO__TESTBENCH__MAX_CALLS` and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`.
+  `GET` answers the value that really holds (each field cut at its ceiling), so
+  saving back what was read is accepted; a value over the bounds or over the
+  ceiling answers `400` naming the field. The effective values are handed to
   `AgenticRunService.initialize` and `AgentProfileService.configureTestBenchLimits`
-  at the start and after every save. A value over the bounds or over the
-  operator ceiling (`HARNESS__AGENTIC__MAX_*`) answers `400` naming the field.
+  at the start and after every save. The bounds, defaults and ceilings have one
+  home in `@decaf-ts/harness-plugin-sdk/shared`, given out by `src/shared/agents`.
 
 The agent record, its versions, the hierarchy, the run engine and the
 `/agents/runs*` routes stay in core. The plugin reaches those services by key

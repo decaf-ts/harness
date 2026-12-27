@@ -1,5 +1,6 @@
 import type { LockOwner } from "../persistence/lockOwner";
 import type { SandboxMode } from "../tools/SandboxPolicy";
+import { AGENT_APPROVAL_MODE_PRESETS } from "../../../shared/agents";
 
 /**
  * Interaction kinds supported by the interaction service.
@@ -266,13 +267,12 @@ export interface PresetGateTarget {
  */
 export const CUSTOM_PRESET = "custom";
 
-/** The approval modes of the composer, narrowest first. */
-export const PERMISSION_MODE_PRESETS = {
-  agent: "ask",
-  edits: "workspace-write",
-  auto: "auto",
-  full: "danger-full-access",
-} as const;
+/**
+ * The approval modes of the composer, narrowest first.
+ * The map has one home in `src/shared/agents` (`AGENT_APPROVAL_MODE_PRESETS`), shared with the
+ * agents plugin; this name stays for the composer, the controllers and the core callers.
+ */
+export const PERMISSION_MODE_PRESETS = AGENT_APPROVAL_MODE_PRESETS;
 
 /** One approval mode of the composer. */
 export type PermissionMode = keyof typeof PERMISSION_MODE_PRESETS;

@@ -1534,7 +1534,10 @@ off (`DEFAULT_ENABLED_PLUGINS` and `LOCKED_PLUGINS`; whoever named the old
 `@decaf-ts/harness-studio-agents` keeps it on, as the old name is read as the new one). It owns the
 `/agents` routes (profiles, versions, publishing, restore, the test bench and the tool roster) and
 the one `AgentsSettings` row at `GET`/`PUT /agents/settings`, which holds the limits of a team run
-and of the test bench and hands them to the core services at the start and after every save. The
+and of the test bench. The operator ceilings (`HARNESS__AGENTIC__MAX_*` and
+`HARNESS__STUDIO__TESTBENCH__MAX_CALLS`/`MAX_SPEND`) win over the row and the defaults: `GET` answers
+the value that really holds and the effective values reach the core services at the start and after
+every save. The
 agent record, versions, hierarchy and run engine stay in core; `/agents/runs*` stays with the core
 controller.
 

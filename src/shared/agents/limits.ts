@@ -9,6 +9,49 @@ import type {
   AgentReplyStyle,
   AgentToolsMode,
 } from "./types";
+import {
+  AGENT_APPROVAL_MODE_PRESETS,
+  AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  AGENT_OUTPUT_TOKENS_CEILING_ENV,
+  AGENT_DELEGATION_TOOL_PREFIXES,
+  AGENTS_SETTINGS_FIELDS,
+  AGENTS_SETTINGS_ID,
+  AGENTS_SETTINGS_LIMITS,
+  DEFAULT_AGENTS_SETTINGS,
+  acceptsAgentSetting,
+  agentsSettingCeiling,
+  agentsSettingRule,
+  effectiveAgentSetting,
+  effectiveAgentsSettings,
+  isAgentDelegationToolName,
+  type AgentApprovalModeName,
+  type AgentSettingLimit,
+  type AgentsSettingField,
+  type AgentsSettingsValues,
+} from "@decaf-ts/harness-plugin-sdk/shared";
+
+export {
+  AGENT_APPROVAL_MODE_PRESETS,
+  AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  AGENT_OUTPUT_TOKENS_CEILING_ENV,
+  AGENT_DELEGATION_TOOL_PREFIXES,
+  AGENTS_SETTINGS_FIELDS,
+  AGENTS_SETTINGS_ID,
+  AGENTS_SETTINGS_LIMITS,
+  DEFAULT_AGENTS_SETTINGS,
+  acceptsAgentSetting,
+  agentsSettingCeiling,
+  agentsSettingRule,
+  effectiveAgentSetting,
+  effectiveAgentsSettings,
+  isAgentDelegationToolName,
+};
+export type {
+  AgentApprovalModeName,
+  AgentSettingLimit,
+  AgentsSettingField,
+  AgentsSettingsValues,
+};
 
 /**
  * @description Limits of each text and list field of an agent profile
@@ -34,15 +77,13 @@ export const AGENT_PROFILE_LIMITS = {
 
 /**
  * @description Approval modes accepted on an agent profile
+ * @summary The keys of {@link AGENT_APPROVAL_MODE_PRESETS}, in their order.
  * @const AGENT_APPROVAL_MODES
  * @category Agents
  */
-export const AGENT_APPROVAL_MODES: readonly AgentApprovalMode[] = [
-  "agent",
-  "edits",
-  "auto",
-  "full",
-];
+export const AGENT_APPROVAL_MODES: readonly AgentApprovalMode[] = Object.keys(
+  AGENT_APPROVAL_MODE_PRESETS
+) as AgentApprovalMode[];
 
 /**
  * @description Ways of reading the `tools` list of an agent
@@ -71,39 +112,16 @@ export const AGENT_CONVERSATIONAL_REPLY_STYLE_TEXT =
   "Reply style: conversational. Talk like a person in a chat. Keep replies short unless the person asks for detail. Use plain text with no headings, bullet lists, tables or bold unless the person asks for them or the content truly needs them; code always goes in a fenced code block. When it helps, end with one brief follow-up question. Match the person's language.";
 
 /**
- * @description Output limit used when an agent sets none
- * @summary The default of the settings of the agents plugin until that row exists.
- * @const AGENT_DEFAULT_MAX_OUTPUT_TOKENS
- * @category Agents
- */
-export const AGENT_DEFAULT_MAX_OUTPUT_TOKENS = 1024;
-
-/**
- * @description Environment variable that sets the output-token ceiling of one call
- * @const AGENT_OUTPUT_TOKENS_CEILING_ENV
- * @category Agents
- */
-export const AGENT_OUTPUT_TOKENS_CEILING_ENV =
-  "HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL";
-
-/**
  * @description Output-token ceiling of the server for one call
- * @summary The one reader of {@link AGENT_OUTPUT_TOKENS_CEILING_ENV}: a positive
- * number from the environment, else the maximum of {@link AGENT_PROFILE_LIMITS.maxTokens}.
+ * @summary The one reader of the ceiling of `maxOutputTokens` of the agents settings
+ * ({@link AGENT_OUTPUT_TOKENS_CEILING_ENV}): a positive number from the environment, else
+ * the maximum of {@link AGENT_PROFILE_LIMITS.maxTokens}.
  * @return {number} the ceiling of output tokens for one call.
  * @function agentOutputTokensCeiling
  * @category Agents
  */
 export function agentOutputTokensCeiling(): number {
-  const runtime = (
-    globalThis as typeof globalThis & {
-      process?: { env?: Record<string, string | undefined> };
-    }
-  ).process;
-  const parsed = Number(runtime?.env?.[AGENT_OUTPUT_TOKENS_CEILING_ENV]);
-  return Number.isFinite(parsed) && parsed > 0
-    ? parsed
-    : AGENT_PROFILE_LIMITS.maxTokens.max;
+  return agentsSettingCeiling("maxOutputTokens");
 }
 
 /**

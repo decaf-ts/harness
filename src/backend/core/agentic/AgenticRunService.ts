@@ -39,8 +39,10 @@ import type { SessionEvent } from "../../../shared/session/models";
 import { usageTokens } from "../../../shared/session/projections";
 import {
   AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  DEFAULT_AGENTS_SETTINGS,
   agentOutputLimit,
   agentOutputTokensCeiling,
+  agentsSettingCeiling,
   type AgentRuntime,
 } from "../../../shared/agents";
 import {
@@ -72,25 +74,19 @@ import type {
 } from "./types";
 
 const DEFAULT_BUDGET: AgenticRunBudget = {
-  maxDepth: 1,
-  maxChildren: 6,
-  maxSteps: 4,
-  maxTokens: 24_000,
-  maxOutputTokensPerCall: AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
+  maxDepth: DEFAULT_AGENTS_SETTINGS.maxDepth,
+  maxChildren: DEFAULT_AGENTS_SETTINGS.maxChildren,
+  maxSteps: DEFAULT_AGENTS_SETTINGS.maxSteps,
+  maxTokens: DEFAULT_AGENTS_SETTINGS.maxTokens,
+  maxOutputTokensPerCall: DEFAULT_AGENTS_SETTINGS.maxOutputTokens,
 };
 
-const HARD_MAX_DEPTH = envLimit("HARNESS__AGENTIC__MAX_DEPTH", 3);
-const HARD_MAX_CHILDREN = envLimit("HARNESS__AGENTIC__MAX_CHILDREN", 12);
-const HARD_MAX_STEPS = envLimit("HARNESS__AGENTIC__MAX_STEPS", 8);
-const HARD_MAX_TOKENS = envLimit("HARNESS__AGENTIC__MAX_TOKENS", 100_000);
+const HARD_MAX_DEPTH = agentsSettingCeiling("maxDepth");
+const HARD_MAX_CHILDREN = agentsSettingCeiling("maxChildren");
+const HARD_MAX_STEPS = agentsSettingCeiling("maxSteps");
+const HARD_MAX_TOKENS = agentsSettingCeiling("maxTokens");
 
 const MAX_PROMPT_CHARS = 20_000;
-
-function envLimit(name: string, fallback: number): number {
-  if (typeof process === "undefined" || !process.env) return fallback;
-  const parsed = Number(process.env[name]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
 
 function requiredText(value: unknown, field: string, max: number): string {
   if (typeof value !== "string") {

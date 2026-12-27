@@ -23,6 +23,8 @@ import {
   agentOutputLimit,
   agentOutputTokensCeiling,
   agentReserves,
+  agentsSettingCeiling,
+  effectiveAgentSetting,
   composeAgentSystemPrompt,
   fillAgentProfile,
   resolveAgentRoute,
@@ -374,23 +376,11 @@ function redactSettings(
   return redactSettingsValue(value);
 }
 
-function envLimit(name: string, fallback: number): number {
-  if (typeof process === "undefined" || !process.env) return fallback;
-  const parsed = Number(process.env[name]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
 const TEST_BENCH_WINDOW_MS = 60_000;
 
-const TEST_BENCH_MAX_CALLS = envLimit(
-  "HARNESS__STUDIO__TESTBENCH__MAX_CALLS",
-  30
-);
+const TEST_BENCH_MAX_CALLS = agentsSettingCeiling("testCalls");
 
-const TEST_BENCH_MAX_SPEND = envLimit(
-  "HARNESS__STUDIO__TESTBENCH__MAX_SPEND",
-  5
-);
+const TEST_BENCH_MAX_SPEND = agentsSettingCeiling("testSpend");
 
 function hashProfile(snapshot: AgentProfileSnapshot): string {
   return createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
@@ -464,9 +454,10 @@ export class AgentProfileService extends Service {
    * @summary Adjusts the in-process ceiling used by {@link testBench}; omitted
    * fields keep their current value. Defaults come from
    * `HARNESS__STUDIO__TESTBENCH__MAX_CALLS` (calls per window) and
-   * `HARNESS__STUDIO__TESTBENCH__MAX_SPEND` (spend per window), falling back to
-   * 30 calls and 5 spend units over a 60s window. Exceeding either ceiling
-   * raises a 429 `StudioError`.
+   * `HARNESS__STUDIO__TESTBENCH__MAX_SPEND` (spend per window) through the one
+   * table of `src/shared/agents`, falling back to 30 calls and 5 spend units over
+   * a 60s window. A given value is cut at the ceiling of the operator, so no
+   * caller reaches above it. Exceeding either ceiling raises a 429 `StudioError`.
    * @param {object} limits - the ceilings to override.
    * @param {number} [limits.windowMs] - rolling window in milliseconds.
    * @param {number} [limits.maxCalls] - maximum calls per window.
@@ -483,10 +474,16 @@ export class AgentProfileService extends Service {
       this.testBenchLimits.windowMs = limits.windowMs;
     }
     if (limits.maxCalls !== undefined) {
-      this.testBenchLimits.maxCalls = limits.maxCalls;
+      this.testBenchLimits.maxCalls = effectiveAgentSetting(
+        "testCalls",
+        limits.maxCalls
+      );
     }
     if (limits.maxSpend !== undefined) {
-      this.testBenchLimits.maxSpend = limits.maxSpend;
+      this.testBenchLimits.maxSpend = effectiveAgentSetting(
+        "testSpend",
+        limits.maxSpend
+      );
     }
   }
 

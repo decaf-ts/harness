@@ -7,8 +7,10 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 ## Layout
 
 - `src/shared/`: what both sides use. No Node, Nest or Angular import.
-  `constants/tables.ts` holds `AGENTS_SETTINGS_TABLE`; `settings.ts` holds the bounds, defaults
-  and operator ceilings of each setting; `models/AgentsSettings.ts` is the settings row.
+  `constants/tables.ts` holds `AGENTS_SETTINGS_TABLE`; `settings.ts` re-exports the bounds,
+  defaults and operator ceilings of each setting, the approval modes and the delegation tool
+  prefixes from `@decaf-ts/harness-plugin-sdk/shared` (their one home, given out by
+  `src/shared/agents`); `models/AgentsSettings.ts` is the settings row.
 - `src/backend/`: `bundle.ts` registers the settings model, the settings controller (first) and
   the agent controller, and hands the stored limits to the core services at the start;
   `settings.service.ts` validates and persists the row; `settings.controller.ts` serves
@@ -25,7 +27,9 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   plugin route table: the settings controller is registered first, and `tools` is declared
   before `:id`. Keep that order.
 - Only the settings service checks the values: the bundle applies `expose("never")(AgentsSettings)`
-  so no generated route writes the row.
+  so no generated route writes the row. The operator ceilings win over the row and the defaults:
+  `get` answers, and `push` hands to the core, `effectiveAgentsSettings` of the shared table — never
+  a value above its ceiling. Do not read the ceilings anywhere else.
 - A limited remote device is refused `403` on the settings routes and the tool roster
   (`assertAgentsComputerOnly`); the rest keeps the one device list.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`. Services take

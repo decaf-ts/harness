@@ -1,8 +1,9 @@
 /**
  * @module harness-agents/backend/contracts
- * @description Service keys, the approval-mode presets and the small shapes the backend uses of the core.
+ * @description Service keys and the small shapes the backend uses of the core.
  * @summary Written here because a built plugin cannot import the core: the plugin reaches the core
- * services by key through `Service.get` and declares only the few members it calls.
+ * services by key through `Service.get` and declares only the few members it calls. The approval
+ * modes and the delegation prefixes have one home in `src/shared/agents`.
  */
 import { InternalError } from "@decaf-ts/db-decorators";
 import {
@@ -33,44 +34,6 @@ export const PERMISSION_PRESET_SERVICE_KEY = "harness-permissions";
 
 /** Service key of the settings of this plugin. */
 export const AGENTS_SETTINGS_SERVICE_KEY = "harness-agents-settings";
-
-/**
- * @description Approval preset of each mode an agent may carry
- * @summary Mirror of `PERMISSION_MODE_PRESETS` of the core, which a built plugin cannot import.
- * @const AGENT_APPROVAL_MODE_PRESETS
- * @category Plugins
- */
-export const AGENT_APPROVAL_MODE_PRESETS = {
-  agent: "ask",
-  edits: "workspace-write",
-  auto: "auto",
-  full: "danger-full-access",
-} as const;
-
-/**
- * @description Name prefixes of the tools that delegate to another conversation
- * @summary The delegates of a team run are offered by the run itself, never by the roster a screen
- * lists. Mirror of the list of `AgentLoopService` in the core, which a built plugin cannot import.
- * @const AGENT_DELEGATION_TOOL_PREFIXES
- * @category Plugins
- */
-export const AGENT_DELEGATION_TOOL_PREFIXES = [
-  "subagent_",
-  "pstack_",
-  "team_",
-  "agent_delegate_",
-] as const;
-
-/**
- * @description Whether a tool delegates to another conversation
- * @param {string} name - the canonical tool name.
- * @return {boolean} true when the name has a delegation prefix.
- * @function isAgentDelegationTool
- * @category Plugins
- */
-export function isAgentDelegationTool(name: string): boolean {
-  return AGENT_DELEGATION_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix));
-}
 
 /**
  * @description Refuse a route of the plugin to a limited remote device

@@ -26,11 +26,13 @@ import type {
 } from "@decaf-ts/harness/shared";
 import {
   AGENT_APPROVAL_MODE_PRESETS,
+  isAgentDelegationToolName,
+} from "../shared/index.js";
+import {
   AGENT_PROFILE_SERVICE_KEY,
   PERMISSION_PRESET_SERVICE_KEY,
   TOOL_REGISTRY_SERVICE_KEY,
   assertAgentsComputerOnly,
-  isAgentDelegationTool,
   type AgentProfileServiceLike,
   type ApprovalAccessServiceLike,
   type PermissionPresetServiceLike,
@@ -145,7 +147,7 @@ export class AgentsController {
     assertAgentsComputerOnly(headers);
     return coreService<ToolRegistryLike>(TOOL_REGISTRY_SERVICE_KEY)
       .list(this.context)
-      .filter((tool) => !isAgentDelegationTool(tool.name))
+      .filter((tool) => !isAgentDelegationToolName(tool.name))
       .map((tool) => ({ name: tool.name, description: tool.description }));
   }
 
