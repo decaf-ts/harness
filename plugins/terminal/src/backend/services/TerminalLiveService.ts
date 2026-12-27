@@ -7,6 +7,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { PtySessionService } from "@decaf-ts/integrations";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { websocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
 import { TerminalEnvironment } from "../config";
 import type {
@@ -862,24 +863,32 @@ export class TerminalLiveService extends Service {
       return { root, workspaceId };
     }
     if (sessionId) {
+      let session: any;
       try {
         const sessions = Service.get<any>("harness-sessions");
-        const session =
+        session =
           typeof sessions.getSession === "function"
             ? await sessions.getSession(sessionId)
             : undefined;
-        const sessionWorkspace =
-          typeof session?.workspaceId === "string" &&
-          session.workspaceId.trim().length > 0
-            ? session.workspaceId.trim()
-            : undefined;
-        if (sessionWorkspace) {
-          const registry = Service.get<any>("harness-workspace-registry");
-          const root = resolve(await registry.requireRoot(sessionWorkspace));
-          return { root, workspaceId: sessionWorkspace };
+      } catch (error: unknown) {
+        if (
+          !(
+            error instanceof NotFoundError &&
+            error.constructor?.name === "SessionNotFoundError"
+          )
+        ) {
+          throw error;
         }
-      } catch {
-        // Unknown or unreadable session: fall back to the configured root.
+      }
+      const sessionWorkspace =
+        typeof session?.workspaceId === "string" &&
+        session.workspaceId.trim().length > 0
+          ? session.workspaceId.trim()
+          : undefined;
+      if (sessionWorkspace) {
+        const registry = Service.get<any>("harness-workspace-registry");
+        const root = resolve(await registry.requireRoot(sessionWorkspace));
+        return { root, workspaceId: sessionWorkspace };
       }
     }
     if (fallbackRoot) return { root: fallbackRoot, workspaceId: null };

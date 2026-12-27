@@ -9,6 +9,7 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import type {
   WorkspaceIndex,
 } from "../../shared/contracts";
@@ -255,13 +256,14 @@ export class FileSearchService extends Service {
 
   /**
    * @description Validate and load the session that requested a file search.
-   * @summary Rejects blank ids with {@link FilesNotFoundError} and wraps
-   * unknown-session failures in the same error type while preserving an
-   * already-typed error.
+   * @summary Rejects blank ids with {@link FilesNotFoundError} and maps only a
+   * missing session row to the same error type; an already-typed files error is
+   * preserved and any other session read failure propagates unchanged.
    * @param {string} sessionId - the durable session id to load.
    * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
    * @returns {Promise<any>} the loaded session record.
    * @throws {FilesNotFoundError} when the id is empty or the session is unknown.
+   * @throws {Error} when the session read fails for another reason.
    * @method
    */
   private async assertSession(
@@ -275,9 +277,13 @@ export class FileSearchService extends Service {
       return await this.sessions().getSession(sessionId, ...args);
     } catch (error: unknown) {
       if (error instanceof FilesNotFoundError) throw error;
-      throw new FilesNotFoundError(
-        `Unknown session "${sessionId}"`
-      );
+      if (
+        error instanceof NotFoundError &&
+        error.constructor?.name === "SessionNotFoundError"
+      ) {
+        throw new FilesNotFoundError(`Unknown session "${sessionId}"`);
+      }
+      throw error;
     }
   }
 

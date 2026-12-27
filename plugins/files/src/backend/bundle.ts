@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { Logging } from "@decaf-ts/logging";
 import { FilesEnvironment } from "../shared/config";
 import type {
@@ -130,21 +131,46 @@ export const filesBundle: FilesHarnessBundle = {
           sessionId?: string;
         }
       ): Promise<unknown> => {
+        if (!request || !Array.isArray(request.messages)) return request;
+        let live: Awaited<ReturnType<typeof settings.get>>;
         try {
-          if (!request || !Array.isArray(request.messages)) return request;
-          const live = await settings.get();
-          if (!live.enabled) return request;
-          const workspaceRoot = ctx.tools.settings().workspaceRoot;
-          let session: any;
-          if (
-            typeof request.sessionId === "string" &&
-            request.sessionId.length > 0
-          ) {
+          live = await settings.get();
+        } catch (error: unknown) {
+          log.warn(
+            `Skipping @path reference injection: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+          return request;
+        }
+        if (!live.enabled) return request;
+        let session: any;
+        if (
+          typeof request.sessionId === "string" &&
+          request.sessionId.length > 0
+        ) {
+          try {
             session = await ctx.sessions.getSession(
               request.sessionId,
               ctx.context
             );
+          } catch (error: unknown) {
+            if (
+              error instanceof NotFoundError &&
+              error.constructor?.name === "SessionNotFoundError"
+            ) {
+              log.warn(
+                `Skipping @path reference injection: ${
+                  error instanceof Error ? error.message : String(error)
+                }`
+              );
+              return request;
+            }
+            throw error;
           }
+        }
+        try {
+          const workspaceRoot = ctx.tools.settings().workspaceRoot;
           const workspace = await resolveSessionWorkspaceRoot(
             typeof workspaceRoot === "string" ? workspaceRoot : undefined,
             session

@@ -8,6 +8,7 @@ import "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import { resolveSessionWorkspaceRoot } from "../../../../plugins/files/src/backend/workspace-root";
 import { filesBundle } from "../../../../plugins/files/src/backend/bundle";
+import { HarnessError } from "../../../../src/shared/errors";
 import { removeDir, tempDir } from "../../core/tools/support";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -143,6 +144,69 @@ describe("files plugin session workspace resolution (B2)", () => {
     );
     expect(swapError.reason).toBe("WORKSPACE_PATH_NOT_ALLOWED");
     expect(swapError.code).toBe(403);
+  });
+
+  it("propagates a session read failure in mention rewrite instead of using the fallback root", async () => {
+    const fallbackRoot = join(allowedRoot, "fallback-root");
+    await mkdir(fallbackRoot, { recursive: true });
+    await writeFile(join(fallbackRoot, "notes.md"), "fallback notes", "utf8");
+    const failure = new HarnessError("storage busy", "StorageBusy", 503);
+
+    const handlers: Array<
+      (request: any, next: (value?: any) => any) => Promise<unknown> | unknown
+    > = [];
+    const fakeSettings = {
+      get: vi.fn(async () => ({
+        enabled: true,
+        ignoreFiles: [],
+        workspaceIgnoreFiles: [],
+        ignorePastedMentions: true,
+      })),
+    };
+    const originalGet = Service.get.bind(Service);
+    const spy = vi.spyOn(Service, "get").mockImplementation(((
+      name: string,
+    ) => {
+      if (name === "harness-files-settings") return fakeSettings as any;
+      return originalGet(name);
+    }) as typeof Service.get);
+
+    try {
+      const effects: Array<() => void> = [];
+      await filesBundle.register({
+        effect: (disposer: () => void) => effects.push(disposer),
+        registerModel: () => () => undefined,
+        tools: {
+          settings: () => ({ workspaceRoot: fallbackRoot }),
+        },
+        sessions: {
+          getSession: vi.fn(async () => {
+            throw failure;
+          }),
+        },
+        bus: {
+          register: (
+            event: string,
+            _mode: string,
+            handler: (request: any, next: (value?: any) => any) => unknown,
+          ) => {
+            if (event === "agent/request") handlers.push(handler);
+            return () => undefined;
+          },
+        },
+        context: {},
+      } as any);
+      const request = {
+        sessionId: "session-read-failure",
+        messages: [{ role: "user", content: "please read @notes.md" }],
+      };
+      await expect(
+        handlers[0](request, (value) => value)
+      ).rejects.toBe(failure);
+      for (const dispose of effects) dispose();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("does not fall back to the configured root when mention rewrite has an invalid workspace binding", async () => {
