@@ -324,6 +324,45 @@ async function measurePaintedContrast(page: Page, targets: TextTarget[]) {
   });
 }
 
+/**
+ * Device rows of the card centre column between the top border and the logo.
+ * Each row is the mean of the five pixels around the centre, so the gradient
+ * dithering of the browser does not read as a step.
+ */
+async function centreColumn(page: Page) {
+  const logoTop = await page.evaluate(
+    () => (document.querySelector('[data-testid="logo"]') as Element).getBoundingClientRect().top
+  );
+  const shot = decodePng(await page.screenshot({ scale: "device" }));
+  const cssWidth = await page.evaluate(() => window.innerWidth);
+  const scale = shot.width / cssWidth;
+  const x = Math.round(shot.width / 2);
+  const rows: { y: number; rgb: number[] }[] = [];
+  for (let y = Math.ceil(1 * scale); y < Math.floor(logoTop * scale); y++) {
+    const rgb = [0, 0, 0];
+    for (let dx = -2; dx <= 2; dx++) {
+      const pixel = shot.at(x + dx, y);
+      for (let channel = 0; channel < 3; channel++) rgb[channel] += (pixel[channel] * 255) / 5;
+    }
+    rows.push({ y, rgb: rgb.map((value) => Math.round(value)) });
+  }
+  return rows;
+}
+
+/** Largest per-channel difference between two neighbouring rows. */
+function largestRowStep(rows: { y: number; rgb: number[] }[]): { max: number; at: number } {
+  let max = 0;
+  let at = -1;
+  for (let i = 1; i < rows.length; i++) {
+    const step = Math.max(...rows[i].rgb.map((value, channel) => Math.abs(value - rows[i - 1].rgb[channel])));
+    if (step > max) {
+      max = step;
+      at = rows[i].y;
+    }
+  }
+  return { max, at };
+}
+
 async function openDetails(splash: Splash) {
   await splash.page.setViewportSize({ width: 440, height: 500 });
   await splash.page.getByTestId("details-toggle").click();
@@ -451,6 +490,8 @@ test("card in two languages on the dark palette", async ({ browser }) => {
       glow: {
         content: glow.content,
         position: glow.position,
+        top: glow.top,
+        height: glow.height,
         zIndex: glow.zIndex,
         pointerEvents: glow.pointerEvents,
         backgroundImage: glow.backgroundImage,
@@ -476,12 +517,14 @@ test("card in two languages on the dark palette", async ({ browser }) => {
   expect(look.brand.isolation).toBe("isolate");
   expect(look.glow.content).toBe('""');
   expect(look.glow.position).toBe("absolute");
+  expect(look.glow.top).toBe("-140px");
+  expect(look.glow.height).toBe("400px");
   expect(look.glow.zIndex).toBe("-1");
   expect(look.glow.pointerEvents).toBe("none");
   expect(look.glow.animationName).toBe("none");
-  expect(look.glow.backgroundImage).toContain("52% 66% at 50% 34%");
+  expect(look.glow.backgroundImage).toContain("52% 49.5% at 50% 50.5%");
   expect(look.glow.backgroundImage).toContain("76%");
-  expect(look.glow.backgroundImage).toContain("80% 90% at 50% 38%");
+  expect(look.glow.backgroundImage).toContain("80% 67.5% at 50% 53.5%");
   expect(look.glow.backgroundImage).toContain("82%");
   expect(look.glow.backgroundImage).toContain("0.16");
   expect(look.glow.backgroundImage).toContain("0.06");
@@ -785,6 +828,62 @@ test("the log box takes keyboard focus, the toggle says its state and a rejected
   await retry.click();
   expect((await splash.calls()).filter((call) => call[0] === "retry")).toHaveLength(2);
   await splash.context.close();
+});
+
+test("glow has no hard edge under the card top", async ({ browser }) => {
+  // The glow box reaches past the card top: from the border down to the logo
+  // the background changes smoothly in every state (no bar, bar, details open,
+  // failure).
+  const cases: {
+    name: string;
+    viewport?: { width: number; height: number };
+    setup: (splash: Splash) => Promise<void>;
+  }[] = [
+    {
+      name: "no bar",
+      setup: async (splash) => {
+        await splash.emit({ type: "start", locale: "en", prepares: false });
+        await splash.emit({ type: "step", step: "server" });
+      },
+    },
+    {
+      name: "bar",
+      setup: async (splash) => {
+        await splash.emit({ type: "start", locale: "en", prepares: true });
+        await splash.emit({ type: "step", step: "packages" });
+        await splash.emit({ type: "progress", value: 0.62 });
+      },
+    },
+    {
+      name: "details open",
+      viewport: { width: 440, height: 500 },
+      setup: async (splash) => {
+        await splash.emit({ type: "start", locale: "en", prepares: false });
+        await splash.emit({ type: "step", step: "server" });
+        await splash.emit({ type: "log", lines: [{ text: "line", level: "info" }] });
+        await openDetails(splash);
+      },
+    },
+    {
+      name: "failure",
+      viewport: { width: 440, height: 500 },
+      setup: async (splash) => {
+        await splash.emit({ type: "start", locale: "en", prepares: true });
+        await splash.emit({ type: "log", lines: [{ text: "failed line", level: "error" }] });
+        await splash.emit({ type: "failed", reason: "Something failed." });
+      },
+    },
+  ];
+  for (const entry of cases) {
+    const splash = await openSplash(browser, { viewport: entry.viewport });
+    await entry.setup(splash);
+    await splash.page.waitForTimeout(80);
+    const rows = await centreColumn(splash.page);
+    expect(rows.length, entry.name).toBeGreaterThan(6);
+    const step = largestRowStep(rows);
+    expect(step.max, `${entry.name}: largest neighbouring row step ${step.max} at device row ${step.at}`).toBeLessThanOrEqual(2);
+    await splash.context.close();
+  }
 });
 
 test("keyboard, contrast and motion", async ({ browser }) => {

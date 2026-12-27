@@ -153,8 +153,9 @@ Proof: run rust | window::tests::microphone_yes_camera_no ... ok
 
 ### S3 - The opening window says what happens
 
-**C34** - The window shows the logo, whose file is equal to `src/frontend/src/assets/harness/icons/decaf.svg`, the name, one status, "Show details" and close, with the log hidden; in Portuguese "Ver detalhes"; each of the 5 steps has its text in the two languages; always dark from the first paint in both system themes, a `dark` field of `start` ignored; the two radial gradients of the brand token behind the logo (still, no shadow on the logo, following the brand block in the failure state); the radius and border tokens of the kit with no px radius left; only the spinner in the brand colour and the bar in the primary token (AC 28)
+**C34** - The window shows the logo, whose file is equal to `src/frontend/src/assets/harness/icons/decaf.svg`, the name, one status, "Show details" and close, with the log hidden; in Portuguese "Ver detalhes"; each of the 5 steps has its text in the two languages; always dark from the first paint in both system themes, a `dark` field of `start` ignored; the two radial gradients of the brand token behind the logo (still, no shadow on the logo, following the brand block in the failure state), its box reaching past the card top so no edge shows (no neighbouring row step over 2 from the border to the logo in the four states); the radius and border tokens of the kit with no px radius left; only the spinner in the brand colour and the bar in the primary token (AC 28)
 Proof: run window | ✓ card in two languages on the dark palette
+Proof: run window | ✓ glow has no hard edge under the card top
 
 **C35** - Over the events of a first start the bar never goes back and is full only at the last; with the events of a later start there is no bar (AC 29)
 Proof: run window | ✓ progress only when preparing
