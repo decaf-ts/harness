@@ -136,14 +136,14 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 
 | Script | Purpose |
 |:--|:--|
-| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` (`build:prod` also runs `build:plugins`; both run `patch-env` and `plugin-list` first) |
+| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` (`build:prod` also runs `build:plugins`; both build `harness-plugin-sdk` first and run `patch-env` and `plugin-list` before the build) |
 | `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
 | `init` | Install, build plugins, build library, and run onboarding |
 | `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, clears the Angular cache unless `--keep-cache`, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
 | `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`agents`, `audit`, `board`, `board-github`, `board-jira`, `browser`, `chat`, `commands`, `core`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `git`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `open-in-app`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `skills`, `studio-workflows`, `terminal`, `usage`, `voice`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Vitest over `tests/unit` and the plugin-package `tests/unit` suites; Angular `*.spec.ts` specs beside their sources under `src/frontend/src/` run through `test:frontend` |
-| `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Vitest over `tests/integration` and the plugin-package `tests/integration` suites (real adapters, real HTTP loopback). Direct `npx vitest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
+| `test:integration` | Builds every plugin workspace and the remote client page first through `pretest:integration` (`npm run build:plugins`, then `bin/client-build-if-stale.mjs` builds `build/client/browser` only when missing or older than the frontend and plugin UI sources), then runs Vitest over `tests/integration` and the plugin-package `tests/integration` suites (real adapters, real HTTP loopback). Direct `npx vitest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
 | `test` / `test:all` | All Node tests on Vitest (`tests/unit` + `tests/integration` + `tests/parity` + plugin-package and `harness-plugin-sdk` tests); the Angular client specs run through `test:frontend` |
 | `test:cli` | Vitest over `tests/unit/cli` and `tests/integration/cli`, including the plugin-package CLI suites |
 | `test:frontend` | Frontend unit runner (`node bin/vite-runner.mjs`) |
@@ -161,7 +161,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `docker:build` / `docker:publish` | Build/push the `ghcr.io/decaf-ts/harness` base image |
 | `do-install`, `update-dependencies`, `update-scripts`, `flash-forward`, `reset`, `set-git-auth`, `release` | Scaffold maintenance helpers |
 
-`npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Vitest starts. Only that npm script runs the hook: a direct `npx vitest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
+`npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Vitest starts; the same hook builds the client page served by remote control (`build/client/browser`) through `bin/client-build-if-stale.mjs` only when it is missing or older than its sources. Only that npm script runs the hook: a direct `npx vitest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
 
 `npm run coverage` writes the HTML test report to `workdocs/reports/html/test-report.html`. It loads its assets as ES modules, so opening it from `file://` shows a blank page: serve it with `npx vite preview --outDir workdocs/reports/html` and open `<printed URL>/test-report.html` (the folder has no `index.html`).
 

@@ -13,7 +13,9 @@ describe("integration test setup", () => {
     const pkg = JSON.parse(read("package.json")) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts["pretest:integration"]).toBe("npm run build:plugins");
+    // The red-gates delivery builds the client page in the same hook when it is missing or older
+    // than the frontend and plugin UI sources, so a fresh clone passes the two remote suites.
+    expect(pkg.scripts["pretest:integration"]).toBe("npm run build:plugins && node bin/client-build-if-stale.mjs");
     expect(pkg.scripts["test:integration"]).toContain("vitest");
     expect(pkg.scripts["test:integration"]).not.toContain("build:plugins");
 
