@@ -36,6 +36,8 @@ export interface HarnessGeneralValues {
   sideMenu: "button" | "hover" | "open";
   /** What carries the updates of the page, for the plugins that declare no type. */
   connection: ConnectionType;
+  /** Progress of the first-run onboarding: empty never opened, `done` finished, else the step id to continue at. */
+  onboarding: string;
   /** Headline of the empty workspace chat. */
   heroHeadline: string;
   /** Badge beside the headline. */

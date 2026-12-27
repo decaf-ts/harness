@@ -243,6 +243,15 @@ export class GeneralSettings extends Model {
   })
   favicon!: string;
 
+  /**
+   * Progress of the first-run onboarding: empty never opened, `done` finished, else the id of the
+   * panel of the step to continue at. Hidden from the settings form until the row that reopens the
+   * window draws it.
+   */
+  @prop()
+  @hidden()
+  onboarding!: string;
+
   /** Millisecond timestamp of the last save. */
   @required()
   @prop()

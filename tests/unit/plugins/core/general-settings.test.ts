@@ -3,6 +3,8 @@ import { Adapter, ModelService, Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { validationFieldForMessage } from "../../../../src/shared/settings";
 import { CONNECTION_TYPE } from "../../../../src/shared/updates";
+import { withRemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { GeneralSettingsController } from "../../../../plugins/core/src/backend/http/GeneralSettingsController";
 import { GeneralSettingsService } from "../../../../plugins/core/src/backend/services/GeneralSettingsService";
 import { GeneralSettingsValidationError } from "../../../../plugins/core/src/shared/errors";
 import { GeneralSettings } from "../../../../plugins/core/src/shared/models/GeneralSettings";
@@ -33,6 +35,7 @@ describe("general settings rules", () => {
       connection: CONNECTION_TYPE.SSE,
       fontSize: 14,
       wideFontSize: 16,
+      onboarding: "",
       heroHeadline: "",
       heroBadge: "",
       harnessName: "",
@@ -135,6 +138,10 @@ describe("general settings rules", () => {
     ["appTitle", 1],
     ["commandEnvFilter", 42],
     ["commandEnvFilter", [1]],
+    ["onboarding", "Step 2"],
+    ["onboarding", "../x"],
+    ["onboarding", "a".repeat(65)],
+    ["onboarding", 3],
   ])("refuses %s = %s and names the field", (field, value) => {
     let error: any;
     try {
@@ -254,6 +261,28 @@ describe("GeneralSettingsService", () => {
     });
   });
 
+  test("C23 progress of the onboarding", async () => {
+    // An old row without the field reads empty.
+    expect((await service.get()).onboarding).toBe("");
+    // "" stays empty; "done" and a step id are stored and read back by a fresh service (a restart).
+    for (const value of ["", "done", "workspaces.onboarding"]) {
+      expect((await service.save({ onboarding: value })).onboarding).toBe(value);
+      expect((await new GeneralSettingsService().get()).onboarding).toBe(value);
+      expect((await stored()).onboarding).toBe(value);
+    }
+    // An invalid value is refused with 400 and stores nothing.
+    const before = (await service.get()).onboarding;
+    for (const invalid of ["Step 2", "../x", "a".repeat(65), 12]) {
+      await expect(service.save({ onboarding: invalid })).rejects.toMatchObject({ code: 400 });
+      expect((await service.get()).onboarding).toBe(before);
+    }
+    // A device with limited access is refused with 403 and stores nothing.
+    const controller = new GeneralSettingsController({} as never);
+    const headers = withRemoteVisitor({}, { id: "device", label: "Phone", terminal: false, access: "limited" });
+    await expect(controller.save({ onboarding: "done" }, headers)).rejects.toMatchObject({ code: 403 });
+    expect((await service.get()).onboarding).toBe(before);
+  });
+
   test("the row is applied on read and on command-start refresh, without an observer", async () => {
     const observe = vi.spyOn(ModelService.prototype as any, "observe");
     const applied: Array<readonly string[] | undefined> = [];
@@ -321,6 +350,7 @@ describe("GeneralSettings model", () => {
       ...saved,
       sideMenu: "button",
       connection: CONNECTION_TYPE.SSE,
+      onboarding: "",
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
     });
     await ModelService.forModel(GeneralSettings).delete("general");

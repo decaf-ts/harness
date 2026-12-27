@@ -30,6 +30,7 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["sideMenu", "sideMenu"],
   ["connection", "connection"],
   ["commandEnvFilter", "commandEnvFilter"],
+  ["onboarding", "onboarding"],
 ];
 
 /**

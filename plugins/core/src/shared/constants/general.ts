@@ -31,3 +31,12 @@ export const MAX_CONVERSATION_FONT_SIZE = 24;
 
 /** Maximum hero headline length, in characters. */
 export const HERO_HEADLINE_MAX_LENGTH = 80;
+
+/** Value of `onboarding` once the window was finished or skipped. */
+export const ONBOARDING_DONE = "done";
+
+/**
+ * Shape of a stored onboarding progress: empty, `done`, or the id of the panel of a step to continue at.
+ * Lowercase letters, digits, dots and dashes, starting with a letter, at most 64 characters.
+ */
+export const ONBOARDING_PROGRESS_PATTERN = /^[a-z][a-z0-9.-]{0,63}$/;

@@ -10,6 +10,8 @@ import {
   BUSY_SEND_BEHAVIOURS,
   HERO_HEADLINE_MAX_LENGTH,
   INTERFACE_LANGUAGES,
+  ONBOARDING_DONE,
+  ONBOARDING_PROGRESS_PATTERN,
   type InterfaceLanguage,
   MAX_CONVERSATION_FONT_SIZE,
   MIN_CONVERSATION_FONT_SIZE,
@@ -33,6 +35,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   commandEnvFilter: ["KEY", "PASSWORD", "SECRET", "TOKEN"],
   fontSize: 14,
   wideFontSize: 16,
+  onboarding: "",
   heroHeadline: "",
   heroBadge: "",
   harnessName: "",
@@ -52,6 +55,7 @@ export type GeneralSettingsField =
   | "commandEnvFilter"
   | "fontSize"
   | "wideFontSize"
+  | "onboarding"
   | "heroHeadline"
   | "heroBadge"
   | "harnessName"
@@ -89,6 +93,7 @@ const READERS: {
   commandEnvFilter,
   fontSize: (value) => pixels(value, "fontSize"),
   wideFontSize: (value) => pixels(value, "wideFontSize"),
+  onboarding,
   heroHeadline,
   heroBadge: (value) => text(value, "Hero badge"),
   harnessName: (value) => text(value, "Harness name").trim(),
@@ -200,6 +205,17 @@ export function commandEnvFilterText(filter: unknown): string {
   return Array.isArray(filter)
     ? filter.filter((entry): entry is string => typeof entry === "string").join(", ")
     : "";
+}
+
+function onboarding(value: unknown): string {
+  if (value === undefined || value === null) return DEFAULT_GENERAL_SETTINGS.onboarding;
+  if (
+    typeof value !== "string" ||
+    (value !== "" && value !== ONBOARDING_DONE && !ONBOARDING_PROGRESS_PATTERN.test(value))
+  ) {
+    throw refusal('onboarding must be empty, "done" or the id of a step');
+  }
+  return value;
 }
 
 function text(value: unknown, label: string): string {
