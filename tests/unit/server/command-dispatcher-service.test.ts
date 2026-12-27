@@ -38,7 +38,7 @@ interface Harness {
   contributions: Contribution[];
   events: EventRecord[];
   historyEvents: Array<{ seq: number; type: string; payload: Record<string, any> }>;
-  sessions: { append: Mock; getSession: Mock; history: Mock };
+  sessions: { append: Mock; getSession: Mock; history: Mock; assertDeviceMayWrite: Mock };
   setStatuses(
     statuses: Array<{ id?: string; name?: string; enabled?: boolean }>
   ): void;
@@ -70,6 +70,7 @@ function harness(extra: Partial<CommandDispatcherDependencies> = {}): Harness {
         ? historyEvents.map((event) => ({ ...event, sessionId, ts: 0 }))
         : []
     ),
+    assertDeviceMayWrite: vi.fn(async () => undefined),
   };
   let statuses: Array<{ id?: string; name?: string; enabled?: boolean }> = [];
   let statusError = false;
@@ -177,6 +178,24 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     ]);
     await unit.dispatcher.executeLine("session-known", "/go now");
     expect(sent).toEqual(["project:a:go"]);
+  });
+
+  it("runs nothing and writes nothing in a conversation the caller may not write in", async () => {
+    const unit = harness();
+    const handler = vi.fn(() => ({}));
+    unit.contributions.push(command("demo.echo", "demo", { handler: "demo.echo" }));
+    register(unit, "demo.echo", handler);
+    unit.sessions.assertDeviceMayWrite.mockRejectedValue(new Error("not in this conversation"));
+
+    await expect(
+      unit.dispatcher.dispatch("demo.echo", { sessionId: "session-known" })
+    ).rejects.toThrow("not in this conversation");
+    await expect(
+      unit.dispatcher.executeLine("session-known", "/echo")
+    ).rejects.toThrow("not in this conversation");
+    expect(unit.sessions.assertDeviceMayWrite).toHaveBeenCalledWith("session-known");
+    expect(handler).not.toHaveBeenCalled();
+    expect(unit.events).toEqual([]);
   });
 
   it("lists a command from its contribution metadata with handler availability", async () => {
