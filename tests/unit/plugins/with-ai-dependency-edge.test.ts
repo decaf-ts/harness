@@ -14,6 +14,7 @@ const DEPENDENCY_FIELDS = [
 ] as const;
 
 const IGNORED_SEGMENTS = new Set([
+  ".claude",
   "node_modules",
   "upstream",
   "workdocs",
