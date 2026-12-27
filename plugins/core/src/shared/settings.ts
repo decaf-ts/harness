@@ -39,6 +39,8 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   appTitle: "",
   logo: "",
   favicon: "",
+  closeToTray: true,
+  startWithComputer: false,
 };
 
 /** Field of the settings the user edits; the id, the upload rows and the timestamp are not. */
@@ -55,7 +57,9 @@ export type GeneralSettingsField =
   | "heroHeadline"
   | "heroBadge"
   | "harnessName"
-  | "appTitle";
+  | "appTitle"
+  | "closeToTray"
+  | "startWithComputer";
 
 /** Values the route answers and the screens read. */
 export type GeneralSettingsValues = Omit<
@@ -93,7 +97,18 @@ const READERS: {
   heroBadge: (value) => text(value, "Hero badge"),
   harnessName: (value) => text(value, "Harness name").trim(),
   appTitle: (value) => text(value, "Application title").trim(),
+  closeToTray: (value) => flag(value, "closeToTray", DEFAULT_GENERAL_SETTINGS.closeToTray),
+  startWithComputer: (value) =>
+    flag(value, "startWithComputer", DEFAULT_GENERAL_SETTINGS.startWithComputer),
 };
+
+function flag(value: unknown, field: string, fallback: boolean): boolean {
+  if (value === undefined) return fallback;
+  if (typeof value !== "boolean") {
+    throw refusal(`${field} must be true or false`);
+  }
+  return value;
+}
 
 /** Fields of the settings the user edits. */
 export const GENERAL_SETTINGS_FIELDS = Object.keys(READERS) as readonly GeneralSettingsField[];

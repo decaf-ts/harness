@@ -243,6 +243,24 @@ export class GeneralSettings extends Model {
   })
   favicon!: string;
 
+  /** Whether closing the main window keeps the desktop app in the tray with the agents working. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.desktop.closeToTray.label",
+    helperText: "settings.desktop.closeToTray.description",
+    switcher: true,
+  })
+  closeToTray!: boolean;
+
+  /** Whether the desktop app starts hidden in the tray when the person logs in. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.desktop.startWithComputer.label",
+    helperText: "settings.desktop.startWithComputer.description",
+    switcher: true,
+  })
+  startWithComputer!: boolean;
+
   /** Millisecond timestamp of the last save. */
   @required()
   @prop()

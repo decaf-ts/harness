@@ -2717,7 +2717,8 @@
         "branding": "Branding",
         "texts": "Application texts",
         "workspace": "Workspace",
-        "files": "File mentions"
+        "files": "File mentions",
+        "desktop": "Desktop app"
       }
     },
     "preferences": {
@@ -2781,6 +2782,16 @@
       "commandEnvFilter": {
         "label": "Environment variables hidden from commands",
         "description": "Names separated by commas, spaces or semicolons. A variable whose name contains one of these pieces is not given to commands. A piece that matches PATH or HOME hides it from commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."
+      }
+    },
+    "desktop": {
+      "closeToTray": {
+        "label": "Close to the tray",
+        "description": "Closing the main window keeps the app in the tray and the agents working. Where the desktop has no tray, closing ends the app."
+      },
+      "startWithComputer": {
+        "label": "Start with the computer",
+        "description": "Opens Decaf Harness when you log in, hidden in the tray while closing to the tray is on."
       }
     }
   },

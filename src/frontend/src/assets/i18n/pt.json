@@ -2717,7 +2717,8 @@
         "branding": "Marca",
         "texts": "Textos da aplicação",
         "workspace": "Workspace",
-        "files": "Menções de arquivos"
+        "files": "Menções de arquivos",
+        "desktop": "Aplicativo para desktop"
       }
     },
     "preferences": {
@@ -2781,6 +2782,16 @@
       "commandEnvFilter": {
         "label": "Variáveis de ambiente ocultas dos comandos",
         "description": "Nomes separados por vírgulas, espaços ou pontos e vírgulas. Uma variável cujo nome contém uma destas partes não é entregue aos comandos. Uma parte que corresponde a PATH ou HOME oculta-a dos comandos. Deixe a lista vazia para não ocultar nenhuma. As variáveis internas do harness ficam sempre ocultas."
+      }
+    },
+    "desktop": {
+      "closeToTray": {
+        "label": "Fechar para a bandeja",
+        "description": "Fechar a janela principal mantém o aplicativo na bandeja e os agentes trabalhando. Onde o desktop não tem bandeja, fechar encerra o aplicativo."
+      },
+      "startWithComputer": {
+        "label": "Iniciar com o computador",
+        "description": "Abre o Decaf Harness ao entrar no sistema, oculto na bandeja enquanto fechar para a bandeja estiver ligado."
       }
     }
   },

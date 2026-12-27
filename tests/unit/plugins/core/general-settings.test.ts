@@ -3,7 +3,9 @@ import { Adapter, ModelService, Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { validationFieldForMessage } from "../../../../src/shared/settings";
 import { CONNECTION_TYPE } from "../../../../src/shared/updates";
+import { GeneralSettingsController } from "../../../../plugins/core/src/backend/http/GeneralSettingsController";
 import { GeneralSettingsService } from "../../../../plugins/core/src/backend/services/GeneralSettingsService";
+import { withRemoteVisitor } from "../../../../harness-plugin-sdk/src/shared/remote-visitor";
 import { GeneralSettingsValidationError } from "../../../../plugins/core/src/shared/errors";
 import { GeneralSettings } from "../../../../plugins/core/src/shared/models/GeneralSettings";
 import {
@@ -38,8 +40,12 @@ describe("general settings rules", () => {
       harnessName: "",
       appTitle: "",
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
+      closeToTray: true,
+      startWithComputer: false,
     });
-    expect(generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })).toEqual({
+    expect(
+      generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })
+    ).toMatchObject({
       fontSize: 18,
       busySend: "queue",
       harnessName: "",
@@ -135,6 +141,11 @@ describe("general settings rules", () => {
     ["appTitle", 1],
     ["commandEnvFilter", 42],
     ["commandEnvFilter", [1]],
+    ["closeToTray", "yes"],
+    ["closeToTray", 1],
+    ["closeToTray", null],
+    ["startWithComputer", "true"],
+    ["startWithComputer", 0],
   ])("refuses %s = %s and names the field", (field, value) => {
     let error: any;
     try {
@@ -284,6 +295,48 @@ describe("GeneralSettingsService", () => {
     observe.mockRestore();
   });
 
+  test("desktop choices of the general settings", async () => {
+    // A row stored before the two fields existed reads their defaults.
+    expect(generalSettingsValues({ id: "general", updatedAt: 1 })).toMatchObject({
+      closeToTray: true,
+      startWithComputer: false,
+    });
+    const previous = new GeneralSettingsService();
+    await expect(previous.save({ closeToTray: "yes" })).rejects.toThrow("closeToTray");
+    await expect(previous.save({ startWithComputer: 1 })).rejects.toThrow("startWithComputer");
+    await expect(stored()).rejects.toThrow();
+
+    const seen: Array<{ closeToTray: boolean; startWithComputer: boolean }> = [];
+    await service.attachDesktopSettings((value) => seen.push(value));
+    expect(seen).toEqual([{ closeToTray: true, startWithComputer: false }]);
+
+    await service.save({ closeToTray: false });
+    expect(seen.at(-1)).toEqual({ closeToTray: false, startWithComputer: false });
+    await service.save({ startWithComputer: true });
+    expect(seen.at(-1)).toEqual({ closeToTray: false, startWithComputer: true });
+    expect(seen).toHaveLength(3);
+
+    service.detachDesktopSettings();
+    await service.save({ startWithComputer: false });
+    expect(seen).toHaveLength(3);
+
+    const controller = new GeneralSettingsController({} as never);
+    const saved = vi.fn(async (patch: unknown) => ({ ...(await service.get()), ...(patch as object) }));
+    const serviceLookup = vi.spyOn(Service, "get").mockReturnValue({ get: () => service.get(), save: saved } as never);
+    try {
+      const limited = withRemoteVisitor({}, { id: "phone", label: "Phone", terminal: false, access: "limited" });
+      await expect(
+        controller.save({ closeToTray: true }, limited as never)
+      ).rejects.toMatchObject({ code: 403, message: expect.stringContaining("ComputerOnlyError") });
+      expect(saved).not.toHaveBeenCalled();
+      const full = withRemoteVisitor({}, { id: "laptop", label: "Laptop", terminal: false, access: "full" });
+      await expect(controller.save({ closeToTray: true }, full as never)).resolves.toMatchObject({ closeToTray: true });
+      expect(saved).toHaveBeenCalledWith({ closeToTray: true }, expect.anything());
+    } finally {
+      serviceLookup.mockRestore();
+    }
+  });
+
 });
 
 describe("GeneralSettings model", () => {
@@ -322,6 +375,8 @@ describe("GeneralSettings model", () => {
       sideMenu: "button",
       connection: CONNECTION_TYPE.SSE,
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
+      closeToTray: true,
+      startWithComputer: false,
     });
     await ModelService.forModel(GeneralSettings).delete("general");
   });

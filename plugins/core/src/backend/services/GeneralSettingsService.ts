@@ -19,6 +19,17 @@ import {
 /** Applies the command environment filter to the builder of child environments. */
 export type CommandEnvFilterApplier = (filter: readonly string[] | undefined) => void;
 
+/** The two desktop application choices of the general settings. */
+export interface DesktopSettings {
+  /** Whether closing the main window keeps the app in the tray. */
+  readonly closeToTray: boolean;
+  /** Whether the app starts with the computer, hidden in the tray. */
+  readonly startWithComputer: boolean;
+}
+
+/** Receives {@link DesktopSettings} at attach and after every save. */
+export type DesktopSettingsListener = (settings: DesktopSettings) => void;
+
 /** The part of the host settings service this plugin reads. */
 interface HostSettings {
   get(...args: unknown[]): Promise<{ values?: Record<string, unknown> }>;
@@ -58,6 +69,7 @@ export class GeneralSettingsService extends Service {
   private writes: Promise<unknown> = Promise.resolve();
   private applyFilter?: CommandEnvFilterApplier;
   private appliedFilterKey?: string;
+  private desktopListener?: DesktopSettingsListener;
 
   constructor() {
     super();
@@ -139,6 +151,44 @@ export class GeneralSettingsService extends Service {
   }
 
   /**
+   * @description Tell a listener the two desktop choices
+   * @summary The listener receives the stored choices at once (the defaults when no row exists)
+   * and again after every save, so the desktop shell follows a change with no restart.
+   * @param {DesktopSettingsListener} listener - receives `closeToTray` and `startWithComputer`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves once the listener received the current choices.
+   */
+  async attachDesktopSettings(
+    listener: DesktopSettingsListener,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "attachDesktopSettings", true);
+    this.desktopListener = listener;
+    const row = await this.row(...args);
+    this.applyDesktopSettings(generalSettingsValues(row ?? undefined));
+  }
+
+  /**
+   * @description Stop telling the desktop choices to the listener
+   * @return {void}
+   */
+  detachDesktopSettings(): void {
+    this.desktopListener = undefined;
+  }
+
+  private applyDesktopSettings(values: GeneralSettingsValues): void {
+    if (!this.desktopListener) return;
+    try {
+      this.desktopListener({
+        closeToTray: values.closeToTray,
+        startWithComputer: values.startWithComputer,
+      });
+    } catch {
+      // The saved row stands even when the shell cannot be told; it reads the settings again at its next start.
+    }
+  }
+
+  /**
    * @description Validate and save some fields; the others keep their value
    * @param {unknown} patch - the fields to change.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -153,6 +203,7 @@ export class GeneralSettingsService extends Service {
       const saved = await this.write({ ...generalSettingsValues(current), ...fields }, !!current, ...args);
       const values = generalSettingsValues(saved);
       this.applyFilterValues(values.commandEnvFilter);
+      this.applyDesktopSettings(values);
       log.info("Saved general settings", { fields: Object.keys(fields) });
       return values;
     });

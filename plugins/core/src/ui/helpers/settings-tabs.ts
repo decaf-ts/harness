@@ -13,6 +13,7 @@ import {
   type GeneralSettingsValues,
 } from "../../shared/settings";
 import { HarnessThemeSettingsComponent } from "../components/settings/palette/palette.component";
+import { isDesktopApplication } from "./desktop";
 
 /** Reads the settings from the server (`GET /general-settings`). */
 export interface GeneralSettingsApi {
@@ -96,6 +97,41 @@ const group = (
   save: saver(fields),
 });
 
+/** The group of the desktop application's own choices. */
+export const DESKTOP_GROUP: GeneralSettingsGroup = group("desktop", "desktop", [
+  "closeToTray",
+  "startWithComputer",
+]);
+
+/**
+ * @description The tabs of the General section
+ * @summary The Desktop app group sits in the first tab only when the page is the local page of
+ * the desktop application (`HARNESS_DESKTOP` true); the application run from the source and a
+ * remote-control device never see it.
+ * @param {boolean} [desktop] - whether the page is the desktop app's local page; read from the global by default.
+ * @return {readonly GeneralSettingsTab[]} the Generals and Theme tabs.
+ * @function generalSettingsTabs
+ */
+export function generalSettingsTabs(
+  desktop: boolean = isDesktopApplication()
+): readonly GeneralSettingsTab[] {
+  return [
+    {
+      ...group("general", "preferences", ["sessionPermission", "language", "sideMenu", "workDetail", "busySend", "connection", "commandEnvFilter"]),
+      label: "settings.general.tabs.general",
+      blocks: desktop ? [DESKTOP_GROUP] : [],
+    },
+    {
+      ...group("theme", "appearance", ["fontSize", "wideFontSize"], HarnessThemeSettingsComponent),
+      label: "settings.general.tabs.theme",
+      blocks: [
+        group("branding", "branding", ["harnessName", "logo", "favicon"]),
+        group("texts", "texts", ["heroHeadline", "heroBadge", "appTitle"]),
+      ],
+    },
+  ];
+}
+
 /**
  * The General section of the settings menu, always there: the core plugin cannot be turned off. The application adds
  * the groups of other plugins to its first tab.
@@ -109,19 +145,5 @@ export const GENERAL_SECTION: {
   key: "general",
   label: "settings.menu.general",
   icon: "ti-settings",
-  tabs: [
-    {
-      ...group("general", "preferences", ["sessionPermission", "language", "sideMenu", "workDetail", "busySend", "connection", "commandEnvFilter"]),
-      label: "settings.general.tabs.general",
-      blocks: [],
-    },
-    {
-      ...group("theme", "appearance", ["fontSize", "wideFontSize"], HarnessThemeSettingsComponent),
-      label: "settings.general.tabs.theme",
-      blocks: [
-        group("branding", "branding", ["harnessName", "logo", "favicon"]),
-        group("texts", "texts", ["heroHeadline", "heroBadge", "appTitle"]),
-      ],
-    },
-  ],
+  tabs: generalSettingsTabs(),
 };
