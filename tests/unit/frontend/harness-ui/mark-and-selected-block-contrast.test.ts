@@ -14,11 +14,11 @@ import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 const PROJECTS_THEME = readFileSync(
-  resolve(ROOT, "src/ui/harness/projects/harness-projects-page/theme.ts"),
+  resolve(ROOT, "plugins/projects/src/ui/components/harness-projects-page/theme.ts"),
   "utf8"
 );
 const WORKFLOW_THEME = readFileSync(
-  resolve(ROOT, "src/ui/harness/workflow/harness-workflow-canvas/theme.ts"),
+  resolve(ROOT, "plugins/studio-workflows/src/ui/components/harness-workflow-canvas/theme.ts"),
   "utf8"
 );
 const TOKENS = readFileSync(

@@ -9,9 +9,9 @@ import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const AGENT = "src/ui/agent";
-const COMPOSER = "src/ui/files/components/at-file-composer";
-const DECISIONS = "src/ui/harness/chat/harness-decisions";
-const REWIND_CONFIRM = "src/ui/harness/chat/harness-rewind-confirm";
+const COMPOSER = "plugins/files/src/ui/undrawn/at-file-composer";
+const DECISIONS = "plugins/core/src/ui/undrawn/harness-decisions";
+const REWIND_CONFIRM = "plugins/core/src/ui/undrawn/harness-rewind-confirm";
 
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 /** The files of a folder; a folder with no file, as a move leaves behind, is nothing. */

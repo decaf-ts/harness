@@ -152,3 +152,17 @@ export {
 export { groupSessionsByRecency } from "./undrawn/session-grouping";
 export type { HarnessSessionGroup, HarnessSessionTimestamps } from "./undrawn/session-grouping";
 export type { HarnessBreadcrumbItem, HarnessCommand, HarnessCommandCategory, HarnessRailItem, HarnessRailItemId } from "./undrawn/shell-types";
+export { HarnessDecisionsComponent } from "./undrawn/harness-decisions/harness-decisions.component";
+export type { HarnessDecision } from "./undrawn/harness-decisions/harness-decisions.component";
+export { HarnessRewindConfirmComponent } from "./undrawn/harness-rewind-confirm/harness-rewind-confirm.component";
+export { HarnessSessionActivitiesComponent } from "./undrawn/session-activities/harness-session-activities.component";
+export {
+  SESSION_ACTIVITY_DEFAULT_ORDER,
+  SessionActivityRegistry,
+  isSessionActivityStatus,
+  normalizeSessionActivityItem,
+  orderSessionActivitySections,
+  projectSessionActivitySections,
+  sessionActivityViews,
+} from "./undrawn/session-activities/session-activities-model";
+export type { HarnessSessionActivitySection, HarnessSessionActivityView } from "./undrawn/session-activities/session-activities-model";

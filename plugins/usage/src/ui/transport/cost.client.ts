@@ -4,7 +4,7 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
-import { createHarnessCostClient, type HarnessCostClient } from "@harness/ui";
+import { createHarnessCostClient, type HarnessCostClient } from "./cost-client";
 
 /**
  * @description Client of `GET /ai/cost`

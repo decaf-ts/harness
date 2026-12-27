@@ -7,7 +7,7 @@ import { baselineOfCommit } from "./chat-moved-folders";
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
-const B5_FOLDERS = ["src/ui/harness/evals"];
+const B5_FOLDERS = ["plugins/evals/src/ui/components/harness-evals"];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -22,16 +22,16 @@ const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldse
  * data-shape work (flagged in the B5 report), matching the B3 table exception.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/evals/harness-evals.page.html": [
+  "plugins/evals/src/ui/components/harness-evals/harness-evals.page.html": [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
-  "src/ui/harness/evals/harness-eval-results.page.html": [
+  "plugins/evals/src/ui/components/harness-evals/harness-eval-results.page.html": [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
-  "src/ui/harness/evals/harness-eval-run.page.html": [
+  "plugins/evals/src/ui/components/harness-evals/harness-eval-run.page.html": [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
-  "src/ui/harness/evals/harness-prompt-eval.page.html": [
+  "plugins/evals/src/ui/components/harness-evals/harness-prompt-eval.page.html": [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
 };

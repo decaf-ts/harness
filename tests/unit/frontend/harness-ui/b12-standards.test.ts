@@ -10,7 +10,7 @@ const BASE_COMMIT = "11ac144";
 
 const B12_FOLDERS = [
   "plugins/core/src/ui/undrawn/run-graph-mini",
-  "src/ui/harness/memory/harness-memory-skills",
+  "plugins/memory/src/ui/components/harness-memory-skills",
   "plugins/workspaces/src/ui/components/harness-workspaces-list",
 ];
 
@@ -25,7 +25,7 @@ const B12_STALE_SELECTOR_RE =
  * controls, table and buttons. B12 is standards-only and `evidence/ELEMENTS.md`
  * does not list this folder for native-element swaps.
  */
-const STANDARDS_ONLY_NATIVE_FOLDERS = ["src/ui/harness/memory/harness-memory-skills"];
+const STANDARDS_ONLY_NATIVE_FOLDERS = ["plugins/memory/src/ui/components/harness-memory-skills"];
 
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
@@ -170,7 +170,7 @@ describe("batch B12 standards", () => {
     expect(graph).not.toContain("__");
     expect(graph).toContain("stroke-gray-500");
     expect(graph).toContain("stroke-gray-600");
-    const memory = read("src/ui/harness/memory/harness-memory-skills/theme.ts");
+    const memory = read("plugins/memory/src/ui/components/harness-memory-skills/theme.ts");
     expect(memory).toContain("root: 'dcf-harness-memory-skills");
     expect(memory).toContain("disabled:bg-gray-50 disabled:text-gray-500");
     expect(memory).not.toContain("hms");
@@ -202,7 +202,7 @@ describe("batch B12 standards", () => {
       "stateError: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-300'"
     );
     expect(graph).toContain("dark:focus-visible:outline-primary-300");
-    const memory = read("src/ui/harness/memory/harness-memory-skills/theme.ts");
+    const memory = read("plugins/memory/src/ui/components/harness-memory-skills/theme.ts");
     expect(memory).toContain("dark:focus-visible:outline-primary-300");
     expect(memory).toContain("dark:bg-primary-500/[0.12] dark:text-primary-200");
     expect(memory).toContain("dark:focus-within:outline-primary-300");

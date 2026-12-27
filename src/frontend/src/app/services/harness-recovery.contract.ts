@@ -12,7 +12,7 @@
  * `plugins/session-auto-resume/src/contracts.ts`); keep every field identical.
  */
 
-import type { HarnessRecoveryDescriptor } from "@harness/ui";
+import type { HarnessRecoveryDescriptor } from "@decaf-ts/harness-session-auto-resume/ui";
 
 /**
  * @description Browser-safe recovery descriptor mirror

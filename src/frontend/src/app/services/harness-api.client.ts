@@ -26,10 +26,7 @@ import type {
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
 } from "@decaf-ts/for-angular/terminal";
-import type {
-  SessionAutoResumeDecision,
-  SessionAutoResumeView,
-} from "@harness/ui";
+import type { SessionAutoResumeDecision, SessionAutoResumeView } from "@decaf-ts/harness-session-auto-resume/ui";
 import { HARNESS_RECOVERY_DESCRIPTOR } from "./harness-recovery.contract";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";

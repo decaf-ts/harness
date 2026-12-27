@@ -7,7 +7,7 @@ import {
   type SessionAutoResumeDecision,
   type SessionAutoResumeItem,
   type SessionAutoResumeView,
-} from "@harness/ui";
+} from "@decaf-ts/harness-session-auto-resume/ui";
 import {
   HARNESS_RECOVERY_PLUGIN_ID,
   RECOVERY_UPDATES,

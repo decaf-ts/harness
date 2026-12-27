@@ -21,3 +21,10 @@
 @source "../../../plugins/side-panel/src/ui/**/*.{html,ts}";
 @source "../../../plugins/remote/src/ui/**/*.{html,ts}";
 @source "../../../plugins/agents/src/ui/**/*.{html,ts}";
+@source "../../../plugins/board/src/ui/**/*.{html,ts}";
+@source "../../../plugins/evals/src/ui/**/*.{html,ts}";
+@source "../../../plugins/runners/src/ui/**/*.{html,ts}";
+@source "../../../plugins/projects/src/ui/**/*.{html,ts}";
+@source "../../../plugins/memory/src/ui/**/*.{html,ts}";
+@source "../../../plugins/studio-workflows/src/ui/**/*.{html,ts}";
+@source "../../../plugins/session-auto-resume/src/ui/**/*.{html,ts}";

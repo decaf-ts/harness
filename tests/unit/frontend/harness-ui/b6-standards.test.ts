@@ -8,11 +8,11 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B6_FOLDERS = [
-  "src/ui/harness/board/harness-board-page",
-  "src/ui/harness/graph/graph-canvas",
-  "src/ui/harness/workflow/harness-block-inspector",
-  "src/ui/harness/workflow/harness-block-palette",
-  "src/ui/harness/workflow/harness-workflow-canvas",
+  "plugins/board/src/ui/components/harness-board-page",
+  "plugins/projects/src/ui/components/graph-canvas",
+  "plugins/studio-workflows/src/ui/components/harness-block-inspector",
+  "plugins/studio-workflows/src/ui/components/harness-block-palette",
+  "plugins/studio-workflows/src/ui/components/harness-workflow-canvas",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -30,7 +30,7 @@ const B6_STALE_SELECTOR_RE =
  * column `scope` attributes.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.component.html": [
+  "plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.component.html": [
     /^\s*<table \[class\]="theme\.costs" data-testid="workflow-run-blocks">\s*$/,
   ],
 };

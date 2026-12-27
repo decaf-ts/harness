@@ -43,7 +43,7 @@ import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/service
 import { CONNECTION_TYPE } from "../../../src/shared/updates";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
 import { HARNESS_PAGE_UPDATES } from "../../../plugins/core/src/ui/api/page-updates";
-import { HarnessWorkflowCanvas } from "../../../src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.component";
+import { HarnessWorkflowCanvas } from "../../../plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.component";
 import { HarnessAgenticRunPage } from "../../../plugins/agents/src/ui/components/harness-agentic-run.page";
 import { entryFromSessionEvent } from "../../../plugins/agents/src/ui/components/harness-agentic-model";
 import type { WorkflowView } from "../../../plugins/core/src/ui/api/types";

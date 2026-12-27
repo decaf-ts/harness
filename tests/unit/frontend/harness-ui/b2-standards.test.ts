@@ -8,11 +8,11 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B2_FOLDERS = [
-  "src/ui/harness/projects/harness-project-settings",
-  "src/ui/harness/projects/harness-projects-page",
+  "plugins/projects/src/ui/components/harness-project-settings",
+  "plugins/projects/src/ui/components/harness-projects-page",
   "plugins/core/src/ui/undrawn/harness-scoped-credentials",
   "plugins/core/src/ui/undrawn/harness-scoped-integrations",
-  "src/ui/harness/projects/harness-workspace-picker",
+  "plugins/projects/src/ui/components/harness-workspace-picker",
   "plugins/workspaces/src/ui/components/list",
   "plugins/workspaces/src/ui/undrawn/harness-workspaces-page",
   "plugins/workspaces/src/ui/components/harness-new-workspace-dialog",
@@ -59,7 +59,7 @@ const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
   "plugins/core/src/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.component.html": [
     /^\s*<option \[value\]="provider"><\/option>\s*$/,
   ],
-  "src/ui/harness/projects/harness-projects-page/harness-projects-page.component.html": [
+  "plugins/projects/src/ui/components/harness-projects-page/harness-projects-page.component.html": [
     /^\s*<table \[class\]="theme\.table" data-testid="projects-table">\s*$/,
   ],
 };

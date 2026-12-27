@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { DcfApexBarChartComponent, DcfApexLineChartComponent } from '@decaf-ts/for-angular/charts';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { costRow } from '../../../../../../src/ui/harness/evals/eval-fixtures';
+import { costRow } from '@harness/testing/eval-fixtures';
 import { usageCsv, usageJson } from '../../helpers/export';
 import { flat, setup, texts } from '../../testing/setup';
 import { DcfHarnessUsageAttributionComponent, type HarnessProviderLimit } from './attribution.component';

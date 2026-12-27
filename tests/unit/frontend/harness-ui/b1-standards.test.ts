@@ -8,9 +8,9 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B1_FOLDERS = [
-  "src/ui/harness/chat/harness-decisions",
-  "src/ui/harness/chat/harness-rewind-confirm",
-  "src/ui/harness/chat/session-activities",
+  "plugins/core/src/ui/undrawn/harness-decisions",
+  "plugins/core/src/ui/undrawn/harness-rewind-confirm",
+  "plugins/core/src/ui/undrawn/session-activities",
   "plugins/core/src/ui/undrawn/harness-command-palette",
   "plugins/core/src/ui/undrawn/harness-breadcrumb",
   "plugins/core/src/ui/undrawn/harness-rail",
