@@ -35,7 +35,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { CONNECTION_TYPE } from "../../../src/shared/updates";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
 import { HarnessPreferencesService } from "../../../src/ui/harness/settings/harness-preferences.service";
-import { WorkspaceService } from "../../../src/ui/harness/workspaces/workspace.service";
+import { WorkspaceService } from "../../../plugins/workspaces/src/ui/services/workspace.service";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
 import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
 import { provideHarnessChat } from "../../../plugins/chat/src/ui/provide";

@@ -78,7 +78,7 @@ import {
 } from './session-fixture';
 import type { HarnessCostRow } from '../../harness/ai/types';
 import type { CostTotals, HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
-import { openTurnStart } from '../../harness/workspaces/harness-session-transcript';
+import { openTurnStart } from '@decaf-ts/harness-workspaces/ui/shell';
 
 type GitSettingsValues = { -readonly [K in keyof typeof DEFAULT_GIT_SETTINGS]: (typeof DEFAULT_GIT_SETTINGS)[K] };
 type BrowserSettingsValues = IBrowserSettings & { id: string };

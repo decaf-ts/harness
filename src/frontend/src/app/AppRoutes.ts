@@ -13,7 +13,7 @@ import {
   uipage,
   uiroutes,
 } from "@decaf-ts/for-angular";
-import { leaveWorkspaceGuard } from "@harness/ui";
+import { leaveWorkspaceGuard } from "@decaf-ts/harness-workspaces/ui/shell";
 import { usageGuard } from "./guards/usage.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 

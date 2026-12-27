@@ -13,8 +13,8 @@ import {
   saveDraft,
   takeDraftAttachmentsUnloaded,
   workspaceDraftStorageKey,
-} from "../../../../src/ui/harness/workspaces/workspace-draft-state";
-import type { WorkspaceDraftStorage } from "../../../../src/ui/harness/workspaces/workspace-draft-state";
+} from "../../../../plugins/workspaces/src/ui/helpers/workspace-draft-state";
+import type { WorkspaceDraftStorage } from "../../../../plugins/workspaces/src/ui/helpers/workspace-draft-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 function memoryStorage(): WorkspaceDraftStorage & { values: Map<string, string> } {

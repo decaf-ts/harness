@@ -19,11 +19,11 @@ import {
   HARNESS_WORKSPACE_API,
   HARNESS_WORKSPACE_NOTICES,
   HARNESS_WORKSPACE_PAGE,
-  WorkspaceService,
   HARNESS_SESSION_FOLLOWER,
   HARNESS_PAGE_UPDATES,
   ThemePaletteService,
 } from '@harness/ui';
+import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';

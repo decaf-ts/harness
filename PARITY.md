@@ -277,7 +277,7 @@ plugin without changing the seams recorded above.
 | Core `@service(...)` decoration + trailing contextual args resolved via `logCtx(...)` on every public/protected service method (plan §0.8) | decaf service convention; replaces Cordis context-scoped logging |
 | `src/shared/errors.ts` decaf `BaseError` hierarchy — `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError` (500), `LlmServiceError` (503, `ConnectionError`), `PluginLoadError` (500), plus the `asHarnessError` normalizer (plan §3.9) | Mandatory decaf error standards: no raw `Error`, no `console.*`. Upstream mapping: upstream typed/coded `HarnessError` failures → `HarnessError`/`ToolExecutionError`; missing session lookups → `SessionNotFoundError` (404); provider connectivity failures → `LlmServiceError` (503); manifest parsing, entrypoint resolution, and bundle-registration failures → `PluginLoadError`; `asHarnessError` wraps everything else at service boundaries so no raw `Error` escapes |
 | Per-message model and reasoning effort (`POST /sessions/:id/messages` `provider`/`model`/`reasoningEffort`, efforts from the model of the provider, else the table of `src/shared/llm/models.ts`) sent through that provider's own client (`LlmSelector.clientFor`), and only configured providers listed by `GET /ai/providers` (`LlmSelector.configuredProviders`) | A session chooses its model without switching the other sessions; a provider with no key and no address is not offered |
-| Model a conversation starts with (`src/ui/harness/workspaces/model-choice.ts`, `LastUsedModel`, `GET /sessions/last-used-models`) | A new conversation takes the last model used in its workspace, else the saved default; choosing a provider takes the last model used of it. A model is identified by provider and id |
+| Model a conversation starts with (`plugins/workspaces/src/ui/helpers/model-choice.ts`, `LastUsedModel`, `GET /sessions/last-used-models`) | A new conversation takes the last model used in its workspace, else the saved default; choosing a provider takes the last model used of it. A model is identified by provider and id |
 | `ClientBasedService` LLM seam (plan §0.2) | decaf `Adapter`s are persistence-only; the LLM connection is a service that owns an HTTP client |
 | `MockLlmService` as a product offline provider (plan §3.5) | Deterministic offline LLM drives e2e agent loops without network; a real implementation of the seam, not a test double |
 | for-nest `FromModelController` dynamic model routes (plan §4) | Plugin-registered models get REST routes from decoration; upstream requires hand-written BFF controllers per model |
@@ -445,7 +445,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   `Terminal` updates item) remain imperative registrations in the `terminalBundle` escape hatch.
 - Workspace bottom part: `TerminalBottomPanel` (`plugins/terminal/src/ui/panels.ts`, slot `workspace.dock.bottom`) puts one terminal per
   workspace in the shell `footer` region, hidden until its button in the top bar shows it and drawn by
-  `DcfHarnessWorkspacesBottomComponent` (`src/ui/harness/workspaces/bottom`). It follows the `Terminal` updates item of the page and keeps running while hidden;
+  `DcfHarnessWorkspacesBottomComponent` (`plugins/workspaces/src/ui/components/bottom`). It follows the `Terminal` updates item of the page and keeps running while hidden;
   a page reload with the part hidden ends it after the reconnect grace. The archive or rollback of a conversation
   leaves it running; the removal of its workspace ends it.
 - Workspace right panel: the plugin declares it with `@panel` in `plugins/terminal/src/ui/panels.ts` (`TerminalPanel`), and
@@ -1461,7 +1461,7 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 
 ## 10. New workspace from the home
 
-- **Added:** `DcfHarnessNewWorkspaceDialogComponent` (`src/ui/harness/workspaces/harness-new-workspace-dialog/`, exported through `@harness/ui`), the upstream `dsh web` "add workspace" flow (folder path, name, project, server folder browser) extracted from `HarnessWorkspacesPage`. It renders in the top layer (`popover="manual"`) and styles its controls through the kit props only.
+- **Added:** `DcfHarnessNewWorkspaceDialogComponent` (`plugins/workspaces/src/ui/components/harness-new-workspace-dialog/`, exported through `@harness/ui`), the upstream `dsh web` "add workspace" flow (folder path, name, project, server folder browser) extracted from `HarnessWorkspacesPage`. It renders in the top layer (`popover="manual"`) and styles its controls through the kit props only.
 - **Changed:** the home workspaces list (`HarnessWorkspacesList`) ends its toolbar row with a "New workspace" button that opens the dialog in place and reloads the list on `createdEvent`; `HarnessWorkspacesPage` hosts the same dialog instead of its inline copy. No route or navigation was added.
 
 ## 11. Shared modal

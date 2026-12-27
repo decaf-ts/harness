@@ -5,12 +5,8 @@ import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
-import {
-  HARNESS_UI_API_BASE,
-  HarnessPreferencesService,
-  WORKSPACE_BOTTOM_KEY,
-  HARNESS_WORKSPACE_PAGE,
-} from "@harness/ui";
+import { HARNESS_UI_API_BASE, HarnessPreferencesService, HARNESS_WORKSPACE_PAGE } from "@harness/ui";
+import { WORKSPACE_BOTTOM_KEY } from "@decaf-ts/harness-workspaces/ui";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
 import {

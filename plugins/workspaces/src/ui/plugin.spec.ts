@@ -1,7 +1,12 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
-import { WorkspaceService, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry, workspaceTopbarEntries, workspaceWorktreeEntry } from "@harness/ui";
+import { WorkspaceService } from "./services/workspace.service";
+import { setActivePlugins } from "@harness/ui";
+import { workspaceBottomEntry } from "./components/bottom/bottom.registry";
+import { workspaceBranchEntry } from "./services/workspace-branch.registry";
+import { workspaceTopbarEntries } from "./components/harness-workspace-topbar-host/workspace-topbar.registry";
+import { workspaceWorktreeEntry } from "./services/workspace-worktree.registry";
 import { rightPanelEntries, rightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
 import { provideTranslateService } from "@ngx-translate/core";
 import { getPluginContributions, panel } from "@decaf-ts/ui-decorators/plugin";

@@ -40,7 +40,7 @@ Example: the bottom part of the Workspace page.
 override footer!: string;
 ```
 
-2. The host and its registry, `src/ui/harness/workspaces/bottom/`: `bottom.registry.ts` keeps the entry
+2. The host and its registry, `plugins/workspaces/src/ui/components/bottom/`: `bottom.registry.ts` keeps the entry
    (`registerWorkspaceBottomEntry`, which returns how to take it back), `bottom.component.ts` draws it.
 3. The slot gets its name and its owner, `plugins/workspaces/src/ui/slots.ts` (shortened) and `plugin.ts`:
 
@@ -116,7 +116,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in
-`plugins/side-panel/src/ui/components/tabs/README.md`; the bottom part, in `src/ui/harness/workspaces/bottom/README.md`.
+`plugins/side-panel/src/ui/components/tabs/README.md`; the bottom part, in `plugins/workspaces/src/ui/components/bottom/README.md`.
 
 **A new page adds its own** in the plugin that owns it: a host component and its registry in that plugin's `src/ui` (copy `bottom/`;
 the ones of the Workspace page are in `src/ui/harness` because they came first), the host mounted by the page model with `@uislot`,

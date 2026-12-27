@@ -7,8 +7,8 @@ import {
   moveFastMode,
   saveFastMode,
   workspaceFastModeStorageKey,
-} from "../../../../src/ui/harness/workspaces/workspace-fast-state";
-import type { WorkspaceFastModeStorage } from "../../../../src/ui/harness/workspaces/workspace-fast-state";
+} from "../../../../plugins/workspaces/src/ui/helpers/workspace-fast-state";
+import type { WorkspaceFastModeStorage } from "../../../../plugins/workspaces/src/ui/helpers/workspace-fast-state";
 import { describe, expect, it } from "vitest";
 
 function memoryStorage(): WorkspaceFastModeStorage & { values: Map<string, string> } {

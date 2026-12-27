@@ -269,24 +269,12 @@ export { DcfHarnessModalComponent } from "./modal/harness-modal/harness-modal.co
 export { DcfHarnessModalSectionComponent } from "./modal/harness-modal-section/harness-modal-section.component";
 export { DcfHarnessPathInputComponent } from "./path-input/harness-path-input/harness-path-input.component";
 export type { IPathInputEntry, IPathInputListing, PathInputPickMode, PathInputTarget } from "./path-input/harness-path-input/theme";
-export { DcfHarnessNewWorkspaceDialogComponent } from "./workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component";
-export { HarnessWorkspacesPage } from "./workspaces/harness-workspaces-page/harness-workspaces-page.component";
-export { HarnessWorkspacesList } from "./workspaces/harness-workspaces-list/harness-workspaces-list.component";
-export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
 export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.service";
 export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspaces/composer-insert.service";
-export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
-export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
-export { WorkspaceService } from "./workspaces/workspace.service";
 export { WORKSPACE_APPROVAL_MODES } from "./workspaces/workspace-composer";
 export { HARNESS_WORKSPACE_PAGE } from "./workspaces/workspace-page";
 export type { HarnessWorkspacePage } from "./workspaces/workspace-page";
 export type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from "./workspaces/workspace-composer";
-export {
-  registerWorkspaceBranchEntry,
-  workspaceBranchEntry,
-} from "./workspaces/workspace-branch.registry";
-export type { WorkspaceBranchEntry } from "./workspaces/workspace-branch.registry";
 export {
   registerWorkspaceComposerMicEntry,
   workspaceComposerMicEntry,
@@ -302,13 +290,6 @@ export type {
   NewSessionIsolationInfo,
   NewSessionIsolationProvider,
 } from "./workspaces/workspace-new-session.registry";
-export {
-  registerWorkspaceWorktreeEntry,
-  workspaceWorktreeEntry,
-} from "./workspaces/workspace-worktree.registry";
-export type { WorkspaceWorktreeEntry } from "./workspaces/workspace-worktree.registry";
-export type { WorkspaceTab } from "./workspaces/workspace.service";
-export { sessionTranscript } from "./workspaces/harness-session-transcript";
 export { turnTelemetryByMessage } from "./workspaces/workspace-turn-state";
 export { HARNESS_CHAT_ENGINE } from "./workspaces/chat-engine";
 export type { HarnessChatEngine } from "./workspaces/chat-engine";
@@ -348,18 +329,6 @@ export type {
   HarnessFilePreviewKind,
   IHarnessFilePreviewTheme,
 } from "./workspaces/harness-file-preview/theme";
-export {
-  parsePatchFiles,
-  projectWorkspaceSession,
-} from "./workspaces/workspace-session-model";
-export type {
-  WorkspaceChangedFile,
-  WorkspaceCheckResult,
-  WorkspaceDiffRow,
-  WorkspaceSessionProjection,
-  WorkspaceTranscriptBlock,
-  WorkspaceTranscriptMessage,
-} from "./workspaces/workspace-session-model";
 export { GraphCanvas } from "./graph/graph-canvas/graph-canvas.component";
 export { RunGraphMini } from "./graph/run-graph-mini/run-graph-mini.component";
 export {
@@ -373,19 +342,6 @@ export type {
   GraphLayoutEdge,
   GraphLayoutNode,
 } from "./graph/graph-layout";
-export {
-  archiveActivityFromError,
-  buildWorkspaceSessionRows,
-  isActiveArchiveConflict,
-  mergeArchivedSessionIds,
-  normalizeActivityState,
-  summarizeWorkspaceIndex,
-  withoutArchivedSessionId,
-} from "./workspaces/workspace-activity-model";
-export type {
-  WorkspaceIndexSummary,
-  WorkspaceSessionRow,
-} from "./workspaces/workspace-activity-model";
 
 export { HarnessAgentLibrary } from "./studio/harness-agent-library/harness-agent-library.component";
 export { HarnessAgentEditor } from "./studio/harness-agent-editor/harness-agent-editor.component";
@@ -462,19 +418,6 @@ export { ThemeModeService } from "./theme/theme-mode.service";
 export type { ThemeMode } from "./theme/theme-mode.service";
 export { DcfHarnessThemeModeComponent } from "./theme/harness-theme-mode/harness-theme-mode.component";
 export { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY, ThemePaletteService } from "./theme/theme-palette.service";
-export { HarnessWorkspaceTopbarHostComponent } from "./workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component";
-export {
-  registerWorkspaceTopbarEntry,
-  workspaceTopbarEntries,
-} from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
-export type { WorkspaceTopbarEntry } from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
-export { DcfHarnessWorkspacesBottomComponent } from "./workspaces/bottom/bottom.component";
-export {
-  WORKSPACE_BOTTOM_KEY,
-  registerWorkspaceBottomEntry,
-  workspaceBottomEntry,
-} from "./workspaces/bottom/bottom.registry";
-export type { WorkspaceBottomEntry } from "./workspaces/bottom/bottom.registry";
 export { componentFailed, componentOf, requestComponent, retryComponent } from './plugins/lazy-component';
 export type { ComponentLoader } from './plugins/lazy-component';
 export {
@@ -482,7 +425,6 @@ export {
   isPluginActive,
   setActivePlugins,
 } from "./plugins/plugin-activity";
-export { leaveWorkspaceGuard } from "./workspaces/leave-workspace.guard";
 export { ShellResizeHandleComponent } from "./shell/harness-resize-handle/resize-handle.component";
 export {
   shellResizeBorder,
@@ -505,3 +447,6 @@ export {
   validateImageForUpload,
 } from "./attachments/image-normalize";
 export type { NormalizeImageOptions } from "./attachments/image-normalize";
+export type { WorkspaceApprovalAccess, WorkspaceApprovalSecret } from "./workspaces/workspace-api";
+export { durableEventFromFrame, mergeTurnEvent } from "./workspaces/workspace-turn-state";
+export type { WorkspaceLiveFrame } from "./workspaces/workspace-turn-state";

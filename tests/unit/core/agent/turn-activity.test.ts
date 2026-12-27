@@ -9,10 +9,7 @@ import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopSe
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import { projectSessionTurns } from "../../../../src/shared/session/projections";
-import {
-  mergeActionTranscript,
-  sessionTranscript,
-} from "../../../../src/ui/harness/workspaces/harness-session-transcript";
+import { mergeActionTranscript, sessionTranscript } from "../../../../plugins/workspaces/src/ui/helpers/harness-session-transcript";
 import {
   durableEventFromFrame,
   mergeTurnEvent,

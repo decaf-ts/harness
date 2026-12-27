@@ -24,7 +24,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
-import { WorkspaceService } from "@harness/ui";
+import { WorkspaceService } from "../../services/workspace.service";
 import type { WorkspaceSummary } from "@harness/ui";
 import { registerMenuAction } from "../actions/actions.registry";
 import { DcfHarnessWorkspacesListComponent } from "../list/list.component";

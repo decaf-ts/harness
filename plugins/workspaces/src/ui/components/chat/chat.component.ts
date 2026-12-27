@@ -46,16 +46,16 @@ import {
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
   HarnessPreferencesService,
-  HarnessWorkspaceApprovalSelectorComponent,
-  WorkspaceService,
   componentOf,
   isPluginActive,
   requestComponent,
-  workspaceBranchEntry,
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
-  workspaceWorktreeEntry,
 } from "@harness/ui";
+import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
+import { WorkspaceService } from "../../services/workspace.service";
+import { workspaceBranchEntry } from "../../services/workspace-branch.registry";
+import { workspaceWorktreeEntry } from "../../services/workspace-worktree.registry";
 import { harnessWorkspaceChatTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 

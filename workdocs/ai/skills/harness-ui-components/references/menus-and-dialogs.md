@@ -44,7 +44,7 @@ if (role === 'confirm') this.remove(item);
 ```
 
 Full example: `requestDelete` in
-`src/ui/harness/workspaces/harness-workspaces-list/harness-workspaces-list.component.ts`. Never
+`plugins/workspaces/src/ui/components/harness-workspaces-list/harness-workspaces-list.component.ts`. Never
 `window.confirm`, never own dialog markup.
 
 When something can be lost:

@@ -5,7 +5,7 @@
 import { DestroyRef, Injector, inject, untracked } from "@angular/core";
 import { HarnessPlugin, registerPanelSlots } from "@decaf-ts/harness-core/ui/shell";
 import { registerRightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
-import { WorkspaceService } from "@harness/ui";
+import { WorkspaceService } from "./services/workspace.service";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { ConnectorsPanel, ConversationPanel, EnvironmentPanel, TasksPanel } from "./panels";

@@ -14,8 +14,8 @@ const B2_FOLDERS = [
   "src/ui/harness/projects/harness-scoped-integrations",
   "src/ui/harness/projects/harness-workspace-picker",
   "plugins/workspaces/src/ui/components/list",
-  "src/ui/harness/workspaces/harness-workspaces-page",
-  "src/ui/harness/workspaces/harness-new-workspace-dialog",
+  "plugins/workspaces/src/ui/undrawn/harness-workspaces-page",
+  "plugins/workspaces/src/ui/components/harness-new-workspace-dialog",
 ];
 
 /**
@@ -23,8 +23,8 @@ const B2_FOLDERS = [
  * `data-testid` hooks count for the folder they came from, so a move is not read as a loss.
  */
 const EXTRACTED_FOLDERS: Record<string, string[]> = {
-  "src/ui/harness/workspaces/harness-workspaces-page": [
-    "src/ui/harness/workspaces/harness-new-workspace-dialog",
+  "plugins/workspaces/src/ui/undrawn/harness-workspaces-page": [
+    "plugins/workspaces/src/ui/components/harness-new-workspace-dialog",
   ],
   "plugins/workspaces/src/ui/components/list": [
     "plugins/workspaces/src/ui/components/row",

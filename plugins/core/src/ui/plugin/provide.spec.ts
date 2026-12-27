@@ -2,12 +2,8 @@ import { Component, DestroyRef, InjectionToken, inject, signal } from "@angular/
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import {
-  HarnessPreferencesService,
-  HARNESS_WORKSPACE_PAGE, WorkspaceService,
-  setActivePlugins,
-  workspaceBranchEntry,
-} from "@harness/ui";
+import { HarnessPreferencesService, HARNESS_WORKSPACE_PAGE, setActivePlugins } from "@harness/ui";
+import { WorkspaceService, workspaceBranchEntry } from "@decaf-ts/harness-workspaces/ui/shell";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
 import {
   DcfHarnessSidePanelStateService,

@@ -62,7 +62,7 @@ const JEST_FILE_EXCEPTIONS: ReadonlyArray<{ file: string; reason: string }> = [
     reason: "Angular test helper comment; src is not changed by this task",
   },
   {
-    file: "src/ui/harness/workspaces/workspace-session-model.ts",
+    file: "plugins/workspaces/src/ui/helpers/workspace-session-model.ts",
     reason: "command-word regex mentions jest as a literal; src is not changed by this task",
   },
 ];

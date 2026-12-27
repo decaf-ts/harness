@@ -10,7 +10,7 @@ import type {
   AgentChatTransportHandlers,
 } from "@decaf-ts/harness-chat/shared";
 import { HarnessError, UPDATES_LIMITS, eventTurnId } from "@decaf-ts/harness/shared";
-import { WorkspaceService } from "@harness/ui";
+import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
 import { normalizeImageForUpload } from "@harness/ui";
 import { HarnessApiClient } from "../services/harness-api.client";
 import type { HarnessSessionEvent } from "../services/harness-api.client";

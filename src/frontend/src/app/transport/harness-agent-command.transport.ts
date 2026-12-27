@@ -17,7 +17,7 @@ import type {
 } from "@decaf-ts/harness-chat/ui/shell";
 import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
-import { WorkspaceService } from "@harness/ui";
+import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
 import {
   HarnessApiClient,
   resolveHarnessApiToken,

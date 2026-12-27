@@ -21,10 +21,10 @@ const B1_FOLDERS = [
 ];
 
 const B1_SCOPED_FILES = [
-  "src/ui/harness/workspaces/harness-workspace-session.page.ts",
-  "src/ui/harness/workspaces/harness-workspace-session.page.html",
-  "src/ui/harness/workspaces/harness-workspace-session.page.scss",
-  "src/ui/harness/workspaces/theme.ts",
+  "plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts",
+  "plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.html",
+  "plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.scss",
+  "plugins/workspaces/src/ui/undrawn/harness-workspace-session/theme.ts",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -83,10 +83,10 @@ function scopedFiles(): string[] {
     "plugins/files/src/ui/components/tab",
   ];
   const files = folders.flatMap((folder) => walk(folder));
-  files.push("src/ui/harness/workspaces/harness-workspace-session.page.ts");
-  files.push("src/ui/harness/workspaces/harness-workspace-session.page.html");
-  files.push("src/ui/harness/workspaces/harness-workspace-session.page.scss");
-  files.push("src/ui/harness/workspaces/theme.ts");
+  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts");
+  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.html");
+  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.scss");
+  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/theme.ts");
   return files;
 }
 
@@ -168,7 +168,7 @@ describe("batch B1 standards and native elements", () => {
     for (const file of B1_SCOPED_FILES) {
       expect(existsSync(path.join(ROOT, file))).toBe(true);
     }
-    const page = read("src/ui/harness/workspaces/harness-workspace-session.page.ts");
+    const page = read("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts");
     expect(page).toContain("@Dynamic()");
     expect(page).toMatch(/selector: ['"]ngx-decaf-harness-workspace-session['"]/);
     expect(page).toMatch(/templateUrl: ['"]\.\/harness-workspace-session\.page\.html['"]/);

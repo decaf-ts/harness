@@ -16,10 +16,7 @@
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import "../../plugins/panel-stubs.registration";
-import {
-  DcfHarnessWorkspacesBottomComponent,
-  HarnessWorkspaceTopbarHostComponent,
-} from "@harness/ui";
+import { DcfHarnessWorkspacesBottomComponent, HarnessWorkspaceTopbarHostComponent } from "@decaf-ts/harness-workspaces/ui";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
 import { DcfHarnessWorkspacesChatComponent, DcfHarnessWorkspacesInfoComponent } from "@decaf-ts/harness-workspaces/ui";
 import { DcfHarnessWorkspacesSidebarComponent } from "@decaf-ts/harness-workspaces/ui";

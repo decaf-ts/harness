@@ -27,15 +27,8 @@ import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
-import {
-  HARNESS_WORKSPACE_NOTICES,
-  HarnessUiApi,
-  archiveActivityFromError,
-  harnessErrorMessage,
-  isActiveArchiveConflict,
-  mergeArchivedSessionIds,
-  withoutArchivedSessionId,
-} from "@harness/ui";
+import { HARNESS_WORKSPACE_NOTICES, HarnessUiApi, harnessErrorMessage } from "@harness/ui";
+import { archiveActivityFromError, isActiveArchiveConflict, mergeArchivedSessionIds, withoutArchivedSessionId } from "../helpers/workspace-activity-model";
 import type { WorkspaceSessionActivity, WorkspaceView } from "@harness/ui";
 import {
   conversationMenu,

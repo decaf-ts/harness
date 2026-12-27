@@ -1,7 +1,16 @@
 {
   "plugins/workspaces/src/ui/components/actions": "src/frontend/src/app/components/shell-menu-actions",
+  "plugins/workspaces/src/ui/components/bottom": "src/ui/harness/workspaces/bottom",
+  "plugins/workspaces/src/ui/components/harness-new-workspace-dialog": "src/ui/harness/workspaces/harness-new-workspace-dialog",
+  "plugins/workspaces/src/ui/components/harness-workspace-approval-selector": "src/ui/harness/workspaces/harness-workspace-approval-selector",
+  "plugins/workspaces/src/ui/components/harness-workspace-topbar": "src/ui/harness/workspaces/harness-workspace-topbar",
+  "plugins/workspaces/src/ui/components/harness-workspace-topbar-host": "src/ui/harness/workspaces/harness-workspace-topbar-host",
+  "plugins/workspaces/src/ui/components/harness-workspaces-list": "src/ui/harness/workspaces/harness-workspaces-list",
   "plugins/workspaces/src/ui/components/list": "src/ui/harness/workspaces/harness-workspace-sessions-list",
   "plugins/workspaces/src/ui/components/sidebar": "src/ui/harness/workspaces/harness-workspace-sidebar",
   "plugins/workspaces/src/ui/helpers": "src/ui/harness/workspaces",
+  "plugins/workspaces/src/ui/services": "src/ui/harness/workspaces",
+  "plugins/workspaces/src/ui/undrawn/harness-workspace-session": "src/ui/harness/workspaces",
+  "plugins/workspaces/src/ui/undrawn/harness-workspaces-page": "src/ui/harness/workspaces/harness-workspaces-page",
   "src/ui/testing": "src/ui/harness/testing"
 }
