@@ -42,6 +42,9 @@ const EXTRACTED_FOLDERS: Record<string, string[]> = {
   ],
 };
 
+/** Every folder the batch owns: the listed ones and the folders carved out of them (the rules read them all). */
+const ALL_FOLDERS = [...new Set([...B2_FOLDERS, ...Object.values(EXTRACTED_FOLDERS).flat()])];
+
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
 const PREFIX_RE = /(?<![\w-])(?:ct|pe|dsw|dsl|dcfh)-[\w-]+/;
@@ -82,7 +85,7 @@ function walk(rel: string, out: string[] = []): string[] {
 }
 
 function scopedFiles(): string[] {
-  return B2_FOLDERS.flatMap((folder) => walk(folder));
+  return ALL_FOLDERS.flatMap((folder) => walk(folder));
 }
 
 function codeFiles(): string[] {
@@ -99,12 +102,12 @@ function nativeLines(file: string, source: string): string[] {
 
 describe("batch B2 standards and native elements", () => {
   it("keeps a theme.ts in every B2 component folder", () => {
-    for (const folder of B2_FOLDERS) {
+    for (const folder of ALL_FOLDERS) {
       expect(existsSync(path.join(ROOT, `${folder}/theme.ts`))).toBe(true);
     }
   });
 
-  it("uses @Dynamic(), an ngx-decaf selector, templateUrl and styleUrl in every B2 component/page", () => {
+  it("uses @Dynamic(), an ngx-decaf selector and templateUrl in every B2 component/page, with styleUrl when it has a stylesheet", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
@@ -114,7 +117,11 @@ describe("batch B2 standards and native elements", () => {
       expect(source).toContain("@Dynamic()");
       expect(source).toMatch(/selector:\s*['"]ngx-decaf-/);
       expect(source).toMatch(/templateUrl:\s*['"]/);
-      expect(source).toMatch(/styleUrl:\s*['"]/);
+      if (existsSync(path.join(ROOT, file.replace(/\.ts$/, ".scss")))) {
+        expect(source).toMatch(/styleUrl:\s*['"]/);
+      } else {
+        expect(source).not.toMatch(/\bstyleUrl\s*:/);
+      }
       expect(source).not.toMatch(/\btemplate\s*:/);
       expect(source).not.toMatch(/\bstyles\s*:/);
     }
@@ -153,7 +160,7 @@ describe("batch B2 standards and native elements", () => {
   });
 
   it("derives every control id from the component uid instead of fixed dcf ids", () => {
-    for (const folder of B2_FOLDERS) {
+    for (const folder of ALL_FOLDERS) {
       for (const file of walk(folder).filter(
         (candidate) => /\.(component|page)\.ts$/.test(candidate) && !candidate.endsWith(".spec.ts")
       )) {

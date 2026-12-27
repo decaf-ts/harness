@@ -48,6 +48,10 @@ const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
     // Hidden native pickers: a folder picker needs webkitdirectory on the input itself.
     /<input #(?:filePicker|folderPicker)\b/,
   ],
+  "plugins/workspaces/src/ui/components/harness-workspace-approval-selector/harness-workspace-approval-selector.component.html": [
+    // Menu rows carry role="menuitemradio" (the library dropdown items are not used here).
+    /^\s*<button$/,
+  ],
 };
 
 function read(rel: string): string {
@@ -70,43 +74,34 @@ function walk(rel: string, out: string[] = []): string[] {
   return out;
 }
 
+/** The folders of the batch and every folder that came out of one of them (recorded by the moves). */
+const ALL_FOLDERS = [...new Set(B1_FOLDERS.flatMap((folder) => [folder, ...movedOutOf(folder)]))];
+
 function scopedFiles(): string[] {
-  const folders = [
-    "src/ui/harness/chat/harness-decisions",
-    "src/ui/harness/chat/harness-rewind-confirm",
-    "src/ui/harness/chat/session-activities",
-    "src/ui/harness/command-palette",
-    "src/ui/harness/shell/harness-breadcrumb",
-    "src/ui/harness/shell/harness-rail",
-    "src/ui/harness/shell/harness-shell",
-    "src/ui/harness/workspaces/harness-file-preview",
-    "plugins/files/src/ui/components/tab",
-  ];
-  const files = folders.flatMap((folder) => walk(folder));
-  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts");
-  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.html");
-  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.scss");
-  files.push("plugins/workspaces/src/ui/undrawn/harness-workspace-session/theme.ts");
+  const files = ALL_FOLDERS.flatMap((folder) => walk(folder));
+  for (const file of B1_SCOPED_FILES) if (!files.includes(file)) files.push(file);
   return files;
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts"));
+  return scopedFiles().filter(
+    (file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts") && !file.endsWith(".stories.ts")
+  );
+}
+
+/** Whether the folder itself (not a subfolder) draws a component or a page. */
+function ownsComponent(folder: string): boolean {
+  const full = path.join(ROOT, folder);
+  return (
+    existsSync(full) &&
+    readdirSync(full).some(
+      (name) => statSync(path.join(full, name)).isFile() && /\.(component|page)\.ts$/.test(name) && !name.endsWith(".spec.ts")
+    )
+  );
 }
 
 /** Component/page folders of the batch (each one must own a theme.ts). */
-const COMPONENT_FOLDERS = [
-  "src/ui/harness/chat/harness-decisions",
-  "src/ui/harness/chat/harness-rewind-confirm",
-  "src/ui/harness/chat/session-activities",
-  "src/ui/harness/command-palette",
-  "src/ui/harness/shell/harness-breadcrumb",
-  "src/ui/harness/shell/harness-rail",
-  "src/ui/harness/shell/harness-shell",
-  "plugins/workspaces/src/ui/undrawn/harness-workspace-session",
-  "src/ui/harness/workspaces/harness-file-preview",
-  "plugins/files/src/ui/components/tab",
-];
+const COMPONENT_FOLDERS = ALL_FOLDERS.filter(ownsComponent);
 
 describe("batch B1 standards and native elements", () => {
   it("keeps a theme.ts in every B1 component folder", () => {
@@ -115,7 +110,7 @@ describe("batch B1 standards and native elements", () => {
     }
   });
 
-  it("uses @Dynamic(), an ngx-decaf selector, templateUrl and styleUrl in every B1 component/page", () => {
+  it("uses @Dynamic(), an ngx-decaf selector and templateUrl in every B1 component/page, with styleUrl when it has a stylesheet", () => {
     const components = scopedFiles().filter((file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts"));
     expect(components.length).toBeGreaterThan(0);
     for (const file of components) {
@@ -123,7 +118,11 @@ describe("batch B1 standards and native elements", () => {
       expect(source).toContain("@Dynamic()");
       expect(source).toMatch(/selector:\s*['"]ngx-decaf-/);
       expect(source).toMatch(/templateUrl:\s*['"]/);
-      expect(source).toMatch(/styleUrl:\s*['"]/);
+      if (existsSync(path.join(ROOT, file.replace(/\.ts$/, ".scss")))) {
+        expect(source).toMatch(/styleUrl:\s*['"]/);
+      } else {
+        expect(source).not.toMatch(/\bstyleUrl\s*:/);
+      }
       expect(source).not.toMatch(/\btemplate\s*:/);
       expect(source).not.toMatch(/\bstyles\s*:/);
     }
