@@ -107,6 +107,11 @@ export class DcfHarnessAgentsListComponent implements IDecafComponent, OnInit {
     return group.department || "agents.list.department.none";
   }
 
+  /** Whole name of an agent, for its tooltip. */
+  protected nameOf(agent: AgentProfileView): string {
+    return agent.name;
+  }
+
   /** Publication state of an agent. */
   protected stateOf(agent: AgentProfileView): string {
     return this.state.stateOf(agent);

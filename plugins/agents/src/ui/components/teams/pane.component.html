@@ -2,7 +2,7 @@
   <div [class]="theme.root" data-testid="hierarchy-metadata">
     <div [class]="theme.header">
       <div [class]="theme.heading">
-        <h3 [class]="theme.name" [attr.title]="team.name" data-testid="hierarchy-title">{{ team.name }}</h3>
+        <h3 [class]="theme.name" [attr.title]="teamName()" data-testid="hierarchy-title">{{ team.name }}</h3>
         <p [class]="theme.summary" data-testid="hierarchy-summary">
           {{ "agents.tree.summary" | translate: { n: team.nodeCount, max: team.maxNodes, levels: state.levels() } }}
         </p>

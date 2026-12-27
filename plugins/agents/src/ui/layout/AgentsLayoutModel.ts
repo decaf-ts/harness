@@ -16,17 +16,26 @@ import { DcfHarnessAgentsPaneComponent } from "../components/pane/pane.component
 import { AgentsHeadingHandler } from "../handlers/heading.handler";
 
 /**
- * @description Classes that collapse the grid to its first child while it holds one state that uses the whole
- * frame (empty, loading or failed) and no list row.
- * @param {string} testId - `data-testid` of the state.
- * @param {string} rowPrefix - start of the `data-testid` of a list row.
- * @return {string} the Tailwind classes.
- * @function fullFrameStateClass
+ * @description Literal Tailwind classes that collapse the grid to its first child while it holds one state
+ * that uses the whole frame (empty, loading or failed) and no list row. They are written out because
+ * Tailwind reads the source text, not the result of a function.
  */
-export function fullFrameStateClass(testId: string, rowPrefix: string): string {
-  const state = `:has([data-testid=${testId}]):not(:has([data-testid^=${rowPrefix}]))`;
-  return `[&${state}>*:first-child]:w-full! [&${state}>*:not(:first-child)]:hidden!`;
-}
+export const FULL_FRAME_STATES = [
+  // The agents list: empty, loading, failure.
+  "[&:has([data-testid=agents-empty]):not(:has([data-testid^=agents-row-]))>*:first-child]:w-full!",
+  "[&:has([data-testid=agents-empty]):not(:has([data-testid^=agents-row-]))>*:not(:first-child)]:hidden!",
+  "[&:has([data-testid=agents-loading]):not(:has([data-testid^=agents-row-]))>*:first-child]:w-full!",
+  "[&:has([data-testid=agents-loading]):not(:has([data-testid^=agents-row-]))>*:not(:first-child)]:hidden!",
+  "[&:has([data-testid=agents-load-error]):not(:has([data-testid^=agents-row-]))>*:first-child]:w-full!",
+  "[&:has([data-testid=agents-load-error]):not(:has([data-testid^=agents-row-]))>*:not(:first-child)]:hidden!",
+  // The teams list: empty, loading, failure.
+  "[&:has([data-testid=hierarchy-empty]):not(:has([data-testid=hierarchy-item]))>*:first-child]:w-full!",
+  "[&:has([data-testid=hierarchy-empty]):not(:has([data-testid=hierarchy-item]))>*:not(:first-child)]:hidden!",
+  "[&:has([data-testid=hierarchy-loading]):not(:has([data-testid=hierarchy-item]))>*:first-child]:w-full!",
+  "[&:has([data-testid=hierarchy-loading]):not(:has([data-testid=hierarchy-item]))>*:not(:first-child)]:hidden!",
+  "[&:has([data-testid=hierarchy-load-error]):not(:has([data-testid=hierarchy-item]))>*:first-child]:w-full!",
+  "[&:has([data-testid=hierarchy-load-error]):not(:has([data-testid=hierarchy-item]))>*:not(:first-child)]:hidden!",
+].join(" ");
 
 /**
  * @description Title and New agent button over the frame
@@ -128,11 +137,7 @@ export class AgentsLayoutModel extends HarnessLayoutModel {
     theme: {
       layout:
         "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden " +
-        fullFrameStateClass("agents-empty", "agents-row-") +
-        " " +
-        fullFrameStateClass("agents-loading", "agents-row-") +
-        " " +
-        fullFrameStateClass("agents-load-error", "agents-row-"),
+        FULL_FRAME_STATES,
     },
   })
   override main!: string;

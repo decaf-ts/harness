@@ -8,11 +8,12 @@ import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decor
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 import { harnessSettingsCardSurfaceClass } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
+import { FULL_FRAME_STATES } from "./AgentsLayoutModel";
 import { AgentsTeamHeadingHandler } from "../handlers/team-heading.handler";
 import { DcfHarnessAgentsTeamListComponent } from "../components/teams/list.component";
 import { DcfHarnessAgentsTeamNewComponent } from "../components/teams/new-team.component";
 import { DcfHarnessAgentsTeamPaneComponent } from "../components/teams/pane.component";
-import { fullFrameStateClass } from "./AgentsLayoutModel";
+
 
 /**
  * @description Title, Run without a team and New team over the frame
@@ -111,11 +112,7 @@ export class AgentsTeamLayoutModel extends HarnessLayoutModel {
     theme: {
       layout:
         "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden " +
-        fullFrameStateClass("hierarchy-empty", "hierarchy-item") +
-        " " +
-        fullFrameStateClass("hierarchy-loading", "hierarchy-item") +
-        " " +
-        fullFrameStateClass("hierarchy-load-error", "hierarchy-item"),
+        FULL_FRAME_STATES,
     },
   })
   override main!: string;

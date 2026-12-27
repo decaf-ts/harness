@@ -4,7 +4,7 @@
       <div [class]="resolvedTheme().heading">
         <span [class]="resolvedTheme().avatar" aria-hidden="true" data-testid="agents-pane-initials">{{ initials(agent.name) }}</span>
         <div [class]="resolvedTheme().titleBlock">
-          <h3 [class]="resolvedTheme().name" [attr.title]="agent.name" data-testid="agents-pane-name">{{ agent.name }}</h3>
+          <h3 [class]="resolvedTheme().name" [attr.title]="text(agent, 'name')" data-testid="agents-pane-name">{{ agent.name }}</h3>
           <p [class]="resolvedTheme().stateText" role="status" [attr.data-state]="stateOf(agent)" data-testid="agents-state">
             @if (state.saveOf(agent.id).saving) {
               {{ "agents.saving" | translate }}

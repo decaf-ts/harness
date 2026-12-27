@@ -76,7 +76,7 @@
             >
               <span [class]="resolvedTheme().avatar" aria-hidden="true">{{ initials(agent.name) }}</span>
               <span [class]="resolvedTheme().body">
-                <span [class]="resolvedTheme().name" [attr.title]="agent.name">{{ agent.name }}</span>
+                <span [class]="resolvedTheme().name" [attr.title]="nameOf(agent)">{{ agent.name }}</span>
                 <span [class]="resolvedTheme().stateLine">
                   <span [class]="resolvedTheme().dot[publication]" [attr.data-state]="publication" aria-hidden="true"></span>
                   <span [class]="resolvedTheme().stateText" data-testid="agents-row-state">
