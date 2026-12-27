@@ -6,7 +6,7 @@ part, the side menu of the Workspace. It joins the former `workspace-sidebar-hos
 
 ## Behaviour
 
-- Draws `ngx-decaf-harness-workspaces-list` with `workspaceId`, `activeSessionId` and `workspaceOptions` of
+- Draws `ngx-decaf-harness-workspaces-sessions-list` with `workspaceId`, `activeSessionId` and `workspaceOptions` of
   `WorkspaceService`, `headerActions` off (the actions are the three menu actions) and the page handlers of its
   outputs: `sessionSelected` -> `openSession`, `newSession` -> `newSession`, `workspaceSelected` ->
   `selectWorkspace`, `sessionArchived` -> `forgetArchivedSession`.

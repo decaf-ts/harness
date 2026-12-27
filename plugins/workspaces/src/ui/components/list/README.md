@@ -1,6 +1,6 @@
 # list
 
-`DcfHarnessWorkspacesListComponent` (`ngx-decaf-harness-workspaces-list`): what is left of the sessions list of
+`DcfHarnessWorkspacesListComponent` (`ngx-decaf-harness-workspaces-sessions-list`): what is left of the sessions list of
 the side menu of the Workspace, after its sections became components. It puts them together in one workspace and
 in all of them.
 

@@ -2,7 +2,7 @@
  * @module harness-workspaces/ui/components/sidebar
  * @description Host of the Workspace page left part: the side menu of the Workspace.
  * @summary Mounted as the `left` part in the middle of the menu, entry of `WorkspacePageModel`.
- * Draws `ngx-decaf-harness-workspaces-list` with the active workspace/session, the workspace
+ * Draws `ngx-decaf-harness-workspaces-sessions-list` with the active workspace/session, the workspace
  * choices of its header selector and the page handlers of its outputs (`openSession`,
  * `newSession`, `selectWorkspace`, `forgetArchivedSession`), and while mounted registers the
  * three sessions-list actions (search, refresh, new session) in the actions row through

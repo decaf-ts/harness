@@ -1,6 +1,6 @@
 /**
  * @module harness-workspaces/ui/components/list
- * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-list`).
+ * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-sessions-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
  * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
  * null (one foldable group per workspace in host order plus an ungrouped bucket). The state and
@@ -54,7 +54,7 @@ import { harnessWorkspacesListTheme } from "./theme";
 import type { IHarnessWorkspacesListTheme } from "./theme";
 
 /**
- * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-list`).
+ * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-sessions-list`).
  * @summary Reusable sessions list supporting a scoped single-workspace mode and an
  * all-workspaces grouped mode. The store ({@link DcfHarnessWorkspacesListStore}) self-loads
  * workspaces and sessions through {@link HarnessUiApi}, exposes search, refresh, section/group
@@ -65,7 +65,7 @@ import type { IHarnessWorkspacesListTheme } from "./theme";
  */
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-harness-workspaces-list",
+  selector: "ngx-decaf-harness-workspaces-sessions-list",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DcfHarnessWorkspacesListStore],
