@@ -92,6 +92,8 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
     await settle();
     const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    // The name in use is shown: the agent name when the place has no label of its own.
+    expect(label.value).toBe("Redator");
     label.value = "Redator chefe";
     label.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();

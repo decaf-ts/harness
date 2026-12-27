@@ -57,7 +57,19 @@ describe("DcfHarnessAgentsTeamNewComponent", () => {
     name.value = "Time novo";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
-    expect(create().disabled).toBe(false);
+    // The main agent starts empty: the drawing shows "Choose an agent" and Create stays off.
+    expect(create().disabled).toBe(true);
+    expect(byId("hierarchy-new-root")!.textContent).toContain("Choose an agent");
+    byId("hierarchy-new-root")!.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
+    });
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent!.trim() === "Arquiteto")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(create().disabled).toBe(false);
+    });
     create().click();
     await vi.waitFor(() =>
       expect(transport.createHierarchy).toHaveBeenCalledWith({

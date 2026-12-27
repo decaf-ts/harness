@@ -38,6 +38,7 @@ import {
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { AgentHierarchyNodeView } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
+import { isNoAnswerReason } from "../../helpers/values";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { DcfHarnessAgentsTeamGraphComponent } from "./graph.component";
 import { harnessTeamTheme, type IHarnessTeamTheme } from "./theme";
@@ -157,7 +158,8 @@ export class DcfHarnessAgentsTeamPaneComponent {
       this.state.selected();
       untracked(() => {
         const node = this.state.selectedNode();
-        this.labelDraft.set(node?.label ?? "");
+        // The field shows the name in use: the label of the place, or the agent name when it has none.
+        this.labelDraft.set(node ? this.state.nodeLabel(node) : "");
         this.instructionsDraft.set(node?.instructions ?? "");
       });
     });
@@ -169,6 +171,11 @@ export class DcfHarnessAgentsTeamPaneComponent {
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-label", name);
     });
+  }
+
+  /** Reason of a failed request in the language of the page: no answer is the translated sentence. */
+  protected noticeReason(message: string): string {
+    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
   }
 
   /** Value of a library field event or a bare value, as text. */

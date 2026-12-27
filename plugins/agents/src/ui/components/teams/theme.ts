@@ -89,7 +89,7 @@ export interface IHarnessTeamTheme {
 }
 
 const NODE =
-  "absolute box-border flex cursor-pointer flex-col justify-center overflow-hidden rounded-lg border bg-[var(--dcf-harness-bg)] px-3 text-left text-[var(--dcf-harness-fg)] hover:border-[var(--dcf-harness-color-brand-primary)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]";
+  "absolute box-border flex cursor-pointer flex-col justify-center overflow-hidden rounded-lg border bg-[var(--dcf-harness-color-bg-elevated)] px-3 text-left text-[var(--dcf-harness-fg)] hover:border-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]";
 
 export const harnessTeamTheme = {
   root: "flex min-w-0 flex-col gap-4 text-sm text-[var(--dcf-harness-fg)]",
@@ -105,11 +105,11 @@ export const harnessTeamTheme = {
     "min-w-0 max-h-[32rem] overflow-auto rounded-lg border border-[var(--dcf-harness-color-border)] [background-image:radial-gradient(circle_at_1px_1px,var(--dcf-harness-color-border)_1px,transparent_0)] [background-size:16px_16px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   graph: "relative",
   graphWires: "pointer-events-none absolute left-0 top-0",
-  graphWire: "fill-none stroke-[var(--dcf-harness-color-border)]",
+  graphWire: "fill-none stroke-[var(--dcf-harness-fg-muted)] [stroke-width:1.5]",
   graphNodes: "relative m-0 flex list-none flex-col p-0",
   node: `${NODE} border-[var(--dcf-harness-color-border)]`,
-  nodeSelected: `${NODE} border-[var(--dcf-harness-color-brand-primary)]! ring-1 ring-[var(--dcf-harness-color-brand-primary)]`,
-  nodeName: "min-w-0 truncate text-sm leading-5 font-medium",
+  nodeSelected: `${NODE} border-[var(--dcf-harness-fg)]! ring-1 ring-[var(--dcf-harness-fg)]`,
+  nodeName: "min-w-0 truncate text-sm leading-5 font-semibold",
   nodeMeta: "min-w-0 truncate text-xs leading-4 text-[var(--dcf-harness-fg-muted)]",
   addRow: "mt-4 grid min-w-0 grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]",
   addField: "flex min-w-0 flex-col gap-1.5",

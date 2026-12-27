@@ -50,7 +50,7 @@
 
     <div [class]="theme.notices" data-testid="hierarchy-notices">
       @if (state.error(); as message) {
-        <ngx-decaf-alert data-testid="hierarchy-error" color="danger" [closable]="false" [animated]="false" [translatable]="false" [message]="message"></ngx-decaf-alert>
+        <ngx-decaf-alert data-testid="hierarchy-error" color="danger" [closable]="false" [animated]="false" [translatable]="false" [message]="noticeReason(message)"></ngx-decaf-alert>
       }
       @if (state.issues().length) {
         <ngx-decaf-alert
@@ -84,7 +84,7 @@
       ></ngx-decaf-harness-agents-team-graph>
       @if (state.resolvedError(); as message) {
         <div [class]="theme.notices" data-testid="hierarchy-resolve-error">
-          <ngx-decaf-alert color="danger" [closable]="false" [animated]="false" [translatable]="false" [message]="message">
+          <ngx-decaf-alert color="danger" [closable]="false" [animated]="false" [translatable]="false" [message]="noticeReason(message)">
             <ngx-decaf-button type="button" fill="outline" size="small" data-testid="hierarchy-resolve-retry" (clickEvent)="state.resolveSelected()">
               {{ "settings.retry" | translate }}
             </ngx-decaf-button>
@@ -126,7 +126,7 @@
       </div>
       <ngx-decaf-button
         type="button"
-        color="primary"
+        fill="outline"
         data-testid="hierarchy-add-child"
         [className]="theme.addButton"
         [disabled]="!addAgentId() || state.busy()"

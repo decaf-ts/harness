@@ -1,8 +1,9 @@
 /**
  * @module harness-agents/ui/components/teams/new-team
  * @description The window "New team": name, main agent, description, levels and most agents.
- * @summary Escape, the mask and the close button ask before losing what was typed; Cancel closes
- * without a question. With no agent at all the window says to create one first and Create is off.
+ * @summary The main agent starts empty (`Choose an agent`). Escape, the mask and the close button ask
+ * before losing what was typed; Cancel closes without a question. With no agent at all the window
+ * says to create one first and Create is off.
  */
 import {
   ChangeDetectionStrategy,
@@ -88,6 +89,7 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
   protected readonly dirty = computed(
     () =>
       this.name().trim().length > 0 ||
+      this.rootAgentId().length > 0 ||
       this.description().trim().length > 0 ||
       this.maxDepth() !== 3 ||
       this.maxNodes() !== 32
@@ -109,7 +111,7 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
       untracked(() => {
         this.name.set("");
         this.description.set("");
-        this.rootAgentId.set(this.state.agents()[0]?.id ?? "");
+        this.rootAgentId.set("");
         this.maxDepth.set(3);
         this.maxNodes.set(32);
         this.shown.set(true);
