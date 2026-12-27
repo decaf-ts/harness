@@ -11,6 +11,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -82,6 +83,7 @@ export class DcfHarnessAgentsBenchComponent implements IDecafComponent {
   readonly closed = output<void>();
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly shown = linkedSignal(() => this.open());
   protected readonly textOf = textOf;
   protected readonly prompt = signal("");
@@ -90,6 +92,8 @@ export class DcfHarnessAgentsBenchComponent implements IDecafComponent {
   protected readonly result = signal<AgentTestBenchResult | null>(null);
 
   protected readonly promptId = computed(() => `${this.uid()}-prompt`);
+  /** Name of the agent tested, for the title. */
+  protected readonly agentName = computed(() => this.state.current()?.name ?? "");
 
   /** Whether the answer came from a reserve, when the agent has a pair of its own. */
   protected readonly reserve = computed(() => {
@@ -115,6 +119,9 @@ export class DcfHarnessAgentsBenchComponent implements IDecafComponent {
         this.result.set(null);
         this.prompt.set("");
         this.shown.set(true);
+        setTimeout(() =>
+          this.host?.nativeElement.querySelector<HTMLElement>('[data-testid="agents-bench-input"] textarea')?.focus()
+        );
         void this.state.ensureLoaded();
       });
     });

@@ -99,10 +99,10 @@ describe("DcfHarnessAgentsListComponent", () => {
     ]);
     const groups = all('[role="tablist"] > p').map((node) => node.textContent!.trim());
     expect(groups).toEqual(["Design", "Engineering", "No department"]);
-    // Initials, name, role and state of each one.
+    // Initials, name and state of each one; the role left the list for the field.
     expect(row("rev")!.textContent).toContain("CR");
     expect(row("rev")!.textContent).toContain("Code Reviewer");
-    expect(row("rev")!.textContent).toContain("Reviews work");
+    expect(row("rev")!.textContent).not.toContain("Reviews work");
     expect(row("rev")!.textContent).toContain("Changes to publish");
     expect(row("ops")!.textContent).toContain("Version 1");
     expect(row("impl")!.textContent).toContain("Draft");
@@ -173,6 +173,7 @@ describe("DcfHarnessAgentsListComponent", () => {
       ],
     });
     TestBed.inject(TranslateService).setTranslation("en", en);
+    TestBed.inject(TranslateService).use("en");
     fixture = TestBed.createComponent(DcfHarnessAgentsListComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();

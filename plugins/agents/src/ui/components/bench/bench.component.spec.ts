@@ -15,6 +15,9 @@ import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
+import { leaveEditor, patchRanges, typeInto } from "../../testing/editor";
+
+patchRanges();
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -105,16 +108,15 @@ describe("the test window", () => {
     // A save on its way ends first.
     let saved!: (row: AgentProfileView) => void;
     transport['update'].mockImplementationOnce(() => new Promise((resolve) => (saved = resolve as never)));
-    const persona = byId("agents-persona-input")!.querySelector<HTMLTextAreaElement>("textarea")!;
-    persona.value = "You review with care.";
-    persona.dispatchEvent(new Event("input", { bubbles: true }));
-    persona.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => expect(byId("agents-persona-input")?.querySelector(".cm-editor")).not.toBeNull());
+    typeInto("agents-persona-input", "You review with care.");
+    leaveEditor("agents-persona-input");
     await settle();
     expect(transport['update']).toHaveBeenCalledTimes(1);
 
     button("agents-test").click();
     await until(() => expect(byId("agents-bench-cost")).not.toBeNull());
-    expect(byId("agents-bench-cost")!.textContent).toContain("costs money");
+    expect(byId("agents-bench-cost")!.textContent).toContain("has a cost");
     const message = byId("agents-bench-input")!.querySelector<HTMLTextAreaElement>("textarea")!;
     await type(message, "Classify this ticket.");
     let answer!: (result: object) => void;
@@ -139,7 +141,8 @@ describe("the test window", () => {
     });
     await until(() => expect(byId("agents-bench-result")).not.toBeNull());
     expect(byId("agents-bench-output")!.textContent).toContain("Ticket classified as billing.");
-    expect(byId("agents-bench-meta")!.textContent).toContain("anthropic / claude-sonnet");
+    expect(byId("agents-bench-meta")!.textContent).toContain("claude-sonnet");
+    expect(byId("agents-bench-meta")!.textContent).toContain("by anthropic");
     expect(byId("agents-bench-meta")!.textContent).toContain("15 tokens");
     expect(byId("agents-bench-meta")!.textContent).toContain("0.001 USD");
     expect(byId("agents-bench-reserve")!.textContent).toContain("A reserve answered: anthropic / claude-sonnet");

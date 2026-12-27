@@ -105,7 +105,7 @@ describe("DcfHarnessAgentsRouteComponent", () => {
   it("C48 saves only a whole pair", async () => {
     const host = mount();
     // The empty pair reads as the default of the application, with its model.
-    await until(() => expect(select("provider").textContent).toContain("Default of the application (gpt-5)"));
+    await until(() => expect(select("provider").textContent).toContain("Default (gpt-5)"));
     // Choosing a provider clears the model and saves nothing until the model is chosen.
     await pick("provider", "Anthropic");
     expect(host.pairs).toEqual([]);
@@ -123,7 +123,7 @@ describe("DcfHarnessAgentsRouteComponent", () => {
     expect(host.pairs).toEqual([{ provider: "anthropic", model: "claude-sonnet" }]);
 
     // Going back to the default of the application is a whole empty pair.
-    await pick("provider", "Default of the application (gpt-5)");
+    await pick("provider", "Default (gpt-5)");
     expect(host.pairs.at(-1)).toEqual({ provider: "", model: "" });
     expect(options.length).toBeGreaterThan(0);
   });
@@ -141,6 +141,6 @@ describe("DcfHarnessAgentsRouteComponent", () => {
     await settle();
     expect(select("provider").querySelector<HTMLElement>('[role="combobox"]')!.getAttribute("aria-expanded")).toBe("false");
     const trigger = select("model");
-    await until(() => expect(trigger.textContent).toContain("Choose a provider first"));
+    await until(() => expect(trigger.textContent).toContain("Choose the provider"));
   });
 });

@@ -4,12 +4,13 @@
  * @summary A new agent has nothing yet to save by itself, so the window holds the three fields and
  * creates it with Create. An empty name keeps the window open with the refusal in the field; with
  * a name the server creates the agent with every tool and the default model, it becomes the
- * selected agent and the focus goes to its persona. Escape, the mask and the close button ask
+ * selected agent and the focus goes to its instructions. Escape, the mask and the close button ask
  * before losing a field that is not empty; Cancel closes without a question.
  */
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EnvironmentInjector,
   computed,
   effect,
@@ -95,9 +96,16 @@ export class DcfHarnessAgentsCreateComponent implements IDecafComponent {
     return create.text && !create.field ? create.text : "";
   });
 
+  private readonly host = inject(ElementRef) as ElementRef<HTMLElement>;
+
   constructor() {
     effect(() => {
-      if (this.state.create().open) return;
+      if (this.state.create().open) {
+        untracked(() =>
+          setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[data-testid="agents-create-name"] input')?.focus())
+        );
+        return;
+      }
       untracked(() => {
         this.name.set("");
         this.role.set("");
@@ -127,6 +135,18 @@ export class DcfHarnessAgentsCreateComponent implements IDecafComponent {
   protected close(): void {
     this.state.closeCreate();
     this.shown.set(false);
+    this.returnFocus();
+  }
+
+  /** Puts the focus back on the New agent button that opened the window. */
+  private returnFocus(): void {
+    const label = this.translate.instant("agents.new").toLowerCase();
+    setTimeout(() => {
+      const target = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent?.trim().toLowerCase() === label
+      );
+      target?.focus();
+    });
   }
 
   protected submit(): void {

@@ -13,12 +13,14 @@
     "title": "Agents",
     "tabs": {
       "agents": "Agents",
-      "team": "Team",
+      "team": "Teams",
       "limits": "Limits"
     },
     "new": "New agent",
     "empty": "No agents yet",
-    "emptyHint": "Create an agent to say what it does, what it may use and the model it runs on.",
+    "emptyHint": "An agent has instructions, a model and the tools it may use.",
+    "loadError": "The agents could not be loaded: {reason}",
+    "saveError": "It could not be saved: {reason} What you typed is still on the screen.",
     "noMatch": "No agent matches the search.",
     "search": "Search agents",
     "saving": "Saving…",
@@ -41,44 +43,45 @@
     "group": {
       "identity": "Identity",
       "model": "Model",
-      "instructions": "Instructions",
-      "use": "What it may use",
-      "behaviour": "Behaviour"
+      "use": "What it may use"
     },
     "field": {
       "name": "Name",
       "role": "Role",
+      "rolePlaceholder": "For example, reviews code",
       "description": "Description",
-      "descriptionHelp": "One line other agents read to decide when to call this one.",
+      "descriptionHelp": "Other agents read this text to decide when to call this one.",
       "department": "Department",
-      "persona": "Persona",
-      "personaHelp": "The instructions of the agent. It is the start of the text every run receives.",
+      "departmentHelp": "Groups the agents in the list.",
+      "persona": "Instructions",
+      "personaHelp": "The text the agent receives in every run, in Markdown.",
       "approvalMode": "Approval mode",
-      "useMemory": "Use memory",
-      "useMemoryHelp": "Adds what the memory plugin keeps for this agent and offers its tools.",
+      "useMemory": "Memory",
+      "useMemoryHelp": "Adds what was kept for this agent and offers the memory tools.",
       "projectInstructions": "Project instructions",
-      "projectInstructionsHelp": "Adds the instruction files of the folder of the conversation to the text.",
+      "projectInstructionsHelp": "Adds the instruction files of the folder of the conversation.",
       "replyStyle": "Reply style",
-      "replyStyleHelp": "Conversational keeps answers short, in plain text, unless more is asked.",
+      "replyStyleHelp": "Conversational keeps answers short.",
       "memory": "Notes",
-      "memoryHelp": "Text added to the system text under Memory:, after the persona.",
+      "memoryHelp": "Facts the agent must remember. They go after the instructions.",
       "handoff": "Handoff",
-      "handoffHelp": "Text added to the system text under Handoff:, after the notes: what the agent must give back."
+      "handoffHelp": "What the agent must give back at the end. It goes after the notes."
     },
     "model": {
       "provider": "Provider",
       "model": "Model",
       "choose": "Choose a model",
-      "providerFirst": "Choose a provider first",
-      "default": "Default of the application ({model})",
+      "providerFirst": "Choose the provider",
+      "default": "Default ({model})",
       "defaultNone": "Default of the application",
+      "byDefault": "Set by the default",
       "missingOption": "{name} (no longer available)",
-      "noProvider": "No provider is configured, so this agent runs nowhere.",
-      "configure": "Open Settings > AI providers",
+      "noProvider": "No provider is configured, so this agent does not run.",
+      "configure": "Open Settings > Providers",
       "effort": "Reasoning effort",
       "effortAuto": "Automatic",
       "maxTokens": "Output limit (tokens)",
-      "maxTokensHelp": "Most tokens one answer may have. Empty uses the limit of the server.",
+      "maxTokensHelp": "Empty uses the limit of the server.",
       "none": "None"
     },
     "approvalMode": {
@@ -100,8 +103,7 @@
       "choose": "Choose",
       "edit": "Edit",
       "close": "Close",
-      "save": "Save",
-      "restore": "Restore"
+      "save": "Save"
     },
     "actions": {
       "menuNamed": "More actions for {name}"
@@ -117,53 +119,49 @@
       "title": "New agent",
       "nameRequired": "A name is required."
     },
-    "approval": {
-      "pin": "Confirmation PIN",
-      "token": "Approval credential",
-      "save": "Approve"
-    },
     "limits": {
       "teamRun": "Team run",
       "test": "Test"
     },
     "settings": {
       "maxDepth": {
-        "label": "Delegation depth",
-        "help": "How many levels a team run may delegate below its root."
+        "label": "Levels of delegation",
+        "help": "How many levels under the main agent may be called."
       },
       "maxChildren": {
-        "label": "Children per agent",
-        "help": "How many agents one agent may call in a team run."
+        "label": "Calls per agent",
+        "help": "How many agents each agent may call."
       },
       "maxSteps": {
         "label": "Steps per agent",
-        "help": "How many turns one agent of a team run may take."
+        "help": "How many turns each agent may take."
       },
       "maxTokens": {
         "label": "Tokens of the run",
-        "help": "Tokens a team run may spend in total."
+        "help": "Tokens one run may spend in total."
       },
       "maxOutputTokens": {
-        "label": "Output limit of a call",
-        "help": "Output tokens one call gets when the agent sets none."
+        "label": "Output limit (tokens)",
+        "help": "Tokens of one answer when the agent sets none."
       },
       "testCalls": {
-        "label": "Calls each minute",
-        "help": "Tests of one agent each minute."
+        "label": "Tests each minute",
+        "help": "How many tests of one agent fit in a minute."
       },
       "testSpend": {
         "label": "Cost each minute",
-        "help": "Cost of the tests of one agent each minute."
+        "help": "What the tests of one agent may cost in a minute, in the currency of the provider."
       }
     },
     "use": {
       "reserves": "If the model fails",
       "reservesNone": "None",
+      "reservesSeparator": ", then ",
       "notes": "Notes and handoff",
       "notesNone": "None",
       "notesCount": "{n} of 2 texts",
       "tools": "Tools",
-      "toolsExceptCount": "Every tool, except {n}",
+      "toolsExceptCount": "All, except {n}",
       "toolsCount": "{n} chosen",
       "toolsNone": "No tools",
       "skills": "Skills",
@@ -172,7 +170,7 @@
     },
     "reserves": {
       "title": "If the model fails",
-      "hint": "Tried in this order when the main model fails. Both empty is None: who makes the agent decides.",
+      "hint": "These models are tried in this order when the main one fails. If both are empty, no other is tried.",
       "first": "First reserve",
       "second": "Second reserve",
       "main": "The same as the main model.",
@@ -192,34 +190,40 @@
     "tools": {
       "title": "Tools",
       "all": "Every tool",
-      "except": "Every tool, except",
-      "only": "Only these"
+      "except": "All, except the ticked",
+      "only": "Only the ticked",
+      "allHint": "The agent may use every tool, also those installed later."
     },
     "skills": {
       "title": "Skills"
     },
     "picker": {
       "mode": "Way of the list",
-      "search": "Search",
+      "searchTools": "Search tools",
+      "searchSkills": "Search skills",
       "empty": "No results.",
       "missingDescription": "No longer available",
-      "skillsHint": "None chosen means every skill."
+      "skillsHint": "None ticked: it may use all.",
+      "count": "{n} ticked"
     },
     "versions": {
       "title": "Versions",
       "action": "Versions",
       "inUse": "In use",
-      "restore": "Restore",
+      "hint": "Compares the chosen version with what is on the screen.",
+      "restore": "Restore version {n}",
       "loading": "Loading versions…",
       "empty": "No version was published yet."
     },
     "bench": {
-      "title": "Test",
-      "cost": "This test calls the model and costs money. It uses no tools.",
+      "title": "Test {name}",
+      "cost": "The test calls the model and has a cost. The agent uses no tools in it.",
       "prompt": "Message",
       "placeholder": "Send a message to the agent",
-      "run": "Run test",
-      "meta": "{provider} / {model} · {tokens} tokens · {cost} {currency}",
+      "answer": "Answer",
+      "run": "Test",
+      "again": "Test again",
+      "meta": "{model}, by {provider}. {tokens} tokens, {cost} {currency}.",
       "reserve": "A reserve answered: {provider} / {model}"
     },
     "value": {
@@ -227,145 +231,128 @@
       "no": "No"
     },
     "tree": {
+      "title": "Teams",
+      "search": "Search teams",
       "action": {
         "cancel": "Cancel",
-        "create": "Create hierarchy",
-        "delete": "Delete hierarchy",
-        "new": "New hierarchy",
-        "save": "Save changes"
+        "create": "Create",
+        "delete": "Delete team",
+        "new": "New team",
+        "run": "Run",
+        "runAlone": "Run without a team",
+        "save": "Save"
       },
       "add": {
-        "agent": "Child agent",
+        "agent": "Agent",
         "agentPlaceholder": "Choose an agent",
-        "button": "Add child",
-        "parent": "Add under",
-        "root": "Root"
+        "button": "Add",
+        "parent": "Called by"
       },
-      "agents": "Agents",
       "delete": {
-        "aria": "Delete hierarchy confirmation",
         "confirm": "Delete team",
-        "prompt": "Delete \"{name}\" and all of its nodes? This cannot be undone.",
         "title": "Delete team",
-        "text": "Delete this team and all its places? This cannot be undone."
-      },
-      "discard": {
-        "aria": "Discard unsaved changes",
-        "cancel": "Keep editing",
-        "confirm": "Discard changes",
-        "prompt": "You have unsaved changes. Discard them?"
+        "text": "Deletes this team and all of its places? This cannot be undone."
       },
       "empty": {
-        "text": "Create a hierarchy to choose an orchestrator and delegate to child agents.",
-        "title": "No hierarchies yet"
+        "title": "No teams yet",
+        "text": "A team has a main agent and the agents it may call."
       },
       "field": {
         "description": "Description",
-        "instructions": "Instruction override",
-        "label": "Label",
-        "maxDepth": "Max delegation depth",
-        "maxNodes": "Max nodes",
+        "instructions": "Instructions in this team",
+        "instructionsHelp": "They go after the instructions of the agent when this team runs.",
+        "label": "Name in this team",
+        "maxDepth": "Levels of delegation",
+        "maxNodes": "Most agents",
         "name": "Name",
-        "root": "Orchestrator (root agent)",
-        "rootPlaceholder": "Choose the orchestrator"
+        "root": "Main agent",
+        "rootHelp": "Receives the request and calls the others."
       },
       "issues": {
         "title": "This change was rejected"
       },
       "list": {
-        "depth": "depth",
-        "nodes": "nodes",
-        "title": "Hierarchies"
+        "agents": "{n} agents",
+        "label": "Teams"
       },
       "metadata": {
-        "unsaved": "Unsaved changes"
-      },
-      "nav": {
-        "label": "Hierarchy navigation"
+        "unsaved": "Changes not saved"
       },
       "new": {
-        "title": "New hierarchy"
+        "title": "New team"
       },
-      "noAgents": "No agent profiles yet. Create one in the Agents tab first.",
+      "noAgents": "Create an agent first.",
+      "node": {
+        "level": "Chosen agent, on level {n}",
+        "root": "Main",
+        "ownText": "With team instructions"
+      },
       "remove": {
-        "aria": "Remove node confirmation",
         "confirm": "Remove",
-        "prompt": "Remove this node and its entire subtree?",
-        "title": "Remove place",
-        "text": "Remove this place and its subtree?"
+        "text": "The agents it calls leave the team too. The agents are not deleted.",
+        "title": "Remove agent from the team"
       },
-      "resolved": {
-        "detail": {
-          "agent": "Agent",
-          "depth": "Depth",
-          "empty": "Select an agent in the graph to inspect it.",
-          "instructions": "Instructions",
-          "label": "Selected agent",
-          "model": "Model",
-          "provider": "Provider",
-          "tools": "Tools"
-        },
-        "empty": "No resolved nodes yet.",
-        "hint": "Each card is an agent. Click or press Enter on a card to inspect it; drag the scroll area to reach deeper levels.",
-        "label": "Resolved hierarchy",
-        "loading": "Resolving tree…",
-        "noInstructions": "No instruction override",
-        "refresh": "Refresh",
-        "run": "Run this team",
-        "title": "Resolved tree"
-      },
-      "select": {
-        "text": "Choose a hierarchy from the list, or create a new one.",
-        "title": "Select a hierarchy"
-      },
+      "resolveError": "The team could not be resolved: {reason}",
       "status": {
-        "created": "Hierarchy created",
-        "deleted": "Hierarchy deleted",
-        "nodeAdded": "Child agent added",
-        "nodeRemoved": "Node removed",
-        "nodeSaved": "Node updated",
-        "saved": "Hierarchy saved"
+        "created": "Team created",
+        "deleted": "Team deleted",
+        "nodeAdded": "Agent added",
+        "nodeRemoved": "Agent removed",
+        "nodeSaved": "Agent updated",
+        "saved": "Team saved"
       },
-      "subtitle": "Build the orchestrator → child agent tree, set per-agent instructions and delegation depth, then run it.",
-      "teamRun": "Team run",
-      "title": "Agent hierarchies",
+      "summary": "{n} of {max} agents, in {levels} levels",
+      "data": "Team details",
       "tree": {
-        "empty": "The root agent is ready. Add child agents to build the tree.",
-        "instructions": "Instructions",
-        "instructionsBadge": "instructions",
-        "label": "Hierarchy nodes",
-        "moveDown": "Move node down",
+        "label": "Agents of the team",
+        "title": "Who calls whom",
         "moveUp": "Move node up",
-        "remove": "Remove",
-        "root": "root",
-        "title": "Hierarchy tree"
+        "moveDown": "Move node down"
+      },
+      "loadError": "The teams could not be loaded: {reason}",
+      "noMatch": "No team matches the search.",
+      "fact": {
+        "provider": "Provider",
+        "model": "Model",
+        "tools": "Tools"
       }
     },
     "run": {
+      "title": "Team run",
+      "subtitle": "Make a request to the main agent; it calls the other agents of the team.",
+      "backAgents": "Back to agents",
+      "empty": {
+        "title": "No run yet",
+        "text": "Write the request and click Run. The agents called and the conversation of each show here."
+      },
+      "agents": "Agents",
       "status": {
         "stopped": "Stopped",
         "cancelled": "Cancelled",
         "done": "Done",
         "error": "Error",
-        "idle": "Idle",
         "interrupted": "Interrupted",
-        "running": "Running"
+        "running": "Running",
+        "waiting": "Waiting for approval"
       },
       "action": {
         "run": "Run",
         "stop": "Stop"
       },
-      "back": "Agents",
       "budget": {
         "exceeded": "Token budget exceeded"
       },
       "child": {
         "status": "Child status"
       },
+      "approvals": {
+        "title": "Waiting for approval",
+        "open": "Open conversation"
+      },
       "conversation": {
+        "of": "Conversation of {name}",
         "empty": "No messages yet.",
-        "loading": "Loading conversation…",
-        "title": "Conversation"
+        "loading": "Loading conversation…"
       },
       "delegation": {
         "marker": "Delegated to"
@@ -374,13 +361,12 @@
         "title": "The run could not be completed"
       },
       "field": {
-        "orchestrator": "Orchestrator agent",
+        "orchestrator": "Main agent",
         "orchestratorPlaceholder": "Choose an agent",
         "request": "Request",
         "workspace": "Workspace",
         "workspacePlaceholder": "Choose a workspace"
       },
-      "hierarchy": "Team",
       "noAgents": "No agents are available. Create one in the Agents tab first.",
       "placeholder": {
         "request": "Describe what the team should do"
@@ -392,31 +378,14 @@
         "user": "You"
       },
       "stream": {
-        "closed": "Stream closed",
-        "connecting": "Connecting…",
-        "error": "Stream error",
-        "idle": "Not connected",
-        "live": "Live"
+        "lost": "The connection dropped. Reconnecting…"
       },
-      "subtitle": "Ask the orchestrator to distribute work across the agent team.",
-      "title": "Team run",
       "tool": {
         "call": "Tool call",
         "result": "Tool result"
       },
-      "tree": {
-        "depth": "depth",
-        "empty": "Run a request to see the main agent and its delegations.",
-        "title": "Delegation tree"
-      },
       "usage": {
-        "input": "in",
-        "label": "Tokens",
-        "output": "out"
-      },
-      "approvals": {
-        "title": "Waiting for approval",
-        "open": "Open conversation"
+        "line": "{input} tokens in and {output} out"
       }
     }
   }

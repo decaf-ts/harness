@@ -1,9 +1,10 @@
 /**
  * @module harness-agents/ui/components/list
  * @description The agents as tabs, the left position of the agents section.
- * @summary Groups by department, by name inside, with initials, name, role and state of each
- * agent, the search over the four, and the loading, error and empty states. It reads the agents
- * when drawn and hands the heading its buttons.
+ * @summary Groups by department, by name inside, with initials, name and state of each agent (a dot
+ * and its words), the search over name, role, description and department, and the loading, error and
+ * empty states. The host stays in view while the page scrolls; the rows scroll inside a box under the
+ * search. It reads the agents when drawn and hands the heading its buttons.
  */
 import {
   ChangeDetectionStrategy,
@@ -56,6 +57,7 @@ import { harnessAgentsListTheme, type IHarnessAgentsListTheme } from "./theme";
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",
+  host: { class: "sticky top-3 block min-w-0 self-start max-sm:static" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessAgentsListComponent implements IDecafComponent, OnInit {

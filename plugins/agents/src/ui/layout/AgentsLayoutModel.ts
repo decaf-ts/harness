@@ -2,8 +2,8 @@
  * @module harness-agents/ui/layout/AgentsLayoutModel
  * @description Layout of the Agents tab of the agents settings.
  * @summary `top` the title with the New agent button; `main` the framed columns: the agents on the
- * `left` (a quarter), the selected agent on the `main` (three quarters: header, form, save notice);
- * `bottom` the window that creates an agent.
+ * `left` (a quarter), the selected agent on the `main` (three quarters: header with its notices, then
+ * the form); `bottom` the window that creates an agent.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
@@ -14,6 +14,19 @@ import { DcfHarnessAgentsCreateComponent } from "../components/create/create.com
 import { DcfHarnessAgentsListComponent } from "../components/list/list.component";
 import { DcfHarnessAgentsPaneComponent } from "../components/pane/pane.component";
 import { AgentsHeadingHandler } from "../handlers/heading.handler";
+
+/**
+ * @description Classes that collapse the grid to its first child while it holds one state that uses the whole
+ * frame (empty, loading or failed) and no list row.
+ * @param {string} testId - `data-testid` of the state.
+ * @param {string} rowPrefix - start of the `data-testid` of a list row.
+ * @return {string} the Tailwind classes.
+ * @function fullFrameStateClass
+ */
+export function fullFrameStateClass(testId: string, rowPrefix: string): string {
+  const state = `:has([data-testid=${testId}]):not(:has([data-testid^=${rowPrefix}]))`;
+  return `[&${state}>*:first-child]:w-full! [&${state}>*:not(:first-child)]:hidden!`;
+}
 
 /**
  * @description Title and New agent button over the frame
@@ -38,7 +51,7 @@ export class AgentsHeadingModel extends Model {
 }
 
 /**
- * @description The selected agent: `top` header, `main` form, `footer` save notice
+ * @description The selected agent: `top` header with its notices, `main` the form
  * @class AgentsDetailModel
  * @extends Model
  */
@@ -54,9 +67,6 @@ export class AgentsDetailModel extends Model {
 
   @uislot(DcfHarnessAgentsPaneComponent, { part: "body" })
   main!: string;
-
-  @uislot(DcfHarnessAgentsPaneComponent, { part: "status" })
-  footer!: string;
 }
 
 /**
@@ -106,7 +116,8 @@ export class AgentsLayoutModel extends HarnessLayoutModel {
   override top!: string;
 
   // The frame and the columns of this position: the library divider in the border colour of the theme,
-  // hidden below the `@m` width of the columns.
+  // hidden below the `@m` width of the columns. A state of the list that uses the whole frame (empty,
+  // loading, failure) collapses the grid to its first child.
   @uislot(AgentsBodyModel, {
     framed: true,
     className: harnessSettingsCardSurfaceClass,
@@ -116,7 +127,12 @@ export class AgentsLayoutModel extends HarnessLayoutModel {
     centered: false,
     theme: {
       layout:
-        "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden",
+        "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden " +
+        fullFrameStateClass("agents-empty", "agents-row-") +
+        " " +
+        fullFrameStateClass("agents-loading", "agents-row-") +
+        " " +
+        fullFrameStateClass("agents-load-error", "agents-row-"),
     },
   })
   override main!: string;

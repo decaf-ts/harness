@@ -38,6 +38,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.maxDepth.label",
     helperText: "agents.settings.maxDepth.help",
     type: "number",
+    props: { required: false },
   })
   maxDepth!: number;
 
@@ -48,6 +49,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.maxChildren.label",
     helperText: "agents.settings.maxChildren.help",
     type: "number",
+    props: { required: false },
   })
   maxChildren!: number;
 
@@ -58,6 +60,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.maxSteps.label",
     helperText: "agents.settings.maxSteps.help",
     type: "number",
+    props: { required: false },
   })
   maxSteps!: number;
 
@@ -68,6 +71,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.maxTokens.label",
     helperText: "agents.settings.maxTokens.help",
     type: "number",
+    props: { required: false },
   })
   maxTokens!: number;
 
@@ -78,6 +82,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.maxOutputTokens.label",
     helperText: "agents.settings.maxOutputTokens.help",
     type: "number",
+    props: { required: false },
   })
   maxOutputTokens!: number;
 
@@ -88,6 +93,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.testCalls.label",
     helperText: "agents.settings.testCalls.help",
     type: "number",
+    props: { required: false },
   })
   testCalls!: number;
 
@@ -98,6 +104,7 @@ export class AgentsSettings extends Model {
     label: "agents.settings.testSpend.label",
     helperText: "agents.settings.testSpend.help",
     type: "number",
+    props: { required: false },
   })
   testSpend!: number;
 }

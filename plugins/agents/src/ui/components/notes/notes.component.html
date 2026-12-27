@@ -7,32 +7,24 @@
 >
   @if (shown()) {
     <div [class]="resolvedTheme().form + ' ' + className()">
-      <div [class]="resolvedTheme().field">
-        <ngx-decaf-label [for]="memoryId()" label="agents.field.memory"></ngx-decaf-label>
-        <p [class]="resolvedTheme().hint">{{ "agents.field.memoryHelp" | translate }}</p>
-        <ngx-decaf-text-area
-          [rows]="6"
-          [for]="memoryId()"
-          [name]="'memory'"
-          [className]="resolvedTheme().input"
-          data-testid="agents-notes-memory"
-          [value]="memory()"
-          (inputEvent)="memory.set(textOf($event))"
-        ></ngx-decaf-text-area>
-      </div>
-      <div [class]="resolvedTheme().field">
-        <ngx-decaf-label [for]="handoffId()" label="agents.field.handoff"></ngx-decaf-label>
-        <p [class]="resolvedTheme().hint">{{ "agents.field.handoffHelp" | translate }}</p>
-        <ngx-decaf-text-area
-          [rows]="6"
-          [for]="handoffId()"
-          [name]="'handoff'"
-          [className]="resolvedTheme().input"
-          data-testid="agents-notes-handoff"
-          [value]="handoff()"
-          (inputEvent)="handoff.set(textOf($event))"
-        ></ngx-decaf-text-area>
-      </div>
+      <ngx-decaf-harness-text-editor
+        testId="agents-notes-memory"
+        label="agents.field.memory"
+        language="markdown"
+        height="md"
+        [value]="memory()"
+        [help]="'agents.field.memoryHelp' | translate"
+        (valueChange)="memory.set($event)"
+      ></ngx-decaf-harness-text-editor>
+      <ngx-decaf-harness-text-editor
+        testId="agents-notes-handoff"
+        label="agents.field.handoff"
+        language="markdown"
+        height="md"
+        [value]="handoff()"
+        [help]="'agents.field.handoffHelp' | translate"
+        (valueChange)="handoff.set($event)"
+      ></ngx-decaf-harness-text-editor>
     </div>
   }
   <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">

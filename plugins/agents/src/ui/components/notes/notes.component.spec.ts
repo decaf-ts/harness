@@ -14,6 +14,9 @@ import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
+import { editorText, patchRanges, typeInto } from "../../testing/editor";
+
+patchRanges();
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -45,10 +48,6 @@ const settle = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve));
   }
   fixture.detectChanges();
-};
-const type = (target: HTMLTextAreaElement, value: string): void => {
-  target.value = value;
-  target.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
 async function mount(): Promise<void> {
@@ -104,14 +103,14 @@ describe("the notes and handoff window", () => {
     button("agents-open-notes").click();
     await until(() => expect(byId("agents-notes-memory")).not.toBeNull());
     const modal = byId("agents-notes-modal")!;
-    expect(modal.textContent).toContain("Text added to the system text under Memory:");
-    expect(modal.textContent).toContain("under Handoff:");
-    const memory = byId("agents-notes-memory")!.querySelector<HTMLTextAreaElement>("textarea")!;
-    const handoff = byId("agents-notes-handoff")!.querySelector<HTMLTextAreaElement>("textarea")!;
-    expect(memory.value).toBe("Old notes");
-    expect(handoff.value).toBe("");
-    type(memory, "Keep the ticket id in every answer.");
-    type(handoff, "Return the answer as JSON.");
+    expect(modal.textContent).toContain("Facts the agent must remember. They go after the instructions.");
+    expect(modal.textContent).toContain("It goes after the notes.");
+    await until(() => expect(byId("agents-notes-memory")!.querySelector(".cm-editor")).not.toBeNull());
+    await until(() => expect(byId("agents-notes-handoff")!.querySelector(".cm-editor")).not.toBeNull());
+    expect(editorText("agents-notes-memory")).toBe("Old notes");
+    expect(editorText("agents-notes-handoff")).toBe("");
+    typeInto("agents-notes-memory", "Keep the ticket id in every answer.");
+    typeInto("agents-notes-handoff", "Return the answer as JSON.");
     await settle();
     button("agents-notes-save").click();
     await until(() =>

@@ -1,12 +1,13 @@
 <ngx-decaf-harness-modal
   [(open)]="shown"
   [title]="'agents.versions.title' | translate"
-  size="large"
+  size="xlarge"
   (closeEvent)="close()"
   data-testid="agents-versions-modal"
 >
   @if (shown()) {
     <div [class]="resolvedTheme().root + ' ' + className()">
+      <p [class]="resolvedTheme().hint" data-testid="agents-versions-hint">{{ "agents.versions.hint" | translate }}</p>
       @if (loading()) {
         <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-versions-loading" [label]="'agents.versions.loading' | translate" />
       } @else if (error(); as message) {
@@ -25,14 +26,16 @@
               <div role="listitem" [attr.data-testid]="'agents-version-' + version.revision">
                 <ngx-decaf-button
                   type="button"
-                  fill="clear"
-                  size="small"
+                  class="block! w-full"
+                  [unstyled]="true"
                   [className]="version.revision === selected() ? resolvedTheme().row + ' ' + resolvedTheme().rowActive : resolvedTheme().row"
                   [ariaPressed]="version.revision === selected()"
                   (clickEvent)="select(version.revision)"
                 >
-                  <span>{{ "agents.listState.published" | translate: { n: version.revision } }}</span>
-                  <span [class]="resolvedTheme().date">{{ dateOf(version) }}</span>
+                  <span [class]="resolvedTheme().rowMain">
+                    <span [class]="resolvedTheme().title">{{ "agents.listState.published" | translate: { n: version.revision } }}</span>
+                    <span [class]="resolvedTheme().date">{{ dateOf(version) }}</span>
+                  </span>
                   @if (version.revision === inUse()) {
                     <span [class]="resolvedTheme().badge" data-testid="agents-version-in-use">{{ "agents.versions.inUse" | translate }}</span>
                   }
@@ -57,11 +60,18 @@
     </div>
   }
   <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
-    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-versions-restore" [disabled]="selected() === null || restoring()" (clickEvent)="restore()">
-      {{ "agents.versions.restore" | translate }}
-    </ngx-decaf-button>
-    <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-versions-close" (clickEvent)="close()">
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-versions-close" (clickEvent)="close()">
       {{ "agents.action.close" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="agents-versions-restore"
+      [disabled]="restoreDisabled()"
+      (clickEvent)="restore()"
+    >
+      {{ "agents.versions.restore" | translate: { n: restoreRevision() } }}
     </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>

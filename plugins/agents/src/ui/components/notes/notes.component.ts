@@ -1,9 +1,9 @@
 /**
  * @module harness-agents/ui/components/notes
- * @description The window "Notes and handoff": the two long texts of an agent.
+ * @description The window "Notes and handoff": the two long Markdown texts of an agent.
  * @summary Notes go to the system text under `Memory:`; handoff says what the agent must give back.
- * Save stores both in one PATCH; Cancel closes without saving; Escape, the mask and the close
- * button ask when something changed.
+ * Each is a `ngx-decaf-harness-text-editor` with Edit and Preview. Save stores both in one PATCH;
+ * Cancel closes without saving; Escape, the mask and the close button ask when something changed.
  */
 import {
   ChangeDetectionStrategy,
@@ -21,17 +21,15 @@ import {
 } from "@angular/core";
 import {
   DcfButtonComponent,
-  DcfLabelComponent,
-  DcfTextAreaComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { confirmDiscard } from "../../helpers/confirm";
-import { textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsNotesTheme, type IHarnessAgentsNotesTheme } from "./theme";
 
@@ -44,7 +42,7 @@ import { harnessAgentsNotesTheme, type IHarnessAgentsNotesTheme } from "./theme"
 @Component({
   selector: "ngx-decaf-harness-agents-notes",
   standalone: true,
-  imports: [DcfButtonComponent, DcfLabelComponent, DcfHarnessModalComponent, DcfTextAreaComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfHarnessModalComponent, DcfHarnessTextEditorComponent, DcfTranslatePipe],
   templateUrl: "./notes.component.html",
   styleUrl: "./notes.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,13 +75,9 @@ export class DcfHarnessAgentsNotesComponent implements IDecafComponent {
   private readonly injector = inject(EnvironmentInjector);
 
   protected readonly shown = linkedSignal(() => this.open());
-  protected readonly textOf = textOf;
   protected readonly memory = signal("");
   protected readonly handoff = signal("");
   protected readonly saving = signal(false);
-
-  protected readonly memoryId = computed(() => `${this.uid()}-memory`);
-  protected readonly handoffId = computed(() => `${this.uid()}-handoff`);
 
   /** Whether what the window holds differs from what the agent has. */
   protected readonly dirty = computed(() => {

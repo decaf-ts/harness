@@ -112,13 +112,13 @@ export interface AgentHierarchyEditGraphLayout {
   edges: AgentHierarchyGraphEdge[];
 }
 
-const NODE_WIDTH = 196;
-const NODE_HEIGHT = 80;
-const COLUMN_PITCH = NODE_WIDTH + 52;
-const ROW_PITCH = NODE_HEIGHT + 18;
-const PAD = 24;
-const MIN_WIDTH = 320;
-const MIN_HEIGHT = 180;
+const NODE_WIDTH = 176;
+const NODE_HEIGHT = 56;
+const COLUMN_PITCH = NODE_WIDTH + 36;
+const ROW_PITCH = NODE_HEIGHT + 16;
+const PAD = 16;
+const MIN_WIDTH = 0;
+const MIN_HEIGHT = 0;
 
 /**
  * @description Depth-first placement cursor shared by the layout pass.

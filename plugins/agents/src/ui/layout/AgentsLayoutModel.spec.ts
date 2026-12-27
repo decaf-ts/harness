@@ -106,7 +106,7 @@ describe("the agents section", () => {
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
         (tab) => !tab.closest("ngx-decaf-harness-agents-list")
       );
-    expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(["Agents", "Team", "Limits"]);
+    expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(["Agents", "Teams", "Limits"]);
     tabs().find((tab) => tab.textContent!.trim() === "Limits")!.click();
     await until(() => expect(find('input[name="maxChildren"]')).not.toBeNull());
     await until(() => expect(find('input[name="testCalls"]')).not.toBeNull());

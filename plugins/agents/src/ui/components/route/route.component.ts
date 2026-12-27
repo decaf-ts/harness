@@ -118,8 +118,7 @@ export class DcfHarnessAgentsRouteComponent implements IDecafComponent {
     if (!shown) return [];
     const descriptor = (this.providers() ?? []).find((provider) => provider.id === shown);
     const models = descriptor?.models ?? [];
-    const options: PairOption[] = [{ value: "", text: this.translate.instant("agents.model.choose") }];
-    for (const name of models) options.push({ value: name, text: name });
+    const options: PairOption[] = models.map((name) => ({ value: name, text: name }));
     const model = this.shownModel();
     if (model && !models.includes(model))
       options.push({
@@ -135,12 +134,13 @@ export class DcfHarnessAgentsRouteComponent implements IDecafComponent {
   /** Whether the model select waits for a provider. */
   protected readonly modelDisabled = computed(() => this.disabled() || !this.shownProvider());
 
-  /** A stored pair chosen already, when the fields come with one: they wait for nothing. */
-  protected readonly modelPlaceholder = computed(() =>
-    this.modelDisabled()
-      ? this.translate.instant("agents.model.providerFirst")
-      : this.translate.instant("agents.model.choose")
-  );
+  /** What the model select says while it cannot be chosen or before a model is picked. */
+  protected readonly modelPlaceholder = computed(() => {
+    if (this.shownProvider()) return this.translate.instant("agents.model.choose");
+    return this.translate.instant(
+      this.allowDefault() ? "agents.model.byDefault" : "agents.model.providerFirst"
+    );
+  });
 
   protected readonly providerId = computed(() => `${this.prefix()}-provider-${this.uid()}`);
   protected readonly modelId = computed(() => `${this.prefix()}-model-${this.uid()}`);

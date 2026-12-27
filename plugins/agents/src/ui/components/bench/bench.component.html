@@ -1,6 +1,6 @@
 <ngx-decaf-harness-modal
   [(open)]="shown"
-  [title]="'agents.bench.title' | translate"
+  [title]="'agents.bench.title' | translate: { name: agentName() }"
   size="large"
   (closeEvent)="close()"
   data-testid="agents-bench-modal"
@@ -26,30 +26,36 @@
       }
       @if (result(); as answer) {
         <div [class]="resolvedTheme().result" data-testid="agents-bench-result">
-          <p [class]="resolvedTheme().output" data-testid="agents-bench-output">{{ answer.output }}</p>
-          <p [class]="resolvedTheme().meta" data-testid="agents-bench-meta">
-            {{
-              "agents.bench.meta"
-                | translate
-                  : {
-                    provider: answer.provider,
-                    model: answer.model,
-                    tokens: answer.inputTokens + answer.outputTokens,
-                    cost: answer.totalCost,
-                    currency: answer.currency
-                  }
-            }}
-          </p>
-          @if (reserve(); as from) {
-            <p [class]="resolvedTheme().reserve" role="status" data-testid="agents-bench-reserve">
-              {{ "agents.bench.reserve" | translate: { provider: from.provider, model: from.model } }}
+          <ngx-decaf-label [label]="'agents.bench.answer'" [className]="resolvedTheme().label"></ngx-decaf-label>
+          <div [class]="resolvedTheme().box">
+            <p [class]="resolvedTheme().output" data-testid="agents-bench-output">{{ answer.output }}</p>
+            <p [class]="resolvedTheme().meta" data-testid="agents-bench-meta">
+              {{
+                "agents.bench.meta"
+                  | translate
+                    : {
+                      provider: answer.provider,
+                      model: answer.model,
+                      tokens: answer.inputTokens + answer.outputTokens,
+                      cost: answer.totalCost,
+                      currency: answer.currency
+                    }
+              }}
             </p>
-          }
+            @if (reserve(); as from) {
+              <p [class]="resolvedTheme().reserve" role="status" data-testid="agents-bench-reserve">
+                {{ "agents.bench.reserve" | translate: { provider: from.provider, model: from.model } }}
+              </p>
+            }
+          </div>
         </div>
       }
     </div>
   }
   <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-bench-close" (clickEvent)="close()">
+      {{ "agents.action.close" | translate }}
+    </ngx-decaf-button>
     <ngx-decaf-button
       type="button"
       color="primary"
@@ -61,10 +67,7 @@
       @if (busy()) {
         <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
       }
-      {{ "agents.bench.run" | translate }}
-    </ngx-decaf-button>
-    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-bench-close" (clickEvent)="close()">
-      {{ "agents.action.close" | translate }}
+      {{ (result() ? "agents.bench.again" : "agents.bench.run") | translate }}
     </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>

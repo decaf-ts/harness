@@ -9,6 +9,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EnvironmentInjector,
   computed,
   effect,
@@ -72,6 +73,7 @@ export class DcfHarnessAgentsReservesComponent implements IDecafComponent {
   readonly closed = output<void>();
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
 
@@ -111,6 +113,11 @@ export class DcfHarnessAgentsReservesComponent implements IDecafComponent {
         this.secondError.set("");
         this.saving.set(false);
         this.shown.set(true);
+        setTimeout(() =>
+          this.host?.nativeElement
+            .querySelector<HTMLElement>('[data-testid="agents-cheap-provider"] [role="combobox"]')
+            ?.focus()
+        );
       });
     });
   }

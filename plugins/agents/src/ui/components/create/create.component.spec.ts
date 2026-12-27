@@ -6,6 +6,7 @@ import { Component, ChangeDetectionStrategy, type Type } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { patchRanges } from "../../testing/editor";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
@@ -97,6 +98,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+patchRanges();
+
 describe("DcfHarnessAgentsCreateComponent", () => {
   it("C46 creates and goes to the persona", async () => {
     mount();
@@ -120,7 +123,8 @@ describe("DcfHarnessAgentsCreateComponent", () => {
     await until(() => expect(state.selectedId()).toBe("new-agent"));
     await until(() => expect(state.create().open).toBe(false));
     await until(() => expect(byId("agents-create-form")).toBeNull());
-    const persona = byId("agents-persona-input")!.querySelector<HTMLTextAreaElement>("textarea")!;
+    await until(() => expect(byId("agents-persona-input")?.querySelector(".cm-content")).not.toBeNull());
+    const persona = byId("agents-persona-input")!.querySelector<HTMLElement>(".cm-content")!;
     await until(() => expect(document.activeElement).toBe(persona));
     const created = state.current()!;
     expect(created.toolsMode).toBe("all");

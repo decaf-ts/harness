@@ -17,7 +17,7 @@ export interface IHarnessAgentsRouteTheme {
 }
 
 export const harnessAgentsRouteTheme = {
-  root: "flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end",
+  root: "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2",
   field: "flex min-w-0 flex-1 flex-col gap-1",
   select: "w-full",
 } as const satisfies IHarnessAgentsRouteTheme;

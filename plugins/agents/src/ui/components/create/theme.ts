@@ -23,7 +23,7 @@ export interface IHarnessAgentsCreateTheme {
 }
 
 export const harnessAgentsCreateTheme = {
-  form: "flex flex-col gap-3 text-sm text-[var(--dcf-harness-fg)]",
+  form: "flex flex-col gap-4 text-sm text-[var(--dcf-harness-fg)]",
   field: "flex flex-col gap-1",
   input: "w-full",
   helper: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",

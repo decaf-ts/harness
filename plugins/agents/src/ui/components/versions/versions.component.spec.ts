@@ -15,6 +15,9 @@ import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
+import { editorText, patchRanges } from "../../testing/editor";
+
+patchRanges();
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -137,8 +140,7 @@ describe("the versions window", () => {
     button("agents-versions-restore").click();
     await until(() => expect(transport['restore']).toHaveBeenCalledExactlyOnceWith("a", 1, {}));
     await until(() => expect(byId("agents-versions-diff")).toBeNull());
-    const persona = byId("agents-persona-input")!.querySelector<HTMLTextAreaElement>("textarea")!;
-    await until(() => expect(persona.value).toBe("First persona"));
+    await until(() => expect(editorText("agents-persona-input")).toBe("First persona"));
     expect(byId("agents-state")!.textContent).toContain("runs still use version 2");
     expect(transport['publish']).not.toHaveBeenCalled();
   });

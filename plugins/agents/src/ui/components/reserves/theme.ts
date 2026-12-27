@@ -26,7 +26,7 @@ export const harnessAgentsReservesTheme = {
   hint: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   body: "mt-3 flex flex-col gap-4 text-sm text-[var(--dcf-harness-fg)]",
   reserve: "flex flex-col gap-2",
-  heading: "m-0 text-sm font-medium",
+  heading: "m-0 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
   footer: "flex w-full flex-wrap items-center gap-2",
 } as const satisfies IHarnessAgentsReservesTheme;

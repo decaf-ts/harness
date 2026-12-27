@@ -11,6 +11,7 @@
       [placeholder]="providerPlaceholder()"
       [translatable]="false"
       [disabled]="disabled()"
+      [disableClear]="true"
       (changeEvent)="pickProvider($event)"
     ></ngx-decaf-select>
   </div>
@@ -26,6 +27,7 @@
       [placeholder]="modelPlaceholder()"
       [translatable]="false"
       [disabled]="modelDisabled()"
+      [disableClear]="true"
       (changeEvent)="pickModel($event)"
     ></ngx-decaf-select>
   </div>

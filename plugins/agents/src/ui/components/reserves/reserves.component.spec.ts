@@ -10,6 +10,7 @@ import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
+import { patchRanges } from "../../testing/editor";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
@@ -118,6 +119,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+patchRanges();
+
 describe("the reserves window", () => {
   it("C56 two reserves in order", async () => {
     await mount();
@@ -140,7 +143,7 @@ describe("the reserves window", () => {
     );
     await until(() => expect(byId("agents-reserves-modal")?.querySelector('[role="dialog"]')).toBeNull());
     await until(() =>
-      expect(byId("agents-reserves-value")!.textContent).toContain("openai / gpt-5-mini → anthropic / claude-sonnet")
+      expect(byId("agents-reserves-value")!.textContent).toContain("openai / gpt-5-mini, then anthropic / claude-sonnet")
     );
 
     // One equal to the main model is refused and nothing is sent.

@@ -1,16 +1,18 @@
 /**
  * @module harness-agents/ui/components/picker
  * @description The window that chooses the tools or the skills of an agent.
- * @summary A long list with a search and ticks, in the infinite list of the settings rows. For tools
- * it also chooses the way of the list (every tool, every tool except the ticked, or only the
- * ticked). A stored name that no longer exists stays in the list, is marked and can be unticked.
- * Save stores the way and the list in one PATCH; Escape, the mask and the close button ask when
+ * @summary One line with two equal columns: the way of the tools list and the search; skills put
+ * their hint in the place of the way. Rows carry the name, a description of two lines at most and
+ * the tick at the right edge, in a box of fixed height. For tools, `Every tool` hides the search
+ * and the list and says what it means, keeping the ticks in memory while the window is open. Save
+ * stores the way and the list in one PATCH; Escape, the mask and the close button ask when
  * something changed; Cancel does not.
  */
 import { SlicePipe } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EnvironmentInjector,
   computed,
   effect,
@@ -37,6 +39,7 @@ import {
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsRowsComponent,
 } from "@decaf-ts/harness-core/ui";
+import type { IHarnessSettingsItemTheme, IHarnessSettingsRowsTheme } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import type { AgentToolsMode } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
@@ -106,6 +109,7 @@ export class DcfHarnessAgentsPickerComponent implements IDecafComponent {
   readonly closed = output<void>();
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
 
@@ -115,6 +119,23 @@ export class DcfHarnessAgentsPickerComponent implements IDecafComponent {
   protected readonly ticked = signal<ReadonlySet<string>>(new Set());
   protected readonly toolsMode = signal<AgentToolsMode>("all");
   protected readonly saving = signal(false);
+
+  /** Theme of one row: no side inset, a line below, the tick at the right edge. */
+  protected readonly rowTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
+    root: this.resolvedTheme().row,
+    control: this.resolvedTheme().rowControl,
+    helper: this.resolvedTheme().rowHelper,
+  }));
+  /** Theme of the fixed list box. */
+  protected readonly rowsTheme = computed<Partial<IHarnessSettingsRowsTheme>>(() => ({
+    scroller: this.resolvedTheme().scroller,
+  }));
+  /** Translation key of the search field. */
+  protected readonly searchKey = computed(() =>
+    this.mode() === "skills" ? "agents.picker.searchSkills" : "agents.picker.searchTools"
+  );
+  /** Tools in the `Every tool` way: nothing to tick, no search and no list. */
+  protected readonly allTools = computed(() => this.mode() === "tools" && this.toolsMode() === "all");
 
   /** Options of the way of the tools list. */
   protected readonly modeOptions = computed(() => [
@@ -163,6 +184,14 @@ export class DcfHarnessAgentsPickerComponent implements IDecafComponent {
         this.toolsMode.set((agent?.toolsMode ?? "all") as AgentToolsMode);
         this.ticked.set(new Set(mode === "tools" ? (agent?.tools ?? []) : (agent?.skills ?? [])));
         this.shown.set(true);
+      });
+      setTimeout(() => {
+        const root = this.host?.nativeElement;
+        const target =
+          mode === "tools"
+            ? root?.querySelector<HTMLElement>('[data-testid="agents-picker-mode"] [role="combobox"]')
+            : root?.querySelector<HTMLElement>('[data-testid="agents-picker-search"] input');
+        target?.focus();
       });
       if (mode === "tools") void this.state.loadTools();
       else void this.state.loadSkills();

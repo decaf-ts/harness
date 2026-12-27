@@ -13,12 +13,14 @@
     "title": "Agentes",
     "tabs": {
       "agents": "Agentes",
-      "team": "Time",
+      "team": "Times",
       "limits": "Limites"
     },
     "new": "Novo agente",
     "empty": "Nenhum agente ainda",
-    "emptyHint": "Crie um agente para dizer o que ele faz, o que pode usar e o modelo em que roda.",
+    "emptyHint": "Um agente tem instruções, um modelo e as ferramentas que pode usar.",
+    "loadError": "Não foi possível carregar os agentes: {reason}",
+    "saveError": "Não foi possível salvar: {reason} O que você digitou continua na tela.",
     "noMatch": "Nenhum agente corresponde à busca.",
     "search": "Buscar agentes",
     "saving": "Salvando…",
@@ -41,44 +43,45 @@
     "group": {
       "identity": "Identidade",
       "model": "Modelo",
-      "instructions": "Instruções",
-      "use": "O que pode usar",
-      "behaviour": "Comportamento"
+      "use": "O que pode usar"
     },
     "field": {
       "name": "Nome",
       "role": "Função",
+      "rolePlaceholder": "Por exemplo, revisa código",
       "description": "Descrição",
-      "descriptionHelp": "Uma linha que outros agentes leem para decidir quando chamar este.",
+      "descriptionHelp": "Outros agentes leem este texto para decidir quando chamar este.",
       "department": "Departamento",
-      "persona": "Persona",
-      "personaHelp": "As instruções do agente. É o começo do texto que cada execução recebe.",
+      "departmentHelp": "Agrupa os agentes na lista.",
+      "persona": "Instruções",
+      "personaHelp": "O texto que o agente recebe em cada execução, em Markdown.",
       "approvalMode": "Modo de aprovação",
-      "useMemory": "Usar memória",
-      "useMemoryHelp": "Acrescenta o que o plugin de memória guarda para este agente e oferece as ferramentas dele.",
+      "useMemory": "Memória",
+      "useMemoryHelp": "Acrescenta o que foi guardado para este agente e oferece as ferramentas de memória.",
       "projectInstructions": "Instruções do projeto",
-      "projectInstructionsHelp": "Acrescenta ao texto os arquivos de instrução da pasta da conversa.",
+      "projectInstructionsHelp": "Acrescenta os arquivos de instrução da pasta da conversa.",
       "replyStyle": "Estilo de resposta",
-      "replyStyleHelp": "Conversacional mantém as respostas curtas, em texto simples, a menos que se peça mais.",
+      "replyStyleHelp": "Conversacional mantém as respostas curtas.",
       "memory": "Notas",
-      "memoryHelp": "Texto acrescentado ao texto do sistema sob Memory:, depois da persona.",
+      "memoryHelp": "Fatos que o agente deve lembrar. Entram depois das instruções.",
       "handoff": "Handoff",
-      "handoffHelp": "Texto acrescentado ao texto do sistema sob Handoff:, depois das notas: o que o agente deve devolver."
+      "handoffHelp": "O que o agente deve devolver ao terminar. Entra depois das notas."
     },
     "model": {
       "provider": "Provedor",
       "model": "Modelo",
       "choose": "Escolha um modelo",
-      "providerFirst": "Escolha um provedor primeiro",
-      "default": "Padrão da aplicação ({model})",
+      "providerFirst": "Escolha o provedor",
+      "default": "Padrão ({model})",
       "defaultNone": "Padrão da aplicação",
+      "byDefault": "Definido pelo padrão",
       "missingOption": "{name} (não existe mais)",
-      "noProvider": "Nenhum provedor está configurado, então este agente não roda em lugar nenhum.",
-      "configure": "Abrir Configurações > Provedores de IA",
+      "noProvider": "Nenhum provedor está configurado, então este agente não roda.",
+      "configure": "Abrir Configurações > Provedores",
       "effort": "Esforço de raciocínio",
       "effortAuto": "Automático",
       "maxTokens": "Limite de saída (tokens)",
-      "maxTokensHelp": "Máximo de tokens numa resposta. Vazio usa o limite do servidor.",
+      "maxTokensHelp": "Vazio usa o limite do servidor.",
       "none": "Nenhum"
     },
     "approvalMode": {
@@ -100,8 +103,7 @@
       "choose": "Escolher",
       "edit": "Editar",
       "close": "Fechar",
-      "save": "Salvar",
-      "restore": "Restaurar"
+      "save": "Salvar"
     },
     "actions": {
       "menuNamed": "Mais ações para {name}"
@@ -117,53 +119,49 @@
       "title": "Novo agente",
       "nameRequired": "O nome é obrigatório."
     },
-    "approval": {
-      "pin": "PIN de confirmação",
-      "token": "Credencial de aprovação",
-      "save": "Aprovar"
-    },
     "limits": {
       "teamRun": "Execução de time",
       "test": "Teste"
     },
     "settings": {
       "maxDepth": {
-        "label": "Profundidade da delegação",
-        "help": "Quantos níveis uma execução de time pode delegar abaixo da raiz."
+        "label": "Níveis de delegação",
+        "help": "Quantos níveis abaixo do agente principal podem ser chamados."
       },
       "maxChildren": {
-        "label": "Filhos por agente",
-        "help": "Quantos agentes um agente pode chamar numa execução de time."
+        "label": "Chamadas por agente",
+        "help": "Quantos agentes cada agente pode chamar."
       },
       "maxSteps": {
         "label": "Passos por agente",
-        "help": "Quantos turnos um agente de uma execução de time pode dar."
+        "help": "Quantos turnos cada agente pode dar."
       },
       "maxTokens": {
         "label": "Tokens da execução",
-        "help": "Tokens que uma execução de time pode gastar no total."
+        "help": "Total de tokens que uma execução pode gastar."
       },
       "maxOutputTokens": {
-        "label": "Limite de saída de uma chamada",
-        "help": "Tokens de saída que uma chamada recebe quando o agente não define um."
+        "label": "Limite de saída (tokens)",
+        "help": "Tokens de uma resposta quando o agente não define o seu."
       },
       "testCalls": {
-        "label": "Chamadas por minuto",
-        "help": "Testes de um agente a cada minuto."
+        "label": "Testes por minuto",
+        "help": "Quantos testes de um agente cabem em um minuto."
       },
       "testSpend": {
         "label": "Custo por minuto",
-        "help": "Custo dos testes de um agente a cada minuto."
+        "help": "Quanto os testes de um agente podem custar em um minuto, na moeda do provedor."
       }
     },
     "use": {
       "reserves": "Se o modelo falhar",
       "reservesNone": "Nenhum",
+      "reservesSeparator": ", depois ",
       "notes": "Notas e handoff",
       "notesNone": "Nenhum",
       "notesCount": "{n} de 2 textos",
       "tools": "Ferramentas",
-      "toolsExceptCount": "Todas as ferramentas, exceto {n}",
+      "toolsExceptCount": "Todas, exceto {n}",
       "toolsCount": "{n} escolhidas",
       "toolsNone": "Nenhuma ferramenta",
       "skills": "Habilidades",
@@ -172,7 +170,7 @@
     },
     "reserves": {
       "title": "Se o modelo falhar",
-      "hint": "Tentados nesta ordem quando o modelo principal falha. Ambos vazios é Nenhum: quem faz o agente decide.",
+      "hint": "Estes modelos são tentados nesta ordem quando o principal falha. Se os dois ficarem vazios, nenhum outro é tentado.",
       "first": "Primeira reserva",
       "second": "Segunda reserva",
       "main": "Igual ao modelo principal.",
@@ -192,34 +190,40 @@
     "tools": {
       "title": "Ferramentas",
       "all": "Todas as ferramentas",
-      "except": "Todas as ferramentas, exceto",
-      "only": "Somente estas"
+      "except": "Todas, exceto as marcadas",
+      "only": "Somente as marcadas",
+      "allHint": "O agente pode usar todas as ferramentas, também as que forem instaladas depois."
     },
     "skills": {
       "title": "Habilidades"
     },
     "picker": {
       "mode": "Modo da lista",
-      "search": "Buscar",
+      "searchTools": "Buscar ferramentas",
+      "searchSkills": "Buscar habilidades",
       "empty": "Nenhum resultado.",
       "missingDescription": "Não existe mais",
-      "skillsHint": "Nenhuma escolhida significa todas as habilidades."
+      "skillsHint": "Nenhuma marcada: pode usar todas.",
+      "count": "{n} marcadas"
     },
     "versions": {
       "title": "Versões",
       "action": "Versões",
       "inUse": "Em uso",
-      "restore": "Restaurar",
+      "hint": "Compara a versão escolhida com o que está na tela.",
+      "restore": "Restaurar versão {n}",
       "loading": "Carregando versões…",
       "empty": "Nenhuma versão foi publicada ainda."
     },
     "bench": {
-      "title": "Teste",
-      "cost": "Este teste chama o modelo e tem custo. Não usa ferramentas.",
+      "title": "Testar {name}",
+      "cost": "O teste chama o modelo e tem custo. O agente não usa ferramentas nele.",
       "prompt": "Mensagem",
       "placeholder": "Envie uma mensagem ao agente",
-      "run": "Rodar teste",
-      "meta": "{provider} / {model} · {tokens} tokens · {cost} {currency}",
+      "answer": "Resposta",
+      "run": "Testar",
+      "again": "Testar de novo",
+      "meta": "{model}, pelo {provider}. {tokens} tokens, {cost} {currency}.",
       "reserve": "Uma reserva respondeu: {provider} / {model}"
     },
     "value": {
@@ -227,145 +231,128 @@
       "no": "Não"
     },
     "tree": {
+      "title": "Times",
+      "search": "Buscar times",
       "action": {
         "cancel": "Cancelar",
-        "create": "Criar hierarquia",
-        "delete": "Eliminar hierarquia",
-        "new": "Nova hierarquia",
-        "save": "Guardar alterações"
+        "create": "Criar",
+        "delete": "Excluir time",
+        "new": "Novo time",
+        "run": "Executar",
+        "runAlone": "Executar sem time",
+        "save": "Salvar"
       },
       "add": {
-        "agent": "Subagente",
+        "agent": "Agente",
         "agentPlaceholder": "Escolha um agente",
-        "button": "Adicionar subagente",
-        "parent": "Adicionar sob",
-        "root": "Raiz"
+        "button": "Adicionar",
+        "parent": "Chamado por"
       },
-      "agents": "Agentes",
       "delete": {
-        "aria": "Confirmação de eliminação da hierarquia",
-        "confirm": "Eliminar equipa",
-        "prompt": "Eliminar \"{name}\" e todos os seus nós? Esta ação é irreversível.",
-        "title": "Eliminar equipa",
-        "text": "Eliminar esta equipa e todos os seus lugares? Esta ação é irreversível."
-      },
-      "discard": {
-        "aria": "Descartar alterações não guardadas",
-        "cancel": "Continuar a editar",
-        "confirm": "Descartar alterações",
-        "prompt": "Tem alterações não guardadas. Descartá-las?"
+        "confirm": "Excluir time",
+        "title": "Excluir time",
+        "text": "Exclui este time e todos os seus lugares? Não dá para desfazer."
       },
       "empty": {
-        "text": "Crie uma hierarquia para escolher um orquestrador e delegar em subagentes.",
-        "title": "Ainda não existem hierarquias"
+        "title": "Nenhum time ainda",
+        "text": "Um time tem um agente principal e os agentes que ele pode chamar."
       },
       "field": {
         "description": "Descrição",
-        "instructions": "Substituição de instruções",
-        "label": "Etiqueta",
-        "maxDepth": "Profundidade máxima de delegação",
-        "maxNodes": "Máximo de nós",
+        "instructions": "Instruções neste time",
+        "instructionsHelp": "Entram depois das instruções do agente quando este time roda.",
+        "label": "Nome neste time",
+        "maxDepth": "Níveis de delegação",
+        "maxNodes": "Máximo de agentes",
         "name": "Nome",
-        "root": "Orquestrador (agente raiz)",
-        "rootPlaceholder": "Escolha o orquestrador"
+        "root": "Agente principal",
+        "rootHelp": "Recebe o pedido e chama os outros."
       },
       "issues": {
-        "title": "Esta alteração foi rejeitada"
+        "title": "Esta alteração foi recusada"
       },
       "list": {
-        "depth": "profundidade",
-        "nodes": "nós",
-        "title": "Hierarquias"
+        "agents": "{n} agentes",
+        "label": "Times"
       },
       "metadata": {
-        "unsaved": "Alterações não guardadas"
-      },
-      "nav": {
-        "label": "Navegação de hierarquias"
+        "unsaved": "Alterações não salvas"
       },
       "new": {
-        "title": "Nova hierarquia"
+        "title": "Novo time"
       },
-      "noAgents": "Ainda sem agentes. Crie um no separador Agentes primeiro.",
+      "noAgents": "Crie um agente primeiro.",
+      "node": {
+        "level": "Agente escolhido, no nível {n}",
+        "root": "Principal",
+        "ownText": "Com instruções do time"
+      },
       "remove": {
-        "aria": "Confirmação de remoção do nó",
         "confirm": "Remover",
-        "prompt": "Remover este nó e toda a sua subárvore?",
-        "title": "Remover lugar",
-        "text": "Remover este lugar e o seu ramo?"
+        "text": "Os agentes que ele chama também saem do time. Os agentes não são excluídos.",
+        "title": "Remover agente do time"
       },
-      "resolved": {
-        "detail": {
-          "agent": "Agente",
-          "depth": "Profundidade",
-          "empty": "Selecione um agente no grafo para o inspecionar.",
-          "instructions": "Instruções",
-          "label": "Agente selecionado",
-          "model": "Modelo",
-          "provider": "Fornecedor",
-          "tools": "Ferramentas"
-        },
-        "empty": "Ainda não existem nós resolvidos.",
-        "hint": "Cada cartão é um agente. Clique ou pressione Enter num cartão para o inspecionar; desloque a área para alcançar níveis mais profundos.",
-        "label": "Hierarquia resolvida",
-        "loading": "A resolver a árvore…",
-        "noInstructions": "Sem substituição de instruções",
-        "refresh": "Atualizar",
-        "run": "Executar esta equipa",
-        "title": "Árvore resolvida"
-      },
-      "select": {
-        "text": "Escolha uma hierarquia na lista ou crie uma nova.",
-        "title": "Selecione uma hierarquia"
-      },
+      "resolveError": "Não foi possível resolver o time: {reason}",
       "status": {
-        "created": "Hierarquia criada",
-        "deleted": "Hierarquia eliminada",
-        "nodeAdded": "Subagente adicionado",
-        "nodeRemoved": "Nó removido",
-        "nodeSaved": "Nó atualizado",
-        "saved": "Hierarquia guardada"
+        "created": "Time criado",
+        "deleted": "Time excluído",
+        "nodeAdded": "Agente adicionado",
+        "nodeRemoved": "Agente removido",
+        "nodeSaved": "Agente atualizado",
+        "saved": "Time salvo"
       },
-      "subtitle": "Construa a árvore orquestrador → subagentes, defina instruções por agente e o limite de profundidade, e depois execute-a.",
-      "teamRun": "Execução em equipa",
-      "title": "Hierarquias de agentes",
+      "summary": "{n} de {max} agentes, em {levels} níveis",
+      "data": "Dados do time",
       "tree": {
-        "empty": "O agente raiz está pronto. Adicione subagentes para construir a árvore.",
-        "instructions": "Instruções",
-        "instructionsBadge": "instruções",
-        "label": "Nós da hierarquia",
-        "moveDown": "Mover nó para baixo",
+        "label": "Agentes do time",
+        "title": "Quem chama quem",
         "moveUp": "Mover nó para cima",
-        "remove": "Remover",
-        "root": "raiz",
-        "title": "Árvore da hierarquia"
+        "moveDown": "Mover nó para baixo"
+      },
+      "loadError": "Não foi possível carregar os times: {reason}",
+      "noMatch": "Nenhum time corresponde à busca.",
+      "fact": {
+        "provider": "Provedor",
+        "model": "Modelo",
+        "tools": "Ferramentas"
       }
     },
     "run": {
+      "title": "Execução de time",
+      "subtitle": "Faça um pedido ao agente principal; ele chama os outros agentes do time.",
+      "backAgents": "Voltar aos agentes",
+      "empty": {
+        "title": "Nenhuma execução ainda",
+        "text": "Escreva o pedido e clique em Executar. Os agentes chamados e a conversa de cada um aparecem aqui."
+      },
+      "agents": "Agentes",
       "status": {
         "stopped": "Interrompido",
         "cancelled": "Cancelado",
         "done": "Concluído",
         "error": "Erro",
-        "idle": "Inativo",
         "interrupted": "Interrompido",
-        "running": "Em execução"
+        "running": "Em execução",
+        "waiting": "Esperando aprovação"
       },
       "action": {
         "run": "Executar",
         "stop": "Parar"
       },
-      "back": "Agentes",
       "budget": {
         "exceeded": "Orçamento de tokens excedido"
       },
       "child": {
         "status": "Estado do subagente"
       },
+      "approvals": {
+        "title": "Esperando aprovação",
+        "open": "Abrir conversa"
+      },
       "conversation": {
+        "of": "Conversa de {name}",
         "empty": "Ainda sem mensagens.",
-        "loading": "A carregar conversa…",
-        "title": "Conversa"
+        "loading": "Carregando conversa…"
       },
       "delegation": {
         "marker": "Delegado a"
@@ -374,16 +361,15 @@
         "title": "Não foi possível concluir a execução"
       },
       "field": {
-        "orchestrator": "Agente orquestrador",
+        "orchestrator": "Agente principal",
         "orchestratorPlaceholder": "Escolha um agente",
         "request": "Pedido",
         "workspace": "Workspace",
         "workspacePlaceholder": "Escolha um workspace"
       },
-      "hierarchy": "Equipa",
-      "noAgents": "Não há agentes disponíveis. Crie um no separador Agentes primeiro.",
+      "noAgents": "Nenhum agente disponível. Crie um na aba Agentes primeiro.",
       "placeholder": {
-        "request": "Descreva o que a equipa deve fazer"
+        "request": "Descreva o que o time deve fazer"
       },
       "role": {
         "assistant": "Agente",
@@ -392,31 +378,14 @@
         "user": "Você"
       },
       "stream": {
-        "closed": "Fluxo fechado",
-        "connecting": "A ligar…",
-        "error": "Erro no fluxo",
-        "idle": "Sem ligação",
-        "live": "Ao vivo"
+        "lost": "A conexão caiu. Reconectando…"
       },
-      "subtitle": "Peça ao orquestrador para distribuir trabalho pela equipa de agentes.",
-      "title": "Execução em equipa",
       "tool": {
         "call": "Chamada de ferramenta",
         "result": "Resultado da ferramenta"
       },
-      "tree": {
-        "depth": "profundidade",
-        "empty": "Execute um pedido para ver o agente principal e as suas delegações.",
-        "title": "Árvore de delegação"
-      },
       "usage": {
-        "input": "entrada",
-        "label": "Tokens",
-        "output": "saída"
-      },
-      "approvals": {
-        "title": "À espera de aprovação",
-        "open": "Abrir conversa"
+        "line": "{input} tokens de entrada e {output} de saída"
       }
     }
   }

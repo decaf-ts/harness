@@ -33,6 +33,7 @@
         [className]="resolvedTheme().input"
         data-testid="agents-create-role"
         autocomplete="off"
+        [placeholder]="'agents.field.rolePlaceholder' | translate"
         [value]="role()"
         (inputEvent)="role.set(textOf($event))"
         (keydown.enter)="submit()"

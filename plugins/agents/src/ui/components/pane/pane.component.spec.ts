@@ -17,6 +17,9 @@ import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
+import { leaveEditor, patchRanges, typeInto } from "../../testing/editor";
+
+patchRanges();
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -70,6 +73,15 @@ const click = async (id: string): Promise<void> => {
 };
 const field = (testId: string): HTMLInputElement | HTMLTextAreaElement =>
   byId(testId)!.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
+const typeEditor = async (testId: string, value: string): Promise<void> => {
+  await until(() => expect(byId(testId)?.querySelector(".cm-editor")).not.toBeNull());
+  typeInto(testId, value);
+  await settle();
+};
+const leaveEditorField = async (testId: string): Promise<void> => {
+  leaveEditor(testId);
+  await settle();
+};
 const type = async (target: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> => {
   target.value = value;
   target.dispatchEvent(new Event("input", { bubbles: true }));
@@ -176,9 +188,8 @@ describe("the agent pane", () => {
     // A save on its way lands in the agent it was made for, also after another agent is selected.
     let answer!: (row: AgentProfileView) => void;
     transport['update'].mockImplementationOnce(() => new Promise((resolve) => (answer = resolve as never)));
-    const persona = field("agents-persona-input");
-    await type(persona, "You review work.");
-    await leave(persona);
+    await typeEditor("agents-persona-input", "You review work.");
+    await leaveEditorField("agents-persona-input");
     await until(() => expect(transport['update']).toHaveBeenLastCalledWith("a", { persona: "You review work." }, {}));
     row("b")!.click();
     await settle();
@@ -215,8 +226,8 @@ describe("the agent pane", () => {
     await settle();
     transport['publish'].mockRejectedValueOnce(new HarnessError('Agent "a" is invalid and cannot be published', "AgentProfileValidationError", 422));
     await click("agents-publish");
-    await until(() => expect(byId("agents-field-error-persona")).not.toBeNull());
-    expect(byId("agents-field-error-persona")!.textContent).toContain("cannot be published");
+    await until(() => expect(byId("agents-persona-input-error")).not.toBeNull());
+    expect(byId("agents-persona-input-error")!.textContent).toContain("cannot be published");
   });
 
   it("C50 asks before it deletes", async () => {
@@ -274,7 +285,7 @@ describe("the agent pane", () => {
     expect(state.current()!.model).toBe("claude-sonnet");
 
     // Back to the default of the application: one change with both fields empty.
-    await pick("agents-main-provider", "Default of the application (gpt-5)");
+    await pick("agents-main-provider", "Default (gpt-5)");
     await until(() => expect(transport['update']).toHaveBeenCalledTimes(3));
     expect(transport['update']).toHaveBeenLastCalledWith("a", { provider: "", model: "" }, {});
     await until(() => expect(state.current()!.provider).toBe(""));

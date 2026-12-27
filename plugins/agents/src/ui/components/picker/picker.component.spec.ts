@@ -152,21 +152,21 @@ describe("the tools and skills windows", () => {
     byId("agents-picker-mode")!.querySelector<HTMLElement>('[role="combobox"]')!.click();
     await settle();
     const ways = all('[role="option"]').map((entry) => entry.textContent!.trim());
-    expect(ways).toEqual(["Every tool", "Every tool, except", "Only these"]);
-    all('[role="option"]').find((entry) => entry.textContent!.trim() === "Every tool, except")!.click();
+    expect(ways).toEqual(["Every tool", "All, except the ticked", "Only the ticked"]);
+    all('[role="option"]').find((entry) => entry.textContent!.trim() === "All, except the ticked")!.click();
     await settle();
     await tick("fs_write");
     button("agents-picker-save").click();
     await until(() => expect(transport['update']).toHaveBeenLastCalledWith("a", { toolsMode: "except", tools: ["fs_write"] }, {}));
     await until(() => expect(byId("agents-picker-modal")?.querySelector('[role="dialog"]')).toBeNull());
-    await until(() => expect(byId("agents-tools-value")!.textContent).toContain("Every tool, except 1"));
+    await until(() => expect(byId("agents-tools-value")!.textContent).toContain("All, except 1"));
   });
 
   it("C55 chooses skills", async () => {
     await mount();
     button("agents-open-skills").click();
     await until(() => expect(byId("agents-picker-row-deploy")).not.toBeNull());
-    expect(byId("agents-picker-modal")!.textContent).toContain("None chosen means every skill.");
+    expect(byId("agents-picker-modal")!.textContent).toContain("None ticked: it may use all.");
     expect(byId("agents-picker-row-deploy")!.textContent).toContain("Deploys the release");
     expect(byId("agents-picker-row-review")!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
     await tick("review");

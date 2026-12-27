@@ -1,11 +1,11 @@
 /**
  * @module harness-agents/ui/components/pane
- * @description Header, form and save notice of the selected agent.
+ * @description Header and form of the selected agent.
  * @summary The right position of the agents section. `part="header"`: initials, name, state of
- * publication, Publish, the menu with Delete and the question of a removal. `part="body"`: the
- * groups of fields (identity, model, instructions, what it may use, behaviour) that save each
- * change by themselves; the approval question draws its label and field with the library controls.
- * `part="status"`: the save notice, the failed save with Retry and a refused action.
+ * publication (or the saving notice), Publish, Test, the menu with Versions and Delete, and right
+ * under it the notices: the failed save with Retry, a refused action and the approval question.
+ * `part="body"`: one column, no cards: instructions, model, what it may use and identity, saving
+ * each change by themselves; the five windows live outside that column so they add no gap.
  */
 import {
   ChangeDetectionStrategy,
@@ -21,6 +21,7 @@ import {
   model,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import {
@@ -29,6 +30,7 @@ import {
   DcfCheckboxComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
+  DcfLabelComponent,
   DcfSelectComponent,
   DcfSpinnerComponent,
   DcfTextAreaComponent,
@@ -40,11 +42,11 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessApprovalQuestionComponent,
   DcfHarnessMenuComponent,
-  DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsDeleteDialogComponent,
   DcfHarnessSettingsItemComponent,
+  DcfHarnessTextEditorComponent,
 } from "@decaf-ts/harness-core/ui";
-import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
+import type { IHarnessMenuItem, IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
 import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
@@ -104,12 +106,13 @@ type PaneField =
     DcfHarnessAgentsVersionsComponent,
     DcfHarnessMenuComponent,
     DcfHarnessApprovalQuestionComponent,
-    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsDeleteDialogComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessTextEditorComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
-      DcfSelectComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
     DcfSpinnerComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
@@ -120,8 +123,8 @@ type PaneField =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, OnDestroy {
-  /** Which part to draw: header, body or status. */
-  readonly part = input<"header" | "body" | "status">("header");
+  /** Which part to draw: header with its notices, or body. */
+  readonly part = input<"header" | "body">("header");
   /** Theme override, merged one level over the default slots. */
   readonly theme = input<Partial<IHarnessAgentsPaneTheme>>();
   protected readonly resolvedTheme = computed<IHarnessAgentsPaneTheme>(() => ({
@@ -142,6 +145,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   protected readonly state = inject(DcfHarnessAgentsService);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly personaEditor = viewChild(DcfHarnessTextEditorComponent);
 
   protected readonly agent = this.state.current;
   protected readonly window = this.state.window;
@@ -189,8 +193,20 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
       model ? `${provider ? `${provider} / ` : ""}${model}` : "";
     const first = pair(agent.cheapProvider, agent.cheapModel);
     const second = pair(agent.fallbackProvider, agent.fallbackModel);
-    return [first, second].filter(Boolean).join(" → ") || this.translate.instant("agents.use.reservesNone");
+    const separator = this.translate.instant("agents.use.reservesSeparator");
+    return [first, second].filter(Boolean).join(separator) || this.translate.instant("agents.use.reservesNone");
   });
+
+  /** Theme of a row of the body: no side inset, a line below. */
+  protected readonly rowTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
+    root: this.resolvedTheme().row,
+    control: this.resolvedTheme().rowControl,
+  }));
+  /** Theme of the last row of a section: no line below. */
+  protected readonly rowLastTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
+    root: this.resolvedTheme().rowLast,
+    control: this.resolvedTheme().rowControl,
+  }));
 
   /** What is chosen now as notes and handoff. */
   protected readonly notesSummary = computed(() => {
@@ -272,6 +288,8 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
       if (this.state.create().open || this.state.focus() === null) return;
       const request = this.state.focus();
       if (!request) return;
+      // The instructions are a text editor: the focus waits until CodeMirror is mounted.
+      if (request.field === "persona" && !this.personaEditor()?.ready()) return;
       untracked(() => {
         setTimeout(() => {
           this.focusField(request.field);
@@ -473,9 +491,11 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
 
   /** Focuses the field an action asked for, in the instance that draws it. */
   private focusField(field: "persona" | "name"): void {
-    const selector =
-      field === "persona" ? '[data-testid="agents-persona-input"] textarea' : '[data-testid="agents-name-input"] input';
-    this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+    if (field === "persona") {
+      this.personaEditor()?.focus();
+      return;
+    }
+    this.host.nativeElement.querySelector<HTMLElement>('[data-testid="agents-name-input"] input')?.focus();
   }
 
   /** Focuses the selected agent in the list, or the New agent button when the list is empty. */

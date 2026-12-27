@@ -1,15 +1,17 @@
 /**
  * @module harness-agents/ui/components/versions
  * @description The window "Versions": the published versions of an agent, what changed from one to the draft, and Restore.
- * @summary Newest first, with number and date; the one in use is marked. The chosen version is
- * compared with the draft on screen in the inline text diff of the core. Restore copies that
- * content onto the draft: the version in use stays until Publish. A refused Restore shows its
- * reason over the list and keeps the list and the difference on screen. Close leaves without a
- * question.
+ * @summary Newest first, with number and date without seconds; the one in use is marked as text.
+ * The chosen version is compared with the draft on screen in the inline text diff of the core, in
+ * two columns that scroll alone. Restore copies that content onto the draft and is off when the
+ * version equals what is on the screen: the version in use stays until Publish. A refused Restore
+ * shows its reason over the list and keeps the list and the difference on screen. Close leaves
+ * without a question.
  */
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -69,6 +71,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
   readonly closed = output<void>();
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
   protected readonly shown = linkedSignal(() => this.open());
   protected readonly versions = signal<readonly AgentProfileVersionView[]>([]);
@@ -120,6 +123,9 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
       this.versions.set(versions);
       const use = agent.publishedRevision;
       this.selected.set(versions.find((version) => version.revision === use)?.revision ?? versions[0]?.revision ?? null);
+      setTimeout(() =>
+        this.host?.nativeElement.querySelector<HTMLElement>('[data-testid^="agents-version-"] button')?.focus()
+      );
     } catch (failure: unknown) {
       this.error.set(reasonOf(failure));
     } finally {
@@ -127,9 +133,22 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
     }
   }
 
-  /** Date of a version, in the language of the page. */
+  /** Whether Restore is off: nothing chosen, a Restore on its way, or the version equals the screen. */
+  protected readonly restoreDisabled = computed(
+    () => this.selected() === null || this.restoring() || this.previous() === this.current()
+  );
+  /** Version the Restore button names. */
+  protected readonly restoreRevision = computed(() => this.selected() ?? this.inUse());
+
+  /** Date of a version, in the language of the page, without seconds. */
   protected dateOf(version: AgentProfileVersionView): string {
-    return new Date(version.createdAt).toLocaleString(this.translate.getCurrentLang() || undefined);
+    return new Date(version.createdAt).toLocaleString(this.translate.getCurrentLang() || undefined, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
 
   /** Chooses the version shown in the difference. */
