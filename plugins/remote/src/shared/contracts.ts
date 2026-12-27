@@ -67,6 +67,24 @@ export interface RemoteRequestView {
   readonly timeLeftMs: number;
 }
 
+/** The download of the tunnel program, when it is offered and not found. */
+export interface RemoteDownloadView {
+  readonly version: string;
+  readonly source: string;
+  readonly bytes: number;
+  readonly state:
+    | "absent"
+    | "downloading"
+    | "verifying"
+    | "extracting"
+    | "authorizing"
+    | "ready"
+    | "failed";
+  readonly progress: number;
+  /** Why the download failed, when it did. */
+  readonly code?: string;
+}
+
 /** The state the screen reads from `GET /remote/state`; never a secret. */
 export interface RemoteState {
   readonly status: RemoteStatus;
@@ -81,6 +99,10 @@ export interface RemoteState {
   readonly pin: boolean;
   /** When the one entry code ends, or null when none is current. */
   readonly qrExpiresAt: number | null;
+  /** Whether a Cloudflare tunnel token is in the vault; never the token. */
+  readonly tokenSaved: boolean;
+  /** The download of `cloudflared` when this way is chosen and no program was found. */
+  readonly download: RemoteDownloadView | null;
   /** How much admitted devices may do now. */
   readonly access: RemoteAccess;
   /** True when this answer is shown to an admitted device (the page offers Leave). */

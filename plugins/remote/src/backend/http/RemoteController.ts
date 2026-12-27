@@ -133,6 +133,35 @@ export class RemoteController {
     return this.service().setPin(body?.on, this.context);
   }
 
+  /** Saves the Cloudflare tunnel token in the vault; empty text keeps it. */
+  @Put("tunnel-token")
+  async setTunnelToken(
+    @Body() body: { token?: unknown } = {},
+    @Headers() headers: ApprovalAccessHeaders = {},
+    @Res({ passthrough: true }) response?: HeaderWriter
+  ): Promise<{ saved: boolean }> {
+    await requireApproval(headers);
+    response?.setHeader("cache-control", "no-store");
+    return this.service().setTunnelToken(body?.token, this.context);
+  }
+
+  /** Starts the download of cloudflared after the acceptance; answers 202 with the state. */
+  @Post("cloudflared")
+  @HttpCode(202)
+  async startCloudflared(
+    @Body() body: { accepted?: unknown } = {},
+    @Headers() headers: ApprovalAccessHeaders = {}
+  ): Promise<RemoteState> {
+    await requireApproval(headers);
+    return this.shown(this.service().startCloudflaredDownload(body?.accepted, this.context), headers);
+  }
+
+  /** Cancels the cloudflared download and answers the state. */
+  @Delete("cloudflared")
+  cancelCloudflared(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().cancelCloudflaredDownload(this.context), headers);
+  }
+
   /** Admits or denies a waiting request to enter. */
   @Post("requests/:id")
   @HttpCode(200)

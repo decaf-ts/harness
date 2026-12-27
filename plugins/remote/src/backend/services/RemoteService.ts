@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type {
+  RemoteDownloadView,
   RemoteMissing,
   RemoteQrView,
   RemoteState,
@@ -31,8 +32,13 @@ import { RemoteSettingsService } from "./RemoteSettingsService.js";
 import { TailscaleWay } from "../ways/TailscaleWay.js";
 import {
   CLOUDFLARED_DESTINATION,
+  CLOUDFLARED_PLAN_ID,
+  CLOUDFLARED_VERSION,
   CloudflareWay,
+  cloudflaredInstallPlan,
   cloudflaredRelease,
+  cloudflaredReleaseUrl,
+  type RemoteInstallStateLike,
   type RemoteInstallerLike,
 } from "../ways/CloudflareWay.js";
 import type { ConnectionWay, WayChild } from "../ways/way.js";
@@ -90,8 +96,6 @@ export interface RemoteServiceOptions {
   readonly platform?: NodeJS.Platform;
   /** Secret vault that holds the tunnel token. */
   readonly secrets?: RemoteSecretStoreLike;
-  /** Installer of the external program of the named tunnel. */
-  readonly installer?: RemoteInstallerLike;
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
@@ -226,6 +230,12 @@ export class RemoteService extends Service {
   private configured = false;
   /** Bumped by configure, stop and shutdown so an older start leaves nothing behind. */
   private generation = 0;
+  private installer?: RemoteInstallerLike;
+  private unregisterInstaller?: () => void;
+  /** One disk probe of the tunnel program per start, save or end of a download. */
+  private cloudflaredPresent?: boolean;
+  private tokenSaved?: boolean;
+  private downloadPoll?: ReturnType<typeof setInterval>;
 
   constructor() {
     super();
@@ -233,6 +243,12 @@ export class RemoteService extends Service {
 
   /** Receives the environment builder and test hooks from the bundle. */
   configure(options: RemoteServiceOptions = {}): void {
+    this.stopDownloadPoll();
+    this.unregisterInstaller?.();
+    this.unregisterInstaller = undefined;
+    this.installer = undefined;
+    this.cloudflaredPresent = undefined;
+    this.tokenSaved = undefined;
     this.options = options;
     this.configured = true;
     this.generation += 1;
@@ -252,6 +268,30 @@ export class RemoteService extends Service {
     this.running = undefined;
     this.endCode();
     this.devices().configureDisconnect((id) => this.handle?.disconnect(id));
+  }
+
+  /**
+   * @description Take the installer of the host and register the tunnel program plan for this system
+   * @param {RemoteInstallerLike} [installer] - the host installer, when present.
+   * @return {function(): void} disposer: unregisters the plan and ends its timer.
+   * @method
+   */
+  attachInstaller(installer?: RemoteInstallerLike): () => void {
+    this.unregisterInstaller?.();
+    this.unregisterInstaller = undefined;
+    this.installer = installer;
+    this.cloudflaredPresent = undefined;
+    this.stopDownloadPoll();
+    const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
+    const unregister = installer && release ? installer.register(cloudflaredInstallPlan(release)) : undefined;
+    this.unregisterInstaller = unregister;
+    return () => {
+      unregister?.();
+      if (this.unregisterInstaller === unregister) this.unregisterInstaller = undefined;
+      if (this.installer === installer) this.installer = undefined;
+      this.stopDownloadPoll();
+      this.cloudflaredPresent = undefined;
+    };
   }
 
   private settingsService(): RemoteSettingsService {
@@ -300,6 +340,8 @@ export class RemoteService extends Service {
     const devices = await this.devices().views(...args);
     const codes = this.codes();
     const pin = await codes.pinEnabled(...args);
+    const tokenSaved = await this.tunnelTokenSaved();
+    const download = await this.downloadView(settings);
     return {
       status: this.status,
       way: this.running?.way ?? settings.way,
@@ -311,6 +353,8 @@ export class RemoteService extends Service {
       terminal: settings.terminal,
       pin,
       qrExpiresAt: codes.qrExpiresAt(),
+      tokenSaved,
+      download,
       access: settings.access,
       device: false,
       devices,
@@ -344,6 +388,7 @@ export class RemoteService extends Service {
     const before = await this.currentSettings(...args);
     const saved = await this.settingsService().update(patch, ...args);
     this.applySettings(saved);
+    this.cloudflaredPresent = undefined;
     if (saved.access === "limited" && before.terminal && !saved.terminal) {
       // Turning the terminal switch off cuts the open terminal/other device connections.
       const devices = await this.devices().views(...args);
@@ -410,6 +455,106 @@ export class RemoteService extends Service {
   }
 
   /**
+   * @description Save the Cloudflare tunnel token in the vault
+   * @summary Empty text keeps the token already saved; the token is never logged or returned.
+   * @param {unknown} token - the token text.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<{ saved: boolean }>} whether a token is saved now.
+   * @throws {RemoteValidationError} 400 when the token is not text or has invalid characters.
+   * @throws {RemoteError} 503 when the vault is not available.
+   * @method
+   */
+  async setTunnelToken(token: unknown, ...args: MaybeContextualArg<any>): Promise<{ saved: boolean }> {
+    const { log } = (await this.logCtx(args, "setTunnelToken", true)).for(this.setTunnelToken);
+    if (typeof token !== "string") {
+      throw new RemoteValidationError("The tunnel token must be text");
+    }
+    if (token.length === 0) {
+      return { saved: await this.tunnelTokenSaved() };
+    }
+    if (token.length > 4_096 || !/^[A-Za-z0-9+/=_-]+$/.test(token)) {
+      throw new RemoteValidationError("The tunnel token has characters a token does not have");
+    }
+    const secrets = this.options.secrets;
+    if (!secrets) {
+      throw new RemoteError("The secret vault is not available", "RemoteVaultError", 503);
+    }
+    try {
+      await secrets.store(TUNNEL_TOKEN_SECRET, token);
+    } catch (error: unknown) {
+      if (!invalidSecretName(error)) throw error;
+      await secrets.store(TUNNEL_TOKEN_VAULT_FALLBACK, token);
+    }
+    this.tokenSaved = true;
+    log.info("Saved the tunnel token");
+    this.notifyChanged();
+    return { saved: true };
+  }
+
+  /**
+   * @description Start the download of the tunnel program after the acceptance
+   * @param {unknown} accepted - must be true.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state with the download.
+   * @throws {RemoteValidationError} 400 without the acceptance.
+   * @throws {RemoteConflictError} 409 when it is already there, not offered or no installer.
+   * @method
+   */
+  async startCloudflaredDownload(accepted: unknown, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    const { log } = (await this.logCtx(args, "startCloudflaredDownload", true)).for(
+      this.startCloudflaredDownload
+    );
+    if (accepted !== true) {
+      throw new RemoteValidationError(
+        "Downloading cloudflared needs the owner's acceptance because it comes from the network"
+      );
+    }
+    const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
+    if (!release) {
+      throw new RemoteConflictError("The cloudflared download is not offered for this system");
+    }
+    const installer = this.installer;
+    if (!installer) {
+      throw new RemoteConflictError("The installer is not available");
+    }
+    this.cloudflaredPresent = undefined;
+    const settings = await this.currentSettings(...args);
+    if (await this.cloudflaredFound(settings)) {
+      throw new RemoteConflictError("cloudflared is already installed");
+    }
+    let started: RemoteInstallStateLike;
+    try {
+      started = installer.start(CLOUDFLARED_PLAN_ID);
+    } catch (error: unknown) {
+      throw new RemoteConflictError(errorMessage(error));
+    }
+    this.startDownloadPoll();
+    log.info("Started the cloudflared download", { state: started.state });
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  /**
+   * @description Cancel the download of the tunnel program and leave nothing behind
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state after the cancel.
+   * @method
+   */
+  async cancelCloudflaredDownload(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    const { log } = (await this.logCtx(args, "cancelCloudflaredDownload", true)).for(
+      this.cancelCloudflaredDownload
+    );
+    if (this.installer) {
+      await this.installer.cancel(CLOUDFLARED_PLAN_ID).catch(() => undefined);
+    }
+    this.stopDownloadPoll();
+    this.cloudflaredPresent = undefined;
+    log.info("Cancelled the cloudflared download");
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  /**
    * @description Start remote control
    * @summary The built page and the way are checked first; nothing opens or
    * runs while one is missing. A taken entry port answers 409 and leaves the
@@ -421,6 +566,7 @@ export class RemoteService extends Service {
    */
   async start(body?: { accepted?: unknown }, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
     if (this.starting) return this.starting;
+    this.cloudflaredPresent = undefined;
     const generation = this.generation;
     const settings = await this.settingsService().get(...args);
     this.applySettings(settings);
@@ -481,6 +627,7 @@ export class RemoteService extends Service {
 
   /** Closes the listener and ends the child without changing the stored `open` flag. */
   async shutdown(): Promise<void> {
+    this.stopDownloadPoll();
     this.endCode();
     this.disposed = true;
     this.generation += 1;
@@ -819,8 +966,11 @@ export class RemoteService extends Service {
         "The temporary Cloudflare address is not available in this version; choose the named tunnel"
       );
     }
-    const token = await this.readTunnelToken();
-    const installer = this.options.installer;
+    return this.cloudflareWay(settings, await this.readTunnelToken());
+  }
+
+  private cloudflareWay(settings: RemoteSettings, token?: string): CloudflareWay {
+    const installer = this.installer;
     const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
     return new CloudflareWay({
       path: this.options.path ?? process.env.PATH,
@@ -842,16 +992,98 @@ export class RemoteService extends Service {
 
   /** Reads the tunnel token from the vault; never logged or returned by state. */
   private async readTunnelToken(): Promise<string | undefined> {
+    if (this.tokenSaved === false) return undefined;
     const secrets = this.options.secrets;
-    if (!secrets) return undefined;
+    if (!secrets) {
+      this.tokenSaved = false;
+      return undefined;
+    }
     for (const name of [TUNNEL_TOKEN_SECRET, TUNNEL_TOKEN_VAULT_FALLBACK]) {
       try {
-        if (await secrets.exists(name)) return await secrets.retrieve(name);
+        if (await secrets.exists(name)) {
+          this.tokenSaved = true;
+          return await secrets.retrieve(name);
+        }
       } catch (error: unknown) {
-        if (!invalidSecretName(error)) return undefined;
+        if (!invalidSecretName(error)) {
+          this.tokenSaved = false;
+          return undefined;
+        }
       }
     }
+    this.tokenSaved = false;
     return undefined;
+  }
+
+  private async tunnelTokenSaved(): Promise<boolean> {
+    if (this.tokenSaved !== undefined) return this.tokenSaved;
+    return !!(await this.readTunnelToken());
+  }
+
+  /** Whether the tunnel program is found, probing the disk only once per start, save or end. */
+  private async cloudflaredFound(settings: RemoteSettings): Promise<boolean> {
+    if (this.cloudflaredPresent === undefined) {
+      this.cloudflaredPresent = this.cloudflareWay(settings).findBinary() !== undefined;
+    }
+    return this.cloudflaredPresent;
+  }
+
+  /** The download view while this way is chosen and no program was found. */
+  private async downloadView(settings: RemoteSettings): Promise<RemoteDownloadView | null> {
+    if (settings.way !== "cloudflare") return null;
+    const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
+    if (!release) return null;
+    if (await this.cloudflaredFound(settings)) return null;
+    let state: RemoteInstallStateLike = { id: CLOUDFLARED_PLAN_ID, state: "absent" };
+    if (this.installer) {
+      try {
+        state = await this.installer.state(CLOUDFLARED_PLAN_ID);
+      } catch {
+        state = { id: CLOUDFLARED_PLAN_ID, state: "absent" };
+      }
+    }
+    return {
+      version: CLOUDFLARED_VERSION,
+      source: cloudflaredReleaseUrl(release),
+      bytes: release.bytes,
+      state: state.state,
+      progress:
+        typeof state.progress === "number" ? state.progress : state.state === "ready" ? 1 : 0,
+      ...(state.code ? { code: state.code } : {}),
+    };
+  }
+
+  private startDownloadPoll(): void {
+    if (this.downloadPoll) return;
+    const timer = setInterval(() => {
+      void (async () => {
+        const installer = this.installer;
+        if (!installer) {
+          this.stopDownloadPoll();
+          return;
+        }
+        let state: RemoteInstallStateLike;
+        try {
+          state = await installer.state(CLOUDFLARED_PLAN_ID);
+        } catch {
+          this.stopDownloadPoll();
+          return;
+        }
+        this.notifyChanged();
+        if (state.state === "ready" || state.state === "failed" || state.state === "absent") {
+          this.stopDownloadPoll();
+          this.cloudflaredPresent = undefined;
+          this.notifyChanged();
+        }
+      })();
+    }, 500);
+    timer.unref?.();
+    this.downloadPoll = timer;
+  }
+
+  private stopDownloadPoll(): void {
+    if (this.downloadPoll) clearInterval(this.downloadPoll);
+    this.downloadPoll = undefined;
   }
 
   private async startInternal(

@@ -18,6 +18,8 @@ import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import { runWithDeviceOrigin } from "../../../src/backend/core/context/device-origin";
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
+import { makeFakeCloudflared } from "../../unit/plugins/remote/fake-cloudflared";
+import { cloudflaredRelease } from "../../../plugins/remote/src/backend/ways/CloudflareWay";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -46,15 +48,19 @@ const CREDENTIAL = "fake-approval-token-not-a-secret";
 
 const workRoot = mkdtempSync(join(tmpdir(), "harness-remote-it-"));
 const fake = makeFakeTailscale(join(workRoot, "fake"));
+const cloudflaredFake = makeFakeCloudflared(join(workRoot, "fake-cloudflared"));
 const originalPath = process.env.PATH ?? "";
+const basePath = `${fake.dir}${delimiter}${originalPath}`;
+const originalCloudflaredLog = process.env.FAKE_CLOUDFLARED_LOG;
 const originalHome = process.env.HARNESS__HOME;
 const originalToken = process.env.HARNESS__AUTH__TOKEN;
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__SECRETS__KEY_SECRET = "integration-only-master-key";
 process.env.HARNESS__HOME = join(workRoot, "home");
-process.env.PATH = `${fake.dir}${delimiter}${originalPath}`;
+process.env.PATH = basePath;
 process.env.FAKE_LOG = fake.log;
+process.env.FAKE_CLOUDFLARED_LOG = cloudflaredFake.log;
 process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
 process.env.FAKE_SERVE_STATUS = "{}";
 process.env.FAKE_SERVE = "ready";
@@ -74,6 +80,17 @@ function commands(): string[][] {
       .split("\n")
       .filter(Boolean)
       .map((line) => (JSON.parse(line) as { args: string[] }).args);
+  } catch {
+    return [];
+  }
+}
+
+function cloudflaredEntries(): Array<{ pid: number; args: string[]; tunnelVars: string[] }> {
+  try {
+    return readFileSync(cloudflaredFake.log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { pid: number; args: string[]; tunnelVars: string[] });
   } catch {
     return [];
   }
@@ -364,6 +381,8 @@ afterAll(async () => {
   else process.env.HARNESS__HOME = originalHome;
   if (originalToken === undefined) delete process.env.HARNESS__AUTH__TOKEN;
   else process.env.HARNESS__AUTH__TOKEN = originalToken;
+  if (originalCloudflaredLog === undefined) delete process.env.FAKE_CLOUDFLARED_LOG;
+  else process.env.FAKE_CLOUDFLARED_LOG = originalCloudflaredLog;
   await removeDir(workRoot);
 });
 
@@ -1683,6 +1702,284 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await mainJson("DELETE", "/remote/qr");
       await mainJson("PUT", "/remote/pin", { on: false });
     }
+  });
+  it("C37 cloudflared is asked first: state has version, source and size; nothing asked before yes; cancel and wrong hash leave no file", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false });
+    const installer = Service.get<any>("harness-external-installer");
+    const release = cloudflaredRelease();
+    expect(release).toBeDefined();
+    const before = await state();
+    expect(before.download).toMatchObject({
+      version: "2026.12.2",
+      bytes: release!.bytes,
+      state: "absent",
+      progress: 0,
+    });
+    expect(String(before.download.source)).toContain("2026.12.2");
+    expect(String(before.download.source)).toContain(release!.file);
+    const asked: string[] = [];
+    let mode: "endless" | "wrong" = "endless";
+    const originalFetch = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((async (input: any, init?: any) => {
+      const address = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (String(address).includes("cloudflared/releases/download/2026.12.2/")) {
+        asked.push(String(address));
+        if (mode === "wrong") return new Response("wrong");
+        return new Response(
+          new ReadableStream({ start: (stream) => stream.enqueue(new Uint8Array([1])) })
+        );
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch);
+    try {
+      expect(asked).toEqual([]);
+      expect((await state()).download.state).toBe("absent");
+      expect(asked).toEqual([]);
+      expect((await mainJson("POST", "/remote/cloudflared", {})).status).toBe(400);
+      expect((await mainJson("POST", "/remote/cloudflared", { accepted: false })).status).toBe(400);
+      expect(asked).toEqual([]);
+      const started = await mainJson("POST", "/remote/cloudflared", { accepted: true });
+      expect(started.status, started.text).toBe(202);
+      await until(async () => (asked.length > 0 ? true : undefined), 3_000);
+      const cancelled = await mainFetch("DELETE", "/remote/cloudflared");
+      expect(cancelled.status).toBe(200);
+      expect(cancelled.body.download).toMatchObject({ state: "absent", code: "cancelled" });
+      expect(existsSync(installer.path("cloudflared-2026.12.2"))).toBe(false);
+
+      mode = "wrong";
+      const restarted = await mainJson("POST", "/remote/cloudflared", { accepted: true });
+      expect(restarted.status, restarted.text).toBe(202);
+      const failed = await until(async () => {
+        const current = await state();
+        return current.download?.state === "failed" ? current.download : undefined;
+      }, 5_000, 50);
+      expect(failed.code).toBe("integrity");
+      expect(existsSync(installer.path("cloudflared-2026.12.2"))).toBe(false);
+    } finally {
+      spy.mockRestore();
+      await mainFetch("DELETE", "/remote/cloudflared");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("C36 named tunnel: acceptance, token only by env, no secret in state/log/error, changed domain closes open and restore reopens", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    const cloudPath = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.PATH = cloudPath;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    const root = join(workRoot, "s3-named");
+    await close();
+    await boot({ root });
+    try {
+      await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: true });
+      const saved = await mainFetch("PUT", "/remote/tunnel-token", { token });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body).toEqual({ saved: true });
+      const empty = await mainFetch("PUT", "/remote/tunnel-token", { token: "" });
+      expect(empty.status, empty.text).toBe(200);
+      expect(empty.body).toEqual({ saved: true });
+      const withToken = await state();
+      expect(withToken.tokenSaved).toBe(true);
+      expect(JSON.stringify(withToken)).not.toContain(token);
+
+      const before = cloudflaredEntries().length;
+      expect((await mainJson("POST", "/remote/start", {})).status).toBe(400);
+      expect(cloudflaredEntries().length).toBe(before);
+
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      const on = await until(async () => {
+        const current = await state();
+        return current.status === "on" ? current : undefined;
+      });
+      expect(on.address).toBe("https://box.example.com");
+      expect(JSON.stringify(on)).not.toContain(token);
+      const entries = cloudflaredEntries();
+      expect(entries.length).toBe(before + 1);
+      const entry = entries.at(-1)!;
+      expect(entry.args).toEqual([
+        "tunnel",
+        "--config",
+        expect.stringContaining("cloudflared"),
+        "--no-autoupdate",
+        "--protocol",
+        "http2",
+        "--metrics",
+        "127.0.0.1:0",
+        "--grace-period",
+        "2s",
+        "run",
+      ]);
+      expect(entry.args.join(" ")).not.toContain(token);
+      expect(entry.tunnelVars).toEqual(["TUNNEL_TOKEN"]);
+      const logText = readFileSync(cloudflaredFake.log, "utf8");
+      expect(logText).not.toContain(token);
+
+      // Saving another domain closes the stored open flag; what runs goes on until stopped.
+      const changed = await mainJson("PUT", "/remote/settings", { hostname: "other.example.com" });
+      expect(changed.status).toBe(200);
+      expect(changed.body.open).toBe(false);
+      const still = await state();
+      expect(still.status).toBe("on");
+      expect(still.address).toBe("https://box.example.com");
+      await mainJson("POST", "/remote/stop");
+
+      // An error line shows no token and no long text.
+      process.env.FAKE_CLOUDFLARED = "exit";
+      process.env.FAKE_EXIT_MESSAGE = `ERR rejected __TOKEN__ ${"x".repeat(80)}`;
+      try {
+        const failedStart = await mainJson("POST", "/remote/start", { accepted: true });
+        expect(failedStart.status, failedStart.text).toBe(200);
+        const failed = await until(async () => {
+          const current = await state();
+          return current.status === "failed" ? current : undefined;
+        });
+        expect(String(failed.reason)).toContain("ERR rejected");
+        expect(String(failed.reason)).not.toContain(token);
+        expect(String(failed.reason)).not.toContain("x".repeat(40));
+      } finally {
+        delete process.env.FAKE_EXIT_MESSAGE;
+        process.env.FAKE_CLOUDFLARED = "ready";
+      }
+
+      // Saved acceptance stays for this way, tunnel and domain: restore opens it again without the route.
+      await mainJson("PUT", "/remote/settings", { hostname: "box.example.com" });
+      const again = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(again.status, again.text).toBe(200);
+      await until(async () => ((await state()).status === "on" ? true : undefined));
+      const beforeRestart = cloudflaredEntries().length;
+      await close();
+      await boot({ root, keepPort: true });
+      const restored = await until(async () => {
+        const current = await state();
+        return current.status === "on" ? current : undefined;
+      }, 10_000);
+      expect(restored.way).toBe("cloudflare");
+      expect(restored.tunnel).toBe("named");
+      expect(restored.address).toBe("https://box.example.com");
+      expect(cloudflaredEntries().length).toBeGreaterThan(beforeRestart);
+      await mainJson("POST", "/remote/stop");
+    } finally {
+      process.env.PATH = basePath;
+      delete process.env.FAKE_CLOUDFLARED;
+      delete process.env.FAKE_EXIT_MESSAGE;
+      await close();
+      await boot();
+    }
+  });
+
+  it("C36 changing way, tunnel or domain closes open and a restart opens nothing", async () => {
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    const root = join(workRoot, "s3-restart");
+    await close();
+    await boot({ root });
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true })).status).toBe(200);
+      entryPort = await startDeviceBoot();
+      expect((await state()).status).toBe("on");
+      const before = cloudflaredEntries().length;
+      const saved = await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com" });
+      expect(saved.status).toBe(200);
+      expect(saved.body.open).toBe(false);
+      await close();
+      await boot({ root, keepPort: true });
+      const after = await state();
+      expect(after.status).toBe("off");
+      expect(cloudflaredEntries().length).toBe(before);
+    } finally {
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+    }
+  });
+
+  it("C38 named tunnel fails on a taken entry port and starts no child", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false });
+    expect((await mainFetch("PUT", "/remote/tunnel-token", { token: "test-tunnel-token-not-a-real-secret-0123456789" })).status).toBe(200);
+    const takenPort = await freePort();
+    const holder = createTcpServer();
+    await new Promise<void>((resolve, reject) => {
+      holder.once("error", reject);
+      holder.listen(takenPort, "127.0.0.1", () => resolve());
+    });
+    try {
+      await mainJson("PUT", "/remote/settings", { port: takenPort });
+      const before = cloudflaredEntries().length;
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(409);
+      expect(cloudflaredEntries().length).toBe(before);
+      const failed = await state();
+      expect(failed.status).toBe("failed");
+      expect(failed.missing?.code).toBe("port");
+      expect(failed.port).toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => holder.close(() => resolve()));
+      delete process.env.FAKE_CLOUDFLARED;
+      process.env.PATH = basePath;
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true, port: await freePort() });
+    }
+  });
+
+  it("C43 the statuses of the S3 surface routes answer as written", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com" });
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+    expect((await mainFetch("PUT", "/remote/tunnel-token", { token: "" })).body).toEqual({ saved: true });
+    for (const bad of [{}, [], 42, "bad token", "bad<token>"]) {
+      expect((await mainFetch("PUT", "/remote/tunnel-token", { token: bad })).status).toBe(400);
+    }
+    expect((await mainJson("POST", "/remote/cloudflared", {})).status).toBe(400);
+
+    await mainJson("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN });
+    try {
+      expect((await mainJson("PUT", "/remote/tunnel-token", { token })).status).toBe(401);
+      expect((await mainJson("POST", "/remote/cloudflared", { accepted: true })).status).toBe(401);
+      expect((await mainJson("PUT", "/remote/tunnel-token", { token }, PIN_HEADER)).status).toBe(200);
+    } finally {
+      await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    }
+
+    // 202 start and 200 cancel of the download, with a fetch of the test only for its address.
+    const originalFetch = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((async (input: any, init?: any) => {
+      const address = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (String(address).includes("cloudflared/releases/download/2026.12.2/")) {
+        return new Response(
+          new ReadableStream({ start: (stream) => stream.enqueue(new Uint8Array([1])) })
+        );
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch);
+    try {
+      expect((await mainJson("POST", "/remote/cloudflared", { accepted: true })).status).toBe(202);
+      expect((await mainFetch("DELETE", "/remote/cloudflared")).status).toBe(200);
+    } finally {
+      spy.mockRestore();
+    }
+
+    // 409 when the program is already there.
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    try {
+      expect((await mainJson("POST", "/remote/cloudflared", { accepted: true })).status).toBe(409);
+    } finally {
+      process.env.PATH = basePath;
+    }
+
+    // 403 to a limited device on the entry.
+    if (entryPort) await mainJson("POST", "/remote/stop");
+    await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", port: await freePort() });
+    entryPort = await startDeviceBoot();
+    await mainJson("PUT", "/remote/settings", { access: "limited" });
+    const { cookie } = await addDevice(entryPort, "S3 limited");
+    expect((await entryCall(entryPort, "PUT", "/api/remote/tunnel-token", { cookie, body: { token } })).status).toBe(403);
+    expect((await entryCall(entryPort, "POST", "/api/remote/cloudflared", { cookie, body: { accepted: true } })).status).toBe(403);
+    expect((await entryCall(entryPort, "DELETE", "/api/remote/cloudflared", { cookie })).status).toBe(403);
+    expect((await mainJson("DELETE", "/remote/devices")).status).toBe(200);
   });
 });
 

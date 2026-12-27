@@ -4,12 +4,20 @@
  * a child that ends by itself and a child a killed server left behind.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TailscaleWay, TAILSCALE_INSTALL_LINK } from "../../../../plugins/remote/src/backend/ways/TailscaleWay";
-import { CloudflareWay } from "../../../../plugins/remote/src/backend/ways/CloudflareWay";
+import {
+  CloudflareWay,
+  cloudflaredInstallPlan,
+  cloudflaredRelease,
+  cloudflaredReleaseUrl,
+  type CloudflaredRelease,
+} from "../../../../plugins/remote/src/backend/ways/CloudflareWay";
+import { ExternalInstallerService } from "../../../../src/backend/core/externals";
 import { removeDir } from "../../core/tools/support";
 import { makeFakeTailscale } from "./fake-tailscale";
 import { makeFakeCloudflared } from "./fake-cloudflared";
@@ -395,6 +403,16 @@ function cloudflareFixture(
   };
 }
 
+
+async function until<T>(check: () => Promise<T | undefined> | T | undefined, timeoutMs = 2_000): Promise<T> {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const value = await check();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("condition not met");
+}
 describe("CloudflareWay", () => {
   it("C36 named tunnel: program, token and domain; token only by env; private config; ready", async () => {
     const noProgram = cloudflareFixture({}, { withBinary: false });
@@ -491,4 +509,99 @@ describe("CloudflareWay", () => {
     expect(alive(unrelated.pid)).toBe(true);
     if (started.ok) await started.child.stop();
   });
+
+  it("C37 cloudflared is asked first: no download before the yes, executable, bad hash and cancel leave nothing, macOS tells how", async () => {
+    const root = mkdtempSync(join(tmpdir(), "harness-cloudflared-install-"));
+    roots.push(root);
+    const previous = process.env.HARNESS__HOME;
+    process.env.HARNESS__HOME = root;
+    try {
+      const body = "fake cloudflared program";
+      const good = createHash("sha256").update(body).digest("hex");
+      const release: CloudflaredRelease = {
+        platform: "linux",
+        arch: "x64",
+        file: "cloudflared-test",
+        bytes: Buffer.byteLength(body),
+        sha256: good,
+      };
+      const url = cloudflaredReleaseUrl(release);
+      const plan = cloudflaredInstallPlan(release);
+      expect(plan.id).toContain("2026.12.2");
+      expect(plan.destination).toContain("2026.12.2");
+      expect(plan.downloads[0]).toMatchObject({
+        url,
+        hash: { sha256: good },
+        bytes: Buffer.byteLength(body),
+        maxBytes: Buffer.byteLength(body),
+      });
+      const asked: string[] = [];
+      let answer: () => Response = () => new Response(body);
+      const installer = new ExternalInstallerService();
+      installer.configure({
+        fetch: (async (address: string) => {
+          asked.push(address);
+          return answer();
+        }) as unknown as typeof fetch,
+      });
+      const unregister = installer.register(plan);
+      try {
+        expect((await installer.state(plan.id)).state).toBe("absent");
+        expect(asked).toEqual([]);
+
+        // Wrong hash leaves no file.
+        answer = () => new Response("wrong");
+        installer.start(plan.id);
+        const failed = await until(async () => {
+          const state = await installer.state(plan.id);
+          return ["ready", "failed", "absent"].includes(state.state) ? state : undefined;
+        });
+        expect(failed).toEqual(expect.objectContaining({ state: "failed", code: "integrity" }));
+        expect(existsSync(installer.path(plan.destination))).toBe(false);
+
+        // Cancel leaves no file.
+        answer = () =>
+          new Response(new ReadableStream({ start: (stream) => stream.enqueue(new Uint8Array([1])) }));
+        installer.start(plan.id);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const cancelled = await installer.cancel(plan.id);
+        expect(cancelled).toEqual(expect.objectContaining({ state: "absent", code: "cancelled" }));
+        expect(existsSync(installer.path(plan.destination))).toBe(false);
+
+        // Right bytes: the file is there and executable.
+        answer = () => new Response(body);
+        const before = asked.length;
+        installer.start(plan.id);
+        const done = await until(async () => {
+          const state = await installer.state(plan.id);
+          return ["ready", "failed", "absent"].includes(state.state) ? state : undefined;
+        });
+        expect(done).toEqual(expect.objectContaining({ state: "ready" }));
+        expect(asked.length).toBe(before + 1);
+        const file = join(installer.path(plan.destination), release.file);
+        expect(readFileSync(file, "utf8")).toBe(body);
+        expect(statSync(file).mode & 0o111).not.toBe(0);
+      } finally {
+        unregister();
+      }
+
+      // macOS is not downloaded: the owner is told how to install it.
+      expect(cloudflaredRelease("darwin", "arm64")).toBeUndefined();
+      const mac = new CloudflareWay({
+        path: "",
+        childEnvironment: (overrides) => ({ ...process.env, ...(overrides ?? {}) }),
+        environment: () => ({}),
+        platform: "darwin",
+        configPath: join(root, "config.yml"),
+        hostname: CF_HOST,
+        token: CF_TOKEN,
+      });
+      const missing = await mac.inspect(ENTRY_PORT);
+      expect(missing.missing).toMatchObject({ code: "program", instruction: "brew install cloudflared" });
+    } finally {
+      if (previous === undefined) delete process.env.HARNESS__HOME;
+      else process.env.HARNESS__HOME = previous;
+    }
+  });
 });
+

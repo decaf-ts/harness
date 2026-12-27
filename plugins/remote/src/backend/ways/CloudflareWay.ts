@@ -3,6 +3,7 @@
  * @description Runs `cloudflared tunnel ... run` in the foreground for the entry.
  */
 import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from "node:fs";
+import { chmod } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { delimiter, dirname, join } from "node:path";
 import type { RemoteMissing } from "../../shared/contracts.js";
@@ -130,16 +131,23 @@ export interface RemoteInstallStateLike {
 /** One file of an install plan. */
 export interface RemoteInstallDownloadLike {
   readonly url: string;
-  readonly hash: { readonly sha256: string };
+  readonly hash:
+    | { readonly sha256: string }
+    | { readonly sha512: string }
+    | { readonly checksumsUrl: string; readonly asset: string };
   readonly bytes?: number;
   readonly maxBytes: number;
+  readonly archive?: "tgz" | "tar.xz" | "zip";
+  readonly strip?: number;
+  readonly into?: string;
+  readonly keep?: string[];
 }
 
 /** A download plan of the core installer. */
 export interface RemoteInstallPlanLike {
   readonly id: string;
   readonly destination: string;
-  readonly downloads: readonly RemoteInstallDownloadLike[];
+  readonly downloads: RemoteInstallDownloadLike[];
   verify?(folder: string): Promise<void>;
 }
 
@@ -150,6 +158,33 @@ export interface RemoteInstallerLike {
   cancel(id: string): Promise<RemoteInstallStateLike>;
   state(id: string): Promise<RemoteInstallStateLike>;
   path(...segments: string[]): string;
+}
+
+/**
+ * @description The install plan of one release file
+ * @summary Downloads the pinned official file with its exact size and sha-256
+ * and marks it executable in `verify`, before the installer makes the folder real.
+ * @param {CloudflaredRelease} release - the release row of this system.
+ * @return {RemoteInstallPlanLike} the plan to register with the installer.
+ * @function cloudflaredInstallPlan
+ * @category Plugins
+ */
+export function cloudflaredInstallPlan(release: CloudflaredRelease): RemoteInstallPlanLike {
+  return {
+    id: CLOUDFLARED_PLAN_ID,
+    destination: CLOUDFLARED_DESTINATION,
+    downloads: [
+      {
+        url: cloudflaredReleaseUrl(release),
+        hash: { sha256: release.sha256 },
+        bytes: release.bytes,
+        maxBytes: release.bytes,
+      },
+    ],
+    verify: async (folder: string): Promise<void> => {
+      await chmod(join(folder, release.file), 0o755);
+    },
+  };
 }
 
 /** What the named tunnel needs to run. */

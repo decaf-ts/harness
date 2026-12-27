@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const tunnelVars = Object.keys(process.env)
   .filter((name) => name.startsWith("TUNNEL_"))
   .sort();
-const log = process.env.FAKE_LOG;
+const log = process.env.FAKE_CLOUDFLARED_LOG || process.env.FAKE_LOG;
 if (log) fs.appendFileSync(log, JSON.stringify({ pid: process.pid, args, tunnelVars }) + "\\n");
 const mode = process.env.FAKE_CLOUDFLARED || "ready";
 function say(text) { process.stdout.write(text + "\\n"); }

@@ -54,8 +54,8 @@ export const remoteBundle = defineBundle({
         ? { childEnvironment: (overrides?: NodeJS.ProcessEnv) => builder(overrides) }
         : {}),
       ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
-      ...(ctx.installer ? { installer: ctx.installer } : {}),
     });
+    ctx.effect(service.attachInstaller(ctx.installer));
     ctx.effect(() => service.shutdown());
     await service.initializeAccess((context as any).context).catch(() => undefined);
     void service.restore((context as any).context).catch(() => undefined);
