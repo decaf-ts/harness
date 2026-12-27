@@ -218,7 +218,9 @@ fn emit_snapshot(app: &AppHandle) {
         json!({"type": "start", "locale": locale, "prepares": prepares}),
     );
     emit_splash(app, json!({"type": "step", "step": step}));
-    if prepares && !lines.is_empty() {
+    // The progress is sent with or without log lines: the first start keeps
+    // the bar at its value while the install runs, before any line arrives.
+    if prepares {
         emit_splash(app, json!({"type": "progress", "value": progress}));
     }
     if !lines.is_empty() {
