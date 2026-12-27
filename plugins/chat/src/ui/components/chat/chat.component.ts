@@ -40,6 +40,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
+import { AgentChatService } from "../../services/AgentChatService";
 import { DcfHarnessChatAttachmentInputComponent } from "../attachment-input/attachment-input.component";
 import { DcfHarnessChatIconComponent } from "../icon/icon.component";
 import { DcfHarnessChatAttachmentPreviewComponent } from "../attachment-preview/attachment-preview.component";
