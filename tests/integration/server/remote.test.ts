@@ -4,8 +4,9 @@
  * `tailscale` in a temporary folder: entry, guards, approvals, mode, terminal, devices and restart.
  */
 import "reflect-metadata";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { Agent, request as httpRequest } from "node:http";
 import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -17,9 +18,15 @@ import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./ser
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import { runWithDeviceOrigin } from "../../../src/backend/core/context/device-origin";
 import { removeDir } from "../../unit/core/tools/support";
-import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
+import { makeFakeTailscale, stopFakeChildren } from "../../unit/plugins/remote/fake-tailscale";
 import { makeFakeCloudflared } from "../../unit/plugins/remote/fake-cloudflared";
 import { cloudflaredRelease } from "../../../plugins/remote/src/backend/ways/CloudflareWay";
+import { RESTORE_RETRY_BASE_MS, RESTORE_STABLE_MS } from "../../../plugins/remote/src/backend/services/RemoteService";
+import {
+  MAX_WAITING_REQUESTS,
+  REQUEST_ADD_BURST,
+  REQUEST_ADD_INTERVAL_MS,
+} from "../../../plugins/remote/src/backend/services/RemoteDevicesService";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -376,6 +383,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await close();
+  stopFakeChildren(fake.log, cloudflaredFake.log);
   process.env.PATH = originalPath;
   if (originalHome === undefined) delete process.env.HARNESS__HOME;
   else process.env.HARNESS__HOME = originalHome;
@@ -1470,7 +1478,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(enteredByQr.status).toBe(200);
     expect(enteredByQr.headers["set-cookie"]).toBeDefined();
     expect((await mainJson("DELETE", "/remote/qr")).status).toBe(200);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "12345678" } })).status).toBe(401);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "1234567890" } })).status).toBe(401);
     expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
     expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
     const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
@@ -1511,7 +1519,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       ).toBe(429);
       expect(
         (await entryCall(entryPort, "POST", "/sign-in/pin", {
-          body: { pin: "12345678" },
+          body: { pin: "1234567890" },
           headers: { "x-forwarded-for": "100.64.90.9" },
         })).status
       ).toBe(429);
@@ -1585,14 +1593,14 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const fresh = await state();
     expect(fresh.pin).toBe(false);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "12345678" } })).status).toBe(401);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "1234567890" } })).status).toBe(401);
     expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
     expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
 
     const turnedOn = await mainFetch("PUT", "/remote/pin", { on: true });
     expect(turnedOn.status, turnedOn.text).toBe(200);
     expect(turnedOn.headers["cache-control"]).toContain("no-store");
-    expect(turnedOn.body.pin).toMatch(/^\d{8}$/);
+    expect(turnedOn.body.pin).toMatch(/^\d{10}$/);
     const firstPin = String(turnedOn.body.pin);
     const afterOn = await state();
     expect(afterOn.pin).toBe(true);
@@ -1619,14 +1627,14 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     // A phone that is already in gets 200 and spends nothing.
     const again = await entryCall(entryPort, "POST", "/sign-in/pin", {
       cookie: firstCookie as string,
-      body: { pin: "00000000" },
+      body: { pin: "0000000000" },
     });
     expect(again.status).toBe(200);
     expect((await state()).devices.length).toBe(devicesAfterFirst);
 
     const changed = await mainFetch("PUT", "/remote/pin", { on: true });
     expect(changed.status, changed.text).toBe(200);
-    expect(changed.body.pin).toMatch(/^\d{8}$/);
+    expect(changed.body.pin).toMatch(/^\d{10}$/);
     const secondPin = String(changed.body.pin);
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: firstPin } })).status).toBe(401);
     const second = await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } });
@@ -1640,6 +1648,30 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await state()).pin).toBe(false);
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } })).status).toBe(401);
     expect((await state()).devices.length).toBe(devicesAfterFirst + 1);
+
+    // A PIN stored by an earlier version (8 digits, no 10-digit marker) counts as off.
+    await Service.get<any>("harness-remote-settings").setPinOff(false);
+    const secrets = Service.get<any>("harness-secret-store");
+    const legacyPin = "12345678";
+    const salt = randomBytes(16);
+    const legacyHash = scryptSync(legacyPin, salt, 32);
+    const legacyValue = `${salt.toString("base64url")}:${legacyHash.toString("base64url")}`;
+    try {
+      await secrets.store("remote.entry-pin", legacyValue);
+    } catch {
+      await secrets.store("remote-entry-pin", legacyValue);
+    }
+    expect((await state()).pin).toBe(false);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: legacyPin } })).status).toBe(401);
+    const freshPin = await mainFetch("PUT", "/remote/pin", { on: true });
+    expect(freshPin.status, freshPin.text).toBe(200);
+    expect(freshPin.body.pin).toMatch(/^\d{10}$/);
+    const page = await entryCall(entryPort, "GET", "/sign-in");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('pattern="[0-9]{10}"');
+    expect(page.text).toContain('minlength="10"');
+    expect(page.text).toContain("When away from the computer, the QR code is the better way to enter.");
+    expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
   });
 
   it("C32 entry code and PIN secrets stay out of state, logs and addresses", async () => {
@@ -1673,7 +1705,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(pinOn.status, pinOn.text).toBe(200);
       expect(pinOn.headers["cache-control"]).toContain("no-store");
       const pin = String(pinOn.body.pin);
-      expect(pin).toMatch(/^\d{8}$/);
+      expect(pin).toMatch(/^\d{10}$/);
       const current = await state();
       expect(current.pin).toBe(true);
       expect(current.qrExpiresAt).toBe(shown.body.expiresAt);
@@ -2315,6 +2347,226 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     } finally {
       await close();
       await boot();
+    }
+  });
+
+  it("S3 fix3 a refused 400 start between restore tries does not stop them", async () => {
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    const root = join(workRoot, "s3-fix3-retry-400");
+    await close();
+    await boot({ root });
+    await mainJson("POST", "/remote/stop");
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: true })).status).toBe(200);
+      expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      await until(async () => ((await state()).status === "on" ? true : undefined));
+      const beforeClose = (await mainJson("GET", "/remote/settings")).body;
+      expect(beforeClose.open, JSON.stringify(beforeClose)).toBe(true);
+      await close();
+
+      process.env.FAKE_CLOUDFLARED = "exit";
+      await boot({ root, keepPort: true });
+      await until(async () => {
+        const current = await state();
+        return current.status === "failed" ? current : undefined;
+      }, 6_000);
+      const refused = await mainJson("POST", "/remote/start", {});
+      expect(refused.status).toBe(400);
+      process.env.FAKE_CLOUDFLARED = "ready";
+      const back = await until(async () => {
+        const current = await state();
+        return current.status === "on" && current.way === "cloudflare" ? current : undefined;
+      }, 8_000);
+      expect(back.address).toBe("https://box.example.com");
+      await mainJson("POST", "/remote/stop");
+    } finally {
+      delete process.env.FAKE_CLOUDFLARED;
+      delete process.env.FAKE_EXIT_MESSAGE;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("S3 fix3 a tunnel that connects and dies grows its pause and only resets after it stays up for minutes", async () => {
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    const root = join(workRoot, "s3-fix3-retry-grow");
+    await close();
+    await boot({ root });
+    await mainJson("POST", "/remote/stop");
+    let timerSpy: ReturnType<typeof vi.spyOn> | undefined;
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: true })).status).toBe(200);
+      expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      await until(async () => ((await state()).status === "on" ? true : undefined));
+      await close();
+
+      process.env.FAKE_CLOUDFLARED = "exit-after-ready";
+      delete process.env.FAKE_EXIT_MESSAGE;
+      const before = cloudflaredEntries().length;
+      timerSpy = vi.spyOn(globalThis, "setTimeout");
+      const calls = timerSpy.mock.calls;
+      await boot({ root, keepPort: true });
+      const fresh = await until(async () => {
+        const entries = cloudflaredEntries().slice(before);
+        return entries.length >= 4 ? entries : undefined;
+      }, 15_000, 100);
+      const times = fresh.slice(0, 4).map((entry) => (entry as any).at as number);
+      const gaps = [times[1] - times[0], times[2] - times[1], times[3] - times[2]];
+      expect(gaps[0]).toBeGreaterThanOrEqual(RESTORE_RETRY_BASE_MS - 200);
+      expect(gaps[1]).toBeGreaterThan(gaps[0] * 1.4);
+      expect(gaps[2]).toBeGreaterThan(gaps[1] * 1.4);
+      expect(RESTORE_STABLE_MS).toBeGreaterThanOrEqual(120_000);
+      expect(calls.some((call) => call[1] === RESTORE_STABLE_MS)).toBe(true);
+    } finally {
+      timerSpy?.mockRestore();
+      delete process.env.FAKE_CLOUDFLARED;
+      delete process.env.FAKE_EXIT_MESSAGE;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("S3 fix3 with a temporary address stored, a server start still ends the child an earlier server left", async () => {
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    const root = join(workRoot, "s3-fix3-quick-sweep");
+    await close();
+    await boot({ root });
+    await mainJson("POST", "/remote/stop");
+    let orphan: ReturnType<typeof spawn> | undefined;
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "quick", hostname: "", restore: true })).status).toBe(200);
+      await close();
+      orphan = spawn(cloudflaredFake.binary, ["tunnel", "--config", join(workRoot, "orphan-config.yml"), "run"], {
+        stdio: "ignore",
+        env: {
+          ...process.env,
+          FAKE_CLOUDFLARED: "silent",
+          FAKE_LOG: cloudflaredFake.log,
+          HARNESS_REMOTE_CHILD_OWNER: "old-owner|999999|1",
+        },
+      });
+      await until(() => (alive(orphan!.pid as number) ? true : undefined), 2_000);
+      await until(() => (cloudflaredEntries().some((entry) => entry.pid === orphan!.pid) ? true : undefined), 2_000);
+      const before = cloudflaredEntries().length;
+      await boot({ root, keepPort: true });
+      await until(() => (!alive(orphan!.pid as number) ? true : undefined), 6_000);
+      expect(alive(orphan.pid as number)).toBe(false);
+      expect(cloudflaredEntries().length).toBe(before);
+      expect((await state()).status).toBe("off");
+    } finally {
+      try {
+        if (orphan?.pid && alive(orphan.pid)) orphan.kill("SIGKILL");
+      } catch {
+        // already gone
+      }
+      delete process.env.FAKE_CLOUDFLARED;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("S3 fix3 a request to /api with no device and an unfinished body closes in a few seconds", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const port = entryPort;
+    const started = Date.now();
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = (): void => {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        resolve();
+      };
+      const socket = connect(port, "127.0.0.1", () => {
+        socket.write(
+          `POST /api/sessions HTTP/1.1\r\nHost: ${HOST}\r\nOrigin: ${ORIGIN}\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{`
+        );
+      });
+      socket.on("data", () => undefined);
+      socket.on("end", finish);
+      socket.on("close", finish);
+      socket.on("error", finish);
+      const guard = setTimeout(() => {
+        socket.destroy();
+        finish();
+      }, 12_000);
+      guard.unref?.();
+    });
+    expect(Date.now() - started).toBeLessThan(5_500);
+  });
+
+  it("C48 500 addresses cannot fill the waiting list and the owner still admits by code", async () => {
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    const root = join(workRoot, "s3-fix3-crowd");
+    await close();
+    await boot({ root });
+    await mainJson("POST", "/remote/stop");
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false, access: "full" })).status).toBe(200);
+      expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      const on = await until(async () => {
+        const current = await state();
+        return current.status === "on" ? current : undefined;
+      });
+      const port = on.port as number;
+      const cfOrigin = "https://box.example.com";
+      const before = Date.now();
+      const answers = await Promise.all(
+        Array.from({ length: 500 }, (_, index) =>
+          entryCall(port, "POST", "/sign-in/ask", {
+            host: "box.example.com",
+            origin: cfOrigin,
+            headers: { "cf-connecting-ip": `203.1.${Math.floor(index / 250)}.${index % 250}` },
+            body: { label: `Crowd ${index}` },
+          })
+        )
+      );
+      const elapsed = Date.now() - before;
+      const accepted = answers.filter((answer) => answer.status === 202);
+      const allowed = REQUEST_ADD_BURST + Math.floor(elapsed / REQUEST_ADD_INTERVAL_MS) + 1;
+      expect(accepted.length).toBeGreaterThan(0);
+      expect(accepted.length).toBeLessThanOrEqual(allowed);
+      expect(accepted.length).toBeLessThan(500);
+      const current = await state();
+      expect(current.waitingCount).toBeLessThan(MAX_WAITING_REQUESTS);
+      expect(current.waitingCount).toBeLessThan(200);
+      expect(current.requestsFull).toBe(false);
+      const first = accepted[0];
+      const admitted = await mainJson("POST", `/remote/requests/${first.body.id}`, {
+        admit: true,
+        code: first.body.code,
+      });
+      expect(admitted.status, admitted.text).toBe(200);
+      await mainJson("POST", "/remote/stop");
+    } finally {
+      delete process.env.FAKE_CLOUDFLARED;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
     }
   });
 });

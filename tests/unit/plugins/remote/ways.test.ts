@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdtempSync, readFileSync, existsSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, existsSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ import {
 import { WEBSOCKET_NODE_RANGE } from "../../../../harness-plugin-sdk/src/updates";
 import { ExternalInstallerService } from "../../../../src/backend/core/externals";
 import { removeDir } from "../../core/tools/support";
-import { makeFakeTailscale } from "./fake-tailscale";
+import { makeFakeTailscale, stopFakeChildren } from "./fake-tailscale";
 import { makeFakeCloudflared } from "./fake-cloudflared";
 
 const HOST = "box.tail1234.ts.net";
@@ -29,8 +29,10 @@ const ENTRY_PORT = 3123;
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];
+const fakeLogs: string[] = [];
 
 afterEach(async () => {
+  stopFakeChildren(...fakeLogs.splice(0));
   for (const child of children.splice(0)) {
     try {
       child.kill("SIGKILL");
@@ -54,6 +56,7 @@ function fixture(env: Record<string, string> = {}, extra: { withBinary?: boolean
   const root = mkdtempSync(join(tmpdir(), "harness-tailscale-way-"));
   roots.push(root);
   const fake = makeFakeTailscale(root);
+  fakeLogs.push(fake.log);
   const withBinary = extra.withBinary !== false;
   const pathValue = withBinary ? fake.dir : join(root, "empty");
   const childEnvironment = (overrides?: NodeJS.ProcessEnv) => ({
@@ -373,6 +376,7 @@ function cloudflareFixture(
   const root = mkdtempSync(join(tmpdir(), "harness-cloudflare-way-"));
   roots.push(root);
   const fake = makeFakeCloudflared(root);
+  fakeLogs.push(fake.log);
   const withBinary = extra.withBinary !== false;
   const pathValue = withBinary ? fake.dir : join(root, "empty");
   const baseEnv: NodeJS.ProcessEnv = {
@@ -604,6 +608,31 @@ describe("CloudflareWay", () => {
     expect(trusted.way.findBinary()).toBeUndefined();
     const started = await trusted.way.start({ entryPort: ENTRY_PORT });
     expect(started).toMatchObject({ ok: false, state: "missing", missing: { code: "program" } });
+  });
+
+  it("C49 the downloaded program check is cached across way instances until size or time changes, and forced before a run", async () => {
+    const f = cloudflareFixture({}, { tunnel: "quick" });
+    const good = createHash("sha256").update("program").digest("hex");
+    const file = join(f.root, "downloaded-cached");
+    writeFileSync(file, "program");
+    chmodSync(file, 0o755);
+    const whole = new Date(Math.floor(statSync(file).mtimeMs));
+    utimesSync(file, whole, whole);
+    const stamp = statSync(file);
+    const first = cloudflareFixture({}, { tunnel: "quick", withBinary: false, downloadedBinary: file, downloadedSha256: good });
+    expect(first.way.findBinary()).toBe(file);
+    // Same size and same mtime: a new instance (state read) keeps the cached trust.
+    writeFileSync(file, "PROGRAM");
+    utimesSync(file, stamp.atime, stamp.mtime);
+    expect(statSync(file).mtimeMs).toBe(stamp.mtimeMs);
+    const second = cloudflareFixture({}, { tunnel: "quick", withBinary: false, downloadedBinary: file, downloadedSha256: good });
+    expect(second.way.findBinary()).toBe(file);
+    // A run hashes again and refuses the changed bytes.
+    const started = await second.way.start({ entryPort: ENTRY_PORT });
+    expect(started).toMatchObject({ ok: false, state: "missing", missing: { code: "program" } });
+    // A changed time makes the next state read hash again too.
+    utimesSync(file, new Date(stamp.atimeMs + 5_000), new Date(stamp.mtimeMs + 5_000));
+    expect(second.way.findBinary()).toBeUndefined();
   });
 
   it("C25 a leftover child is ended even when a session manager adopts it; its owner marker has the dead server", async () => {

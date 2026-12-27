@@ -58,8 +58,8 @@ Proof: run server | ✓ remote.test.ts C12 terminal on devices
 **C13** - A request to enter goes from waiting to admitted, denied or expired at 5 minutes; 41 characters is 400; control characters leave the name; two concurrent admits make one device (AC 10)
 Proof: run devices | ✓ devices.test.ts C13 request states and concurrent admit
 
-**C14** - The sixth request overall is refused, and the third of one device (entrant cookie), never counted by header; the route answers 429 (AC 11)
-Proof: run devices | ✓ devices.test.ts C14 bounds of the requests; run server | ✓ remote.test.ts C43 entrant-device cookie limits
+**C14** - Waiting requests are not put out by age; 2 per device/address group and a large total bound hold many; strangers add at most 100 at once then one every 2 s, so 500 addresses cannot fill the list; a full list answers 429 and the page points to the QR code (AC 11)
+Proof: run devices | ✓ devices.test.ts C14 bounds of the requests; run server | ✓ remote.test.ts C48 crowd and full list; panel.component.spec.ts full list hint
 
 **C15** - The cookie comes once, with the exact flags of door 3; the row has its sha-256 and not the cookie; the generated route of the table answers 404 (AC 12, door 3)
 Proof: run server | ✓ remote.test.ts C15 the cookie and its row
@@ -117,10 +117,10 @@ Proof: run devices | ✓ devices.test.ts C31 one code one device
 **C32** - The code has 43 base64url characters, is only in the fragment, and what is kept is its hash; no log line, state or address received by the server has a code, a PIN or a cookie (AC 26, 29)
 Proof: run server | ✓ remote.test.ts C32 secrets stay out
 
-**C33** - No PIN in a new installation; turned on it has 10 digits on a public address (8 with Tailscale), comes in one answer only and enters; changed, the old one is 401 and the device already in stays (AC 27)
+**C33** - No PIN in a new installation; turned on it has 10 digits on every way, comes in one answer only and enters; a PIN stored by an earlier version with 8 digits counts as off and the settings ask for a new one; changed, the old one is 401 and the device already in stays (AC 27)
 Proof: run server | ✓ remote.test.ts C33 the PIN
 
-**C34** - The right QR code is judged first and always enters, with no address lookup; the other limits are decided before what was sent is looked at and a right PIN gives its count back: 5 wrong codes or PINs of one confirmed address group in 60 s answer 429 to a wrong code or any PIN from that group for 60 s, IPv6 counted by its first 48 bits; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters; 191 wrong PINs in 60 s slow every PIN (10-digit public PIN odds 1 in 10^10, 8-digit Tailscale odds 1 in 10^8 in one line) (AC 28)
+**C34** - The right QR code is judged first and always enters, with no address lookup; the other limits are decided before what was sent is looked at and a right PIN gives its count back: 5 wrong codes or PINs of one confirmed address group in 60 s answer 429 to a wrong code or any PIN from that group for 60 s, IPv6 counted by its first 48 bits; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters; 191 wrong PINs in 60 s slow every PIN (one search of the 10-digit space in a year needs about 317 tries a second; at 191 a minute it takes about 99 years, 0.003% a day) (AC 28)
 Proof: run devices | ✓ devices.test.ts C34 wrong tries
 
 **C35** - The camera of a phone enters with the code on the screen (AC 25)

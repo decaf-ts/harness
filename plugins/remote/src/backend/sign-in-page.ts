@@ -7,19 +7,17 @@
  * @description HTML of the sign-in page
  * @summary No script or style comes from outside. The page asks to enter, waits
  * for the owner's decision and reloads once admitted; it also accepts the
- * one-use code from the link fragment and the 8-digit entry PIN when the PIN is
+ * one-use code from the link fragment and the 10-digit entry PIN when the PIN is
  * on. The fragment leaves the address bar before anything else and the code is
  * posted once. Everything the phone typed is put on the page with `textContent`,
- * so a name with markup shows as text. The entry PIN has 8 digits with Tailscale
- * and 10 on a public address.
+ * so a name with markup shows as text. The entry PIN has 10 digits on every way.
  * @param {boolean} [pinEnabled=false] - whether the entry PIN form is drawn.
- * @param {8 | 10} [pinDigits=8] - digits of the entry PIN form.
  * @return {string} the page markup.
  * @function signInPage
  * @category Plugins
  */
-export function signInPage(pinEnabled: boolean = false, pinDigits: 8 | 10 = 8): string {
-  const digits = pinDigits === 10 ? 10 : 8;
+export function signInPage(pinEnabled: boolean = false): string {
+  const digits = 10;
   const pinForm = pinEnabled
     ? `<form id="pin-form">
 <label for="pin"><span id="pin-label"></span>

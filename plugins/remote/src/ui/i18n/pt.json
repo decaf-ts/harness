@@ -95,7 +95,9 @@
       "tempNotice": "O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
       "copy": "Copiar",
       "copied": "Copiado",
-      "requestCount": "{{count}} à espera"
+      "requestCount": "{{count}} à espera",
+      "admitCode": "Admitir com este código",
+      "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria."
     },
     "qr": {
       "show": "Mostrar código QR",
@@ -108,7 +110,7 @@
     "entryPin": {
       "title": "PIN de entrada",
       "on": "O PIN de entrada está ligado. Escreva-o na página de entrada para entrar.",
-      "off": "O PIN de entrada está desligado.",
+      "off": "O PIN de entrada está desligado. Um PIN de 8 dígitos de uma versão anterior já não funciona; ligue-o para criar um novo PIN de entrada de 10 dígitos.",
       "enable": "Ligar o PIN de entrada",
       "new": "Novo PIN de entrada",
       "disable": "Desligar o PIN de entrada",

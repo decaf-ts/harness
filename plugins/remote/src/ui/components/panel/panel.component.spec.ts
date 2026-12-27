@@ -70,7 +70,7 @@ function build(
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
     cancelQr: vi.fn().mockResolvedValue({ ...state, qrExpiresAt: null }),
-    setPin: vi.fn().mockResolvedValue({ pin: "12345678" }),
+    setPin: vi.fn().mockResolvedValue({ pin: "1234567890" }),
     leave: vi.fn().mockResolvedValue(undefined),
   };
   const confirm = vi.fn().mockResolvedValue(true);
@@ -333,8 +333,15 @@ describe("DcfHarnessRemotePanelComponent", () => {
     input.value = "ABCDEF";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
-    (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
+    expect(root.querySelector('[data-testid="remote-admit"]')).toBeNull();
+    (root.querySelector<HTMLElement>('[data-testid="remote-admit-code"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit-code"]'))!.click();
     await until(() => expect(transport.decide).toHaveBeenCalledWith("r1", true, undefined, "ABCDEF"));
+  });
+
+  it("C48 a full waiting list points the owner to the QR code", async () => {
+    const { root, until } = build([], [], { state: { requestsFull: true, waitingCount: 10000, requests: [] } });
+    await until(() => expect(root.querySelector('[data-testid="remote-request-full"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-request-full"]')!.textContent).toContain("QR code");
   });
   it("S4 temporary address: no hostname or restore, one more notice, address copy and QR when on", async () => {
     const quickSettings = {

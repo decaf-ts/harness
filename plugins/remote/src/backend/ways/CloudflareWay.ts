@@ -325,6 +325,13 @@ function cloudflareLimitKey(headers: WayHeaders): string {
 }
 
 /**
+ * Trust of a downloaded program by path and pinned sha-256, kept across
+ * instances so a state read does not hash the file again while size and time
+ * stay the same.
+ */
+const downloadedChecks = new Map<string, { size: number; mtimeMs: number; ok: boolean }>();
+
+/**
  * @description The Cloudflare tunnel way
  * @summary Starts the pinned `cloudflared` for the entry with an own configuration
  * file. The named tunnel takes the token only in the child environment and its domain;
@@ -341,7 +348,6 @@ export class CloudflareWay implements ConnectionWay {
   private readonly platform: NodeJS.Platform;
   private readonly startTimeoutMs: number;
   private readonly owner = randomUUID();
-  private downloadedCheck?: { path: string; size: number; mtimeMs: number; ok: boolean };
 
   constructor(private readonly options: CloudflareWayOptions) {
     this.platform = options.platform ?? process.platform;
@@ -356,16 +362,22 @@ export class CloudflareWay implements ConnectionWay {
     if (!this.options.downloadedSha256 || binary !== this.options.downloadedBinary) return true;
     try {
       const info = statSync(binary);
+      const key = `${binary}\0${this.options.downloadedSha256}`;
+      const cached = downloadedChecks.get(key);
       if (
         !force &&
-        this.downloadedCheck?.path === binary &&
-        this.downloadedCheck.size === info.size &&
-        this.downloadedCheck.mtimeMs === info.mtimeMs
+        cached &&
+        cached.size === info.size &&
+        cached.mtimeMs === info.mtimeMs
       ) {
-        return this.downloadedCheck.ok;
+        return cached.ok;
       }
       const ok = createHash("sha256").update(readFileSync(binary)).digest("hex") === this.options.downloadedSha256;
-      this.downloadedCheck = { path: binary, size: info.size, mtimeMs: info.mtimeMs, ok };
+      downloadedChecks.set(key, { size: info.size, mtimeMs: info.mtimeMs, ok });
+      if (downloadedChecks.size > 32) {
+        const oldest = downloadedChecks.keys().next().value;
+        if (oldest !== undefined) downloadedChecks.delete(oldest);
+      }
       return ok;
     } catch {
       return false;

@@ -9,7 +9,7 @@ Remote control of the harness of this computer from another device.
 - `src/backend/`: `bundle.ts` registers the models, the controller and the shutdown of the service; `models/RemoteDevice.ts`
   is a device row closed to generated routes (`tokenHash` only, never the cookie); `services/RemoteDevicesService.ts` owns
   requests to enter, cookies and devices (the one `createDevice` place); `services/RemoteCodesService.ts` owns the one
-  entry code, the 8-digit entry PIN in the vault as a scrypt hash and the wrong tries; `services/RemoteSettingsService.ts`
+  entry code, the 10-digit entry PIN in the vault as a scrypt hash (an earlier 8-digit hash counts as off) and the wrong tries; `services/RemoteSettingsService.ts`
   the settings row; `services/RemoteService.ts` the connection state, start/stop/restore, the sign-in routes and the
   QR/PIN owner routes, the Cloudflare tunnel token and download routes; `ways/way.ts` and `ways/child.ts` are the common
   contract and foreground child runner; `ways/TailscaleWay.ts` runs `tailscale serve` and `ways/CloudflareWay.ts` runs
@@ -42,7 +42,7 @@ Remote control of the harness of this computer from another device.
   with `remote-tunnel-token` fallback for the same rule) and reaches the child only as `TUNNEL_TOKEN`, never its arguments;
   inherited `TUNNEL_*` names are removed. The entry code travels only in the link fragment.
 - On a public Cloudflare address the entry never shows a Tailscale identity or address (`cf-connecting-ip` is only the key of
-  the sign-in and waiting limits, an IPv6 address by its first 64 bits, else `shared`), admitting a request asks the phone code
+  the sign-in and waiting limits, an IPv6 address by its first 48 bits, else `shared`), admitting a request asks the phone code
   (five wrong codes deny it), and every entry answer leaves with `private` or an already safe cache directive.
   `POST /remote/start` needs `{ accepted: true }` for Cloudflare; `restore()` reopens an already accepted same way, tunnel and
   domain. Saving a different way, tunnel or domain closes the stored `open` flag in the same save.

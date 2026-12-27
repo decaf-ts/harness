@@ -15,7 +15,7 @@ import WebSocketClient from "ws";
 import { gitCommand } from "./git-server-support";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
-import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
+import { makeFakeTailscale, stopFakeChildren } from "../../unit/plugins/remote/fake-tailscale";
 import { RemoteSettings } from "../../../plugins/remote/src/shared/models/RemoteSettings";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 180_000 });
@@ -333,6 +333,7 @@ function openUpdates(port: number, cookie: string): {
 }
 
 afterAll(async () => {
+  stopFakeChildren(fake.log);
   process.env.PATH = originalPath;
   if (originalHome === undefined) delete process.env.HARNESS__HOME;
   else process.env.HARNESS__HOME = originalHome;

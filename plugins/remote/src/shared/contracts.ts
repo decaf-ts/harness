@@ -112,6 +112,8 @@ export interface RemoteState {
   readonly requests: RemoteRequestView[];
   /** Total requests waiting now, when the list is shortened for the screen. */
   readonly waitingCount?: number;
+  /** True when the waiting list is full and the QR code is the way in. */
+  readonly requestsFull?: boolean;
 }
 
 /** Body of `POST /remote/start`; the acceptance is required for a public address. */

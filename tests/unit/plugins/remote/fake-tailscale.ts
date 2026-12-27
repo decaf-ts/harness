@@ -3,7 +3,7 @@
  * @summary A small program in a temporary folder that stands in for `tailscale` and `cloudflared`.
  * Nothing here touches the network: it writes its arguments to a log and prints what the test asked.
  */
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const FAKE_TAILSCALE_SOURCE = `#!/usr/bin/env node
@@ -11,6 +11,16 @@ const fs = require("node:fs");
 const args = process.argv.slice(2);
 const log = process.env.FAKE_LOG;
 if (log) fs.appendFileSync(log, JSON.stringify({ pid: process.pid, args }) + "\\n");
+// A test worker killed before stop() would adopt this child; exit once our parent is gone.
+const originalParent = process.ppid;
+setInterval(function () {
+  let parent = process.ppid;
+  try {
+    const stat = fs.readFileSync("/proc/self/stat", "utf8");
+    parent = Number(stat.slice(stat.lastIndexOf(")") + 1).trim().split(/\\s+/)[1]);
+  } catch {}
+  if (parent !== originalParent) process.exit(0);
+}, 200).unref();
 const mode = process.env.FAKE_SERVE || "ready";
 function say(text) { process.stdout.write(text + "\\n"); }
 function err(text) { process.stderr.write(text + "\\n"); }
@@ -74,4 +84,26 @@ export function makeFakeTailscale(root: string): { dir: string; binary: string; 
   writeFileSync(binary, FAKE_TAILSCALE_SOURCE, "utf8");
   chmodSync(binary, 0o755);
   return { dir, binary, log: join(root, "tailscale.log") };
+}
+
+/** Ends every child recorded in the given fake logs; used when a test fails before stop(). */
+export function stopFakeChildren(...logs: Array<string | undefined>): void {
+  for (const log of logs) {
+    if (!log) continue;
+    let text = "";
+    try {
+      text = readFileSync(log, "utf8");
+    } catch {
+      continue;
+    }
+    for (const line of text.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const pid = (JSON.parse(line) as { pid?: number }).pid;
+        if (typeof pid === "number" && pid > 0 && pid !== process.pid) process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone or not a pid line
+      }
+    }
+  }
 }

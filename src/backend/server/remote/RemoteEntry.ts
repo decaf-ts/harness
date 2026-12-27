@@ -631,8 +631,26 @@ export class RemoteEntry extends Service {
         response.end();
         return;
       }
-      if (!verdict.visitor) {
-        request.setTimeout(3_000, () => request.destroy());
+      if (!verdict.visitor && !request.complete) {
+        // Close a request without a device even when its body never finishes: the
+        // socket timeout alone does not close a connection whose answer already ended.
+        const closeTimer = setTimeout(() => {
+          try {
+            request.destroy();
+          } catch {
+            // already gone
+          }
+          try {
+            response.destroy();
+          } catch {
+            // already gone
+          }
+        }, 3_000);
+        closeTimer.unref?.();
+        const clearClose = (): void => clearTimeout(closeTimer);
+        request.once("end", clearClose);
+        request.socket?.once("close", clearClose);
+        request.once("aborted", clearClose);
       }
       const signInPath = path === "/sign-in" || path.startsWith("/sign-in/");
       if (signInPath && options.answer) {

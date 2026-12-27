@@ -12,7 +12,7 @@ import { delimiter, join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
-import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
+import { makeFakeTailscale, stopFakeChildren } from "../../unit/plugins/remote/fake-tailscale";
 import { DEVICE_ROUTES, deviceRouteRuleFor } from "../../../src/shared/remote/device-routes";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 
@@ -154,6 +154,7 @@ async function bootWith(enabledPlugins?: string[]): Promise<{
 }
 
 afterAll(async () => {
+  stopFakeChildren(fake.log);
   process.env.PATH = originalPath;
   if (originalHome === undefined) delete process.env.HARNESS__HOME; else process.env.HARNESS__HOME = originalHome;
   if (originalToken === undefined) delete process.env.HARNESS__AUTH__TOKEN; else process.env.HARNESS__AUTH__TOKEN = originalToken;

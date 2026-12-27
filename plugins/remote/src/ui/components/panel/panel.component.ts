@@ -215,6 +215,13 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     });
   }
 
+  /** Admits the request whose phone code the owner typed; the field has its own button. */
+  protected admitCode(): Promise<void> {
+    const id = this.state()?.requests[0]?.id;
+    if (!id) return Promise.resolve();
+    return this.admit(id);
+  }
+
   protected deny(id: string): Promise<void> {
     return this.run(async () => this.refresh(await this.transport.decide(id, false)));
   }

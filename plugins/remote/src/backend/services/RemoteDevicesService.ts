@@ -29,7 +29,7 @@ export const REQUEST_TTL_MS = 5 * 60 * 1000;
 export const LABEL_MAX = 40;
 
 /** Large total bound of waiting requests, and the bound of one address group. */
-export const MAX_WAITING_REQUESTS = 1_000;
+export const MAX_WAITING_REQUESTS = 10_000;
 export const MAX_WAITING_PER_DEVICE = 2;
 /** Kept for callers of the earlier name. */
 export const MAX_WAITING_PER_ADDRESS = MAX_WAITING_PER_DEVICE;
@@ -37,7 +37,15 @@ export const MAX_WAITING_PER_ADDRESS = MAX_WAITING_PER_DEVICE;
 export const MAX_VISIBLE_WAITING = 5;
 
 /** Most request records kept in memory, waiting or finished. */
-export const MAX_REQUESTS = 2_000;
+export const MAX_REQUESTS = 12_000;
+
+/**
+ * Strangers may add a burst at once, then one every interval: the steady rate
+ * is slower than a place lasts (5 min gives at most 150 waiting), so a crowd
+ * cannot fill the large total and lock the owner out.
+ */
+export const REQUEST_ADD_BURST = 100;
+export const REQUEST_ADD_INTERVAL_MS = 2_000;
 
 const COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -145,7 +153,8 @@ function effectiveTerminal(access: RemoteAccess, terminal: boolean): boolean {
  * @description Requests to enter and admitted devices of remote control
  * @summary A device is one row of `harness_remote_devices`, its cookie kept
  * only as a SHA-256 hash. Requests to enter and wrong tries live in memory;
- * a request lasts 5 minutes, at most 5 wait at once and 2 for one address.
+ * a request lasts 5 minutes, 2 wait for one address group, the total is large
+ * and strangers add them slower than they expire.
  * @class RemoteDevicesService
  * @category Plugins
  */
@@ -158,6 +167,8 @@ export class RemoteDevicesService extends Service {
   /** One mutable visitor per admitted device: its access follows the owner's choice. */
   private readonly visitors = new Map<string, MutableVisitor>();
   private reserved = 0;
+  private requestBudget = REQUEST_ADD_BURST;
+  private requestBudgetAt = Date.now();
   private loaded = false;
   private loading?: Promise<void>;
   private disconnect?: (visitorId: string) => void;
@@ -367,6 +378,9 @@ export class RemoteDevicesService extends Service {
     if (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
       throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
     }
+    if (!this.takeRequestToken(now)) {
+      throw new RemoteLimitError("Too many requests to enter are being added; try again shortly");
+    }
     const id = randomBytes(16).toString("base64url");
     const code = requestCode();
     const record: EnterRecord = {
@@ -575,6 +589,12 @@ export class RemoteDevicesService extends Service {
     return [...this.requests.values()].filter((row) => row.state === "waiting").length;
   }
 
+  /** Whether the waiting list has no room for another request now. */
+  waitingFull(): boolean {
+    this.pruneRequests(Date.now());
+    return this.waitingCount() + this.reserved >= MAX_WAITING_REQUESTS;
+  }
+
   /** Waiting requests, each with the time it has left; a limit shortens the list for a screen. */
   waitingViews(includeCode = true, limit?: number): RemoteRequestView[] {
     const now = Date.now();
@@ -683,8 +703,24 @@ export class RemoteDevicesService extends Service {
     this.visitors.clear();
     this.seenAt.clear();
     this.reserved = 0;
+    this.requestBudget = REQUEST_ADD_BURST;
+    this.requestBudgetAt = Date.now();
     this.loaded = false;
     this.loading = undefined;
+  }
+
+  private takeRequestToken(now: number): boolean {
+    if (now < this.requestBudgetAt) this.requestBudgetAt = now;
+    if (now > this.requestBudgetAt) {
+      const refill = Math.floor((now - this.requestBudgetAt) / REQUEST_ADD_INTERVAL_MS);
+      if (refill > 0) {
+        this.requestBudget = Math.min(REQUEST_ADD_BURST, this.requestBudget + refill);
+        this.requestBudgetAt += refill * REQUEST_ADD_INTERVAL_MS;
+      }
+    }
+    if (this.requestBudget <= 0) return false;
+    this.requestBudget -= 1;
+    return true;
   }
 
   private expireRequests(now: number): void {

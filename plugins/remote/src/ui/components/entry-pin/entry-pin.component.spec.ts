@@ -16,7 +16,7 @@ afterEach(() => {
 
 function build(pin: boolean) {
   const transport = {
-    setPin: vi.fn().mockResolvedValue({ pin: "12345678" }),
+    setPin: vi.fn().mockResolvedValue({ pin: "1234567890" }),
   };
   const runner = vi.fn<RemoteActionRunner>(async (action) => action());
   TestBed.configureTestingModule({
@@ -42,6 +42,7 @@ describe("DcfHarnessRemoteEntryPinComponent", () => {
   it("shows off, turns the entry PIN on, shows it once and accepts I wrote it down", async () => {
     const { fixture, root, transport, runner, changed } = build(false);
     expect(root.textContent).toContain("Entry PIN");
+    expect(root.querySelector('[data-testid="remote-entry-pin-state"]')!.textContent).toContain("new 10-digit");
     expect(root.textContent).not.toContain("New entry PIN");
     expect(root.querySelector('[data-testid="remote-entry-pin-disable"]')).toBeNull();
     (root.querySelector<HTMLElement>('[data-testid="remote-entry-pin-enable"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-entry-pin-enable"]'))!.click();
@@ -51,7 +52,7 @@ describe("DcfHarnessRemoteEntryPinComponent", () => {
       fixture.detectChanges();
       expect(root.querySelector('[data-testid="remote-entry-pin-shown"]')).not.toBeNull();
     });
-    expect(root.querySelector('[data-testid="remote-entry-pin-value"]')!.textContent).toContain("12345678");
+    expect(root.querySelector('[data-testid="remote-entry-pin-value"]')!.textContent).toContain("1234567890");
     expect(root.querySelector('[data-testid="remote-entry-pin-value"]')!.textContent).toContain("Entry PIN");
     expect(changed).toHaveBeenCalled();
     (root.querySelector<HTMLElement>('[data-testid="remote-entry-pin-written"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-entry-pin-written"]'))!.click();
@@ -75,7 +76,7 @@ describe("DcfHarnessRemoteEntryPinComponent", () => {
     await vi.waitFor(() => expect(transport.setPin).toHaveBeenLastCalledWith(true));
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(root.querySelector('[data-testid="remote-entry-pin-value"]')!.textContent).toContain("12345678");
+      expect(root.querySelector('[data-testid="remote-entry-pin-value"]')!.textContent).toContain("1234567890");
     });
   });
 });

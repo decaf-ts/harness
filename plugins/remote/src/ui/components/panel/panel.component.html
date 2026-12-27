@@ -179,19 +179,29 @@
     <div data-testid="remote-requests">
       <h3 class="text-sm font-semibold">{{ "remote.panel.requests" | translate }}</h3>
       @if (isCloudflare() && current.requests.length > 0) {
-        <ngx-decaf-input
-          name="remote-request-code"
-          type="text"
-          [value]="requestCode()"
-          [placeholder]="'remote.panel.phoneCode' | translate"
-          [ariaLabel]="'remote.panel.phoneCode' | translate"
-          data-testid="remote-request-phone-code"
-          (inputEvent)="setRequestCode($event)"
-        />
+        <div class="flex flex-wrap items-center gap-2">
+          <ngx-decaf-input
+            name="remote-request-code"
+            type="text"
+            [value]="requestCode()"
+            [placeholder]="'remote.panel.phoneCode' | translate"
+            [ariaLabel]="'remote.panel.phoneCode' | translate"
+            data-testid="remote-request-phone-code"
+            (inputEvent)="setRequestCode($event)"
+          />
+          <ngx-decaf-button type="button" size="small" data-testid="remote-admit-code" (clickEvent)="admitCode()">
+            {{ "remote.panel.admitCode" | translate }}
+          </ngx-decaf-button>
+        </div>
       }
       @if (isCloudflare() && (current.waitingCount ?? current.requests.length) > 0) {
         <p data-testid="remote-request-count" class="text-sm text-gray-600 dark:text-gray-300">
           {{ "remote.panel.requestCount" | translate: { count: current.waitingCount ?? current.requests.length } }}
+        </p>
+      }
+      @if (current.requestsFull) {
+        <p data-testid="remote-request-full" class="text-sm text-gray-600 dark:text-gray-300">
+          {{ "remote.panel.requestsFull" | translate }}
         </p>
       }
       @if (current.requests.length === 0) {
@@ -213,9 +223,11 @@
                 <span data-testid="remote-request-code" class="font-mono">{{ "remote.panel.code" | translate }}: {{ request.code }}</span>
               }
               <span>{{ "remote.panel.timeLeft" | translate: { seconds: secondsLeft(request.timeLeftMs) } }}</span>
-              <ngx-decaf-button type="button" size="small" data-testid="remote-admit" (clickEvent)="admit(request.id)">
-                {{ "remote.panel.admit" | translate }}
-              </ngx-decaf-button>
+              @if (!isCloudflare()) {
+                <ngx-decaf-button type="button" size="small" data-testid="remote-admit" (clickEvent)="admit(request.id)">
+                  {{ "remote.panel.admit" | translate }}
+                </ngx-decaf-button>
+              }
               <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-deny" (clickEvent)="deny(request.id)">
                 {{ "remote.panel.deny" | translate }}
               </ngx-decaf-button>

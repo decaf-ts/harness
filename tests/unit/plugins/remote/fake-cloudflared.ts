@@ -9,12 +9,22 @@ import { join } from "node:path";
 
 export const FAKE_CLOUDFLARED_SOURCE = `#!/usr/bin/env node
 const fs = require("node:fs");
+// A test worker killed before stop() would adopt this child; exit once our parent is gone.
+const originalParent = process.ppid;
+setInterval(function () {
+  let parent = process.ppid;
+  try {
+    const stat = fs.readFileSync("/proc/self/stat", "utf8");
+    parent = Number(stat.slice(stat.lastIndexOf(")") + 1).trim().split(/\\s+/)[1]);
+  } catch {}
+  if (parent !== originalParent) process.exit(0);
+}, 200).unref();
 const args = process.argv.slice(2);
 const tunnelVars = Object.keys(process.env)
   .filter((name) => name.startsWith("TUNNEL_"))
   .sort();
 const log = process.env.FAKE_CLOUDFLARED_LOG || process.env.FAKE_LOG;
-if (log) fs.appendFileSync(log, JSON.stringify({ pid: process.pid, args, tunnelVars }) + "\\n");
+if (log) fs.appendFileSync(log, JSON.stringify({ pid: process.pid, args, tunnelVars, at: Date.now() }) + "\\n");
 const mode = process.env.FAKE_CLOUDFLARED || "ready";
 function say(text) { process.stdout.write(text + "\\n"); }
 function err(text) {

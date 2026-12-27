@@ -3,7 +3,7 @@
  * @summary Requests to enter, their limits, the 5-minute wait, the cookie once and the 30 days of a device.
  */
 import "reflect-metadata";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes, scryptSync } from "node:crypto";
 import { randomUUID } from "node:crypto";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
@@ -14,11 +14,17 @@ import {
   MAX_REQUESTS,
   MAX_WAITING_REQUESTS,
   REMOTE_DEVICE_COOKIE,
+  REQUEST_ADD_BURST,
+  REQUEST_ADD_INTERVAL_MS,
   RemoteDevicesService,
   deviceCookieHeader,
   parseDeviceCookie,
 } from "../../../../plugins/remote/src/backend/services/RemoteDevicesService";
-import { RemoteCodesService } from "../../../../plugins/remote/src/backend/services/RemoteCodesService";
+import {
+  PIN_RATE_LIMIT,
+  PIN_SPACE,
+  RemoteCodesService,
+} from "../../../../plugins/remote/src/backend/services/RemoteCodesService";
 import { signInPage } from "../../../../plugins/remote/src/backend/sign-in-page";
 import { RemoteLimitError, RemoteValidationError } from "../../../../plugins/remote/src/shared/errors";
 
@@ -174,9 +180,17 @@ describe("RemoteDevicesService", () => {
   });
 
   it("C14b the in-memory request map stays bounded when old requests pile up", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    let now = T0;
     for (let i = 0; i < 150; i += 1) {
+      now += 3_000;
+      vi.setSystemTime(now);
       const asked = await service.createRequest(`R${i}`, `10.1.0.${i % 250}`);
       await service.decide(asked.id, false, CONTEXT);
+      now += 6 * 60_000;
+      vi.setSystemTime(now);
+      (service as any).pruneRequests(Date.now());
     }
     expect((service as any).requests.size).toBeLessThanOrEqual(MAX_REQUESTS);
   });
@@ -366,7 +380,7 @@ describe("RemoteCodesService", () => {
     expect(secrets.values.get("remote.entry-pin")).toBeTruthy();
     expect(secrets.values.get("remote.entry-pin")).not.toContain(pin);
     for (let index = 0; index < 5; index += 1) {
-      await expect(codes.enterByPin("00000000", PIN_CONTEXT, async () => null)).rejects.toMatchObject({ code: 401 });
+      await expect(codes.enterByPin("0000000000", PIN_CONTEXT, async () => null)).rejects.toMatchObject({ code: 401 });
     }
     await expect(codes.enterByPin(pin, PIN_CONTEXT, async () => null)).rejects.toMatchObject({ code: 429 });
     const qr = codes.createCode();
@@ -384,7 +398,7 @@ describe("RemoteCodesService", () => {
     for (let batch = 0; batch < 10; batch += 1) {
       await Promise.all(
         Array.from({ length: 5 }, () =>
-          codes.enterByPin("00000000", PIN_CONTEXT, distinct).catch((error: unknown) => error)
+          codes.enterByPin("0000000000", PIN_CONTEXT, distinct).catch((error: unknown) => error)
         )
       );
     }
@@ -402,7 +416,7 @@ describe("RemoteCodesService", () => {
     const pin = await codes.createPin();
     for (let index = 0; index < 5; index += 1) {
       await expect(
-        codes.enterByPin("00000000", PIN_CONTEXT, async () =>
+        codes.enterByPin("0000000000", PIN_CONTEXT, async () =>
           `2001:db8:1:2:${index.toString(16).padStart(4, "0")}::1`
         )
       ).rejects.toMatchObject({ code: 401 });
@@ -453,14 +467,14 @@ describe("RemoteCodesService", () => {
     };
     const pending = [
       ...Array.from({ length: 3 }, () => codes.enterByCode("wrong-code", QR_CONTEXT, hold).catch((error: unknown) => error)),
-      ...Array.from({ length: 2 }, () => codes.enterByPin("00000000", PIN_CONTEXT, hold).catch((error: unknown) => error)),
+      ...Array.from({ length: 2 }, () => codes.enterByPin("0000000000", PIN_CONTEXT, hold).catch((error: unknown) => error)),
     ];
     for (let index = 0; index < 5; index += 1) await Promise.resolve();
     const right = codes.createCode();
     const cookie = await codes.enterByCode(right.code, QR_CONTEXT, hold);
     expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(lookups).toBe(5);
-    expect(pin).toMatch(/^\d{8}$/);
+    expect(pin).toMatch(/^\d{10}$/);
     expect(await service.views()).toHaveLength(1);
     for (const resolve of waiting) resolve(null);
     const answers = await Promise.all(pending);
@@ -523,14 +537,53 @@ describe("RemoteCodesService", () => {
     );
   });
 
-  it("D a public address makes a 10-digit PIN and its sign-in page asks for 10 digits with the QR hint", async () => {
-    const { codes } = codesService(service);
-    expect(await codes.createPin(10)).toMatch(/^\d{10}$/);
-    const page = signInPage(true, 10);
+  it("D every way makes a 10-digit PIN; its sign-in page asks for 10 digits with the QR hint; an older 8-digit hash counts as off", async () => {
+    const { codes, secrets } = codesService(service);
+    const pin = await codes.createPin();
+    expect(pin).toMatch(/^\d{10}$/);
+    expect(secrets.values.get("remote.entry-pin")).toMatch(/^10:/);
+    const page = signInPage(true);
     expect(page).toContain('pattern="[0-9]{10}"');
     expect(page).toContain('minlength="10"');
     expect(page).toContain("When away from the computer, the QR code is the better way to enter.");
-    expect(signInPage(true)).toContain('pattern="[0-9]{8}"');
+    // An older stored hash (salt:hash without the 10-digit marker) is off and cannot enter.
+    const legacyPin = "12345678";
+    const salt = randomBytes(16);
+    const hash = scryptSync(legacyPin, salt, 32);
+    secrets.values.set("remote.entry-pin", `${salt.toString("base64url")}:${hash.toString("base64url")}`);
+    const restarted = new RemoteCodesService();
+    restarted.attachDevices(service);
+    restarted.attachSecrets(secrets);
+    expect(await restarted.pinEnabled()).toBe(false);
+    await expect(restarted.enterByPin(legacyPin, PIN_CONTEXT, async () => "100.64.10.8")).rejects.toMatchObject({ code: 401 });
+    // The odds of the 10-digit space at the 191-a-minute bound: about 99 years, 0.003% a day.
+    expect(PIN_SPACE).toBe(10_000_000_000);
+    expect(PIN_RATE_LIMIT).toBe(191);
+    expect(Math.floor(PIN_SPACE / (PIN_RATE_LIMIT * 525_600))).toBe(99);
+    expect((PIN_RATE_LIMIT * 1_440 / PIN_SPACE) * 100).toBeCloseTo(0.00275, 4);
+  });
+
+  it("C48 strangers add requests no faster than places expire; 500 addresses cannot fill the large total", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    let accepted = 0;
+    for (let index = 0; index < 500; index += 1) {
+      try {
+        await service.createRequest("Crowd", null, { limitKey: `cf:203.0.${Math.floor(index / 250)}.${index % 250}`, needsCode: true });
+        accepted += 1;
+      } catch (error: unknown) {
+        expect(error).toMatchObject({ code: 429 });
+      }
+    }
+    expect(accepted).toBe(REQUEST_ADD_BURST);
+    expect(service.waitingCount()).toBeLessThan(MAX_WAITING_REQUESTS);
+    expect(service.waitingFull()).toBe(false);
+    // One more drops in only after a refill interval, and the pause is slower than places last.
+    vi.setSystemTime(T0 + REQUEST_ADD_INTERVAL_MS);
+    await expect(service.createRequest("Later", null, { limitKey: "cf:203.0.9.9", needsCode: true })).resolves.toBeTruthy();
+    const reservations = Array.from({ length: MAX_WAITING_REQUESTS - service.waitingCount() }, () => service.reserveRequestSlot());
+    expect(service.waitingFull()).toBe(true);
+    for (const release of reservations) release();
   });
 
   it("C34 allows at most five tries to wait for an address lookup and starts none for the sixth", async () => {

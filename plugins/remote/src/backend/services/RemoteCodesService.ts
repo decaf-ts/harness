@@ -46,11 +46,18 @@ export const PIN_WRONG_LIMIT = 50;
 export const PIN_PAUSE_BASE_MS = 60_000;
 export const PIN_PAUSE_MAX_MS = 3_600_000;
 
-/** One year and the size of the 8-digit PIN space, for the global wrong-rate bound. */
+/** One year and the size of the 10-digit PIN space, for the odds. */
 export const PIN_SEARCH_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-export const PIN_SPACE = 100_000_000;
-/** Wrong PINs in one window that could cover the whole space in less than a year. */
-export const PIN_RATE_LIMIT = Math.ceil((PIN_SPACE * WRONG_WINDOW_MS) / PIN_SEARCH_YEAR_MS);
+export const PIN_SPACE = 10_000_000_000;
+/** Digits of every new entry PIN, on every way. */
+export const PIN_DIGITS = 10;
+/** Prefix of the stored PIN hash format; earlier 8-digit hashes lack it and count as off. */
+export const PIN_HASH_PREFIX = `${PIN_DIGITS}:`;
+/**
+ * Wrong PINs in one window that slow every PIN. At 191 a minute, covering the
+ * 10-digit space takes about 99 years (0.003% a day); a year needs 317 a second.
+ */
+export const PIN_RATE_LIMIT = 191;
 
 /** Most sign-in tries that may wait for one address lookup at once. */
 export const MAX_PENDING_LOOKUPS = 5;
@@ -115,10 +122,25 @@ function scryptAsync(password: string, salt: Buffer, keylen: number): Promise<Bu
   });
 }
 
+/** Reads the current stored hash format; an older 8-digit hash has no prefix and is undefined. */
+function parseStoredPin(value: string): { salt: Buffer; expected: Buffer } | undefined {
+  if (!value.startsWith(PIN_HASH_PREFIX)) return undefined;
+  const [saltText, hashText] = value.slice(PIN_HASH_PREFIX.length).split(":");
+  if (!saltText || !hashText) return undefined;
+  try {
+    const salt = Buffer.from(saltText, "base64url");
+    const expected = Buffer.from(hashText, "base64url");
+    if (!salt.length || expected.length !== SCRYPT_KEY_BYTES) return undefined;
+    return { salt, expected };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * @description Creates the entry code and the entry PIN, and owns their tries
  * @summary One code lasts 120 s and is kept only as a SHA-256 hash. The entry
- * PIN is 8 random digits kept in the vault as a scrypt hash with its own salt;
+ * PIN is 10 random digits kept in the vault as a scrypt hash with its own salt;
  * the vault secret's presence means on. Limits are checked before the code or
  * PIN is looked at, a try is counted when it arrives and given back when right,
  * and memory stays bounded without a timer for each address. A code is taken
@@ -221,30 +243,28 @@ export class RemoteCodesService extends Service {
     if (this.pinDisabled) return false;
     if (await this.pinStateOff(...args)) return false;
     const value = await this.readVaultPinValue();
-    return value !== undefined && value !== PIN_DISABLED;
+    return value !== undefined && value !== PIN_DISABLED && parseStoredPin(value) !== undefined;
   }
 
   /**
-   * @description Make a new 8-digit entry PIN and keep only its scrypt hash
+   * @description Make a new 10-digit entry PIN and keep only its scrypt hash
    * @summary The previous PIN stops working; devices already in stay. The plain
    * PIN is returned once and never stored or logged.
-   * @param {8 | 10} [digits=8] - 8 digits with Tailscale, 10 on a public address.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
    * @return {Promise<string>} the new entry PIN.
    * @method
    */
-  async createPin(digits: 8 | 10 = 8, ...args: MaybeContextualArg<any>): Promise<string> {
+  async createPin(...args: MaybeContextualArg<any>): Promise<string> {
     this.pinGeneration += 1;
     const { log } = (await this.logCtx(args, "createPin", true)).for(this.createPin);
     const secrets = this.secrets;
     if (!secrets) {
       throw new RemoteError("The secret vault is not available", "RemoteVaultError", 503);
     }
-    const count = digits === 10 ? 10 : 8;
-    const pin = String(randomInt(0, 10 ** count)).padStart(count, "0");
+    const pin = String(randomInt(0, 10 ** PIN_DIGITS)).padStart(PIN_DIGITS, "0");
     const salt = randomBytes(SCRYPT_SALT_BYTES);
     const hash = await scryptAsync(pin, salt, SCRYPT_KEY_BYTES);
-    const value = `${salt.toString("base64url")}:${hash.toString("base64url")}`;
+    const value = `${PIN_HASH_PREFIX}${salt.toString("base64url")}:${hash.toString("base64url")}`;
     let storedName: string;
     try {
       await secrets.store(ENTRY_PIN_SECRET, value);
@@ -363,7 +383,7 @@ export class RemoteCodesService extends Service {
   }
 
   /**
-   * @description Enter by the 8-digit entry PIN
+   * @description Enter by the 10-digit entry PIN
    * @param {unknown} pin - the PIN the phone sent.
    * @param {RemoteEntryContext} context - label, way, host and how it entered.
    * @param {function(): Promise<string | null>} [lookup] - confirms the address for this request.
@@ -569,7 +589,7 @@ export class RemoteCodesService extends Service {
     if (await this.pinStateOff(...args)) return undefined;
     const value = await this.readVaultPinValue();
     if (!value || value === PIN_DISABLED) return undefined;
-    return value;
+    return parseStoredPin(value) ? value : undefined;
   }
 
   private async pinStateOff(...args: MaybeContextualArg<any>[]): Promise<boolean> {
@@ -595,15 +615,12 @@ export class RemoteCodesService extends Service {
   }
 
   private async verifyPin(pin: unknown, stored: string): Promise<boolean> {
-    if (typeof pin !== "string") return false;
-    const [saltText, hashText] = stored.split(":");
-    if (!saltText || !hashText) return false;
+    if (typeof pin !== "string" || !/^\d{10}$/.test(pin)) return false;
+    const parsed = parseStoredPin(stored);
+    if (!parsed) return false;
     try {
-      const salt = Buffer.from(saltText, "base64url");
-      const expected = Buffer.from(hashText, "base64url");
-      if (!salt.length || expected.length !== SCRYPT_KEY_BYTES) return false;
-      const actual = await scryptAsync(pin, salt, SCRYPT_KEY_BYTES);
-      return actual.length === expected.length && timingSafeEqual(actual, expected);
+      const actual = await scryptAsync(pin, parsed.salt, SCRYPT_KEY_BYTES);
+      return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected);
     } catch {
       return false;
     }
