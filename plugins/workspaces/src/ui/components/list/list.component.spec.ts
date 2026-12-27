@@ -19,13 +19,18 @@ import type { Mock } from 'vitest';
 import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
 import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
-import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessPreferencesService, HarnessUiApi } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi } from '@harness/ui';
 import { DcfHarnessWorkspacesListComponent } from './list.component';
 import type { SessionSummary, WorkspaceView } from '@harness/ui';
 import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { harnessWorkspacesListTheme } from './theme';
 import { harnessWorkspacesRowTheme } from '../row/theme';
+import { harnessWorkspacesFilterTheme } from '../filter/theme';
+import { harnessWorkspacesFolderTheme } from '../folder/theme';
+import { harnessWorkspacesPinnedTheme } from '../pinned/theme';
+import { harnessWorkspacesConversationsTheme } from '../conversations/theme';
+import { harnessWorkspacesArchiveDialogTheme } from '../archive-dialog/theme';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 
 function createFakeHarnessApi(overrides: Partial<Record<HarnessApiMethod, Mock>> = {}): Record<HarnessApiMethod, Mock> {
@@ -1232,7 +1237,18 @@ describe('HarnessWorkspaceSessionsList', () => {
         multi,
         empty,
       ]);
-      for (const classes of Object.values(harnessWorkspacesListTheme)) {
+      const componentThemes = [
+        harnessWorkspacesRowTheme,
+        harnessWorkspacesFilterTheme,
+        harnessWorkspacesFolderTheme,
+        harnessWorkspacesPinnedTheme,
+        harnessWorkspacesConversationsTheme,
+        harnessWorkspacesArchiveDialogTheme,
+      ];
+      for (const classes of [
+        ...Object.values(harnessWorkspacesListTheme),
+        ...componentThemes.flatMap((theme) => Object.values(theme)),
+      ]) {
         expectSlotRendered(elements, classes);
       }
     });
