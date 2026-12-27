@@ -24,8 +24,8 @@ function headerText(response: ServerResponse, name: string): string {
 }
 
 /** Text (never an event stream), JSON, JavaScript or SVG. */
-function compressibleType(response: ServerResponse): boolean {
-  const type = headerText(response, "content-type").split(";", 1)[0].trim();
+function compressibleType(contentType: string): boolean {
+  const type = contentType.split(";", 1)[0].trim().toLowerCase();
   if (type === "text/event-stream") return false;
   return (
     type.startsWith("text/") ||
@@ -35,7 +35,7 @@ function compressibleType(response: ServerResponse): boolean {
 }
 
 function addVary(response: ServerResponse): void {
-  if (response.headersSent || !compressibleType(response)) return;
+  if (response.headersSent || !compressibleType(headerText(response, "content-type"))) return;
   const vary = [response.getHeader("vary") ?? []].flat().join(", ");
   const names = vary.toLowerCase().split(",").map((name) => name.trim());
   if (names.includes("*") || names.includes("accept-encoding")) return;
@@ -44,20 +44,34 @@ function addVary(response: ServerResponse): void {
 
 /**
  * @description Compress one answer with gzip when it is worth it
- * @summary Wraps `write` and `end` of the response. The body is compressed only
+ * @summary Wraps `writeHead`, `write` and `end` of the response. A `writeHead`
+ * that announces the type and length of a whole body only sets the headers, so
+ * that `end` can still change them; they leave with the first bytes. The body is compressed only
  * when it arrives whole in one `end(body)`, with 1 KiB or more, a text, JSON,
  * JavaScript or SVG type, and the request accepts `gzip`. A body sent in pieces
  * passes as it is, so every stream stays whole and no address is looked at.
  * Routes under `/sign-in` are left alone.
  *
- * Ceiling: a large file sent by a stream, or an answer whose `writeHead` ran
- * before `end`, is not made smaller.
+ * Ceiling: a large file sent by a stream is not made smaller.
  * @param {IncomingMessage} request the request being answered.
  * @param {ServerResponse} response its response, not yet written.
  * @param {Map<string, Buffer>} [cache] compressed bodies by `ETag`, only for
  * files that are the same for everybody.
  * @return {void}
  * @function compressResponse
+ * @mermaid
+ * sequenceDiagram
+ *   participant App
+ *   participant Response
+ *   participant Gzip
+ *   App->>Response: end(body)
+ *   alt worth compressing and accepted
+ *     Response->>Gzip: body
+ *     Gzip-->>Response: smaller body, new headers
+ *   else
+ *     Response->>Response: send as it is
+ *   end
+ * @memberOf module:harness/server/remote/compression
  * @category Server
  */
 export function compressResponse(
@@ -68,8 +82,25 @@ export function compressResponse(
   if (/^\/sign-in([/?]|$)/.test(request.url ?? "")) return;
   const write = response.write.bind(response) as (...args: any[]) => boolean;
   const end = response.end.bind(response) as (...args: any[]) => ServerResponse;
+  const writeHead = response.writeHead.bind(response) as (...args: any[]) => ServerResponse;
   // While gzip runs the response still looks open: a second `end` or `write` is dropped.
   let ended = false;
+
+  response.writeHead = ((...args: any[]): ServerResponse => {
+    const [status, headers] = args;
+    // Node's own call, when the first bytes leave, has no headers and passes.
+    if (args.length === 2 && typeof headers === "object" && headers && !Array.isArray(headers)) {
+      const named = Object.fromEntries(
+        Object.entries(headers as Record<string, string>).map(([name, value]) => [name.toLowerCase(), value])
+      );
+      if (named["content-length"] !== undefined && compressibleType(String(named["content-type"] ?? ""))) {
+        response.statusCode = status;
+        for (const [name, value] of Object.entries(named)) response.setHeader(name, value);
+        return response;
+      }
+    }
+    return writeHead(...args);
+  }) as ServerResponse["writeHead"];
 
   response.write = ((...args: any[]): boolean => {
     if (ended) return false;
@@ -87,7 +118,7 @@ export function compressResponse(
       !(typeof chunk === "string" || chunk instanceof Uint8Array) ||
       request.method === "HEAD" ||
       [204, 206, 304].includes(status) ||
-      !compressibleType(response) ||
+      !compressibleType(headerText(response, "content-type")) ||
       response.hasHeader("content-encoding") ||
       response.hasHeader("content-range") ||
       headerText(response, "cache-control").includes("no-transform") ||

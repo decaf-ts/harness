@@ -492,7 +492,7 @@ export class RemoteEntry extends Service {
         sendJson(response, 503, "The remote entry is not attached yet", "Service Unavailable");
         return;
       }
-      // Order matters: compression wraps `write` and `end` first, then the SSE guard wraps
+      // Order matters: compression wraps `writeHead`, `write` and `end` first, then the SSE guard wraps
       // over it. A comment of a silent stream goes through `write`, which compression
       // never changes, and the guard clears its timer before compression sees `end`.
       compressResponse(request, response);

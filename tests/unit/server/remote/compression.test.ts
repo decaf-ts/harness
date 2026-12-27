@@ -86,7 +86,7 @@ describe("remote entry compression", () => {
     expect(gunzipSync(big.raw).toString("utf8")).toBe(json(1024));
   });
 
-  it("compresses the script of the page, again from memory, and never index.html from memory", async () => {
+  it("compresses the script of the page each time it is asked, and index.html", async () => {
     await withEntry(answer("", {}), async (port) => {
       for (let turn = 0; turn < 2; turn += 1) {
         const script = await call(port, { path: "/big.js", headers: GZIP });
@@ -111,6 +111,25 @@ describe("remote entry compression", () => {
     expectPlain(await get(answer(whole, { "content-type": "text/event-stream" })), whole);
   });
 
+  it("compresses a whole body announced by writeHead, and keeps one sent in pieces after it", async () => {
+    const body = json(2000);
+    const head = { ...JSON_TYPE, "content-length": String(body.length) };
+    const whole = await get((_request, response) => {
+      response.writeHead(200, head);
+      response.end(body);
+    });
+    expect(whole.headers["content-encoding"]).toBe("gzip");
+    expect(gunzipSync(whole.raw).toString("utf8")).toBe(body);
+
+    const pieces = await get((_request, response) => {
+      response.writeHead(201, head);
+      response.write(body.slice(0, 1000));
+      response.end(body.slice(1000));
+    });
+    expect(pieces.status).toBe(201);
+    expectPlain(pieces, body);
+  });
+
   it("passes a body sent in pieces as it is", async () => {
     const result = await get((_request, response) => {
       response.setHeader("content-type", "text/plain");
@@ -121,15 +140,18 @@ describe("remote entry compression", () => {
     expect(result.headers.vary).toBe("Accept-Encoding");
   });
 
-  it("leaves a part, an unchanged answer, an image and a no-transform answer", async () => {
-    const body = json(2000);
-    expectPlain(await get(answer(body, { ...JSON_TYPE, "content-range": "bytes 0-1999/9000" }, 206)), body);
-    expectPlain(await get(answer("", { ...JSON_TYPE }, 304)), "");
-    expectPlain(await get(answer(body, { "content-type": "image/png" })), body);
-    expectPlain(await get(answer(body, { ...JSON_TYPE, "cache-control": "private, No-Transform" })), body);
-    const encoded = await get(answer(body, { ...JSON_TYPE, "content-encoding": "identity" }));
-    expect(encoded.headers["content-encoding"]).toBe("identity");
-    expect(encoded.text).toBe(body);
+  it.each<[string, number, Record<string, string>]>([
+    ["a partial answer", 206, JSON_TYPE],
+    ["a range", 200, { ...JSON_TYPE, "content-range": "bytes 0-1999/9000" }],
+    ["an unchanged answer", 304, JSON_TYPE],
+    ["an image", 200, { "content-type": "image/png" }],
+    ["no-transform", 200, { ...JSON_TYPE, "cache-control": "private, No-Transform" }],
+    ["an encoded body", 200, { ...JSON_TYPE, "content-encoding": "identity" }],
+  ])("leaves %s as it is", async (_name, status, headers) => {
+    const result = await get(answer(json(2000), headers, status));
+    expect(result.headers["content-encoding"]).toBe(headers["content-encoding"]);
+    // Node itself sends no body with a 304.
+    expect(result.text).toBe(status === 304 ? "" : json(2000));
   });
 
   it("answers HEAD with the headers of the plain answer and no body", async () => {
