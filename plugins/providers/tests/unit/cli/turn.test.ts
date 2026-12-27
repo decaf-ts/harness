@@ -442,6 +442,8 @@ describe("a message to Claude Code", () => {
           "**/.claude/CLAUDE.md",
           "**/CLAUDE.local.md",
           "**/.claude/CLAUDE.local.md",
+          "**/AGENTS.md",
+          "**/.claude/AGENTS.md",
           "**/.claude/rules/**",
         ])
       );

@@ -217,7 +217,7 @@ The default one, `terminal` and one that is answering are not removed.
 A conversation runs in the folder of its workspace, on the profile it started with, and resumes the session the program
 keeps for it. The person's newest message reaches the program whole; the harness-only marks of skills and agent calls stay
 out, an agent's own text is appended to the program's prompt, and with the project-instructions switch off
-`claudeMdExcludes` leaves the instruction files out while the project settings, permission rules and hooks stay
+`claudeMdExcludes` leaves the instruction files (`CLAUDE.md`, `AGENTS.md`, their `.claude` copies and the rules) out while the project settings, permission rules and hooks stay
 loaded (a program that cannot leave them out refuses the turn). The
 program runs in the approval mode of the conversation, and a write to the data of the harness is refused in every one:
 
