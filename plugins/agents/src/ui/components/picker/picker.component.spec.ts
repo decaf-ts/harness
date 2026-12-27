@@ -67,8 +67,8 @@ const settle = async (): Promise<void> => {
   fixture.detectChanges();
 };
 
-async function mount(): Promise<void> {
-  rows = [{ ...AGENT, tools: [...AGENT.tools], skills: [...(AGENT.skills ?? [])] }];
+async function mount(agent: Partial<AgentProfileView> = {}): Promise<void> {
+  rows = [{ ...AGENT, ...agent, tools: [...(agent.tools ?? AGENT.tools)], skills: [...(agent.skills ?? AGENT.skills ?? [])] }];
   transport = fakeAgentsTransport(rows, {
     tools: [
       { name: "fs_read", description: "Reads a file" },
@@ -160,6 +160,27 @@ describe("the tools and skills windows", () => {
     await until(() => expect(transport['update']).toHaveBeenLastCalledWith("a", { toolsMode: "except", tools: ["fs_write"] }, {}));
     await until(() => expect(byId("agents-picker-modal")?.querySelector('[role="dialog"]')).toBeNull());
     await until(() => expect(byId("agents-tools-value")!.textContent).toContain("All, except 1"));
+  });
+
+  it("C56 starts at every tool, draws the way, and narrows the list in one save", async () => {
+    await mount({ toolsMode: "all", tools: [] });
+    button("agents-open-tools").click();
+    // The way is drawn although nothing may be ticked yet; only the search, the list and the count go away.
+    await until(() => expect(byId("agents-picker-mode")).not.toBeNull());
+    expect(byId("agents-picker-mode")!.textContent).toContain("Every tool");
+    expect(byId("agents-picker-search")).toBeNull();
+    expect(byId("agents-picker-list")).toBeNull();
+    expect(byId("agents-picker-count")).toBeNull();
+    expect(byId("agents-picker-modal")!.textContent).toContain("every tool");
+    byId("agents-picker-mode")!.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    all('[role="option"]').find((entry) => entry.textContent!.trim() === "Only the ticked")!.click();
+    await until(() => expect(byId("agents-picker-row-fs_write")).not.toBeNull());
+    expect(byId("agents-picker-search")).not.toBeNull();
+    expect(byId("agents-picker-count")).not.toBeNull();
+    await tick("fs_write");
+    button("agents-picker-save").click();
+    await until(() => expect(transport['update']).toHaveBeenCalledWith("a", { toolsMode: "only", tools: ["fs_write"] }, {}));
   });
 
   it("C55 chooses skills", async () => {

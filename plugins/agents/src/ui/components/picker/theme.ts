@@ -54,7 +54,7 @@ export const harnessAgentsPickerTheme = {
   empty: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   footer: "flex w-full flex-wrap items-center justify-between gap-2",
   count: "text-xs text-[var(--dcf-harness-fg-muted)]",
-  actions: "flex items-center gap-2",
+  actions: "ml-auto flex items-center gap-2",
   row: "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[var(--dcf-harness-color-border)] px-0 py-3",
   rowControl: "flex min-w-0 items-center justify-end",
   rowHelper: "m-0 line-clamp-2 break-words text-xs text-[var(--dcf-harness-fg-muted)]",

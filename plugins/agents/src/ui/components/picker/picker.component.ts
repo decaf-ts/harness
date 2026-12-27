@@ -1,12 +1,12 @@
 /**
  * @module harness-agents/ui/components/picker
  * @description The window that chooses the tools or the skills of an agent.
- * @summary One line with two equal columns: the way of the tools list and the search; skills put
- * their hint in the place of the way. Rows carry the name, a description of two lines at most and
- * the tick at the right edge, in a box of fixed height. For tools, `Every tool` hides the search
- * and the list and says what it means, keeping the ticks in memory while the window is open. Save
- * stores the way and the list in one PATCH; Escape, the mask and the close button ask when
- * something changed; Cancel does not.
+ * @summary One line with two equal columns: the way of the tools list (always drawn) and the search;
+ * skills put their hint in the place of the way. Rows carry the name, a description of two lines at
+ * most and the tick at the right edge, in a box of fixed height. `Every tool` keeps the way on
+ * screen, hides only the search, the list and the count, and says what it means, keeping the ticks
+ * in memory while the window is open. Save stores the way and the list in one PATCH; Escape, the
+ * mask and the close button ask when something changed; Cancel does not.
  */
 import { SlicePipe } from "@angular/common";
 import {

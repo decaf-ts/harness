@@ -7,25 +7,23 @@
 >
   @if (shown()) {
     <div [class]="resolvedTheme().root + ' ' + className()">
-      @if (allTools()) {
-        <p [class]="resolvedTheme().allHint">{{ "agents.tools.allHint" | translate }}</p>
-      } @else {
-        <div [class]="resolvedTheme().filters">
-          @if (mode() === "tools") {
-            <ngx-decaf-select
-              [for]="uid() + '-mode'"
-              [name]="'toolsMode'"
-              [className]="resolvedTheme().mode"
-              data-testid="agents-picker-mode"
-              [options]="modeOptions()"
-              [value]="toolsMode()"
-              [translatable]="false"
-              [disableClear]="true"
-              (changeEvent)="setMode($event)"
-            ></ngx-decaf-select>
-          } @else {
-            <p [class]="resolvedTheme().hint">{{ "agents.picker.skillsHint" | translate }}</p>
-          }
+      <div [class]="resolvedTheme().filters">
+        @if (mode() === "tools") {
+          <ngx-decaf-select
+            [for]="uid() + '-mode'"
+            [name]="'toolsMode'"
+            [className]="resolvedTheme().mode"
+            data-testid="agents-picker-mode"
+            [options]="modeOptions()"
+            [value]="toolsMode()"
+            [translatable]="false"
+            [disableClear]="true"
+            (changeEvent)="setMode($event)"
+          ></ngx-decaf-select>
+        } @else {
+          <p [class]="resolvedTheme().hint">{{ "agents.picker.skillsHint" | translate }}</p>
+        }
+        @if (!allTools()) {
           <ngx-decaf-input
             type="search"
             [name]="uid() + '-search'"
@@ -36,39 +34,43 @@
             [value]="search()"
             (inputEvent)="search.set(textOf($event))"
           ></ngx-decaf-input>
-        </div>
-
-        @if (loading()) {
-          <div [class]="resolvedTheme().stateBox">
-            <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-picker-loading" [label]="'main.loading' | translate" />
-          </div>
-        } @else if (!visible().length) {
-          <div [class]="resolvedTheme().stateBox">
-            <p [class]="resolvedTheme().empty" role="status" data-testid="agents-picker-empty">{{ "agents.picker.empty" | translate }}</p>
-          </div>
-        } @else {
-          <ngx-decaf-harness-settings-rows #list [rows]="visible()" [theme]="rowsTheme()" data-testid="agents-picker-list">
-            @for (row of visible() | slice: 0 : list.count(); track row.name) {
-              <div role="listitem" [attr.data-testid]="'agents-picker-row-' + row.name" [attr.data-missing]="row.missing ? 'true' : null">
-                <ngx-decaf-harness-settings-item [theme]="rowTheme()" [literal]="true" [label]="row.name" [helperText]="row.description">
-                  <ngx-decaf-checkbox
-                    [name]="uid() + '-' + row.name"
-                    [checked]="isTicked(row.name)"
-                    data-testid="agents-picker-tick"
-                    (changeEvent)="toggle(row.name, $event)"
-                  ></ngx-decaf-checkbox>
-                </ngx-decaf-harness-settings-item>
-              </div>
-            }
-          </ngx-decaf-harness-settings-rows>
         }
+      </div>
+
+      @if (allTools()) {
+        <p [class]="resolvedTheme().allHint">{{ "agents.tools.allHint" | translate }}</p>
+      } @else if (loading()) {
+        <div [class]="resolvedTheme().stateBox">
+          <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-picker-loading" [label]="'main.loading' | translate" />
+        </div>
+      } @else if (!visible().length) {
+        <div [class]="resolvedTheme().stateBox">
+          <p [class]="resolvedTheme().empty" role="status" data-testid="agents-picker-empty">{{ "agents.picker.empty" | translate }}</p>
+        </div>
+      } @else {
+        <ngx-decaf-harness-settings-rows #list [rows]="visible()" [theme]="rowsTheme()" data-testid="agents-picker-list">
+          @for (row of visible() | slice: 0 : list.count(); track row.name) {
+            <div role="listitem" [attr.data-testid]="'agents-picker-row-' + row.name" [attr.data-missing]="row.missing ? 'true' : null">
+              <ngx-decaf-harness-settings-item [theme]="rowTheme()" [literal]="true" [label]="row.name" [helperText]="row.description">
+                <ngx-decaf-checkbox
+                  [name]="uid() + '-' + row.name"
+                  [checked]="isTicked(row.name)"
+                  data-testid="agents-picker-tick"
+                  (changeEvent)="toggle(row.name, $event)"
+                ></ngx-decaf-checkbox>
+              </ngx-decaf-harness-settings-item>
+            </div>
+          }
+        </ngx-decaf-harness-settings-rows>
       }
     </div>
   }
   <div dcfModalFooter [class]="resolvedTheme().footer">
-    <span [class]="resolvedTheme().count" data-testid="agents-picker-count">
-      {{ "agents.picker.count" | translate: { n: ticked().size } }}
-    </span>
+    @if (!allTools()) {
+      <span [class]="resolvedTheme().count" data-testid="agents-picker-count">
+        {{ "agents.picker.count" | translate: { n: ticked().size } }}
+      </span>
+    }
     <div [class]="resolvedTheme().actions">
       <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-picker-cancel" [disabled]="saving()" (clickEvent)="cancel()">
         {{ "agents.action.cancel" | translate }}
