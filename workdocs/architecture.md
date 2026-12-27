@@ -13,8 +13,8 @@ This is the architecture view. The code-adjacent details live in:
   extension-surface / panel / slot model.
 - `src/backend/core/AGENTS.md`, `src/backend/server/AGENTS.md`, `src/backend/plugins/AGENTS.md` —
   module maps and invariants for each layer.
-- `plugins/core/src/ui/slots/README.md`, `src/ui/harness/README.md` — the shared UI slot
-  registry/outlet and the harness screen library.
+- `plugins/core/src/ui/slots/README.md`, `plugins/core/src/ui/undrawn/README.md`, `plugins/core/src/ui/styles/README.md` — the shared UI slot
+  registry/outlet, the undrawn components and the token stylesheets.
 - [`workdocs/plugin-development.md`](./plugin-development.md) — the developer
   plugin API with examples.
 
@@ -28,7 +28,7 @@ source dependency points at it.
 | Shared contracts | `src/shared` | Pure TypeScript shared by every layer: `HarnessError` hierarchy, `Session`/`SessionEvent` models and event-type registry, token/statistics projections, and `@llmProvider` decoration. No `node:*`, `@nestjs/*` or `@angular/*` imports; published at `@decaf-ts/harness/shared`. |
 | Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, capability locator, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, plugin/profile/patch composition, and the `PluginHttpRegistry` gateway (live plugin controllers, runtime routes, and generated model routes). |
-| Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over the slot contract of the core plugin (`@decaf-ts/harness-core/ui/slots`) and the shared UI libraries in `src/ui` (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
+| Client | `src/frontend`, `plugins/*/src/ui`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over the slot contract of the core plugin (`@decaf-ts/harness-core/ui/slots`), its shared entry (`@decaf-ts/harness-core/ui/common`), the plugin UI (`@decaf-ts/harness-<id>/ui`) and what is still in `src/ui` (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
 | Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 27 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
@@ -406,15 +406,20 @@ request context, persistence composition, and the SSE bridge.
 
 `src/frontend` is a standalone Angular CLI application built on `for-angular`
 (outside the root `tsconfig.json` library program; it is type-checked and built
-with its own `tsconfig.app.json`). The harness-owned UI libraries live in
-`src/ui` and are imported through path aliases:
+with its own `tsconfig.app.json`). The harness-owned UI libraries live in the plugins
+(`plugins/*/src/ui`) and in what part 4 of `src-ui-move` has not moved from `src/ui`;
+they are imported through path aliases:
 
 - `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`) — framework-neutral `SlotRegistry`
   (kinds `single`, `keyed`, `list`, `chain`, `hoc`) plus the Angular
   `DcfHarnessSlotOutletComponent` that resolves and mounts the payload of a slot key.
-- `@harness/ui` (`src/ui/harness`) — harness screens and panels (workspaces
-  list, board, projects, providers/runners/cost, evals, studio agents and
-  workflows, integrations, command palette, chat cards).
+- `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`) — what every plugin
+  takes from the core besides settings: API types, attachments, mentions, lazy loading and
+  active plugins, preferences, theme services, workspace contracts, modal, resize handle,
+  theme mode, artifact diff and code block. `@decaf-ts/harness-core/ui`
+  (`plugins/core/src/ui/public-api.ts`) adds the components and re-exports `common`.
+- `@harness/ui` (`src/ui/harness`) — the harness screens and panels that remain there
+  (board, projects, evals, studio agents and workflows, integrations, chat cards).
 - `@harness/agent` (`src/ui/agent`) — chat conversation, composer, and message
   primitives.
 - `@decaf-ts/harness-genui/ui` (`plugins/gen-ui/src/ui`) — generated-UI building blocks.
@@ -464,7 +469,7 @@ composes these libraries and owns routing, shell layout, and transport.
   (region `actions`), opens a floating box of `plugins/workspaces`. Shared page
   state lives in `WorkspacePageService`.
 - **Home and settings pages.** `HomePageModel` renders the
-  `@harness/ui` workspaces list under `main`; `SettingsPageModel` binds `left`
+  `@decaf-ts/harness-workspaces/ui` workspaces list under `main`; `SettingsPageModel` binds `left`
   to `SettingsMenuComponent` and `main` to `MainComponent`, which selects a
   settings model from the static `PLUGIN_SETTINGS` registry
   (`pages/settings/plugin-settings.registry.ts` — plugin key, decorated settings
@@ -481,8 +486,8 @@ composes these libraries and owns routing, shell layout, and transport.
   vocabulary. `send` posts the message at once and folds the turn whose durable
   `turn/start` carries its message id; `replay` keeps its log, its overlapping
   turns and the calls of other turns out; an idle conversation is not followed,
-  and `HARNESS_SESSION_FOLLOWER` binds the same follower to `src/ui`, where
-  `WorkspaceService` follows a drawn action's turn.
+  and `HARNESS_SESSION_FOLLOWER` (`@decaf-ts/harness-core/ui/common`) binds
+  `WorkspaceService` to the core contract, where it follows a drawn action's turn.
   Plugin catalog changes are surfaced through the same client
   (`HarnessApiClient.pluginsUiContributions` / `GET /plugins/ui-contributions`).
 - **Plugin UI plane.** The server publishes the revisioned contribution catalog
@@ -774,7 +779,7 @@ parallel runtime.
 | Boot order, persistence, transport guards | `harness/src/backend/server/bootstrap.ts`, `harness/src/backend/server/AGENTS.md` |
 | Core services and invariants | `harness/src/backend/core/AGENTS.md`, `harness/src/backend/core/**` |
 | Client app, shell, routes, page slots | `harness/src/frontend/src/app/AppRoutes.ts`, `harness/src/frontend/src/app/slots/**`, `harness/src/frontend/src/app/services/page-slots.service.ts` |
-| Shared UI libraries (slots, harness screens, agent, gen-ui) | `plugins/core/src/ui/slots/README.md`, `harness/src/ui/harness/README.md`, `harness/src/ui/**` |
+| Shared UI libraries (slots, core common, undrawn components, remaining screens) | `plugins/core/src/ui/slots/README.md`, `plugins/core/src/ui/undrawn/README.md`, `plugins/core/src/ui/styles/README.md`, `plugins/core/src/ui/**`, `harness/src/ui/**` |
 | Client contribution plane and side panel registry | `harness/src/frontend/src/app/runtime/contributions/**`, `harness/plugins/side-panel/src/ui/registry.ts` |
 | Manifest, loader, lifecycle, trust | `harness/src/backend/plugins/types.ts`, `harness/src/backend/plugins/PluginLoaderService.ts`, `harness/src/backend/plugins/AGENTS.md` |
 | Plugin HTTP routes, reserved prefixes, route auth | `harness/src/backend/plugins/PluginHttpRegistry.ts`, `harness/src/backend/server/bootstrap.ts` |

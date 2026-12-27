@@ -327,7 +327,7 @@ Icons are the library `ngx-decaf-icon`/Tabler set (inline SVG, `stroke-width: 1.
 
 ## Components
 
-Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the plugin components (`plugins/*/src/ui`, the chat in `@decaf-ts/harness-chat/ui`) and the harness ones under `src/ui/*` (`@harness/ui`, etc.). Theme class strings live in each component's `theme.ts` and combine Tailwind utilities with their `dark:` counterparts.
+Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the plugin components (`plugins/*/src/ui`, the chat in `@decaf-ts/harness-chat/ui`), the shared components of the core plugin (`plugins/core/src/ui`, `@decaf-ts/harness-core/ui/common` or `@decaf-ts/harness-core/ui`) and the harness ones still under `src/ui/*` (`@harness/ui`, etc.). Theme class strings live in each component's `theme.ts` and combine Tailwind utilities with their `dark:` counterparts.
 
 ### Conversation body
 
@@ -503,7 +503,7 @@ Light is the default on `:root` whatever the OS scheme. Dark values apply under 
 
 - Do use `--dcf-harness-*` tokens and Tailwind palette utilities; never raw hex, rgb, or `color-mix` literals in components or `theme.ts`.
 - Do add dark values on `.dcf-palette-dark` only when they differ; never use `prefers-color-scheme`.
-- Do use the library `ngx-decaf-*` components first, then `src/ui/*` through the `@harness/*` aliases; never import the stale `@decaf-ts/for-angular/{harness-ui,gen-ui,slots,agent}` entries.
+- Do use the library `ngx-decaf-*` components first, then `plugins/*/src/ui` and the core plugin's shared components (`plugins/core/src/ui`, `@decaf-ts/harness-core/ui/common` and `@decaf-ts/harness-core/ui`), then the remaining `src/ui/*` through the `@harness/*` aliases; the token stylesheets live in `plugins/core/src/ui/styles`. Never import the stale `@decaf-ts/for-angular/{harness-ui,gen-ui,slots,agent}` entries.
 - Do keep the `dcf-` prefix for classes/hooks; never `dsw-`, `dcfh-`, or BEM names.
 - Do use `styleUrl` only: no `styles:` metadata and no inline `style` attributes.
 - Do keep every colour utility paired with its `dark:` value in the same string, and check WCAG 2.2 AA contrast (focus ring included).

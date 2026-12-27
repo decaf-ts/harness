@@ -22,7 +22,7 @@ and a settings page. What to delete in a copy: JSDoc of `DummyPlugin` (`src/ui/p
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
 - Do not import host internals. The backend uses `@decaf-ts/ui-decorators/plugin` and `@decaf-ts/integrations/plugins/sdk`; the UI
-  uses `@decaf-ts/harness-core/ui/shell`, `@harness/ui`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
+  uses `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Every registration must be disposable through the host context.
 - No file of the application names it (`tests/unit/structure/plugin-list.test.ts`): its `src/ui` is compiled only by its specs, so
   they import `shell.ts` and `public-api.ts`.

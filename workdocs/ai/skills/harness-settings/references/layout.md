@@ -228,5 +228,5 @@ Use it only when nothing in the layout calls the plugin while it is off: everyth
 | A window with a form | the harness modal with another model given to the renderer (`CustomProviderModel`); never a form inside the form. Row titles of `@uilayout` give it its headings |
 | What the parts share | one service of the plugin, `providedIn: "root"` (SKILL, section 2) |
 | Its requests | behind an injection token in `ui/transport/`: skill `harness-ui-components`, `references/transport.md` |
-| Address and token of the application | a layout receives only its model: inject `HARNESS_UI_API_BASE` and `HARNESS_UI_API_TOKEN` (`@harness/ui`), as the root factory of the token in `plugins/providers/src/ui/transport/providers.transport.ts` does |
+| Address and token of the application | a layout receives only its model: inject `HARNESS_UI_API_BASE` and `HARNESS_UI_API_TOKEN` (`@decaf-ts/harness-core/ui/common`), as the root factory of the token in `plugins/providers/src/ui/transport/providers.transport.ts` does |
 | A rule about the data | one function in `src/shared`, used by the screen and the server (`plugins/providers/src/shared/address.ts`) |

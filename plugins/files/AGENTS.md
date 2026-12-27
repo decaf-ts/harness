@@ -92,7 +92,9 @@ allowlist.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The core
   `@path` picker/dock/settings widgets remain in `src/ui/files` of the harness
-  (`@harness/files`); the workspace files tab lives in this package's `src/ui/`.
+  (`@harness/files`) until part 4 moves them here; the `@path` helpers and types live in
+  `plugins/core/src/ui/mentions` (`@decaf-ts/harness-core/ui/common`); the workspace files
+  tab lives in this package's `src/ui/`.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when

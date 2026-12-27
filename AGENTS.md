@@ -264,11 +264,11 @@ src/
                decoration, command descriptors/parser and built-in command ids; no node:*, @nestjs/* or @angular/*
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
-src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
-  harness/     shell, chat, settings, the workspace contracts (`workspaces/`: `workspace-page.ts` with `HARNESS_WORKSPACE_PAGE`, `workspace-composer.ts`, `chat-engine.ts`, `workspace-api.ts`, `workspace-notices.ts`, `workspace-turn-state.ts`, `workspace-new-session.registry.ts`, `session-follower.ts`, composer insert/mic, `genui-action-events.ts`, `harness-file-preview/`), shared plugin helpers (`plugins/`: lazy loading and active plugins), projects, workflow, graph, evals and shared UI
-  slots/       slot contribution components
+src/ui/        what part 4 of src-ui-move has not moved yet, consumed through the @harness/* aliases:
+  harness/     remaining feature screens (ai, board, chat, evals, graph, integrations, memory, projects, recovery, runners, studio, testing, workflow) and `public-api.ts`; the messages, layout, theme, shell, modal and workspace contracts moved to `plugins/core/src/ui`
+  slots/       slot contribution components (the slot contract lives in `plugins/core/src/ui/slots`)
   agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
-  files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)
+  files/       core @path picker/dock/settings components and services; the `@path` helpers and types live in `plugins/core/src/ui/mentions` (the workspace files tab lives in plugins/files)
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
   board/       board page, columns and local board source
@@ -278,7 +278,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
                the updates items `BrowserView` (`[viewId, sessionId]`) and `BrowserInstall` (`all`), with a WebSocket connection of the plugin's own
   chat/        the chat plugin, on and locked: the chat component `ngx-decaf-harness-chat` with its parts, services and tokens (`plugins/chat/src/ui`, `@decaf-ts/harness-chat/ui`, `.../ui/shell`), the `shared` contracts (`@decaf-ts/harness-chat/shared`) and an empty server bundle
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
-  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`), the one Markdown reader (`ngx-decaf-harness-markdown`, `plugins/core/src/ui/components/markdown`, `@decaf-ts/harness-core/ui/markdown`), the one menu (`ngx-decaf-harness-menu`, `plugins/core/src/ui/components/menu`, `@decaf-ts/harness-core/ui`), the code block and the inline text diff the chat, git and gen-ui draw (`components/code-block`, `components/artifact-diff`, `@decaf-ts/harness-core/ui`), the shared notices service that keeps the tab's single notice stream open while visible and holds the plugin statuses and settings sections (`DcfHarnessNoticesService`, `plugins/core/src/ui/services/notices.service.ts`; stale-read and slow-turn-off guards, bounded notice join, statuses resynced once the stream is open), the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`
+  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`), the one Markdown reader (`ngx-decaf-harness-markdown`, `plugins/core/src/ui/components/markdown`, `@decaf-ts/harness-core/ui/markdown`), the one menu (`ngx-decaf-harness-menu`, `plugins/core/src/ui/components/menu`, `@decaf-ts/harness-core/ui`), the code block and the inline text diff the chat, git and gen-ui draw (`components/code-block`, `components/artifact-diff`, `@decaf-ts/harness-core/ui`), the shared notices service that keeps the tab's single notice stream open while visible and holds the plugin statuses and settings sections (`DcfHarnessNoticesService`, `plugins/core/src/ui/services/notices.service.ts`; stale-read and slow-turn-off guards, bounded notice join, statuses resynced once the stream is open), the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`; what many plugins take besides settings is in `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`: API types, attachments, mentions, lazy loading and active plugins, preferences, theme services, workspace contracts, modal, `ngx-decaf-harness-resize-handle`, theme mode, artifact diff and code block), the undrawn components live in `plugins/core/src/ui/undrawn` (`ngx-decaf-harness-run-graph-mini`, shell, rail, breadcrumb, command palette, path input, scoped credentials and integrations; no route or slot draws them yet), and the token stylesheets (`variables.css`, `tokens.css`) live in `plugins/core/src/ui/styles`
   usage/       what the AI calls cost and what is left at each provider: the two screens, their widgets, `/usage/accounts` with one reader by host, on by default
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
   dummy/       reference only, never installed (`decaf.plugin.reference`): the smallest complete plugin, to copy: a route, a tab of the right panel, a command and settings
@@ -399,19 +399,23 @@ Hard rules (from the library contract):
   yet. `src/frontend` is only the app shell:
   routes, registrations, boot wiring, i18n. Move existing components only when a
   task asks (skill `harness-ui-components`).
-- **Harness and core files components live in `src/ui`, not in
-  `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
-  (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
-  `@decaf-ts/harness-chat/shared`, and from the core plugin only `@decaf-ts/harness-core/ui/markdown`, the Markdown reader; and from the side panel plugin only
-  `@decaf-ts/harness-side-panel/ui/registry`, which has nothing of `@harness/ui` at run time. The sources under `src/ui/harness`
-  and `src/ui/files` are the only copy of those
-  components for this repository (the owner moved them out of the library). The
-  workspace files tab is plugin UI in `plugins/files/src/ui`, imported as
-  `@decaf-ts/harness-files/ui`.
-  Import them through the `tsconfig` aliases `@harness/ui`
-  (`src/ui/harness/public-api.ts`)
-  and `@harness/files` (`src/ui/files/public-api.ts`), never
-  from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
+- **Shared harness components live in the core plugin (`plugins/core/src/ui`), not in
+  `@decaf-ts/for-angular`.** What every plugin takes besides settings is imported from
+  `@decaf-ts/harness-core/ui/common`; a component a screen draws through the full core UI
+  comes from `@decaf-ts/harness-core/ui`; the light entries `@decaf-ts/harness-core/ui/slots`,
+  `/menu`, `/markdown` and `/shell` import nothing of the core outside their folders.
+  `ui/common` imports no settings component, and undrawn components (no route or slot draws
+  them yet) live under `plugins/core/src/ui/undrawn`.
+  `src/ui/agent` is frozen: nothing outside it imports it (`src/ui/agent/UNUSED.md`).
+  What part 4 has not moved yet stays under `src/ui/harness` and `src/ui/files`, imported
+  through the `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`) and
+  `@harness/files` (`src/ui/files/public-api.ts`); those files take from the chat plugin
+  only `@decaf-ts/harness-chat/shared`, from the side panel plugin only
+  `@decaf-ts/harness-side-panel/ui/registry` (which has nothing of the core at run time),
+  and from the core plugin `@decaf-ts/harness-core/ui/common`, `/ui`, `/shell`,
+  `/markdown`, `/menu` or `/slots`, never the core's backend. The workspace files tab is
+  plugin UI in `plugins/files/src/ui`, imported as `@decaf-ts/harness-files/ui`.
+  Never import from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old
   `angular-lib` build and are stale. Look for a ready component in `plugins/*/src/ui`

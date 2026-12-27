@@ -428,7 +428,10 @@ In the browser a slot belongs to the plugin that owns the page, which declares i
 `registerPanelSlots`; the skill `harness-plugin`, "Where each side registers", has both
 sides with examples (`plugins/workspaces/src/ui`, `plugins/dummy/src/ui`). A plugin owns
 its UI under its own `src/ui` (`plugin.ts`, `panels.ts`, the light `shell.ts` entry and the
-`./ui` export), as `plugins/voice/src/ui` and `plugins/open-in-app/src/ui` do.
+`./ui` export), as `plugins/voice/src/ui` and `plugins/open-in-app/src/ui` do. What every
+plugin takes besides settings comes from `@decaf-ts/harness-core/ui/common`
+(`plugins/core/src/ui/common.ts`); settings components and the full core UI come from
+`@decaf-ts/harness-core/ui`; the plugin class is in `@decaf-ts/harness-core/ui/shell`.
 
 There is no `@slot` decorator and no `DynamicModelBuilding`
 class. The panel body is a decorated decaf model rendered through:

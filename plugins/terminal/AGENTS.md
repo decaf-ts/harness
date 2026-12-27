@@ -33,7 +33,7 @@ SAA-2194): nothing here imports or reads it at runtime.
   `plugin.ts` is the plugin, `TerminalPlugin extends HarnessPlugin`: settings, panel, the texts of `i18n/{en,pt}.json` and the
   service of the tabs, which lives while the plugin is on. `panels.ts` declares, with `@panel`, the right panel entry with its
   `hooks` and the terminal of the bottom part of the Workspace page (slot `workspace.dock.bottom`). Nothing the light entry reaches imports a component. The folder imports `../shared`, `@decaf-ts/harness/shared`, the core
-  `@harness/*` entries, `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/ui-decorators/plugin`, `@decaf-ts/harness-plugin-sdk/sse`, Angular, `@ngx-translate/core` and
+  `@decaf-ts/harness-core/ui/common` and `@decaf-ts/harness-core/ui/shell` entries, `@decaf-ts/ui-decorators/plugin`, `@decaf-ts/harness-plugin-sdk/sse`, Angular, `@ngx-translate/core` and
   `@decaf-ts/for-angular`; never `../backend` or `src/frontend`. The terminal component and the panel service know
   the open page only through `HARNESS_WORKSPACE_PAGE` (the contract the application binds to `WorkspaceService`); for
   the component it is optional and its absence counts as on screen.

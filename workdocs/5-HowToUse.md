@@ -586,7 +586,7 @@ Production bundle: `cd src/frontend && npx ng build` produces the static app in 
 
 The merged client shell (`src/frontend`) exposes six route patterns in
 `AppRoutes.ts`: `/` redirects to `/login`; `/login` renders `LoginForm`;
-`/home` lists workspaces (`HomePageModel` → `@harness/ui` workspaces list);
+`/home` lists workspaces (`HomePageModel` → `@decaf-ts/harness-workspaces/ui` workspaces list);
 `/workspace` (also `/workspace/:workspaceId`) is the main product surface (`WorkspacePageModel` composed through
 `@uislot` into topbar, sidebar, chat, and tabbed right panel); `/settings` and
 `/settings/:plugin` render `SettingsPageModel` over the `PLUGIN_SETTINGS`
@@ -615,18 +615,13 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
   the focus; a searchable menu keeps the letter for its field. Rename opens a
   small question with the present title selected (Enter saves, Escape leaves);
   Fork opens the new conversation; Export saves the session archive as `/export`
-  does; Delete asks first, names the conversation, says it cannot be undone,
-  that its files, attachments and unsent text go with it and what stops (the
-  archive lines), keeps Cancel first and, when work still runs, shows what runs,
-  moves the focus to Cancel and takes a new press to stop and delete (the second
-  click of a double click never counts). One focus helper gives the focus after
-  a row moves or leaves. An unread conversation shows a dot in place of the state
-  while idle and its title in weight; opening it marks it as read. Pins and unread
-  marks come from `GET /workspaces/baseline` and update every page through the
-  `session-marks` notice; a conversation that is gone goes through one path
-  (`forgetDeletedSession`: the notice, the list's delete answer and a `404` of the
-  open conversation when the connection comes back), and a `session-title` notice
-  updates the list and the open tab at once.
+  does; Delete asks first, names the conversation, says it cannot be undone and
+  what stops (the archive lines), keeps Cancel first and, when work still runs,
+  shows what runs and takes a second press to stop and delete. An unread
+  conversation shows a dot in place of the state while idle and its title in
+  weight; opening it marks it as read. Pins and unread marks come from
+  `GET /workspaces/baseline` and update every page through the `session-marks`
+  notice; a deleted conversation leaves every list at once (`session-deleted`).
 - **Providers (API).** Configure providers through `POST /providers` /
   `PUT /providers/:id` (and `PUT /providers/default`). A raw `apiKey` is
   accepted once, encrypted server-side through the secret store, and never
@@ -927,7 +922,8 @@ plugin is enabled. The merged client shell (`src/frontend`) mounts only
 pre-merge Plugins page, onboarding panel, deep-link surface routes
 (`/extensions`, `/creator`, `/inbox`, `/audit`, `/integrations`), and status
 rail badges are not yet ported, so use the REST APIs or the plugin screens under
-`src/ui/harness` when integrating them.
+`plugins/*/src/ui` (and what part 4 of `src-ui-move` has not moved under `src/ui/harness`)
+when integrating them.
 
 **Per-plugin detail (API).** `GET /plugins/:id/detail` returns the plugin's own
 `README.md`/`CHANGELOG.md` (redacted for secrets, bounded and truncated at
@@ -1476,7 +1472,7 @@ an inspector, client and server validation, versioned publish, run, and the
 human-gate decision buttons. The agents screen is an agent library, a
 persona/model/tools editor, the published-version list, and the test bench.
 Both call the `/agents` and `/workflows` routes above through the
-`@harness/ui` API layer.
+`@decaf-ts/harness-core/ui/common` API layer.
 
 Enable them through the normal allowlist (after `npm run build:plugins`):
 
@@ -2082,8 +2078,9 @@ through the shared secret-redaction helper before they are stored or returned.
 Providers, Runners, and Usage are composable plugins
 (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
 `@decaf-ts/harness-usage`), each contributing one `page` contribution
-(`/providers`, `/runners`, `/usage`). The providers and runners screens are under
-`src/ui/harness` (`@harness/ui`) and their pre-merge host routes are not mounted
+(`/providers`, `/runners`, `/usage`). The providers screens belong to the
+providers plugin (`plugins/providers/src/ui`), the runners screen remains under
+`src/ui/harness` (`@harness/ui`), and their pre-merge host routes are not mounted
 in the merged `AppRoutes`; the usage screens belong to the plugin
 (`plugins/usage/src/ui`) and show at `/usage` and in the Usage tab of Settings,
 Providers. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
@@ -2144,6 +2141,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them). `enableSse()` is not for new code: what arrives by itself is a source of `harness-update-sources` (skill `harness-plugin`, `references/updates.md`).
-- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`); register side-panel entries through `registerRightPanelEntry` of `@decaf-ts/harness-side-panel/ui/shell`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
+- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui` and the core light entries (`/shell`, `/menu`, `/markdown`), or the `@harness/*` aliases for what is still under `src/ui` (`@harness/ui`, `@harness/files`, `@harness/agent`, `@harness/gen-ui`); register side-panel entries through `registerRightPanelEntry` of `@decaf-ts/harness-side-panel/ui/shell`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

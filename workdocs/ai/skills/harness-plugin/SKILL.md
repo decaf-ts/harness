@@ -197,7 +197,7 @@ plugins/<id>/
 Rules:
 
 - Do not import host internals. The backend uses `@decaf-ts/ui-decorators/plugin`,
-  `@decaf-ts/integrations/plugins`, `@decaf-ts/integrations/plugins/sdk`; the UI, `@decaf-ts/harness-core/ui/shell`.
+  `@decaf-ts/integrations/plugins`, `@decaf-ts/integrations/plugins/sdk`; the UI, `@decaf-ts/harness-core/ui/shell` and the shared helpers the core gives every plugin, `@decaf-ts/harness-core/ui/common`.
 - Every registration must be disposable through the host context.
 - Theming is CSS-first; never generate a theme class or wrapper.
 - Failures are `BaseError` subclasses; never raw `Error`, never `console.*`.

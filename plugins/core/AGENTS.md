@@ -1,12 +1,12 @@
 # AGENTS.md - core
 
-`@decaf-ts/harness-core`: general and theme settings, the components every plugin uses (settings, PIN, menu) and the slot contract (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
+`@decaf-ts/harness-core`: general and theme settings, the components every plugin uses (settings, PIN, menu, and what `@decaf-ts/harness-core/ui/common` exports), the undrawn components (`plugins/core/src/ui/undrawn`), the token stylesheets (`plugins/core/src/ui/styles`) and the slot contract (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
 
 ## Boundaries
 
 - `src/shared/models/GeneralSettings.ts` is the only settings model: the stored row and the form of every
   group of the General section. A new general or theme option is a field of it, its default (`DEFAULT_GENERAL_SETTINGS`) and
-  its reader in `src/shared/settings.ts`, and its name in the fields of a group (`GENERAL_SECTION`, `src/ui/helpers/settings-tabs.ts`).
+  its reader in `src/shared/settings.ts`, and its name in the fields of a group (`GENERAL_SECTION`, `plugins/core/src/ui/helpers/settings-tabs.ts`).
   Allowed values and limits: `src/shared/constants/general.ts`.
 - `src/shared/` never imports `node:*`, Nest, Angular or `@decaf-ts/harness/shared` (the plugin build does
   not resolve it).
@@ -16,24 +16,24 @@
   and applies the command environment filter there and on save, with no repository observer, so another
   server's settings change never crashes this one. `GeneralSettingsController` serves `/general-settings`.
   The bundle closes the generated routes.
-- `src/ui/components/settings/`: the page, its card, group, item, switch row of a plugin, rows, empty state, delete question, failure over the page, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
-  `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
+- `plugins/core/src/ui/components/settings/`: the page, its card, group, item, switch row of a plugin, rows, empty state, delete question, failure over the page, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`plugins/core/src/ui/services/save-queue.service.ts`). It imports only its own plugin files,
+  `../shared`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
-- `src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or
+- `plugins/core/src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or
   changes one (approval PIN rows, chat box). It calls no server.
-- `src/ui/components/menu/`: the one menu of the harness (`ngx-decaf-harness-menu`, from `@decaf-ts/harness-core/ui`): rows,
+- `plugins/core/src/ui/components/menu/`: the one menu of the harness (`ngx-decaf-harness-menu`, from `@decaf-ts/harness-core/ui`): rows,
   boxes beside them, search and keys (a row's `key` runs it with that letter at the level of the focus and is said with
-  `aria-keyshortcuts`). It knows no caller. `src/ui` takes it from `@decaf-ts/harness-core/ui/menu`, which imports no `@harness/*`. Its README.
-- `src/ui/components/markdown/`: the one Markdown reader of the harness (`ngx-decaf-harness-markdown`). Any place that shows Markdown uses it; no
-  other file imports a Markdown parser. Entry `@decaf-ts/harness-core/ui/markdown`, which imports no `@harness/*`: `src/ui` takes it from there, and
+  `aria-keyshortcuts`). It knows no caller. `src/ui` takes it from `@decaf-ts/harness-core/ui/menu`, which imports nothing of the core outside its folder. Its README.
+- `plugins/core/src/ui/components/markdown/`: the one Markdown reader of the harness (`ngx-decaf-harness-markdown`). Any place that shows Markdown uses it; no
+  other file imports a Markdown parser. Entry `@decaf-ts/harness-core/ui/markdown`, which imports nothing of the core outside its folder: `src/ui` takes it from there, and
   `@decaf-ts/harness-core/ui` imports `src/ui`. Limits, links and streaming: its README.
-- `src/ui/handlers/settings.handler.ts`: `HarnessSettingsHandler`, the one behaviour of a settings screen: read, save of what changed,
+- `plugins/core/src/ui/handlers/settings.handler.ts`: `HarnessSettingsHandler`, the one behaviour of a settings screen: read, save of what changed,
   queue, time limit, refusal, notice (`notify`, the only place that knows how the user is told: a toast for a save, the alert over the page for a failure) and the stop while the plugin is off. A plugin
   writes `load` and `save`. `MainComponent` saves through it too (`section.handler.ts` of the application). The library's
   `NgxTransactionHandler` persists whole records through a repository of the browser, which a plugin does not have.
-- `src/ui/services/settings-state.service.ts`: whether the plugin of the page is on, and the row that switches it. The application
+- `plugins/core/src/ui/services/settings-state.service.ts`: whether the plugin of the page is on, and the row that switches it. The application
   provides one for each section; the first card of the page draws the row, and the settings items turn their controls off.
-- `src/ui/connection/`: the updates of a page. A screen injects `HARNESS_UPDATES` (provided in the injector of each plugin; in the
+- `plugins/core/src/ui/connection/`: the updates of a page. A screen injects `HARNESS_UPDATES` (provided in the injector of each plugin; in the
   root it shares as `"app"`) and calls `observe(name, id, changed, { hidden: true })`; it knows no address and no type. `changed` carries the piece the
   update gave (`changed(data)`) or none (`changed()`), which means "read the present state"; `DcfHarnessNoticesService` follows the
   `Notice` item `all` there (a piece is a notice, no piece is a read of the statuses and `onConnected`). `connection.service.ts` is the
@@ -48,26 +48,25 @@
   opens the connection at once. Seen again, `rest(false)` observes the resting items again and the server says each item once. By
   WebSocket `rest` does nothing, and a page that takes nothing for `UPDATES_LIMITS.stalledMs` is dropped; an SSE connection of its own
   follows the same rule. Server side: `harness-update-sources` of `src/backend/core`. A conversation is followed through the `Session` item by
-  `HarnessSessionFollower` (`src/frontend/src/app/transport/session.follower.ts`): the application binds it to `HARNESS_SESSION_FOLLOWER` of `@harness/ui`
+  `HarnessSessionFollower` (`src/frontend/src/app/transport/session.follower.ts`): the application binds it to `HARNESS_SESSION_FOLLOWER` of `@decaf-ts/harness-core/ui/common`
   (`plugins/core/src/ui/workspace/session-follower.ts`), which `WorkspaceService` and the chat transport use; it reads `GET /sessions/:id/history?after=<last seq>`
   and hands each durable event once and each text piece once.
-- `src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
+- `plugins/core/src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
   (`tests/unit/structure/persistent-connections.test.ts`). What arrives by itself goes through `HARNESS_UPDATES` and a source of
   `harness-update-sources`.
-- `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
+- `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`
   (the Workspace page: `plugins/workspaces/src/ui/slots.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
 
-- `src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
+- `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.
-- `plugins/core/src/ui/slots/`: the slot contract every screen uses (`HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, `SlotRegistry`, `SLOT_REGISTRY`, theme helpers), with the outlet `ngx-decaf-harness-slot-outlet` in `src/ui/components/slot-outlet/`. One entry, `@decaf-ts/harness-core/ui/slots`: the application reads it at start, so it reaches no settings component, and `shared/` of a plugin may not import it.
+- `plugins/core/src/ui/slots/`: the slot contract every screen uses (`HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, `SlotRegistry`, `SLOT_REGISTRY`, theme helpers), with the outlet `ngx-decaf-harness-slot-outlet` in `plugins/core/src/ui/components/slot-outlet/`. One entry, `@decaf-ts/harness-core/ui/slots`: the application reads it at start, so it reaches no settings component, and `shared/` of a plugin may not import it.
 
 ## What stays outside
 
 - The logo and favicon images, their versions and `/branding/:target`: `src/backend/server`.
-- The theme and palette services and the mode buttons: `src/ui/harness`.
-- `HarnessPreferencesService` (`@harness/ui`): the store the chat, shell and sidebar read. The core names
+- `HarnessPreferencesService` (`@decaf-ts/harness-core/ui/common`): the store the chat, shell and sidebar read. The core names
   the values it reads in `HarnessGeneralValues`, checked against the model where `HarnessApiClient` gives it the defaults (`generalDefaults`).
 - Workspace and Files groups drawn under the general settings: their models and storage are not of this
   plugin. `src/frontend` mounts them (`plugin-settings.registry.ts`).

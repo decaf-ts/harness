@@ -33,23 +33,15 @@
   (`DcfHarnessWorkspacesListStore`), holds the baseline load (`GET /workspaces/baseline` with pins and unread marks,
   `GET /sessions`), notices (reads joined by conversation, one marks read for a burst of `session-marks`,
   `session-deleted` removes the row for good, `session-removed` stays an archive), archive and restore, pin/unpin and
-  unread/read with an optimistic change (a refusal undoes only the conversation of that request, with a toast),
-  rename and delete questions (`deleteConversations` only, the archive activity lines shared through
-  `sessionActivityLines`; after a `409` delete focuses Cancel, says it stops the work and ignores the second click
-  of a double click; a `404` takes the row away and emits `sessionDeleted`), fork through the page (one in flight;
-  an answer after the person moved on is dropped) and export through `HARNESS_WORKSPACE_API.exportSession`, the
-  Open in applications (`OpenInAppClient`, asked on menu opening while the plugin is active and again after a
-  failed call; no workspace says why) and one focus helper of the list used after pin, unpin, archive, unarchive
-  and delete (`rowFocus`), query, folds and groups; the list provides it. The rows of the conversation
+  unread/read with an optimistic change that goes back on a refusal, rename and delete questions (`deleteConversations`
+  only, the archive activity lines shared through `sessionActivityLines`), fork through the page and export through
+  `HARNESS_WORKSPACE_API.exportSession`, the Open in applications (`OpenInAppClient`, asked once on the first menu
+  opening while the plugin is active), query, folds and groups; the list provides it. The rows of the conversation
   menu live only in `helpers/conversation-menu.ts`; the shared section classes in `helpers/session-list-theme.ts`; the
   notices of the list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering, fork nesting
-  and search in `components/list/harness-session-list.model.ts`. `WorkspaceService` has one way for a conversation
-  that is gone, `forgetDeletedSession` (removed from `sessions`; draft, queue, fast mode, right panel tabs and
-  topbar tab forgotten; open screen returns to a new conversation), used by the `session-deleted` notice, by the
-  list's `sessionDeleted` answer and by a `404` of the open conversation when the connection comes back (only a
-  `404`, never another failure); a `session-title` notice re-reads the conversation and updates `sessions` and
-  `openTabs` at once; and it marks an opened conversation as read (a refusal is silent). `src/frontend` mounts the
-  sidebar from `@decaf-ts/harness-workspaces/ui`.
+  and search in `components/list/harness-session-list.model.ts`. `WorkspaceService` follows `session-deleted` through
+  `forgetArchivedSession` (draft, queue, fast mode and right panel tabs forgotten) and marks an opened conversation as
+  read (a refusal is silent). `src/frontend` mounts the sidebar from `@decaf-ts/harness-workspaces/ui`.
 - `src/ui/helpers/settings-section.ts` (`WORKSPACE_SECTION`): the group under the general settings. The plugin class has
   no settings section of its own. Its load asks the editors of this computer with `OpenInAppClient`
   (`@decaf-ts/harness-open-in-app/ui/shell`, optional peer); a failed or absent plugin gives an empty list.
@@ -67,9 +59,9 @@
   The light entry `@decaf-ts/harness-workspaces/ui/shell` exports the plugin class, the services and the helpers and
   imports no component; `@decaf-ts/harness-workspaces/ui` exports the components.
 - The plugins drawn in the page (files, git, terminal) ask it only through `HARNESS_WORKSPACE_PAGE`
-  (`plugins/core/src/ui/workspace/workspace-page.ts`, exported by `@harness/ui` until part 3a of `src-ui-move` moves it to
-  the core); the application binds the token to `WorkspaceService` in `app.config.ts`. The page itself, `WorkspaceService`
-  and the hosts and registries are no longer in `src/ui/harness/workspaces`.
+  (`plugins/core/src/ui/workspace/workspace-page.ts`, exported by `@decaf-ts/harness-core/ui/common`); the application
+  binds the token to `WorkspaceService` in `app.config.ts`. The page itself, `WorkspaceService` and the hosts and
+  registries live in this plugin, no longer in `src/ui/harness/workspaces`.
 - `src/frontend` mounts the chat on the page and the group in the settings (`plugin-settings.registry.ts`).
 
 ## Tests

@@ -25,7 +25,7 @@ Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns i
 No component is written before these four searches, in this order. Stop at the first that serves:
 
 1. **The screen itself.** Look at the screen you are changing and its neighbours: something similar there is the one to use. Same element, other content.
-2. **The harness.** `plugins/*/src/ui` and `src/ui`.
+2. **The harness.** `plugins/*/src/ui`, `plugins/core/src/ui` (shared components are exported by `@decaf-ts/harness-core/ui/common` or `@decaf-ts/harness-core/ui`) and what is still in `src/ui`.
 3. **The library.** `@decaf-ts/for-angular` and its entries.
 4. **What an existing one becomes when wrapped**: the base element inside, our part on top.
 
@@ -36,9 +36,9 @@ Only then a new one, after telling the owner its name, what it shows and why the
 | The component | Folder | Import |
 |:--|:--|:--|
 | Belongs to a plugin's capability (the normal case) | `plugins/<id>/src/ui/components/<name>/` | `@decaf-ts/harness-<id>/ui` |
-| Serves many plugins | `plugins/core/src/ui/components/<name>/`; `components/settings/` only for what was made for settings | `@decaf-ts/harness-core/ui` |
+| Serves many plugins | `plugins/core/src/ui/components/<name>/` (or `undrawn/<name>/` when no route, slot or template draws it yet); `components/settings/` only for what was made for settings | `@decaf-ts/harness-core/ui/common` when every plugin takes it, else `@decaf-ts/harness-core/ui` |
 
-`plugins/core` holds the settings components, the PIN, the plugin shell and the slots (`@decaf-ts/harness-core/ui/slots`, sources in `plugins/core/src/ui/slots`, outlet in `components/slot-outlet/`): putting another kind there widens what `plugins/core/AGENTS.md` says it holds, so tell the owner first.
+`plugins/core` holds the settings components, the PIN, the plugin shell, the slots (`@decaf-ts/harness-core/ui/slots`, sources in `plugins/core/src/ui/slots`, outlet in `components/slot-outlet/`), the shared components, services and contracts of `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`), the undrawn components (`plugins/core/src/ui/undrawn`) and the token stylesheets (`plugins/core/src/ui/styles`). `ui/common` takes no settings component, and the light entries `ui/slots`, `ui/menu` and `ui/markdown` import nothing of the core outside their folders. Putting another kind in core widens what `plugins/core/AGENTS.md` says it holds, so tell the owner first.
 
 ```
 plugins/<id>/src/
@@ -52,7 +52,7 @@ plugins/<id>/src/
     services/  helpers/  i18n/
 ```
 
-- `ui/` imports `../shared`, `@decaf-ts/harness/shared`, the `@harness/*` entries, `@decaf-ts/for-angular*` and another plugin's `ui`. Never a `backend/`, never `src/frontend`: take API base, token and ids as inputs or injection tokens.
+- `ui/` imports `../shared`, `@decaf-ts/harness/shared`, `@decaf-ts/harness-core/ui/common`, the core entries (`/ui`, `/shell`, `/slots`, `/menu`, `/markdown`), the `@harness/*` entries still under `src/ui`, `@decaf-ts/for-angular*` and another plugin's `ui`. Never a `backend/`, never `src/frontend`: take API base, token and ids as inputs or injection tokens.
 - What must last goes through the transport to the server (skill `harness-plugin`, `references/persistence.md`). Browser storage is only for the look of this browser and unsaved drafts; tabs and panes of the right panel live in the memory of the page.
 
 ## Colours of a state
@@ -96,7 +96,7 @@ Example of what a plugin owns: the chat. `plugins/chat` holds every element of t
 
 ## What has not moved yet: `src/ui`
 
-Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), and `@harness/files`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
+What many plugins use moved to the core plugin's `plugins/core/src/ui` (`@decaf-ts/harness-core/ui/common` and `@decaf-ts/harness-core/ui`; styles in `plugins/core/src/ui/styles`). What part 4 has not moved yet stays under `src/ui`, imported as `@harness/ui` (`src/ui/harness/public-api.ts`) and `@harness/files`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
 
 ## Styling
 
