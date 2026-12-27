@@ -165,6 +165,15 @@ Proof: run server | ✓ remote-access.test.ts C60 and the default/old-row case
 **C61** - Both choices of `access` govern an approval, a write in a conversation in `full`, a settings write, the terminal and a WebSocket topic; changing the choice while a device is connected and with an open socket holds at once; a full device opens a conversation with no `deviceOrigin` mark or ceiling and the phone page shows Leave and the devices; the PIN question and configured credential stay as at the computer (AC 7, 8)
 Proof: run server | ✓ remote-access.test.ts C61; run unit | ✓ remote-policy.test.ts full visitor; devices.test.ts access visitor; frontend | ✓ panel.component.spec.ts access choice, full Leave and hidden terminal
 
+**C62** - A change of `access` reaches an open event stream of the updates entry at once: under `limited` a piece of an item a limited device may not follow is not sent, one it may follow is, and the same stream brings both again under `full` (AC 8)
+Proof: run server | ✓ remote-access-change.test.ts C62; the WebSocket in remote-access.test.ts C61
+
+**C63** - An open stream whose route the new choice closes ends without one more piece, and opening it again answers 403 (AC 8)
+Proof: run server | ✓ remote-access-change.test.ts C63
+
+**C64** - The write of a device in a conversation is decided when its message is taken in: the turn of an accepted message has its message, its answer and its end when the conversation goes to `full` or the choice goes to `limited` before or during it, and the next message is 403 (AC 8)
+Proof: run server | ✓ remote-access-change.test.ts C64 (four cases)
+
 **C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; every entry of `DEVICE_ROUTES` matches a running route (only the `/live` upgrade excepted); no `@ComputerOnly` mark remains (AC 6, door 6)
 Proof: run routes | ✓ remote-device-routes.test.ts C44 default and all plugins, C44b every entry matches; run policy | ✓ remote-policy.test.ts list and default deny
 

@@ -1,7 +1,8 @@
 /**
  * @module harness/tests/integration/server/remote-access-change.test
  * @summary What the owner's change of the access of the devices does to what a device already has:
- * its open event streams. On the running server, through the remote entry, with a fake `tailscale`. Needs the built plugins (`npm run build:plugins`).
+ * its open event streams, and the turns of the messages the server accepted. On the running server,
+ * through the remote entry, with a fake `tailscale`. Needs the built plugins (`npm run build:plugins`).
  */
 import "reflect-metadata";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -11,6 +12,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { updateTopic } from "../../../src/shared/updates";
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
@@ -138,6 +141,49 @@ async function access(choice: "full" | "limited"): Promise<void> {
   expect((await owner("PUT", "/remote/settings", { access: choice })).body.access).toBe(choice);
 }
 
+async function conversation(): Promise<string> {
+  const { body } = await owner("POST", "/sessions", {});
+  return body.sessionId ?? body.id;
+}
+
+const typesOf = async (sessionId: string): Promise<string[]> =>
+  (await Service.get<any>("harness-sessions").history(sessionId)).map((event: any) => event.type);
+
+const saidIn = async (sessionId: string): Promise<string[]> =>
+  (await Service.get<any>("harness-sessions").history(sessionId))
+    .filter((event: any) => event.type === "user/message")
+    .map((event: any) => event.payload.content);
+
+/** Holds the turns of the server at one point until the test lets them go on. */
+function hold(point: "before the turn" | "after the message"): { reached: Promise<void>; release: () => void } {
+  let release!: () => void;
+  let arrive!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const reached = new Promise<void>((resolve) => (arrive = resolve));
+  const stop = (): Promise<void> => {
+    arrive();
+    return gate;
+  };
+  if (point === "before the turn") {
+    const { runTurn } = AgentLoopService.prototype;
+    const spy = vi.spyOn(AgentLoopService.prototype, "runTurn").mockImplementation(async function (this: any, ...args) {
+      await stop();
+      return runTurn.apply(this, args);
+    });
+    undo.push(() => spy.mockRestore());
+  } else {
+    const { append } = SessionLogService.prototype;
+    const spy = vi.spyOn(SessionLogService.prototype, "append").mockImplementation(async function (this: any, ...args) {
+      const event = await append.apply(this, args);
+      if (args[1] === "user/message") await stop();
+      return event;
+    });
+    undo.push(() => spy.mockRestore());
+  }
+  undo.push(release);
+  return { reached, release };
+}
+
 beforeAll(async () => {
   server = await bootHarness({
     persistence: { adapter: "fs", alias: "remote-access-change", root: join(root, "data") } as any,
@@ -235,5 +281,36 @@ describe("a change of the access of the devices", () => {
     await waitFor(() => events.closed());
     expect(events.text()).not.toContain("second-job");
     expect((await device("GET", "/api/sse/jobs/stream")).status).toBe(403);
+  });
+
+  it.each([
+    ["before the turn", "the conversation goes to full"],
+    ["after the message", "the conversation goes to full"],
+    ["before the turn", "the choice goes to limited"],
+    ["after the message", "the choice goes to limited"],
+  ] as const)("C64 an accepted message keeps its turn to the end: held %s, %s", async (point, change) => {
+    const sessionId = await conversation();
+    const toFull = () => owner("POST", `/sessions/${sessionId}/permission`, { mode: "full" });
+    if (change === "the conversation goes to full") await access("limited");
+    else expect((await toFull()).status).toBe(200);
+
+    const turn = hold(point);
+    expect((await device("POST", `/api/sessions/${sessionId}/messages`, { content: "from the phone" })).status).toBe(201);
+    await turn.reached;
+    if (change === "the conversation goes to full") expect((await toFull()).status).toBe(200);
+    else await access("limited");
+    turn.release();
+    await Service.get<any>("harness-session-api").whenIdle(sessionId);
+
+    expect(await saidIn(sessionId)).toEqual(["from the phone"]);
+    const types = await typesOf(sessionId);
+    expect(types).toContain("assistant/message");
+    expect(types.filter((type) => type === "turn/start")).toHaveLength(1);
+    expect(types.filter((type) => type === "turn/end")).toHaveLength(1);
+
+    // The next message is a new decision: the conversation is in full and the device is limited.
+    const next = await device("POST", `/api/sessions/${sessionId}/messages`, { content: "again" });
+    expect(next.status).toBe(403);
+    expect(await saidIn(sessionId)).toEqual(["from the phone"]);
   });
 });

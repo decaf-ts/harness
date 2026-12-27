@@ -12,6 +12,8 @@ interface RemoteAccessCarrier {
 interface RemoteRequestState {
   readonly device: boolean;
   readonly visitor?: RemoteAccessCarrier;
+  /** Conversations this request was let write in; see {@link admittedConversations}. */
+  readonly admitted: Set<string>;
 }
 
 const deviceRequest = new AsyncLocalStorage<RemoteRequestState>();
@@ -21,7 +23,7 @@ const deviceRequest = new AsyncLocalStorage<RemoteRequestState>();
  * session creation, tasks, agentic runs and schedules created during the request.
  */
 export function runWithDeviceOrigin<T>(device: boolean, run: () => T): T {
-  return deviceRequest.run({ device }, run);
+  return deviceRequest.run({ device, admitted: new Set() }, run);
 }
 
 /**
@@ -33,7 +35,9 @@ export function runWithRemoteVisitor<T>(
   run: () => T
 ): T {
   return deviceRequest.run(
-    visitor ? { device: true, visitor } : { device: false },
+    visitor
+      ? { device: true, visitor, admitted: new Set() }
+      : { device: false, admitted: new Set() },
     run
   );
 }
@@ -41,6 +45,15 @@ export function runWithRemoteVisitor<T>(
 /** The admitted visitor of this request, when it came through the remote entry. */
 export function currentRemoteVisitor(): RemoteAccessCarrier | undefined {
   return deviceRequest.getStore()?.visitor;
+}
+
+/**
+ * The conversations the current device request was already let write in, kept with the request and
+ * with all the work it started. Undefined when no device asked.
+ */
+export function admittedConversations(): Set<string> | undefined {
+  const state = deviceRequest.getStore();
+  return state?.device ? state.admitted : undefined;
 }
 
 /** Whether the current asynchronous call chain belongs to a request from an admitted device. */
