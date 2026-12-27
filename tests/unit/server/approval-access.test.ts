@@ -4,6 +4,7 @@ import { RamAdapter } from "@decaf-ts/core/ram";
 import {
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
+  withRemoteVisitor,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ApprovalAccessService } from "../../../src/backend/server/auth/approval-access";
 import { memoryVault } from "../support/memory-vault";
@@ -234,6 +235,25 @@ describe("ApprovalAccessService without a configured credential", () => {
     await settings.setPin({ pin: PIN });
     await expect(service.issueSession(stale)).rejects.toMatchObject({ code: 401 });
     await expect(listening("0.0.0.0").issueSession(stale)).rejects.toMatchObject({ code: 401 });
+  });
+
+  it.each(["verify", "issueSession"] as const)(
+    "%s judges a request of the remote entry by the access of its device, not by the headers of the proxy",
+    async (method) => {
+      const forwarded = { "x-forwarded-for": "100.64.50.5", "x-forwarded-proto": "https" };
+      const device = { id: "d", label: "Phone", terminal: false, access: "full" } as const;
+      await expect(service[method](withRemoteVisitor({ ...forwarded }, device))).resolves.toMatchObject({ actor: "human" });
+      // Somebody else's proxy in front of the main port is another computer.
+      await expect(service[method](forwarded)).rejects.toMatchObject({ code: 401 });
+    }
+  );
+
+  it("gives a limited device no session of this computer, whatever its headers say", async () => {
+    const limited = { id: "d", label: "Phone", terminal: false, access: "limited" } as const;
+    await expect(service.issueSession(withRemoteVisitor({}, limited))).rejects.toMatchObject({ code: 401 });
+    await expect(
+      service.issueSession(withRemoteVisitor({ "x-forwarded-for": "100.64.50.5" }, limited))
+    ).rejects.toMatchObject({ code: 401 });
   });
 
   it("refuses when not listening on this computer only", async () => {

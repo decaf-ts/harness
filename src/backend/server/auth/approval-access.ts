@@ -134,12 +134,7 @@ export class ApprovalAccessService extends Service {
     const { log } = this.logCtx(withHarnessContext(args), this.verify);
     const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
     if (remoteVisitorIsLimited(visitor)) return this.verifyDevice(visitor!, headers, log);
-    const grant = this.grant(
-      headers,
-      log,
-      (token) => this.consume(token),
-      visitor !== undefined
-    );
+    const grant = this.grant(headers, log, (token) => this.consume(token));
     await this.checkPin(grant, headers);
     log.debug("Authorized a human approval", { via: grant.via });
     return grant;
@@ -190,23 +185,24 @@ export class ApprovalAccessService extends Service {
 
   /**
    * A configured credential or nonce; with none configured, the decision of this computer as it
-   * is, whatever stale token the page still sends.
+   * is, whatever stale token the page still sends. The one place that says whether a request counts
+   * as this computer: one of the remote entry by the access of its device, whatever the proxy in
+   * front of the entry wrote on it; any other by the address it was forwarded for.
    */
   private grant(
     headers: ApprovalAccessHeaders | undefined,
     log: { warn(message: string, meta?: object): unknown },
-    consumeNonce?: (token: string) => { actor: string } | undefined,
-    localDevice = false
+    consumeNonce?: (token: string) => { actor: string } | undefined
   ): ApprovalAccessGrant {
     const config = resolveApprovalAccessConfig(process.env);
     const decision = verifyApprovalAccess(headers, { config, consumeNonce });
     if (decision.allowed) return decision;
     const configured = approvalAccessConfigured(config);
-    if (
-      !configured &&
-      this.loopback &&
-      (localDevice || !forwardedFromElsewhere(headers))
-    ) {
+    const visitor = remoteVisitorOf({ headers });
+    const local = visitor
+      ? !remoteVisitorIsLimited(visitor)
+      : !forwardedFromElsewhere(headers);
+    if (!configured && this.loopback && local) {
       return { allowed: true, actor: config.actor, via: "loopback" };
     }
     log.warn("Rejected an approval access attempt", { status: decision.status });

@@ -144,6 +144,10 @@ function probe(
       ? {
           host: HOST,
           connection: "close",
+          // What the proxy in front of the entry adds to every request.
+          "x-forwarded-for": "100.64.50.5",
+          "x-forwarded-host": HOST,
+          "x-forwarded-proto": "https",
           ...(method !== "GET" && method !== "HEAD" ? { origin: ORIGIN } : {}),
           ...(options.cookie ? { cookie: `__Host-harness-device=${options.cookie}` } : {}),
         }
