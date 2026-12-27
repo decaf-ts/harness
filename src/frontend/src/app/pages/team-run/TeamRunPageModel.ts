@@ -10,7 +10,7 @@ import { uilayout } from "@decaf-ts/ui-decorators";
 import { DcfHarnessAgentsRunComponent } from "@decaf-ts/harness-agents/ui";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
-@uilayout("ngx-decaf-section", true, 1, { body: "blank", className: "mx-auto w-full max-w-[67rem]" })
+@uilayout("ngx-decaf-section", true, 1, { body: "blank", className: "mx-auto w-full max-w-[67rem] py-6" })
 @model()
 export class TeamRunPageModel extends HarnessPageModel {
   static ngxProviders = [DcfHarnessAgentsRunComponent];

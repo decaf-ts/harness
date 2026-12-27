@@ -99,7 +99,15 @@ export class AgentsTeamLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uislot(AgentsTeamHeadingModel, { flexMode: true, breakpoint: "medium" })
+  // Below the breakpoint the title takes the line and the two buttons share the next one, as drawn.
+  @uislot(AgentsTeamHeadingModel, {
+    flexMode: true,
+    breakpoint: "medium",
+    theme: {
+      layout:
+        "max-sm:[&>*:nth-child(2)]:w-auto! max-sm:[&>*:nth-child(3)]:w-auto!",
+    },
+  })
   override top!: string;
 
   @uislot(AgentsTeamBodyModel, {

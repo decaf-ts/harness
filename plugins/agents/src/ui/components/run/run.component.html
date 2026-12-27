@@ -17,7 +17,7 @@
     </p>
   }
 
-  <ngx-decaf-card [className]="theme.card">
+  <ngx-decaf-card [theme]="cardTheme" [className]="theme.card">
     <form [class]="theme.fields" (submit)="$event.preventDefault(); start()">
       <div [class]="theme.field">
         <ngx-decaf-label [for]="fieldId('orchestrator')" label="agents.run.field.orchestrator"></ngx-decaf-label>
