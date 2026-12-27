@@ -1,4 +1,4 @@
-import { Component, EnvironmentInjector, InjectionToken, inject, signal } from "@angular/core";
+import { Component, EnvironmentInjector, InjectionToken, inject } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it } from "vitest";

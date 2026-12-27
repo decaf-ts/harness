@@ -9,11 +9,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
   inject,
   input,
+  signal,
 } from "@angular/core";
 import {
   DcfCheckboxComponent,
@@ -54,7 +56,10 @@ export class DcfHarnessOnboardingPluginsComponent {
   private readonly service = inject(DcfHarnessOnboardingPluginsService);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly translate = inject(TranslateService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Language the application shows now, kept in step with the translations. */
+  private readonly translatedLang = signal<"en" | "pt">("en");
 
   /** Information-only plugins that are on. */
   protected readonly information = this.service.information;
@@ -65,11 +70,16 @@ export class DcfHarnessOnboardingPluginsComponent {
   /** Language of the interface. */
   private readonly language = computed<"en" | "pt">(() => {
     const chosen = this.preferences.general()?.language;
-    const active = chosen || this.translate?.currentLang || "en";
+    const active = chosen || this.translatedLang();
     return active === "pt" ? "pt" : "en";
   });
 
   constructor() {
+    this.translatedLang.set(this.translate?.currentLang === "pt" ? "pt" : "en");
+    const language = this.translate?.onLangChange?.subscribe(({ lang }) =>
+      this.translatedLang.set(lang === "pt" ? "pt" : "en")
+    );
+    this.destroyRef.onDestroy(() => language?.unsubscribe());
     // The switch is named by the name of the plugin and described by its text.
     afterRenderEffect(() => {
       this.optional();

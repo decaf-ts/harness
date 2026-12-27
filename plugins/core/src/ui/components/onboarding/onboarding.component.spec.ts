@@ -11,7 +11,6 @@ import { ThemeModeService } from "../../theme/theme-mode.service";
 import { registerOnboardingStep } from "../../onboarding/registry";
 import { ONBOARDING_STEP_SLOT } from "../../onboarding/slot";
 import type { OnboardingStepHooks } from "../../onboarding/types";
-import { DcfHarnessOnboardingPluginsService } from "../../onboarding/onboarding-plugins.service";
 import { DcfHarnessOnboardingComponent } from "./onboarding.component";
 
 const EN = {

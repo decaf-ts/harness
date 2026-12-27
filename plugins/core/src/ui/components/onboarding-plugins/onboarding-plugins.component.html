@@ -32,7 +32,7 @@
           </div>
           <div [class]="resolvedTheme().switchCell">
             @if (working() === row.name) {
-              <ngx-decaf-spinner size="small" color="primary" />
+              <ngx-decaf-spinner size="small" color="primary" [theme]="resolvedTheme().rowSpinner" />
             }
             <ngx-decaf-checkbox
               [name]="row.name"

@@ -92,6 +92,8 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   protected readonly themeMode = inject(ThemeModeService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Language the application shows now, kept in step with the translations. */
+  private readonly translatedLang = signal<"en" | "pt">("en");
 
   private readonly loaded = signal(false);
   /** Menu shown below the card. */
@@ -158,7 +160,7 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   /** Language of the interface: the stored one, else the one the application shows. */
   protected readonly language = computed<"en" | "pt">(() => {
     const chosen = this.preferences.general()?.language;
-    const active = chosen || this.translate.currentLang || "en";
+    const active = chosen || this.translatedLang();
     return active === "pt" ? "pt" : "en";
   });
   /** Name of the language shown, in that language. */
@@ -189,6 +191,11 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   });
 
   constructor() {
+    this.translatedLang.set(this.translate.currentLang === "pt" ? "pt" : "en");
+    const language = this.translate.onLangChange?.subscribe(({ lang }) =>
+      this.translatedLang.set(lang === "pt" ? "pt" : "en")
+    );
+    this.destroyRef.onDestroy(() => language?.unsubscribe());
     this.destroyRef.onDestroy(() => this.closed());
   }
 

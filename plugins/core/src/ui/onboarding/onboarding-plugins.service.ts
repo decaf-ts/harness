@@ -77,7 +77,7 @@ export class DcfHarnessOnboardingPluginsService {
     const choices = this.choices();
     const actual = this.actual();
     const failures = this.failures();
-    const listed: Array<OnboardingPluginRow & { order: number }> = [];
+    const listed: Array<readonly [number, OnboardingPluginRow]> = [];
     for (const status of this.notices.statuses()) {
       const block = status.onboarding;
       if (!block) continue;
@@ -86,21 +86,23 @@ export class DcfHarnessOnboardingPluginsService {
       const optional = block.optional === true;
       if (!optional && !enabled) continue;
       const selected = optional ? (choices[name] ?? (enabled || (!finished && block.selected === true))) : enabled;
-      listed.push({
-        id: status.id ?? name,
-        name,
-        title: block.title,
-        ...(block.description ? { description: block.description } : {}),
-        optional,
-        selected,
-        enabled,
-        ...(failures[name] ? { error: failures[name] } : {}),
-        order: typeof block.order === "number" ? block.order : Number.MAX_SAFE_INTEGER,
-      });
+      listed.push([
+        typeof block.order === "number" ? block.order : Number.MAX_SAFE_INTEGER,
+        {
+          id: status.id ?? name,
+          name,
+          title: block.title,
+          ...(block.description ? { description: block.description } : {}),
+          optional,
+          selected,
+          enabled,
+          ...(failures[name] ? { error: failures[name] } : {}),
+        },
+      ]);
     }
     return listed
-      .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
-      .map(({ order: _order, ...row }) => row);
+      .sort(([leftOrder, left], [rightOrder, right]) => leftOrder - rightOrder || left.id.localeCompare(right.id))
+      .map(([, row]) => row);
   });
 
   /** Information-only plugins that are on, by the order of their manifests. */

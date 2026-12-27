@@ -37,6 +37,11 @@ export interface IHarnessOnboardingPluginsTheme {
   readonly rowErrorText: string;
   /** Cell of the switch: spinner while working and the switch. */
   readonly switchCell: string;
+  /** Theme override of the library spinner in a row: 16 by 16 and the primary colour in both palettes. */
+  readonly rowSpinner: {
+    readonly base: string;
+    readonly color: Readonly<Record<string, string>>;
+  };
 }
 
 /** Class map of the plugins step. */
@@ -52,11 +57,15 @@ export const harnessOnboardingPluginsTheme = {
   informationName: "min-w-0 break-words",
   optionalList: "m-0 grid list-none grid-cols-1 gap-x-6 p-0 sm:grid-cols-2",
   optionalRow:
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-[var(--dcf-harness-color-border)] py-3 last:border-b-0",
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-[var(--dcf-harness-color-border)] py-3 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0",
   optionalText: "flex min-w-0 flex-col",
   pluginName: "text-sm font-medium",
   pluginDescription: "text-xs text-[var(--dcf-harness-fg-muted)]",
   rowError: "relative mt-1 w-full",
   rowErrorText: "m-0 text-xs font-semibold break-words text-error-600 dark:text-error-400",
   switchCell: "flex items-center gap-2",
+  rowSpinner: {
+    base: "inline-flex items-center justify-center",
+    color: { primary: "text-primary-500 dark:text-primary-300" },
+  },
 } as const satisfies IHarnessOnboardingPluginsTheme;
