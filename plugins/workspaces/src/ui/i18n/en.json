@@ -118,5 +118,32 @@
         }
       }
     }
+  },
+  "onboarding": {
+    "workspace": {
+      "title": "Your first workspace",
+      "description": "Choose the folder where the AI will work.",
+      "folder": {
+        "label": "Folder",
+        "placeholder": "/path/to/folder",
+        "choose": "Choose",
+        "empty": "Choose a folder.",
+        "protected": "This folder is protected. Choose the folder of a project.",
+        "notFound": "This folder does not exist, or it is a file."
+      },
+      "name": {
+        "label": "Name",
+        "placeholder": "e.g. My project"
+      },
+      "mode": {
+        "label": "Approval mode"
+      },
+      "status": {
+        "creating": "Creating the workspace…"
+      },
+      "error": {
+        "failed": "It failed: {reason}"
+      }
+    }
   }
 }

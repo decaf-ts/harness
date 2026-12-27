@@ -18,6 +18,13 @@
 - `src/ui/slots.ts`: the slots of the Workspace page (top bar action, right panel tabs and their titles, branch seat, composer
   microphone, bottom part, and the two places of the session info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
+- `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
+  `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave` in `src/ui/panels.ts`).
+  All rules live in `src/ui/services/onboarding.service.ts` (`DcfHarnessWorkspacesOnboardingService`, in the providers
+  of `WorkspacesPlugin`): the name follows the folder until typed, "Create and start" stores the mode in
+  `sessionPermission`, creates the workspace and refreshes the page list, and a refused folder keeps the values and
+  says why under the field. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn by the
+  new-workspace dialog and by the onboarding step.
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;
   `info.registry.ts` keeps what it draws and imports no component. `info-entries/` draws one place of it,
   `environment/`, `connectors/`, `tasks/` and `conversation/` are its own groups (`src/ui/panels.ts`), and the shared group is

@@ -1,0 +1,79 @@
+<div [class]="theme.content">
+  <div [class]="theme.field">
+    <ngx-decaf-label
+      [for]="folderInputId"
+      [label]="'onboarding.workspace.folder.label'"
+      [required]="true"
+    ></ngx-decaf-label>
+    <div [class]="theme.folderRow">
+      <div [class]="theme.folderInput">
+        <ngx-decaf-input
+          [for]="folderInputId"
+          [name]="folderInputId"
+          type="text"
+          data-testid="onboarding-workspace-folder"
+          [value]="service.folder()"
+          [placeholder]="'onboarding.workspace.folder.placeholder'"
+          [required]="true"
+          [error]="!!service.error()"
+          [ariaDescribedBy]="service.error() ? folderErrorId : ''"
+          (inputEvent)="handleFolderInput($event.value)"
+        ></ngx-decaf-input>
+      </div>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        data-testid="onboarding-workspace-choose"
+        [className]="theme.button"
+        [ariaExpanded]="browserOpen()"
+        (clickEvent)="toggleBrowser()"
+      >
+        {{ 'onboarding.workspace.folder.choose' | translate }}
+      </ngx-decaf-button>
+    </div>
+    @if (service.error(); as error) {
+      <ngx-decaf-field-error
+        [error]="error.key | translate: (error.params ?? {})"
+        [errorId]="folderErrorId"
+        data-testid="onboarding-workspace-error"
+      ></ngx-decaf-field-error>
+    }
+  </div>
+  @if (browserOpen()) {
+    <ngx-decaf-harness-workspaces-folder-browser
+      [path]="service.folder()"
+      [(newFolderName)]="browserNewFolderName"
+      (useEvent)="handleUseFolder($event)"
+      (closeEvent)="browserOpen.set(false)"
+    ></ngx-decaf-harness-workspaces-folder-browser>
+  }
+  <div [class]="theme.row">
+    <div [class]="theme.cell">
+      <ngx-decaf-label [for]="nameInputId" [label]="'onboarding.workspace.name.label'"></ngx-decaf-label>
+      <ngx-decaf-input
+        [for]="nameInputId"
+        [name]="nameInputId"
+        type="text"
+        data-testid="onboarding-workspace-name"
+        [value]="service.name()"
+        [placeholder]="'onboarding.workspace.name.placeholder'"
+        (inputEvent)="handleNameInput($event.value)"
+      ></ngx-decaf-input>
+    </div>
+    <div [class]="theme.cell">
+      <ngx-decaf-select
+        [for]="modeSelectId"
+        [name]="modeSelectId"
+        [label]="'onboarding.workspace.mode.label'"
+        data-testid="onboarding-workspace-mode"
+        [options]="modeOptions"
+        [value]="service.mode()"
+        [disableClear]="true"
+        (changeEvent)="handleModeChange($event)"
+      ></ngx-decaf-select>
+      <p [class]="theme.modeDescription" data-testid="onboarding-workspace-mode-description">
+        {{ modeDescriptionKey() | translate }}
+      </p>
+    </div>
+  </div>
+</div>

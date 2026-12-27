@@ -6,11 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { signal } from '@angular/core';
+import { EnvironmentInjector, isSignal, runInInjectionContext, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
+import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import {
   HARNESS_WORKSPACE_PAGE,
   HarnessPreferencesService,
@@ -26,6 +27,7 @@ import {
   ONBOARDING_WORKSPACE_CREATING_KEY,
   onboardingFolderName,
 } from './onboarding.service';
+import { WorkspacesOnboardingPanel } from '../panels';
 
 interface PageStub {
   activeWorkspaceId: WritableSignal<string | null>;
@@ -243,6 +245,43 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     expect(late.mode()).toBe('full');
     late.setMode('nope' as never);
     expect(late.mode()).toBe('full');
+  });
+
+  it('the panel offers the step with its hooks in the plugin injector', async () => {
+    const contributions = getPluginContributions(WorkspacesOnboardingPanel, 'panel') as {
+      id: string;
+      slot: string;
+      order: number;
+      title: string;
+      description: string;
+      component: string;
+      props: Record<string, unknown>;
+    }[];
+    expect(contributions).toHaveLength(1);
+    expect(contributions[0]).toMatchObject({
+      id: 'workspaces.onboarding',
+      slot: 'onboarding.step',
+      order: 30,
+      title: 'onboarding.workspace.title',
+      description: 'onboarding.workspace.description',
+      props: { skippable: true },
+    });
+    expect(typeof WorkspacesOnboardingPanel.components.OnboardingComponent).toBe('function');
+
+    const injector = TestBed.inject(EnvironmentInjector);
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-hook' }), created: true }));
+    const status = runInInjectionContext(injector, () => WorkspacesOnboardingPanel.hooks!.status?.());
+    expect(isSignal(status)).toBe(true);
+    expect(status?.()).toBeNull();
+    const complete = runInInjectionContext(injector, () => WorkspacesOnboardingPanel.hooks!.complete());
+    await expect(complete).resolves.toBe(false);
+    const subject = service();
+    subject.setFolder('/tmp/hook');
+    const gate = runInInjectionContext(injector, () => WorkspacesOnboardingPanel.hooks!.complete());
+    await expect(gate).resolves.toBe(true);
+    expect(subject.busy()).toBe(false);
+    const leave = await runInInjectionContext(injector, () => WorkspacesOnboardingPanel.hooks!.leave?.());
+    expect(leave).toBe('/workspace/ws-hook');
   });
 
   it('shows the creating status while complete runs', async () => {

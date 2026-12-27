@@ -10,6 +10,7 @@
       color="default"
       fill="outline"
       data-testid="new-workspace-browser-up"
+      [className]="theme.button"
       [ariaLabel]="'harness.workspaces.field.browse' | translate"
       [disabled]="browsePath() === '/' || !browsePath()"
       (clickEvent)="handleBrowseUp()"
@@ -23,6 +24,7 @@
       color="default"
       fill="outline"
       data-testid="new-workspace-browser-use"
+      [className]="theme.button"
       [disabled]="!browsePath()"
       (clickEvent)="handleUseFolder(browsePath())"
     >
@@ -79,6 +81,7 @@
       color="default"
       fill="outline"
       data-testid="new-workspace-browser-create"
+      [className]="theme.button"
       [disabled]="browseBusy() || !newFolderName().trim()"
       (clickEvent)="handleCreateFolder()"
     >

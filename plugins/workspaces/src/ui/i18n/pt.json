@@ -118,5 +118,32 @@
         }
       }
     }
+  },
+  "onboarding": {
+    "workspace": {
+      "title": "Seu primeiro workspace",
+      "description": "Escolha a pasta onde a IA vai trabalhar.",
+      "folder": {
+        "label": "Pasta",
+        "placeholder": "/caminho/da/pasta",
+        "choose": "Escolher",
+        "empty": "Escolha uma pasta.",
+        "protected": "Esta pasta é protegida. Escolha a pasta de um projeto.",
+        "notFound": "Esta pasta não existe ou é um arquivo."
+      },
+      "name": {
+        "label": "Nome",
+        "placeholder": "ex.: Meu projeto"
+      },
+      "mode": {
+        "label": "Modo de aprovação"
+      },
+      "status": {
+        "creating": "Criando o workspace…"
+      },
+      "error": {
+        "failed": "Falhou: {reason}"
+      }
+    }
   }
 }

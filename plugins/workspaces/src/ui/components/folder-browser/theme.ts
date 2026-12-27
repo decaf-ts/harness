@@ -18,6 +18,8 @@
  * @property {string} browserEntry - Folder row button: start alignment and the folder name as typed
  * (`normal-case!` beats the kit button's scoped `text-transform: capitalize`, which would change the
  * name on screen).
+ * @property {string} button - `normal-case!` for the browser's own buttons, which the kit capitalises
+ * on every word.
  * @property {string} browserCreate - Folder picker create row.
  * @property {string} browserCreateInput - Growing input cell of the create row.
  * @property {string} hint - Muted loading and empty status lines.
@@ -31,6 +33,7 @@ export interface IFolderBrowserTheme {
   readonly browserPath: string;
   readonly browserList: string;
   readonly browserEntry: string;
+  readonly button: string;
   readonly browserCreate: string;
   readonly browserCreateInput: string;
   readonly hint: string;
@@ -49,6 +52,7 @@ export const folderBrowserTheme = {
   browserPath: 'min-w-0 flex-1 truncate text-xs',
   browserList: 'm-0 flex max-h-[200px] list-none flex-col gap-0.5 overflow-auto p-0',
   browserEntry: 'justify-start text-left normal-case!',
+  button: 'normal-case!',
   browserCreate: 'flex flex-wrap items-center gap-2',
   browserCreateInput: 'min-w-0 flex-[1_1_14rem]',
   hint: 'm-0 text-sm text-[var(--dcf-harness-fg-muted)]',
