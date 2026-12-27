@@ -2345,7 +2345,8 @@ describe('WorkspaceService unsent drafts across reloads', () => {
         ['/workspace', 'ws-1'],
         { queryParams: {} }
       );
-      expect(service.takeComposerDraft()).toBeNull();
+      // What was not sent goes to the conversation that takes its place.
+      expect(service.takeComposerDraft()?.text).toBe('queued archived message\n\nunsent archived draft');
     } finally {
       disposeEnd();
     }

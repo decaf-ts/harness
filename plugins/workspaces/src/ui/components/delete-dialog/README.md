@@ -7,9 +7,9 @@ before a conversation is deleted for good.
 
 - Closed while `deleteDialog` of `DcfHarnessWorkspacesListStore` is `null`; the row only opens it while
   `HarnessPreferencesService.workspace().deleteConversations` is on.
-- Open, it names the conversation, says that it cannot be undone, that its files, attachments and anything
-  typed and not sent go with it, that forks stay, and that Archive and Export exist. The work that will be
-  stopped is listed with the same lines as the archive question (`sessionActivityLines`).
+- Open, it names the conversation, says that it cannot be undone, that its files and attachments go with it,
+  that what was typed in it while open moves to a new conversation, that forks stay, and that Archive and
+  Export exist. The work that will be stopped is listed with the same lines as the archive question (`sessionActivityLines`).
 - Cancel has the first focus; while the request runs both buttons are disabled and the window stays open.
 - Confirm calls `confirmDeleteDialog()`: the first press sends no `stopActivity`; a `409` keeps the window
   open with what runs, moves the focus to Cancel, changes the label to `delete.confirm.actionStop` and makes

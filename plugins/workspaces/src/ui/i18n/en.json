@@ -101,7 +101,7 @@
       "delete": {
         "confirm": {
           "title": "Delete this conversation for good?",
-          "description": "“{title}” will be deleted for good. This cannot be undone, and its files, attachments, and anything typed here and not sent go with it. Forks of it stay. Archive keeps it and Export saves a copy.",
+          "description": "“{title}” will be deleted for good. This cannot be undone, and its files and attachments go with it. If it is open, what was typed and not sent moves to a new conversation. Forks of it stay. Archive keeps it and Export saves a copy.",
           "action": "Delete for good",
           "actionStop": "Stop the work and delete",
           "pending": "Deleting…",

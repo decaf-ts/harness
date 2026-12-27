@@ -6,6 +6,7 @@ import {
   clearDraft,
   clearDraftAttachmentsMark,
   clearWorkspaceDrafts,
+  joinDrafts,
   loadDraft,
   loadStoredDraft,
   markDraftAttachmentsUnloaded,
@@ -245,5 +246,26 @@ describe("workspace unsent draft persistence", () => {
     markDraftAttachmentsUnloaded(storage, "ws-1", "session-a");
     clearDraftAttachmentsMark(storage, "ws-1", "session-a");
     expect(takeDraftAttachmentsUnloaded(storage, "ws-1", "session-a")).toBe(false);
+  });
+});
+
+describe("joinDrafts", () => {
+  const file = (name: string) => ({ id: name, name, mime: "text/plain", size: 1 });
+
+  it("keeps both texts in order and every file, and writes the same text once", () => {
+    const first = { text: "one", attachments: [file("a")] };
+    const second = { text: "two", attachments: [file("b")] };
+    expect(joinDrafts(first, second)).toEqual({ text: "one\n\ntwo", attachments: [file("a"), file("b")] });
+    expect(joinDrafts({ text: "one\n\ntwo", attachments: [] }, second).text).toBe("one\n\ntwo");
+    // A text that is only part of a word is another text.
+    expect(joinDrafts({ text: "look", attachments: [] }, { text: "ok", attachments: [] }).text).toBe("look\n\nok");
+  });
+
+  it("keeps a command claim only while its text is alone", () => {
+    const command = { text: "/goal ship", attachments: [], command: "/goal" };
+    const empty = { text: "", attachments: [] };
+    expect(joinDrafts(empty, command)).toEqual(command);
+    expect(joinDrafts(command, empty)).toEqual(command);
+    expect(joinDrafts({ text: "one", attachments: [] }, command)).toEqual({ text: "one\n\n/goal ship", attachments: [] });
   });
 });

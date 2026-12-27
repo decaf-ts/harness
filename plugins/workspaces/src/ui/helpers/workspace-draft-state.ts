@@ -8,6 +8,8 @@
  * open can say they were lost. At most {@link WORKSPACE_DRAFT_LIMIT} texts are kept, oldest dropped first.
  * Every helper tolerates missing storage, malformed JSON and storage failures without throwing.
  */
+import type { WorkspaceComposerDraft } from "@decaf-ts/harness-chat/ui/shell";
+
 /** Minimal storage surface needed by the draft helpers; `length`/`key` enable pruning and lookup. */
 export interface WorkspaceDraftStorage {
   getItem(key: string): string | null;
@@ -425,4 +427,21 @@ export function clearDraftAttachmentsMark(
   } catch {
     // Storage unavailable; the mark stays but is harmless.
   }
+}
+
+/**
+ * @description Join two unsent drafts so that neither text is lost
+ * @summary The second text goes after the first, with an empty line between them; a text that is
+ * already there is not written twice. A command claim stays only when its text is alone.
+ * @param {WorkspaceComposerDraft} first - what comes first, for example what already waits.
+ * @param {WorkspaceComposerDraft} second - what is added.
+ * @return {WorkspaceComposerDraft} both texts and all the attachments.
+ * @function joinDrafts
+ * @category Workspaces
+ */
+export function joinDrafts(first: WorkspaceComposerDraft, second: WorkspaceComposerDraft): WorkspaceComposerDraft {
+  const known = !second.text.trim() || `\n\n${first.text}\n\n`.includes(`\n\n${second.text}\n\n`);
+  const text = known ? first.text : first.text.trim() ? `${first.text}\n\n${second.text}` : second.text;
+  const command = text === first.text ? first.command : text === second.text ? second.command : undefined;
+  return { text, attachments: [...first.attachments, ...second.attachments], ...(command ? { command } : {}) };
 }

@@ -44,12 +44,14 @@
   menu live only in `helpers/conversation-menu.ts`; the shared section classes in `helpers/session-list-theme.ts`; the
   notices of the list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering, fork nesting
   and search in `components/list/harness-session-list.model.ts`. `WorkspaceService` has one way for a conversation
-  that is gone, `forgetDeletedSession` (removed from `sessions`; draft, queue, fast mode, right panel tabs and
-  topbar tab forgotten; open screen returns to a new conversation), used by the `session-deleted` notice, by the
-  list's `sessionDeleted` answer and by a `404` of the open conversation when the connection comes back (only a
-  `404`, never another failure, and only when the server has already had it: a conversation in `unstarted`, the
-  fresh one, or one whose first message is on its way is never taken as gone); a `session-title` notice re-reads
-  the conversation and updates `sessions` and `openTabs` at once, keeping the same arrays when nothing changed;
+  that is gone, `forgetDeletedSession` (removed from `sessions`; queue, fast mode, right panel tabs and topbar tab
+  forgotten; open screen returns to a new conversation). Only the word of the server calls it: the `session-deleted`
+  notice and the list's `sessionDeleted` answer, always obeyed, and a `404` when the connection comes back for the open
+  conversation, only when the server has shown that id to this page (a list, a good read or a stored event). Any other
+  conversation keeps its draft, queue, attachments, tab and address: never add a list of exceptions here. What was typed,
+  queued and attached in the open conversation that is deleted or archived goes to the new one that takes its place; a
+  `session-title` notice re-reads the conversation and updates `sessions` and `openTabs` at once, keeping the same
+  arrays when nothing changed;
   the list's focus helper gives the focus after a row moves or leaves only when it was lost (`body` or a removed
   element), never out of an open window or a field; and it marks an opened conversation as read (a refusal is
   silent). `src/frontend` mounts the sidebar from `@decaf-ts/harness-workspaces/ui`.

@@ -101,7 +101,7 @@
       "delete": {
         "confirm": {
           "title": "Excluir esta conversa definitivamente?",
-          "description": "“{title}” será excluída definitivamente. Não dá para desfazer, e os arquivos, anexos e o que foi digitado aqui e não enviado vão junto. As bifurcações dela ficam. Arquivar guarda a conversa e Exportar salva uma cópia.",
+          "description": "“{title}” será excluída definitivamente. Não dá para desfazer, e os arquivos e anexos vão junto. Se ela estiver aberta, o que foi digitado e não enviado passa para uma nova conversa. As bifurcações dela ficam. Arquivar guarda a conversa e Exportar salva uma cópia.",
           "action": "Excluir definitivamente",
           "actionStop": "Parar o trabalho e excluir",
           "pending": "Excluindo…",

@@ -64,6 +64,7 @@ import {
   clearDraft,
   clearWorkspaceDrafts,
   clearDraftAttachmentsMark,
+  joinDrafts,
   loadStoredDraft,
   markDraftAttachmentsUnloaded,
   moveDraft,
@@ -351,8 +352,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
   private firstMessage: FirstMessage | null = null;
   /** Sends on their way before the chat counts itself as running, by conversation. */
   private readonly sends = new Map<string, object>();
-  /** Conversations whose first message is on its way and that the server may not have yet. */
-  private readonly firstSends = new Set<string>();
+  /** Conversations the server has shown to this page, by a good read or a stored event; see {@link shownByServer}. */
+  private readonly shown = new Set<string>();
   /** Composer on screen, or `null`. */
   private composer: WorkspaceComposer | null = null;
   /** What was written and not sent in the conversations that were left. */
@@ -1255,7 +1256,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
             }
             let idle = false;
             try {
-              const { running, pendingMessages = [] } = await this.api.getSession(sessionId);
+              const { running, pendingMessages = [] } = await this.readSession(sessionId);
               if (closed) return;
               idle = !running && pendingMessages.length === 0;
               retryDelay = UPDATES_LIMITS.retryMinMs;
@@ -1648,51 +1649,50 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   /**
    * @description The one way for a conversation that is gone for good
-   * @summary Drops it from `sessions` and does what {@link forgetArchivedSession} does (draft,
-   * queue, fast mode, right panel tabs, topbar tab, and the open screen returns to a new
-   * conversation of its workspace). Used by the `session-deleted` notice, by the list's
-   * `sessionDeleted` answer and by a `404` of the open conversation when the connection comes
-   * back. A conversation the server never had (a new one not sent yet, or whose first message is
-   * on its way) is left untouched.
+   * @summary Drops it from `sessions` and does what {@link forgetArchivedSession} does. Only the
+   * word of the server calls it: the `session-deleted` notice and the list's `sessionDeleted`
+   * answer, always obeyed, and the `404` that {@link dropGoneSession} accepts.
    * @param {string} sessionId - the conversation that is gone.
    * @return {void}
    */
   forgetDeletedSession(sessionId: string): void {
-    if (!sessionId || !this.serverHadSession(sessionId)) return;
+    if (!sessionId) return;
+    this.shown.delete(sessionId);
     this.sessions.update((list) => list.filter((session) => session.sessionId !== sessionId));
     this.forgetArchivedSession(sessionId);
   }
 
+  /** Reads one conversation from the server and remembers that the server has it. */
+  private async readSession(sessionId: string): Promise<HarnessSession & Partial<SessionActivity>> {
+    const session = await this.api.getSession(sessionId);
+    this.shown.add(sessionId);
+    return session;
+  }
+
   /**
-   * @description Whether the server has ever had this conversation
-   * @summary A conversation the server never had is never taken as deleted by a `404`: one in
-   * `unstarted` (new, not sent yet), the fresh conversation on screen, one whose first message is
-   * being prepared or is on its way, or the workspace draft.
+   * @description Whether the server has ever shown this conversation to this page
+   * @summary In a list, in a good read or in a stored event. Only for such a conversation does a
+   * `404` mean "deleted"; for any other id it says nothing, because a new conversation has its id,
+   * address and draft before the server knows it.
    * @param {string} sessionId - the conversation to test.
-   * @return {boolean} `true` only when the server has already had it once.
+   * @return {boolean} `true` when the server has shown it.
    */
-  private serverHadSession(sessionId: string): boolean {
-    if (!sessionId) return false;
-    if (this.unstarted.has(sessionId)) return false;
-    if (this.freshConversation() === sessionId) return false;
-    if (this.firstMessage?.conversation === sessionId) return false;
-    if (this.firstSends.has(sessionId)) return false;
-    if (this.draftSessionId() === sessionId) return false;
-    return true;
+  private shownByServer(sessionId: string): boolean {
+    return this.shown.has(sessionId) || this.sessions().some((session) => session.sessionId === sessionId);
   }
 
   /**
    * @description On reconnect, treats a 404 of the open conversation as gone for good
    * @summary A hidden tab hears no notice; when the connection comes back the server is asked once
-   * for the open conversation, only when the server has already had it. Only a 404 calls
-   * {@link forgetDeletedSession}; any other failure, a failed network included, changes nothing.
+   * for the open conversation, only when it was {@link shownByServer} before the question. Any other
+   * failure, a failed network included, changes nothing.
    * @param {string} sessionId - the open conversation when the connection came back.
    * @return {Promise<void>}
    */
   private async dropGoneSession(sessionId: string): Promise<void> {
-    if (!this.serverHadSession(sessionId)) return;
+    if (!this.shownByServer(sessionId)) return;
     try {
-      await this.api.getSession(sessionId);
+      await this.readSession(sessionId);
     } catch (error) {
       if (this.activeSessionId() !== sessionId) return;
       if (!isNotFoundError(error)) return;
@@ -1711,7 +1711,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
   private async refreshSessionTitle(sessionId: string): Promise<void> {
     if (!sessionId) return;
     try {
-      const session = await this.api.getSession(sessionId);
+      const session = await this.readSession(sessionId);
       const title = session?.title;
       if (typeof title !== 'string') return;
       const sessions = this.sessions();
@@ -1737,7 +1737,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
    * @description Drops what an archived conversation leaves behind in this page
    * @summary Forgets its right-panel tabs, unsent draft, queued messages, fast-mode choice and
    * topbar tab. When it is the open conversation, the screen returns to the New Session view of
-   * its workspace and the route loses its `sessionId`. Called after an archive succeeds and when
+   * its workspace, which takes what was queued, typed and attached, and the route loses its
+   * `sessionId`. Called after an archive succeeds and when
    * another tab's archive arrives as a `session-removed` notice; a conversation that is gone for
    * good goes through {@link forgetDeletedSession}, which also drops it from `sessions`. A
    * `sessionId` that is not active only loses its own state and leaves the open conversation
@@ -1747,12 +1748,16 @@ export class WorkspaceService implements HarnessWorkspacePage {
    */
   forgetArchivedSession(sessionId: string): void {
     if (!sessionId) return;
+    const open = this.activeSessionId() === sessionId;
+    const unsent = open ? this.unsentOf(sessionId) : null;
+    const chips = open ? this.takeChips(sessionId) : [];
     this.forgetSessionScreen(sessionId);
-    if (this.activeSessionId() !== sessionId) return;
+    if (!open) return;
     const workspaceId = this.activeWorkspaceId();
     this.leaveOpenConversation(false);
     if (workspaceId) {
       this.startDraft(workspaceId);
+      this.moveComposerDraft(unsent, chips);
       void this.navigateToRoute(workspaceId, null);
     }
   }
@@ -1785,6 +1790,22 @@ export class WorkspaceService implements HarnessWorkspacePage {
         'harness.workspace.route.removedWorkspace'
       );
     }
+  }
+
+  /** What was queued, typed and attached in the open conversation and not sent, in that order. */
+  private unsentOf(sessionId: string): WorkspaceComposerDraft {
+    const workspaceId = this.activeWorkspaceId() ?? '';
+    if (this.composer?.conversation() === sessionId) this.keepComposerDraft();
+    this.flushDraftWrites();
+    const typed: WorkspaceComposerDraft = this.composerDrafts.get(sessionId) ?? {
+      ...loadStoredDraft(this.draftStorage(), workspaceId, sessionId),
+      attachments: [],
+    };
+    const queue = this.queuedSessionId === sessionId ? this.queued() : loadQueue(this.queueStorage(), sessionId);
+    const queued = queue.map(({ text, attachments }) =>
+      this.keptDraft({ text, attachments: attachments.filter(queuedAttachmentUsable) })
+    );
+    return [...queued, typed].reduce(joinDrafts);
   }
 
   /** Forgets the right panel, drafts, queue and topbar tab of a conversation that left. */
@@ -1824,15 +1845,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
     this.startDraft(workspaceId);
     if (moves) {
       this.moveComposerDraft(kept, chips);
-      if (kept?.text) {
-        const toStored = this.storedConversationId(this.sendKey(), workspaceId);
-        this.forgetStoredDraft(source.workspaceId, source.storedConversation);
-        saveDraft(this.draftStorage(), workspaceId, toStored, kept.text, Date.now(), kept.command);
-        this.draftBaselines.set(
-          workspaceDraftStorageKey(workspaceId, toStored),
-          draftSignature(kept.text, kept.command)
-        );
-      }
+      if (kept?.text) this.forgetStoredDraft(source.workspaceId, source.storedConversation);
     }
     this.clearQueueState(true);
     this.contextReading.set(null);
@@ -2197,7 +2210,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
     return chips;
   }
 
-  /** Gives the open conversation without a message what was written in the one just left. */
+  /** Gives the open conversation without a message what was written in the one just left, after what already waits there. */
   private moveComposerDraft(
     draft: WorkspaceComposerDraft | null,
     chips: ReturnType<DcfHarnessComposerInsertService['readReferences']>
@@ -2206,13 +2219,16 @@ export class WorkspaceService implements HarnessWorkspacePage {
     for (const { writer, reference } of chips) this.composerInsert.writeReference(target, reference, writer);
     if (!draft) return;
     for (const [key, entry] of this.composerDrafts) if (entry === draft) this.composerDrafts.delete(key);
-    const held = this.composerDrafts.get(target);
-    const command = draft.command ?? held?.command;
-    this.composerDrafts.set(target, {
-      text: draft.text || (held?.text ?? ''),
-      attachments: [...(held?.attachments ?? []), ...draft.attachments],
-      ...(command ? { command } : {}),
-    });
+    const workspaceId = this.activeWorkspaceId() ?? '';
+    const held = this.composerDrafts.get(target) ?? {
+      ...loadStoredDraft(this.draftStorage(), workspaceId, this.storedConversationId(target, workspaceId)),
+      attachments: [],
+    };
+    const moved = joinDrafts(held, draft);
+    if (!moved.text && !moved.attachments.length) return;
+    this.composerDrafts.set(target, moved);
+    this.persistConversationDraft(target, moved.text, moved.command);
+    this.flushDraftWrites();
   }
 
   /**
@@ -2296,11 +2312,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
     const initialWorkspace = this.activeWorkspaceId() ?? '';
     const initialStored = this.storedConversationId(key, initialWorkspace);
     let held: WorkspaceComposerDraft | undefined;
-    let firstSendIds: string[] = [];
-    let sendingStarted = false;
     try {
       const fresh = this.freshConversation();
-      const first = fresh !== null || this.unstarted.has(key);
       if (fresh !== null) {
         const firstMessage = await this.prepareFirstMessage(fresh);
         if (firstMessage === "failed") {
@@ -2313,20 +2326,9 @@ export class WorkspaceService implements HarnessWorkspacePage {
         held = this.composerDrafts.get(fresh);
         this.composerDrafts.delete(fresh);
       }
-      if (first) {
-        const firstId = fresh ?? this.conversationId() ?? key;
-        if (firstId) {
-          firstSendIds.push(firstId);
-          this.firstSends.add(firstId);
-        }
-      }
       const workspaceId = this.activeWorkspaceId();
       const expected = fresh ?? this.conversationId();
       const conversation = await this.adoptSession();
-      if (first && conversation && !firstSendIds.includes(conversation)) {
-        firstSendIds.push(conversation);
-        this.firstSends.add(conversation);
-      }
       const left = (): boolean =>
         this.activeWorkspaceId() !== workspaceId ||
         (this.activeSessionId() ?? this.chat.sessionId ?? null) !== conversation ||
@@ -2340,10 +2342,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
       if (left()) throw this.conversationChanged();
       const selection = this.modelSelection();
       this.rememberModel(selection);
-      sendingStarted = true;
       await this.chat.send(message, attachments, [], selection);
-      for (const id of firstSendIds) this.firstSends.delete(id);
-      firstSendIds = [];
       // A sent text never comes back, also when the composer did not report its clearing yet.
       const sentWorkspace = this.activeWorkspaceId() ?? initialWorkspace;
       this.forgetStoredDraft(initialWorkspace, initialStored);
@@ -2354,9 +2353,6 @@ export class WorkspaceService implements HarnessWorkspacePage {
       this.composerDrafts.delete(key);
       this.composerDrafts.delete(conversation ?? '');
     } catch (error) {
-      if (!sendingStarted) {
-        for (const id of firstSendIds) this.firstSends.delete(id);
-      }
       if (held) this.composerDrafts.set(key, held);
       throw error;
     } finally {
@@ -2943,6 +2939,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
     const state = this.current();
     const event = durableEventFromFrame(frame);
     if (!event || event.sessionId !== sessionId) return;
+    this.shown.add(event.sessionId);
     this.turnEvents.update((events) => mergeTurnEvent(events, event));
     if (event.type === 'goal/change' || event.type === 'turn/end') {
       void this.refreshGoal(sessionId);
@@ -3023,7 +3020,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
   /** What the session does now, or `null` when the server does not tell. */
   private async sessionNow(sessionId: string): Promise<SessionActivity | null> {
     try {
-      const { running, pendingMessages } = await this.api.getSession(sessionId);
+      const { running, pendingMessages } = await this.readSession(sessionId);
       return typeof running === 'boolean' ? { running, pendingMessages: pendingMessages ?? [] } : null;
     } catch {
       return null;

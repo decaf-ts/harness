@@ -2,9 +2,9 @@
  * @module harness-workspaces/ui/components/delete-dialog
  * @description Delete-for-good confirmation of one conversation.
  * @summary Closed while `deleteDialog` of the list store is `null`. Open, it names the conversation,
- * says it cannot be undone, that its files, attachments and anything typed and not sent go with it,
- * that forks stay, and that Archive and Export exist, and lists the work that will stop with the
- * same lines as the archive question. Cancel has the first focus; the first confirm sends no
+ * says it cannot be undone, that its files and attachments go with it, that what was
+ * typed in it while open moves to a new conversation, that forks stay, and that Archive and
+ * Export exist, and lists the work that will stop with the same lines as the archive question. Cancel has the first focus; the first confirm sends no
  * `stopActivity`, a `409` keeps the window open with what runs, moves the focus to Cancel and makes
  * the next press a new act (the second click of a double click never counts). A browser that drops
  * the focus while the controls are disabled gets it back inside the window after a refusal. The host
