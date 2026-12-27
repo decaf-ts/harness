@@ -935,7 +935,7 @@ describeLive("terminal live routes over HTTP", () => {
         45000
       );
       expect(expected.length).toBeGreaterThan(100_000);
-      slow = await throttledProxy(baseUrl, 1024, 20);
+      slow = await throttledProxy(baseUrl, 1024, 50);
       raw = await rawPage(slowClient, slow.url);
       const started = Date.now();
       expect((await post(`/terminal/live/${slowClient}/attach`, { id })).status).toBe(200);
@@ -943,14 +943,14 @@ describeLive("terminal live routes over HTTP", () => {
         pollUntil(
           () => raw!.pieces.some((piece) => piece.type === "replay" && piece.id === id),
           "the full replay over the slow link",
-          60000,
+          90000,
           100
         ),
         raw.closed.then((code) => {
           throw new Error(`the socket ended with ${code} before the replay arrived`);
         }),
       ]);
-      expect(Date.now() - started).toBeGreaterThanOrEqual(10_000);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(45_000);
       expect(raw.raw.readyState).toBe(WebSocketClient.OPEN);
       const data = (raw.pieces.find((piece) => piece.type === "replay" && piece.id === id) as { data: string }).data;
       const numbers = numbersIn(data.split(/\r\n|\r|\n/).slice(1).join("\n"));
@@ -969,7 +969,7 @@ describeLive("terminal live routes over HTTP", () => {
       history.stop();
       await slow?.close();
     }
-  }, 120_000);
+  }, 150_000);
 
   it("C52 the old stream route is gone", async () => {
     const old = await fetch(`${baseUrl}/terminal/live/c52`, {

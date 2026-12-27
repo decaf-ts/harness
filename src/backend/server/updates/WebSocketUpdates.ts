@@ -21,7 +21,7 @@ export interface WebSocketUpdatesOptions {
 
 const log = Logging.for("WebSocketUpdates");
 
-/** Bytes still waiting to leave the socket: the kernel queue when the socket has one, else the buffer. */
+/** Bytes Node still holds for the socket's write queue, else ws's buffered amount. */
 function waitingBytes(socket: WebSocket): number {
   const state = (socket as unknown as { _socket?: { _handle?: { writeQueueSize?: unknown } } })._socket;
   const queued = state?._handle?.writeQueueSize;
