@@ -33,8 +33,11 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import {
+  BROWSER_BACKEND_UNAVAILABLE_CODE,
+  BROWSER_CHROME_STATUS_PATH,
   BROWSER_DEVICE_PRESETS,
   BROWSER_DEVICE_PRESET_NAMES,
+  BROWSER_UNAUTHORIZED_CODE,
   BROWSER_ZOOM_CHOICES,
   type BrowserDevicePreset,
   type BrowserZoomChoice,
@@ -60,7 +63,7 @@ import type {
 } from "../../../shared/protocol.js";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { IBrowserFeed, IBrowserFeedHandlers } from "../../transport/feed.js";
-import { authorization, createHttpBrowserFeed } from "../../transport/feed.js";
+import { authorization, closeCodeForHttpStatus, createHttpBrowserFeed } from "../../transport/feed.js";
 import { DcfHarnessBrowserChromeInstallComponent } from "../chrome-install/chrome-install.component.js";
 import { normalizeBrowserUrl } from "../../helpers/client-url-policy.js";
 import { devFixtureAllowed } from "../../helpers/dev-fixture.js";
@@ -733,15 +736,22 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /**
    * Asks the server why the connection is lost, and shows its reason: a Node that takes no
-   * WebSocket says so with the range that works, in the place of the generic lost notice.
+   * WebSocket says so with the range that works, in the place of the generic lost notice; a
+   * refused token and a missing backend route show their notices.
    */
   private async readLostReason(generation: number): Promise<void> {
     try {
       const base = (this.apiBaseUrl() ?? "").replace(/\/$/u, "");
-      const response = await fetch(`${base}/browser/chrome/status`, {
+      const response = await fetch(`${base}${BROWSER_CHROME_STATUS_PATH}`, {
         headers: authorization(this.apiToken()),
       });
-      if (!response.ok) return;
+      if (this.destroyed || generation !== this.feedGeneration || this.status() !== "lost") return;
+      if (!response.ok) {
+        const mapped = closeCodeForHttpStatus(response.status);
+        if (mapped === BROWSER_UNAUTHORIZED_CODE) this.status.set("unauthorized");
+        else if (mapped === BROWSER_BACKEND_UNAVAILABLE_CODE) this.status.set("unavailable");
+        return;
+      }
       const body = (await response.json()) as { cause?: unknown };
       if (this.destroyed || generation !== this.feedGeneration || this.status() !== "lost") return;
       if (typeof body.cause === "string" && body.cause.length > 0) this.lostReason.set(body.cause);

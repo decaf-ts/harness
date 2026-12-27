@@ -561,6 +561,36 @@ describe('BrowserPanelComponent', () => {
     }
   });
 
+  it('shows the refused token and the missing backend from the status route when lost', async () => {
+    vi.useFakeTimers();
+    try {
+      for (const [status, key] of [
+        [401, 'browser.unauthorized'],
+        [404, 'browser.backendUnavailable'],
+      ] as const) {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => new Response('{}', { status }))
+        );
+        const { fixture, feed } = await mount();
+        for (const delay of [500, 1000, 2000, 4000, 8000, 8000, 8000, 8000]) {
+          feed.emitClose(1006);
+          fixture.detectChanges();
+          await vi.advanceTimersByTimeAsync(delay);
+          fixture.detectChanges();
+        }
+        feed.emitClose(1006);
+        fixture.detectChanges();
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain(key);
+        });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('[C69] offers the download when the server has no browser and opens the view again once it is ready', async () => {
     const { fixture, feed } = await mount();
     const noChrome: IBrowserNoChromeInfo = {

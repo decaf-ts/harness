@@ -148,12 +148,31 @@ describe('http browser feed', () => {
     expect(h.closed).toEqual([]);
   });
 
-  it('reports 1006 when the connection is lost', () => {
+  it('tells a refused token and a missing backend from a lost connection', async () => {
+    const asked: Array<{ url: string; authorization: string | null }> = [];
+    for (const [status, code] of [[401, 4401], [404, 4504], [200, 1006]] as const) {
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+        asked.push({ url, authorization: new Headers(init.headers).get('authorization') });
+        return new Response('{}', { status });
+      }));
+      const entry = fakeUpdates();
+      const feed = createHttpBrowserFeed({ viewId: 'v', baseUrl: 'http://h', token: 't0ken', updates: entry.updates });
+      const h = handlers();
+      feed.open(h);
+      entry.read();
+      entry.lost();
+      await vi.waitFor(() => expect(h.closed).toHaveLength(1));
+      expect([status, h.closed[0]]).toEqual([status, { code, reason: undefined }]);
+      expect(asked.at(-1)).toEqual({ url: 'http://h/browser/chrome/status', authorization: 'Bearer t0ken' });
+    }
+  });
+
+  it('reports 1006 when the connection is lost', async () => {
     const { h } = connect();
     entry.read();
     entry.lost();
-    expect(h.closed).toEqual([{ code: 1006, reason: undefined }]);
     expect(entry.last().stopped).toBe(true);
+    await vi.waitFor(() => expect(h.closed).toEqual([{ code: 1006, reason: undefined }]));
   });
 
   it.each([

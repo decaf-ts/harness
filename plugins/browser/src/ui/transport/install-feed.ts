@@ -30,7 +30,9 @@ export type BrowserInstallFeedFactory = (options: IBrowserInstallFeedOptions) =>
  * @summary `start` sends one `POST /browser/chrome/install` and then follows the `BrowserInstall`
  * item `all`. Each `changed()` reads the present state by `GET /browser/chrome/install`, and a
  * piece that arrives meanwhile wins over a read on its way, as the jobs of the screens of step 2.
- * The first piece is the present state, so a connection that drops and comes back misses nothing.
+ * A read that fails is ignored when a newer piece came after it; otherwise it is tried again with
+ * the reconnect delays until one succeeds or they run out, while a 4xx refusal ends at once. The
+ * first piece is the present state, so a connection that drops and comes back misses nothing.
  * It connects again with the delays of the panel on `lost`, and reports an error when the server
  * refuses the route or the read, or does not come back. The caller closes it once the job has
  * ended.
@@ -44,6 +46,7 @@ export function createHttpBrowserInstallFeed(options: IBrowserInstallFeedOptions
   /** Stops following the item. */
   let stop: (() => void) | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  let readRetry: ReturnType<typeof setTimeout> | undefined;
   /** Changes with every start and close: what an older one still receives is ignored. */
   let run = 0;
   let current: IBrowserInstallFeedHandlers | undefined;
@@ -51,6 +54,8 @@ export function createHttpBrowserInstallFeed(options: IBrowserInstallFeedOptions
   const close = (): void => {
     run += 1;
     clearTimeout(retry);
+    clearTimeout(readRetry);
+    readRetry = undefined;
     stop?.();
     stop = undefined;
   };
@@ -60,6 +65,42 @@ export function createHttpBrowserInstallFeed(options: IBrowserInstallFeedOptions
     // A piece wins over a read on its way.
     let version = 0;
     stop?.();
+    clearTimeout(readRetry);
+    readRetry = undefined;
+    const expectedRun = run;
+    const read = (handlers: IBrowserInstallFeedHandlers, failures = 0): void => {
+      const current = ++version;
+      const again = (message: string): void => {
+        if (expectedRun !== run || version !== current) return;
+        const delay = BROWSER_RECONNECT_DELAYS_MS[failures];
+        if (delay === undefined) {
+          handlers.onError?.(message);
+          return;
+        }
+        readRetry = setTimeout(() => {
+          readRetry = undefined;
+          if (expectedRun !== run || version !== current) return;
+          read(handlers, failures + 1);
+        }, delay);
+      };
+      void fetch(url, { headers })
+        .then(async (response) => {
+          if (expectedRun !== run || version !== current) return;
+          if (!response.ok) {
+            // A refused route or token ends the screen; a server that cannot answer now is asked again.
+            if (response.status >= 400 && response.status <= 499) {
+              handlers.onError?.(`The server answered ${response.status}`);
+              return;
+            }
+            again(`The server answered ${response.status}`);
+            return;
+          }
+          const event = (await response.json()) as IBrowserInstallEvent;
+          if (expectedRun !== run || version !== current) return;
+          handlers.onEvent(event);
+        })
+        .catch(() => again("The server did not answer"));
+    };
     stop = options.updates.observe(
       BROWSER_INSTALL_UPDATES,
       "all",
@@ -67,28 +108,20 @@ export function createHttpBrowserInstallFeed(options: IBrowserInstallFeedOptions
         if (piece !== undefined) {
           tries = 0;
           version += 1;
+          clearTimeout(readRetry);
+          readRetry = undefined;
           handlers.onEvent(piece as IBrowserInstallEvent);
           return;
         }
         // No piece: read the present state by the route; a piece that arrives meanwhile is kept.
-        const read = ++version;
-        void fetch(url, { headers })
-          .then(async (response) => {
-            if (!response.ok) {
-              handlers.onError?.(`The server answered ${response.status}`);
-              return;
-            }
-            const event = (await response.json()) as IBrowserInstallEvent;
-            if (version === read) handlers.onEvent(event);
-          })
-          .catch(() => {
-            if (version === read) handlers.onError?.("The server did not answer");
-          });
+        read(handlers);
       },
       {
         lost: () => {
           stop?.();
           stop = undefined;
+          clearTimeout(readRetry);
+          readRetry = undefined;
           const delay = BROWSER_RECONNECT_DELAYS_MS[tries];
           if (delay === undefined) handlers.onError?.("The connection was lost");
           else retry = setTimeout(() => follow(handlers, tries + 1), delay);

@@ -178,6 +178,44 @@ describe("no-chrome install flow", () => {
     expect(ready).toHaveBeenCalledTimes(1);
   });
 
+  it("a failed read is ignored when a piece came after it, and is tried again otherwise", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { flow, last, receive, read } = screen();
+    flow.download();
+    await receive({ state: "downloading", progress: 0.4 });
+    let rejectRead!: (response: Response) => void;
+    server.answers.set("GET", () => new Promise<Response>((resolve) => {
+      rejectRead = resolve;
+    }));
+    await read();
+    rejectRead(new Response("{}", { status: 503 }));
+    await Promise.resolve();
+    await Promise.resolve();
+    entry.piece({ t: "install", state: "downloading", progress: 0.5 });
+    await vi.waitFor(() => expect(last().percent).toBe(50));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(last()).toMatchObject({ percent: 50 });
+    expect(last().failureKey).toBeUndefined();
+    expect(entry.last().stopped).toBe(false);
+
+    // A read that fails with no newer piece starts the item's read again.
+    let attempts = 0;
+    server.answers.set("GET", () => {
+      attempts += 1;
+      return attempts === 1
+        ? new Response("{}", { status: 503 })
+        : new Response(JSON.stringify({ t: "install", state: "downloading", progress: 0.7 }), { status: 200 });
+    });
+    await read();
+    await Promise.resolve();
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(500);
+    await vi.waitFor(() => expect(last().percent).toBe(70));
+    expect(attempts).toBe(2);
+    expect(last().failureKey).toBeUndefined();
+    expect(entry.last().stopped).toBe(false);
+  });
+
   it("connects again when the connection is lost, and gives up when the server refuses it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { flow, last, receive, read } = screen();

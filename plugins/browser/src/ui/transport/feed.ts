@@ -5,6 +5,7 @@
 import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import {
   BROWSER_BACKEND_UNAVAILABLE_CODE,
+  BROWSER_CHROME_STATUS_PATH,
   BROWSER_SESSIONS_PATH,
   BROWSER_UNAUTHORIZED_CODE,
   BROWSER_VIEW_PATH,
@@ -100,7 +101,9 @@ export function closeCodeForServerCode(code: string): number | undefined {
  * `?sessionId=...` query parameter when the view is associated with a session. `changed()` or the
  * first piece opens the feed (`onOpen`); a `close` piece, an `error` piece with a close reason or
  * `lost` close it once with its code, and the feed does not connect again: the panel does, unless
- * the server refused the token or has no backend.
+ * the server refused the token or has no backend. A lost connection asks the status route before
+ * closing, so a refused token (`401`) and a missing backend (`404`) keep their codes; any other
+ * answer closes with `1006`.
  * @param {IHttpBrowserFeedOptions} options - endpoint coordinates and updates entry.
  * @returns {IBrowserFeed} feed instance.
  * @function createHttpBrowserFeed
@@ -115,6 +118,7 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
   /** Stops following the item. */
   let stop: (() => void) | undefined;
   let closed = false;
+  let losing = false;
   let opened = false;
   let handlers: IBrowserFeedHandlers | undefined;
 
@@ -165,11 +169,26 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
     }
   };
 
+  const lost = (): void => {
+    if (closed || losing) return;
+    losing = true;
+    leave();
+    void fetch(`${base}${BROWSER_CHROME_STATUS_PATH}`, { headers: authorization(options.token) })
+      .then((response) => {
+        const mapped = closeCodeForHttpStatus(response.status);
+        emitClose(
+          mapped === BROWSER_UNAUTHORIZED_CODE || mapped === BROWSER_BACKEND_UNAVAILABLE_CODE ? mapped : 1006
+        );
+      })
+      .catch(() => emitClose(1006));
+  };
+
   return {
     open(next: IBrowserFeedHandlers): void {
       leave();
       handlers = next;
       closed = false;
+      losing = false;
       opened = false;
       // PERSISTENT-CONNECTION: the updates entry item of one browser view, through its own connection of the plugin, until the panel closes.
       stop = options.updates.observe(
@@ -183,7 +202,7 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
           }
           handlePiece(piece, next);
         },
-        { lost: () => emitClose(1006) }
+        { lost }
       );
     },
     send(command: BrowserClientCommand): void {
