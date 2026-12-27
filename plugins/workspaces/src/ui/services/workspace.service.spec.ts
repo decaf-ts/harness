@@ -2534,6 +2534,120 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(service.sessions()[0].title).toBe('New name');
   });
 
+  const newConversationState = async (): Promise<{
+    service: WorkspaceService;
+    id: string;
+  }> => {
+    build('ws-1', null);
+    await service.newSession();
+    const id = service.activeSessionId()!;
+    const attachment = { id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5 };
+    service.keepDraft(id, {
+      text: 'typed and not sent',
+      attachments: [attachment as never],
+    });
+    await waitForDraft('ws-1', id, 'typed and not sent');
+    engine.running.set(true);
+    await service.sendMessage('queued while new');
+    return { service, id };
+  };
+
+  const expectNewConversationKept = (
+    id: string,
+    draft: { text: string; attachments: readonly unknown[] } | null
+  ): void => {
+    expect(service.activeSessionId()).toBe(id);
+    expect(service.draftSessionId()).toBeNull();
+    expect(service.openTabs()).toEqual([{ sessionId: id, title: '' }]);
+    expect(read('ws-1', id)).toContain('typed and not sent');
+    expect(service.queued().map((entry) => entry.text)).toEqual(['queued while new']);
+    expect(localStorage.getItem(workspaceQueueStorageKey(id))).not.toBeNull();
+    expect(draft?.text).toContain('typed and not sent');
+    expect(draft?.attachments).toHaveLength(1);
+  };
+
+  it('C25 keeps an unsent new conversation draft, queue, tab and attachments when the tab is shown again', async () => {
+    await newConversationState();
+    const id = service.activeSessionId()!;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(read('ws-1', id)).toContain('typed and not sent');
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
+    api.getSession.mockRejectedValue(gone);
+    api.history.mockRejectedValue(gone);
+    api.listSessions.mockResolvedValue([]);
+    reconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expectNewConversationKept(id, service.takeComposerDraft());
+  });
+
+  it('C25 keeps an unsent new conversation draft, queue, tab and attachments after a cut of the connection comes back', async () => {
+    await newConversationState();
+    const id = service.activeSessionId()!;
+    api.getSession.mockRejectedValueOnce(Object.assign(new Error('offline'), { status: 0 }));
+    reconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
+    api.getSession.mockRejectedValue(gone);
+    api.history.mockRejectedValue(gone);
+    reconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expectNewConversationKept(id, service.takeComposerDraft());
+  });
+
+  it('C25 keeps an unsent new conversation draft, queue, tab and attachments after the server restarts', async () => {
+    await newConversationState();
+    const id = service.activeSessionId()!;
+    const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
+    api.getSession.mockRejectedValue(gone);
+    api.history.mockRejectedValue(gone);
+    api.listSessions.mockResolvedValue([]);
+    reconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expectNewConversationKept(id, service.takeComposerDraft());
+  });
+
+  it('C25 keeps a new conversation whose first message is on its way when the server answers 404', async () => {
+    build('ws-1', null);
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    engine.send = vi.fn(async () => pending);
+    await service.newSession();
+    const id = service.activeSessionId()!;
+    service.keepDraft(id, { text: 'first message on its way', attachments: [] });
+    await waitForDraft('ws-1', id, 'first message on its way');
+    const sending = service.sendMessage('first message on its way');
+    await vi.waitFor(() => expect(engine.send).toHaveBeenCalled());
+    const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
+    api.getSession.mockRejectedValue(gone);
+    api.history.mockRejectedValue(gone);
+    reconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(service.activeSessionId()).toBe(id);
+    expect(service.draftSessionId()).toBeNull();
+    expect(service.openTabs()).toEqual([{ sessionId: id, title: '' }]);
+    expect(read('ws-1', id)).toContain('first message on its way');
+    release();
+    await sending;
+  });
+
+  it('C25 forgetDeletedSession never takes an unsent new conversation', async () => {
+    build('ws-1', null);
+    await service.newSession();
+    const id = service.activeSessionId()!;
+    service.keepDraft(id, { text: 'typed before the notice', attachments: [] });
+    await waitForDraft('ws-1', id, 'typed before the notice');
+    service.forgetDeletedSession(id);
+    expect(service.activeSessionId()).toBe(id);
+    expect(service.draftSessionId()).toBeNull();
+    expect(service.openTabs()).toEqual([{ sessionId: id, title: '' }]);
+    expect(read('ws-1', id)).toContain('typed before the notice');
+  });
+
   it('says once that draft attachments were lost after a reload', async () => {
     build('ws-1', 'source');
     service.noteComposerDraft({ text: 'with a file', attachments: [] });
