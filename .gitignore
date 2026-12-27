@@ -44,6 +44,7 @@
 /desktop/splash/dist
 /desktop/src-tauri/target
 /desktop/**/node_modules
+/desktop/*.deb
 # built plugin artifacts are produced by `npm run build:plugins`
 /plugins/*/lib
 /plugins/*/dist
