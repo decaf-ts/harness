@@ -367,7 +367,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
       .conversationMenu(row())
       .find((entry) => entry.id === "open-in")!
       .children!.map((entry) => entry.id);
-    expect(children).toEqual(["new-window", "app-files", "app-code"]);
+    expect(children).toEqual(["new-window", "split", "app-files", "app-code"]);
 
     clickable(fixture, "sessions-list-session-open-in").click();
     fixture.detectChanges();
@@ -394,7 +394,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
       .conversationMenu(row())
       .find((entry) => entry.id === "open-in")!
       .children!.map((entry) => entry.id);
-    expect(offlineChildren).toEqual(["new-window"]);
+    expect(offlineChildren).toEqual(["new-window", "split"]);
     expect(fetchMock.mock.calls.length).toBe(calls);
   });
 
@@ -501,11 +501,11 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
         .children!.map((entry) => entry.id);
     openMenu(fixture);
     await settle();
-    expect(childrenOf()).toEqual(["new-window"]);
+    expect(childrenOf()).toEqual(["new-window", "split"]);
     openMenu(fixture);
     openMenu(fixture);
     await settle();
-    expect(childrenOf()).toEqual(["new-window", "app-code"]);
+    expect(childrenOf()).toEqual(["new-window", "split", "app-code"]);
     expect(asked).toBe(2);
   });
 

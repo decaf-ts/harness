@@ -16,14 +16,16 @@ import {
   DestroyRef,
   ElementRef,
   EnvironmentInjector,
+  Injector,
   OnInit,
   ProviderToken,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
-  ViewChild,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from "@angular/router";
@@ -147,7 +149,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly pageWorkspaceId = workspaceOfUrl(
     String(this.router.currentNavigation?.()?.finalUrl ?? this.router.url)
   );
-  @ViewChild(DcfHarnessChatComponent) private chatView?: DcfHarnessChatComponent;
+  private readonly chatView = viewChild(DcfHarnessChatComponent);
+  private readonly chatReady = signal(false);
+  private readonly injector = inject(Injector);
   private focusAfterIsolation = false;
   private focusTimer?: ReturnType<typeof setTimeout>;
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
@@ -317,6 +321,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     return inputs;
   }
   constructor() {
+    afterNextRender(() => this.chatReady.set(true), { injector: this.injector });
     effect(() => {
       const mode = this.preferences.general().sessionPermission;
       untracked(() => this.conversation.setNewSessionMode(mode || null));
@@ -391,7 +396,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     /** Conversation the composer shows, `undefined` before the first one. */
     let shown: string | null | undefined;
     effect((onCleanup) => {
-      const chat = this.chatView;
+      const chat = this.chatReady() ? untracked(() => this.chatView()) : undefined;
       const conversation = this.conversation.conversationId() ?? null;
       const open = this.isOnScreenPage();
       const isolating = this.conversation.newSessionIsolating();
@@ -413,7 +418,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     // The library empties each field when a navigation starts, and the draft would stay without its text.
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError) {
-        this.chatView?.redrawDraft();
+        this.chatView()?.redrawDraft();
       }
     });
   }
