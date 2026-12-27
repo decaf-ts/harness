@@ -419,6 +419,8 @@ export class DcfHarnessPanesService {
    */
   private async settle(): Promise<void> {
     const focused = this.focusedNode();
+    // Measured again when a second pane opens.
+    if (this.nodes().length === 1) this.room = true;
     const ready: Promise<void>[] = [];
     for (const node of this.nodes()) {
       if (node !== focused && (this.away || !this.room)) this.rest(node);

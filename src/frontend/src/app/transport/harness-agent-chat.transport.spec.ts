@@ -216,6 +216,15 @@ describe('a session opened while its turn runs', () => {
   const cancels = (): string[] => server.calls.filter((call) => call.endsWith('/cancel'));
   const open = (sessionId: string): Promise<void> => service.openSession(sessionId, sessionId, 'ws-ops');
 
+  it('posts a message to its conversation when the pane closes while its file goes up', async () => {
+    const pane = TestBed.inject(DcfHarnessPanesService).focusedInjector();
+    const transport = pane.get(HarnessAgentChatTransport);
+    await transport.uploadAttachments([]);
+    pane.destroy();
+    await transport.send({ sessionId: PERMISSION, message: 'late' } as never, { onEvent: () => undefined, onError: () => undefined, onTerminal: () => undefined } as never);
+    expect(server.calls).toContain(`POST /sessions/${PERMISSION}/messages`);
+  });
+
   it('shows the permission, its results and the answer without opening the session again', async () => {
     await open(PERMISSION);
     await settle(() => {
