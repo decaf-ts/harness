@@ -63,6 +63,8 @@ export interface IScreencastRegistryOptions {
   readonly headless: () => boolean;
   /** Loopback addresses the server allows. */
   readonly allowedLoopback: string;
+  /** The TCP port of this harness server, told by the server; view requests never set it. */
+  readonly harnessPort?: () => number | undefined;
   readonly graceMs: number;
   readonly resolveHost?: BrowserHostResolver;
   readonly log?: (message: string) => void;
@@ -73,7 +75,6 @@ interface IEntry {
   readonly view: ScreencastView;
   mode: "pending" | "owned" | "shared";
   sessionId?: string;
-  harnessPort?: number;
   allowedLoopback: string;
   /** Listeners on the agent's browser. */
   readonly offs: (() => void)[];
@@ -123,12 +124,6 @@ export class ScreencastRegistry implements IBrowserViewSource {
     entry.sessionId = options.sessionId;
     entry.usedAt = Date.now();
     entry.view.setSink(sink);
-  }
-
-  setHarnessPort(viewId: string, harnessPort?: number): void {
-    const entry = this.entries.get(viewId);
-    if (entry === undefined) return;
-    entry.harnessPort = harnessPort;
   }
 
   detach(viewId: string, sink?: IBrowserViewSink): void {
@@ -237,7 +232,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
           url,
           [this.options.allowedLoopback, entry.allowedLoopback].filter((list) => list.trim() !== "").join(","),
           this.options.resolveHost ?? resolveHost,
-          entry.harnessPort ?? null
+          this.options.harnessPort?.()
         ),
       permissions: () => this.permissionsOf(entry),
       log: (message) => this.options.log?.(message),

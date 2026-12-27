@@ -70,6 +70,7 @@ describe("harness server integration: real browser", () => {
 
     const stream = openView(root, "real", sessionId);
     try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
       const open = { t: "open", url: "", w: 640, h: 480, dpr: 1 };
       expect((await postJson(`${base}/view/real/open`, open)).status).toBe(200);
       expect(await stream.until("state")).toMatchObject({ url: siteUrl, title: "Shop" });
@@ -90,6 +91,7 @@ describe("harness server integration: real browser", () => {
     if (!found) return;
     const stream = openView(root, "own");
     try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
       const open = { t: "open", url: siteUrl.replace("127.0.0.1", "localhost"), w: 640, h: 480, dpr: 1 };
       expect((await postJson(`${base}/view/own/open`, open)).status).toBe(200);
       expect(await stream.until("state", (event) => event["title"] === "Shop")).toMatchObject({
@@ -110,13 +112,16 @@ describe("harness server integration: real browser", () => {
     for (const { viewId } of views.snapshot()) await views.close(viewId);
     // The site stands for the harness: an address no view may reach.
     const refused = openView(root, "windows");
+    const options = (views.registry as unknown as { options: { harnessPort?: () => number | undefined } }).options;
+    const serverPort = options.harnessPort;
     try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
       const open = { t: "open", url: `${siteUrl}windows`, w: 640, h: 480, dpr: 1 };
       expect((await postJson(`${base}/view/windows/open`, open)).status).toBe(200);
       await refused.until("state", (event) => event["title"] === "Windows");
       const entry = views.registry.entries.get("windows");
       const { manager } = views.registry;
-      entry.harnessPort = Number(new URL(siteUrl).port);
+      options.harnessPort = () => Number(new URL(siteUrl).port);
       const { page } = entry.view.tab;
       const ways: [string, string][] = [
         ["form", "document.getElementById('get').submit()"],
@@ -130,9 +135,9 @@ describe("harness server integration: real browser", () => {
       ];
       for (const [name, script] of ways) {
         // A refused navigation leaves an error page: each way starts from the page again.
-        entry.harnessPort = 0;
+        options.harnessPort = () => undefined;
         await page.goto(`${siteUrl}windows`, { waitUntil: "domcontentloaded" });
-        entry.harnessPort = Number(new URL(siteUrl).port);
+        options.harnessPort = () => Number(new URL(siteUrl).port);
         requests.length = 0;
         const errors = refused.pieces.filter((event: any) => event.t === "error").length;
         await page.page.evaluate(script);
@@ -150,6 +155,7 @@ describe("harness server integration: real browser", () => {
       await views.close("windows");
       expect([manager.isStarted(), views.registry.manager]).toEqual([false, undefined]);
     } finally {
+      options.harnessPort = serverPort;
       refused.close();
     }
   });

@@ -165,6 +165,8 @@ export interface BundleContext extends HarnessServerSurface {
    * built plugin cannot import it by value. It gives no access to the LLM core.
    */
   readonly commandEnvironment?: PluginCommandEnvironment;
+  /** The TCP port this server bound to, after listen; undefined before listening. */
+  readonly serverPort?: () => number | undefined;
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;

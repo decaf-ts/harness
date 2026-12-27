@@ -67,6 +67,7 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
     enabled: () => true,
     headless: () => settings.headless,
     allowedLoopback: "",
+    harnessPort: () => HARNESS_PORT,
     graceMs: 30_000,
     resolveHost: async () => ["93.184.216.34"],
     ...over,
@@ -74,7 +75,6 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
   const attach = (viewId: string, sessionId?: string): Viewer => {
     const viewer = new Viewer();
     registry.attach(viewId, viewer, { ...(sessionId ? { sessionId } : {}) });
-    registry.setHarnessPort(viewId, HARNESS_PORT);
     return viewer;
   };
   /** Opens a view of its own and returns its page and protocol session. */
@@ -182,7 +182,7 @@ describe("frames", () => {
     expect(cdp.of("Page.screencastFrameAck")).toEqual([{ sessionId: 7 }]);
   });
 
-  it("[C31] keeps the newest 64 frames for a viewer that falls behind", async () => {
+  it("[C31] keeps the newest frame for a viewer that falls behind", async () => {
     const { openOwned } = start();
     const { viewer, cdp } = await openOwned({ url: "" as never });
     viewer.ready = false;
@@ -190,12 +190,11 @@ describe("frames", () => {
     expect(viewer.of("frame").map((event) => event.jpeg)).toEqual(["f0"]);
     viewer.catchUp();
     const received = viewer.of("frame").map((event) => event.jpeg);
-    expect(received).toHaveLength(65);
-    expect([received[1], received.at(-1)]).toEqual(["f37", "f100"]);
+    expect(received).toEqual(["f0", "f100"]);
 
     const pacer = new FramePacer(() => false);
     for (let index = 0; index < 200; index += 1) pacer.push({ data: "", w: 1, h: 1 });
-    expect(pacer.pending).toBe(64);
+    expect(pacer.pending).toBe(1);
     pacer.dispose();
   });
 });
@@ -241,7 +240,7 @@ describe("commands", () => {
         status: (code: number) => ((answer[0] = code), response),
         json: (json: unknown) => (answer[1] = json),
       };
-      await routes.command(viewId, command, body, { socket: { localPort: HARNESS_PORT } }, response as never);
+      await routes.command(viewId, command, body, response as never);
       return answer;
     };
   }
@@ -256,7 +255,7 @@ describe("commands", () => {
   });
 
   it("[C32] refuses a malformed or unknown command without reaching the view", async () => {
-    const source = { command: vi.fn(), open: vi.fn(), setHarnessPort: vi.fn() } as unknown as Mocked<IBrowserViewSource>;
+    const source = { command: vi.fn(), open: vi.fn() } as unknown as Mocked<IBrowserViewSource>;
     const post = controller(source);
     const bad: [string, unknown][] = [
       ["explode", { t: "explode" }],
@@ -302,6 +301,19 @@ describe("commands", () => {
     for (const url of ["http://localhost:5173/", "http://127.0.0.1:8080/"])
       expect(await nav(url)).toEqual([200, { ok: true }]);
     expect(page.goto).toHaveBeenCalledTimes(2);
+  });
+
+  it("[C47] keeps the harness port from the server, not the local port of the request", async () => {
+    const { registry, own } = start({ harnessPort: () => HARNESS_PORT } as Partial<IScreencastRegistryOptions>);
+    const viewer = new Viewer();
+    registry.attach("v1", viewer);
+    const post = controller(registry);
+    // The remote entry hands the request over in the process: its local port is the entry's.
+    expect(await post("v1", "open", OPEN)).toEqual([200, { ok: true }]);
+    const refused = await post("v1", "nav", { t: "nav", url: `http://localhost:${HARNESS_PORT}/browser/settings` });
+    expect(refused).toEqual([423, expect.objectContaining({ error: "BrowserUrlBlockedError", reason: "harness" })]);
+    expect(viewer.of("error").at(-1)).toMatchObject({ code: "url-blocked", message: "harness" });
+    expect(own.browsers[0]!.pages[0]!.goto).toHaveBeenCalledTimes(1);
   });
 
   it("[C33] refuses a forbidden address on open and leaves a page ready for another one", async () => {
@@ -899,13 +911,11 @@ describe("carrier seam", () => {
   it("[C63] drives the transport through a source with no Chromium behind it", async () => {
     const sinks = new Map<string, IBrowserViewSink>();
     const seen: string[] = [];
-    const ports: Array<number | undefined> = [];
     const source: IBrowserViewSource = {
       attach: (viewId, sink) => void sinks.set(viewId, sink),
       detach: (viewId, sink) => {
         if (!sink || sinks.get(viewId) === sink) sinks.delete(viewId);
       },
-      setHarnessPort: (_viewId, port) => void ports.push(port),
       open: async () => undefined,
       command: async (viewId, command) => {
         seen.push(command.t);
@@ -931,14 +941,12 @@ describe("carrier seam", () => {
       json: (body: unknown) => ((answer[1] = body), response),
     };
     const routes = new CarrierController(undefined as never);
-    const request = { socket: { localPort: 1 } };
-    await routes.command("v1", "open", OPEN, request, response as never);
-    await routes.command("v1", "back", { t: "back" }, request, response as never);
+    await routes.command("v1", "open", OPEN, response as never);
+    await routes.command("v1", "back", { t: "back" }, response as never);
     expect(answer).toEqual([200, { ok: true }]);
     await source.close("v1");
     stop();
     expect(seen).toEqual(["open", "back"]);
-    expect(ports).toEqual([1, 1]);
     expect(pieces).toEqual([
       { t: "state", url: "http://site.test/", title: "", loading: false, canBack: false, canForward: false },
       { t: "close", code: 1012, reason: "done" },

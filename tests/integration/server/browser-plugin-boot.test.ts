@@ -68,6 +68,11 @@ describe("harness server integration: browser plugin enabled", () => {
     expect(listed.body.find((entry) => entry.name === BROWSER_PLUGIN)?.enabled).toBe(true);
   });
 
+  it("[C47] tells the browser plugin the port the server bound", async () => {
+    const views = await libService<any>("harness-browser-views");
+    expect(views.registry.options.harnessPort()).toBe(Number(new URL(baseUrl).port));
+  });
+
   it("[C3] serves the settings, their defaults and the display of the host", async () => {
     const settings = await libService("harness-browser-settings");
     const { status, body } = await request(`${baseUrl}/browser/settings`);

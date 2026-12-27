@@ -1966,6 +1966,7 @@ export async function bootstrapHarnessServer(
     pluginAuth
   );
   const extraControllers: Array<any> = [];
+  let listeningPort: number | undefined;
   const createBaseContext = (
     plugin: InstalledPlugin,
     scope: ServiceScope,
@@ -1991,6 +1992,7 @@ export async function bootstrapHarnessServer(
         registry.replaceSeam(seamKey, impl, owner),
     };
     const target: Record<string, unknown> = {
+      serverPort: () => listeningPort,
       plugin,
       context,
       bus,
@@ -2115,6 +2117,7 @@ export async function bootstrapHarnessServer(
       "commands",
       "pluginId",
       "apiVersion",
+      "serverPort",
     ]);
     for (const [key, value] of Object.entries(overrides ?? {})) {
       if (reserved.has(key)) continue;
@@ -2666,8 +2669,10 @@ export async function bootstrapHarnessServer(
     async listen(): Promise<HarnessServer> {
       Service.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).bind(host);
       await app.listen(port, host);
+      const address = app.getHttpServer().address();
+      listeningPort = typeof address === "object" && address !== null ? address.port : port;
       detachSurface ??= interactions.attachSurface();
-      log.info(`Harness server listening on http://${host}:${port}`, {
+      log.info(`Harness server listening on http://${host}:${listeningPort}`, {
         profile: profile.name,
       });
       return server;

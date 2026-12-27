@@ -40,6 +40,8 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   readonly sessions: IBrowserSessionHistory;
   /** The installed plugin package. */
   readonly plugin: { readonly directory: string };
+  /** The TCP port of this harness server, after listen. */
+  readonly serverPort?: () => number | undefined;
   /** Host command environment builder (capability services). */
   readonly commandEnvironment?: {
     readonly childEnvironment: (
@@ -161,6 +163,7 @@ export async function activateBrowser(
     enabled: () => settings.snapshot().enabled,
     headless: () => settings.snapshot().headless,
     allowedLoopback: config.allowedLoopback,
+    harnessPort: () => ctx.serverPort?.(),
     graceMs: config.graceMs,
     log: (message) => log.warn(message),
   });

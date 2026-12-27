@@ -78,12 +78,6 @@ export class BrowserViewRegistryService extends Service implements IBrowserViewS
   }
 
   /** @inheritdoc */
-  setHarnessPort(viewId: string, harnessPort?: number, ...args: MaybeContextualArg<any>): void {
-    this.logCtx(withContext(args), this.setHarnessPort).log.silly(`Kept the harness port of "${viewId}"`);
-    this.registry?.setHarnessPort(viewId, harnessPort);
-  }
-
-  /** @inheritdoc */
   async open(viewId: string, command: IBrowserOpenCommand, ...args: MaybeContextualArg<any>): Promise<void> {
     const { log } = (await this.logCtx(args, "open", true)).for(this.open);
     log.debug(`Opening view "${viewId}"`);

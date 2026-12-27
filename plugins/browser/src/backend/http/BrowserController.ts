@@ -3,7 +3,7 @@
  * @description HTTP surface of the browser plugin.
  */
 import "reflect-metadata";
-import { Body, Controller, Delete, Get, Param, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Res } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { websocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
@@ -18,12 +18,6 @@ import type { ChromeResolverService } from "../services/ChromeResolverService.js
 export interface IBrowserHttpResponse {
   status(code: number): IBrowserHttpResponse;
   json(body: unknown): unknown;
-}
-
-/** Request facts the view routes read. */
-export interface IBrowserHttpRequest {
-  readonly method?: string;
-  readonly socket?: { readonly localPort?: number };
 }
 
 const settingsService = (): BrowserSettingsService => Service.get<BrowserSettingsService>("harness-browser-settings");
@@ -146,13 +140,11 @@ export class BrowserController {
 
   /**
    * @description Run one panel command on a view.
-   * @summary The local port of the request is stored in the view before the command is looked
-   * at: it is the harness port a view may not open. A command with no port stores none, and then
-   * every loopback address counts as the harness.
+   * @summary The view keeps the harness port the server told its plugin, never the port a request
+   * reached; an upgrade from a remote device carries the entry's port, not the harness one.
    * @param {string} viewId - view id of an open view.
    * @param {string} command - command name, the same as `t` in the body.
    * @param {unknown} body - the command.
-   * @param {IBrowserHttpRequest} request - its local port is the harness port, closed to the view.
    * @param {IBrowserHttpResponse} response - `200 {ok: true}`, `404` without an open view,
    * `422` on a malformed command, `423` on a refused address.
    */
@@ -161,11 +153,9 @@ export class BrowserController {
     @Param("viewId") viewId: string,
     @Param("command") command: string,
     @Body() body: unknown,
-    @Req() request: IBrowserHttpRequest,
     @Res() response: IBrowserHttpResponse
   ): Promise<void> {
     await this.answer(response, async () => {
-      this.views().setHarnessPort(viewId, request?.socket?.localPort, this.context);
       await this.views().command(viewId, parseBrowserCommand(command, body), this.context);
       return { ok: true };
     });

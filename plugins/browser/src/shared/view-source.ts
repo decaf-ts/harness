@@ -83,12 +83,6 @@ export interface IBrowserViewSource {
   attach(viewId: string, sink: IBrowserViewSink, options?: IBrowserViewAttachOptions, ...args: unknown[]): void;
   /** Releases the viewer. With a sink, only when it is still the one attached. */
   detach(viewId: string, sink?: IBrowserViewSink, ...args: unknown[]): void;
-  /**
-   * Keeps the local port of the harness the request of a command reached, before the command is
-   * looked at; a command with no port stores nothing, and then every loopback address counts as
-   * the harness.
-   */
-  setHarnessPort(viewId: string, harnessPort?: number, ...args: unknown[]): void;
   /** Opens the view at a URL with the measured panel size. */
   open(viewId: string, command: IBrowserOpenCommand, ...args: unknown[]): Promise<void>;
   /** Runs one panel command on the view. */

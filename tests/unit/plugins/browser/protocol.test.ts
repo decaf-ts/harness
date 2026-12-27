@@ -34,7 +34,7 @@ describe("browser shared constants and protocol", () => {
 
   it("defines the frame pacing constants", () => {
     expect(SCREENCAST_ACK_PACE_MS).toBe(100);
-    expect(SCREENCAST_MAX_PENDING_FRAMES).toBe(64);
+    expect(SCREENCAST_MAX_PENDING_FRAMES).toBe(1);
     expect(SCREENCAST_MAX_BUFFERED).toBe(8 * 1024 * 1024);
     expect(SCREENCAST_MAX_TEXT_BYTES).toBe(64 * 1024);
     expect(SCREENCAST_PING_MS).toBe(15000);

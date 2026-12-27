@@ -82,8 +82,7 @@ export const BROWSER_ZOOM_CHOICES = ["fit", "50", "75", "100", "125", "150"] as 
 export type BrowserZoomChoice = (typeof BROWSER_ZOOM_CHOICES)[number];
 
 /**
- * HTTP route prefix of a browser view: `/browser/view/:viewId/stream` and
- * `/browser/view/:viewId/:command`, with the optional `?sessionId=...` query parameter when
+ * HTTP route prefix of a browser view: `/browser/view/:viewId/:command`, with the optional `?sessionId=...` query parameter when
  * the view is associated with an open session.
  */
 export const BROWSER_VIEW_PATH = "/browser/view";
@@ -93,6 +92,8 @@ export const BROWSER_SESSIONS_PATH = "/browser/sessions";
 export const BROWSER_TABS_TABLE = "harness_browser_tabs";
 /** Path of the in-app browser install route. */
 export const BROWSER_CHROME_INSTALL_PATH = "/browser/chrome/install";
+/** Path of the Chrome discovery and WebSocket-reason status route. */
+export const BROWSER_CHROME_STATUS_PATH = "/browser/chrome/status";
 /** Close code reported when the backend has no browser route (plugin backend missing). */
 export const BROWSER_BACKEND_UNAVAILABLE_CODE = 4504;
 /** Close code reported when the server refuses the token of the panel. */
@@ -109,7 +110,8 @@ export const BROWSER_INSPECT_PICK_CAP = 20;
 /** Screencast pacing and backpressure constants. */
 export const SCREENCAST_ACK_PACE_MS = 100;
 export const SCREENCAST_MAX_UNACKED = 64;
-export const SCREENCAST_MAX_PENDING_FRAMES = 64;
+/** Frames waiting for a viewer of the live image: only the newest is kept while it is behind. */
+export const SCREENCAST_MAX_PENDING_FRAMES = 1;
 export const SCREENCAST_MAX_BUFFERED = 8 * 1024 * 1024;
 export const SCREENCAST_PING_MS = 15_000;
 export const SCREENCAST_GRACE_MS = 30_000;

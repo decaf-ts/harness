@@ -62,8 +62,8 @@ export interface ISourceFrame {
  * @description Paces the frames between Chromium and one viewer.
  * @summary A frame is sent as soon as the viewer can take it. Chromium is acknowledged one pace
  * interval after a frame arrived, whether it was sent or not, so it renders no faster than the
- * pace. A viewer that does not keep up has at most 64 frames waiting; beyond that the oldest is
- * dropped, because only the newest picture matters.
+ * pace. A viewer that does not keep up has one frame waiting, the newest: each newer frame replaces
+ * the waiting one, because only the newest picture matters.
  * @param {Function} send - sends one frame; false means the viewer is full until {@link resume}.
  * @param {number} [paceMs] - pace interval.
  * @class FramePacer
