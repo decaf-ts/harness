@@ -1861,6 +1861,35 @@ export class SessionLogService extends Service {
     return false;
   }
 
+  /**
+   * @description Resolve the workspace id stored on a new conversation
+   * @summary Keeps an explicitly supplied workspace. A conversation of a
+   * delegated origin without its own workspace takes the workspace of its
+   * parent, so every delegated child works in the parent folder; a missing
+   * parent row or a non-delegated origin keeps the input unchanged.
+   * @param {CreateSessionInput} input - the requested session fields.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<string | undefined>} the workspace id to store, if any.
+   * @private
+   */
+  private async workspaceIdForSession(
+    input: CreateSessionInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const own = input.workspaceId?.trim();
+    if (own) return input.workspaceId;
+    if (!DELEGATED_SESSION_ORIGINS.has(input.origin ?? "")) {
+      return input.workspaceId;
+    }
+    const parentSessionId = input.parentSessionId?.trim();
+    if (!parentSessionId) return input.workspaceId;
+    const parent = await this.getSession(parentSessionId, ...args).catch(
+      () => undefined
+    );
+    const inherited = parent?.workspaceId?.trim();
+    return inherited ? parent!.workspaceId : input.workspaceId;
+  }
+
   private async persistSession(
     input: CreateSessionInput,
     ...args: MaybeContextualArg<any>
@@ -1871,6 +1900,7 @@ export class SessionLogService extends Service {
     const deviceOrigin =
       currentRequestIsDevice() ||
       (!!input.parentSessionId && (await this.lineageIsDevice(input.parentSessionId)));
+    const workspaceId = await this.workspaceIdForSession(input, ...args);
     const session = new Session({
       sessionId,
       title: input.title ?? "Untitled session",
@@ -1880,7 +1910,7 @@ export class SessionLogService extends Service {
       provider: input.provider,
       reasoningEffort: input.reasoningEffort,
       projectId: input.projectId,
-      workspaceId: input.workspaceId,
+      workspaceId,
       settings: input.settings,
       status: input.status ?? "active",
       parentSessionId: input.parentSessionId,
