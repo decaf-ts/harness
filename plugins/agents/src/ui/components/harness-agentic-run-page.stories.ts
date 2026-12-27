@@ -3,7 +3,7 @@ import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
 import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
-import { HarnessAgenticRunPage } from '@harness/ui';
+import { HarnessAgenticRunPage } from './harness-agentic-run.page';
 import type { AgenticRunEventFrame, HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
-import { HarnessAgentEditor } from '@harness/ui';
+import { HarnessAgentEditor } from './harness-agent-editor.component';
 import { type AgentProfileView } from '@decaf-ts/harness-core/ui/common';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { Agents } from '@harness/stories/harness-story-data';

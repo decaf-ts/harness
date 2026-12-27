@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
-import { HarnessAgentHierarchyPage } from '@harness/ui';
+import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';

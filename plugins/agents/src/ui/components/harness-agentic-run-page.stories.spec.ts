@@ -1,4 +1,4 @@
-import { HarnessAgenticRunPage } from '@harness/ui';
+import { HarnessAgenticRunPage } from './harness-agentic-run.page';
 
 import stories, {
   DarkMode,

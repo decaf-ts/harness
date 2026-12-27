@@ -1,4 +1,8 @@
 {
+  "plugins/agents/src/ui/components": "src/ui/harness/studio",
+  "plugins/agents/src/ui/components/harness-agent-editor": "src/ui/harness/studio/harness-agent-editor",
+  "plugins/agents/src/ui/components/harness-agent-library": "src/ui/harness/studio/harness-agent-library",
+  "plugins/agents/src/ui/components/harness-agent-test-bench": "src/ui/harness/studio/harness-agent-test-bench",
   "plugins/chat/src/ui/services": "src/ui/harness/workspaces",
   "plugins/core/src/ui/api": "src/ui/harness/ai",
   "plugins/core/src/ui/attachments": "src/ui/harness/attachments",

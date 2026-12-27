@@ -57,11 +57,11 @@ import * as s46 from '../../ui/harness/runners/harness-runners-page.stories';
 import * as s47 from '../../../plugins/core/src/ui/undrawn/harness-breadcrumb/harness-breadcrumb.stories';
 import * as s48 from '../../../plugins/core/src/ui/undrawn/harness-rail/harness-rail.stories';
 import * as s49 from '../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories';
-import * as s50 from '../../ui/harness/studio/harness-agent-editor/harness-agent-editor.stories';
-import * as s51 from '../../ui/harness/studio/harness-agent-hierarchy-page.stories';
-import * as s52 from '../../ui/harness/studio/harness-agent-library/harness-agent-library.stories';
-import * as s53 from '../../ui/harness/studio/harness-agent-test-bench/harness-agent-test-bench.stories';
-import * as s54 from '../../ui/harness/studio/harness-agentic-run-page.stories';
+import * as s50 from '../../../plugins/agents/src/ui/components/harness-agent-editor/harness-agent-editor.stories';
+import * as s51 from '../../../plugins/agents/src/ui/components/harness-agent-hierarchy-page.stories';
+import * as s52 from '../../../plugins/agents/src/ui/components/harness-agent-library/harness-agent-library.stories';
+import * as s53 from '../../../plugins/agents/src/ui/components/harness-agent-test-bench/harness-agent-test-bench.stories';
+import * as s54 from '../../../plugins/agents/src/ui/components/harness-agentic-run-page.stories';
 import * as s55 from '../../ui/harness/workflow/harness-block-inspector/harness-block-inspector.stories';
 import * as s56 from '../../ui/harness/workflow/harness-block-palette/harness-block-palette.stories';
 import * as s57 from '../../ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.stories';
@@ -127,11 +127,11 @@ const FILES: Record<string, object> = {
   'plugins/core/src/ui/undrawn/harness-breadcrumb/harness-breadcrumb.stories.ts': s47,
   'plugins/core/src/ui/undrawn/harness-rail/harness-rail.stories.ts': s48,
   'plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories.ts': s49,
-  'src/ui/harness/studio/harness-agent-editor/harness-agent-editor.stories.ts': s50,
-  'src/ui/harness/studio/harness-agent-hierarchy-page.stories.ts': s51,
-  'src/ui/harness/studio/harness-agent-library/harness-agent-library.stories.ts': s52,
-  'src/ui/harness/studio/harness-agent-test-bench/harness-agent-test-bench.stories.ts': s53,
-  'src/ui/harness/studio/harness-agentic-run-page.stories.ts': s54,
+  'plugins/agents/src/ui/components/harness-agent-editor/harness-agent-editor.stories.ts': s50,
+  'plugins/agents/src/ui/components/harness-agent-hierarchy-page.stories.ts': s51,
+  'plugins/agents/src/ui/components/harness-agent-library/harness-agent-library.stories.ts': s52,
+  'plugins/agents/src/ui/components/harness-agent-test-bench/harness-agent-test-bench.stories.ts': s53,
+  'plugins/agents/src/ui/components/harness-agentic-run-page.stories.ts': s54,
   'src/ui/harness/workflow/harness-block-inspector/harness-block-inspector.stories.ts': s55,
   'src/ui/harness/workflow/harness-block-palette/harness-block-palette.stories.ts': s56,
   'src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.stories.ts': s57,

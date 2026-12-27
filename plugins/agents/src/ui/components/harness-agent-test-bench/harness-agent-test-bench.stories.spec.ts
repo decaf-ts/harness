@@ -1,4 +1,4 @@
-import { HarnessAgentTestBench } from '@harness/ui';
+import { HarnessAgentTestBench } from './harness-agent-test-bench.component';
 
 import stories, {
   Busy,

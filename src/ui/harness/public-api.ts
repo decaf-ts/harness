@@ -65,26 +65,6 @@ export { HarnessProjectSettings } from "./projects/harness-project-settings/harn
 export { HarnessWorkspacePickerComponent } from "./projects/harness-workspace-picker/harness-workspace-picker.component";
 export { GraphCanvas } from "./graph/graph-canvas/graph-canvas.component";
 
-export { HarnessAgentLibrary } from "./studio/harness-agent-library/harness-agent-library.component";
-export { HarnessAgentEditor } from "./studio/harness-agent-editor/harness-agent-editor.component";
-export { HarnessAgentTestBench } from "./studio/harness-agent-test-bench/harness-agent-test-bench.component";
-export { HarnessAgenticRunPage } from "./studio/harness-agentic-run.page";
-export { HarnessAgentHierarchyPage } from "./studio/harness-agent-hierarchy.page";
-export {
-  buildDelegationTree,
-  contentText,
-  entryForEvent,
-  entryFromFrame,
-  entryFromSessionEvent,
-  flattenDelegations,
-} from "./studio/harness-agentic-model";
-export type {
-  AgenticDelegationNode,
-  AgenticFlatDelegation,
-  AgenticTranscriptEntry,
-  AgenticTranscriptKind,
-} from "./studio/harness-agentic-model";
-
 export { HarnessWorkflowCanvas } from "./workflow/harness-workflow-canvas/harness-workflow-canvas.component";
 export { HarnessBlockPalette } from "./workflow/harness-block-palette/harness-block-palette.component";
 export { HarnessBlockInspector } from "./workflow/harness-block-inspector/harness-block-inspector.component";

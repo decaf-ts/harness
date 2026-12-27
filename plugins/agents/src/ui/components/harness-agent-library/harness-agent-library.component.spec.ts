@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessAgentLibrary } from '@harness/ui';
+import { HarnessAgentLibrary } from './harness-agent-library.component';
 import { agentProfileVersion, agentProfileView } from '@harness/testing/harness-fixtures';
 import {
   buttonByText,

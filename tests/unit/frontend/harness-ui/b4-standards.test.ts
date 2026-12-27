@@ -8,10 +8,10 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B4_FOLDERS = [
-  "src/ui/harness/studio",
-  "src/ui/harness/studio/harness-agent-editor",
-  "src/ui/harness/studio/harness-agent-library",
-  "src/ui/harness/studio/harness-agent-test-bench",
+  "plugins/agents/src/ui/components",
+  "plugins/agents/src/ui/components/harness-agent-editor",
+  "plugins/agents/src/ui/components/harness-agent-library",
+  "plugins/agents/src/ui/components/harness-agent-test-bench",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;

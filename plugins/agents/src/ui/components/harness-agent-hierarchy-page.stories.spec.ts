@@ -1,4 +1,4 @@
-import { HarnessAgentHierarchyPage } from '@harness/ui';
+import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
 
 import stories, {
   AddChild,

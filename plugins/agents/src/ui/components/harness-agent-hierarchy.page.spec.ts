@@ -27,7 +27,7 @@ function t(path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], EN) as string;
 }
 
-const HIERARCHY_STYLES = '../../src/ui/harness/studio/harness-agent-hierarchy.page.scss';
+const HIERARCHY_STYLES = '../../plugins/agents/src/ui/components/harness-agent-hierarchy.page.scss';
 
 /**
  * The controls named by SAA-3702's dark-theme colour-contrast target list.

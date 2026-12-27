@@ -1,4 +1,4 @@
-import { HarnessAgentLibrary } from '@harness/ui';
+import { HarnessAgentLibrary } from './harness-agent-library.component';
 
 import stories, {
   DarkMode,

@@ -3,6 +3,7 @@
  * Produced by `bin/plugin-list.mjs` (`npm run plugin-list`) from the plugins that have `src/ui/plugin.ts`.
  */
 import type { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
+import { AgentsPlugin } from "@decaf-ts/harness-agents/ui/shell";
 import { BrowserPlugin } from "@decaf-ts/harness-browser/ui/shell";
 import { ChatPlugin } from "@decaf-ts/harness-chat/ui/shell";
 import { CommandsPlugin } from "@decaf-ts/harness-commands/ui/shell";
@@ -24,4 +25,4 @@ import { WebhookPlugin } from "@decaf-ts/harness-webhook/ui/shell";
 import { WorkflowPlugin } from "@decaf-ts/harness-workflow/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 
-export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProvidersPlugin(), new RemotePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];
+export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProvidersPlugin(), new RemotePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];

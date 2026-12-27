@@ -3,7 +3,7 @@ import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessAgentEditor } from '@harness/ui';
+import { HarnessAgentEditor } from './harness-agent-editor.component';
 import { type AgentProfileRequest } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView } from '@harness/testing/harness-fixtures';
 import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText } from '@harness/testing/harness-ui-testing';

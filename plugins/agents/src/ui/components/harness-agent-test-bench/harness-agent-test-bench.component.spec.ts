@@ -9,7 +9,7 @@ import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessAgentTestBench } from '@harness/ui';
+import { HarnessAgentTestBench } from './harness-agent-test-bench.component';
 import { agentProfileView, agentTestBenchResult } from '@harness/testing/harness-fixtures';
 import {
   buttonByText,
