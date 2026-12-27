@@ -521,16 +521,13 @@ wait_main_loaded() {
 }
 
 
-# Copies the deb's resources to a temp folder, keeping the real runtime.json,
-# lock, manifests and npm install, and swaps only server/start.mjs for the small
-# door-3 fixture server. This lane proves the shell (download, checksum, unpack,
-# copy, npm ci, rename, ready, window); PACK's check-clean-start proves the real
-# packed server boot.
+# Copies the deb's real resources (pack, runtime.json, bwrap) to a temp folder:
+# the real packed server, lock, manifests and npm install are used as they are;
+# only the Node download address can be pointed at the local fixture server.
 copy_real_resources() {
   local env="$1" url="${2:-}"
   mkdir -p "$env/resources"
   cp -al "$RES/pack" "$env/resources/pack"
-  cp --remove-destination "$TOOLS/fixture-start.mjs" "$env/resources/pack/server/start.mjs"
   ln -s "$RES/bwrap" "$env/resources/bwrap"
   if [ -n "$url" ]; then
     node -e '
