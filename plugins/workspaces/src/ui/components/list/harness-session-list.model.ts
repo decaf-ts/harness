@@ -539,6 +539,7 @@ function statusMapFor(
  * any workspace. Archived sessions are hidden everywhere, so the child of a
  * rewind takes the place of its source, fork relation included; forked sessions nest below their source
  * in each list. Workspace activity maps `running`/`waiting` states onto row status.
+ * Delegated child sessions (`DELEGATED_SESSION_ORIGINS`) are left out of every group.
  * @param {IDeriveGroupsInput} input - workspaces, sessions and view options.
  * @return {IHarnessSessionGroup[]} derived groups.
  * @function deriveGroups
