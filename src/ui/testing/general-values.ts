@@ -18,6 +18,7 @@ export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
   heroBadge: "",
   harnessName: "",
   appTitle: "",
+  onboarding: "",
 };
 
 export const WORKSPACE_VALUES: Readonly<HarnessWorkspaceValues> = {
