@@ -215,7 +215,9 @@ The riskiest parts first: our code and a lock, in an empty folder, become a work
     - `Host: evil.example` -> 403 for the page and for `/api`; an `Origin` of `evil.example` on `PUT` -> 403; no `Origin` -> accepted
 11. IF a port of the range is busy THEN the server SHALL take the next, and with the 10 busy SHALL end with a message that names the range
 12. WHEN the standard input of the server closes THEN the server SHALL stop its turns, its commands and itself within 20 s
+    - under the AppArmor rule on a clean Ubuntu 24.04, SIGTERM and SIGKILL from the harness end a confined command and its children, and a shell inside stops its own child (C50)
 13. The remote control SHALL answer as before the page functions moved
+    - a path that leaves the page answers `403` instead of the old `400` (C13b)
 14. The packed server SHALL report the version of the root `package.json`
 45. WHEN `bwrap` of the package and its rule are put on a clean Ubuntu 24.04 with no other Bubblewrap THEN the sandbox of the harness SHALL run a command in `workspace-write`, with a write inside the workspace accepted and one outside refused
     - without the rule, on the same system -> refused, which proves that the rule is what makes it work
@@ -243,6 +245,7 @@ A person installs the `.deb`, opens it and works.
 23. WHEN the app is opened a second time THEN the system SHALL show the window of the first and end the second with code 0; IF there is no session bus THEN the second SHALL end with a message and start no server
 24. WHEN the app ends, or is killed with `SIGKILL`, THEN no process that it started SHALL remain after 25 s
     - open -> the server ends by its standard input; in the middle of the first install -> the installer ends too, by the signal Linux sends to a child when its parent dies
+    - a confined command does not outlive its parent under the AppArmor rule (C50)
 25. The page SHALL have no Tauri command; WHEN it asks for another address THEN the system SHALL open it in the browser of the person and the window SHALL stay where it is
 26. WHEN the person downloads a file in the page THEN the system SHALL save it in the downloads folder, without writing over another
 27. The page SHALL get the microphone when it asks, and SHALL be refused the camera

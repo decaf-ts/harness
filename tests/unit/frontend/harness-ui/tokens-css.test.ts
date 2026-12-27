@@ -866,8 +866,8 @@ describe("[C14] owner precondition and token rename state", () => {
 describe("[C25] no references to the library checkout or upstream snapshot", () => {
   it("finds zero forbidden path references under src/ui, the plugin screens and src/frontend/src", () => {
     const forbidden = [
-      "/home/demerson/development/pdm/decaf/for-angular",
-      "upstream/deepseek",
+      /\/home\/[^/\s"']+\/[^\s"']*for-angular/,
+      /upstream\/deepseek/,
     ];
     const files = [
       ...[...uiFolders(), "src/frontend/src"].flatMap((folder) =>
@@ -878,8 +878,8 @@ describe("[C25] no references to the library checkout or upstream snapshot", () 
     for (const file of files) {
       const content = readFileSync(file, "utf8");
       for (const needle of forbidden) {
-        if (content.includes(needle))
-          hits.push(`${path.relative(ROOT, file)}: ${needle}`);
+        if (needle.test(content))
+          hits.push(`${path.relative(ROOT, file)}: ${needle.source}`);
       }
     }
     expect(hits).toEqual([]);

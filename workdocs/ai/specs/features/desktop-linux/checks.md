@@ -69,7 +69,7 @@ Proof: run page | ✓ two at once do not share a port
 **C14** - With a command that sleeps running, closing the standard input ends the server and the command within 20 s, with code 0 (AC 12)
 Proof: run clean | ok - end of input ends server and commands
 
-**C15** - The remote entry answers as before (AC 13)
+**C15** - The remote entry answers as before; the one intended difference is that a path that leaves the page answers `403` instead of the old `400` (AC 13)
 Proof: `npx vitest run tests/integration/server/remote.test.ts tests/integration/server/remote-access.test.ts tests/integration/server/remote-access-change.test.ts tests/integration/server/remote-device-routes.test.ts`
 
 **C16** - Only `client.ts` writes the globals of the page and removes `/api`: 0 other files of `src/backend` have either (AC 9, 13)
@@ -78,15 +78,17 @@ Proof: run pack | ✓ one owner of the page and of the api prefix
 **C17** - The packed server gives the plugin loader the version of the root `package.json`, not `0.0.0` (AC 14)
 Proof: run clean | ok - version of the harness
 
-**C50** - In the machine, with no other Bubblewrap and `kernel.apparmor_restrict_unprivileged_userns` at 1: before the rule the probe of the sandbox provider is refused; after it, a command confined by `BwrapSandboxProvider` in `workspace-write` writes in the workspace and is refused outside, and `read-only` writes nowhere (AC 45)
+**C50** - In the machine, with no other Bubblewrap and `kernel.apparmor_restrict_unprivileged_userns` at 1: before the rule the probe of the sandbox provider is refused; after it, a command confined by `BwrapSandboxProvider` in `workspace-write` writes in the workspace and is refused outside, and `read-only` writes nowhere; SIGTERM and SIGKILL from the harness end the confined command and its children, a command does not outlive its parent, a shell inside stops its own child after reading its `/proc`, and the `build` profile runs (AC 45, 12, 24)
 Proof: run isolation | ok - refused without the rule
 Proof: run isolation | ok - confined command with the rule
+Proof: run isolation | ok - confined commands end with the harness
+Proof: run isolation | ok - build profile with the rule
 
 **C51** - In the machine, a command started by that `bwrap` has `CapEff` 0, also when asked with `--cap-add ALL`, cannot mount and cannot make a namespace; `unshare -Ur` and a copy of the same `bwrap` in the home folder are refused as before the rule; the file is of root, 0755, with no setuid bit and no capability (AC 46)
 Proof: run isolation | ok - the child has no privilege
 Proof: run isolation | ok - no other program gains
 
-**C52** - The package scripts, in the machine: one line at install with the path of the rule; twice gives the same state; an update loads the new text; removal leaves it neither loaded nor on disk; and with the parser absent, ABI 4.0 absent, AppArmor off or a rule the parser refuses, the script ends 0 with no rule left (AC 47)
+**C52** - The package scripts, in the machine: one line at install with the path of the rule; twice gives the same state; an update loads the new text; an update whose text the parser refuses keeps the older rule loaded and on disk; an aborted removal puts it back; removal leaves it neither loaded nor on disk; and with the parser absent, ABI 4.0 absent, AppArmor off or a rule the parser refuses, the script ends 0 with no rule left (AC 47)
 Proof: run isolation | ok - rule put, replaced and removed
 Proof: run isolation | ok - rule skipped where it cannot be
 
