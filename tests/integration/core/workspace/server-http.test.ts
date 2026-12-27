@@ -197,6 +197,7 @@ describe("integration: workspace HTTP surface boots with the new controllers", (
     "STEP 3 - picker list/create work over HTTP and validate names and parents",
     async () => {
       const report = newReport();
+      mkdirSync(join(workspaceRoot, "repo", ".git"), { recursive: true });
 
       const listing = await request<Record<string, any>>(
         `${baseUrl}/workspaces/picker/list?path=${encodeURIComponent(
@@ -209,6 +210,22 @@ describe("integration: workspace HTTP surface boots with the new controllers", (
         listing.body.entries.some((entry: any) => entry.name === "hello.txt"),
         "picker lists a real file"
       );
+      report.assertToBe(
+        true,
+        listing.body.entries.find((entry: any) => entry.name === "repo")?.git,
+        "picker marks a directory holding .git"
+      );
+      report.assertToBe(
+        undefined,
+        listing.body.entries.find((entry: any) => entry.name === "sub")?.git,
+        "picker leaves other directories without git"
+      );
+      report.assertToBe(
+        undefined,
+        listing.body.entries.find((entry: any) => entry.name === "hello.txt")?.git,
+        "picker leaves files without git"
+      );
+      report.assertToBeDefined(listing.body.home, "picker reports the home directory");
 
       const created = await postJson<string>(`${baseUrl}/workspaces/picker/create`, {
         path: workspaceRoot,

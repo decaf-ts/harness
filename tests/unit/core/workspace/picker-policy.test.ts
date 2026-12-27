@@ -140,6 +140,27 @@ describe("WorkspaceDirectoryPicker policy enforcement (B3)", () => {
     expect(existsSync(created)).toBe(true);
   });
 
+  it("does not mark or follow a linked repository outside the allowed roots", async () => {
+    await mkdir(join(outside, ".git"), { recursive: true });
+    const link = join(allowedA, "escape-repo");
+    await symlink(outside, link, "dir");
+
+    const listing = await picker.list(allowedA);
+    const linked = listing.entries.find((entry) => entry.name === "escape-repo");
+    expect(linked?.type).not.toBe("directory");
+    expect(linked?.git).toBeUndefined();
+
+    const outsideRepo = join(outside, ".git");
+    const outsideError = await rejection(picker.list(outside));
+    expect((outsideError as WorkspaceError).reason).toBe("WORKSPACE_PATH_NOT_ALLOWED");
+    expect((outsideError as WorkspaceError).code).toBe(403);
+
+    const linkedError = await rejection(picker.list(link));
+    expect((linkedError as WorkspaceError).reason).toBe("WORKSPACE_PATH_NOT_ALLOWED");
+    expect((linkedError as WorkspaceError).code).toBe(403);
+    expect(existsSync(outsideRepo)).toBe(true);
+  });
+
   it("rejects a symlink inside an allowed root that points outside the policy", async () => {
     const link = join(allowedA, "escape");
     await symlink(outside, link, "dir");
