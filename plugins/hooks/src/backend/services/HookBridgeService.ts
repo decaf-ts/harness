@@ -18,6 +18,7 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { resolve } from "node:path";
 import type {
   HookDialect,
@@ -157,6 +158,13 @@ export class HookTurnBlockedError extends HooksError {
 }
 
 const SUBAGENT_TYPE = "general-purpose";
+
+function isSessionNotFoundError(error: unknown): boolean {
+  return (
+    error instanceof NotFoundError &&
+    error.constructor?.name === "SessionNotFoundError"
+  );
+}
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -633,8 +641,9 @@ export class HookBridgeService extends Service {
           }
         }
         if (cwd) return cwd;
-      } catch {
-        // Fall through to the workspace registry and the configured root.
+      } catch (error: unknown) {
+        if (!isSessionNotFoundError(error)) throw error;
+        // A conversation with no row yet falls through to the configured root.
       }
       try {
         const session = await deps.sessions.getSession(sessionId, ...this.arg());
@@ -646,8 +655,9 @@ export class HookBridgeService extends Service {
           const registry = deps.workspaceRegistry?.();
           if (registry) return await registry.requireRoot(workspaceId);
         }
-      } catch {
-        // Fall through to the configured workspace root.
+      } catch (error: unknown) {
+        if (!isSessionNotFoundError(error)) throw error;
+        // A conversation with no row yet falls through to the configured root.
       }
     }
     return deps.workspaceRoot();
