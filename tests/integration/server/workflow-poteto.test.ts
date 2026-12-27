@@ -80,6 +80,10 @@ describe("harness server integration: workflow poteto toggle, prompt section and
       report.assertToBe(false, initial.enabled, "default enabled");
       report.assertToBe("default", initial.source, "default source");
 
+      await sessions.createSession({
+        sessionId: "poteto-on-session",
+        title: "Poteto on",
+      });
       const enabled = await poteto.setEnabled("poteto-on-session", true);
       report.assertToBe(true, enabled.enabled, "session enabled");
       report.assertToBe("session", enabled.source, "session source");
@@ -148,6 +152,10 @@ describe("harness server integration: workflow poteto toggle, prompt section and
     async () => {
       const report = newReport();
 
+      await sessions.createSession({
+        sessionId: "poteto-http-session",
+        title: "Poteto over HTTP",
+      });
       const before = await request<Record<string, any>>(
         `${baseUrl}/workflow/sessions/poteto-http-session/poteto`
       );

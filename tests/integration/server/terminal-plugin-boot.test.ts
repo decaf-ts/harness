@@ -153,6 +153,13 @@ describe("harness server integration: terminal plugin discovery, activation and 
       // id generation, session-event append, and pending-waiter registration)
       // and the hand-written /terminal surface. Create through the service, then
       // read the persisted row back through the hand-written read route.
+      const sessions = await libService<{
+        createSession(input?: Record<string, any>): Promise<Record<string, any>>;
+      }>("harness-sessions");
+      await sessions.createSession({
+        sessionId: "model-route-session",
+        title: "Model route",
+      });
       const interactions = await libService<Record<string, any>>(
         "harness-terminal-interactions"
       );

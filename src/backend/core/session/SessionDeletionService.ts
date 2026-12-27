@@ -115,11 +115,11 @@ interface CoreSessionOwners {
  * for the turn to end and the append queue to drain, deletes the delegated
  * conversations from the leaves up, dispatches `workspace/session-deleted` to
  * the owners that keep plugin rows and calls the core owners, removes the safe
- * session folder and forgets the registry marks, then removes the events and
- * the row through {@link SessionLogService.deleteSession} and tells the pages.
- * The row goes last so a stop at any point leaves something a second delete
- * finds; a failure after the archive leaves the conversation archived so a
- * second delete finishes the work.
+ * session folder, removes the events and the row through
+ * {@link SessionLogService.deleteSession}, forgets the registry marks and
+ * tells the pages. The archived mark goes last, after the events and the row,
+ * so a stop at any point leaves the conversation archived or already gone; a
+ * retry finishes the remaining marks and any child the registry still names.
  * @class SessionDeletionService
  * @extends Service
  * @category Session
@@ -287,28 +287,23 @@ export class SessionDeletionService extends Service {
       removed.push(child.sessionId, ...childSummary.removed);
     }
 
+    const existing = new Set(all.map((row) => row.sessionId));
+    for (const namedId of await registry.namedSessionIds(...args)) {
+      if (existing.has(namedId) || visited.has(namedId)) continue;
+      visited.add(namedId);
+      await this.finishFromStepSeven(namedId, undefined, log, ...args);
+      removed.push(namedId);
+    }
+
     const owned = await this.removeOwners(session, log, ...args);
     attachments += owned.attachments;
 
     await this.dispatchDeletedOwners(id, log, ...args);
 
     await this.removeSessionFolder(session, ...args);
-    await registry.forgetSession(id, ...args);
-    let deleted: { events: number };
-    try {
-      deleted = await sessions.deleteSession(id, ...args);
-    } catch (error: unknown) {
-      try {
-        await registry.archiveSession(id, { stopActivity: false }, ...args);
-      } catch (restoreError: unknown) {
-        log.warn(
-          `Could not leave session "${id}" archived after a failed delete`,
-          { sessionId: id, error: messageOf(restoreError) }
-        );
-      }
-      throw error;
-    }
+    const deleted = await sessions.deleteSession(id, ...args);
     events += deleted.events;
+    await registry.forgetSession(id, ...args);
     await this.announceDeleted(id, log, ...args);
     log.info("Deleted conversation", {
       sessionId: id,

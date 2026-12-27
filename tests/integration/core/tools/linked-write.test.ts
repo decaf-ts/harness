@@ -476,9 +476,13 @@ describe("integration: a write through a link that leaves the workspace", () => 
     expect(await readdir(outside)).toEqual([]);
   });
 
-  it("asks for a linked write in a session that is not saved yet", async () => {
+  it("asks for a linked write in a conversation created after the mode was chosen", async () => {
     const unsaved = "session-not-saved-yet";
     await presets.select(unsaved, "ask");
+    await sessions.createSession({
+      sessionId: unsaved,
+      title: "Mode chosen first",
+    });
     await link(join(outside, "new"), "link");
     const call = write("link", "new", unsaved);
     const request = await answer(true);

@@ -1789,7 +1789,17 @@ export class SessionLogService extends Service {
     }
   }
 
-  private assertNotDeleted(sessionId: string): void {
+  /**
+   * @description Refuse a write for a conversation deleted for good
+   * @summary Called by the session log before its own writes and by owners
+   * that persist side rows for a conversation without first appending to the
+   * log, so a deleted id never gains a row again after its deletion started.
+   * @param {string} sessionId - conversation about to be written.
+   * @return {void}
+   * @throws {SessionNotFoundError} `404` when the conversation was deleted.
+   * @method
+   */
+  assertNotDeleted(sessionId: string): void {
     if (this.deletedSessions.has(sessionId)) {
       throw new SessionNotFoundError(
         `Session "${sessionId}" was deleted`

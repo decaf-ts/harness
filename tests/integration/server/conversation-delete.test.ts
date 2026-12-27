@@ -5,6 +5,7 @@
  * delegated conversations, links, late writes, and recovery after a failure.
  */
 import "reflect-metadata";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -66,11 +67,128 @@ function call<T = any>(
   body?: unknown,
   headers: Record<string, string> = jsonHeaders
 ): Promise<JsonResponse<T>> {
-  return request<T>(`${baseUrl}${path}`, {
+  return callAt<T>(baseUrl, method, path, body, headers);
+}
+
+function callAt<T = any>(
+  base: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = jsonHeaders
+): Promise<JsonResponse<T>> {
+  return request<T>(`${base}${path}`, {
     method,
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+}
+
+interface KillServerHandle {
+  child: ChildProcess;
+  ready: Promise<{
+    port: number;
+    sessionId: string;
+    workspaceId?: string;
+    base: string;
+  }>;
+  exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  output: () => string;
+}
+
+function startKillServer(env: NodeJS.ProcessEnv): KillServerHandle {
+  const child = spawn(
+    process.execPath,
+    [join(process.cwd(), "tests/integration/server/fixtures/delete-kill-server.mjs")],
+    { cwd: process.cwd(), env, stdio: ["ignore", "pipe", "pipe"] }
+  );
+  let output = "";
+  let settled = false;
+  let resolveReady!: (value: {
+    port: number;
+    sessionId: string;
+    workspaceId?: string;
+    base: string;
+  }) => void;
+  let rejectReady!: (reason: unknown) => void;
+  const ready = new Promise<{
+    port: number;
+    sessionId: string;
+    workspaceId?: string;
+    base: string;
+  }>((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+  const timer = setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    rejectReady(new Error(`kill server did not start:\n${output}`));
+  }, 60_000);
+  const scan = (chunk: Buffer | string) => {
+    output += String(chunk);
+    if (settled) return;
+    const line = output.split("\n").find((entry) => entry.startsWith("READY "));
+    if (!line) return;
+    try {
+      const data = JSON.parse(line.slice(6)) as {
+        port: number;
+        sessionId: string;
+        workspaceId?: string;
+      };
+      settled = true;
+      clearTimeout(timer);
+      resolveReady({ ...data, base: `http://127.0.0.1:${data.port}` });
+    } catch (error) {
+      settled = true;
+      clearTimeout(timer);
+      rejectReady(error);
+    }
+  };
+  child.stdout?.on("data", scan);
+  child.stderr?.on("data", scan);
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+    (resolve) =>
+      child.once("exit", (code, signal) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          rejectReady(new Error(`kill server exited before ready:\n${output}`));
+        }
+        resolve({ code, signal });
+      })
+  );
+  return { child, ready, exited, output: () => output };
+}
+
+async function stopKillServer(handle: KillServerHandle): Promise<void> {
+  const { child, exited } = handle;
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill("SIGTERM");
+  }
+  await Promise.race([exited, sleep(10_000)]);
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill("SIGKILL");
+  }
+  await exited;
+}
+
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  what: string
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
@@ -533,6 +651,27 @@ describe("conversation delete", () => {
     expect(existsSync(deliveredFile)).toBe(true);
     expect(await interactions.read(interaction.id).catch(() => undefined)).toBeUndefined();
     expect((await permissions.selection(sessionId)).updatedAt).toBe(0);
+    const lateInteraction = await interactions
+      .create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ id: "late-q", question: "Still there?" }] },
+        timeoutMs: 0,
+      })
+      .then(
+        () => undefined,
+        (error) => error
+      );
+    expect((lateInteraction as any)?.code ?? (lateInteraction as any)?.status).toBe(404);
+    const latePermission = await permissions.select(sessionId, "auto").then(
+      () => undefined,
+      (error) => error
+    );
+    expect((latePermission as any)?.code ?? (latePermission as any)?.status).toBe(404);
+    expect(filesMentioning(join(dataRoot, "fs", "harness_interactions"), sessionId)).toEqual([]);
+    expect(
+      filesMentioning(join(dataRoot, "fs", "harness_permission_selections"), sessionId)
+    ).toEqual([]);
     expect(
       (await deliverables.list({ headers: { "x-harness-owner": "alice" } })).some(
         (row: any) => row.sessionId === sessionId
@@ -1165,7 +1304,7 @@ describe("conversation delete", () => {
     try {
       const failed = await call("DELETE", `/sessions/${marksSession}?stopActivity=true`);
       expect(failed.status).toBeGreaterThanOrEqual(400);
-      expect((await call("GET", `/sessions/${marksSession}`)).status).toBe(200);
+      expect((await call("GET", `/sessions/${marksSession}`)).status).toBe(404);
       expect((await registry.baseline()).archivedSessionIds).toContain(marksSession);
     } finally {
       registry.forgetSession = originalForget;
@@ -1180,6 +1319,162 @@ describe("conversation delete", () => {
     ).baseline();
     expect(baseline.archivedSessionIds).not.toContain(marksSession);
     expect(existsSync(join(workspace.path, ".harness", "sessions", folderName(marksSession)))).toBe(false);
+  });
+
+  it("C15 with a real SIGKILL at each deletion step leaves it archived and finishes on retry", async () => {
+    const steps = [
+      "archive",
+      "bytes",
+      "spill",
+      "plugins",
+      "folder",
+      "marks",
+      "events",
+      "beforerow",
+      "row",
+    ];
+    const { NODE_OPTIONS: _nodeOptions, ...baseEnv } = process.env;
+    for (const step of steps) {
+      const stepRoot = join(workRoot, `kill-${step}`);
+      const wsRoot = join(stepRoot, "workspace-root");
+      const wsPath = join(wsRoot, "ws");
+      const home = join(stepRoot, "home");
+      const data = join(stepRoot, "data");
+      mkdirSync(wsPath, { recursive: true });
+      mkdirSync(home, { recursive: true });
+      mkdirSync(data, { recursive: true });
+      const sessionId = `kill-${step}`;
+      const commonEnv: NodeJS.ProcessEnv = {
+        ...baseEnv,
+        NODE_OPTIONS: "",
+        DELETE_KILL_DATA_ROOT: data,
+        DELETE_KILL_WORKSPACE_PATH: wsPath,
+        DELETE_KILL_SESSION: sessionId,
+        DELETE_KILL_PLUGINS: JSON.stringify(DELETED_PLUGINS),
+        HARNESS__WORKSPACES__ROOTS: wsRoot,
+        HARNESS__TOOLS__WORKSPACE_ROOT: wsRoot,
+        HARNESS__HOME: home,
+        HARNESS__AUTH__TOKEN: TOKEN,
+        HARNESS__LLM__PROVIDER: "mock",
+        HARNESS__GUARD: "auto",
+      };
+      for (const key of Object.keys(commonEnv)) {
+        if (key.startsWith("VITEST")) delete commonEnv[key];
+      }
+      const first = startKillServer({
+        ...commonEnv,
+        DELETE_KILL_STEP: step,
+        DELETE_KILL_SEED: "1",
+      });
+      let second: KillServerHandle | undefined;
+      try {
+        const info = await first.ready.catch((error: unknown) => {
+          throw new Error(`${String(error)}\n${first.output()}`);
+        });
+        const enabled = await callAt(info.base, "PUT", "/workspace-settings", {
+          deleteConversations: true,
+        });
+        expect(enabled.status).toBe(200);
+        const deletion = callAt(
+          info.base,
+          "DELETE",
+          `/sessions/${sessionId}?stopActivity=true`
+        ).then(
+          (response) => ({ response }),
+          (error) => ({ error })
+        );
+        const firstOutcome = await Promise.race([
+          first.exited.then((exit) => ({ exit })),
+          deletion,
+        ]);
+        if ("response" in firstOutcome) {
+          throw new Error(
+            `DELETE finished (${firstOutcome.response.status}) before ${step} SIGKILL:\n${first.output()}`
+          );
+        }
+        const exit = await withTimeout(
+          first.exited,
+          60_000,
+          `SIGKILL wait at ${step}`
+        );
+        expect(exit.signal).toBe("SIGKILL");
+        await withTimeout(deletion, 10_000, "delete request settle");
+
+        second = startKillServer({
+          ...commonEnv,
+          DELETE_KILL_STEP: "",
+          DELETE_KILL_SEED: "0",
+        });
+        const restarted = await second.ready.catch((error: unknown) => {
+          throw new Error(`${String(error)}\n${second!.output()}`);
+        });
+        const read = await callAt(
+          restarted.base,
+          "GET",
+          `/sessions/${sessionId}`
+        );
+        const activity = await callAt<any>(
+          restarted.base,
+          "GET",
+          `/workspaces/${info.workspaceId}/activity`
+        );
+        expect(activity.status).toBe(200);
+        const archived: string[] = activity.body?.archivedSessionIds ?? [];
+        if (read.status === 200) {
+          expect(archived).toContain(sessionId);
+        } else {
+          expect(read.status).toBe(404);
+        }
+        if (step === "row") {
+          expect(read.status).toBe(404);
+          expect(archived).toContain(sessionId);
+        }
+        if (step === "marks") {
+          expect(read.status).toBe(404);
+        }
+        const needsWork = read.status === 200 || archived.includes(sessionId);
+        const retried = await callAt(
+          restarted.base,
+          "DELETE",
+          `/sessions/${sessionId}?stopActivity=true`
+        );
+        if (needsWork) {
+          expect(retried.status).toBe(200);
+        } else {
+          expect(retried.status).toBe(404);
+        }
+        expect(
+          (
+            await callAt(
+              restarted.base,
+              "GET",
+              `/sessions/${sessionId}`
+            )
+          ).status
+        ).toBe(404);
+        const afterActivity = await callAt<any>(
+          restarted.base,
+          "GET",
+          `/workspaces/${info.workspaceId}/activity`
+        );
+        expect(afterActivity.body?.archivedSessionIds ?? []).not.toContain(
+          sessionId
+        );
+        const view = await callAt<any>(
+          restarted.base,
+          "GET",
+          `/workspaces/${info.workspaceId}`
+        );
+        expect(view.status).toBe(200);
+        expect(view.body?.sessionIds ?? []).not.toContain(sessionId);
+        expect(
+          existsSync(join(wsPath, ".harness", "sessions", folderName(sessionId)))
+        ).toBe(false);
+      } finally {
+        await stopKillServer(first);
+        if (second) await stopKillServer(second);
+      }
+    }
   });
 
   it("C15b finishes a delegated child after a failed folder or mark step", async () => {
@@ -1237,8 +1532,9 @@ describe("conversation delete", () => {
     expect(existsSync(one.childFolder)).toBe(false);
     expect((await registry.baseline()).archivedSessionIds).not.toContain(one.childId);
 
-    // The mark removal of the child fails once: its row and archived mark stay
-    // and the next delete of the parent finishes it.
+    // The mark removal of the child fails once after its row is gone: the
+    // parent delete itself finishes the child, removes its folder and clears
+    // its archived mark.
     const two = await makeChild("marks");
     const originalForget = registry.forgetSession;
     let forgotOnce = false;
@@ -1249,24 +1545,42 @@ describe("conversation delete", () => {
       }
       return originalForget.apply(registry, [id, ...all]);
     };
+    let finished: { status: number; body: { removed: string[] } };
     try {
-      const failed = await call("DELETE", `/sessions/${two.parent}?stopActivity=true`);
-      expect(failed.status).toBeGreaterThanOrEqual(400);
-      expect((await call("GET", `/sessions/${two.parent}`)).status).toBe(200);
-      expect((await call("GET", `/sessions/${two.childId}`)).status).toBe(200);
-      expect((await registry.baseline()).archivedSessionIds).toContain(two.childId);
+      finished = await call<{ removed: string[] }>(
+        "DELETE",
+        `/sessions/${two.parent}?stopActivity=true`
+      );
     } finally {
       registry.forgetSession = originalForget;
     }
-    const retriedMarks = await call<{ removed: string[] }>(
-      "DELETE",
-      `/sessions/${two.parent}?stopActivity=true`
-    );
-    expect(retriedMarks.status).toBe(200);
-    expect(retriedMarks.body.removed).toEqual(expect.arrayContaining([two.parent, two.childId]));
+    expect(finished.status).toBe(200);
+    expect(finished.body.removed).toEqual(expect.arrayContaining([two.parent, two.childId]));
     expect((await call("GET", `/sessions/${two.parent}`)).status).toBe(404);
     expect((await call("GET", `/sessions/${two.childId}`)).status).toBe(404);
     expect(existsSync(two.childFolder)).toBe(false);
     expect((await registry.baseline()).archivedSessionIds).not.toContain(two.childId);
+
+    // A child row is already gone while the registry still names it (a stop
+    // between the row removal and the mark removal): deleting the parent
+    // finishes the child folder and mark.
+    const three = await makeChild("orphan");
+    await call(
+      "POST",
+      `/workspaces/${workspace.workspaceId}/sessions`,
+      { sessionId: three.childId }
+    );
+    await registry.archiveSession(three.childId, { stopActivity: true });
+    await sessions.deleteSession(three.childId);
+    const cleaned = await call<{ removed: string[] }>(
+      "DELETE",
+      `/sessions/${three.parent}?stopActivity=true`
+    );
+    expect(cleaned.status).toBe(200);
+    expect(cleaned.body.removed).toEqual(expect.arrayContaining([three.parent, three.childId]));
+    expect((await call("GET", `/sessions/${three.parent}`)).status).toBe(404);
+    expect((await call("GET", `/sessions/${three.childId}`)).status).toBe(404);
+    expect(existsSync(three.childFolder)).toBe(false);
+    expect((await registry.baseline()).archivedSessionIds).not.toContain(three.childId);
   });
 });

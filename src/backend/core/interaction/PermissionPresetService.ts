@@ -837,6 +837,7 @@ export class PermissionPresetService extends Service {
         "A permission selection requires a non-empty session id"
       );
     }
+    this.sessions.assertNotDeleted(sessionId);
     const spec = this.resolve(preset);
     await this.assertDeviceAllowed(sessionId, preset, device);
     await this.ensureReady();
@@ -864,7 +865,7 @@ export class PermissionPresetService extends Service {
       );
     }
     this.applySandbox(sessionId, spec);
-    // A conversation not started yet has no log; appending would create it.
+    // A conversation not created yet has no row; the selection waits for it.
     const started = await this.sessions.getSession(sessionId).then(
       () => true,
       () => false

@@ -1182,6 +1182,40 @@ export class WorkspaceRegistry extends Service {
   }
 
   /**
+   * @description Every session id the registry still names
+   * @summary Collects the ids held in workspace memberships and in the
+   * archived, pinned and unread sets. A retrying delete uses it to finish a
+   * conversation whose row is already gone but whose marks were left by a stop.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<string[]>} the unique session ids named by the registry.
+   * @method
+   * @category Workspace
+   */
+  async namedSessionIds(
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<string[]> {
+    const { log } = this.logCtx(
+      withHarnessContext(args),
+      this.namedSessionIds
+    );
+    await this.ensureReady();
+    const ids = new Set<string>();
+    for (const record of this.entities.values()) {
+      for (const id of record.sessionIds) ids.add(id);
+    }
+    const snapshot = this.requireSnapshot();
+    for (const id of [
+      ...snapshot.archivedSessionIds,
+      ...snapshot.pinnedSessionIds,
+      ...snapshot.unreadSessionIds,
+    ]) {
+      ids.add(id);
+    }
+    log.debug(`Registry names ${ids.size} session(s)`);
+    return [...ids];
+  }
+
+  /**
    * @description Remove every registry trace of a session
    * @summary Removes the session from every workspace membership and from the
    * archived, pinned and unread sets, then persists the registry row. Workspace

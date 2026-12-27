@@ -239,6 +239,8 @@ export class InteractionService extends Service {
         `Unsupported interaction kind "${String(input.kind)}"`
       );
     }
+    this.sessions.assertNotDeleted(input.sessionId);
+    await this.sessions.getSession(input.sessionId, ...args);
     await this.sessions.assertDeviceMayWrite(input.sessionId);
     const payload = this.normalizePayload(input.kind, input.payload);
     const now = Date.now();

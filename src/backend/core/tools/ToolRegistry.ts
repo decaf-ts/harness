@@ -785,9 +785,9 @@ export class ToolRegistry extends Service {
    * registered workspace through `harness-workspace-registry` with
    * `requireRoot` (canonical realpath plus allowed/forbidden-root validation)
    * and propagates any fail-closed resolution error. Falls back to the
-   * configured `workspaceRoot` when the session has no workspace scope or has
-   * no persisted row yet (an unsaved conversation); the approval guard still
-   * runs before the tool.
+   * configured `workspaceRoot` when the session has no workspace scope or its
+   * row is missing (for example a deleted conversation); the approval guard
+   * still runs before the tool.
    * @param {string} sessionId - the session executing the tool call.
    * @param {...MaybeContextualArg<any>} args - trailing context arguments.
    * @returns {Promise<string>} the absolute workspace root to expose to tools.
@@ -803,8 +803,8 @@ export class ToolRegistry extends Service {
     try {
       session = await this.sessions.getSession(sessionId, ...args);
     } catch (error: unknown) {
-      // A conversation that has no row yet (the first write of an unsaved one)
-      // runs in the configured root; the approval guard still runs before it.
+      // A missing conversation row (for example a deleted conversation) runs
+      // in the configured root; the approval guard still runs before it.
       if (!(error instanceof SessionNotFoundError)) throw error;
     }
     const workspaceId = (session as { workspaceId?: string } | undefined)?.workspaceId;

@@ -96,6 +96,11 @@ describe("harness server integration: the approval mode of a session", () => {
   it("asks before a change in agent mode, chosen before the first message", async () => {
     const id = "session-not-saved-yet";
     expect((await select(id, "agent")).body.mode).toBe("agent");
+    const created = await postJson<Record<string, any>>(`${base}/sessions`, {
+      sessionId: id,
+      title: "Agent mode chosen first",
+    });
+    expect(created.status).toBe(201);
     const refused = write(id, "refused.txt");
     await answer(id, false);
     expect((await refused)[0].isError).toBe(true);

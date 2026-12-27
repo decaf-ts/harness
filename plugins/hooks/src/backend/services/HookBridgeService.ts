@@ -643,7 +643,8 @@ export class HookBridgeService extends Service {
         if (cwd) return cwd;
       } catch (error: unknown) {
         if (!isSessionNotFoundError(error)) throw error;
-        // A conversation with no row yet falls through to the configured root.
+        // A missing conversation row (for example a deleted conversation) falls
+        // through to the configured root.
       }
       try {
         const session = await deps.sessions.getSession(sessionId, ...this.arg());
@@ -657,7 +658,8 @@ export class HookBridgeService extends Service {
         }
       } catch (error: unknown) {
         if (!isSessionNotFoundError(error)) throw error;
-        // A conversation with no row yet falls through to the configured root.
+        // A missing conversation row (for example a deleted conversation) falls
+        // through to the configured root.
       }
     }
     return deps.workspaceRoot();
