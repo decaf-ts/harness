@@ -210,13 +210,13 @@ export class AtFileComposerComponent implements IDecafComponent, OnInit {
   /**
    * @description Handle the active `@` query from the base composer
    * @summary Stores the query and lazily loads the index the first time a query
-   * appears with no entries.
+   * appears with no entries, once the settings say the picker is enabled.
    * @param {string | null} query - the query text, or `null` when it clears.
    * @returns {void}
    */
   onAtQuery(query: string | null): void {
     this.atQuery.set(query);
-    if (query !== null && this.entries().length === 0 && !this.loading()) {
+    if (query !== null && this.settings()?.enabled === true && this.entries().length === 0 && !this.loading()) {
       this.loadIndex();
     }
   }

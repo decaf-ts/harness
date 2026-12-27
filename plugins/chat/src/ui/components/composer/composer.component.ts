@@ -191,11 +191,18 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       this.atActiveDescendant();
       untracked(() => this.syncSlashMenuAttributes());
     });
+    // The first run keeps the mount state (a prefilled draft emits nothing); a later change of the gate re-reads it.
+    let gateSeen = false;
     effect(() => {
       const enabled = this.atFileEnabled();
       untracked(() => {
         if (!enabled) {
           if (this.atToken) this.clearAtQuery();
+          gateSeen = true;
+          return;
+        }
+        if (!gateSeen) {
+          gateSeen = true;
           return;
         }
         this.updateAtQuery(
