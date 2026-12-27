@@ -604,6 +604,24 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
   `rightPanelEntries()`; the Workspaces plugin registers the page the panel follows, and the
   browser panel registers on import. Page state is shared through `WorkspacePageService`, and the
   composer sends drafts/stop through it into the `/agent` + SSE flow below.
+- **Conversation row menu.** The three-dot menu of a conversation row is the shared
+  `ngx-decaf-harness-menu`; its rows are Open in (New window and the installed
+  applications of the open-in-app plugin), Pin/Unpin, Mark as unread/read,
+  Rename, Fork, Export, Archive/Unarchive and, while Workspace settings > General
+  > Workspace > “Delete conversations for good” is on, Delete after a separator
+  in the danger colour. An archived row has Rename, Export, Unarchive and Delete.
+  Every row carries its key (O, N, P, U, R, F, E, A, D) shown at the end of the
+  row and run by pressing that letter with no Ctrl, Alt or Meta at the level of
+  the focus; a searchable menu keeps the letter for its field. Rename opens a
+  small question with the present title selected (Enter saves, Escape leaves);
+  Fork opens the new conversation; Export saves the session archive as `/export`
+  does; Delete asks first, names the conversation, says it cannot be undone and
+  what stops (the archive lines), keeps Cancel first and, when work still runs,
+  shows what runs and takes a second press to stop and delete. An unread
+  conversation shows a dot in place of the state while idle and its title in
+  weight; opening it marks it as read. Pins and unread marks come from
+  `GET /workspaces/baseline` and update every page through the `session-marks`
+  notice; a deleted conversation leaves every list at once (`session-deleted`).
 - **Providers (API).** Configure providers through `POST /providers` /
   `PUT /providers/:id` (and `PUT /providers/default`). A raw `apiKey` is
   accepted once, encrypted server-side through the secret store, and never

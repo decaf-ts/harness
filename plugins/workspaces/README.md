@@ -30,8 +30,15 @@ and branch coordination live outside it.
 - **Side menu of the Workspace** — the left part of the Workspace page (`ngx-decaf-harness-workspaces-sidebar`): the
   actions of the side menu (Home, Search, Refresh, New session and the overflow; `@decaf-ts/harness-workspaces/ui/menu`),
   the folder selector or its name, the filter of archived rows, the search box, the Fixadas and Sessões sections, one
-  conversation row and the stop-and-archive question, put together by `ngx-decaf-harness-workspaces-sessions-list` in one
-  workspace or in all of them. The state is one store for each list (`src/ui/services/session-list.store.ts`).
+  conversation row with its unread mark and its menu (Open in: New window and the installed applications; Pin/Unpin;
+  Mark as unread/read; Rename; Fork; Export; Archive/Unarchive; Delete while `deleteConversations` is on), the
+  stop-and-archive question, the rename question and the delete-for-good question, put together by
+  `ngx-decaf-harness-workspaces-sessions-list` in one workspace or in all of them. The menu rows live in
+  `helpers/conversation-menu.ts`, carry their keys (O, N, P, U, R, F, E, A, D) and a deleted conversation leaves the
+  list at once; the state is one store for each list (`src/ui/services/session-list.store.ts`), loaded from
+  `GET /workspaces/baseline` (workspaces with activity, pins and unread marks) and `GET /sessions`. `session-marks`
+  re-reads the marks once for a burst of notices, `session-deleted` removes the row for good and `session-removed`
+  stays an archive.
 - **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state),
   the top bar host and its tab bar, the bottom part and the new-workspace dialog, the approval selector, and the lists of
   workspaces on the Home page with their card. The undrawn `harness-workspaces-page` and `harness-workspace-session`

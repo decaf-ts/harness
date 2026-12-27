@@ -8,6 +8,8 @@
   the form of the Workspace group. A new option is a field of it, its default (`DEFAULT_WORKSPACE_SETTINGS`) and its
   reader in `src/shared/settings.ts`. `deleteConversations` (off by default) gates deleting a conversation for good;
   `WorkspaceSettingsService.conversationsDeletable()` answers it for the core, and an older row without the field reads as off.
+  The list reads it from `HarnessPreferencesService.workspace().deleteConversations`, so the Delete row follows a save
+  with no reload.
 - `src/backend/`: `WorkspaceSettingsService` (`harness-workspace-settings`) validates, merges and stores the row and
   copies the old `workspace` group of `harness-settings` once; a failed read of it throws and stores nothing.
   `WorkspaceSettingsController` serves `/workspace-settings`. The bundle closes the generated routes.
@@ -25,14 +27,21 @@
 - The side menu of the Workspace is this plugin's UI too: `components/actions/` (Home, Search, Refresh, New session and
   the overflow; light entry `@decaf-ts/harness-workspaces/ui/menu`), `components/sidebar/` (the host of the page left
   part: registers the three actions, gives the page to the list), `components/folder/`, `components/filter/`,
-  `components/pinned/`, `components/conversations/`, `components/row/`, `components/archive-dialog/` and
-  `components/list/` (puts the sections together in one workspace or in all). One store for each list,
-  `services/session-list.store.ts` (`DcfHarnessWorkspacesListStore`), holds load, notices, reads, archive and restore,
-  pins, query, folds and groups; the list provides it. The rows of the conversation menu live only in
-  `helpers/conversation-menu.ts`; the shared section classes in `helpers/session-list-theme.ts`; the notices of the
-  list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering, fork nesting and search in
-  `components/list/harness-session-list.model.ts`. `src/frontend` mounts the sidebar from
-  `@decaf-ts/harness-workspaces/ui`.
+  `components/pinned/`, `components/conversations/`, `components/row/`, `components/archive-dialog/`,
+  `components/rename-dialog/`, `components/delete-dialog/` and `components/list/` (puts the sections together in one
+  workspace or in all). One store for each list, `services/session-list.store.ts`
+  (`DcfHarnessWorkspacesListStore`), holds the baseline load (`GET /workspaces/baseline` with pins and unread marks,
+  `GET /sessions`), notices (reads joined by conversation, one marks read for a burst of `session-marks`,
+  `session-deleted` removes the row for good, `session-removed` stays an archive), archive and restore, pin/unpin and
+  unread/read with an optimistic change that goes back on a refusal, rename and delete questions (`deleteConversations`
+  only, the archive activity lines shared through `sessionActivityLines`), fork through the page and export through
+  `HARNESS_WORKSPACE_API.exportSession`, the Open in applications (`OpenInAppClient`, asked once on the first menu
+  opening while the plugin is active), query, folds and groups; the list provides it. The rows of the conversation
+  menu live only in `helpers/conversation-menu.ts`; the shared section classes in `helpers/session-list-theme.ts`; the
+  notices of the list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering, fork nesting
+  and search in `components/list/harness-session-list.model.ts`. `WorkspaceService` follows `session-deleted` through
+  `forgetArchivedSession` (draft, queue, fast mode and right panel tabs forgotten) and marks an opened conversation as
+  read (a refusal is silent). `src/frontend` mounts the sidebar from `@decaf-ts/harness-workspaces/ui`.
 - `src/ui/helpers/settings-section.ts` (`WORKSPACE_SECTION`): the group under the general settings. The plugin class has
   no settings section of its own. Its load asks the editors of this computer with `OpenInAppClient`
   (`@decaf-ts/harness-open-in-app/ui/shell`, optional peer); a failed or absent plugin gives an empty list.

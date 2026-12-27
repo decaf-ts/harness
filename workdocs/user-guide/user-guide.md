@@ -586,6 +586,15 @@ inspector.
   **Settings → Workspace → Turn rail after** (default 5; 0 always). The collapsed sidebar rail
   keeps the logo. A resizable region's border turns primary while you hover, focus or drag its
   handle. The right panel stays at least 300 px wide, and its top bar is as high as the main one.
+- **Conversation row menu:** the three-dot menu of a conversation in the side menu offers Open in (New
+  window and the installed applications of the open-in-app plugin), Pin/Unpin, Mark as unread/read, Rename,
+  Fork, Export, Archive/Unarchive and — only when **Workspace settings → Delete conversations for good** is on —
+  Delete. An archived row offers Rename, Export, Unarchive and Delete. Each row draws its one-letter key at
+  the end (O, N, P, U, R, F, E, A, D); with the menu open, that letter with no Ctrl, Alt or Meta runs the
+  enabled row at the level of the focus (a searchable menu keeps the letter for its field). Delete asks first,
+  names the conversation, says it cannot be undone and what stops, starts on Cancel, and a second press stops
+  work that still runs before deleting. An unread conversation shows a dot in place of the state while idle
+  and its title in weight; opening it marks it as read.
 - **Deliverables strip:** files produced in the session.
 - **Inspector tabs:** **Run** (default), **Graph**, Files, Usage and Decisions.
   The **Graph** tab, and the toolbar workflow panel and graph link, appear only

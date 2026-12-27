@@ -27,6 +27,11 @@ empty state and focus model), palette (swatches), approval selector (description
 - Under a button: `anchor` instead of `point`; the trigger is `ngx-decaf-button` with `ariaHasPopup`, `ariaExpanded` and
   `ariaControls` (the `uid` of the menu).
 - A destructive item is last, after a separator, with `danger`.
+- A row's `key` is one letter (the first letter of its English name, the same in every language): the menu draws it
+  at the end of the row in the muted `key` slot, hides it from the accessible name and names it with
+  `aria-keyshortcuts`. While the menu is open, that letter with no Ctrl, Alt or Meta runs the enabled row of the
+  focused level as a click does (a row with `children` opens its box with the focus in it; a searchable menu
+  leaves the letter to the field). Keys used by the conversation menu: O, N, P, U, R, F, E, A, D.
 
 ## Selector with search
 
