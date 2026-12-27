@@ -44,8 +44,8 @@ import { CONNECTION_TYPE } from "../../../src/shared/updates";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
 import { HARNESS_PAGE_UPDATES } from "../../../plugins/core/src/ui/api/page-updates";
 import { HarnessWorkflowCanvas } from "../../../plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.component";
-import { HarnessAgenticRunPage } from "../../../plugins/agents/src/ui/components/harness-agentic-run.page";
-import { entryFromSessionEvent } from "../../../plugins/agents/src/ui/components/harness-agentic-model";
+import { DcfHarnessAgentsRunComponent } from "../../../plugins/agents/src/ui/components/run/run.component";
+import { entryFromSessionEvent } from "../../../plugins/agents/src/ui/helpers/run";
 import type { WorkflowView } from "../../../plugins/core/src/ui/api/types";
 import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
@@ -247,9 +247,9 @@ function openCanvas(baseUrl: string, transport: Transport): HarnessWorkflowCanva
   return runInInjectionContext(injector, () => new HarnessWorkflowCanvas());
 }
 
-function openAgenticPage(baseUrl: string, transport: Transport): HarnessAgenticRunPage {
+function openAgenticPage(baseUrl: string, transport: Transport): DcfHarnessAgentsRunComponent {
   const injector = tabInjector(baseUrl, transport);
-  return runInInjectionContext(injector, () => new HarnessAgenticRunPage());
+  return runInInjectionContext(injector, () => new DcfHarnessAgentsRunComponent());
 }
 
 const until = (what: () => boolean, ms = 25_000) => waitFor(async () => what(), (done) => done, ms, 20);
@@ -437,7 +437,7 @@ describe("runs through the updates entry, both carriers, with a configured token
     return expected;
   }
 
-  function assertAgenticEntries(page: HarnessAgenticRunPage, expected: Map<string, string[]>): void {
+  function assertAgenticEntries(page: DcfHarnessAgentsRunComponent, expected: Map<string, string[]>): void {
     const conversations = page.conversations();
     const seen = new Set<string>();
     for (const [sessionId, entries] of Object.entries(conversations)) {
