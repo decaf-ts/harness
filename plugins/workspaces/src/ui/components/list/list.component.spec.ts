@@ -1977,6 +1977,7 @@ describe('conversation marks, rename and delete', () => {
     expect(api.deleteSession).toHaveBeenLastCalledWith('s3', { stopActivity: true });
     expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).toBeNull();
     expect(byTestId(fixture, 'sessions-list-session-s3')).toBeNull();
+    expect(document.activeElement).toBe(byTestId(fixture, 'sessions-list-sessions-toggle')!.querySelector('button'));
     expect(api.workspaceBaseline).toHaveBeenCalledTimes(1);
   });
 

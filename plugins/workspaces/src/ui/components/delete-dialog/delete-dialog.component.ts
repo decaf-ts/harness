@@ -7,7 +7,7 @@
  * question. Cancel has the first focus; the first confirm sends no `stopActivity`, a `409` keeps the
  * window open with what runs for the next press. The host element is `contents`.
  */
-import { ChangeDetectionStrategy, Component, ElementRef, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, effect, inject, untracked } from "@angular/core";
 import {
   DcfButtonComponent,
   DcfSpinnerComponent,
@@ -44,6 +44,10 @@ export class DcfHarnessWorkspacesDeleteDialogComponent {
   readonly theme: IHarnessWorkspacesDeleteDialogTheme = harnessWorkspacesDeleteDialogTheme;
   /** State and actions of the list the question belongs to. */
   protected readonly store = inject(DcfHarnessWorkspacesListStore);
+  private readonly injector = inject(Injector);
+  /** Button that had the focus when the question opened, and the row after its row. */
+  private returnTarget: HTMLElement | null = null;
+  private nextRowTestId: string | null = null;
 
   constructor() {
     // While the delete runs no click closes the window as if it had been cancelled.
@@ -54,5 +58,43 @@ export class DcfHarnessWorkspacesDeleteDialogComponent {
       },
       { capture: true }
     );
+    // The modal returns the focus to the row button; when the row is gone (deleted), the focus
+    // goes to the row after it, else to the section.
+    effect(() => {
+      const request = this.store.deleteDialog();
+      if (request) {
+        untracked(() => this.rememberFocusTarget());
+        return;
+      }
+      const target = this.returnTarget;
+      if (!target) return;
+      this.returnTarget = null;
+      untracked(() =>
+        afterNextRender(
+          () => {
+            if (target.isConnected) return;
+            const next = this.nextRowTestId
+              ? document.querySelector<HTMLElement>(`[data-testid="${this.nextRowTestId}"] button`)
+              : null;
+            const section =
+              document.querySelector<HTMLElement>('[data-testid="sessions-list-sessions-toggle"] button') ??
+              document.querySelector<HTMLElement>('[data-testid="sessions-list-pinned-toggle"] button');
+            (next ?? section)?.focus();
+          },
+          { injector: this.injector }
+        )
+      );
+    });
+  }
+
+  /** Remembers the focused row button and the row that follows its row. */
+  private rememberFocusTarget(): void {
+    const active = document.activeElement as HTMLElement | null;
+    this.returnTarget = active;
+    this.nextRowTestId = null;
+    const row = active?.closest<HTMLElement>("ngx-decaf-harness-workspaces-row");
+    const next = row?.nextElementSibling as HTMLElement | null;
+    const nextTestId = next?.querySelector<HTMLElement>('[data-testid^="sessions-list-session-"]')?.getAttribute("data-testid");
+    if (nextTestId) this.nextRowTestId = nextTestId;
   }
 }
