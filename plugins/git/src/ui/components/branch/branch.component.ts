@@ -54,6 +54,7 @@ import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.com
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
+import { HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { harnessGitBranchTheme } from "./theme";
@@ -106,6 +107,8 @@ export class DcfHarnessGitBranchComponent {
 
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   private readonly host = inject(GIT_HOST, { optional: true });
+  /** The page of the chat or pane this seat is drawn in, when one is above it. */
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
   private readonly updates = inject(HARNESS_UPDATES);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
@@ -704,7 +707,7 @@ export class DcfHarnessGitBranchComponent {
         };
       }
       try {
-        await this.host.openSessionAt(created.path);
+        await (this.page ? this.host.openSessionAt(created.path, this.page) : this.host.openSessionAt(created.path));
       } catch (error: unknown) {
         // The session may have failed after the folder was registered.
         await this.host.forgetWorkspace?.(created.path);

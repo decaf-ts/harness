@@ -14,6 +14,7 @@ import {
   isPluginActive,
   registerNewSessionIsolation,
 } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
 import { requestRightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
 import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";
@@ -71,13 +72,14 @@ export class DcfHarnessGitHostService implements IGitHost {
     requestRightPanelEntry(GIT_DIFF_ID, { diff: ref, workspaceId }, { ...diffTabOf(ref), side: "down" });
   }
 
-  /** Registers a worktree as a workspace, goes to it and starts a session there. */
-  async openSessionAt(path: string): Promise<void> {
+  /** Registers a worktree as a workspace, goes to it and starts a session there in the pane that asked. */
+  async openSessionAt(path: string, page?: HarnessWorkspacePage): Promise<void> {
+    const target = page ?? this.page;
     const id = await this.register(path);
-    await this.page.refresh();
-    await this.page.selectWorkspace(id);
+    await target.refresh();
+    await target.selectWorkspace(id);
     // The user may have stayed because of unsaved work.
-    if (this.page.activeWorkspaceId() === id) await this.page.newSession();
+    if (target.activeWorkspaceId() === id) await target.newSession();
   }
 
   /** Removes the registration of a folder; one that was never registered is left alone. */

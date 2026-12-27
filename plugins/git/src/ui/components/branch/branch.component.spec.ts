@@ -1,9 +1,14 @@
+import { Component, input, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HARNESS_WORKSPACE_PAGE, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
+import { of } from "rxjs";
 import { GIT_WORKSPACE_UPDATES } from "../../../shared/index";
 import { GIT_HOST } from "../../transport/git-host";
+import { DcfHarnessGitHostService } from "../../helpers/host.service";
 import { fakeTransport } from "../../testing/fake-transport";
 import { DcfHarnessGitBranchComponent } from "./branch.component";
 
@@ -92,6 +97,21 @@ const TRANSLATIONS = {
   },
 };
 
+/** The page of the pane that draws the branch seat in the test below. */
+let panePage: HarnessWorkspacePage | null = null;
+
+/** Draws the branch selector inside the page of its own pane. */
+@Component({
+  selector: "ngx-test-branch-pane",
+  standalone: true,
+  imports: [DcfHarnessGitBranchComponent],
+  providers: [{ provide: HARNESS_WORKSPACE_PAGE, useFactory: () => panePage }],
+  template: `<ngx-decaf-harness-git-branch [workspaceId]="'w1'" [transport]="transport()" />`,
+})
+class BranchPaneHostComponent {
+  readonly transport = input<ReturnType<typeof fakeTransport> | undefined>(undefined);
+}
+
 describe("DcfHarnessGitBranchComponent", () => {
   let fixture: ComponentFixture<DcfHarnessGitBranchComponent>;
   let transport: ReturnType<typeof fakeTransport>;
@@ -151,12 +171,14 @@ describe("DcfHarnessGitBranchComponent", () => {
     host.forgetWorkspace.mockReset();
     order = [];
     observed = [];
+    panePage = null;
     observe.mockClear();
     await TestBed.configureTestingModule({
       imports: [DcfHarnessGitBranchComponent],
       providers: [
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         { provide: HARNESS_UPDATES, useValue: { observe } },
+        { provide: HARNESS_WORKSPACE_PAGE, useFactory: () => panePage },
         { provide: GIT_HOST, useValue: host }],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);
@@ -489,5 +511,107 @@ describe("DcfHarnessGitBranchComponent", () => {
     expect(second.stopped).toBe(true);
     fixture = undefined as never;
   });
+  it("a new worktree opens in the pane that asked for it", async () => {
+    const activeA = signal<string | null>(null);
+    const pageA = {
+      workspaces: signal([]),
+      sessions: signal([]),
+      activeWorkspaceId: activeA,
+      activeSessionId: signal<string | null>(null),
+      draftSessionId: signal<string | null>(null),
+      activeWorkspace: signal(null),
+      activeSession: signal(null),
+      activeTitle: signal(""),
+      selectedModel: signal(null),
+      selectedEffort: signal(null),
+      approvalMode: signal("edits"),
+      newSessionIsolationAvailable: signal(false),
+      newSessionIsolate: signal(false),
+      newSessionIsolating: signal(false),
+      setNewSessionIsolate: vi.fn(),
+      refresh: vi.fn(async () => undefined),
+      selectWorkspace: vi.fn(async (id: string) => {
+        activeA.set(id);
+      }),
+      newSession: vi.fn(async () => undefined),
+    } as unknown as HarnessWorkspacePage;
+    const pageB = {
+      workspaces: signal([]),
+      sessions: signal([]),
+      activeWorkspaceId: signal<string | null>("focused-ws"),
+      activeSessionId: signal<string | null>(null),
+      draftSessionId: signal<string | null>(null),
+      activeWorkspace: signal(null),
+      activeSession: signal(null),
+      activeTitle: signal(""),
+      selectedModel: signal(null),
+      selectedEffort: signal(null),
+      approvalMode: signal("edits"),
+      newSessionIsolationAvailable: signal(false),
+      newSessionIsolate: signal(false),
+      newSessionIsolating: signal(false),
+      setNewSessionIsolate: vi.fn(),
+      refresh: vi.fn(async () => undefined),
+      selectWorkspace: vi.fn(async () => undefined),
+      newSession: vi.fn(async () => undefined),
+    } as unknown as HarnessWorkspacePage;
+    panePage = pageA;
+    const transport = fakeTransport();
+    transport.branches.mockResolvedValue(BRANCHES);
+    transport.addWorktree.mockResolvedValueOnce({
+      ok: true,
+      path: "/w/.harness/worktrees/fix-login-bug",
+      branch: "wt/fix-login-bug",
+      name: "fix-login-bug",
+    });
+    const api = { createWorkspace: vi.fn(() => of({ workspace: { workspaceId: "wt-ws" } })) };
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [BranchPaneHostComponent],
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: HARNESS_UPDATES, useValue: { observe } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: pageB },
+        { provide: HarnessUiApi, useValue: api },
+        { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
+        { provide: HARNESS_UI_API_TOKEN, useValue: () => undefined },
+        DcfHarnessGitHostService,
+        { provide: GIT_HOST, useExisting: DcfHarnessGitHostService },
+      ],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", TRANSLATIONS);
+    translate.setDefaultLang("en");
+    translate.use("en");
+    const host = TestBed.createComponent(BranchPaneHostComponent);
+    const settle = (assert: () => void) =>
+      vi.waitFor(() => {
+        host.detectChanges();
+        assert();
+      });
+    host.componentRef.setInput("transport", transport);
+    host.detectChanges();
+    await settle(() => expect(host.nativeElement.querySelector('[data-testid="git-branch-trigger"]')).toBeTruthy());
+    const click = (testid: string) => {
+      const element = host.nativeElement.querySelector(`[data-testid="${testid}"]`) as HTMLElement;
+      (element.querySelector("button") ?? element).click();
+      host.detectChanges();
+    };
+    click("git-branch-trigger");
+    click("git-branch-worktree-create");
+    await settle(() => expect(host.nativeElement.querySelector('[data-testid="git-create-worktree-dialog"]')).toBeTruthy());
+    const input = host.nativeElement.querySelector('[data-testid="git-worktree-name-input"] input') as HTMLInputElement;
+    input.value = "Fix Login Bug!";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    host.detectChanges();
+    click("git-create-worktree-confirm");
+    await settle(() => expect(pageA.selectWorkspace).toHaveBeenCalledWith("wt-ws"));
+    await settle(() => expect(pageA.newSession).toHaveBeenCalledTimes(1));
+    expect(pageB.selectWorkspace).not.toHaveBeenCalled();
+    expect(pageB.newSession).not.toHaveBeenCalled();
+    panePage = null;
+    host.destroy();
+  });
+
 });
 

@@ -5,6 +5,7 @@
  * provides {@link GIT_HOST}. Without it the controls that need it are not drawn.
  */
 import { InjectionToken } from "@angular/core";
+import type { HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
 
 /** One change that can be shown as a diff; plain data, kept with a tab. */
 export type GitDiffRef =
@@ -34,8 +35,8 @@ export interface IGitHost {
   openFile?(path: string): void;
   /** Opens a change in a diff tab of the lower pane. */
   openDiff?(workspaceId: string, ref: GitDiffRef): void;
-  /** Registers a worktree as a workspace and starts a session there. */
-  openSessionAt?(path: string): Promise<void>;
+  /** Registers a worktree as a workspace and starts a session there; `page` is the pane that asked. */
+  openSessionAt?(path: string, page?: HarnessWorkspacePage): Promise<void>;
   /** Removes the workspace registration of a folder. */
   forgetWorkspace?(path: string): Promise<void>;
 }
