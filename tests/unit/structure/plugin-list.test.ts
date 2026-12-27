@@ -63,7 +63,7 @@ const SIDE_PANEL_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harne
 const recoveryTypesOnly = (text: string): string =>
   text
     .replace(/^import type \{[^}]*\} from ["']@decaf-ts\/harness-session-auto-resume\/ui["'];$/gm, "")
-    .replace(/^  packageName: "@decaf-ts\/harness-session-auto-resume",$/gm, "");
+    .replace(/^ {2}packageName: "@decaf-ts\/harness-session-auto-resume",$/gm, "");
 
 const WEBHOOK_CONTRACT = /^import \{ WEBHOOK_SECTION \} from ["']@decaf-ts\/harness-webhook\/ui["'];$/gm;
 
