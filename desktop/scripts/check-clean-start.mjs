@@ -9,11 +9,14 @@
  * the repository and the person's home hidden and no Node on `PATH`.
  *
  * Prints one line `ok - <title>` for each check and exits 1 at the first
- * `not ok`. The checks are C5 (page and first-start plugins), C6 (a saved
- * setting survives and nothing is written outside the folders of door 2), C7
- * (terminal on the ready `node-pty` binary), C8 (the packed server refuses a
- * link-local address written inside an IPv6 address), C14 (end of standard
- * input ends the server and its commands) and C17 (version of the harness).
+ * `not ok`. The checks are C5 (page and first-start plugins), the skills of
+ * the active plugins load from the pack, C6 (a saved setting survives and
+ * nothing is written outside the folders of door 2), C7 (terminal on the ready
+ * `node-pty` binary, answering the arithmetic of a typed command), C8 (the
+ * packed server refuses a link-local address written inside an IPv6 address),
+ * C14 (end of standard input ends the server and its commands) and C17
+ * (version of the harness). The home folder hidden by Bubblewrap is the real
+ * `homedir()`; the checkout is hidden too when it lives outside that home.
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -26,8 +29,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchPinned, readRuntimePins } from "./pack.mjs";
 
@@ -127,11 +130,18 @@ function startHiddenServer({ runDir, runtimeDir, appDir, hiddenHome, dataRoot, p
     PERSISTENCE__ROOT: join(dataRoot, "db"),
     SANDBOX_BWRAP__PROGRAM: packBwrap,
   };
+  const home = homedir();
+  // Hide the person's home and, when the checkout lives elsewhere, the checkout too.
+  const hide = [];
+  if (home.length > 1 && home !== "/") hide.push("--tmpfs", home);
+  if (ROOT !== home && !ROOT.startsWith(`${home}/`) && ROOT.length > 1) {
+    hide.push("--tmpfs", ROOT);
+  }
   const args = [
     "--ro-bind", "/", "/",
     "--dev-bind", "/dev", "/dev",
     "--proc", "/proc",
-    "--tmpfs", "/home/demerson",
+    ...hide,
     "--bind", runDir, runDir,
     "--chdir", workDir,
     "--clearenv",
@@ -337,6 +347,75 @@ async function main() {
       }
     });
 
+    await check("skills of the active plugins load", async () => {
+      const plugins = await fetchJson(port, "/api/plugins");
+      if (plugins.status !== 200) fail(`GET /api/plugins answered ${plugins.status}`);
+      const active = new Set(
+        activePlugins(plugins)
+          .filter((item) => item?.enabled === true)
+          .map((item) => item.name)
+      );
+      const catalog = await fetchJson(port, "/api/skills");
+      if (catalog.status !== 200 || !Array.isArray(catalog.body)) {
+        fail(`GET /api/skills answered ${catalog.status}: ${String(catalog.text).slice(0, 200)}`);
+      }
+      const names = new Set(catalog.body.map((entry) => entry?.name));
+      if (!names.has("genui")) {
+        fail("GET /api/skills does not list the genui skill of the active genui plugin");
+      }
+      const loaded = await fetchJson(port, "/api/skills/genui", {
+        method: "POST",
+        body: {},
+      });
+      if (
+        loaded.status < 200 ||
+        loaded.status >= 300 ||
+        !String(loaded.body?.content ?? "").trim()
+      ) {
+        fail(`POST /api/skills/genui answered ${loaded.status}: ${String(loaded.text).slice(0, 200)}`);
+      }
+      const pluginsRoot = join(appDir, "server", "plugins");
+      const walk = (dir) =>
+        readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+          entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]
+        );
+      for (const folder of readdirSync(pluginsRoot)) {
+        const folderPath = join(pluginsRoot, folder);
+        const manifestPath = join(folderPath, "package.json");
+        if (!existsSync(manifestPath)) continue;
+        const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+        if (!active.has(manifest.name)) continue;
+        for (const raw of Array.isArray(manifest.files) ? manifest.files : []) {
+          if (typeof raw !== "string" || raw.startsWith("!") || raw.startsWith("lib")) continue;
+          if (raw.startsWith("dist")) continue;
+          if (!existsSync(join(folderPath, raw))) {
+            fail(`plugin ${manifest.name} names ${raw} in its files but the pack lacks it`);
+          }
+        }
+        const skillsDir = join(folderPath, "skills");
+        if (!existsSync(skillsDir)) continue;
+        for (const file of walk(skillsDir).filter((item) => item.endsWith("/SKILL.md"))) {
+          const name = basename(dirname(file));
+          if (!names.has(name)) {
+            fail(`skill ${name} of plugin ${manifest.name} is missing from /api/skills`);
+          }
+          const answer = await fetchJson(port, `/api/skills/${name}`, {
+            method: "POST",
+            body: {},
+          });
+          if (
+            answer.status < 200 ||
+            answer.status >= 300 ||
+            !String(answer.body?.content ?? "").trim()
+          ) {
+            fail(
+              `POST /api/skills/${name} answered ${answer.status}: ${String(answer.text).slice(0, 200)}`
+            );
+          }
+        }
+      }
+    });
+
     await check("a saved setting survives and nothing is written elsewhere", async () => {
       const before = await fetchJson(port, "/api/general-settings");
       if (before.status !== 200) {
@@ -428,13 +507,13 @@ async function main() {
       if (!id) fail(`the terminal answer carried no session id: ${JSON.stringify(opened.body)}`);
       const wrote = await fetchJson(port, `/api/terminal/pty/sessions/${id}/input`, {
         method: "POST",
-        body: { data: "echo ok", submit: true },
+        body: { data: "echo $((20+3))", submit: true },
       });
       if (wrote.status < 200 || wrote.status >= 300) {
         fail(`writing to the terminal answered ${wrote.status}`);
       }
       await waitForText(port, `/api/terminal/pty/sessions/${id}/read`, (answer) =>
-        String(answer.body?.text ?? "").includes("ok")
+        /(^|[^0-9])23([^0-9]|$)/.test(String(answer.body?.text ?? ""))
       );
       await fetchJson(port, `/api/terminal/pty/sessions/${id}/close`, {
         method: "POST",
