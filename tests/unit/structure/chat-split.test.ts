@@ -16,9 +16,9 @@ const filesUnder = (folder: string): string[] =>
 
 describe("the split of the chat", () => {
   it("C25 the chat plugin does not know the workspace nor the router", () => {
-    // Product files of the plugin: like the plugin links (plan, C16), specs may build fixtures with a helper of
-    // another plugin; nothing the chat runs at runtime may take one.
-    const files = filesUnder("plugins/chat/src").filter((file) => !/\.(spec|stories)\.ts$/.test(file));
+    // One spec is left out: it builds its fixtures with `sessionTranscript`, a helper of the workspaces plugin.
+    const fixtures = "plugins/chat/src/ui/components/chat/chat.component.spec.ts";
+    const files = filesUnder("plugins/chat/src").filter((file) => file !== fixtures);
     expect(files.length).toBeGreaterThan(100);
     // The two contracts of the chat that move into the plugin in part 3a of `src-ui-move` are held to the same rule now.
     const moving = [

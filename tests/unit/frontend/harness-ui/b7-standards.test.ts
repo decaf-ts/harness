@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { baselineOfCommit } from "./chat-moved-folders";
 import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -192,7 +193,7 @@ describe("batch B7 standards and native elements", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       expect({ file, stale: B7_STALE_SELECTOR_RE.exec(read(file))?.[0] ?? null }).toEqual({

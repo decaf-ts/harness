@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { baselineOfCommit } from "./chat-moved-folders";
 import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -237,7 +238,7 @@ describe("batch B15 standards (agent chat message family)", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       const source = read(file);

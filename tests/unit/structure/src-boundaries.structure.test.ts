@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../support/ui-folders";
 
 const ROOT = resolve(__dirname, "../../..");
 
@@ -188,7 +189,7 @@ describe("src-boundaries structure", () => {
   it("C22 Angular unit specs are .spec.ts beside their source", () => {
     expect(existsSync(join(ROOT, "tests/unit/client"))).toBe(false);
     // The harness UI components moved to src/ui; their specs live beside them.
-    const specs = [...walk("src/frontend/src"), ...walk("src/ui")].filter(
+    const specs = [...walk("src/frontend/src"), ...uiFolders().flatMap((folder) => walk(folder))].filter(
       (path) => path.endsWith(".spec.ts")
     );
     expect(specs.length).toBeGreaterThan(50);
@@ -197,6 +198,8 @@ describe("src-boundaries structure", () => {
     // so it has no single sibling source).
     const CROSS_COMPONENT_SPECS = new Set([
       "src/ui/agent/components/chat-icons-sprite.spec.ts",
+      // The behaviour of a whole settings section: card, group, page and tabs together.
+      "plugins/core/src/ui/components/settings/layout-contract.spec.ts",
     ]);
     for (const spec of specs) {
       if (CROSS_COMPONENT_SPECS.has(spec)) continue;

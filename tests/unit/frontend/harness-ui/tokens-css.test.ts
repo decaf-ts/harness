@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const TOKENS_REL = "src/ui/harness/styles/tokens.css";
@@ -859,28 +860,15 @@ describe("[C14] owner precondition and token rename state", () => {
 });
 
 describe("[C25] no references to the library checkout or upstream snapshot", () => {
-  it("finds zero forbidden path references under src/ui and src/frontend/src", () => {
+  it("finds zero forbidden path references under src/ui, the plugin screens and src/frontend/src", () => {
     const forbidden = [
       "/home/demerson/development/pdm/decaf/for-angular",
       "upstream/deepseek",
     ];
     const files = [
-      ...listedFiles(path.join(ROOT, "src/ui"), [
-        ".ts",
-        ".html",
-        ".scss",
-        ".css",
-        ".md",
-        ".json",
-      ]),
-      ...listedFiles(path.join(ROOT, "src/frontend/src"), [
-        ".ts",
-        ".html",
-        ".scss",
-        ".css",
-        ".md",
-        ".json",
-      ]),
+      ...[...uiFolders(), "src/frontend/src"].flatMap((folder) =>
+        listedFiles(path.join(ROOT, folder), [".ts", ".html", ".scss", ".css", ".md", ".json"])
+      ),
     ];
     const hits: string[] = [];
     for (const file of files) {

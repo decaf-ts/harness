@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../support/ui-folders";
 
 const ROOT = resolve(__dirname, "../../..");
 
@@ -85,7 +86,8 @@ describe("chat plugin structure", () => {
   });
 
   it("C4 no file outside the chat imports the fallback pipe from it", () => {
-    const files = ["src/ui/harness", "src/ui/files"].flatMap((folder) => sources(folder));
+    const others = uiFolders().filter((folder) => folder !== "src/ui" && folder !== "plugins/chat/src/ui");
+    const files = ["src/ui/harness", "src/ui/files", ...others].flatMap((folder) => sources(folder));
     const fromChat = /import\s*(type\s*)?\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*["'](@harness\/agent|(\.\.\/)+agent[^"']*|@decaf-ts\/harness-chat[^"']*)["']/;
     expect(files.filter((file) => fromChat.test(read(file)))).toEqual([]);
   });
