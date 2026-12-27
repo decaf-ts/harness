@@ -41,7 +41,8 @@ import {
   type RemoteInstallStateLike,
   type RemoteInstallerLike,
 } from "../ways/CloudflareWay.js";
-import type { ConnectionWay, WayChild } from "../ways/way.js";
+import type { ConnectionWay, WayChild, WayExitInfo } from "../ways/way.js";
+import { CONNECTION_TYPE, type ConnectionType } from "@decaf-ts/harness-plugin-sdk/utils";
 import { signInPage } from "../sign-in-page.js";
 import { REMOTE_CHANGE_CHANNEL } from "../updates/RemoteUpdateSource.js";
 
@@ -72,6 +73,7 @@ interface RemoteEntryLike {
     answer?: (request: any, response: any) => Promise<boolean | void> | boolean | void;
     clientRoot?: string;
     sseCommentMs?: number;
+    connection?: ConnectionType;
   }): Promise<{
     port: number;
     disconnect(visitorId: string): void;
@@ -99,7 +101,7 @@ export interface RemoteServiceOptions {
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
-const SIGN_IN_BODY_TIMEOUT_MS = 10_000;
+const SIGN_IN_BODY_TIMEOUT_MS = 3_000;
 const ENTRANT_COOKIE = "__Host-harness-entrant";
 
 function parseEntrantCookie(headerValue: string | string[] | undefined): string | undefined {
@@ -246,6 +248,8 @@ export class RemoteService extends Service {
   /** One disk probe of the tunnel program per start, save or end of a download. */
   private cloudflaredPresent?: boolean;
   private tokenSaved?: boolean;
+  private tokenVaultError?: string;
+  private sweep?: Promise<void>;
   private downloadPoll?: ReturnType<typeof setInterval>;
 
   constructor() {
@@ -254,12 +258,15 @@ export class RemoteService extends Service {
 
   /** Receives the environment builder and test hooks from the bundle. */
   configure(options: RemoteServiceOptions = {}): void {
+    const previousTemporaryHost =
+      this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
     this.unregisterInstaller?.();
     this.unregisterInstaller = undefined;
     this.installer = undefined;
     this.cloudflaredPresent = undefined;
     this.tokenSaved = undefined;
+    this.tokenVaultError = undefined;
     this.options = options;
     this.configured = true;
     this.generation += 1;
@@ -277,8 +284,42 @@ export class RemoteService extends Service {
     this.child = undefined;
     this.settings = undefined;
     this.running = undefined;
-    this.endCode();
+    this.endAddress();
     this.devices().configureDisconnect((id) => this.handle?.disconnect(id));
+    this.devices().configureHostActive((host) => this.hostIsActive(host));
+    this.sweep = this.sweepTemporary(previousTemporaryHost);
+  }
+
+  private hostIsActive(host: string): boolean {
+    const wanted = host.trim().toLowerCase();
+    if (!wanted.endsWith(".trycloudflare.com")) return true;
+    return (
+      this.running?.way === "cloudflare" &&
+      this.running?.tunnel === "quick" &&
+      String(this.running.host ?? "").trim().toLowerCase() === wanted
+    );
+  }
+
+  private async sweepTemporary(previousHost?: string): Promise<void> {
+    try {
+      if (previousHost) await this.devices().revokeByHost(previousHost).catch(() => undefined);
+      await this.devices().revokeTemporary().catch(() => undefined);
+    } catch {
+      // the devices owner is optional in a bare boot
+    }
+  }
+
+  private async readySweep(): Promise<void> {
+    if (this.sweep) await this.sweep.catch(() => undefined);
+  }
+
+  private async sweepFor(settings: RemoteSettings, driver?: ConnectionWay): Promise<void> {
+    try {
+      const way = driver ?? (await this.wayFor(settings));
+      await way.sweepLeftover?.(settings.port);
+    } catch {
+      // a sweep never blocks the state or the stop
+    }
   }
 
   /**
@@ -326,6 +367,16 @@ export class RemoteService extends Service {
     }
   }
 
+  /** End the entry code and its waiting requests when the address closes. */
+  private endAddress(): void {
+    this.endCode();
+    try {
+      this.devices().endWaiting();
+    } catch {
+      // the devices owner is optional in a bare boot
+    }
+  }
+
   private entry(): RemoteEntryLike {
     return Service.get<any>("harness-remote-entry") as RemoteEntryLike;
   }
@@ -353,12 +404,22 @@ export class RemoteService extends Service {
     const pin = await codes.pinEnabled(...args);
     const tokenSaved = await this.tunnelTokenSaved();
     const download = await this.downloadView(settings);
+    if (!this.running && !this.starting && !this.disposed) await this.sweepFor(settings);
+    const publicDoor = (this.running?.driver?.needsRequestCode ?? settings.way === "cloudflare") === true;
+    const vaultMissing =
+      this.tokenVaultError && settings.way === "cloudflare" && settings.tunnel === "named" && !this.missing
+        ? {
+            code: "token" as const,
+            message: "The Cloudflare tunnel token could not be read from the vault.",
+            instruction: "Try again; the vault did not answer.",
+          }
+        : null;
     return {
       status: this.status,
       way: this.running?.way ?? settings.way,
       tunnel: this.running?.tunnel ?? settings.tunnel,
       address: this.status === "on" ? this.address : null,
-      missing: this.missing,
+      missing: this.missing ?? vaultMissing,
       reason: this.reason,
       port: this.port,
       terminal: settings.terminal,
@@ -369,7 +430,7 @@ export class RemoteService extends Service {
       access: settings.access,
       device: false,
       devices,
-      requests: this.devices().waitingViews(),
+      requests: this.devices().waitingViews(!publicDoor),
     };
   }
 
@@ -582,6 +643,8 @@ export class RemoteService extends Service {
     if (this.starting) return this.starting;
     this.cloudflaredPresent = undefined;
     const generation = this.generation;
+    await this.readySweep();
+    if (generation !== this.generation || this.disposed) return this.state(...args);
     const settings = await this.settingsService().get(...args);
     this.applySettings(settings);
     const way = await this.wayFor(settings);
@@ -611,7 +674,10 @@ export class RemoteService extends Service {
    * @method
    */
   async stop(...args: MaybeContextualArg<any>): Promise<RemoteState> {
-    this.endCode();
+    const quickHost =
+      this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
+    const driver = this.running?.driver;
+    this.endAddress();
     this.stopping = true;
     this.generation += 1;
     this.startController?.abort();
@@ -624,6 +690,8 @@ export class RemoteService extends Service {
     }
     try {
       await this.teardown();
+      if (quickHost) await this.devices().revokeByHost(quickHost, ...args).catch(() => undefined);
+      await this.sweepFor(await this.currentSettings(...args), driver);
       this.running = undefined;
       this.status = "off";
       this.address = null;
@@ -641,8 +709,10 @@ export class RemoteService extends Service {
 
   /** Closes the listener and ends the child without changing the stored `open` flag. */
   async shutdown(): Promise<void> {
+    const quickHost =
+      this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
-    this.endCode();
+    this.endAddress();
     this.disposed = true;
     this.generation += 1;
     this.stopping = true;
@@ -656,12 +726,14 @@ export class RemoteService extends Service {
     }
     try {
       await this.teardown();
+      if (quickHost) await this.devices().revokeByHost(quickHost).catch(() => undefined);
     } finally {
       this.running = undefined;
       this.stopping = false;
       this.status = "off";
       this.address = null;
       this.port = null;
+      this.hostname = "";
     }
   }
 
@@ -672,15 +744,19 @@ export class RemoteService extends Service {
    * @method
    */
   async restore(...args: MaybeContextualArg<any>): Promise<void> {
-    this.endCode();
+    this.endAddress();
     if (!this.configured) this.configure({});
+    await this.readySweep();
     const generation = this.generation;
     const settings = await this.settingsService().get(...args);
     this.applySettings(settings);
     if (generation !== this.generation || this.disposed) return;
     if (!settings.restore || !settings.open) return;
+    if (settings.way === "cloudflare" && settings.tunnel === "quick") return;
     try {
       const way = await this.wayFor(settings);
+      if (generation !== this.generation || this.disposed) return;
+      await way.sweepLeftover?.(settings.port).catch(() => undefined);
       if (generation !== this.generation || this.disposed) return;
       const run = this.startInternal(way, settings, generation, ...args);
       this.starting = run;
@@ -809,6 +885,7 @@ export class RemoteService extends Service {
           identity: described.identity,
           reservedSlot: true,
           limitKey: described.limitKey,
+          needsCode: this.running?.driver?.needsRequestCode === true,
         });
         writeJson(response, 202, created, entrantCookie ? { "set-cookie": entrantCookie } : undefined);
         this.notifyChanged();
@@ -985,15 +1062,19 @@ export class RemoteService extends Service {
           ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
       });
     }
-    if (settings.tunnel === "quick") {
-      throw new RemoteValidationError(
-        "The temporary Cloudflare address is not available in this version; choose the named tunnel"
+    if (settings.tunnel === "quick") return this.cloudflareWay(settings, undefined, true);
+    const token = await this.readTunnelToken();
+    if (!token && this.tokenVaultError) {
+      throw new RemoteError(
+        `The Cloudflare tunnel token could not be read from the vault: ${this.tokenVaultError}`,
+        "RemoteVaultError",
+        503
       );
     }
-    return this.cloudflareWay(settings, await this.readTunnelToken());
+    return this.cloudflareWay(settings, token, false);
   }
 
-  private cloudflareWay(settings: RemoteSettings, token?: string): CloudflareWay {
+  private cloudflareWay(settings: RemoteSettings, token?: string, quick = settings.tunnel === "quick"): CloudflareWay {
     const installer = this.installer;
     const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
     return new CloudflareWay({
@@ -1001,7 +1082,9 @@ export class RemoteService extends Service {
       ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
       ...(this.options.platform ? { platform: this.options.platform } : {}),
       ...(token ? { token } : {}),
-      hostname: settings.hostname,
+      hostname: quick ? "" : settings.hostname,
+      tunnel: quick ? "quick" : "named",
+      ...(release ? { downloadedSha256: release.sha256 } : {}),
       configPath: installer
         ? installer.path("cloudflared", "config.yml")
         : join(tmpdir(), "harness-remote-cloudflared", "config.yml"),
@@ -1016,8 +1099,9 @@ export class RemoteService extends Service {
 
   /** Reads the tunnel token from the vault; never logged or returned by state. */
   private async readTunnelToken(): Promise<string | undefined> {
-    if (this.tokenSaved === false) return undefined;
+    if (this.tokenSaved === false && !this.tokenVaultError) return undefined;
     const secrets = this.options.secrets;
+    this.tokenVaultError = undefined;
     if (!secrets) {
       this.tokenSaved = false;
       return undefined;
@@ -1030,7 +1114,8 @@ export class RemoteService extends Service {
         }
       } catch (error: unknown) {
         if (!invalidSecretName(error)) {
-          this.tokenSaved = false;
+          this.tokenVaultError = errorMessage(error);
+          this.tokenSaved = undefined;
           return undefined;
         }
       }
@@ -1040,7 +1125,7 @@ export class RemoteService extends Service {
   }
 
   private async tunnelTokenSaved(): Promise<boolean> {
-    if (this.tokenSaved !== undefined) return this.tokenSaved;
+    if (this.tokenSaved !== undefined && !this.tokenVaultError) return this.tokenSaved;
     return !!(await this.readTunnelToken());
   }
 
@@ -1110,6 +1195,19 @@ export class RemoteService extends Service {
     this.downloadPoll = undefined;
   }
 
+  private sameAccepted(accepted: RemoteSettings, stored: RemoteSettings): boolean {
+    return (
+      accepted.way === stored.way &&
+      accepted.tunnel === stored.tunnel &&
+      String(accepted.hostname ?? "") === String(stored.hostname ?? "")
+    );
+  }
+
+  private isPortTaken(error: unknown): boolean {
+    const message = errorMessage(error);
+    return /already in use|EADDRINUSE/i.test(message);
+  }
+
   private async startInternal(
     way: ConnectionWay,
     settings: RemoteSettings,
@@ -1136,15 +1234,44 @@ export class RemoteService extends Service {
     }
     if (this.status === "on" && this.handle) return this.state(...args);
     this.status = "starting";
+    const quick = settings.way === "cloudflare" && settings.tunnel === "quick";
     const controller = new AbortController();
     this.startController = controller;
+    let handle: { port: number; disconnect(visitorId: string): void; close(): Promise<void> } | undefined;
+    let child: WayChild | undefined;
+    let startedHostname = "";
+    let publicPort = 443;
+    const cleanup = async (status: "failed" | "off", reason?: string): Promise<void> => {
+      const currentChild = child;
+      const currentHandle = handle;
+      child = undefined;
+      handle = undefined;
+      this.child = undefined;
+      this.handle = undefined;
+      if (currentHandle) await currentHandle.close().catch(() => undefined);
+      if (currentChild) await currentChild.stop().catch(() => undefined);
+      this.running = undefined;
+      this.endAddress();
+      if (quick && startedHostname) {
+        await this.devices().revokeByHost(startedHostname, ...args).catch(() => undefined);
+      }
+      await this.settingsService().setOpen(false, ...args).catch(() => undefined);
+      this.status = status;
+      this.address = null;
+      this.port = null;
+      this.hostname = "";
+      this.missing = null;
+      this.reason = reason ?? null;
+      this.settings = undefined;
+      this.notifyChanged();
+    };
     try {
       // Plan the way without starting any child, then open the door before the way is served.
       const plan = await way.inspect(settings.port);
       if (generation !== this.generation || this.disposed || controller.signal.aborted) {
         return this.state(...args);
       }
-      if (plan.missing || !plan.hostname || plan.publicPort === undefined) {
+      if (plan.missing || plan.publicPort === undefined || (!quick && !plan.hostname)) {
         this.status = "missing";
         this.missing = plan.missing ?? {
           code: "address",
@@ -1155,13 +1282,12 @@ export class RemoteService extends Service {
         this.hostname = "";
         return this.state(...args);
       }
-      const hostname = plan.hostname;
-      const publicPort = plan.publicPort;
-      let handle: { port: number; disconnect(visitorId: string): void; close(): Promise<void> };
-      try {
-        handle = await this.entry().open({
-          port: settings.port,
-          hosts: () => way.hosts(hostname, publicPort),
+      publicPort = plan.publicPort;
+      startedHostname = quick ? "" : plan.hostname!;
+      const openEntry = (port: number) =>
+        this.entry().open({
+          port,
+          hosts: () => way.hosts(startedHostname, publicPort),
           admit: async (request: any) => {
             const current = await this.currentSettings();
             return this.devices().authenticate(
@@ -1172,31 +1298,37 @@ export class RemoteService extends Service {
           },
           answer: (request: any, response: any) => this.answerSignIn(request, response),
           clientRoot: this.clientRoot(),
+          ...(quick ? { connection: CONNECTION_TYPE.WEBSOCKET } : {}),
           ...(this.options.sseCommentMs !== undefined ? { sseCommentMs: this.options.sseCommentMs } : {}),
         });
+      try {
+        handle = await openEntry(settings.port);
       } catch (error: unknown) {
-        if (generation !== this.generation || this.disposed) return this.state(...args);
-        this.status = "failed";
-        this.address = null;
-        this.port = null;
-        this.hostname = "";
-        this.missing = { code: "port", message: errorMessage(error) };
-        this.reason = errorMessage(error);
-        throw new RemoteError(errorMessage(error), "RemotePortInUseError", 409);
+        if (quick && this.isPortTaken(error)) {
+          handle = await openEntry(0);
+        } else {
+          if (generation !== this.generation || this.disposed) return this.state(...args);
+          this.status = "failed";
+          this.address = null;
+          this.port = null;
+          this.hostname = "";
+          this.missing = { code: "port", message: errorMessage(error) };
+          this.reason = errorMessage(error);
+          throw new RemoteError(errorMessage(error), "RemotePortInUseError", 409);
+        }
       }
       this.handle = handle;
       this.port = handle.port;
       if (generation !== this.generation || this.disposed || controller.signal.aborted) {
-        this.handle = undefined;
-        await handle.close().catch(() => undefined);
+        await cleanup("off");
         return this.state(...args);
       }
       // The door is open; only now does the way start its child.
       let result;
       try {
         result = await way.start({
-          entryPort: settings.port,
-          hostname,
+          entryPort: handle.port,
+          ...(quick ? {} : { hostname: startedHostname }),
           publicPort,
           signal: controller.signal,
         });
@@ -1205,23 +1337,20 @@ export class RemoteService extends Service {
       }
       if (generation !== this.generation || this.disposed || controller.signal.aborted) {
         if (result.ok) await result.child.stop().catch(() => undefined);
-        if (this.handle === handle) this.handle = undefined;
-        await handle.close().catch(() => undefined);
+        await cleanup("off");
         return this.state(...args);
       }
       if (!result.ok) {
-        if (this.handle === handle) this.handle = undefined;
-        await handle.close().catch(() => undefined);
+        await cleanup(result.state === "consent" ? "off" : "off");
         this.status = result.state === "consent" ? "consent" : result.state === "missing" ? "missing" : "failed";
         this.missing = result.missing ?? null;
         this.reason = result.reason ?? null;
-        this.address = null;
-        this.port = null;
-        this.hostname = "";
         return this.state(...args);
       }
-      const child = result.child;
-      this.child = child;
+      child = result.child;
+      const startedChild = child;
+      this.child = startedChild;
+      startedHostname = result.hostname;
       this.hostname = result.hostname;
       this.address = result.address;
       this.running = {
@@ -1230,29 +1359,57 @@ export class RemoteService extends Service {
         host: result.hostname,
         driver: way,
       };
-      this.status = "on";
-      this.missing = null;
-      this.reason = null;
-      const saved = await this.settingsService().setOpen(true, ...args);
-      this.settings = saved;
-      this.notifyChanged();
-      child.onExit((info) => {
-        if (this.child !== child || this.stopping) return;
+      let exited = false;
+      let exitReason: string | undefined;
+      child.onExit((info: WayExitInfo) => {
+        exited = true;
+        exitReason = startedChild.lastOutputLine() || way.endedReason(info);
+        if (this.child !== startedChild) return;
         this.child = undefined;
-        this.handle = undefined;
+        if (this.handle === handle) this.handle = undefined;
         this.running = undefined;
-        this.endCode();
-        void handle.close().catch(() => undefined);
+        this.endAddress();
+        if (handle) void handle.close().catch(() => undefined);
+        if (quick && this.hostname) void this.devices().revokeByHost(this.hostname).catch(() => undefined);
         this.status = "failed";
         this.address = null;
         this.port = null;
         this.hostname = "";
         this.missing = null;
-        this.reason = child.lastOutputLine() || way.endedReason(info);
+        this.reason = exitReason ?? null;
         void this.settingsService().setOpen(false).catch(() => undefined);
         this.settings = undefined;
         this.notifyChanged();
       });
+      if (this.child !== startedChild || exited) {
+        await cleanup("failed", exitReason ?? "Remote control ended while starting");
+        return this.state(...args);
+      }
+      const stored = await this.settingsService().get(...args);
+      if (!this.sameAccepted(settings, stored)) {
+        await cleanup("failed", "The remote settings changed while remote control was starting.");
+        return this.state(...args);
+      }
+      if (this.child !== startedChild || exited || generation !== this.generation || this.disposed || controller.signal.aborted) {
+        await cleanup("failed", exitReason ?? "Remote control ended while starting");
+        return this.state(...args);
+      }
+      let saved: RemoteSettings;
+      try {
+        saved = await this.settingsService().setOpen(quick ? false : true, ...args);
+      } catch (error: unknown) {
+        await cleanup("failed", errorMessage(error));
+        return this.state(...args);
+      }
+      if (this.child !== startedChild || exited || this.stopping || generation !== this.generation || this.disposed) {
+        await cleanup("failed", exitReason ?? "Remote control ended while starting");
+        return this.state(...args);
+      }
+      this.status = "on";
+      this.missing = null;
+      this.reason = null;
+      this.settings = saved;
+      this.notifyChanged();
       return this.state(...args);
     } finally {
       if (this.startController === controller) this.startController = undefined;

@@ -9,6 +9,7 @@ import { connect } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { isRemoteEntryRequest, remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
 import { decideRemoteMethodAccess } from "../../../../src/backend/server/auth/remote-method.guard";
+import { injectRemoteApi } from "../../../../src/backend/server/remote/client";
 import { HOST, VISITOR, call, openEntry, removeDirs } from "./entry-support";
 
 afterEach(removeDirs);
@@ -240,6 +241,36 @@ describe("RemoteEntry", () => {
   });
 
 
+  it("S3 note: plain http on a public address only redirects to https, and https carries HSTS", async () => {
+    const { handle } = await openEntry({});
+    try {
+      const plain = await call(handle.port, {
+        path: "/sign-in?x=1",
+        headers: { "cf-visitor": JSON.stringify({ scheme: "http" }) },
+      });
+      expect(plain.status).toBe(308);
+      expect(plain.headers.location).toBe(`https://${HOST}/sign-in?x=1`);
+      expect(plain.headers["strict-transport-security"]).toBeUndefined();
+      const forwarded = await call(handle.port, { path: "/api/settings", headers: { "x-forwarded-proto": "http" } });
+      expect(forwarded.status).toBe(308);
+      const secure = await call(handle.port, { path: "/sign-in", headers: { "x-forwarded-proto": "https" } });
+      expect(secure.status).toBe(200);
+      expect(String(secure.headers["strict-transport-security"])).toContain("max-age=31536000");
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("S4 the page global for the connection is written only for a known forced type", () => {
+    expect(injectRemoteApi("<html><head></head></html>")).not.toContain("HARNESS_CONNECTION_TYPE");
+    const page = injectRemoteApi("<html><head></head></html>", { connection: "websocket" });
+    expect(page).toContain('globalThis.HARNESS_CONNECTION_TYPE = "websocket";');
+    const invalid = injectRemoteApi("<html><head></head></html>", {
+      connection: "bad<script>" as never,
+    });
+    expect(invalid).not.toContain("HARNESS_CONNECTION_TYPE");
+  });
+
   it("S2 note: every answer forbids another site framing it, and own previews still load", async () => {
     const app = {
       request: (req: any, res: any) => {
@@ -284,7 +315,7 @@ describe("RemoteEntry", () => {
     }
   });
 
-  it("refuses an upgrade without a visitor with 401 and lets an admitted one into the live door", async () => {
+  it("refuses an upgrade without a visitor with 401 and lets an admitted one into the updates door", async () => {
     const { handle, seen } = await openEntry({});
     try {
       const refused = await upgrade(handle.port, { "x-test-visitor": "no" });

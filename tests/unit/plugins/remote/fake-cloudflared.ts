@@ -28,9 +28,21 @@ if (mode === "exit") {
   err(process.env.FAKE_EXIT_MESSAGE || "ERR failed to register tunnel");
   process.exit(Number(process.env.FAKE_EXIT_CODE || 1));
 }
-if (!process.env.TUNNEL_TOKEN) {
+const quick = args.includes("--url");
+if (!quick && !process.env.TUNNEL_TOKEN) {
   err("ERR missing tunnel token");
   process.exit(1);
+}
+if (quick) {
+  const address = process.env.FAKE_QUICK_ADDRESS || "https://quiet-words.trycloudflare.com";
+  say("2026-12-27T00:00:00Z INF +--------------------------------------------------------------------------------------------+");
+  say("2026-12-27T00:00:00Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |");
+  say("2026-12-27T00:00:00Z INF |  " + address + "  |");
+  say("2026-12-27T00:00:00Z INF +--------------------------------------------------------------------------------------------+");
+  if (process.env.FAKE_QUICK_NO_REGISTERED === "1") {
+    setInterval(() => {}, 1000);
+    return;
+  }
 }
 say("INF Starting tunnel tunnelID=test");
 say(process.env.FAKE_READY_LINE || "INF Registered tunnel connection connIndex=0");

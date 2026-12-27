@@ -18,6 +18,7 @@ import {
   RemoteUnauthorizedError,
 } from "../../shared/errors.js";
 import type { RemoteDevicesService } from "./RemoteDevicesService.js";
+import { addressGroup } from "../ways/way.js";
 
 /** Name of the vault secret that holds the entry PIN; its presence means on. */
 export const ENTRY_PIN_SECRET = "remote.entry-pin";
@@ -44,6 +45,12 @@ export const WRONG_WINDOW_MS = 60_000;
 export const PIN_WRONG_LIMIT = 50;
 export const PIN_PAUSE_BASE_MS = 60_000;
 export const PIN_PAUSE_MAX_MS = 3_600_000;
+
+/** One year and the size of the 8-digit PIN space, for the global wrong-rate bound. */
+export const PIN_SEARCH_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+export const PIN_SPACE = 100_000_000;
+/** Wrong PINs in one window that could cover the whole space in less than a year. */
+export const PIN_RATE_LIMIT = Math.ceil((PIN_SPACE * WRONG_WINDOW_MS) / PIN_SEARCH_YEAR_MS);
 
 /** Most sign-in tries that may wait for one address lookup at once. */
 export const MAX_PENDING_LOOKUPS = 5;
@@ -370,11 +377,15 @@ export class RemoteCodesService extends Service {
   ): Promise<string> {
     const generation = this.pinGeneration;
     const { log } = (await this.logCtx(args, "enterByPin", true)).for(this.enterByPin);
-    this.assertPinNotPaused(Date.now());
+    this.assertPinRate(Date.now());
     const address = await this.lookup(lookup);
     const now = Date.now();
-    this.assertPinNotPaused(now);
+    this.assertPinRate(now);
     const key = address ? this.addressKey(address) : "pin:shared";
+    const clean = this.addressClean(key, now);
+    if (this.pinPausedUntil > now && !clean) {
+      throw new RemoteLimitError("Too many wrong entry PINs; try again later");
+    }
     const stamp = this.beginAddressTry(key, now);
     const pinStamp = this.beginPinTry(now);
     const stored = await this.readPin(...args);
@@ -435,7 +446,20 @@ export class RemoteCodesService extends Service {
   }
 
   private addressKey(address: string): string {
-    return `addr:${address}`;
+    return `addr:${addressGroup(address)}`;
+  }
+
+  private addressClean(key: string, now: number): boolean {
+    const record = this.addresses.get(key);
+    if (!record) return true;
+    return record.blockedUntil <= now && this.recent(record.tries, now).length === 0;
+  }
+
+  private assertPinRate(now: number): void {
+    this.pinWrongs = this.recent(this.pinWrongs, now);
+    if (this.pinWrongs.length >= PIN_RATE_LIMIT) {
+      throw new RemoteLimitError("Too many wrong entry PINs; try again later");
+    }
   }
 
   private recent(tries: number[], now: number): number[] {
@@ -491,17 +515,10 @@ export class RemoteCodesService extends Service {
     }
   }
 
-  private assertPinNotPaused(now: number): void {
-    if (this.pinPausedUntil > now) {
-      throw new RemoteLimitError("Too many wrong entry PINs; try again later");
-    }
-  }
-
   private beginPinTry(now: number): number {
     this.pinWrongs = this.recent(this.pinWrongs, now);
-    if (this.pinWrongs.length >= PIN_WRONG_LIMIT) {
+    if (this.pinPausedUntil <= now && this.pinWrongs.length >= PIN_WRONG_LIMIT) {
       this.pausePin(now);
-      throw new RemoteLimitError("Too many wrong entry PINs; try again later");
     }
     this.pinWrongs.push(now);
     return now;
@@ -510,7 +527,9 @@ export class RemoteCodesService extends Service {
   private finishPinWrong(stamp: number, now: number): void {
     this.pinWrongs = this.recent(this.pinWrongs, now);
     if (!this.pinWrongs.includes(stamp)) this.pinWrongs.push(stamp);
-    if (this.pinWrongs.length >= PIN_WRONG_LIMIT) this.pausePin(now);
+    if (this.pinPausedUntil <= now && this.pinWrongs.length >= PIN_WRONG_LIMIT) {
+      this.pausePin(now);
+    }
   }
 
   private removePinTry(stamp: number): void {
@@ -521,7 +540,6 @@ export class RemoteCodesService extends Service {
   private pausePin(now: number): void {
     this.pinPausedUntil = now + this.pinPauseMs;
     this.pinPauseMs = Math.min(this.pinPauseMs * 2, PIN_PAUSE_MAX_MS);
-    this.pinWrongs = [];
   }
 
   private resetPinPause(): void {

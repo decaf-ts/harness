@@ -1141,8 +1141,12 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       }
       const beforeFull = whoisCalls();
       const over = await ask("Over", "100.64.3.99");
-      expect(over.status).toBe(429);
-      expect(whoisCalls()).toBe(beforeFull);
+      expect(over.status).toBe(202);
+      expect(whoisCalls()).toBe(beforeFull + 1);
+      const waitingRows = (await state()).requests as Array<{ label: string }>;
+      expect(waitingRows).toHaveLength(5);
+      expect(waitingRows.some((row) => row.label === "Door 1")).toBe(false);
+      expect(waitingRows.some((row) => row.label === "Over")).toBe(true);
       await denyWaiting();
     } finally {
       await denyWaiting().catch(() => undefined);
@@ -1430,12 +1434,14 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Another" }, headers: { "x-forwarded-for": "100.64.1.12" } })).status).toBe(202);
     expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Fifth" }, headers: { "x-forwarded-for": "100.64.1.13" } })).status).toBe(202);
     const over = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Over" }, headers: { "x-forwarded-for": "100.64.1.99" } });
-    expect(over.status).toBe(429);
+    expect(over.status).toBe(202);
+    // The oldest waiting request gave its place to the new one.
+    expect((await state()).requests.some((row: any) => row.label === "Wait")).toBe(false);
     // Whatever the forwarding header says, no address is trusted without tailscale whois.
     const view = ((await state()).requests as Array<{ label: string; address: string | null; identity?: string | null; code?: string }>)
-      .find((row) => row.label === "Wait");
+      .find((row) => row.label === "Over");
     expect(view?.address ?? null).toBeNull();
-    expect(view?.code).toBe(asked.body.code);
+    expect(view?.code).toBe(over.body.code);
     expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
 
     // Remote control on this computer only.
@@ -2015,6 +2021,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(row).toBeTruthy();
       expect(row.address).toBeNull();
       expect(row.identity ?? null).toBeNull();
+      expect(row.code).toBeUndefined();
       const serialized = JSON.stringify(waiting);
       expect(serialized).not.toContain("203.0.113.7");
       expect(serialized).not.toContain("100.64.0.2");
@@ -2059,13 +2066,13 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
           headers: { "cf-connecting-ip": "203.0.113.9" },
           body: { code },
         })).status
-      ).toBe(429);
+      ).toBe(200);
       expect(
         (await cfCall("POST", "/sign-in/qr", {
           headers: { "cf-connecting-ip": "203.0.113.10" },
           body: { code },
         })).status
-      ).toBe(200);
+      ).toBe(401);
       await mainJson("POST", "/remote/stop");
     } finally {
       process.env.PATH = basePath;
@@ -2075,7 +2082,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     }
   });
 
-  it("S3 a sign-in body that does not arrive whole in 10 s ends the connection", async () => {
+  it("S3 a sign-in body that does not arrive whole in 3 s ends the connection", async () => {
     await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
     if (!entryPort) entryPort = await startDeviceBoot();
     const port = entryPort;
@@ -2114,8 +2121,126 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       }, 12_000);
       req.write("{");
     });
-    expect(Date.now() - started).toBeLessThan(11_500);
+    expect(Date.now() - started).toBeLessThan(5_000);
   });
+
+  it("C40 a temporary address starts without account, forces WebSocket, puts its devices out when it closes and does not reopen", async () => {
+    await close();
+    const root = join(workRoot, "s4-quick");
+    await boot({ root });
+    if ((await state()).status === "on") {
+      expect((await mainJson("POST", "/remote/stop")).status).toBe(200);
+    }
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    delete process.env.FAKE_QUICK_ADDRESS;
+    delete process.env.FAKE_QUICK_NO_REGISTERED;
+    const takenPort = await freePort();
+    const holder = createTcpServer();
+    await new Promise<void>((resolve, reject) => {
+      holder.once("error", reject);
+      holder.listen(takenPort, "127.0.0.1", () => resolve());
+    });
+    try {
+      const savedQuick = await mainJson("PUT", "/remote/settings", {
+        way: "cloudflare",
+        tunnel: "quick",
+        hostname: "",
+        port: takenPort,
+        restore: true,
+        access: "full",
+      });
+      expect(savedQuick.status, savedQuick.text).toBe(200);
+      expect(savedQuick.body).toMatchObject({ way: "cloudflare", tunnel: "quick", access: "full" });
+      const diagnostic = await state();
+      expect(diagnostic).toMatchObject({ status: "off", way: "cloudflare", tunnel: "quick" });
+      const before = cloudflaredEntries().length;
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      expect(started.body, JSON.stringify({ started: started.body, settings: (await mainJson("GET", "/remote/settings")).body })).toMatchObject({ way: "cloudflare", tunnel: "quick" });
+      const on = await until(async () => {
+        const current = await state();
+        return current.status === "on" ? current : undefined;
+      });
+      const quickHost = "quiet-words.trycloudflare.com";
+      expect(on.address).toBe(`https://${quickHost}`);
+      expect(on.tunnel).toBe("quick");
+      expect(on.port).not.toBe(takenPort);
+      expect(on.port).toBeGreaterThan(0);
+      const entries = cloudflaredEntries();
+      expect(entries.length).toBe(before + 1);
+      const entry = entries.at(-1)!;
+      expect(entry.args).toContain("--url");
+      expect(entry.args).toContain(`http://127.0.0.1:${on.port}`);
+      expect(entry.tunnelVars).toEqual([]);
+      const port = on.port as number;
+      const quickOrigin = `https://${quickHost}`;
+      const ask = await entryCall(port, "POST", "/sign-in/ask", {
+        host: quickHost,
+        origin: quickOrigin,
+        headers: { "cf-connecting-ip": "203.0.113.40" },
+        body: { label: "Temp phone" },
+      });
+      expect(ask.status, ask.text).toBe(202);
+      const admitted = await mainJson("POST", `/remote/requests/${ask.body.id}`, { admit: true, code: ask.body.code });
+      expect(admitted.status, admitted.text).toBe(200);
+      const waited = await entryCall(port, "GET", `/sign-in/ask/${ask.body.id}`, { host: quickHost });
+      expect(waited.status).toBe(200);
+      const cookie = /^__Host-harness-device=([A-Za-z0-9_-]{43});/.exec(String(waited.headers["set-cookie"] ?? ""))?.[1];
+      expect(cookie).toBeTruthy();
+      const page = await entryCall(port, "GET", "/home", { host: quickHost, cookie });
+      expect(page.status, page.text.slice(0, 120)).toBe(200);
+      expect(page.text).toContain("HARNESS_CONNECTION_TYPE");
+      expect(page.text).toContain('"websocket"');
+      const ws = await new Promise<WebSocketClient>((resolve, reject) => {
+        const socket = new WebSocketClient(`ws://127.0.0.1:${port}/api/updates`, {
+          headers: { host: quickHost, origin: quickOrigin, cookie: `__Host-harness-device=${cookie}` },
+        });
+        socket.once("open", () => resolve(socket));
+        socket.once("error", reject);
+      });
+      const messages: unknown[] = [];
+      ws.on("message", (data) => {
+        try {
+          messages.push(JSON.parse(String(data)));
+        } catch {
+          // ignore
+        }
+      });
+      ws.send(JSON.stringify({ topics: ["Remote.*.all"] }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect((await mainJson("PUT", "/remote/settings", { restore: true })).status).toBe(200);
+      await until(() => messages.find((row: any) => row?.[0] === "Remote"), 4_000);
+      ws.close();
+      const pending = await entryCall(port, "POST", "/sign-in/ask", {
+        host: quickHost,
+        origin: quickOrigin,
+        headers: { "cf-connecting-ip": "203.0.113.41" },
+        body: { label: "Wait while closing" },
+      });
+      expect(pending.status).toBe(202);
+      await mainJson("POST", "/remote/stop");
+      expect((await state()).devices.some((row: any) => row.host === quickHost)).toBe(false);
+      expect((await state()).requests.some((row: any) => row.id === pending.body.id)).toBe(false);
+      expect(
+        (await mainJson("POST", `/remote/requests/${pending.body.id}`, { admit: true, code: pending.body.code })).status
+      ).toBe(404);
+      const seen = cloudflaredEntries().length;
+      await close();
+      await boot({ root, keepPort: true });
+      expect((await state()).status).toBe("off");
+      expect(cloudflaredEntries().length).toBe(seen);
+    } finally {
+      await new Promise<void>((resolve) => holder.close(() => resolve()));
+      delete process.env.FAKE_CLOUDFLARED;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      entryPort = 0;
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
   it("S2 fix: a right QR code enters while wrong tries wait on a slow whois, asking no lookup", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     process.env.FAKE_WHOIS_ECHO = "1";

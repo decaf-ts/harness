@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, existsSync, statSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, existsSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,8 +15,10 @@ import {
   cloudflaredInstallPlan,
   cloudflaredRelease,
   cloudflaredReleaseUrl,
+  quickTunnelAddress,
   type CloudflaredRelease,
 } from "../../../../plugins/remote/src/backend/ways/CloudflareWay";
+import { WEBSOCKET_NODE_RANGE } from "../../../../harness-plugin-sdk/src/updates";
 import { ExternalInstallerService } from "../../../../src/backend/core/externals";
 import { removeDir } from "../../core/tools/support";
 import { makeFakeTailscale } from "./fake-tailscale";
@@ -356,7 +358,17 @@ interface CloudflareFixture {
 
 function cloudflareFixture(
   env: Record<string, string> = {},
-  extra: { withBinary?: boolean; startTimeoutMs?: number; token?: string; hostname?: string; configPath?: string } = {}
+  extra: {
+    withBinary?: boolean;
+    startTimeoutMs?: number;
+    token?: string;
+    hostname?: string;
+    configPath?: string;
+    tunnel?: "quick" | "named";
+    websocketSupport?: () => string | undefined;
+    downloadedBinary?: string;
+    downloadedSha256?: string;
+  } = {}
 ): CloudflareFixture {
   const root = mkdtempSync(join(tmpdir(), "harness-cloudflare-way-"));
   roots.push(root);
@@ -383,7 +395,15 @@ function cloudflareFixture(
     platform: "linux",
     configPath,
     hostname: extra.hostname ?? CF_HOST,
-    ...("token" in extra ? { token: extra.token } : { token: CF_TOKEN }),
+    ...(extra.tunnel ? { tunnel: extra.tunnel } : {}),
+    ...(extra.websocketSupport ? { websocketSupport: extra.websocketSupport } : {}),
+    ...(extra.downloadedBinary ? { downloadedBinary: extra.downloadedBinary } : {}),
+    ...(extra.downloadedSha256 ? { downloadedSha256: extra.downloadedSha256 } : {}),
+    ...(extra.tunnel === "quick"
+      ? {}
+      : "token" in extra
+        ? { token: extra.token }
+        : { token: CF_TOKEN }),
     startTimeoutMs: extra.startTimeoutMs ?? 5_000,
   });
   return {
@@ -517,6 +537,99 @@ describe("CloudflareWay", () => {
     const started = await f.way.start({ entryPort: ENTRY_PORT });
     expect(started.ok).toBe(true);
     expect(alive(unrelated.pid)).toBe(true);
+    if (started.ok) await started.child.stop();
+  });
+
+  it("C39 temporary address: no token or domain, arguments, box address, hosts empty until then and no WebSocket reason", async () => {
+    expect(quickTunnelAddress("|  https://quiet-words.trycloudflare.com  |")).toBe("quiet-words.trycloudflare.com");
+    expect(quickTunnelAddress("|  https://api.trycloudflare.com  |")).toBeUndefined();
+    expect(quickTunnelAddress("http://quiet-words.trycloudflare.com")).toBeUndefined();
+    expect(quickTunnelAddress("https://Quiet.trycloudflare.com")).toBeUndefined();
+    expect(quickTunnelAddress("https://a.b.trycloudflare.com")).toBeUndefined();
+    const f = cloudflareFixture({}, { tunnel: "quick", hostname: "" });
+    expect(f.way.requiresAcceptance).toBe(true);
+    expect(f.way.needsRequestCode).toBe(true);
+    expect(f.way.hosts("", 443)).toEqual([]);
+    expect(await f.way.inspect(ENTRY_PORT)).toMatchObject({ publicPort: 443 });
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.hostname).toBe("quiet-words.trycloudflare.com");
+    expect(started.address).toBe("https://quiet-words.trycloudflare.com");
+    expect(f.way.hosts(started.hostname, 443)).toEqual(["quiet-words.trycloudflare.com"]);
+    const entries = f.logEntries();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].args).toEqual([
+      "tunnel",
+      "--config",
+      f.configPath,
+      "--no-autoupdate",
+      "--protocol",
+      "http2",
+      "--metrics",
+      "127.0.0.1:0",
+      "--grace-period",
+      "2s",
+      "--url",
+      `http://127.0.0.1:${ENTRY_PORT}`,
+    ]);
+    expect(entries[0].tunnelVars).toEqual([]);
+    await started.child.stop();
+
+    const noAddress = cloudflareFixture({ FAKE_QUICK_ADDRESS: "https://api.trycloudflare.com" }, { tunnel: "quick", startTimeoutMs: 200 });
+    const failed = await noAddress.way.start({ entryPort: ENTRY_PORT });
+    expect(failed).toMatchObject({ ok: false, state: "failed" });
+
+    const noRegister = cloudflareFixture({ FAKE_QUICK_NO_REGISTERED: "1" }, { tunnel: "quick", startTimeoutMs: 200 });
+    const timed = await noRegister.way.start({ entryPort: ENTRY_PORT });
+    expect(timed).toMatchObject({ ok: false, state: "failed" });
+
+    const noWs = cloudflareFixture({}, { tunnel: "quick", websocketSupport: () => "no upgrade filter" });
+    const inspected = await noWs.way.inspect(ENTRY_PORT);
+    expect(inspected.missing).toMatchObject({ code: "websocket" });
+    expect(String(inspected.missing?.instruction)).toContain(WEBSOCKET_NODE_RANGE);
+    expect((await noWs.way.start({ entryPort: ENTRY_PORT })).ok).toBe(false);
+    expect(noWs.logEntries()).toHaveLength(0);
+  });
+
+  it("C39/6 downloaded cloudflared is checked by its pinned sha-256 again before each run", async () => {
+    const f = cloudflareFixture({}, { tunnel: "quick" });
+    const good = createHash("sha256").update("program").digest("hex");
+    const file = join(f.root, "downloaded-cloudflared");
+    writeFileSync(file, "program");
+    chmodSync(file, 0o755);
+    const trusted = cloudflareFixture({}, { tunnel: "quick", withBinary: false, downloadedBinary: file, downloadedSha256: good });
+    expect(trusted.way.findBinary()).toBe(file);
+    writeFileSync(file, "changed");
+    expect(trusted.way.findBinary()).toBeUndefined();
+    const started = await trusted.way.start({ entryPort: ENTRY_PORT });
+    expect(started).toMatchObject({ ok: false, state: "missing", missing: { code: "program" } });
+  });
+
+  it("C25 a leftover child is ended even when a session manager adopts it; its owner marker has the dead server", async () => {
+    const f = cloudflareFixture({});
+    const env = {
+      ...process.env,
+      FAKE_CLOUDFLARED: "silent",
+      FAKE_LOG: f.log,
+      HARNESS_REMOTE_CHILD_OWNER: "old-owner|999999|1",
+    };
+    const orphan = spawn(f.binary, ["tunnel", "--config", f.configPath, "run"], { stdio: "ignore", env });
+    children.push(orphan);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const alive = (pid: number | undefined): boolean => {
+      if (!pid) return false;
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(alive(orphan.pid)).toBe(true);
+    const started = await f.way.start({ entryPort: ENTRY_PORT });
+    expect(started.ok).toBe(true);
+    await until(() => (alive(orphan.pid) ? undefined : true));
     if (started.ok) await started.child.stop();
   });
 

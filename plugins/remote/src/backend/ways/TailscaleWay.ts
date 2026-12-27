@@ -10,6 +10,7 @@ import { isIP } from "node:net";
 import type { RemoteMissing } from "../../shared/contracts.js";
 import {
   CHILD_OUTPUT_MAX,
+  childOwnerMarker,
   endLeftoverChildren,
   programNamed,
   redactLine,
@@ -500,6 +501,22 @@ export class TailscaleWay implements ConnectionWay {
   }
 
   /**
+   * @description End a `tailscale serve` child a dead server left behind
+   * @param {number} entryPort - port of the entry listener.
+   * @return {Promise<number>} how many children were ended.
+   * @method
+   */
+  async sweepLeftover(entryPort: number): Promise<number> {
+    const binary = this.findBinary();
+    if (!binary) return 0;
+    let ended = 0;
+    for (const port of [443, 8443]) {
+      ended += await this.endLeftover(binary, port, entryPort);
+    }
+    return ended;
+  }
+
+  /**
    * Ends a `tailscale serve` child a killed server left behind, after checking
    * that its command line is the one this computer started for this entry.
    */
@@ -531,7 +548,7 @@ export class TailscaleWay implements ConnectionWay {
       args,
       childEnvironment: this.options.childEnvironment,
       env: {
-        HARNESS_REMOTE_CHILD_OWNER: this.owner,
+        HARNESS_REMOTE_CHILD_OWNER: childOwnerMarker(this.owner),
       },
       startTimeoutMs: this.startTimeoutMs,
       timeoutReason: `Tailscale did not start serving within ${Math.round(this.startTimeoutMs / 1000)} s`,

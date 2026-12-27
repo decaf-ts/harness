@@ -110,21 +110,21 @@ describe("RemoteDevicesService", () => {
     expect(service.waitingViews().filter((row) => row.id === late.id)).toHaveLength(0);
   });
 
-  it("C14 at most 5 requests wait at once and 2 for one address; 429 above that", async () => {
+  it("C14 at most 5 requests wait at once; the oldest waiting gives its place, and 2 per address group", async () => {
     const created: string[] = [];
     for (const address of ["10.0.0.1", "10.0.0.2"]) {
       created.push((await service.createRequest("A", address)).id);
       created.push((await service.createRequest("B", address)).id);
     }
     created.push((await service.createRequest("C", "10.0.0.3")).id);
-    await expect(service.createRequest("D", "10.0.0.4")).rejects.toBeInstanceOf(RemoteLimitError);
-    await expect(service.createRequest("E", "10.0.0.4")).rejects.toMatchObject({ code: 429 });
+    const next = await service.createRequest("D", "10.0.0.4");
+    expect(next.id).toBeTruthy();
+    expect((await service.requestState(created[0]))?.state).toBe("expired");
     expect(service.waitingViews()).toHaveLength(5);
-    // A denied request leaves the count.
-    expect(await service.decide(created[0], false, CONTEXT)).toBe(true);
-    expect((await service.createRequest("F", "10.0.0.4")).id).toBeTruthy();
-    // Two for one address is the bound of the address too.
-    await expect(service.createRequest("G", "10.0.0.3")).rejects.toMatchObject({ code: 429 });
+    await expect(service.createRequest("E", "10.0.0.50")).resolves.toMatchObject({ id: expect.any(String) });
+    await expect(service.createRequest("F", "10.0.0.50")).resolves.toMatchObject({ id: expect.any(String) });
+    await expect(service.createRequest("G", "10.0.0.50")).rejects.toMatchObject({ code: 429 });
+    expect(service.waitingViews()).toHaveLength(5);
   });
 
   it("C14c counts two waiting for one confirmed address even with a fresh entrant cookie", async () => {
@@ -369,36 +369,69 @@ describe("RemoteCodesService", () => {
     expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
-  it("C34 pauses only the PIN after 50 wrong PINs and doubles each next pause until a right PIN", async () => {
+  it("C34 many wrong PINs slow the PIN without closing Ask or QR; a clean right PIN enters at once", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const { codes } = codesService(service);
     const pin = await codes.createPin();
     let next = 0;
     const distinct = async () => `100.64.11.${++next}`;
-    const wrong = async () => {
-      for (let batch = 0; batch < 10; batch += 1) {
-        await Promise.all(
-          Array.from({ length: 5 }, () =>
-            codes.enterByPin("00000000", PIN_CONTEXT, distinct).catch((error: unknown) => error)
-          )
-        );
-      }
-    };
-    await wrong();
-    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 429 });
+    for (let batch = 0; batch < 10; batch += 1) {
+      await Promise.all(
+        Array.from({ length: 5 }, () =>
+          codes.enterByPin("00000000", PIN_CONTEXT, distinct).catch((error: unknown) => error)
+        )
+      );
+    }
     const qr = codes.createCode();
     expect(await codes.enterByCode(qr.code, QR_CONTEXT, async () => null)).toMatch(/^[A-Za-z0-9_-]{43}$/);
-
-    vi.setSystemTime(T0 + 60_001);
-    await wrong();
-    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 429 });
-    vi.setSystemTime(T0 + 120_002);
-    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 429 });
-    vi.setSystemTime(T0 + 180_002);
     const cookie = await codes.enterByPin(pin, PIN_CONTEXT, distinct);
     expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(await service.views()).toHaveLength(2);
+  });
+
+  it("C34 an address group (IPv6 /64) shares wrong PIN tries; another group enters at once", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const { codes } = codesService(service);
+    const pin = await codes.createPin();
+    for (let index = 0; index < 5; index += 1) {
+      await expect(
+        codes.enterByPin("00000000", PIN_CONTEXT, async () =>
+          `2001:db8:1:2:${index.toString(16).padStart(4, "0")}::1`
+        )
+      ).rejects.toMatchObject({ code: 401 });
+    }
+    await expect(
+      codes.enterByPin(pin, PIN_CONTEXT, async () => "2001:db8:1:2:ffff:1:1:1")
+    ).rejects.toMatchObject({ code: 429 });
+    expect(await codes.enterByPin(pin, PIN_CONTEXT, async () => "2001:db8:1:3::1")).toMatch(
+      /^[A-Za-z0-9_-]{43}$/
+    );
+  });
+
+  it("C34 a request keeps the code rule it was made under, and ending an address ends its waiting requests", async () => {
+    const asked = await service.createRequest("Phone", null, { limitKey: "cf:203.0.113.7", needsCode: true });
+    await expect(service.decide(asked.id, true, CONTEXT)).rejects.toMatchObject({ code: 400 });
+    expect((await service.requestState(asked.id))?.state).toBe("waiting");
+    expect(await service.decide(asked.id, true, { ...CONTEXT, requireCode: true, code: asked.code })).toBe(true);
+    const second = await service.createRequest("Other", null, { limitKey: "cf:203.0.113.8", needsCode: true });
+    expect(service.endWaiting()).toBe(1);
+    expect((await service.requestState(second.id))?.state).toBe("expired");
+  });
+
+  it("devices are put out by host and temporary addresses; a device created after its host ended is removed", async () => {
+    const temporary = await service.createDevice("Phone", "cloudflare", "quiet-words.trycloudflare.com", "owner");
+    await service.createDevice("Laptop", "cloudflare", "box.example.com", "owner");
+    expect(await service.revokeTemporary()).toHaveLength(1);
+    expect((await service.views()).some((row) => row.host === "quiet-words.trycloudflare.com")).toBe(false);
+    expect((await service.views()).some((row) => row.host === "box.example.com")).toBe(true);
+    service.configureHostActive((host) => host !== "ended.example.com");
+    await expect(
+      service.createDevice("Late", "cloudflare", "ended.example.com", "owner")
+    ).rejects.toMatchObject({ code: 409 });
+    expect((await service.views()).some((row) => row.host === "ended.example.com")).toBe(false);
+    expect(temporary).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
   it("C34 a right QR code enters while wrong codes and PINs hold every lookup place", async () => {

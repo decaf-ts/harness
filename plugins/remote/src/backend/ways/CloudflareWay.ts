@@ -2,13 +2,16 @@
  * @module harness-remote/backend/ways/CloudflareWay
  * @description Runs `cloudflared tunnel ... run` in the foreground for the entry.
  */
-import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chmod } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { delimiter, dirname, join } from "node:path";
 import { isIP } from "node:net";
+import { WEBSOCKET_NODE_RANGE, websocketSupport as nodeWebsocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
 import type { RemoteMissing } from "../../shared/contracts.js";
+import type { RemoteTunnel } from "../../shared/models/RemoteSettings.js";
 import {
+  childOwnerMarker,
   endLeftoverChildren,
   redactLine,
   spawnForegroundChild,
@@ -50,6 +53,24 @@ export const CLOUDFLARED_PLAN_ID = `cloudflared-${CLOUDFLARED_VERSION}`;
 
 /** Folder inside `externals` that holds the downloaded program. */
 export const CLOUDFLARED_DESTINATION = `cloudflared-${CLOUDFLARED_VERSION}`;
+
+/** Suffix of the temporary addresses Cloudflare gives without an account. */
+export const QUICK_TUNNEL_SUFFIX = ".trycloudflare.com";
+
+/**
+ * @description Read a temporary Cloudflare address from a raw output line
+ * @summary Accepts only HTTPS and one lower-case label of letters, digits and hyphens before
+ * `.trycloudflare.com`, never `api.`.
+ * @param {string} line - raw child output line, before any redaction.
+ * @return {string | undefined} the host name, or undefined when the line names none.
+ * @function quickTunnelAddress
+ * @category Plugins
+ */
+export function quickTunnelAddress(line: string): string | undefined {
+  const match = /https:\/\/([a-z0-9-]+)\.trycloudflare\.com(?=$|[^a-z0-9.-])/.exec(line);
+  if (!match || match[1] === "api") return undefined;
+  return `${match[1]}${QUICK_TUNNEL_SUFFIX}`;
+}
 
 /** One official file offered for download. */
 export interface CloudflaredRelease {
@@ -208,10 +229,16 @@ export interface CloudflareWayOptions {
   readonly startTimeoutMs?: number;
   /** File written with `0600`, holding only `no-autoupdate: true`. */
   readonly configPath: string;
-  /** Domain of the named tunnel, one lower-case DNS name. */
+  /** Domain of the named tunnel, one lower-case DNS name; not used by the temporary address. */
   readonly hostname: string;
-  /** Token from the vault; given to the child only by its environment. */
+  /** Token from the vault; given to the child only by its environment; not used by the temporary address. */
   readonly token?: string;
+  /** Tunnel kind; the temporary address is `quick`. */
+  readonly tunnel?: RemoteTunnel;
+  /** Pinned sha-256 of the downloaded program, checked again before each run. */
+  readonly downloadedSha256?: string;
+  /** Test hook for the WebSocket capability of this Node. */
+  readonly websocketSupport?: () => string | undefined;
 }
 
 function missingProgram(platform: NodeJS.Platform): RemoteMissing {
@@ -244,6 +271,14 @@ function missingDomain(): RemoteMissing {
     code: "domain",
     message: "The Cloudflare tunnel domain is missing or not valid.",
     instruction: "Type one DNS name in lower case, without scheme, port or path.",
+  };
+}
+
+function missingWebsocket(): RemoteMissing {
+  return {
+    code: "websocket",
+    message: `The temporary address carries live updates over WebSocket, which this Node cannot take; use Node ${WEBSOCKET_NODE_RANGE}.`,
+    instruction: `Use Node ${WEBSOCKET_NODE_RANGE}`,
   };
 }
 
@@ -290,13 +325,13 @@ function cloudflareLimitKey(headers: WayHeaders): string {
 }
 
 /**
- * @description The Cloudflare named-tunnel way/**
- * @description The Cloudflare named-tunnel way
+ * @description The Cloudflare tunnel way
  * @summary Starts the pinned `cloudflared` for the entry with an own configuration
- * file and the token only in the child environment. The domain, token and
- * program are checked with no child; readiness is the first registered
- * connection; a leftover child is ended only when it carries our owner
- * variable and its parent is gone.
+ * file. The named tunnel takes the token only in the child environment and its domain;
+ * the temporary address asks for no account and reads the name from the box of the
+ * program. Readiness is the first registered connection (and, for the temporary address,
+ * the address too); a leftover child is ended only when it carries our owner marker and
+ * the server that owns it is gone.
  * @class CloudflareWay
  * @category Plugins
  */
@@ -310,6 +345,19 @@ export class CloudflareWay implements ConnectionWay {
   constructor(private readonly options: CloudflareWayOptions) {
     this.platform = options.platform ?? process.platform;
     this.startTimeoutMs = options.startTimeoutMs ?? CLOUDFLARED_START_TIMEOUT_MS;
+  }
+
+  private get quick(): boolean {
+    return this.options.tunnel === "quick";
+  }
+
+  private downloadedTrusted(binary: string): boolean {
+    if (!this.options.downloadedSha256 || binary !== this.options.downloadedBinary) return true;
+    try {
+      return createHash("sha256").update(readFileSync(binary)).digest("hex") === this.options.downloadedSha256;
+    } catch {
+      return false;
+    }
   }
 
   /** The command found on `PATH`, else the downloaded one, else the given one. */
@@ -332,7 +380,7 @@ export class CloudflareWay implements ConnectionWay {
     if (this.options.downloadedBinary) {
       try {
         accessSync(this.options.downloadedBinary, constants.X_OK);
-        return this.options.downloadedBinary;
+        if (this.downloadedTrusted(this.options.downloadedBinary)) return this.options.downloadedBinary;
       } catch {
         // not installed yet
       }
@@ -349,6 +397,11 @@ export class CloudflareWay implements ConnectionWay {
   async inspect(entryPort: number): Promise<WayInspection> {
     void entryPort;
     if (!this.findBinary()) return { missing: missingProgram(this.platform) };
+    if (this.quick) {
+      const unavailable = (this.options.websocketSupport ?? nodeWebsocketSupport)();
+      if (unavailable !== undefined) return { missing: missingWebsocket() };
+      return { publicPort: 443 };
+    }
     if (!this.options.token) return { missing: missingToken() };
     const hostname = this.options.hostname.trim();
     if (!isDnsName(hostname)) return { missing: missingDomain() };
@@ -367,10 +420,18 @@ export class CloudflareWay implements ConnectionWay {
     }
     const binary = this.findBinary();
     if (!binary) return { ok: false, state: "missing", missing: missingProgram(this.platform) };
-    const token = this.options.token;
-    if (!token) return { ok: false, state: "missing", missing: missingToken() };
-    const hostname = (request.hostname ?? this.options.hostname).trim();
-    if (!isDnsName(hostname)) return { ok: false, state: "missing", missing: missingDomain() };
+    if (this.quick) {
+      const unavailable = (this.options.websocketSupport ?? nodeWebsocketSupport)();
+      if (unavailable !== undefined) {
+        return { ok: false, state: "missing", missing: missingWebsocket() };
+      }
+    }
+    const token = this.quick ? undefined : this.options.token;
+    if (!this.quick && !token) return { ok: false, state: "missing", missing: missingToken() };
+    const hostname = this.quick ? "" : (request.hostname ?? this.options.hostname).trim();
+    if (!this.quick && !isDnsName(hostname)) {
+      return { ok: false, state: "missing", missing: missingDomain() };
+    }
     await this.endLeftover(binary);
     if (request.signal?.aborted) {
       return { ok: false, state: "failed", reason: "The start was cancelled" };
@@ -385,8 +446,8 @@ export class CloudflareWay implements ConnectionWay {
     }
     const env = {
       ...tunnelOverrides,
-      TUNNEL_TOKEN: token,
-      HARNESS_REMOTE_CHILD_OWNER: this.owner,
+      ...(token ? { TUNNEL_TOKEN: token } : {}),
+      HARNESS_REMOTE_CHILD_OWNER: childOwnerMarker(this.owner),
     };
     const args = [
       "tunnel",
@@ -399,8 +460,14 @@ export class CloudflareWay implements ConnectionWay {
       "127.0.0.1:0",
       "--grace-period",
       "2s",
-      "run",
     ];
+    if (this.quick) {
+      args.push("--url", `http://127.0.0.1:${request.entryPort}`);
+    } else {
+      args.push("run");
+    }
+    let quickHost: string | undefined;
+    let registered = false;
     const result = await spawnForegroundChild({
       binary,
       args,
@@ -411,11 +478,17 @@ export class CloudflareWay implements ConnectionWay {
         helpers.lastErrorLine() ||
         `Cloudflare did not start serving within ${Math.round(this.startTimeoutMs / 1000)} s`,
       ...(request.signal ? { signal: request.signal } : {}),
-      secrets: [token],
-      onLine: (line): ChildLineDecision =>
-        line.includes("Registered tunnel connection")
+      ...(token ? { secrets: [token] } : {}),
+      onLine: (line): ChildLineDecision => {
+        if (this.quick) {
+          if (!quickHost) quickHost = quickTunnelAddress(line);
+          if (line.includes("Registered tunnel connection")) registered = true;
+          return quickHost && registered ? { kind: "ready" } : { kind: "continue" };
+        }
+        return line.includes("Registered tunnel connection")
           ? { kind: "ready" }
-          : { kind: "continue" },
+          : { kind: "continue" };
+      },
       onExit: ({ code, signal, output }, helpers): WayNotStarted => ({
         ok: false,
         state: "failed",
@@ -430,11 +503,24 @@ export class CloudflareWay implements ConnectionWay {
         return {
           ok: false,
           state: "failed",
-          reason: `Cloudflare could not start: ${redactLine(error.message, [token])}`,
+          reason: `Cloudflare could not start: ${redactLine(error.message, token ? [token] : [])}`,
         };
       },
     });
     if (!result.ok) return result;
+    if (this.quick) {
+      if (!quickHost) {
+        await result.child.stop().catch(() => undefined);
+        return { ok: false, state: "failed", reason: "Cloudflare gave no temporary address" };
+      }
+      return {
+        ok: true,
+        hostname: quickHost,
+        publicPort: 443,
+        address: `https://${quickHost}`,
+        child: result.child,
+      };
+    }
     return {
       ok: true,
       hostname,
@@ -453,6 +539,7 @@ export class CloudflareWay implements ConnectionWay {
    */
   hosts(hostname: string, publicPort: number): readonly string[] {
     void publicPort;
+    if (!hostname) return [];
     return [hostname];
   }
 
@@ -507,6 +594,19 @@ export class CloudflareWay implements ConnectionWay {
   identityOf(headers: WayHeaders): null {
     void headers;
     return null;
+  }
+
+  /**
+   * @description End a child of this program a dead server left behind
+   * @param {number} entryPort - unused by Cloudflare; kept for the way contract.
+   * @return {Promise<number>} how many children were ended.
+   * @method
+   */
+  async sweepLeftover(entryPort: number): Promise<number> {
+    void entryPort;
+    const binary = this.findBinary();
+    if (!binary) return 0;
+    return this.endLeftover(binary);
   }
 
   private async endLeftover(binary: string): Promise<number> {

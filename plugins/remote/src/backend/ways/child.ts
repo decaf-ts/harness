@@ -324,6 +324,64 @@ export interface LeftoverOptions {
   readonly owner?: string;
 }
 
+function startTimeOf(procRoot: string, pid: number): string | undefined {
+  try {
+    const stat = readFileSync(join(procRoot, String(pid), "stat"), "utf8");
+    const close = stat.lastIndexOf(")");
+    if (close < 0) return undefined;
+    const fields = stat.slice(close + 1).trim().split(/\s+/);
+    return fields[19] || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function markerStartTime(): string {
+  return startTimeOf("/proc", process.pid) ?? String(process.pid);
+}
+
+/**
+ * @description The owner marker a way gives its child
+ * @summary Holds this way's owner token, and the pid and start time of the server that owns the child,
+ * so a child left behind after the server dies is recognised even when a session manager adopts it.
+ * @param {string} owner - owner token of the way instance.
+ * @return {string} the value of `HARNESS_REMOTE_CHILD_OWNER`.
+ * @function childOwnerMarker
+ * @category Plugins
+ */
+export function childOwnerMarker(owner: string): string {
+  return `${owner}|${process.pid}|${markerStartTime()}`;
+}
+
+function ownerAlive(procRoot: string, markerPid: number | undefined, markerStart: string | undefined): boolean | undefined {
+  if (markerPid === undefined || markerStart === undefined) return undefined;
+  const start = startTimeOf(procRoot, markerPid);
+  if (!start) return false;
+  if (start !== markerStart) return false;
+  try {
+    const stat = readFileSync(join(procRoot, String(markerPid), "stat"), "utf8");
+    const close = stat.lastIndexOf(")");
+    const state = close >= 0 ? stat.slice(close + 1).trim().split(/\s+/)[0] : "";
+    if (state === "Z" || state === "X") return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+function parseOwnerMarker(value: string): { owner: string; pid?: number; start?: string } {
+  const parts = value.split("|");
+  if (parts.length >= 3) {
+    const pid = Number(parts[1]);
+    return {
+      owner: parts[0],
+      ...(Number.isInteger(pid) && pid > 0 ? { pid } : {}),
+      start: parts[2],
+    };
+  }
+  return { owner: value };
+}
+
 function parentAlive(procRoot: string, entry: string, pid: number): boolean {
   let stat: string;
   try {
@@ -337,12 +395,17 @@ function parentAlive(procRoot: string, entry: string, pid: number): boolean {
   const parent = Number(fields[1]);
   if (!Number.isInteger(parent) || parent <= 1) return false;
   if (parent === pid) return false;
+  const parentStart = startTimeOf(procRoot, parent);
+  if (!parentStart) return false;
   try {
-    process.kill(parent, 0);
-    return true;
+    const parentStat = readFileSync(join(procRoot, String(parent), "stat"), "utf8");
+    const parentClose = parentStat.lastIndexOf(")");
+    const parentState = parentClose >= 0 ? parentStat.slice(parentClose + 1).trim().split(/\s+/)[0] : "";
+    if (parentState === "Z" || parentState === "X") return false;
   } catch {
-    return existsSync(join(procRoot, String(parent)));
+    return false;
   }
+  return true;
 }
 
 async function waitGone(procRoot: string, pid: number, timeoutMs: number): Promise<void> {
@@ -404,9 +467,13 @@ export async function endLeftoverChildren(options: LeftoverOptions): Promise<num
     }
     if (options.requireOwnerMarker && !marker) continue;
     if (marker) {
-      const owner = marker.slice("HARNESS_REMOTE_CHILD_OWNER=".length);
-      if (owner !== options.owner && parentAlive(procRoot, entry, pid)) continue;
-      if (options.requireOwnerMarker && parentAlive(procRoot, entry, pid)) continue;
+      const parsed = parseOwnerMarker(marker.slice("HARNESS_REMOTE_CHILD_OWNER=".length));
+      const alive = ownerAlive(procRoot, parsed.pid, parsed.start);
+      if (alive === true) continue;
+      if (alive === undefined) {
+        if (parsed.owner !== options.owner && parentAlive(procRoot, entry, pid)) continue;
+        if (options.requireOwnerMarker && parentAlive(procRoot, entry, pid)) continue;
+      }
     }
     try {
       process.kill(pid, "SIGTERM");

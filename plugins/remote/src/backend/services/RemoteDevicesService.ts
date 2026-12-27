@@ -5,9 +5,11 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { RemoteAccess, RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { RemoteDevice } from "../models/RemoteDevice.js";
 import {
+  RemoteError,
   RemoteLimitError,
   RemoteValidationError,
 } from "../../shared/errors.js";
+import { addressGroup } from "../ways/way.js";
 import type {
   RemoteDeviceView,
   RemoteRequestView,
@@ -78,6 +80,8 @@ interface EnterRecord {
   readonly createdAt: number;
   readonly expiresAt: number;
   state: RequestState;
+  /** Whether admitting this request needs the phone code; fixed when it is made. */
+  readonly needsCode: boolean;
   /** The single admission in progress for this request, when any. */
   admitting?: Promise<boolean>;
   /** Wrong codes typed by the owner when admitting under Cloudflare. */
@@ -155,6 +159,7 @@ export class RemoteDevicesService extends Service {
   private loaded = false;
   private loading?: Promise<void>;
   private disconnect?: (visitorId: string) => void;
+  private hostActive?: (host: string) => boolean;
   private persistence?: ModelService<RemoteDevice>;
 
   constructor() {
@@ -164,6 +169,11 @@ export class RemoteDevicesService extends Service {
   /** Tells the service how to end the open connections of a device. */
   configureDisconnect(disconnect: (visitorId: string) => void): void {
     this.disconnect = disconnect;
+  }
+
+  /** Tells the service whether an address is still open before a new device row stays. */
+  configureHostActive(check: ((host: string) => boolean) | undefined): void {
+    this.hostActive = check;
   }
 
   /**
@@ -200,6 +210,14 @@ export class RemoteDevicesService extends Service {
       expiresAt: now + DEVICE_TTL_MS,
     });
     await this.repo().create(device, ...args);
+    if (this.hostActive && !this.hostActive(host)) {
+      try {
+        await this.repo().delete(device.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+      throw new RemoteError("The address ended before the device entered", "RemoteAddressEndedError", 409);
+    }
     this.devices.set(device.id, device);
     this.scheduleExpiry(device);
     return cookie;
@@ -292,9 +310,10 @@ export class RemoteDevicesService extends Service {
   reserveRequestSlot(): () => void {
     const now = Date.now();
     this.pruneRequests(now);
-    const waiting = [...this.requests.values()].filter((row) => row.state === "waiting").length;
-    if (waiting + this.reserved >= MAX_WAITING_REQUESTS) {
-      throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
+    while (this.waitingCount() + this.reserved >= MAX_WAITING_REQUESTS) {
+      if (!this.expireOldestWaiting()) {
+        throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
+      }
     }
     this.reserved += 1;
     let released = false;
@@ -324,21 +343,34 @@ export class RemoteDevicesService extends Service {
       identity?: string | null;
       reservedSlot?: boolean;
       limitKey?: string | null;
+      needsCode?: boolean;
     } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; code: string }> {
     const clean = cleanLabel(label);
     const now = Date.now();
     this.pruneRequests(now);
-    const deviceKey =
-      options.limitKey?.trim() || address?.trim() || options.deviceKey?.trim() || "door";
-    const waiting = [...this.requests.values()].filter((row) => row.state === "waiting");
-    const held = options.reservedSlot ? 1 : 0;
-    if (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
-      throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
-    }
+    const limitKey = options.limitKey?.trim();
+    const addressKey = address?.trim();
+    const deviceKey = limitKey
+      ? addressGroup(limitKey)
+      : addressKey
+        ? addressGroup(addressKey)
+        : options.deviceKey?.trim() || "door";
+    const waiting = [...this.requests.values()]
+      .filter((row) => row.state === "waiting")
+      .sort((a, b) => a.createdAt - b.createdAt);
     if (waiting.filter((row) => row.deviceKey === deviceKey).length >= MAX_WAITING_PER_DEVICE) {
       throw new RemoteLimitError(`At most ${MAX_WAITING_PER_DEVICE} requests may wait from one device`);
+    }
+    const held = options.reservedSlot ? 1 : 0;
+    while (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
+      const oldest = waiting.shift();
+      if (!oldest) {
+        throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
+      }
+      oldest.state = "expired";
+      oldest.cookie = undefined;
     }
     const id = randomBytes(16).toString("base64url");
     const code = requestCode();
@@ -352,6 +384,7 @@ export class RemoteDevicesService extends Service {
       createdAt: now,
       expiresAt: now + REQUEST_TTL_MS,
       state: "waiting",
+      needsCode: options.needsCode === true,
       wrongAdmitCodes: 0,
     };
     this.requests.set(id, record);
@@ -411,7 +444,7 @@ export class RemoteDevicesService extends Service {
       record.state = "denied";
       return true;
     }
-    if (context.requireCode) {
+    if (record.needsCode || context.requireCode) {
       const candidate = typeof context.code === "string" ? context.code.trim().toUpperCase() : "";
       const expected = record.code;
       const same =
@@ -430,13 +463,26 @@ export class RemoteDevicesService extends Service {
     const work = (async (): Promise<boolean> => {
       await this.ensureLoaded(...args);
       if (record.state !== "waiting") return true;
-      const cookie = await this.createDevice(
-        record.label,
-        context.way,
-        context.host,
-        context.enteredBy ?? "owner",
-        ...args
-      );
+      let cookie: string;
+      try {
+        cookie = await this.createDevice(
+          record.label,
+          context.way,
+          context.host,
+          context.enteredBy ?? "owner",
+          ...args
+        );
+      } catch (error: unknown) {
+        if (record.state === "waiting") {
+          record.state = "expired";
+          record.cookie = undefined;
+        }
+        throw error;
+      }
+      if (record.state !== "waiting") {
+        await this.leave(cookie, ...args).catch(() => undefined);
+        return false;
+      }
       record.state = "admitted";
       record.cookie = cookie;
       const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);
@@ -451,8 +497,91 @@ export class RemoteDevicesService extends Service {
     }
   }
 
+  /**
+   * @description End every waiting request when its address closes
+   * @return {number} how many requests were ended.
+   * @method
+   */
+  endWaiting(): number {
+    const now = Date.now();
+    this.pruneRequests(now);
+    let ended = 0;
+    for (const record of this.requests.values()) {
+      if (record.state !== "waiting") continue;
+      record.state = "expired";
+      record.cookie = undefined;
+      ended += 1;
+    }
+    return ended;
+  }
+
+  /**
+   * @description Put out every device that entered by one address
+   * @summary Ends their open connections first, then deletes their rows.
+   * @param {string} host - the address that ended.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<string[]>} ids of the devices put out.
+   * @method
+   */
+  async revokeByHost(host: string, ...args: MaybeContextualArg<any>): Promise<string[]> {
+    await this.ensureLoaded(...args);
+    const wanted = host.trim().toLowerCase();
+    if (!wanted) return [];
+    const ids = [...this.devices.values()]
+      .filter((row) => String(row.host ?? "").trim().toLowerCase() === wanted)
+      .map((row) => row.id);
+    return this.removeDevices(ids, ...args);
+  }
+
+  /**
+   * @description Put out every device of a temporary Cloudflare address
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<string[]>} ids of the devices put out.
+   * @method
+   */
+  async revokeTemporary(...args: MaybeContextualArg<any>): Promise<string[]> {
+    await this.ensureLoaded(...args);
+    const ids = [...this.devices.values()]
+      .filter((row) => String(row.host ?? "").trim().toLowerCase().endsWith(".trycloudflare.com"))
+      .map((row) => row.id);
+    return this.removeDevices(ids, ...args);
+  }
+
+  private async removeDevices(ids: string[], ...args: MaybeContextualArg<any>): Promise<string[]> {
+    for (const id of ids) {
+      this.devices.delete(id);
+      this.visitors.delete(id);
+      this.clearTimer(id);
+      this.disconnect?.(id);
+    }
+    for (const id of ids) {
+      try {
+        await this.repo().delete(id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
+    return ids;
+  }
+
+  private waitingCount(): number {
+    return [...this.requests.values()].filter((row) => row.state === "waiting").length;
+  }
+
+  private expireOldestWaiting(): boolean {
+    let oldest: EnterRecord | undefined;
+    for (const record of this.requests.values()) {
+      if (record.state !== "waiting") continue;
+      if (!oldest || record.createdAt < oldest.createdAt) oldest = record;
+    }
+    if (!oldest) return false;
+    oldest.state = "expired";
+    oldest.cookie = undefined;
+    return true;
+  }
+
   /** Waiting requests, each with the time it has left. */
-  waitingViews(): RemoteRequestView[] {
+  waitingViews(includeCode = true): RemoteRequestView[] {
     const now = Date.now();
     this.expireRequests(now);
     return [...this.requests.values()]
@@ -463,7 +592,7 @@ export class RemoteDevicesService extends Service {
         label: row.label,
         address: row.address,
         ...(row.identity ? { identity: row.identity } : {}),
-        code: row.code,
+        ...(includeCode ? { code: row.code } : {}),
         createdAt: row.createdAt,
         expiresAt: row.expiresAt,
         timeLeftMs: Math.max(0, row.expiresAt - now),
@@ -521,21 +650,7 @@ export class RemoteDevicesService extends Service {
    */
   async revokeAll(...args: MaybeContextualArg<any>): Promise<string[]> {
     await this.ensureLoaded(...args);
-    const ids = [...this.devices.keys()];
-    for (const id of ids) {
-      this.devices.delete(id);
-      this.visitors.delete(id);
-      this.clearTimer(id);
-      this.disconnect?.(id);
-    }
-    for (const id of ids) {
-      try {
-        await this.repo().delete(id, ...args);
-      } catch (error: unknown) {
-        if (!(error instanceof NotFoundError)) throw error;
-      }
-    }
-    return ids;
+    return this.removeDevices([...this.devices.keys()], ...args);
   }
 
   /**

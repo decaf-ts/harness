@@ -50,4 +50,15 @@ Remote control of the harness of this computer from another device.
   configuration it created.
 - `tailscale` is never installed, never signed in and never run with `sudo`; a missing piece is shown with its command or link.
   `cloudflared` is pinned to 2026.12.2 with its official sha-256 and size; its download starts only with the acceptance,
-  never runs on macOS, and a failed or cancelled download leaves no file.
+  never runs on macOS, a failed or cancelled download leaves no file, and the downloaded program is checked again
+  against its sha-256 before each run.
+- The temporary address (`cloudflare/quick`) starts `cloudflared` with `--url http://127.0.0.1:<port>` and no account,
+  token or domain; the name is read from the raw output box, the entry accepts no host until it is known, and it is on
+  only with an address and `Registered tunnel connection`. When it is absent (Node without WebSocket support) nothing
+  starts and `missing.code` is `websocket`. The port uses the configured one, else a free one. A start of `quick`
+  writes `open = false`; restore never opens it. When it stops, its child ends, the plugin goes off or the server stops,
+  every device of that host is put out, and at startup devices of `.trycloudflare.com` hosts are put out before any
+  entry opens; Tailscale and named-domain devices stay.
+- On a public address plain HTTP gets only a 308 to HTTPS, HTTPS carries HSTS, `/remote/state` leaves out the phone
+  code, and an unauthenticated unfinished body is closed in a few seconds. A failed vault read is reported and retried,
+  never cached as no token. An entry address closure ends its waiting requests, entry code and QR.

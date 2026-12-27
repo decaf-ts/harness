@@ -30,6 +30,7 @@ export interface RemoteMissing {
     | "program"
     | "token"
     | "domain"
+    | "websocket"
     | "failed";
   readonly message: string;
   /** The command the user runs, when one fixes it. */
@@ -60,8 +61,8 @@ export interface RemoteRequestView {
   readonly address: string | null;
   /** Name Tailscale proved for the connection (its official identity header), when present. */
   readonly identity?: string | null;
-  /** Short code shown on both screens so the owner recognises the phone. */
-  readonly code: string;
+  /** Short code shown on the phone and the computer; absent under Cloudflare's public door. */
+  readonly code?: string;
   readonly createdAt: number;
   readonly expiresAt: number;
   readonly timeLeftMs: number;

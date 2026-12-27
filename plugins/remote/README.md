@@ -12,8 +12,12 @@ A phone enters by "Ask to enter", by the one-use QR code (120 s) or by the 8-dig
   through the pinned `cloudflared` named tunnel (token in the vault, given by its environment; the public address needs
   `{ accepted: true }` after the notice). A device asks to enter on the sign-in page; the owner admits or denies it in
   Settings > Remote control (under Cloudflare, admitting asks the code shown on the phone).
-- The entry is public under Cloudflare: every answer leaves with `private` or an already safe cache directive, the owner sees
-  no Tailscale identity or address, and the limits count `cf-connecting-ip` (IPv6 by its first 64 bits) or the shared key.
+- The entry is public under Cloudflare: every answer leaves with `private` or an already safe cache directive, plain HTTP
+  only redirects to HTTPS (HSTS on HTTPS), the owner sees no Tailscale identity or address, and the limits count
+  `cf-connecting-ip` (IPv6 by its first 64 bits) or the shared key.
+- The temporary address works with no account or domain (`--url http://127.0.0.1:<port>`), shows the
+  `https://<words>.trycloudflare.com` Cloudflare gives, forces WebSocket for the page, puts its devices out when it
+  closes or the server restarts, and never restores itself. A Node without WebSocket support does not start it.
   Every entry answer forbids being framed by another site (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), and
   the application's own previews stay allowed. `cloudflared` is offered for download with its version, source and size
   when missing, and never downloaded on macOS.

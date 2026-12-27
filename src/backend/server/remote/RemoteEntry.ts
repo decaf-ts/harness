@@ -15,6 +15,7 @@ import {
   withRemoteVisitor,
   type RemoteVisitor,
 } from "@decaf-ts/harness-plugin-sdk/shared";
+import type { ConnectionType } from "../../../shared/updates";
 import { HarnessError } from "../../../shared/errors";
 import { withHarnessContext } from "../../core/context";
 import {
@@ -73,6 +74,8 @@ export interface RemoteEntryOptions {
   readonly clientRoot?: string;
   /** Time of silence before an SSE comment; tests lower it. */
   readonly sseCommentMs?: number;
+  /** Connection type forced in the page served by this entry (temporary Cloudflare address). */
+  readonly connection?: ConnectionType;
   /** Application to forward to; defaults to the one attached to the service. */
   readonly app?: RemoteEntryApp;
 }
@@ -261,7 +264,23 @@ function frameAncestorsSelf(value: unknown): string {
  * in a frame of another site (`frame-ancestors 'self'` and `X-Frame-Options:
  * SAMEORIGIN`; the application's own previews use iframes of the same origin).
  */
-function installEntryHeaders(response: ServerResponse): void {
+function forwardedScheme(request: IncomingMessage): "http" | "https" | undefined {
+  const visitor = request.headers["cf-visitor"];
+  if (typeof visitor === "string" && visitor.trim().length) {
+    try {
+      const parsed = JSON.parse(visitor) as { scheme?: unknown };
+      if (parsed?.scheme === "http" || parsed?.scheme === "https") return parsed.scheme;
+    } catch {
+      // ignore malformed cf-visitor
+    }
+  }
+  const raw = request.headers["x-forwarded-proto"];
+  const proto = (Array.isArray(raw) ? raw[0] : raw ?? "").split(",", 1)[0].trim().toLowerCase();
+  if (proto === "http" || proto === "https") return proto;
+  return undefined;
+}
+
+function installEntryHeaders(response: ServerResponse, request?: IncomingMessage): void {
   const original = response.writeHead.bind(response);
   response.writeHead = ((...args: any[]): any => {
     let headersIndex = -1;
@@ -285,6 +304,9 @@ function installEntryHeaders(response: ServerResponse): void {
     set("cache-control", privateCacheValue(current("cache-control")));
     set("content-security-policy", frameAncestorsSelf(current("content-security-policy")));
     set("x-frame-options", "SAMEORIGIN");
+    if (!request || forwardedScheme(request) !== "http") {
+      set("strict-transport-security", "max-age=31536000; includeSubDomains");
+    }
     if (headers && headersIndex >= 0) args[headersIndex] = headers;
     return (original as (...call: any[]) => any)(...args);
   }) as typeof response.writeHead;
@@ -541,7 +563,10 @@ export class RemoteEntry extends Service {
         // index.html is written anew for each answer, so its compressed form is not kept.
         compressResponse(request, response, isHtml ? undefined : compressedPage);
         if (served.body !== undefined && isHtml) {
-          const body = Buffer.from(injectRemoteApi(served.body.toString("utf8")), "utf8");
+          const body = Buffer.from(
+            injectRemoteApi(served.body.toString("utf8"), options.connection ? { connection: options.connection } : {}),
+            "utf8"
+          );
           response.setHeader("content-length", String(body.byteLength));
           response.end(body);
           return;
@@ -597,6 +622,17 @@ export class RemoteEntry extends Service {
       if ("refuse" in verdict) {
         sendJson(response, verdict.refuse, "Forbidden", "Forbidden");
         return;
+      }
+      if (forwardedScheme(request) === "http") {
+        response.statusCode = 308;
+        response.setHeader("location", `https://${String(request.headers.host ?? "")}${rawUrl}`);
+        response.setHeader("connection", "close");
+        response.setHeader("content-length", "0");
+        response.end();
+        return;
+      }
+      if (!verdict.visitor) {
+        request.setTimeout(3_000, () => request.destroy());
       }
       const signInPath = path === "/sign-in" || path.startsWith("/sign-in/");
       if (signInPath && options.answer) {
@@ -686,7 +722,7 @@ export class RemoteEntry extends Service {
     };
 
     const server = createServer((request, response) => {
-      installEntryHeaders(response);
+      installEntryHeaders(response, request);
       void handler(request, response).catch((error: unknown) => {
         entryLog.error(`Remote entry request failed: ${(error as Error)?.message ?? String(error)}`);
         sendJson(response, 500, "The remote entry failed", "Internal Server Error");
