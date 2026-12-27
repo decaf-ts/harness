@@ -12,6 +12,7 @@ import {
   Component,
   ElementRef,
   inject,
+  input,
   signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
@@ -27,6 +28,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { HarnessHomeState } from "@decaf-ts/harness/shared";
 import { firstValueFrom } from "rxjs";
+import { DcfHarnessSettingsItemComponent } from "../settings/item/item.component";
 import { HARNESS_UI_API_BASE } from "../../api/harness-api.service";
 import { harnessErrorMessage } from "../../api/errors";
 import { harnessHomeRowTheme } from "./theme";
@@ -51,6 +53,10 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
  * "Save" and "Cancel"; a save stores the folder for the next start and shows
  * the folder in use beside the folder after the restart. A refused path shows
  * its text under the field; a failed copy and a read failure show an alert.
+ * With `bordered` (the onboarding step) it is a bordered box of its own; without
+ * it (Settings > General) it is one more `ngx-decaf-harness-settings-item` row
+ * of the card: same padding, label, helper and divider, and its control at the
+ * right edge of the other controls.
  * @class DcfHarnessHomeRowComponent
  * @category Harness UI
  */
@@ -66,6 +72,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfTranslatePipe,
+    DcfHarnessSettingsItemComponent,
   ],
   templateUrl: "./home-row.component.html",
   styleUrl: "./home-row.component.scss",
@@ -74,6 +81,11 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
 export class DcfHarnessHomeRowComponent {
   /** Theme slots of the row. */
   readonly theme: IHarnessHomeRowTheme = harnessHomeRowTheme;
+  /**
+   * Whether the row is the bordered box of the onboarding step. Without it the
+   * row is one settings item of the card (Settings > General).
+   */
+  readonly bordered = input(false);
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(HARNESS_UI_API_BASE)}/harness-home`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

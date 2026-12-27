@@ -94,11 +94,19 @@
     .prefs { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; color: var(--dcf-harness-fg-muted); font-size: 12px; }
     .pref { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; }
 
-    /* Settings card */
-    .settings-page { width: 100%; max-width: 880px; margin: 0 auto; padding: 32px 16px; display: flex; flex-direction: column; gap: 16px; }
+    /* Settings card: card flush, rows as the settings item (px-6 py-4, label/helper left, control right) */
+    .settings-page { width: 100%; max-width: 934px; margin: 0 auto; padding: 32px 16px; display: flex; flex-direction: column; gap: 16px; }
     .settings-title { margin: 0; font-size: 22px; font-weight: 600; }
-    .settings-card { border-radius: 14px; border: 1px solid var(--dcf-harness-color-border); background: var(--dcf-harness-card-background); padding: 20px; box-shadow: var(--dcf-harness-shadow-theme-sm); display: flex; flex-direction: column; gap: 12px; }
-    .settings-card h3 { margin: 0; font-size: 16px; font-weight: 600; }
+    .settings-sub { margin: 0; font-size: 14px; font-weight: 500; color: var(--dcf-harness-fg-muted); }
+    .settings-card { border-radius: 14px; border: 1px solid var(--dcf-harness-color-border); background: var(--dcf-harness-card-background); box-shadow: var(--dcf-harness-shadow-theme-sm); display: flex; flex-direction: column; overflow: hidden; }
+    .s-item { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); align-items: center; column-gap: 16px; row-gap: 8px; width: 100%; padding: 16px 24px; border-bottom: 1px solid var(--dcf-harness-color-border); }
+    .s-item:last-child { border-bottom: 0; }
+    .s-text { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+    .s-label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--dcf-harness-fg); }
+    .s-helper { margin: 0; font-size: 12px; line-height: 16px; color: var(--dcf-harness-fg-muted); }
+    .s-control { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 8px; }
+    .s-select { width: 100%; height: 36px; border-radius: 8px; border: 1px solid var(--dcf-harness-color-border); padding: 0 12px; background: var(--dcf-harness-card-background); display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+    .s-item .home-path { margin-top: 2px; }
     .hidden { display: none; }
     @media (max-width: 639px) {
       .page { padding: 32px 16px; }
@@ -178,12 +186,12 @@
 
   <main class="settings-page" id="settings" style="display:none">
     <h1 class="settings-title">Configurações</h1>
+    <p class="settings-sub">Preferências</p>
     <section class="settings-card">
-      <h3>Geral</h3>
       <div id="settings-home"></div>
-      <div class="field">
-        <label class="label">Idioma</label>
-        <div class="select"><span>Português (Brasil)</span><span aria-hidden="true">▾</span></div>
+      <div class="s-item" data-row="idioma">
+        <div class="s-text"><span class="s-label">Idioma <span class="required">*</span></span><p class="s-helper">Escolha o idioma da interface.</p></div>
+        <div class="s-control"><div class="s-select"><span>Português (Brasil)</span><span aria-hidden="true">▾</span></div></div>
       </div>
     </section>
   </main>
@@ -250,10 +258,53 @@
       return "";
     }
 
+    function settingsItemHtml(mode) {
+      const text = (body) => `
+        <div class="s-item" data-testid="home-row">
+          <div class="s-text">
+            <span class="s-label">Pasta global</span>
+            <p class="s-helper">Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar.</p>
+            ${body}
+          </div>
+          <div class="s-control">${mode === "closed" ? `<button type="button" class="btn outline small">Alterar</button>` : ""}</div>
+        </div>`;
+      if (mode === "closed") return text(`<span class="home-path">/home/voce/.decaf-harness</span>`);
+      if (mode === "readonly") return text(`<span class="home-path">/home/voce/.decaf-harness</span><p class="s-helper">Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui.</p>`);
+      if (mode === "open" || mode === "refused") {
+        return `
+        <div class="s-item" data-testid="home-row">
+          <div class="s-text">
+            <span class="s-label">Pasta global</span>
+            <p class="s-helper">Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar.</p>
+            <div class="field">
+              <label class="label">Nova pasta</label>
+              <div class="input ${mode === "refused" ? "error" : "placeholder"}">${mode === "refused" ? "/home/voce/projetos/loja" : "/home/voce/harness-home"}</div>
+              ${mode === "refused" ? `<p class="error">Esta pasta está dentro de um workspace. Escolha outra pasta.</p>` : ""}
+              <p class="helper">Passa a valer quando o app reiniciar. A pasta atual continua onde está.</p>
+            </div>
+          </div>
+          <div class="s-control">
+            <button type="button" class="btn solid small">Salvar</button>
+            <button type="button" class="btn clear small">Cancelar</button>
+          </div>
+        </div>`;
+      }
+      if (mode === "restart" || mode === "failed") {
+        return text(`
+          <div class="home-pairs">
+            <div class="home-pair"><span>Em uso</span><span class="home-path">/home/voce/.decaf-harness</span></div>
+            <div class="home-pair"><span>Depois de reiniciar</span><span class="home-path">/home/voce/harness-home</span></div>
+          </div>
+          <p class="s-helper">Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá.</p>
+          ${mode === "failed" ? `<div class="alert" role="alert">Não foi possível mudar para /home/voce/harness-home: permissão negada. A pasta atual continua em uso.</div>` : ""}`);
+      }
+      return "";
+    }
+
     if (state === "settings-closed" || state === "settings-open" || state === "settings-readonly" || state === "settings-restart" || state === "settings-failed") {
       settings.style.display = "flex";
       const mode = state.replace("settings-", "");
-      document.getElementById("settings-home").innerHTML = rowHtml(mode);
+      document.getElementById("settings-home").innerHTML = settingsItemHtml(mode);
     } else {
       onboarding.style.display = "flex";
       if (state !== "step") {

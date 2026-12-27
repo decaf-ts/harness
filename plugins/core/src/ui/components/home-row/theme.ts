@@ -31,6 +31,7 @@ export interface HomeRowErrorText {
  * @property {string} pair - One labelled path.
  * @property {string} pairLabel - Label of a path ("In use", "After restart").
  * @property {string} button - `normal-case!` for the buttons the kit capitalises on every word.
+ * @property {string} settingsControl - Control column of the settings-item look: the buttons at the right edge.
  * @interface IHarnessHomeRowTheme
  * @memberOf module:harness-core/ui/components/home-row/theme
  */
@@ -49,6 +50,7 @@ export interface IHarnessHomeRowTheme {
   readonly pair: string;
   readonly pairLabel: string;
   readonly button: string;
+  readonly settingsControl: string;
 }
 
 /**
@@ -72,4 +74,5 @@ export const harnessHomeRowTheme = {
   pair: "flex flex-col gap-0.5",
   pairLabel: "text-xs text-[var(--dcf-harness-fg-muted)]",
   button: "normal-case!",
+  settingsControl: "flex w-full flex-wrap items-center justify-end gap-2",
 } as const satisfies IHarnessHomeRowTheme;

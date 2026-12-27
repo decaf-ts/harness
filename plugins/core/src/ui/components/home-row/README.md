@@ -6,6 +6,10 @@ by the onboarding step "Your first workspace" and Settings > General.
 - Reads `GET /harness-home` (`HarnessHomeState` of `@decaf-ts/harness/shared`) and saves a new folder with
   `PUT /harness-home` `{ path }`. The server copies and verifies the folder at the next start; the row never
   copies anything.
+- Two looks through the `bordered` input (one component): without it (default, Settings > General) the row is one
+  `ngx-decaf-harness-settings-item` of the card (same padding, label, helper, divider below and control column at the
+  right edge of the other controls; no border, radius or background of its own); with `bordered` (the onboarding
+  step) it is a bordered box of its own.
 - Closed by default: the name, the description, the current path in the monospace token font and "Change".
   With `HARNESS__HOME` set (`readOnly`) there is no "Change" and the sentence of the environment variable shows.
 - "Change" opens the full path field with "Save" and "Cancel"; a refused path (`400` with `reason`) shows its

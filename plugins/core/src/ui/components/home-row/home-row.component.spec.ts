@@ -44,7 +44,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     fixture.detectChanges();
   };
 
-  async function mount(current: HarnessHomeState): Promise<void> {
+  async function mount(current: HarnessHomeState, bordered = false): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [DcfHarnessHomeRowComponent],
@@ -60,6 +60,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     translate.use("en");
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(DcfHarnessHomeRowComponent);
+    fixture.componentRef.setInput("bordered", bordered);
     fixture.detectChanges();
     http.expectOne("/api/harness-home").flush(current);
     await fixture.whenStable();
@@ -76,32 +77,55 @@ describe("DcfHarnessHomeRowComponent", () => {
   });
 
   it("draws the global folder row closed and open", async () => {
-    await mount(state());
-    expect(find('[data-testid="home-label"]')?.textContent?.trim()).toBe("Global folder");
-    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
-    expect(find('[data-testid="home-path-input"]')).toBeNull();
-    expect(find('[data-testid="home-change"] button')).toBeTruthy();
-    const rendered: HTMLElement[] = Array.from(root().querySelectorAll<HTMLElement>("*"));
-
-    click("home-change");
-    expect(find('[data-testid="home-path-input"]')).toBeTruthy();
-    expect(find('[data-testid="home-hint"]')?.textContent).toContain("restarts");
-    expect(input().value).toBe(DEFAULT_HOME);
-    rendered.push(...Array.from(root().querySelectorAll<HTMLElement>("*")));
-    for (const slot of Object.values(harnessHomeRowTheme)) {
-      if (["pairs", "pair", "pairLabel"].includes(Object.entries(harnessHomeRowTheme).find(([, value]) => value === slot)?.[0] ?? "")) {
-        continue;
+    for (const bordered of [false, true]) {
+      if (bordered) {
+        fixture?.destroy();
+        http?.verify();
       }
-      const tokens = slot.split(/\s+/).filter(Boolean);
-      expect(
-        rendered.some((candidate) => tokens.every((token) => candidate.classList.contains(token))),
-        `theme slot classes: ${slot}`
-      ).toBeTruthy();
-    }
+      await mount(state(), bordered);
+      if (bordered) {
+        expect(find('[data-testid="home-label"]')?.textContent?.trim()).toBe("Global folder");
+        expect(find('[data-testid="home-description"]')).toBeTruthy();
+        expect(find("ngx-decaf-harness-settings-item")).toBeNull();
+      } else {
+        // Settings look: one settings item of the card, no box of its own.
+        expect(find("ngx-decaf-harness-settings-item")).toBeTruthy();
+        expect(find('[data-testid="settings-item-label"]')?.textContent?.trim()).toBe("Global folder");
+        expect(find('[data-testid="settings-item-helper"]')?.textContent).toContain("restarts");
+        expect(find('[data-testid="home-label"]')).toBeNull();
+        expect(find('[data-testid="home-description"]')).toBeNull();
+        expect(
+          Array.from(root().querySelectorAll<HTMLElement>("*")).some((candidate) =>
+            harnessHomeRowTheme.root.split(/\s+/).every((token) => candidate.classList.contains(token))
+          )
+        ).toBe(false);
+      }
+      expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+      expect(find('[data-testid="home-path-input"]')).toBeNull();
+      expect(find('[data-testid="home-change"] button')).toBeTruthy();
+      const rendered: HTMLElement[] = Array.from(root().querySelectorAll<HTMLElement>("*"));
 
-    click("home-cancel");
-    expect(find('[data-testid="home-path-input"]')).toBeNull();
-    expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+      click("home-change");
+      expect(find('[data-testid="home-path-input"]')).toBeTruthy();
+      expect(find('[data-testid="home-hint"]')?.textContent).toContain("restarts");
+      expect(input().value).toBe(DEFAULT_HOME);
+      rendered.push(...Array.from(root().querySelectorAll<HTMLElement>("*")));
+      for (const [name, slot] of Object.entries(harnessHomeRowTheme)) {
+        if (["pairs", "pair", "pairLabel"].includes(name)) continue;
+        if (bordered ? name === "settingsControl" : ["root", "head", "grow", "label", "description", "actions"].includes(name)) {
+          continue;
+        }
+        const tokens = slot.split(/\s+/).filter(Boolean);
+        expect(
+          rendered.some((candidate) => tokens.every((token) => candidate.classList.contains(token))),
+          `theme slot ${name} (bordered=${bordered}): ${slot}`
+        ).toBeTruthy();
+      }
+
+      click("home-cancel");
+      expect(find('[data-testid="home-path-input"]')).toBeNull();
+      expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+    }
   });
 
   it("shows the read-only state set by the environment variable", async () => {
@@ -110,7 +134,8 @@ describe("DcfHarnessHomeRowComponent", () => {
         home: "/custom/from-env",
         source: "env",
         readOnly: true,
-      })
+      }),
+      true
     );
     expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe("/custom/from-env");
     expect(find('[data-testid="home-readonly"]')?.textContent).toContain("HARNESS__HOME");
@@ -118,7 +143,7 @@ describe("DcfHarnessHomeRowComponent", () => {
   });
 
   it("says that a saved change waits for a restart", async () => {
-    await mount(state());
+    await mount(state(), true);
     click("home-change");
     type("/home/you/new-harness-home");
     click("home-save");
@@ -148,7 +173,7 @@ describe("DcfHarnessHomeRowComponent", () => {
   });
 
   it("shows the reason of a refused folder and of a failed copy", async () => {
-    await mount(state());
+    await mount(state(), true);
     click("home-change");
     type("/home/you/project/sub");
     click("home-save");
@@ -169,7 +194,8 @@ describe("DcfHarnessHomeRowComponent", () => {
         pending: "/home/you/new-harness-home",
         restartRequired: true,
         error: "disk full",
-      })
+      }),
+      true
     );
     expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("disk full");
     expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("/home/you/new-harness-home");
