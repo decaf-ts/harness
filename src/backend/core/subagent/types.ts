@@ -91,6 +91,12 @@ export interface SubagentStartRequest {
   systemPrompt?: string;
   maxSteps?: number;
   toolNames?: string[];
+  /**
+   * Agent profile to run in the child conversation; when set the child keeps
+   * the profile id and revision and the agent loop resolves its text, model,
+   * reserves, effort, limits, tools, skills, mode and memory.
+   */
+  agentProfileId?: string;
 }
 
 /**

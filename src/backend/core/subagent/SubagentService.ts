@@ -11,6 +11,10 @@ import type {
 } from "../agent/AgentLoopService";
 import type { LlmResponse } from "../llm/LlmService";
 import type { Session } from "../../../shared/session/models";
+import type { AgentRuntime } from "../../../shared/agents";
+import { PERMISSION_MODE_PRESETS } from "../interaction/types";
+import type { PermissionPresetService } from "../interaction/PermissionPresetService";
+import type { AgentProfileService } from "../studio/AgentProfileService";
 import { SubagentError } from "./errors";
 import {
   registerSubagentEventTypes,
@@ -44,6 +48,8 @@ export interface SubagentDependencies {
   maxDepth?: number;
   defaultProvider?: string;
   maxSteps?: number;
+  /** Agent profile service used when a start names an agent. */
+  profiles?: AgentProfileService;
 }
 
 interface ActiveChild {
@@ -55,6 +61,15 @@ interface ActiveChild {
 }
 
 const DEFAULT_MAX_DEPTH = 1;
+const DEFAULT_AGENT_MAX_STEPS = 8;
+
+function tryService<T>(key: string): T | undefined {
+  try {
+    return Service.get<any>(key) as T;
+  } catch {
+    return undefined;
+  }
+}
 
 function modelIdOf(model: string | AgentModelSelection | undefined): string | undefined {
   if (typeof model === "string") return model.length > 0 ? model : undefined;
@@ -127,6 +142,7 @@ export class SubagentService extends Service {
   private sessionsRef?: SessionLogService;
   private agentsRef?: AgentLoopService;
   private llmRef?: LlmServiceLike;
+  private profilesRef?: AgentProfileService;
   private maxDepthRef = DEFAULT_MAX_DEPTH;
   private defaultProviderRef: string = SPAWN_PROVIDER_NAME;
   private maxStepsRef?: number;
@@ -148,6 +164,11 @@ export class SubagentService extends Service {
     return this.agentsRef ?? this.injectedAgents;
   }
 
+  private profileService(): AgentProfileService | undefined {
+    if (this.profilesRef) return this.profilesRef;
+    return tryService<AgentProfileService>("harness-agent-profiles");
+  }
+
   initialize(
     deps: SubagentDependencies = {},
     ...args: MaybeContextualArg<any>
@@ -156,6 +177,7 @@ export class SubagentService extends Service {
     if (deps.sessions) this.sessionsRef = deps.sessions;
     if (deps.agents) this.agentsRef = deps.agents;
     if (deps.llm) this.llmRef = deps.llm;
+    if (deps.profiles) this.profilesRef = deps.profiles;
     if (deps.maxDepth !== undefined) {
       this.maxDepthRef = assertDepth(deps.maxDepth, "subagent maxDepth");
     }
@@ -242,13 +264,45 @@ export class SubagentService extends Service {
     );
   }
 
-  fork(
+  /**
+   * @description Fork a child conversation from the parent's completed turns
+   * @summary A fork never takes an agent profile: calling with `agentProfileId`
+   * is refused before any session is opened.
+   * @param {Omit<SubagentStartRequest, "provider">} request - the fork request.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<SubagentRunResult>} the settled forked child result.
+   * @throws {SubagentError} `INVALID_REQUEST` when `agentProfileId` is supplied.
+   * @category Subagent
+   */
+  async fork(
     request: Omit<SubagentStartRequest, "provider">,
     ...args: MaybeContextualArg<any>
   ): Promise<SubagentRunResult> {
+    if ((request as SubagentStartRequest)?.agentProfileId !== undefined) {
+      throw new SubagentError(
+        "subagent_fork does not take an agent",
+        "INVALID_REQUEST"
+      );
+    }
     return this.start({ ...request, provider: FORK_PROVIDER_NAME }, ...args);
   }
 
+  /**
+   * @description Start one delegated child conversation and run its first turn
+   * @summary With `agentProfileId`, resolves `runtimeOf` once, marks the child
+   * with the profile id and frozen revision, titles it with the agent name,
+   * stores the agent approval mode, and leaves the agent's text, model,
+   * reserves, effort, limits, tools, skills, memory and instructions to the
+   * agent loop. `model`, `systemPrompt` and `maxDepth` are refused with an agent,
+   * `maxSteps` may only be smaller than the default, and a conversation already
+   * running an agent cannot call another. Without an agent, the existing
+   * subagent behavior is unchanged.
+   * @param {SubagentStartRequest} request - the child request and optional agent.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<SubagentRunResult>} the settled child turn result.
+   * @throws {SubagentError} on invalid request, depth, provider or agent.
+   * @category Subagent
+   */
   async start(
     request: SubagentStartRequest,
     ...args: MaybeContextualArg<any>
@@ -278,6 +332,13 @@ export class SubagentService extends Service {
     assertDepth(maxDepth, "subagent maxDepth");
 
     const parent = await this.sessionLog.getSession(parentSessionId, ...args);
+    const agentProfileId = nonEmpty(request.agentProfileId);
+    if (agentProfileId && nonEmpty(parent.agentProfileId)) {
+      throw new SubagentError(
+        "An agent called by a conversation cannot call another agent",
+        "INVALID_REQUEST"
+      );
+    }
     const parentDescriptor = await this.descriptorOf(
       parentSessionId,
       ...args
@@ -289,10 +350,64 @@ export class SubagentService extends Service {
         "INVALID_DEPTH"
       );
     }
+    let agentRuntime: AgentRuntime | undefined;
+    if (agentProfileId) {
+      if (provider.name === FORK_PROVIDER_NAME) {
+        throw new SubagentError(
+          "subagent_fork does not take an agent",
+          "INVALID_REQUEST"
+        );
+      }
+      if (
+        request.model !== undefined ||
+        request.systemPrompt !== undefined ||
+        request.maxDepth !== undefined
+      ) {
+        throw new SubagentError(
+          "A start with an agent cannot set model, systemPrompt or maxDepth; the agent record supplies them",
+          "INVALID_REQUEST"
+        );
+      }
+      if (request.maxSteps !== undefined) {
+        const ceiling = this.maxStepsRef ?? DEFAULT_AGENT_MAX_STEPS;
+        if (request.maxSteps >= ceiling) {
+          throw new SubagentError(
+            `maxSteps ${request.maxSteps} must be smaller than the default maxSteps ${ceiling} when an agent is named`,
+            "INVALID_REQUEST"
+          );
+        }
+      }
+      const profiles = this.profileService();
+      if (!profiles) {
+        throw new SubagentError(
+          "The agent profile service is unavailable",
+          "NO_PROVIDER"
+        );
+      }
+      try {
+        agentRuntime = await profiles.runtimeOf(
+          agentProfileId,
+          undefined,
+          undefined,
+          ...args
+        );
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : String(error);
+        throw new SubagentError(
+          `Agent "${agentProfileId}" could not be resolved: ${message}`,
+          "INVALID_REQUEST"
+        );
+      }
+    }
 
-    const label = nonEmpty(request.label) ?? `subagent ${provider.name}`;
+    const label = agentRuntime
+      ? agentRuntime.name?.trim() || agentRuntime.agentId
+      : nonEmpty(request.label) ?? `subagent ${provider.name}`;
     const requestedModel = modelIdOf(request.model);
-    const childModel = requestedModel ?? nonEmpty(parent.model);
+    const childModel = agentRuntime
+      ? undefined
+      : requestedModel ?? nonEmpty(parent.model);
     const childSessionId =
       nonEmpty(request.childSessionId) ??
       `subagent-${provider.name}-${randomUUID()}`;
@@ -315,15 +430,36 @@ export class SubagentService extends Service {
           parentSessionId,
           origin: "subagent",
           title: label,
-          model: childModel ?? "",
-          ...(parent.provider ? { provider: parent.provider } : {}),
-          ...(parent.reasoningEffort
-            ? { reasoningEffort: parent.reasoningEffort }
-            : {}),
+          ...(agentRuntime
+            ? {
+                agentProfileId: agentRuntime.agentId,
+                ...(agentRuntime.revision !== undefined
+                  ? { agentRevision: agentRuntime.revision }
+                  : {}),
+              }
+            : {
+                model: childModel ?? "",
+                ...(parent.provider ? { provider: parent.provider } : {}),
+                ...(parent.reasoningEffort
+                  ? { reasoningEffort: parent.reasoningEffort }
+                  : {}),
+              }),
           status: "active",
         },
         ...args
       );
+      if (agentRuntime?.approvalMode) {
+        const presets = tryService<PermissionPresetService>(
+          "harness-permissions"
+        );
+        if (presets) {
+          await presets.select(
+            childSessionId,
+            PERMISSION_MODE_PRESETS[agentRuntime.approvalMode],
+            ...args
+          );
+        }
+      }
       await this.sessionLog.append(
         childSessionId,
         SUBAGENT_DESCRIPTOR_EVENT_TYPE,
@@ -382,14 +518,20 @@ export class SubagentService extends Service {
 
     try {
       const options: AgentTurnOptions = { signal: controller.signal };
-      this.inherit(options, parent, request.model, childModel);
+      if (!agentRuntime) {
+        this.inherit(options, parent, request.model, childModel);
+      }
       if (this.llmRef) options.llm = this.llmRef;
       const maxSteps = request.maxSteps ?? this.maxStepsRef;
       if (maxSteps !== undefined) options.maxSteps = maxSteps;
-      if (request.systemPrompt !== undefined) {
-        options.systemPrompt = request.systemPrompt;
+      if (!agentRuntime) {
+        if (request.systemPrompt !== undefined) {
+          options.systemPrompt = request.systemPrompt;
+        }
+        if (request.toolNames !== undefined) {
+          options.toolNames = request.toolNames;
+        }
       }
-      if (request.toolNames !== undefined) options.toolNames = request.toolNames;
 
       const turn = await this.agentLoop.runTurn(
         childSessionId,
@@ -457,10 +599,12 @@ export class SubagentService extends Service {
    * provider declares `continuable`, then runs a fresh turn in that same child
    * session and records `subagent/end` with `continued: true`. It never spawns
    * or forks a duplicate child. Omitted model/LLM/steps fall back to the child's
-   * recorded model and the service defaults. A child that is already running a
-   * turn fails with `CHILD_BUSY` (HTTP 409); an unknown or non-child session
-   * fails with `INVALID_REQUEST`, and a non-continuable provider with
-   * `UNSUPPORTED_CAPABILITY`.
+   * recorded model and the service defaults. A child marked with an agent keeps
+   * its stored profile id and revision; model, system prompt and tool overrides
+   * are not applied to it, so the agent loop resolves the same runtime. A child
+   * that is already running a turn fails with `CHILD_BUSY` (HTTP 409); an
+   * unknown or non-child session fails with `INVALID_REQUEST`, and a
+   * non-continuable provider with `UNSUPPORTED_CAPABILITY`.
    * @param {SubagentContinueRequest} request - the child id, prompt, and turn overrides.
    * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
    * @return {Promise<SubagentRunResult>} the settled child turn result.
@@ -555,16 +699,23 @@ export class SubagentService extends Service {
         );
       }
 
+      const agentChild = Boolean(child?.agentProfileId);
       const options: AgentTurnOptions = { signal: controller.signal };
-      this.inherit(options, child, request.model, childModel);
+      if (!agentChild) {
+        this.inherit(options, child, request.model, childModel);
+      }
       if (request.llm) options.llm = request.llm;
       else if (this.llmRef) options.llm = this.llmRef;
       const maxSteps = request.maxSteps ?? this.maxStepsRef;
       if (maxSteps !== undefined) options.maxSteps = maxSteps;
-      if (request.systemPrompt !== undefined) {
-        options.systemPrompt = request.systemPrompt;
+      if (!agentChild) {
+        if (request.systemPrompt !== undefined) {
+          options.systemPrompt = request.systemPrompt;
+        }
+        if (request.toolNames !== undefined) {
+          options.toolNames = request.toolNames;
+        }
       }
-      if (request.toolNames !== undefined) options.toolNames = request.toolNames;
 
       const turn = await this.agentLoop.runTurn(
         childSessionId,

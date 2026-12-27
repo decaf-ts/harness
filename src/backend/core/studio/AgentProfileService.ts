@@ -444,6 +444,7 @@ export class AgentProfileService extends Service {
   private profileRepo?: ModelService<AgentProfile>;
   private versionRepo?: ModelService<AgentProfileVersion>;
   private readonly agentLocks = new Map<string, Promise<void>>();
+  private readonly changeListeners = new Set<() => void | Promise<void>>();
   private readonly testBenchLedger = new Map<
     string,
     Array<{ at: number; cost: number }>
@@ -486,6 +487,34 @@ export class AgentProfileService extends Service {
     }
     if (limits.maxSpend !== undefined) {
       this.testBenchLimits.maxSpend = limits.maxSpend;
+    }
+  }
+
+  /**
+   * @description Subscribe to changes of the profile list or its callable fields
+   * @summary A listener is awaited after every write that can change a call
+   * name or the roster offered to a model, so a cache kept by another service
+   * is renewed before the write returns. A failing listener never fails the
+   * write.
+   * @param {function(): void | Promise<void>} listener - called after each relevant write.
+   * @return {function(): void} removes this listener.
+   * @category Studio
+   */
+  onChange(listener: () => void | Promise<void>): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  /** Notify the registered listeners after a write; failures are ignored. */
+  private async notifyChanged(): Promise<void> {
+    for (const listener of [...this.changeListeners]) {
+      try {
+        await listener();
+      } catch {
+        // A listener cannot undo or fail the stored change.
+      }
     }
   }
 
@@ -893,6 +922,7 @@ export class AgentProfileService extends Service {
       updatedAt: now,
     });
     await this.profiles().create(row, ...args);
+    await this.notifyChanged();
     return this.viewOf(row.id, false, ...args);
   }
 
@@ -1052,6 +1082,7 @@ export class AgentProfileService extends Service {
         updatedAt: Date.now(),
       });
       await this.profiles().update(next, ...args);
+      await this.notifyChanged();
       return this.viewOf(id, false, ...args);
     });
   }
@@ -1113,6 +1144,7 @@ export class AgentProfileService extends Service {
         await this.versions().delete(version.id, ...args);
       }
       await this.profiles().delete(id, ...args);
+      await this.notifyChanged();
     });
   }
 
@@ -1243,6 +1275,7 @@ export class AgentProfileService extends Service {
         updatedAt: Date.now(),
       });
       await this.profiles().update(next, ...args);
+      await this.notifyChanged();
       return this.viewOf(id, false, ...args);
     });
   }

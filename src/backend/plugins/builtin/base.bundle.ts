@@ -31,6 +31,7 @@ import {
 } from "../../core/session/titles";
 import { SkillFsProvider } from "../../core/skills/SkillFsProvider";
 import { SkillInvocationService } from "../../core/skills/SkillInvocationService";
+import { AgentCallService } from "../../core/studio/AgentCallService";
 import {
   builtinCommandName,
   builtinCommandTokens,
@@ -970,6 +971,16 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
 
     const subagents = new SubagentService();
     ctx.effect(subagents.initialize({}, ctx.context));
+    const agentCalls = new AgentCallService();
+    ctx.effect(
+      await agentCalls.initialize(
+        {
+          bus: ctx.bus,
+          sessions: ctx.sessions,
+        },
+        ctx.context
+      )
+    );
     ctx.effect(registerSubagentArchiveAdmission(ctx.bus, subagents));
     ctx.effect(
       registerSessionArchiveAdmission(ctx.bus, ctx.sessions, {
@@ -979,7 +990,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(
       registerSubagentTools(
         tools,
-        { subagents, agents: ctx.agents },
+        { subagents, agents: ctx.agents, agentCalls },
         ctx.context
       )
     );

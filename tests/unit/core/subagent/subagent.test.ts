@@ -152,6 +152,52 @@ describe("SubagentService lifecycle (RAM session log)", () => {
     ).toHaveLength(1);
   });
 
+  it("refuses agent options before opening a child", async () => {
+    const parent = await createParent();
+    const sessionsBefore = (await graph.sessions.listSessions()).length;
+
+    const forkFailure = await captureRejection(
+      graph.subagents.fork({
+        parentSessionId: parent.sessionId,
+        prompt: "forked with agent",
+        agentProfileId: "agent-1",
+      })
+    );
+    expect(forkFailure).toBeInstanceOf(SubagentError);
+    expect((forkFailure as SubagentError).subagentCode).toBe("INVALID_REQUEST");
+
+    for (const [field, value] of [
+      ["model", "m"],
+      ["systemPrompt", "prompt"],
+      ["maxDepth", 2],
+    ] as const) {
+      const failure = await captureRejection(
+        graph.subagents.start({
+          parentSessionId: parent.sessionId,
+          prompt: "bad agent options",
+          agentProfileId: "agent-1",
+          [field]: value,
+        })
+      );
+      expect(failure).toBeInstanceOf(SubagentError);
+      expect((failure as SubagentError).subagentCode).toBe("INVALID_REQUEST");
+    }
+
+    const tooManySteps = await captureRejection(
+      graph.subagents.start({
+        parentSessionId: parent.sessionId,
+        prompt: "too many steps",
+        agentProfileId: "agent-1",
+        maxSteps: 8,
+      })
+    );
+    expect(tooManySteps).toBeInstanceOf(SubagentError);
+    expect((tooManySteps as SubagentError).subagentCode).toBe(
+      "INVALID_REQUEST"
+    );
+    expect((await graph.sessions.listSessions()).length).toBe(sessionsBefore);
+  });
+
   it("rejects a nested spawn beyond maxDepth without creating a child", async () => {
     const parent = await createParent();
     const first = await graph.subagents.spawn({

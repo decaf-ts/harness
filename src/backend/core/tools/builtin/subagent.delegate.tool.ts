@@ -4,13 +4,20 @@ import type {
   SubagentRunResult,
   SubagentStartRequest,
 } from "../../subagent/types";
+import type {
+  AgentCallEntry,
+  AgentCallService,
+} from "../../studio/AgentCallService";
+import { AGENT_PROFILE_LIMITS } from "../../../../shared/agents";
 import {
   Tool,
   type JsonSchema,
+  type ToolDefinition,
   type ToolExecutionContext,
   type ToolOutput,
 } from "../Tool";
 import {
+  SubagentToolError,
   buildStartRequest,
   renderSubagentResult,
   requireString,
@@ -71,25 +78,93 @@ const DELEGATE_PARAMETERS: JsonSchema = {
 
 type StartRequest = Omit<SubagentStartRequest, "provider">;
 
+const AGENT_DELEGATION_REFUSED_ARGS = ["model", "systemPrompt", "maxDepth"];
+
+function oneLineDescription(description: string | undefined): string {
+  return String(description ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\{\{/g, "")
+    .replace(/\}\}/g, "")
+    .slice(0, AGENT_PROFILE_LIMITS.description.max);
+}
+
+function rosterLine(entry: AgentCallEntry): string | undefined {
+  const text = oneLineDescription(entry.description);
+  return text.length > 0 ? `- ${entry.callName}: ${text}` : undefined;
+}
+
+async function resolveAgentCall(
+  agentCalls: AgentCallService | undefined,
+  raw: unknown,
+  args: Record<string, any>,
+  ctxArgs: MaybeContextualArg<any>[]
+): Promise<AgentCallEntry | undefined> {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    throw new SubagentToolError(
+      "subagent_spawn agent must be a non-empty call name",
+      "INVALID_REQUEST"
+    );
+  }
+  const callName = raw.trim();
+  const refused = AGENT_DELEGATION_REFUSED_ARGS.filter(
+    (field) => args?.[field] !== undefined
+  );
+  if (refused.length > 0) {
+    throw new SubagentToolError(
+      `subagent_spawn with agent cannot set ${refused.join(", ")}; the agent record supplies them`,
+      "INVALID_REQUEST"
+    );
+  }
+  const entry = agentCalls
+    ? await agentCalls.resolve(callName, ...ctxArgs)
+    : undefined;
+  if (!entry) {
+    const known = (agentCalls?.list() ?? [])
+      .map((candidate) => candidate.callName)
+      .sort();
+    throw new SubagentToolError(
+      `No agent named "${callName}". Known agents: ${
+        known.length > 0 ? known.join(", ") : "none"
+      }`,
+      "INVALID_REQUEST"
+    );
+  }
+  return entry;
+}
+
 async function runDelegation(
   subagents: SubagentService,
   mode: "spawn" | "fork",
   args: Record<string, any>,
   context: ToolExecutionContext,
-  ctxArgs: MaybeContextualArg<any>[]
+  ctxArgs: MaybeContextualArg<any>[],
+  agentCalls?: AgentCallService
 ): Promise<ToolOutput> {
   const parentSessionId = requireString(
     context?.sessionId,
     "A subagent delegation requires a calling session id"
   );
   const prompt = requireString(args?.prompt, "subagent delegation prompt");
+  if (mode === "fork" && args?.agent !== undefined) {
+    throw new SubagentToolError(
+      "subagent_fork does not take an agent",
+      "INVALID_REQUEST"
+    );
+  }
+  const agent =
+    mode === "spawn"
+      ? await resolveAgentCall(agentCalls, args?.agent, args ?? {}, ctxArgs)
+      : undefined;
   const request: StartRequest = buildStartRequest(
     args,
     parentSessionId,
     prompt,
-    context?.signal
+    context?.signal,
+    agent?.agentProfileId
   );
-  if (request.maxDepth !== undefined) {
+  if (request.maxDepth !== undefined && agent === undefined) {
     request.maxDepth = Math.min(request.maxDepth, subagents.maxDepth);
   }
   const result: SubagentRunResult =
@@ -137,9 +212,59 @@ export class SubagentSpawnTool extends Tool {
   /**
    * @description Create a spawn tool bound to the subagent seam
    * @param {SubagentService} subagents - the seam that owns child sessions.
+   * @param {AgentCallService} [agentCalls] - callable agents for the optional `agent` argument.
    */
-  constructor(private readonly subagents: SubagentService) {
+  constructor(
+    private readonly subagents: SubagentService,
+    private readonly agentCalls?: AgentCallService
+  ) {
     super();
+  }
+
+  /**
+   * @description Describe the spawn tool, adding the callable agents when any exist
+   * @summary Reads the roster the agent-call service keeps in memory, so the
+   * definition is ready synchronously at every prompt assembly. Only agents
+   * with a description are listed, alphabetically, at most fifty, each on one
+   * line and cut at the description limit.
+   * @return {ToolDefinition} the current tool definition.
+   */
+  override definition(): ToolDefinition {
+    const base = super.definition();
+    const calls = this.agentCalls?.list() ?? [];
+    if (calls.length === 0) return base;
+    const described = calls
+      .filter(
+        (entry) =>
+          typeof entry.description === "string" &&
+          entry.description.trim().length > 0
+      )
+      .sort((left, right) => left.callName.localeCompare(right.callName))
+      .slice(0, 50);
+    const lines = described
+      .map((entry) => rosterLine(entry))
+      .filter((line): line is string => line !== undefined);
+    const roster =
+      lines.length > 0
+        ? `You may call a registered agent by passing agent with one of these call names:\n${lines.join(
+            "\n"
+          )}`
+        : "You may call a registered agent by passing agent with its call name.";
+    return {
+      ...base,
+      description: `${base.description}\n\n${roster}`,
+      parameters: {
+        ...base.parameters,
+        properties: {
+          ...(base.parameters?.properties ?? {}),
+          agent: {
+            type: "string",
+            description:
+              "Optional call name of the registered agent to run; with it the agent's record supplies its text and settings.",
+          },
+        },
+      },
+    };
   }
 
   /**
@@ -159,7 +284,8 @@ export class SubagentSpawnTool extends Tool {
       "spawn",
       args ?? {},
       context,
-      ctxArgs
+      ctxArgs,
+      this.agentCalls
     );
   }
 }

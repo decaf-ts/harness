@@ -10,6 +10,7 @@ import type {
   SubagentChildRecord,
   SubagentRunResult,
 } from "../../subagent/types";
+import type { AgentCallService } from "../../studio/AgentCallService";
 
 /**
  * @description Services a built-in subagent tool may call
@@ -17,6 +18,8 @@ import type {
  * resume or interrupt an existing child also need the agent loop. `llm` is
  * optional so a test can drive a resumed child turn with a deterministic
  * double while production leaves it unset and resolves the selector.
+ * `agentCalls` supplies the callable agent roster to `subagent_spawn` when the
+ * base bundle wires it.
  * @interface SubagentToolDependencies
  * @category Tools
  */
@@ -24,6 +27,7 @@ export interface SubagentToolDependencies {
   subagents: SubagentService;
   agents?: AgentLoopService;
   llm?: LlmServiceLike;
+  agentCalls?: AgentCallService;
 }
 
 /**
@@ -145,7 +149,8 @@ export function buildStartRequest(
   args: Record<string, any>,
   parentSessionId: string,
   prompt: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  agentProfileId?: string
 ): {
   parentSessionId: string;
   prompt: string;
@@ -155,6 +160,7 @@ export function buildStartRequest(
   systemPrompt?: string;
   maxSteps?: number;
   signal?: AbortSignal;
+  agentProfileId?: string;
 } {
   const request: {
     parentSessionId: string;
@@ -165,6 +171,7 @@ export function buildStartRequest(
     systemPrompt?: string;
     maxSteps?: number;
     signal?: AbortSignal;
+    agentProfileId?: string;
   } = { parentSessionId, prompt };
   const label = optionalString(args?.label);
   if (label !== undefined) request.label = label;
@@ -177,6 +184,7 @@ export function buildStartRequest(
   const maxSteps = optionalPositiveInteger(args?.maxSteps);
   if (maxSteps !== undefined) request.maxSteps = maxSteps;
   if (signal) request.signal = signal;
+  if (agentProfileId) request.agentProfileId = agentProfileId;
   return request;
 }
 
