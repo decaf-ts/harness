@@ -147,7 +147,7 @@ describe("harness server integration: allowlisted session auto-resume plugin", (
     await toggle("disable");
   });
 
-  it("updates: a change of the recovery is told, and the service reads the view again; with the plugin off the item is refused", async () => {
+  it("updates: a change of the recovery is told, and the service reads the view again; with the plugin off the item stays asked", async () => {
     expect((await toggle("enable")).status).toBe(201);
     const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, { baseUrl });
     let told = 0;
@@ -166,11 +166,11 @@ describe("harness server integration: allowlisted session auto-resume plugin", (
 
     const disabled = await toggle("disable");
     expect(disabled.status).toBe(201);
-    const refused = await postJson<{ topics: string[] }>(`${baseUrl}/updates/subscribe`, {
-      topics: [`${updateTopic(RECOVERY_UPDATES, "all")}.*`],
-    });
-    expect(refused.status).toBe(201);
-    expect(refused.body.topics).toEqual([]);
+    const topic = `${updateTopic(RECOVERY_UPDATES, "all")}.*`;
+    const kept = await postJson<{ topics: string[] }>(`${baseUrl}/updates/subscribe`, { topics: [topic] });
+    expect(kept.status).toBe(201);
+    // A known source that is off keeps the topic asked, so it opens when the plugin comes back (connections fix F2).
+    expect(kept.body.topics).toEqual([topic]);
 
     const view = {
       previousRun: "settled",
