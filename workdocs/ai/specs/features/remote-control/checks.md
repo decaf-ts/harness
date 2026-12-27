@@ -58,8 +58,8 @@ Proof: run server | ✓ remote.test.ts C12 terminal on devices
 **C13** - A request to enter goes from waiting to admitted, denied or expired at 5 minutes; 41 characters is 400; control characters leave the name; two concurrent admits make one device (AC 10)
 Proof: run devices | ✓ devices.test.ts C13 request states and concurrent admit
 
-**C14** - Waiting requests are not put out by age; 2 per device/address group and a large total bound hold many; strangers add at most 100 at once then one every 2 s, so 500 addresses cannot fill the list; a full list answers 429 and the page points to the QR code (AC 11)
-Proof: run devices | ✓ devices.test.ts C14 bounds of the requests; run server | ✓ remote.test.ts C48 crowd and full list; panel.component.spec.ts full list hint
+**C14** - Waiting requests are not put out by age; 2 per device/address group and a 10,000 total with 5 min TTL are the only bounds; a clean address still enters Ask at the first try and is admitted by the code while 75 address groups wait; a full list answers 429 and the page points to the QR code (AC 11)
+Proof: run devices | ✓ devices.test.ts C14/C48 bounds of the requests; run server | ✓ remote.test.ts C48 75 groups and owner; panel.component.spec.ts full list hint
 
 **C15** - The cookie comes once, with the exact flags of door 3; the row has its sha-256 and not the cookie; the generated route of the table answers 404 (AC 12, door 3)
 Proof: run server | ✓ remote.test.ts C15 the cookie and its row

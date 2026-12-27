@@ -9,7 +9,7 @@ import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale, stopFakeChildren } from "../../unit/plugins/remote/fake-tailscale";
@@ -22,6 +22,7 @@ const HOST = "box.tail1234.ts.net";
 const ORIGIN = `https://${HOST}`;
 const workRoot = mkdtempSync(join(tmpdir(), "harness-remote-routes-"));
 const fake = makeFakeTailscale(join(workRoot, "fake"));
+const liveServers = new Set<Awaited<ReturnType<typeof bootHarness>>>();
 const originalPath = process.env.PATH ?? "";
 const originalHome = process.env.HARNESS__HOME;
 const originalToken = process.env.HARNESS__AUTH__TOKEN;
@@ -105,6 +106,7 @@ async function bootWith(enabledPlugins?: string[]): Promise<{
     patchPath: false,
     ...(enabledPlugins ? { enabledPlugins } : {}),
   });
+  liveServers.add(server);
   const base = serverUrl(server);
   const main = async (method: string, path: string, body?: unknown): Promise<Answer> => {
     const res = await request(`${base}${path}`, {
@@ -153,8 +155,25 @@ async function bootWith(enabledPlugins?: string[]): Promise<{
   return { server, start };
 }
 
-afterAll(async () => {
+async function closeServer(server: Awaited<ReturnType<typeof bootHarness>>): Promise<void> {
+  liveServers.delete(server);
+  await server.close().catch(() => undefined);
+  resetHarnessProcessState();
+}
+
+async function closeLiveServers(): Promise<void> {
+  for (const server of [...liveServers]) {
+    liveServers.delete(server);
+    await server.close().catch(() => undefined);
+  }
+  resetHarnessProcessState();
   stopFakeChildren(fake.log);
+}
+
+afterEach(closeLiveServers);
+
+afterAll(async () => {
+  await closeLiveServers();
   process.env.PATH = originalPath;
   if (originalHome === undefined) delete process.env.HARNESS__HOME; else process.env.HARNESS__HOME = originalHome;
   if (originalToken === undefined) delete process.env.HARNESS__AUTH__TOKEN; else process.env.HARNESS__AUTH__TOKEN = originalToken;
@@ -185,8 +204,7 @@ async function prove(name: string, enabledPlugins?: string[]): Promise<void> {
       expect(res.text).toMatch(/not open to a remote device|Terminal on devices/);
     }
   } finally {
-    await server.close();
-    resetHarnessProcessState();
+    await closeServer(server);
   }
 }
 
@@ -215,8 +233,7 @@ describe("the running server's routes against a device", () => {
       }
       expect(unmatched).toEqual([]);
     } finally {
-      await server.close();
-      resetHarnessProcessState();
+      await closeServer(server);
     }
   });
 });

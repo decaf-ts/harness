@@ -722,14 +722,15 @@ export class RemoteService extends Service {
     if (body?.accepted !== undefined && body.accepted !== true) {
       throw new RemoteValidationError("The acceptance must be true");
     }
-    // Only an accepted start is the person's; a refused 400 leaves restore tries running.
+    if (this.starting) return this.starting;
+    if (this.status === "on" && this.handle) return this.state(...args);
+    // Only an accepted start that really begins is the person's; a refused 400
+    // or a start while already on leaves restore tries running.
     this.personStarted = true;
     this.clearRestoreRetry();
     this.clearRestoreStable();
     this.restoreDelayMs = RESTORE_RETRY_BASE_MS;
     this.cloudflaredPresent = undefined;
-    if (this.starting) return this.starting;
-    if (this.status === "on" && this.handle) return this.state(...args);
     await this.settingsService().setOpen(false, ...args);
     if (generation !== this.generation || this.disposed) return this.state(...args);
     const run = this.startInternal(way, settings, generation, "start", ...args);

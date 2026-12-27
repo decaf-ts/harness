@@ -14,8 +14,6 @@ import {
   MAX_REQUESTS,
   MAX_WAITING_REQUESTS,
   REMOTE_DEVICE_COOKIE,
-  REQUEST_ADD_BURST,
-  REQUEST_ADD_INTERVAL_MS,
   RemoteDevicesService,
   deviceCookieHeader,
   parseDeviceCookie,
@@ -563,24 +561,19 @@ describe("RemoteCodesService", () => {
     expect((PIN_RATE_LIMIT * 1_440 / PIN_SPACE) * 100).toBeCloseTo(0.00275, 4);
   });
 
-  it("C48 strangers add requests no faster than places expire; 500 addresses cannot fill the large total", async () => {
+  it("C48 what bounds waiting requests is 2 per address group and the large total; a clean address still enters", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
-    let accepted = 0;
-    for (let index = 0; index < 500; index += 1) {
-      try {
-        await service.createRequest("Crowd", null, { limitKey: `cf:203.0.${Math.floor(index / 250)}.${index % 250}`, needsCode: true });
-        accepted += 1;
-      } catch (error: unknown) {
-        expect(error).toMatchObject({ code: 429 });
-      }
+    for (let group = 0; group < 75; group += 1) {
+      const limitKey = `cf:203.0.113.${group + 1}`;
+      await service.createRequest("Crowd A", null, { limitKey, needsCode: true });
+      await service.createRequest("Crowd B", null, { limitKey, needsCode: true });
+      await expect(service.createRequest("Crowd C", null, { limitKey, needsCode: true })).rejects.toMatchObject({ code: 429 });
     }
-    expect(accepted).toBe(REQUEST_ADD_BURST);
-    expect(service.waitingCount()).toBeLessThan(MAX_WAITING_REQUESTS);
+    expect(service.waitingCount()).toBe(150);
+    await expect(service.createRequest("Owner", null, { limitKey: "cf:198.51.100.7", needsCode: true })).resolves.toBeTruthy();
+    expect(service.waitingCount()).toBe(151);
     expect(service.waitingFull()).toBe(false);
-    // One more drops in only after a refill interval, and the pause is slower than places last.
-    vi.setSystemTime(T0 + REQUEST_ADD_INTERVAL_MS);
-    await expect(service.createRequest("Later", null, { limitKey: "cf:203.0.9.9", needsCode: true })).resolves.toBeTruthy();
     const reservations = Array.from({ length: MAX_WAITING_REQUESTS - service.waitingCount() }, () => service.reserveRequestSlot());
     expect(service.waitingFull()).toBe(true);
     for (const release of reservations) release();

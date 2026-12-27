@@ -22,11 +22,7 @@ import { makeFakeTailscale, stopFakeChildren } from "../../unit/plugins/remote/f
 import { makeFakeCloudflared } from "../../unit/plugins/remote/fake-cloudflared";
 import { cloudflaredRelease } from "../../../plugins/remote/src/backend/ways/CloudflareWay";
 import { RESTORE_RETRY_BASE_MS, RESTORE_STABLE_MS } from "../../../plugins/remote/src/backend/services/RemoteService";
-import {
-  MAX_WAITING_REQUESTS,
-  REQUEST_ADD_BURST,
-  REQUEST_ADD_INTERVAL_MS,
-} from "../../../plugins/remote/src/backend/services/RemoteDevicesService";
+import { MAX_WAITING_REQUESTS } from "../../../plugins/remote/src/backend/services/RemoteDevicesService";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -2513,11 +2509,11 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(Date.now() - started).toBeLessThan(5_500);
   });
 
-  it("C48 500 addresses cannot fill the waiting list and the owner still admits by code", async () => {
+  it("C48 75 address groups asking all the time; the owner from a clean address enters Ask at the first try and is admitted by the code", async () => {
     const token = "test-tunnel-token-not-a-real-secret-0123456789";
     process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
     process.env.FAKE_CLOUDFLARED = "ready";
-    const root = join(workRoot, "s3-fix3-crowd");
+    const root = join(workRoot, "s3-fix4-crowd");
     await close();
     await boot({ root });
     await mainJson("POST", "/remote/stop");
@@ -2532,33 +2528,76 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       });
       const port = on.port as number;
       const cfOrigin = "https://box.example.com";
-      const before = Date.now();
-      const answers = await Promise.all(
-        Array.from({ length: 500 }, (_, index) =>
-          entryCall(port, "POST", "/sign-in/ask", {
-            host: "box.example.com",
-            origin: cfOrigin,
-            headers: { "cf-connecting-ip": `203.1.${Math.floor(index / 250)}.${index % 250}` },
-            body: { label: `Crowd ${index}` },
-          })
+      const cfAsk = (label: string, address: string) =>
+        entryCall(port, "POST", "/sign-in/ask", {
+          host: "box.example.com",
+          origin: cfOrigin,
+          headers: { "cf-connecting-ip": address },
+          body: { label },
+        });
+      const grouped = await Promise.all(
+        Array.from({ length: 75 }, (_, group) =>
+          Promise.all([cfAsk(`Crowd A ${group}`, `203.0.113.${group + 1}`), cfAsk(`Crowd B ${group}`, `203.0.113.${group + 1}`)])
         )
       );
-      const elapsed = Date.now() - before;
-      const accepted = answers.filter((answer) => answer.status === 202);
-      const allowed = REQUEST_ADD_BURST + Math.floor(elapsed / REQUEST_ADD_INTERVAL_MS) + 1;
-      expect(accepted.length).toBeGreaterThan(0);
-      expect(accepted.length).toBeLessThanOrEqual(allowed);
-      expect(accepted.length).toBeLessThan(500);
-      const current = await state();
-      expect(current.waitingCount).toBeLessThan(MAX_WAITING_REQUESTS);
-      expect(current.waitingCount).toBeLessThan(200);
-      expect(current.requestsFull).toBe(false);
-      const first = accepted[0];
-      const admitted = await mainJson("POST", `/remote/requests/${first.body.id}`, {
+      const groupAnswers = grouped.flat();
+
+      const owner = await cfAsk("Owner phone", "198.51.100.7");
+      expect(owner.status, owner.text).toBe(202);
+      expect(groupAnswers.every((answer) => answer.status === 202), JSON.stringify(groupAnswers.map((a) => a.status))).toBe(true);
+      const waiting = await state();
+      expect(waiting.waitingCount).toBe(151);
+      expect(waiting.waitingCount).toBeLessThan(MAX_WAITING_REQUESTS);
+      expect(waiting.requestsFull).toBe(false);
+      const admitted = await mainJson("POST", `/remote/requests/${owner.body.id}`, {
         admit: true,
-        code: first.body.code,
+        code: owner.body.code,
       });
       expect(admitted.status, admitted.text).toBe(200);
+      const answer = await entryCall(port, "GET", `/sign-in/ask/${owner.body.id}`, { host: "box.example.com" });
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({ state: "admitted" });
+      expect(answer.headers["set-cookie"]).toBeDefined();
+      await mainJson("POST", "/remote/stop");
+    } finally {
+      delete process.env.FAKE_CLOUDFLARED;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("C48b a person start while a restored address is on does not stop its retry after it dies", async () => {
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    const root = join(workRoot, "s3-fix4-person-started");
+    await close();
+    await boot({ root });
+    await mainJson("POST", "/remote/stop");
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: true })).status).toBe(200);
+      expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      await until(async () => ((await state()).status === "on" ? true : undefined));
+      await close();
+      await boot({ root, keepPort: true });
+      await until(async () => ((await state()).status === "on" ? true : undefined), 8_000);
+      const before = cloudflaredEntries();
+      const pid = before.at(-1)?.pid as number;
+      expect(pid).toBeTruthy();
+      const again = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(again.status, again.text).toBe(200);
+      expect(again.body.status).toBe("on");
+      process.kill(pid, "SIGKILL");
+      await until(async () => {
+        const entries = cloudflaredEntries();
+        return entries.length > before.length && (await state()).status === "on" ? true : undefined;
+      }, 8_000);
+      expect(cloudflaredEntries().length).toBeGreaterThan(before.length);
       await mainJson("POST", "/remote/stop");
     } finally {
       delete process.env.FAKE_CLOUDFLARED;

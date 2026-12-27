@@ -10,7 +10,7 @@ import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import WebSocketClient from "ws";
 import { gitCommand } from "./git-server-support";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
@@ -26,6 +26,7 @@ const PIN = "4821";
 const PIN_HEADER = { "x-harness-approval-pin": PIN };
 const workRoot = mkdtempSync(join(tmpdir(), "harness-remote-access-"));
 const fake = makeFakeTailscale(join(workRoot, "fake"));
+const liveServers = new Set<Awaited<ReturnType<typeof bootHarness>>>();
 const originalPath = process.env.PATH ?? "";
 const originalHome = process.env.HARNESS__HOME;
 const originalToken = process.env.HARNESS__AUTH__TOKEN;
@@ -219,6 +220,7 @@ async function bootAll(): Promise<Booted> {
     patchPath: false,
     enabledPlugins: enabled,
   });
+  liveServers.add(server);
   const base = serverUrl(server);
   const main = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> => {
     const res = await request(`${base}${path}`, {
@@ -283,6 +285,7 @@ async function bootAll(): Promise<Booted> {
     main,
     addDevice,
     close: async () => {
+      liveServers.delete(server);
       await server.close();
       resetHarnessProcessState();
     },
@@ -332,8 +335,19 @@ function openUpdates(port: number, cookie: string): {
   return { ws, messages, send, close: () => ws.close() };
 }
 
-afterAll(async () => {
+async function closeLiveServers(): Promise<void> {
+  for (const server of [...liveServers]) {
+    liveServers.delete(server);
+    await server.close().catch(() => undefined);
+  }
+  resetHarnessProcessState();
   stopFakeChildren(fake.log);
+}
+
+afterEach(closeLiveServers);
+
+afterAll(async () => {
+  await closeLiveServers();
   process.env.PATH = originalPath;
   if (originalHome === undefined) delete process.env.HARNESS__HOME;
   else process.env.HARNESS__HOME = originalHome;
