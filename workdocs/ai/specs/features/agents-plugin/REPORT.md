@@ -104,3 +104,14 @@ None stops the work.
 - implementer (3): not available
 - implementer (4): not available
 - implementer (5): not available
+
+## Implementer completion (slices 3, 4 and 5)
+
+- Slice 3, tabs Agents and Limits: `514402766` (`DECAF-895 feat(agents): draw the agents list, the agent form and the limits tab`), base `635a0de49`; report `workdocs/ai/reports/REPORT-agents-3.md` (ignored by git).
+- Slice 4, the windows: `c6f2b1eff` (`DECAF-895 feat(agents): open the reserves, notes, tools, skills, versions and test windows`), base `13b2deb6f`; report `workdocs/ai/reports/REPORT-agents-4.md` (ignored by git).
+- Slice 5, teams and team run: `af49f859e` (`DECAF-895 feat(agents): draw the teams tab and the team run screen`), base `f0e7956c7`; report `workdocs/ai/reports/REPORT-agents-5.md` (ignored by git); doors for `workdocs/ai/specs/STATE.md` (not applied, file had another session's work) are in that report.
+- Gates at `af49f859e`: `npx tsc -p tsconfig.json --noEmit` 0; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` 0; `npx tsc -p tsconfig.spec.json --noEmit` 0; eslint of the touched paths 0; `npm --prefix plugins/agents run test:unit` 27 passed; agents UI specs `Test Files 23 passed (23)` / `Tests 105 passed (105)`; global stories `477 passed | 3 skipped (480)`; server `hierarchy.test.ts` and `agent-callers.test.ts` `Test Files 2 passed (2)` / `Tests 33 passed (33)`; `plugin-structure` and `settings-layouts` `116 passed (116)`; `own-texts` and `plugin-list` each 1 failure from another session's uncommitted work (`harness.sessionsList.session.splitView` and `WorkspacePageModel.ts` naming the workspaces UI), not these slices.
+- Documented symbols and flagged decisions: in the three slice reports above.
+- Tokens: not available.
+
+STATUS: DONE
