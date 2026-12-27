@@ -174,7 +174,7 @@ Proof: run server | ✓ remote-access-change.test.ts C63
 **C64** - The write of a device in a conversation is decided when its message is taken in: the turn of an accepted message has its message, its answer and its end when the conversation goes to `full` or the choice goes to `limited` before or during it, and the next message is 403 (AC 8)
 Proof: run server | ✓ remote-access-change.test.ts C64 (four cases)
 
-**C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; every entry of `DEVICE_ROUTES` matches a running route (only the `/live` upgrade excepted); no `@ComputerOnly` mark remains (AC 6, door 6)
+**C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; every entry of `DEVICE_ROUTES` matches a running route; no `@ComputerOnly` mark remains (AC 6, door 6)
 Proof: run routes | ✓ remote-device-routes.test.ts C44 default and all plugins, C44b every entry matches; run policy | ✓ remote-policy.test.ts list and default deny
 
 ### S5 - every day
