@@ -42,7 +42,7 @@ export class DesktopIsolationService extends Service {
     const { log } = (await this.logCtx(args, "isolated", true)).for(this.isolated);
     this.answer ??= (async () => {
       try {
-        const policy = Service.get<SandboxPolicyProbe>("harness-sandbox-policy");
+        const policy = Service.get("harness-sandbox-policy") as unknown as SandboxPolicyProbe;
         await policy.confine(
           ["true"],
           { mode: "read-only", workspaceRoot: tmpdir() },
