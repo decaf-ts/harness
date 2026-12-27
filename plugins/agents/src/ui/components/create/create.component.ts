@@ -4,7 +4,8 @@
  * @summary A new agent has nothing yet to save by itself, so the window holds the three fields and
  * creates it with Create. An empty name keeps the window open with the refusal in the field; with
  * a name the server creates the agent with every tool and the default model, it becomes the
- * selected agent and the focus goes to its persona.
+ * selected agent and the focus goes to its persona. Escape, the mask and the close button ask
+ * before losing a field that is not empty; Cancel closes without a question.
  */
 import {
   ChangeDetectionStrategy,

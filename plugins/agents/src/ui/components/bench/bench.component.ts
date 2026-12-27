@@ -4,7 +4,9 @@
  * @summary A save on its way of the draft ends first, then one test runs with the draft (no tools).
  * The warning of the cost is there before sending. The answer shows its output, the provider and
  * the model that answered, the tokens and the cost; a reserve that answered is said. A failure
- * keeps the message and says why; the button is off while it runs.
+ * keeps the message and says why; the button is off while it runs. An answer that arrives after
+ * the window closed, reopened or changed agent is ignored, and the button stays off until that
+ * call settles.
  */
 import {
   ChangeDetectionStrategy,

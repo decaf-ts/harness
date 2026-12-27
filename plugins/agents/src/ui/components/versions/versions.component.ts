@@ -3,7 +3,9 @@
  * @description The window "Versions": the published versions of an agent, what changed from one to the draft, and Restore.
  * @summary Newest first, with number and date; the one in use is marked. The chosen version is
  * compared with the draft on screen in the inline text diff of the core. Restore copies that
- * content onto the draft: the version in use stays until Publish. Close leaves without a question.
+ * content onto the draft: the version in use stays until Publish. A refused Restore shows its
+ * reason over the list and keeps the list and the difference on screen. Close leaves without a
+ * question.
  */
 import {
   ChangeDetectionStrategy,

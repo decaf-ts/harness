@@ -4,7 +4,8 @@
  * @summary The screen shows one agent at a time and saves each change by itself. Every change is a
  * patch: it shows at once and is sent on its own, one request at a time for each agent, the newest
  * values last. The service outlives the screen, so leaving the section does not lose a save, and a
- * save that was made for an agent lands in that agent.
+ * save that was made for an agent lands in that agent. A change the server refused stays on screen
+ * with its reason and Retry, also when the approval question of a `401` is cancelled.
  */
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
@@ -577,7 +578,8 @@ export class DcfHarnessAgentsService {
   /**
    * @description Copy a published version onto the draft
    * @summary A wide mode of the version asks for the approval secret first; the version in use stays
-   * until Publish.
+   * until Publish. A refusal keeps its reason in the action error, also when the approval question
+   * is cancelled.
    * @param {string} id - the agent.
    * @param {number} revision - the version to copy.
    * @return {Promise<boolean>} whether the draft received it.

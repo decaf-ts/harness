@@ -4,8 +4,8 @@
  * @summary The right position of the agents section. `part="header"`: initials, name, state of
  * publication, Publish, the menu with Delete and the question of a removal. `part="body"`: the
  * groups of fields (identity, model, instructions, what it may use, behaviour) that save each
- * change by themselves. `part="status"`: the save notice, the failed save with Retry and a refused
- * action.
+ * change by themselves; the approval question draws its label and field with the library controls.
+ * `part="status"`: the save notice, the failed save with Retry and a refused action.
  */
 import {
   ChangeDetectionStrategy,
