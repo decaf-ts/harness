@@ -257,7 +257,12 @@ A small clean card, and a log for whoever wants it.
 **Acceptance Criteria**
 
 28. WHEN the window opens THEN the system SHALL show the logo of the app menu (`src/frontend/src/assets/harness/icons/decaf.svg`), "Decaf Harness", one status line with a spinner, "Show details" and a button to close, with the log hidden
-    - texts in Portuguese when the system is in Portuguese ("Ver detalhes", "Ocultar detalhes", "Copiar", "Tentar de novo", "Fechar"), else in English; colours from `plugins/core/src/ui/styles/tokens.css`, light or dark as the system
+    - texts in Portuguese when the system is in Portuguese ("Ver detalhes", "Ocultar detalhes", "Copiar", "Tentar de novo", "Fechar"), else in English
+    - always dark, whatever the theme of the system: the dark palette of `plugins/core/src/ui/styles/tokens.css` active from the first paint (`.dcf-palette-dark` in the page markup); `start` carries no `dark` field and one sent is ignored
+    - a soft still glow of the brand token behind the logo (`ellipse 52% 66% at 50% 34%`, brand at 16%, transparent at 76%; `ellipse 80% 90% at 50% 38%`, brand at 6%, transparent at 82%), no shadow on the logo, following the logo when the failure state moves it
+    - corners and borders by the tokens of the kit, never a number: the window `--dcf-harness-radius-xl` (14 px) with `--dcf-harness-color-border`, buttons, close button and log box `--dcf-harness-radius-lg`, small ones `--dcf-harness-radius-sm`, the focus ring of the kit; no px radius in the stylesheet; the transparent corners of the window follow the same radius
+    - the moving part of the spinner in `--dcf-harness-color-brand-primary`, the progress bar in `--dcf-harness-color-primary` (white in the dark palette), nothing of them in the failure state
+    - the background of the opening window before its page is drawn is the dark of the kit, never white; the main window is dark before its page is drawn too (the shell cannot know the choice before the page, so dark always)
     - statuses, one per step: preparing, downloading Node, installing packages, starting the server, opening
 29. WHILE a first start or a new version is being prepared the window SHALL show a progress bar that never goes back and is full only at the end; in any other start there SHALL be none
 30. The window SHALL have a log box and a failure state that behave so:
@@ -266,7 +271,7 @@ A small clean card, and a log for whoever wants it.
     - a line of an error -> red, and marked as an error also in its text; "Copy" -> the whole log, masked, in the clipboard
     - a failure -> the reason in the status line, no spinner, the box open by itself, "Try again" and "Close"
     - the close button -> the app ends, with the download or the server; a line with HTML -> shown as text; more than 2,000 lines -> the oldest leave the box
-    - keyboard: every button is reached and shows its focus; text has at least 4.5:1; reduced motion -> the spinner does not turn
+    - keyboard: every button is reached and shows its focus; text has at least 4.5:1 over its painted background, the glow included; reduced motion -> the spinner does not turn
 
 ### S4: Living on the desktop (P2)
 

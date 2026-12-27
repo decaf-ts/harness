@@ -153,8 +153,8 @@ Proof: run rust | window::tests::microphone_yes_camera_no ... ok
 
 ### S3 - The opening window says what happens
 
-**C34** - The window shows the logo, whose file is equal to `src/frontend/src/assets/harness/icons/decaf.svg`, the name, one status, "Show details" and close, with the log hidden; in Portuguese "Ver detalhes"; each of the 5 steps has its text in the two languages; light and dark take the colours of `tokens.css` (AC 28)
-Proof: run window | ✓ card in two languages and two themes
+**C34** - The window shows the logo, whose file is equal to `src/frontend/src/assets/harness/icons/decaf.svg`, the name, one status, "Show details" and close, with the log hidden; in Portuguese "Ver detalhes"; each of the 5 steps has its text in the two languages; always dark from the first paint in both system themes, a `dark` field of `start` ignored; the two radial gradients of the brand token behind the logo (still, no shadow on the logo, following the brand block in the failure state); the radius and border tokens of the kit with no px radius left; only the spinner in the brand colour and the bar in the primary token (AC 28)
+Proof: run window | ✓ card in two languages on the dark palette
 
 **C35** - Over the events of a first start the bar never goes back and is full only at the last; with the events of a later start there is no bar (AC 29)
 Proof: run window | ✓ progress only when preparing
@@ -168,7 +168,7 @@ Proof: run window | ✓ log follows, stops and is bounded
 **C38** - A failure shows the reason, no spinner, the box open, "Try again" and "Close"; an error line is red and has a mark that is text; "Try again" asks once also when pressed twice; "Copy" gives every line; close asks to end (AC 30)
 Proof: run window | ✓ failure state and its buttons
 
-**C39** - Every button is reached by keyboard with a visible focus, the status is announced, each text has at least 4.5:1 in the two themes, and with reduced motion the spinner has no animation (AC 30)
+**C39** - Every button is reached by keyboard with a visible focus, the status is announced, each text has at least 4.5:1 over the background it is painted on (the glow included, loading and failure states) in both system themes, and with reduced motion the spinner has no animation (AC 30)
 Proof: run window | ✓ keyboard, contrast and motion
 
 ### S4 - Living on the desktop
@@ -216,7 +216,7 @@ What no script here can say. None of it holds a check open; each is asked when i
 
 - S2: the app on the real desktop, X11 and Wayland: the window in the middle, sharp text, the icon in the dock.
 - S2: dictation with a real microphone; one conversation with a provider; a CLI of the computer found.
-- S3: the look of the opening window, light and dark, and the text in Portuguese.
+- S3: the look of the opening window (dark, glow, corners) and the text in Portuguese.
 - S4: the tray icon and its menu; a real login with start with the computer on.
 - S5: the app installed on a computer that is not the one of the developer.
 
