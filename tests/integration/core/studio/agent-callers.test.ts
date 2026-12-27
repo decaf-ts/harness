@@ -1132,6 +1132,46 @@ describe("agents plugin slice 1c: the callers", () => {
     });
   });
 
+  it("the public route opens an ordinary conversation", async () => {
+    const agent = await createAgent(
+      {
+        name: "C28 route",
+        persona: "route",
+        provider: "palpha",
+        model: "palpha-model",
+        approvalMode: "full",
+      },
+      APPROVAL_HEADERS
+    );
+    for (const body of [
+      { agentProfileId: agent.id },
+      { agentProfileId: agent.id, agentRevision: 1 },
+      { agentRevision: 1 },
+    ]) {
+      const refused = await postJson<any>(`${base}/sessions`, body);
+      expect(refused.status, refused.text).toBe(400);
+    }
+
+    // Who the parent is, and how a conversation was born, is written by the server.
+    const wide = await ctx.sessions.createSession({ title: "wide" });
+    await ctx.presets.select(wide.sessionId, "danger-full-access");
+    const opened = await postJson<any>(`${base}/sessions`, {
+      title: "ordinary",
+      parentSessionId: wide.sessionId,
+      origin: "subagent",
+      inheritedEventCount: 3,
+    });
+    expect(opened.status, opened.text).toBe(201);
+    expect(opened.body.title).toBe("ordinary");
+    const stored = await ctx.sessions.getSession(opened.body.sessionId);
+    expect(stored.parentSessionId).toBeFalsy();
+    expect(stored.origin).toBeFalsy();
+    expect(stored.inheritedEventCount).toBeFalsy();
+    expect((await ctx.presets.effective(stored.sessionId)).preset).toBe(
+      "workspace-write"
+    );
+  });
+
   it("a skill named at the start of a message is loaded only when the agent has it", async () => {
     const names = ["skill-keep", "skill-other"];
     const invocation = { modelInvocable: true, userInvocable: true };

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import type { AgentProfileService } from "../../../src/backend/core/studio/AgentProfileService";
+import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import type { SessionInstructionsAnswer } from "../../../src/shared/session/info";
 import {
@@ -89,8 +90,7 @@ describe("conversation instructions (real server)", () => {
 
   async function createSession(
     title: string,
-    workspaceId?: string,
-    agentProfileId?: string
+    workspaceId?: string
   ): Promise<string> {
     const response = await postJson<{ sessionId: string }>(
       `${baseUrl}/sessions`,
@@ -99,7 +99,6 @@ describe("conversation instructions (real server)", () => {
         model: "mock-model",
         provider: "mock",
         ...(workspaceId ? { workspaceId } : {}),
-        ...(agentProfileId ? { agentProfileId } : {}),
       }
     );
     if (response.status !== 201) {
@@ -140,11 +139,16 @@ describe("conversation instructions (real server)", () => {
       projectInstructions: false,
     });
     agentProfileId = agent.id;
-    sessionAgent = await createSession(
-      "agent without project instructions",
-      workspaceB,
-      agent.id
-    );
+    const opened = await Service.get<SessionLogService>(
+      "harness-sessions"
+    ).createSession({
+      title: "agent without project instructions",
+      model: "mock-model",
+      provider: "mock",
+      workspaceId: workspaceB,
+      agentProfileId: agent.id,
+    });
+    sessionAgent = opened.sessionId;
   });
 
   afterAll(async () => {

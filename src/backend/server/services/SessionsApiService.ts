@@ -41,7 +41,9 @@ import type { GoalRef, GoalView } from "../../../shared/goal";
  * @description Input accepted by `POST /sessions`
  * @summary Every field is optional; omitted fields fall back to the resolved
  * default model/provider and an unscoped session. `projectId` and
- * `workspaceId` are mutually exclusive, and a supplied scope must exist.
+ * `workspaceId` are mutually exclusive, and a supplied scope must exist. The
+ * agent of a conversation, its parent and its origin are written by the server
+ * alone and are not fields of this body.
  * @interface CreateSessionBody
  * @category Server
  */
@@ -62,10 +64,6 @@ export interface CreateSessionBody {
   settings?: Record<string, any>;
   /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
-  /** Agent profile whose conversation this is, when one owns it. */
-  agentProfileId?: string;
-  /** Published agent revision frozen for this conversation; absent is the draft. */
-  agentRevision?: number;
 }
 
 /**
@@ -378,10 +376,14 @@ export class SessionsApiService extends Service {
    * @summary Validates the optional project/workspace scope, resolves the
    * requested or active default model and provider through the LLM selector,
    * persists them on the session, and best-effort attaches a workspace-scoped
-   * session to its workspace.
+   * session to its workspace. Only the fields of {@link CreateSessionBody} are
+   * read. An agent is never taken from here: a run or a call opens its
+   * conversation inside the server, and `PermissionPresetService.startAgent`
+   * settles the mode, never wider than the conversation that called it.
    * @param {CreateSessionBody} input - optional session attributes.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<Session>} the persisted session.
+   * @throws {HarnessError} `400` when the body names an agent or a revision.
    * @throws {Error} when both scopes are supplied or a scope target does not exist.
    * @method
    * @memberOf SessionsApiService
@@ -391,6 +393,13 @@ export class SessionsApiService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<Session> {
     const { log } = (await this.logCtx(args, "create", true)).for(this.create);
+    if ("agentProfileId" in input || "agentRevision" in input) {
+      throw new HarnessError(
+        "A conversation of an agent is opened by a run or a call of the agent, not by this route",
+        "ValidationError",
+        400
+      );
+    }
     const context = await this.resolveContext(
       {
         projectId: input.projectId,
@@ -413,7 +422,10 @@ export class SessionsApiService extends Service {
         : resolved.provider;
     const session = await this.sessions.createSession(
       {
-        ...input,
+        sessionId: input.sessionId,
+        title: input.title,
+        settings: input.settings,
+        status: input.status,
         model,
         provider,
         ...context,
