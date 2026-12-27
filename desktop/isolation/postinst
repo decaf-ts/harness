@@ -8,7 +8,12 @@ RULE="decaf-harness-bwrap"
 SOURCE="/usr/share/decaf-harness/apparmor/$RULE"
 TARGET="/etc/apparmor.d/$RULE"
 
-[ "${1:-}" = "configure" ] || exit 0
+# configure puts the rule; the abort-* calls leave the package installed and
+# must put it back after a removal or upgrade that was given up.
+case "${1:-}" in
+  configure|abort-upgrade|abort-remove|abort-deconfigure) ;;
+  *) exit 0 ;;
+esac
 [ -r "$SOURCE" ] || exit 0
 [ -d /etc/apparmor.d ] || exit 0
 [ -r /sys/module/apparmor/parameters/enabled ] || exit 0
@@ -17,10 +22,26 @@ TARGET="/etc/apparmor.d/$RULE"
 PARSER="$(command -v apparmor_parser 2>/dev/null || true)"
 [ -n "$PARSER" ] || exit 0
 
-cp "$SOURCE" "$TARGET" 2>/dev/null || exit 0
-if "$PARSER" -r "$TARGET" >/dev/null 2>&1; then
+# Keep a copy of the rule already on disk: an update whose text the parser
+# refuses must leave the older rule loaded and its file in place, so prerm
+# can still unload it later.
+BACKUP=""
+if [ -f "$TARGET" ]; then
+  BACKUP="$(mktemp "${TMPDIR:-/tmp}/decaf-harness-bwrap.XXXXXX" 2>/dev/null || true)"
+  [ -n "$BACKUP" ] || exit 0
+  cp "$TARGET" "$BACKUP" 2>/dev/null || { rm -f "$BACKUP"; exit 0; }
+fi
+if cp "$SOURCE" "$TARGET" 2>/dev/null && "$PARSER" -r "$TARGET" >/dev/null 2>&1; then
+  if [ -n "$BACKUP" ]; then
+    rm -f "$BACKUP"
+  fi
   echo "Installed AppArmor rule $TARGET"
-else
-  rm -f "$TARGET"
   exit 0
 fi
+if [ -n "$BACKUP" ]; then
+  cp "$BACKUP" "$TARGET" 2>/dev/null || true
+  rm -f "$BACKUP"
+else
+  rm -f "$TARGET"
+fi
+exit 0

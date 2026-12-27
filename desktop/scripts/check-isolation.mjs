@@ -17,7 +17,6 @@ import {
   createReadStream,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
   writeFileSync,
@@ -212,7 +211,11 @@ async function main() {
   const nodeTarball = await ensurePinnedFile(runtime.node);
   const bubblewrapDeb = await ensurePinnedFile(runtime.bubblewrap);
 
-  const tmp = mkdtempSync(join(tmpdir(), "decaf-isolation-"));
+  const madeTemp = run("mktemp", ["-d", join(tmpdir(), "decaf-isolation-XXXXXX")]);
+  if (madeTemp.status !== 0) {
+    throw new Error(`mktemp failed: ${madeTemp.stderr}`);
+  }
+  const tmp = madeTemp.stdout.trim();
   const proofDir = join(tmp, "proof");
   mkdirSync(proofDir, { recursive: true });
 

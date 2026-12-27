@@ -66,6 +66,14 @@ cmp -s "$RULE_SRC" "$RULE_TARGET" || fail "rule put, replaced and removed" "inst
 driver confine "$WS" || fail "confined command with the rule"
 ok "confined command with the rule"
 
+# C50 with the rule: the harness ends a confined command and its children,
+# a command does not outlive its parent, a shell inside stops its own child,
+# and the build profile runs too (criteria 12 and 24).
+driver signals "$WS" || fail "confined commands end with the harness"
+ok "confined commands end with the harness"
+driver build "$WS" || fail "build profile with the rule"
+ok "build profile with the rule"
+
 # C51: the child inherits no privilege.
 bwrap_run() {
   "$BW" --ro-bind / / --dev /dev --unshare-pid --proc /proc --die-with-parent "$@"
@@ -125,8 +133,31 @@ sudo cp "$PROOF/decaf-harness-bwrap" "$RULE_SRC"
 out=$(sudo "$POSTINST" configure 2>&1)
 assert_installed_output "$out" "$?" "rule put, replaced and removed"
 driver confine "$WS" || fail "rule put, replaced and removed" "the restored rule did not load"
+grep -q 'include if exists <local/decaf-harness-bwrap>' "$RULE_TARGET" ||
+  fail "rule put, replaced and removed" "the local override include is missing"
+
+# An update whose text the parser refuses keeps the older rule, loaded and on disk.
+printf 'this is not a valid profile\n' >"$PROOF/invalid-rule"
+sudo cp "$PROOF/invalid-rule" "$RULE_SRC"
+out=$(sudo "$POSTINST" configure 2>&1)
+rc=$?
+sudo cp "$PROOF/decaf-harness-bwrap" "$RULE_SRC"
+[ "$rc" -eq 0 ] || fail "rule put, replaced and removed" "refused update exited $rc"
+[ -z "$out" ] || fail "rule put, replaced and removed" "refused update wrote '$out'"
+cmp -s "$PROOF/decaf-harness-bwrap" "$RULE_TARGET" ||
+  fail "rule put, replaced and removed" "refused update did not keep the older file"
+loaded || fail "rule put, replaced and removed" "refused update unloaded the older rule"
+driver confine "$WS" || fail "rule put, replaced and removed" "the older rule stopped working"
+
 sudo "$PRERM" upgrade 9.9.9 >/dev/null 2>&1 || fail "rule put, replaced and removed" "prerm upgrade failed"
 [ -f "$RULE_TARGET" ] && loaded || fail "rule put, replaced and removed" "prerm upgrade removed the rule"
+sudo "$PRERM" remove >/dev/null 2>&1 || fail "rule put, replaced and removed" "prerm remove failed"
+[ ! -e "$RULE_TARGET" ] || fail "rule put, replaced and removed" "prerm remove left the rule file"
+if loaded; then fail "rule put, replaced and removed" "prerm remove left the profile loaded"; fi
+
+# an aborted removal leaves the package installed and puts the rule back.
+out=$(sudo "$POSTINST" abort-remove 2>&1)
+assert_installed_output "$out" "$?" "rule put, replaced and removed"
 sudo "$PRERM" remove >/dev/null 2>&1 || fail "rule put, replaced and removed" "prerm remove failed"
 [ ! -e "$RULE_TARGET" ] || fail "rule put, replaced and removed" "prerm remove left the rule file"
 if loaded; then fail "rule put, replaced and removed" "prerm remove left the profile loaded"; fi

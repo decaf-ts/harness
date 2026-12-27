@@ -6,7 +6,10 @@ set -eu
 RULE="decaf-harness-bwrap"
 TARGET="/etc/apparmor.d/$RULE"
 
-[ "${1:-}" = "remove" ] || exit 0
+case "${1:-}" in
+  remove|purge) ;;
+  *) exit 0 ;;
+esac
 
 PARSER="$(command -v apparmor_parser 2>/dev/null || true)"
 if [ -n "$PARSER" ] && [ -f "$TARGET" ]; then
