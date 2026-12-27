@@ -73,7 +73,7 @@ export default defineConfig({
       { find: /^@decaf-ts\/harness-runners\/ui\/shell$/, replacement: root("./plugins/runners/src/ui/shell.ts") },
       { find: /^@decaf-ts\/harness-projects\/ui$/, replacement: root("./plugins/projects/src/ui/public-api.ts") },
       { find: /^@decaf-ts\/harness-projects\/ui\/shell$/, replacement: root("./plugins/projects/src/ui/shell.ts") },
-      { find: /^@decaf-ts\/harness-memory\/ui$/, replacement: root("./plugins/memory/src/ui/public-api.ts") },
+      { find: /^@decaf-ts\/harness-memory\/ui$/, replacement: root("./plugins/memory/src/ui/index.ts") },
       { find: /^@decaf-ts\/harness-memory\/ui\/shell$/, replacement: root("./plugins/memory/src/ui/shell.ts") },
       { find: /^@decaf-ts\/harness-studio-workflows\/ui$/, replacement: root("./plugins/studio-workflows/src/ui/public-api.ts") },
       { find: /^@decaf-ts\/harness-studio-workflows\/ui\/shell$/, replacement: root("./plugins/studio-workflows/src/ui/shell.ts") },

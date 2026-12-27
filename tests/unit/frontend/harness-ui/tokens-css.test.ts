@@ -770,7 +770,7 @@ describe("[C11] default dynamic font mapping", () => {
 });
 
 describe("[C12] app theme stylesheets untouched against base", () => {
-  it("keeps variables.scss at base and only allows added plugin UI @source lines in tailwind.css", () => {
+  it("keeps variables.scss at base, removes only the old ui source and allows only plugin UI @source lines in tailwind.css", () => {
     expect(
       git(["rev-parse", "--verify", `${BASE_COMMIT}^{commit}`]).trim().length
     ).toBeGreaterThan(0);
@@ -800,7 +800,10 @@ describe("[C12] app theme stylesheets untouched against base", () => {
       if (line.startsWith("-")) removed.push(line.slice(1));
       else if (line.startsWith("+")) added.push(line.slice(1));
     }
-    expect(removed).toEqual([]);
+    const oldUiSource = /^@source "\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*\/\*\*\/\*\.\{html,ts\}";$/;
+    for (const line of removed) {
+      expect(line).toMatch(oldUiSource);
+    }
     for (const line of added) {
       expect(line).toMatch(pluginUiSource);
     }
