@@ -12,7 +12,7 @@ import {
   EventBus,
   SESSION_EVENT_CHANNEL,
 } from "../../../src/backend/core/events/EventBus";
-import { SessionNotFoundError } from "../../../src/shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../src/shared/errors";
 import { captureRejection, nextTick } from "./helpers";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -389,6 +389,29 @@ describe("SessionLogService (RAM adapter)", () => {
     expect(history.map((event) => event.seq)).toEqual([0, 1, 2]);
   });
 
+  it("refuses a delegated child when its parent row cannot be read", async () => {
+    const parent = await service.createSession({
+      title: "parent",
+      workspaceId: "workspace-parent",
+    });
+    const failure = new HarnessError("storage busy", "StorageBusy", 503);
+    const read = vi.spyOn(service, "getSession").mockRejectedValue(failure);
+    try {
+      await expect(
+        service.createSession({
+          title: "child",
+          origin: "subagent",
+          parentSessionId: parent.sessionId,
+        })
+      ).rejects.toBe(failure);
+      expect((await service.listSessions()).map((row) => row.sessionId)).toEqual([
+        parent.sessionId,
+      ]);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
 });
 
 describe("SessionLogService sequence recovery", () => {
@@ -473,6 +496,5 @@ describe("SessionLogService sequence recovery", () => {
     );
     expect((await service.getSession(sessionId)).sessionId).toBe(sessionId);
   });
-
 
 });

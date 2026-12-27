@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { Adapter } from "@decaf-ts/core";
+import { Adapter, Service } from "@decaf-ts/core";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { AgenticRunService } from "../../../../src/backend/core/agentic/AgenticRunService";
 import type { AgentTurnOptions } from "../../../../src/backend/core/agent/AgentLoopService";
@@ -13,7 +13,8 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import { afterEach, beforeEach, describe } from "vitest";
+import { afterEach, beforeEach, describe, vi } from "vitest";
+import { HarnessError } from "../../../../src/shared/errors";
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);
@@ -82,11 +83,36 @@ describe("AgenticRunService per-request credential scope (RAM session log)", () 
     captured = [];
     registeredTools = [];
 
+    const getProfile = async (id: string): Promise<AgentProfileView> => {
+      if (id === "root-profile") return profile(id, "Root");
+      if (id === "child-profile") return profile(id, "Child");
+      throw new Error(`unexpected profile ${id}`);
+    };
+    const runtimeOfProfile = (view: AgentProfileView) => ({
+      agentId: view.id,
+      name: view.name,
+      ...(view.description ? { description: view.description } : {}),
+      ...(view.persona ? { persona: view.persona } : {}),
+      settings: view.settings,
+      revision: view.revision,
+      systemPrompt: view.persona ?? "",
+      route: {
+        provider: (view as any).provider ?? "mock",
+        model: view.model ?? "fake-model",
+      },
+      reserves: [],
+      toolsMode: "only",
+      tools: view.tools ?? [],
+      skills: [],
+      useMemory: false,
+      projectInstructions: false,
+    });
     const profiles = {
       async get(id: string) {
-        if (id === "root-profile") return profile(id, "Root");
-        if (id === "child-profile") return profile(id, "Child");
-        throw new Error(`unexpected profile ${id}`);
+        return getProfile(id);
+      },
+      async runtimeOf(id: string) {
+        return runtimeOfProfile(await getProfile(id));
       },
     };
     const tools = {
@@ -246,6 +272,47 @@ describe("AgenticRunService per-request credential scope (RAM session log)", () 
       await submitReport(reporter, report, {
         data: { status: view.status },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "refuses the run when the project lookup fails with a non-not-found error",
+    async () => {
+      const failure = new HarnessError("storage busy", "StorageBusy", 503);
+      const original = Service.get.bind(Service);
+      const spy = vi.spyOn(Service, "get").mockImplementation(((key: string) => {
+        if (key === "harness-projects") {
+          return {
+            async get() {
+              throw failure;
+            },
+          };
+        }
+        return original(key as never);
+      }) as typeof Service.get);
+
+      try {
+        const error = await service
+          .start({
+            rootAgentId: "root-profile",
+            prompt: "orchestrate",
+            projectId: "project-1",
+            wait: true,
+            budget: { maxDepth: 1 },
+          })
+          .then(
+            () => undefined,
+            (caught: unknown) => caught
+          );
+        const report = newReport();
+        report.assertToBe(failure, error, "the project read error propagates");
+        report.assertToBe(0, captured.length, "no turn starts");
+        await submitReport(reporter, report, {
+          data: { error: error instanceof Error ? error.message : String(error) },
+        });
+      } finally {
+        spy.mockRestore();
+      }
     }
   );
 });
