@@ -8,6 +8,9 @@ import { DOCUMENT } from "@angular/common";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { TranslateService } from "@ngx-translate/core";
+import { getNgxToast } from "@decaf-ts/for-angular";
+import { of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPluginActive, setActivePlugins } from "../plugin/plugin-activity";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
@@ -99,13 +102,14 @@ function createFetchHarness(handlers: {
   return { fetch: fetchMock, requests };
 }
 
-function configure(entry: ReturnType<typeof fakeEntry>) {
+function configure(entry: ReturnType<typeof fakeEntry>, extra: unknown[] = []) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       DcfHarnessNoticesService,
       { provide: HARNESS_UI_API_BASE, useValue: "http://api" },
       { provide: HARNESS_UPDATES, useValue: entry.updates },
+      ...(extra as never[]),
     ],
   });
   return TestBed.inject(DcfHarnessNoticesService);
@@ -140,6 +144,7 @@ describe("DcfHarnessNoticesService", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     TestBed.resetTestingModule();
     setActivePlugins(null);
@@ -453,5 +458,69 @@ describe("DcfHarnessNoticesService", () => {
     expect(observe).toHaveBeenCalledTimes(1);
     expect(observe).toHaveBeenCalledWith(NOTICE_UPDATES, "all", expect.any(Function));
     expect(TestBed.inject(DcfHarnessConnectionService)).toBeInstanceOf(DcfHarnessConnectionService);
+  });
+  it("asks the isolation check only in the desktop page", async () => {
+    const calls: string[] = [];
+    const desktopFetch = vi.fn(async (input: unknown) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/desktop/isolation")) return new Response(JSON.stringify({ isolated: false }));
+      if (url.endsWith("/plugins")) return new Response(JSON.stringify([]));
+      return new Response(JSON.stringify({ settings: [] }));
+    });
+    vi.stubGlobal("fetch", desktopFetch);
+    const warn = vi.spyOn(getNgxToast(), "warn").mockResolvedValue("timeout" as never);
+    const service = configure(entry);
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    expect(calls.some((url) => url.endsWith("/desktop/isolation"))).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("shows the isolation notice in the desktop page when commands cannot be isolated", async () => {
+    vi.stubGlobal("HARNESS_DESKTOP", true);
+    const calls: string[] = [];
+    const desktopFetch = vi.fn(async (input: unknown) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/desktop/isolation")) return new Response(JSON.stringify({ isolated: false }));
+      if (url.endsWith("/plugins")) return new Response(JSON.stringify([]));
+      return new Response(JSON.stringify({ settings: [] }));
+    });
+    vi.stubGlobal("fetch", desktopFetch);
+    const translate = {
+      get: vi.fn((key: string) => of(`translated:${key}`)),
+    };
+    const warn = vi.spyOn(getNgxToast(), "warn").mockResolvedValue("timeout" as never);
+    const service = configure(entry, [{ provide: TranslateService, useValue: translate }]);
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls.filter((url) => url.endsWith("/desktop/isolation"))).toHaveLength(1);
+    expect(translate.get).toHaveBeenCalledWith("desktop.isolation.refused");
+    expect(warn).toHaveBeenCalledWith("translated:desktop.isolation.refused");
+  });
+
+  it("shows no notice when the server answers that commands are isolated", async () => {
+    vi.stubGlobal("HARNESS_DESKTOP", true);
+    const desktopFetch = vi.fn(async (input: unknown) => {
+      const url = String(input);
+      if (url.endsWith("/desktop/isolation")) return new Response(JSON.stringify({ isolated: true }));
+      if (url.endsWith("/plugins")) return new Response(JSON.stringify([]));
+      return new Response(JSON.stringify({ settings: [] }));
+    });
+    vi.stubGlobal("fetch", desktopFetch);
+    const warn = vi.spyOn(getNgxToast(), "warn").mockResolvedValue("timeout" as never);
+    const service = configure(entry);
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    expect(desktopFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/desktop/isolation"),
+      expect.anything()
+    );
+    expect(warn).not.toHaveBeenCalled();
   });
 });

@@ -3074,5 +3074,10 @@
   },
   "theme": {
     "toggle": "Toggle theme"
+  },
+  "desktop": {
+    "isolation": {
+      "refused": "Commands are refused in the confined modes: the isolation program cannot create its namespace. Load the AppArmor rule (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap) or reinstall decaf-harness to allow it."
+    }
   }
 }

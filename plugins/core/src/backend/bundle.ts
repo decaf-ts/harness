@@ -8,6 +8,7 @@ import { expose } from "@decaf-ts/for-nest";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { GeneralSettings } from "../shared/models/GeneralSettings.js";
+import { DesktopIsolationController } from "./http/DesktopIsolationController.js";
 import { GeneralSettingsController } from "./http/GeneralSettingsController.js";
 import type { GeneralSettingsService } from "./services/GeneralSettingsService.js";
 
@@ -37,6 +38,7 @@ export const coreBundle = defineBundle({
     const ctx = context as unknown as CoreBundleContext;
     ctx.effect(ctx.registerModel(GeneralSettings));
     ctx.effect(ctx.registerController(GeneralSettingsController));
+    ctx.effect(ctx.registerController(DesktopIsolationController));
     const configure = ctx.commandEnvironment?.configureFilter;
     const configureRefresh = ctx.commandEnvironment?.configureFilterRefresh;
     if (typeof configure === "function") {

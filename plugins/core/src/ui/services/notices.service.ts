@@ -9,14 +9,21 @@
  * settles; errors carry the server's reason as `HarnessError`. The notices arrive through the updates
  * entry as pieces of the item `Notice` `all`; an update with no piece means "read the present state"
  * (the item started, the connection came back, or another tab joined). Notices are joined for at most
- * {@link NOTICE_DEBOUNCE_MAX_MS}.
+ * {@link NOTICE_DEBOUNCE_MAX_MS}. In the local page of the desktop app it asks
+ * `GET /desktop/isolation` at start and shows the warning toast when commands are refused in the
+ * confined modes.
  */
 import { DestroyRef, Injectable, Injector, inject, signal } from "@angular/core";
+import { TranslateService } from "@ngx-translate/core";
+import { getNgxToast } from "@decaf-ts/for-angular";
+import { firstValueFrom } from "rxjs";
 import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
+import { isDesktopApplication } from "../helpers/desktop";
 import { setActivePlugins } from "../plugin/plugin-activity";
 import { HARNESS_UPDATES } from "../connection/connection.service";
+import { DESKTOP_ISOLATION_NOTICE_KEY } from "../../shared/desktop";
 
 /** One installed plugin as `GET /plugins` returns it. */
 export interface HarnessPluginStatusView {
@@ -113,6 +120,7 @@ export class DcfHarnessNoticesService {
   private readonly injector = inject(Injector);
   private readonly baseUrl = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly translate = inject(TranslateService, { optional: true });
 
   private readonly statusList = signal<readonly HarnessPluginStatusView[]>([]);
   private readonly sections = signal<readonly HarnessSettingsSectionView[]>([]);
@@ -172,6 +180,30 @@ export class DcfHarnessNoticesService {
       if (piece === undefined) this.resync();
       else this.handleNotice(piece as HarnessNotice);
     });
+    void this.checkDesktopIsolation();
+  }
+
+  /**
+   * Shows the notice when the desktop app cannot isolate commands in the confined modes.
+   * @summary Only the local page of the desktop application (`HARNESS_DESKTOP` true) asks the
+   * server; a refusal becomes the application's warning toast with the text of
+   * {@link DESKTOP_ISOLATION_NOTICE_KEY}, translated when a translator is present. The server logs
+   * the same line once.
+   * @return {Promise<void>} resolves once the notice was shown or the check ended.
+   * @method
+   */
+  private async checkDesktopIsolation(): Promise<void> {
+    if (!isDesktopApplication()) return;
+    try {
+      const answer = await this.fetchJson<{ isolated?: boolean }>("/desktop/isolation");
+      if (answer?.isolated !== false) return;
+      const message = this.translate
+        ? await firstValueFrom(this.translate.get(DESKTOP_ISOLATION_NOTICE_KEY))
+        : DESKTOP_ISOLATION_NOTICE_KEY;
+      void getNgxToast().warn(message);
+    } catch {
+      // No notice from a route that cannot be read; the server log keeps the reason.
+    }
   }
 
   /**

@@ -3074,5 +3074,10 @@
   },
   "theme": {
     "toggle": "Alternar tema"
+  },
+  "desktop": {
+    "isolation": {
+      "refused": "Os comandos são recusados nos modos confinados: o programa de isolamento não consegue criar o namespace. Carregue a regra do AppArmor (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap) ou reinstale o decaf-harness para permitir."
+    }
   }
 }
