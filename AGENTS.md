@@ -205,10 +205,10 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
-  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat` and `@decaf-ts/harness-side-panel` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel` and `@decaf-ts/harness-agents` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
-  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`) can never be turned off or removed: neither
+  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`) can never be turned off or removed: neither
   those options, the patch overlay, the routes nor the `harness_plugins` tool reach them. The
   creator bundle always registers the five first-party `SKILL.md` roots at
   rank 50 and, when the gated decaf subset is available, the decaf provider at
@@ -250,7 +250,7 @@ src/
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-    server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the updates entry
+    server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the one entry for what arrives by itself (the updates entry; the old live channel is gone)
                  (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
@@ -295,7 +295,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   open-in-app/   open-in-app: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder, and owns its split button of the Workspace top bar (`plugins/open-in-app/src/ui`, `@decaf-ts/harness-open-in-app/ui`); another thing from the host surface open-in-app (`src/backend/server/host/open-in-app/`)
   projects/    projects page and settings contributions
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
-               the entry listener and the Tailscale way (off by default)
+               the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
   providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
@@ -462,10 +462,14 @@ plus the plugin context types; the public shared subpath is
 - `npm run build:plugins` — builds `harness-plugin-sdk` and every `plugins/*`
   package; required before booting with a plugin allowlisted (`npm start` builds
   what is missing or older than its source by itself; `--no-build` skips that)
+- `npm run build:client` — builds the production client into `build/client/browser`
+  (used by the remote entry; ignored by git)
 - `npm run test:unit` / `npm run test:integration` — Node tests run on Vitest
   from the root `vitest.config.ts`; a plugin package runs its `tests/` through
   the root configuration with `npm test` (or `test:unit`, `test:integration`,
   `test:all`) and keeps no package configuration of its own
+- `npm run test:frontend` — Angular specs through `bin/vite-runner.mjs`
+  (pass paths to run a subset)
 - `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
   `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring

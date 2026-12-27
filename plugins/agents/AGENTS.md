@@ -43,6 +43,11 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   application at `/studio/team-run` through `src/frontend/src/app/pages/team-run/TeamRunPageModel.ts`
   (no guard), the one import of the plugin outside `plugins/agents` allowed by
   `tests/unit/structure/plugin-list.test.ts`.
+- Chat binding: `plugin.ts` `AgentsPlugin.start()` binds `HARNESS_CHAT_AGENTS` (from
+  `@decaf-ts/harness-chat/ui/shell`) to `chatAgentLoaderOf(AGENTS_TRANSPORT)` in
+  `transport/chat-agents.ts`, projecting `GET /agents` views to `{ callName, name, description? }`; the
+  disposer unbinds when the plugin stops. `@decaf-ts/harness-chat` is an optional peer for this
+  UI binding.
 - `src/ui/layout/`: `AgentsLayoutModel` (tab Agents: heading, list on the left, pane on the right,
   create window), `AgentsTeamLayoutModel` (tab Team: `DcfHarnessAgentsTreeComponent`),
   `AgentsLimitsModel` (tab Limits: the cards "Team run" and "Test" through
