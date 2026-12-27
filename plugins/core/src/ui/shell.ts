@@ -29,3 +29,11 @@ export type {
   HarnessPluginStatusView,
   HarnessSettingsSectionView,
 } from "./services/notices.service";
+export { ONBOARDING_STEP_SLOT, onboardingStepOf, onboardingStepsOf } from "./onboarding";
+export type {
+  OnboardingStep,
+  OnboardingStepAction,
+  OnboardingStepHooks,
+  OnboardingStepProps,
+  OnboardingStepStatus,
+} from "./onboarding";
