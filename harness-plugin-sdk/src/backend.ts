@@ -4,8 +4,6 @@ export {
   isBackendPluginContribution,
   isBackendPluginManifestEntry,
 } from "@decaf-ts/integrations/plugins";
-export { LiveStream, requiredText } from "./live";
-export type { LiveLink, LiveMessage, LiveSource } from "./live";
 export {
   PACED_SENDER_WAITING_BYTES,
   WEBSOCKET_NODE_RANGE,

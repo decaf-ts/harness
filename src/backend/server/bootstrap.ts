@@ -9,7 +9,6 @@ import type { ApprovalAccessService } from "./auth/approval-access";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
-import "../core/live/LiveService";
 import "../core/updates/UpdateSourceService";
 import type { UpdateSourceService } from "../core/updates/UpdateSourceService";
 import { SessionTaskSource } from "../core/info/SessionTaskSource";
@@ -180,8 +179,6 @@ import {
 import { SseBridgeService } from "./events/sse";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { UpdatesDoor } from "./updates/UpdatesDoor";
-import type { LiveService } from "../core/live/LiveService";
-import type { LiveStreamLike } from "../../shared/live";
 import "./remote/RemoteEntry";
 import type { RemoteEntry } from "./remote/RemoteEntry";
 import { RemotePolicyGuard } from "./remote/policy";
@@ -780,7 +777,7 @@ function isJsonContentType(value: string): boolean {
 /**
  * @description Who may call the server, by the Host and the Origin of a request
  * @summary Two rules, asked by {@link createHostGuard} for the REST routes and by
- * `LiveDoor` for an upgrade, which passes by no middleware. A loopback `Host`
+ * `UpdatesDoor` for an upgrade, which passes by no middleware. A loopback `Host`
  * is accepted only from a loopback peer; any other must be the configured host
  * or the server's own address, on the port of the socket. An `Origin` must be
  * listed or be the server itself; a request without one is no browser page.
@@ -1898,7 +1895,6 @@ export async function bootstrapHarnessServer(
   const agentsBase = Service.get<AgentLoopService>("harness-agents");
   const llmBase = Service.get<LlmSelector>("harness-llm");
   const sse = Service.get<SseBridgeService>("harness-sse");
-  const live = Service.get<LiveService>("harness-live");
   const settings = Service.get<SettingsService>("harness-settings");
   const storedSettings = await settings.get(context);
   let skillPreferences: SkillPreferences;
@@ -2088,7 +2084,6 @@ export async function bootstrapHarnessServer(
       },
       registerRoute: (route: any) =>
         pluginHttp.registerRoute(plugin.name, route),
-      registerLive: (stream: LiveStreamLike) => live.register(stream, context),
       registerCommand: (registration: any) =>
         loader.commands.register(registration, {
           pluginId: plugin.manifest.id ?? plugin.name,
@@ -2105,7 +2100,6 @@ export async function bootstrapHarnessServer(
       "registerLlmProvider",
       "registerController",
       "registerRoute",
-      "registerLive",
       "registerCommand",
       "plugin",
       "context",

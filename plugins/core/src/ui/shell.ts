@@ -17,9 +17,6 @@ export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels"
 export { provideHarnessPlugins } from "./plugin/provide";
 export { DcfHarnessConnectionService, HARNESS_UPDATES } from "./connection/connection.service";
 export type { HarnessUpdates } from "./connection/connection.service";
-export { DcfHarnessLiveService, LIVE_TRANSPORT } from "./services/live.service";
-export type { LiveHandle, LiveSink, LiveTransport } from "./services/live.service";
-export { DcfHarnessLiveStream, liveStreamError } from "./services/live-stream";
 export {
   DcfHarnessNoticesService,
   applyPluginStatuses,

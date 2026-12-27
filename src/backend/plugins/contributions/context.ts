@@ -18,7 +18,6 @@ import {
   collectLlmProviderContributions,
   type LlmProviderContribution,
 } from "../../../shared/llm/decorators";
-import type { LiveStreamLike } from "../../../shared/live";
 import { AI_CONTRIBUTION_KINDS } from "../../core/ai/models";
 import type {
   HarnessCapability,
@@ -1135,23 +1134,6 @@ export function createPluginContext(
                 : {}),
               location: path,
               type: "route",
-            });
-            return dispose;
-          },
-        }
-      : {}),
-    ...(typeof base.registerLive === "function"
-      ? {
-          registerLive(stream: LiveStreamLike) {
-            const dispose = collectEffect(base.registerLive!(stream));
-            recordSurface({
-              surface: "live-stream",
-              id: stream.name,
-              label: stream.name,
-              ...(text(stream.description)
-                ? { description: text(stream.description) as string }
-                : {}),
-              type: "live-stream",
             });
             return dispose;
           },

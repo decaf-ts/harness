@@ -153,8 +153,6 @@ export interface MockHarnessBundleContext extends MockPluginContext {
   registerLlmProvider(contribution: unknown): PluginDisposable;
   /** Records a controller registration. */
   registerController(controller: unknown): PluginDisposable;
-  /** Records the registration of a live stream. */
-  registerLive(stream: unknown): PluginDisposable;
   /** Records SSE enablement. */
   enableSse(): PluginDisposable;
 }
@@ -303,9 +301,6 @@ export function createMockBundleContext(
     },
     registerController(controller: unknown): PluginDisposable {
       return record("controllers", "registerController", [controller]);
-    },
-    registerLive(stream: unknown): PluginDisposable {
-      return record("server", "registerLive", [stream]);
     },
     enableSse(): PluginDisposable {
       return record("server", "enableSse", []);

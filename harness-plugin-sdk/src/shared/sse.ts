@@ -1,6 +1,6 @@
 /**
  * @module harness-plugin-sdk/shared/sse
- * @description Reader of a server-sent-events stream, for the client of any plugin.
+ * @description Parser of one server-sent-events frame, for the client of any plugin.
  * @summary Browser and Node safe, with no dependency; published as
  * `@decaf-ts/harness-plugin-sdk/sse`.
  */
@@ -15,25 +15,6 @@ export interface SseFrame {
   event: string;
   data: Record<string, unknown>;
   id?: string;
-}
-
-/**
- * @description Options for {@link readSseStream}.
- * @interface ReadSseOptions
- * @category Plugins
- * @memberOf module:harness-plugin-sdk/shared/sse
- */
-export interface ReadSseOptions {
-  signal: AbortSignal;
-  /**
-   * Additional request headers, for example `Authorization: Bearer <token>`.
-   * The stream always sends `Accept: text/event-stream`.
-   */
-  headers?: Readonly<Record<string, string>>;
-  onFrame: (frame: SseFrame) => void;
-  onOpen?: () => void;
-  onError?: (error: unknown) => void;
-  onClose?: () => void;
 }
 
 /**
@@ -76,73 +57,3 @@ export function parseSseChunk(raw: string): SseFrame | null {
   return id === undefined ? { event, data } : { event, data, id };
 }
 
-/**
- * @description Open an SSE endpoint and dispatch parsed frames until it closes.
- * @summary Uses `fetch` streaming (the `EventSource` API cannot send the
- * `Accept` header or be aborted as cleanly). Resolves when the stream ends and
- * calls `onError` for a transport or non-OK response failure.
- * @param {string} url - the absolute or same-origin stream URL.
- * @param {ReadSseOptions} options - signal, optional extra headers (for example
- * `Authorization`) and frame callbacks.
- * @return {Promise<void>} resolves when the stream ends.
- * @function readSseStream
- * @category Plugins
- * @memberOf module:harness-plugin-sdk/shared/sse
- */
-export async function readSseStream(url: string, options: ReadSseOptions): Promise<void> {
-  const { signal } = options;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'text/event-stream',
-        ...(options.headers ?? {}),
-      },
-      cache: 'no-store',
-      signal,
-    });
-  } catch (error) {
-    if (!signal.aborted) options.onError?.(error);
-    return;
-  }
-  if (!response.ok || !response.body) {
-    if (!signal.aborted) {
-      const status = response.status;
-      const error = Object.assign(
-        new Error(`Stream rejected with status ${status}`),
-        { status }
-      );
-      options.onError?.(error);
-    }
-    return;
-  }
-  options.onOpen?.();
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  try {
-    while (!signal.aborted) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      let match = /\r?\n\r?\n/u.exec(buffer);
-      while (match) {
-        const chunk = buffer.slice(0, match.index);
-        buffer = buffer.slice(match.index + match[0].length);
-        const frame = parseSseChunk(chunk);
-        if (frame) options.onFrame(frame);
-        match = /\r?\n\r?\n/u.exec(buffer);
-      }
-    }
-  } catch (error) {
-    if (!signal.aborted) options.onError?.(error);
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // The reader may already be released when the stream ended.
-    }
-  }
-  if (!signal.aborted) options.onClose?.();
-}
