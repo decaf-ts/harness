@@ -68,7 +68,9 @@
       "handoffHelp": "O que o agente deve devolver ao terminar. Entra depois das notas.",
       "maxTokensWhole": "Use um número inteiro.",
       "maxTokensMin": "Use um número maior que zero.",
-      "maxTokensMax": "No máximo {max} tokens."
+      "maxTokensMax": "No máximo {max} tokens.",
+      "tooLong": "{field} pode ter no máximo {max} caracteres.",
+      "nameRequired": "O nome é obrigatório."
     },
     "model": {
       "provider": "Provedor",

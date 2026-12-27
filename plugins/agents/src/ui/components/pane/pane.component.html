@@ -135,9 +135,11 @@
           language="markdown"
           height="xl"
           [resizable]="true"
-          [value]="text(agent, 'persona')"
+          [documentId]="agentDocument()"
+          [value]="personaDraft()"
           [error]="fieldError('persona')"
           [help]="'agents.field.personaHelp' | translate"
+          (valueChange)="personaDraft.set($event)"
           (blurEvent)="patchField('persona', $event)"
           (save)="savePersona()"
         ></ngx-decaf-harness-text-editor>
@@ -242,7 +244,7 @@
             {{ "agents.action.choose" | translate }}
           </ngx-decaf-button>
         </ngx-decaf-harness-settings-item>
-        <ngx-decaf-harness-settings-item [theme]="rowLastTheme()" label="agents.field.useMemory" helperText="agents.field.useMemoryHelp">
+        <ngx-decaf-harness-settings-item [theme]="rowTheme()" label="agents.field.useMemory" helperText="agents.field.useMemoryHelp">
           <ngx-decaf-checkbox
             [name]="uid() + '-use-memory'"
             [switcher]="true"

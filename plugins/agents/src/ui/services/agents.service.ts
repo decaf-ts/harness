@@ -668,6 +668,39 @@ export class DcfHarnessAgentsService {
 
   /** Known limits checked before sending, with the sentence of the page. */
   private localRefusal(change: UpdateAgentProfileRequest): { readonly field: string; readonly message: string } | null {
+    const limits: ReadonlyArray<{
+      readonly field: "name" | "role" | "department" | "description" | "persona" | "memory" | "handoff";
+      readonly label: string;
+      readonly max: number;
+      readonly required?: boolean;
+    }> = [
+      { field: "name", label: "agents.field.name", max: AGENT_PROFILE_LIMITS.name.max, required: true },
+      { field: "role", label: "agents.field.role", max: AGENT_PROFILE_LIMITS.role.max },
+      { field: "department", label: "agents.field.department", max: AGENT_PROFILE_LIMITS.department.max },
+      { field: "description", label: "agents.field.description", max: AGENT_PROFILE_LIMITS.description.max },
+      { field: "persona", label: "agents.field.persona", max: AGENT_PROFILE_LIMITS.persona.max },
+      { field: "memory", label: "agents.field.memory", max: AGENT_PROFILE_LIMITS.memory.max },
+      { field: "handoff", label: "agents.field.handoff", max: AGENT_PROFILE_LIMITS.handoff.max },
+    ];
+    for (const limit of limits) {
+      if (!Object.prototype.hasOwnProperty.call(change, limit.field)) continue;
+      const value = (change as unknown as Record<string, unknown>)[limit.field];
+      if (value === null || value === undefined) continue;
+      if (typeof value !== "string") continue;
+      const trimmed = value.trim();
+      if (limit.required && !trimmed.length) {
+        return { field: limit.field, message: this.translate.instant("agents.field.nameRequired") };
+      }
+      if (trimmed.length > limit.max) {
+        return {
+          field: limit.field,
+          message: this.translate.instant("agents.field.tooLong", {
+            field: this.translate.instant(limit.label),
+            max: limit.max,
+          }),
+        };
+      }
+    }
     if (!Object.prototype.hasOwnProperty.call(change, "maxTokens")) return null;
     const value = change.maxTokens;
     if (value === null || value === undefined) return null;
