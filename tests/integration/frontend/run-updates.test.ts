@@ -41,13 +41,13 @@ import type { AgentProfileView } from "../../../src/backend/core/studio/types";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
 import { CONNECTION_TYPE } from "../../../src/shared/updates";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
-import { HARNESS_PAGE_UPDATES } from "../../../src/ui/harness/api/page-updates";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
+import { HARNESS_PAGE_UPDATES } from "../../../plugins/core/src/ui/api/page-updates";
 import { HarnessWorkflowCanvas } from "../../../src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.component";
 import { HarnessAgenticRunPage } from "../../../src/ui/harness/studio/harness-agentic-run.page";
 import { entryFromSessionEvent } from "../../../src/ui/harness/studio/harness-agentic-model";
-import type { WorkflowView } from "../../../src/ui/harness/api/types";
-import { HarnessPreferencesService } from "../../../src/ui/harness/settings/harness-preferences.service";
+import type { WorkflowView } from "../../../plugins/core/src/ui/api/types";
+import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, request, serverUrl } from "../server/server-support";
 

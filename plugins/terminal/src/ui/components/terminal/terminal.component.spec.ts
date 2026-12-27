@@ -7,7 +7,7 @@ import { By } from "@angular/platform-browser";
 import { provideTranslateService } from "@ngx-translate/core";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { HARNESS_WORKSPACE_PAGE } from "@harness/ui";
+import { HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { TerminalComponent } from "./terminal.component";
 import {
   closeTerminal,

@@ -19,7 +19,8 @@ import {
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
-import { HarnessFilePreviewComponent, ShellResizeHandleComponent } from "@harness/ui";
+import { HarnessFilePreviewComponent } from "@decaf-ts/harness-core/ui";
+import { ShellResizeHandleComponent } from "@decaf-ts/harness-core/ui/common";
 import {
   buildDiffSegments,
   diffLines,

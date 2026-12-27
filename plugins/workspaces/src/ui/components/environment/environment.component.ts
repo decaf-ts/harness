@@ -11,7 +11,7 @@ import { isCliProvider } from "@decaf-ts/harness-chat/shared";
 import { DcfHarnessInfoGroupComponent, harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
 import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
 import { WorkspaceService } from "../../services/workspace.service";
-import { isPluginActive } from "@harness/ui";
+import { isPluginActive } from "@decaf-ts/harness-core/ui/common";
 import { TranslatePipe } from "@ngx-translate/core";
 import type { SessionInfoTransport } from "../../transport/session-info.transport";
 import { useSessionInfoTransport } from "../../transport/use-transport";

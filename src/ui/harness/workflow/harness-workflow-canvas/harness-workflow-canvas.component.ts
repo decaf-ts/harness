@@ -41,12 +41,9 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
 import { UPDATES_LIMITS, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
-import { harnessErrorMessage, isRefusedRead } from "../../api/errors";
-import { HARNESS_PAGE_UPDATES } from "../../api/page-updates";
-import {
-  HarnessUiApi,
-  type WorkflowValidationResponse,
-} from "../../api/harness-api.service";
+import { harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
+import { HarnessUiApi, type WorkflowValidationResponse } from "@decaf-ts/harness-core/ui/common";
 import {
   BLOCK_PALETTE,
   type AgentProfileView,
@@ -56,8 +53,8 @@ import {
   type WorkflowRunEvent,
   type WorkflowRunView,
   type WorkflowView,
-} from "../../api/types";
-import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+} from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { HarnessBlockInspector } from "../harness-block-inspector/harness-block-inspector.component";
 import { HarnessBlockPalette } from "../harness-block-palette/harness-block-palette.component";
 import { defaultDocument, deriveBlockMix, newBlock } from "../block-mix";

@@ -29,7 +29,7 @@ import {
   type BarChartConfig,
   type LineChartConfig,
 } from "@decaf-ts/for-angular/charts";
-import { summarizeCostRows, type HarnessCostRow } from "@harness/ui";
+import { summarizeCostRows, type HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 import {
   attributionOf,
   breakdownOf,

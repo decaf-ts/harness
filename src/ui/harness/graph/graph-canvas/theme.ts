@@ -11,7 +11,7 @@
  * `TaskStatus` and `TaskPriority`, and every entry repeats the base classes it
  * composes so one class binding paints the whole node.
  */
-import type { TaskPriority, TaskStatus } from '../../api/types';
+import type { TaskPriority, TaskStatus } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Tailwind class slots rendered by the task-graph canvas.

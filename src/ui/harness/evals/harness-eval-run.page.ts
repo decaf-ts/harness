@@ -12,10 +12,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessEvalRunTheme } from "./theme";
 import { harnessEvalRunTheme } from "./theme";
-import type { EvalCaseResultView, EvalRunView, EvalSuiteView } from "./types";
+import type { EvalCaseResultView, EvalRunView, EvalSuiteView } from "@decaf-ts/harness-core/ui/common";
 
 function pct(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return "—";

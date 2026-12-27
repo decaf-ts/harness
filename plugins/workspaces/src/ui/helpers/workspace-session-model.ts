@@ -1,4 +1,4 @@
-import type { AgenticSessionEvent } from '@harness/ui';
+import type { AgenticSessionEvent } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description One rendered line of an inline unified diff.

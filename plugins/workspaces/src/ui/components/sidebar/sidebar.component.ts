@@ -25,7 +25,7 @@ import {
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
 import { WorkspaceService } from "../../services/workspace.service";
-import type { WorkspaceSummary } from "@harness/ui";
+import type { WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
 import { registerMenuAction } from "../actions/actions.registry";
 import { DcfHarnessWorkspacesListComponent } from "../list/list.component";
 import { harnessWorkspacesSidebarTheme } from "./theme";

@@ -23,7 +23,7 @@
  */
 import { eventTurnId } from '@decaf-ts/harness/shared';
 import { openTurnStart, openTurns } from './harness-session-transcript';
-import type { HarnessSessionEvent } from '@harness/ui';
+import type { HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
 
 /** The turn of the open session that this page did not start and shows live. */
 export interface FollowedTurn {

@@ -27,7 +27,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
-import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { chatSuggestionDialogTheme } from './theme';
 import type { IChatSuggestionDialogTheme } from './theme';
 

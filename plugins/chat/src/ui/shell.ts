@@ -8,3 +8,7 @@ export * from "./tokens/agent-chat.tokens";
 export * from "./tokens/agent-skill.tokens";
 export * from "./services/AgentChatService";
 export * from "./provide";
+export { HARNESS_CHAT_ENGINE } from "./services/chat-engine";
+export type { HarnessChatEngine } from "./services/chat-engine";
+export { WORKSPACE_APPROVAL_MODES } from "./services/workspace-composer";
+export type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from "./services/workspace-composer";

@@ -29,7 +29,7 @@ import {
   generateRandomValue,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import type { AgentChatSlashCommand } from '../../../shared/types';
 import { filterCommandMenuRows } from './command-menu';
 import type { IChatSlashCommandsTheme } from './theme';

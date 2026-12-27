@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DcfApexBarChartComponent, DcfApexLineChartComponent } from '@decaf-ts/for-angular/charts';
-import type { HarnessCostRow } from '@harness/ui';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { costRow } from '../../../../../../src/ui/harness/evals/eval-fixtures';
 import { usageCsv, usageJson } from '../../helpers/export';

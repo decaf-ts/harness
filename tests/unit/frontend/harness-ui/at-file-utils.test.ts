@@ -6,4 +6,4 @@
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { describe, it, expect } from "vitest";
-import "../../../../src/ui/files/utils.spec";
+import "../../../../plugins/core/src/ui/mentions/utils.spec";

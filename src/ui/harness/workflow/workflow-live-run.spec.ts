@@ -1,4 +1,4 @@
-import type { WorkflowRunEvent, WorkflowRunEventType, WorkflowRunView } from '../api/types';
+import type { WorkflowRunEvent, WorkflowRunEventType, WorkflowRunView } from '@decaf-ts/harness-core/ui/common';
 import {
   applyWorkflowRunEvent,
   isWorkflowRunTerminal,

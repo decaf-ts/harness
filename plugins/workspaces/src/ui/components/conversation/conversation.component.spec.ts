@@ -1,6 +1,6 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { HARNESS_WORKSPACE_API } from "@harness/ui";
+import { HARNESS_WORKSPACE_API } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import { provideTranslateService } from "@ngx-translate/core";
 import { expect, it, vi } from "vitest";

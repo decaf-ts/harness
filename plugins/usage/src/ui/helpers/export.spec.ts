@@ -1,4 +1,4 @@
-import type { HarnessCostRow } from '@harness/ui';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadUsage, usageCsv, usageJson } from './export';
 

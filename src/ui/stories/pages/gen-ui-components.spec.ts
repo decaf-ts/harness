@@ -13,7 +13,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPONENT_SCHEMAS } from '../../../../plugins/gen-ui/src/shared/genui/runtime/schema';
 import type { GenuiSpec } from '../../../../plugins/gen-ui/src/shared/genui/spec';
-import type { HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import type { HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
 import { SESSIONS } from './sessions';
 import { genUiComponents } from './sessions/gen-ui-components';
 import { WorkspaceMockServer } from './workspace-mock-server';

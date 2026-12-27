@@ -57,7 +57,7 @@ import {
   isPluginActive,
   requestComponent,
   retryComponent,
-} from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import {

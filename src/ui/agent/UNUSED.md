@@ -8,7 +8,7 @@ Each folder leaves with all it holds (component, template, styles, theme, spec a
 `src/ui/agent/index.ts`: each step also removes the export lines of what it deletes. In the standards tests
 (`b7` to `b16`), remove the folder from the list at the top and the assertions that read it; a test left with no
 folder is deleted. Remove each i18n key from `src/frontend/src/assets/i18n/en.json` and `pt.json`. Each step also
-removes its entries from this file, or C36 fails. `src/ui/harness/styles/INVENTORY.md` names theme files of these
+removes its entries from this file, or C36 fails. `plugins/core/src/ui/styles/INVENTORY.md` names theme files of these
 parts in its "used by" column: each step also removes them there.
 
 The seven steps were rehearsed all at once in a clone, not one commit per step (`REVIEW-E.md`). After the deletion and
@@ -86,7 +86,7 @@ No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
 - `src/ui/agent/components/agent-sidebar`
   - For: Session sidebar with plugin status rows.
   - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b11-standards.test.ts`; the same list of `tokens-css.test.ts`; keys `agent.sidebar.newSession`, `agent.sidebar.sessions`, `agent.sidebar.plugins`; the `ngx-decaf-agent-sidebar` rule of `src/ui/harness/styles/variables.css`. Keep `agent.sidebar.expand` and `agent.sidebar.collapse`: the header of the application uses them.
+  - Leaves with it: `tests/unit/frontend/harness-ui/b11-standards.test.ts`; the same list of `tokens-css.test.ts`; keys `agent.sidebar.newSession`, `agent.sidebar.sessions`, `agent.sidebar.plugins`; the `ngx-decaf-agent-sidebar` rule of `plugins/core/src/ui/styles/variables.css`. Keep `agent.sidebar.expand` and `agent.sidebar.collapse`: the header of the application uses them.
 
 ### Step 5 - the artifact panel
 

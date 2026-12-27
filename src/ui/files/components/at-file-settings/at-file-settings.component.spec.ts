@@ -6,7 +6,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { AtFileSettingsComponent } from './at-file-settings.component';
 import { atFileSettingsTheme } from './theme';
-import type { AtFileSettings } from '../../types';
+import type { AtFileSettings } from '@decaf-ts/harness-core/ui/common';
 
 let mediaDark: WritableSignal<boolean>;
 

@@ -14,11 +14,8 @@
 import { DestroyRef, Injectable, Injector, inject, signal } from "@angular/core";
 import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
-import {
-  HARNESS_UI_API_BASE,
-  HARNESS_UI_API_TOKEN,
-  setActivePlugins,
-} from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
+import { setActivePlugins } from "../plugin/plugin-activity";
 import { HARNESS_UPDATES } from "../connection/connection.service";
 
 /** One installed plugin as `GET /plugins` returns it. */

@@ -4,7 +4,7 @@
  */
 import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
-import { DcfHarnessComposerInsertService } from "@harness/ui";
+import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
 import { BrowserSettings } from "../shared/models/BrowserSettings.js";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";

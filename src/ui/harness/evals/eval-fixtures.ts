@@ -1,6 +1,6 @@
 import type { HarnessDecision } from '../chat/harness-decisions/harness-decisions.component';
-import type { HarnessCostRow } from '../ai/types';
-import type { EvalCaseResultView, EvalComparisonRow, EvalRunView, EvalSuiteView, EvalVariantResult } from './types';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
+import type { EvalCaseResultView, EvalComparisonRow, EvalRunView, EvalSuiteView, EvalVariantResult } from '@decaf-ts/harness-core/ui/common';
 
 const NOW = 1_700_000_000_000;
 

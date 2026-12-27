@@ -2,7 +2,7 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspaceService } from "./services/workspace.service";
-import { setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { workspaceBottomEntry } from "./components/bottom/bottom.registry";
 import { workspaceBranchEntry } from "./services/workspace-branch.registry";
 import { workspaceTopbarEntries } from "./components/harness-workspace-topbar-host/workspace-topbar.registry";

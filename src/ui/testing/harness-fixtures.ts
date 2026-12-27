@@ -58,7 +58,7 @@ import type {
   WorkspacePinValue,
   WorkspaceUnreadValue,
   WorkspaceView,
-} from '../harness/api/types';
+} from '@decaf-ts/harness-core/ui/common';
 
 const NOW = 1700000000000;
 

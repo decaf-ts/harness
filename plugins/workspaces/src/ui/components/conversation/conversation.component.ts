@@ -7,7 +7,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from "@angular/core";
 import { DcfProgressComponent, Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessInfoGroupComponent, harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
-import { HARNESS_WORKSPACE_API, type CostTotals, type HarnessBudgetView } from "@harness/ui";
+import { HARNESS_WORKSPACE_API, type CostTotals, type HarnessBudgetView } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { harnessWorkspacesConversationTheme } from "./theme";

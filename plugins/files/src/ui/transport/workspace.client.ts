@@ -12,17 +12,8 @@
  */
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
-import {
-  HARNESS_UI_API_BASE,
-  HARNESS_UI_API_TOKEN,
-  HarnessUiApi,
-  harnessErrorMessage,
-} from "@harness/ui";
-import type {
-  WorkspaceDirectoryResult,
-  WorkspaceFileEntryType,
-  WorkspaceFileText,
-} from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import type { WorkspaceDirectoryResult, WorkspaceFileEntryType, WorkspaceFileText } from "@decaf-ts/harness-core/ui/common";
 import {
   WorkspaceFilesRequestError,
 } from "../../shared/workspace-files";

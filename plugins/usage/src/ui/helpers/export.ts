@@ -2,7 +2,7 @@
  * @module harness-usage/ui/helpers/export
  * @description The calls as a CSV or JSON file.
  */
-import { summarizeCostRows, type HarnessCostRow } from "@harness/ui";
+import { summarizeCostRows, type HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 
 /** Columns of the CSV, in a fixed order that other tools can rely on. */
 const COLUMNS = [

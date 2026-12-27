@@ -2,7 +2,7 @@ import { Component, input, signal } from "@angular/core";
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfHarnessInfoGroupComponent } from "@decaf-ts/harness-core/ui";
-import { setActivePlugins, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { setActivePlugins, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

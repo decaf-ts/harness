@@ -5,7 +5,7 @@
  * Nothing here may import a component.
  */
 import { InjectionToken, signal, type EnvironmentInjector } from "@angular/core";
-import type { ComponentLoader } from "@harness/ui";
+import type { ComponentLoader } from "@decaf-ts/harness-core/ui/common";
 
 /** Where an entry is drawn. */
 export type InfoPlace = "group" | "environment";

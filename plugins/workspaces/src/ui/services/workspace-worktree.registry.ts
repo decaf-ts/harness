@@ -7,7 +7,7 @@
  * plugin is active; when the plugin is off the row keeps only the workspace.
  */
 import { signal, type EnvironmentInjector, type Type } from '@angular/core';
-import type { ComponentLoader } from '@harness/ui';
+import type { ComponentLoader } from '@decaf-ts/harness-core/ui/common';
 
 /** One component registered for the worktree seat of a new conversation. */
 export interface WorkspaceWorktreeEntry {

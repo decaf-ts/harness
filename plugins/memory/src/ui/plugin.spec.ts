@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { registerPanelSlots, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessWorkspacesInfoEntriesComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WORKSPACE_SLOTS } from "../../../workspaces/src/ui/slots";
-import { setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it } from "vitest";
 import { MemoryInfoPanel } from "./panels";

@@ -4,7 +4,7 @@
  */
 import { Injectable, inject, signal } from "@angular/core";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { GIT_WORKSPACE_UPDATES, type GitStatusResult } from "../../shared/index";
 import { GitClient } from "../transport/git.client";
 import { GIT_TRANSPORT, type IGitTransport } from "../transport/git.transport";

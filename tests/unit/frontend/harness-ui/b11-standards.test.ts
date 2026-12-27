@@ -376,7 +376,7 @@ describe("batch B11 rename and standards", () => {
   });
 
   it("keeps the agent shell selectors referenced by styles and tests on the renamed names", () => {
-    const variables = read("src/ui/harness/styles/variables.css");
+    const variables = read("plugins/core/src/ui/styles/variables.css");
     expect(variables).toContain("ngx-decaf-agent-sidebar {");
     expect(variables).not.toContain("ngx-decaf-dsw-sidebar");
     expect(variables).not.toMatch(OLD_IDENTIFIER_RE);

@@ -9,7 +9,7 @@ import { DcfRendererComponent, I18nParser, NgxRenderingEngine, getNgxToast } fro
 import { DcfHarnessSettingsPageComponent, DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
-import { HARNESS_UI_API_BASE, setActivePlugins } from "@harness/ui";
+import { HARNESS_UI_API_BASE, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";
 import en from "../i18n/en.json";

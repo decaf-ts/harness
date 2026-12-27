@@ -12,8 +12,8 @@ import {
   DcfHarnessConnectionService,
   type HarnessUpdates,
 } from "../../../../plugins/core/src/ui/connection/connection.service";
-import { HARNESS_UI_API_BASE } from "../../../../src/ui/harness/api/harness-api.service";
-import { HarnessPreferencesService } from "../../../../src/ui/harness/settings/harness-preferences.service";
+import { HARNESS_UI_API_BASE } from "../../../../plugins/core/src/ui/api/harness-api.service";
+import { HarnessPreferencesService } from "../../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { CONNECTION_TYPE, connectionType } from "../../../../src/shared/updates";
 
 /** The type of each adapter the service made. */

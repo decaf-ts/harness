@@ -5,7 +5,7 @@ import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BRANDING_MAX_BYTES } from "@decaf-ts/harness/shared";
 import type { BrandingTarget } from "@decaf-ts/harness/shared";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "../../../preferences/harness-preferences.service";
 import { HarnessBrandingAssetRowComponent } from "./asset-row.component";
 
 describe("HarnessBrandingAssetRowComponent", () => {

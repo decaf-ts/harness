@@ -7,7 +7,7 @@ import {
   type BlockMixBadge,
   type WorkflowBlock,
   type WorkflowDocument,
-} from '../api/types';
+} from '@decaf-ts/harness-core/ui/common';
 
 const LLM_KINDS = new Set<BlockKind>(['llm', 'agent']);
 

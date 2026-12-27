@@ -3,7 +3,7 @@ import { Router, provideRouter } from "@angular/router";
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@harness/ui";
+import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@decaf-ts/harness-core/ui/common";
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings, type VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { fakeBrowser, type FakeBrowser } from "../../helpers/fakes";
 import { languageName } from "../../helpers/format";

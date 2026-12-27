@@ -13,7 +13,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsCardComponent, harnessSettingsCardsClass } from "@decaf-ts/harness-core/ui";
-import { componentFailed, componentOf, requestComponent, retryComponent } from "@harness/ui";
+import { componentFailed, componentOf, requestComponent, retryComponent } from "@decaf-ts/harness-core/ui/common";
 import { guestCards } from "./guest.registry";
 
 /**

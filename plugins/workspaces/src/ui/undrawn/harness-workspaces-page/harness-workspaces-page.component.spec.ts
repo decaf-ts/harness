@@ -16,7 +16,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessWorkspacesPage } from './harness-workspaces-page.component';
 import { TerminalSurfaceComponent } from '@decaf-ts/for-angular/terminal';
-import type { WorkspaceDirectoryEntry } from '@harness/ui';
+import type { WorkspaceDirectoryEntry } from '@decaf-ts/harness-core/ui/common';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,

@@ -13,7 +13,7 @@ import {
   HARNESS_WORKSPACE_PAGE,
   isPluginActive,
   registerNewSessionIsolation,
-} from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
 import { requestRightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
 import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";

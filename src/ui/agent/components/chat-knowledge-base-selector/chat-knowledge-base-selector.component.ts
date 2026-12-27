@@ -38,7 +38,7 @@ import type {
   AgentChatKnowledgeSource,
   AgentChatKnowledgeUpload,
 } from '@decaf-ts/harness-chat/shared';
-import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { chatKnowledgeBaseSelectorTheme } from './theme';
 import type { IChatKnowledgeBaseSelectorTheme } from './theme';

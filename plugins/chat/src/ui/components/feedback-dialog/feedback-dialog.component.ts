@@ -27,7 +27,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { FEEDBACK_CATEGORIES } from '@decaf-ts/harness/shared';
 import type { FeedbackCategory } from '@decaf-ts/harness/shared';
-import { DcfHarnessModalComponent } from '@harness/ui';
+import { DcfHarnessModalComponent } from '@decaf-ts/harness-core/ui/common';
 import { harnessFeedbackDialogTheme } from './theme';
 import type { IHarnessFeedbackDialogTheme } from './theme';
 

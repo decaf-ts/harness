@@ -1,7 +1,7 @@
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { HARNESS_UI_API_BASE } from "@harness/ui";
+import { HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateService } from "@ngx-translate/core";
 import { expect, it, vi } from "vitest";
 import { DcfHarnessGitInfoService } from "../../helpers/info.service";

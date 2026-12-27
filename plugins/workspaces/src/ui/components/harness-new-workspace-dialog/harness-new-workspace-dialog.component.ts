@@ -33,9 +33,9 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import { HarnessUiApi } from "@harness/ui";
-import { harnessErrorMessage } from "@harness/ui";
-import type { ProjectView, WorkspacePickerEntry, WorkspaceView } from "@harness/ui";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import type { ProjectView, WorkspacePickerEntry, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessNewWorkspaceDialogTheme } from "./theme";
 import { harnessNewWorkspaceDialogTheme } from "./theme";
 

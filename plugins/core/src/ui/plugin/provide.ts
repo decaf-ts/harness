@@ -13,7 +13,7 @@ import {
   runInInjectionContext,
   untracked,
 } from "@angular/core";
-import { addPluginTexts, isPluginActive } from "@harness/ui";
+import { addPluginTexts, isPluginActive } from "./plugin-activity";
 import { DcfHarnessConnectionService, HARNESS_UPDATES } from "../connection/connection.service";
 import { registerPluginPanels } from "./panels";
 import type { HarnessPlugin } from "./plugin";

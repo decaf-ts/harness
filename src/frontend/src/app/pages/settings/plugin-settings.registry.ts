@@ -19,7 +19,7 @@ import { DcfHarnessGenuiEnginesComponent } from "@decaf-ts/harness-genui/ui";
 import { GENERAL_SECTION, type GeneralSettingsGroup } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessWorkspacesApprovalPinComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WORKSPACE_SECTION } from "@decaf-ts/harness-workspaces/ui";
-import type { HarnessPreferencesService } from "@harness/ui";
+import type { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import type {
   HarnessApiClient,
   HarnessSettingsSection,

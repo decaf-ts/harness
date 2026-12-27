@@ -7,7 +7,7 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessComposerInsertService, HARNESS_UI_API_BASE, workspaceComposerMicExpanded } from "@harness/ui";
+import { DcfHarnessComposerInsertService, HARNESS_UI_API_BASE, workspaceComposerMicExpanded } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceHealthRow } from "../../shared/health";

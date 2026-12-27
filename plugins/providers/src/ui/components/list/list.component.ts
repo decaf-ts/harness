@@ -32,7 +32,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
-import { HarnessInnerAriaDirective } from "@harness/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { ProvidersHeadingHandler } from "../../handlers/heading.handler";
 import { followTheme } from "../../helpers/theme";
 import { DcfHarnessProvidersService } from "../../services/providers.service";

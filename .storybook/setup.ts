@@ -20,7 +20,8 @@ import {
   provideDecafEnvironment,
   provideDecafI18nConfig,
 } from '@decaf-ts/for-angular';
-import { addPluginTexts, ThemePaletteService } from '@harness/ui';
+import { addPluginTexts } from '../plugins/core/src/ui/plugin/plugin-activity';
+import { ThemePaletteService } from '../plugins/core/src/ui/theme/theme-palette.service';
 import { COMPONENT_SHELL } from '@harness/stories/contants';
 import { Environment } from '../src/frontend/src/environments/environment';
 

@@ -3,7 +3,7 @@
  * @description The tabs the other plugins add to the providers settings.
  */
 import { signal, type EnvironmentInjector } from "@angular/core";
-import type { ComponentLoader } from "@harness/ui";
+import type { ComponentLoader } from "@decaf-ts/harness-core/ui/common";
 
 /** One tab of another plugin. */
 export interface ProvidersTabEntry {

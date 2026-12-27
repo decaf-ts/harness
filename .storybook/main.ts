@@ -54,7 +54,7 @@ const config: StorybookConfig = {
     { from: '../src/frontend/src/assets', to: '/assets' },
     { from: '../node_modules/@decaf-ts/for-angular/assets', to: '/assets' },
     { from: '../node_modules/@decaf-ts/for-angular/assets/images', to: '/assets/images' },
-    { from: '../src/ui/harness/assets/icons', to: '/assets/harness/icons' },
+    { from: '../src/frontend/src/assets/harness/icons', to: '/assets/harness/icons' },
     { from: '../src/ui/stories/media', to: '/assets/media' },
   ],
   viteFinal: async (config) =>

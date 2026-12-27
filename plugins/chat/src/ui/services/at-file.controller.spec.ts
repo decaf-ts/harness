@@ -3,7 +3,7 @@
  * @summary The `@` file search of the composer on a chat with a host written in the test.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DcfHarnessComposerInsertService } from '@harness/ui';
+import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 import { setupChat } from '../components/chat/testing';
 
 describe('DcfHarnessChatAtFileController', () => {

@@ -4,7 +4,7 @@
  */
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
-import { isPluginActive } from '@harness/ui';
+import { isPluginActive } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
 
 /**

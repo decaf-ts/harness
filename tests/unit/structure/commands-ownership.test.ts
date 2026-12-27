@@ -45,7 +45,7 @@ describe("the custom commands plugin", () => {
     for (const path of [
       "src/shared/commands/custom",
       "src/backend/core/commands",
-      "src/ui/harness/settings/harness-commands-settings",
+      "plugins/core/src/ui/preferences/harness-commands-settings",
     ]) expect({ path, exists: existsSync(join(ROOT, path)) }).toEqual({ path, exists: false });
     const core = ["src/shared", "src/backend", "src/ui"].flatMap(files).filter((file) => !file.endsWith(".spec.ts"));
     expect(core.length).toBeGreaterThan(100);

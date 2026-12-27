@@ -3,7 +3,7 @@ import { isSignal, signal, type WritableSignal } from '@angular/core';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { AtFilePickerComponent } from './at-file-picker.component';
 import { atFilePickerTheme } from './theme';
-import type { AtFileEntry } from '../../types';
+import type { AtFileEntry } from '@decaf-ts/harness-core/ui/common';
 
 let mediaDark: WritableSignal<boolean>;
 

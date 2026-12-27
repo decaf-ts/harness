@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B12_FOLDERS = [
-  "src/ui/harness/graph/run-graph-mini",
+  "plugins/core/src/ui/undrawn/run-graph-mini",
   "src/ui/harness/memory/harness-memory-skills",
   "plugins/workspaces/src/ui/components/harness-workspaces-list",
 ];
@@ -165,7 +165,7 @@ describe("batch B12 standards", () => {
   });
 
   it("keeps the reviewed non-BEM hooks, scss rule map and AA colour decisions on B12", () => {
-    const graph = read("src/ui/harness/graph/run-graph-mini/theme.ts");
+    const graph = read("plugins/core/src/ui/undrawn/run-graph-mini/theme.ts");
     expect(graph).toContain("root: 'dcf-harness-run-graph-mini");
     expect(graph).not.toContain("__");
     expect(graph).toContain("stroke-gray-500");
@@ -197,7 +197,7 @@ describe("batch B12 standards", () => {
         errorText400: false,
       });
     }
-    const graph = read("src/ui/harness/graph/run-graph-mini/theme.ts");
+    const graph = read("plugins/core/src/ui/undrawn/run-graph-mini/theme.ts");
     expect(graph).toContain(
       "stateError: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-300'"
     );

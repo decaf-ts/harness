@@ -22,7 +22,7 @@ import { chatReferenceTextTheme } from './theme';
 import type { IChatReferenceTextTheme } from './theme';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessSkillPreviewService } from '../../services/harness-skill-preview.service';
-import { DcfHarnessComposerInsertService, HarnessInnerAriaDirective } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } from './reference-tokens';
 
 /**

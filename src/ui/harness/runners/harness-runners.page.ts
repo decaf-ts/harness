@@ -24,8 +24,8 @@ import type {
   HarnessRunnerPluginStatus,
   HarnessRunnerRegistrationStatus,
   HarnessRunnerView,
-} from "../ai/types";
-import { collectAgentRunners } from "../ai/types";
+} from "@decaf-ts/harness-core/ui/common";
+import { collectAgentRunners } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessRunnersTheme } from "./theme";
 import { harnessRunnersTheme } from "./theme";
 

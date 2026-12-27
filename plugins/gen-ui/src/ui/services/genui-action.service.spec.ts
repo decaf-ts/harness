@@ -4,7 +4,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { GenuiActionEvents } from '@harness/ui';
+import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
 import { DEFAULT_GENUI_CONFIG, GENUI_CONFIG } from '../helpers/genui.config';
 import { GenuiActionService } from './genui-action.service';
 

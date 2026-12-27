@@ -10,7 +10,7 @@ import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../..");
 const DESIGN = join(ROOT, "workdocs/ai/design/DESIGN.md");
-const TOKENS = join(ROOT, "src/ui/harness/styles/tokens.css");
+const TOKENS = join(ROOT, "plugins/core/src/ui/styles/tokens.css");
 
 /** Collapse declaration whitespace so multi-line CSS values match YAML strings. */
 function normalize(value: string): string {

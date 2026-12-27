@@ -8,7 +8,7 @@ const MIN_CONTRAST = 2;
 
 type Palette = Record<string, string>;
 
-const css = readFileSync(join(ROOT, "src/ui/harness/styles/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const css = readFileSync(join(ROOT, "plugins/core/src/ui/styles/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const light: Palette = {};
 const darkOverrides: Palette = {};
 for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {

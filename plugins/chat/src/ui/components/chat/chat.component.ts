@@ -83,8 +83,8 @@ import {
   HarnessInnerAriaDirective,
   turnTelemetryByMessage,
   HarnessPreferencesService,
-} from "@harness/ui";
-import type { WorkspaceComposerDraft } from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
+import type { WorkspaceComposerDraft } from "../../services/workspace-composer";
 import { DcfHarnessChatReferenceChipComponent } from "../reference-chip/reference-chip.component";
 import {
   harnessWorkspaceAttachmentInputTheme,

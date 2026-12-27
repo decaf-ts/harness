@@ -21,7 +21,7 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentSessionHeaderTheme } from './theme';
 import type { IAgentSessionHeaderTheme } from './theme';
 import { AgentTranslateFallbackPipe } from '@decaf-ts/harness-chat/ui';
-import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 
 /** Session lifecycle status shown by the header status chip. */
 export type AgentSessionStatus = 'idle' | 'running' | 'done' | 'error';

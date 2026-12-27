@@ -1,4 +1,4 @@
-import type { BlockKind, WorkflowBlock, WorkflowBlockCost, WorkflowDocument } from '../api/types';
+import type { BlockKind, WorkflowBlock, WorkflowBlockCost, WorkflowDocument } from '@decaf-ts/harness-core/ui/common';
 import type { WorkflowLiveBlock } from './workflow-live-run';
 
 export type WorkflowStageTone = 'control' | 'llm' | 'agent' | 'human' | 'deterministic';

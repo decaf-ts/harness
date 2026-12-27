@@ -3,7 +3,7 @@
  * @description The side panel plugin in the browser.
  */
 import { effect, inject, untracked } from "@angular/core";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import {
   HarnessPlugin,
   type HarnessPluginApi,

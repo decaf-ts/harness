@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";
 import { DcfHarnessDummyPingCardComponent } from "./ping-card.component";

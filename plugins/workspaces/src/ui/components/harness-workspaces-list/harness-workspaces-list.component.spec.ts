@@ -14,7 +14,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 
 import { DcfHarnessNewWorkspaceDialogComponent } from '../harness-new-workspace-dialog/harness-new-workspace-dialog.component';
 import { HarnessWorkspacesList } from './harness-workspaces-list.component';
-import { HarnessUiApi } from '@harness/ui';
+import { HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
 import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { loadStoredDraft, markDraftAttachmentsUnloaded, saveDraft, workspaceDraftStorageKey } from '../../helpers/workspace-draft-state';

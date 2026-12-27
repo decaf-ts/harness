@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE } from '@harness/ui';
+import { HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE } from '@decaf-ts/harness-core/ui/common';
 import { provideTranslateService, type TranslationObject } from '@ngx-translate/core';
 import { I18nLoader } from '@decaf-ts/for-angular';
 import { of } from 'rxjs';

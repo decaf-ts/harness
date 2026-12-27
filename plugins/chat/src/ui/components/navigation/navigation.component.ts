@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, output, sig
 import { DcfButtonComponent, Dynamic } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { TranslatePipe } from '@ngx-translate/core';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { chatNavigationTheme } from './theme';
 import type { IChatNavigationTheme } from './theme';
 

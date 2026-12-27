@@ -27,7 +27,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "@harness/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import type { IHarnessSessionGroup } from "../list/harness-session-list.model";
 import { harnessWorkspacesFolderTheme } from "./theme";

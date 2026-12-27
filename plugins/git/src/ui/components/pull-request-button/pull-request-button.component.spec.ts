@@ -2,7 +2,7 @@ import { Component } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { I18nParser } from "@decaf-ts/for-angular";
-import { HARNESS_UI_API_BASE } from "@harness/ui";
+import { HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GitPullRequestView } from "../../../shared/index";

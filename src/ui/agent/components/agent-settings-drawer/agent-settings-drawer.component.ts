@@ -25,7 +25,7 @@ import type { IAgentSettingsDrawerTheme } from './theme';
 import { Model } from '@decaf-ts/decorator-validation';
 import { DcfRendererComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '@decaf-ts/harness-chat/ui';
-import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 
 /** Model accepted by the settings drawer renderer. */
 export type AgentSettingsModel = string | Model | Type<Model>;

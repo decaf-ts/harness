@@ -10,8 +10,8 @@ const BASE_COMMIT = "11ac144";
 const B2_FOLDERS = [
   "src/ui/harness/projects/harness-project-settings",
   "src/ui/harness/projects/harness-projects-page",
-  "src/ui/harness/projects/harness-scoped-credentials",
-  "src/ui/harness/projects/harness-scoped-integrations",
+  "plugins/core/src/ui/undrawn/harness-scoped-credentials",
+  "plugins/core/src/ui/undrawn/harness-scoped-integrations",
   "src/ui/harness/projects/harness-workspace-picker",
   "plugins/workspaces/src/ui/components/list",
   "plugins/workspaces/src/ui/undrawn/harness-workspaces-page",
@@ -56,7 +56,7 @@ const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldse
  * header keys that do not fit `ngx-decaf-table`).
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/projects/harness-scoped-integrations/harness-scoped-integrations.component.html": [
+  "plugins/core/src/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.component.html": [
     /^\s*<option \[value\]="provider"><\/option>\s*$/,
   ],
   "src/ui/harness/projects/harness-projects-page/harness-projects-page.component.html": [

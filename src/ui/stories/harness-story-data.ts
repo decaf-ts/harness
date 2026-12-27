@@ -32,7 +32,6 @@ import {
   type EvalVariantInput,
   type EvalVariantResult,
   type HarnessAgentRunner,
-  type HarnessCommand,
   type HarnessContributionCatalogLike,
   type HarnessCostRow,
   type HarnessMemoryDiscoveryLink,
@@ -45,7 +44,6 @@ import {
   type IntegrationBindingView,
   type ProjectView,
   type PromptEvalCaseDetail,
-  type SessionAutoResumeView,
   type TaskPriority,
   type TaskSource,
   type TaskStatus,
@@ -61,7 +59,9 @@ import {
   type WorkspaceDirectoryResult,
   type WorkspaceFileText,
   type WorkspaceView,
-} from '@harness/ui';
+} from '@decaf-ts/harness-core/ui/common';
+import { type HarnessCommand } from '@decaf-ts/harness-core/ui';
+import { type SessionAutoResumeView } from '@harness/ui';
 import type { HarnessBudgetGuardrails, HarnessProviderLimit } from '@decaf-ts/harness-usage/ui';
 import {
   agentHierarchyNodeView,

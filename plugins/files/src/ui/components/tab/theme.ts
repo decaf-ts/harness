@@ -3,7 +3,7 @@
  * @description Tailwind class slots of the harness workspace files tab.
  * @summary Holds the class strings rendered by {@link HarnessWorkspaceFilesTab}.
  * Every slot is a plain Tailwind class string; colour utilities use the harness
- * tokens from `src/ui/harness/styles/tokens.css` and carry their `dark:` pair in
+ * tokens from `plugins/core/src/ui/styles/tokens.css` and carry their `dark:` pair in
  * the same string. The 22 px nested indent, the `5px 10px` row padding, the
  * 6 px icon-label gap, the ellipsis label and the active fill are fixed
  * measurements carried by the criteria (AC 6, AC 30).

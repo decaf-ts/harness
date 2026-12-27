@@ -45,7 +45,7 @@ import {
   HarnessUiApi,
   harnessErrorMessage,
   isPluginActive,
-} from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
 import {
   archiveActivityFromError,
   isActiveArchiveConflict,
@@ -53,7 +53,7 @@ import {
   sessionActivityLines,
   withoutArchivedSessionId,
 } from "../helpers/workspace-activity-model";
-import type { WorkspaceBaselineView, WorkspaceSessionActivity, WorkspaceView } from "@harness/ui";
+import type { WorkspaceBaselineView, WorkspaceSessionActivity, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import {
   conversationMenu,
   type IConversationOpenInApp,

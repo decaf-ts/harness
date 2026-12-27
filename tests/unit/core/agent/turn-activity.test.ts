@@ -10,12 +10,8 @@ import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService"
 import { SessionEvent } from "../../../../src/shared/session/models";
 import { projectSessionTurns } from "../../../../src/shared/session/projections";
 import { mergeActionTranscript, sessionTranscript } from "../../../../plugins/workspaces/src/ui/helpers/harness-session-transcript";
-import {
-  durableEventFromFrame,
-  mergeTurnEvent,
-  turnTelemetryByMessage,
-} from "../../../../src/ui/harness/workspaces/workspace-turn-state";
-import type { WorkspaceLiveFrame } from "../../../../src/ui/harness/workspaces/workspace-turn-state";
+import { durableEventFromFrame, mergeTurnEvent, turnTelemetryByMessage } from "../../../../plugins/core/src/ui/workspace/workspace-turn-state";
+import type { WorkspaceLiveFrame } from "../../../../plugins/core/src/ui/workspace/workspace-turn-state";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 describe("Agent turn activity events", () => {

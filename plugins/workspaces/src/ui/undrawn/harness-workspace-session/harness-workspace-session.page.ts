@@ -16,13 +16,13 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { HarnessUiApi } from "@harness/ui";
-import { harnessErrorMessage } from "@harness/ui";
-import type { AgenticSessionEvent, ProjectView, SessionSummary, WorkspaceView } from "@harness/ui";
-import type { HarnessCostRow } from "@harness/ui";
-import { summarizeCostRows } from "@harness/ui";
-import { RunGraphMini } from "@harness/ui";
-import { HarnessInnerAriaDirective } from "@harness/ui";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import type { AgenticSessionEvent, ProjectView, SessionSummary, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
+import { summarizeCostRows } from "@decaf-ts/harness-core/ui/common";
+import { RunGraphMini } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { projectWorkspaceSession } from "../../helpers/workspace-session-model";
 import type { IHarnessWorkspaceSessionTheme } from "./theme";
 import { harnessWorkspaceSessionTheme } from "./theme";

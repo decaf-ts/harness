@@ -25,9 +25,9 @@ import {
 } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
 import { AGENTIC_RUN_UPDATES, UPDATES_LIMITS } from "@decaf-ts/harness/shared";
-import { HarnessUiApi } from "../api/harness-api.service";
-import { harnessErrorMessage, isRefusedRead } from "../api/errors";
-import { HARNESS_PAGE_UPDATES } from "../api/page-updates";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import type {
   AgentProfileView,
   AgenticRunEventFrame,
@@ -35,7 +35,7 @@ import type {
   AgenticRunUsage,
   AgenticRunView,
   AgenticSessionMeta,
-} from "../api/types";
+} from "@decaf-ts/harness-core/ui/common";
 import {
   agenticStatusKey,
   buildDelegationTree,

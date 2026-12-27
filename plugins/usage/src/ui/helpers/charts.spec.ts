@@ -1,4 +1,4 @@
-import type { HarnessCostRow } from '@harness/ui';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { describe, expect, it } from 'vitest';
 import { spendCharts } from './charts';
 

@@ -1,12 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import {
-  HarnessRunnersPage,
-  type HarnessContributionCatalogLike,
-  type HarnessRunnerCatalogView,
-  type HarnessRunnerView,
-} from '@harness/ui';
+import { HarnessRunnersPage } from '@harness/ui';
+import { type HarnessContributionCatalogLike, type HarnessRunnerCatalogView, type HarnessRunnerView } from '@decaf-ts/harness-core/ui/common';
 import { en, pt } from '@harness/testing/catalogs';
 
 function resolve(source: unknown, path: string): string {

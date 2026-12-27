@@ -73,3 +73,32 @@ export {
   withinLimit,
 } from "./services/save-queue.service";
 export type { IHarnessSaveOptions } from "./services/save-queue.service";
+export { HarnessFilePreviewComponent, filePreviewKind } from "./components/harness-file-preview/harness-file-preview.component";
+export type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./components/harness-file-preview/theme";
+export { GRAPH_NODE_HEIGHT, GRAPH_NODE_WIDTH, computeLayers, layoutGraph, subtreeOf } from "./undrawn/graph-layout";
+export type { GraphLayout, GraphLayoutEdge, GraphLayoutNode } from "./undrawn/graph-layout";
+export { HarnessBreadcrumbComponent } from "./undrawn/harness-breadcrumb/harness-breadcrumb.component";
+export { HarnessCommandPaletteComponent } from "./undrawn/harness-command-palette/harness-command-palette.component";
+export { HARNESS_DESTINATIONS, activeDestinationId, buildHarnessRailItems, isHarnessDestinationEnabled } from "./undrawn/harness-destinations";
+export type { HarnessDestination } from "./undrawn/harness-destinations";
+export { DcfHarnessPathInputComponent } from "./undrawn/harness-path-input/harness-path-input.component";
+export type { IPathInputEntry, IPathInputListing, PathInputPickMode, PathInputTarget } from "./undrawn/harness-path-input/theme";
+export { HarnessRailComponent } from "./undrawn/harness-rail/harness-rail.component";
+export { HarnessScopedCredentialsComponent } from "./undrawn/harness-scoped-credentials/harness-scoped-credentials.component";
+export { HarnessScopedIntegrationsComponent } from "./undrawn/harness-scoped-integrations/harness-scoped-integrations.component";
+export { HarnessShellComponent } from "./undrawn/harness-shell/harness-shell.component";
+export { RunGraphMini } from "./undrawn/run-graph-mini/run-graph-mini.component";
+export {
+  HIGH_ENTROPY_SECRET,
+  MAX_CREDENTIAL_KEY_LENGTH,
+  MAX_PROVIDER_LENGTH,
+  RAW_SECRET_VALUE,
+  extractSecretReferenceName,
+  isSecretReference,
+  isValidCredentialKey,
+  isValidProvider,
+  looksLikeRawSecret,
+} from "./undrawn/scoping-validation";
+export { groupSessionsByRecency } from "./undrawn/session-grouping";
+export type { HarnessSessionGroup, HarnessSessionTimestamps } from "./undrawn/session-grouping";
+export type { HarnessBreadcrumbItem, HarnessCommand, HarnessCommandCategory, HarnessRailItem, HarnessRailItemId } from "./undrawn/shell-types";

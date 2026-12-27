@@ -25,7 +25,7 @@ import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
 import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
-import { isPluginActive } from '@harness/ui';
+import { isPluginActive } from '@decaf-ts/harness-core/ui/common';
 import { pluginIcon } from '@decaf-ts/harness/shared';
 import { SETTINGS_REQUEST_LIMIT_MS, settingsFailureReason, withinLimit } from '@decaf-ts/harness-core/ui';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';

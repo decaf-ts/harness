@@ -2,10 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  PALETTE_ATTRIBUTE,
-  PALETTE_STORAGE_KEY,
-} from "@harness/ui";
+import { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY } from "../../../theme/theme-palette.service";
 import { HarnessThemeSettingsComponent } from "./palette.component";
 
 describe("HarnessThemeSettingsComponent", () => {

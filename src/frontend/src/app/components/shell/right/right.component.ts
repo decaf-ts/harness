@@ -15,7 +15,7 @@ import {
 } from "@angular/core";
 import { DcfButtonComponent, DcfIconComponent } from "@decaf-ts/for-angular";
 import { ShellRegionMenuComponent } from "../region-menu/region-menu.component";
-import { ShellResizeHandleComponent } from "../resize-handle/resize-handle.component";
+import { ShellResizeHandleComponent } from "@decaf-ts/harness-core/ui/common";
 import type {
   ShellDockPosition,
   ShellPoint,

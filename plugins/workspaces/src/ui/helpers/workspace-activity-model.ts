@@ -5,7 +5,7 @@ import type {
   WorkspaceSessionActivity,
   WorkspaceSessionActivityState,
   WorkspaceView,
-} from '@harness/ui';
+} from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description One display row of the workspace active/archived session lists.

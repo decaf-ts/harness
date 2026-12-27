@@ -4,7 +4,7 @@ import { NgxRenderingEngine, getNgxToast } from "@decaf-ts/for-angular";
 import { provideTranslateService } from "@ngx-translate/core";
 import { Model, max, model, required, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../api/harness-api.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessSettingsHandler } from "../../../handlers/settings.handler";
 import { DcfHarnessSettingsStateService } from "../../../services/settings-state.service";

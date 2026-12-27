@@ -17,11 +17,11 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
-import { HarnessUiApi } from "../api/harness-api.service";
-import { HarnessScopedCredentialsComponent } from "../projects/harness-scoped-credentials/harness-scoped-credentials.component";
-import { HarnessScopedIntegrationsComponent } from "../projects/harness-scoped-integrations/harness-scoped-integrations.component";
-import type { ProjectView, WorkspaceView } from "../api/types";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { HarnessScopedCredentialsComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessScopedIntegrationsComponent } from "@decaf-ts/harness-core/ui";
+import type { ProjectView, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessIntegrationsTheme } from "./theme";
 import { harnessIntegrationsTheme } from "./theme";
 

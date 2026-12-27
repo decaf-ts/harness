@@ -51,7 +51,7 @@ import {
   requestComponent,
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
-} from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 import { WorkspaceService } from "../../services/workspace.service";
 import { workspaceBranchEntry } from "../../services/workspace-branch.registry";

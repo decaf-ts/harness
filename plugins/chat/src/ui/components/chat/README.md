@@ -242,7 +242,7 @@ and previews update live while a reply streams.
 
 ## Branding readers
 
-The empty-session greeting injects the root `HarnessPreferencesService` (`src/ui/harness/settings`):
+The empty-session greeting injects the root `HarnessPreferencesService` (`plugins/core/src/ui/preferences`):
 a non-empty `branding.heroHeadline` replaces the translated `harness.workspace.greeting.title` as
 the greeting title, and a non-empty `branding.heroBadge` renders through the greeting's `badge`
 input (empty or whitespace-only values render neither override). The workspace greeting theme

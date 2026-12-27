@@ -3,7 +3,7 @@
  * @description Puts the texts other parts publish (files, dictation) in the composer of one chat.
  */
 import { Injector, afterNextRender, effect, inject } from "@angular/core";
-import { DcfHarnessComposerInsertService } from "@harness/ui";
+import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
 import type { DcfHarnessChatComposerComponent } from "../components/composer/composer.component";
 import type { HarnessChatHost } from "../components/chat/host";
 

@@ -1,6 +1,6 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, setActivePlugins } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";

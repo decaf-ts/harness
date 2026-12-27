@@ -28,8 +28,8 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import { WorkspaceService } from "../../services/workspace.service";
-import { WORKSPACE_APPROVAL_MODES } from "@harness/ui";
-import type { WorkspaceApprovalMode } from "@harness/ui";
+import { WORKSPACE_APPROVAL_MODES } from "@decaf-ts/harness-chat/ui/shell";
+import type { WorkspaceApprovalMode } from "@decaf-ts/harness-chat/ui/shell";
 import {
   harnessWorkspaceApprovalSelectorTheme,
   type IHarnessWorkspaceApprovalSelectorTheme,

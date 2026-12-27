@@ -22,7 +22,7 @@ import {
   HARNESS_SESSION_FOLLOWER,
   HARNESS_PAGE_UPDATES,
   ThemePaletteService,
-} from '@harness/ui';
+} from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';

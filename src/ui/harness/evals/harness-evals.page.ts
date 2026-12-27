@@ -14,10 +14,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessEvalsTheme } from "./theme";
 import { harnessEvalsTheme } from "./theme";
-import type { EvalRunView, EvalSuiteView } from "./types";
+import type { EvalRunView, EvalSuiteView } from "@decaf-ts/harness-core/ui/common";
 
 type EvalTab =
   "overview" | "cases" | "runs" | "datasets" | "graders" | "settings";

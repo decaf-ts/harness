@@ -8,7 +8,8 @@ import type { Signal } from "@angular/core";
 import type { TerminalInteractionSnapshot, TerminalQuestionResult } from "@decaf-ts/for-angular/terminal";
 import type { SessionTurnProjection } from "@decaf-ts/harness/shared";
 import type { GoalView } from "@decaf-ts/harness/shared";
-import type { HarnessFilesSettings, HarnessWorkspaceIndex, WorkspaceApprovalMode, WorkspaceComposerDraft } from "@harness/ui";
+import type { HarnessFilesSettings, HarnessWorkspaceIndex } from "@decaf-ts/harness-core/ui/common";
+import type { WorkspaceApprovalMode, WorkspaceComposerDraft } from "../../services/workspace-composer";
 import type { AgentChatModel, AgentChatModelFavorite, AgentChatStagedAttachment } from "../../../shared/types";
 
 /**

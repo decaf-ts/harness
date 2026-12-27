@@ -4,7 +4,7 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,

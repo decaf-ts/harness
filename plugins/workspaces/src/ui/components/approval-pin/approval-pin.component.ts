@@ -20,7 +20,7 @@ import {
   DcfHarnessSettingsItemComponent,
   type IHarnessPinChange,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, HARNESS_UI_API_BASE } from "@harness/ui";
+import { DcfHarnessModalComponent, HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
 import { firstValueFrom } from "rxjs";
 import { APPROVAL_PIN_LENGTHS, DEFAULT_WORKSPACE_SETTINGS } from "../../../shared/settings.js";
 import { approvalPinTheme } from "./theme";

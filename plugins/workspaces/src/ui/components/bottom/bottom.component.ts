@@ -28,9 +28,9 @@ import {
 import { Router } from '@angular/router';
 import { DcfButtonComponent, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
 import { TranslatePipe } from '@ngx-translate/core';
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '@harness/ui';
-import { componentFailed, componentOf, requestComponent, retryComponent } from '@harness/ui';
-import { isPluginActive } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '@decaf-ts/harness-core/ui/common';
+import { componentFailed, componentOf, requestComponent, retryComponent } from '@decaf-ts/harness-core/ui/common';
+import { isPluginActive } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WORKSPACE_BOTTOM_KEY, workspaceBottomEntry } from './bottom.registry';
 import type { WorkspaceBottomEntry } from './bottom.registry';

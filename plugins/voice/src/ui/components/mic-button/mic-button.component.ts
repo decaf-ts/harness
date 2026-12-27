@@ -41,8 +41,8 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessChatMicButtonComponent } from "@decaf-ts/harness-chat/ui";
-import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@harness/ui";
-import type { ComposerInsertionPoint } from "@harness/ui";
+import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@decaf-ts/harness-core/ui/common";
+import type { ComposerInsertionPoint } from "@decaf-ts/harness-core/ui/common";
 import type { VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError } from "../../helpers/capture-error";
 import { DictationRun } from "../../helpers/dictation";

@@ -21,7 +21,7 @@ import {
   DcfTooltipDirective,
   NgxMenuService,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { SettingsMenuService } from '../settings-menu/settings-menu.component';
 import { DcfHarnessWorkspacesActionsComponent } from '@decaf-ts/harness-workspaces/ui/menu';
 import type { ISettingsMenuTopTheme } from './theme';

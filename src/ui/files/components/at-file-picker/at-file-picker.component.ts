@@ -18,8 +18,8 @@ import {
   AgentTranslateFallbackPipe,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AtFileCandidate, AtFileEntry } from '../../types.js';
-import { MAX_CANDIDATES, candidateRows, rankEntries } from '../../utils.js';
+import type { AtFileCandidate, AtFileEntry } from '@decaf-ts/harness-core/ui/common';
+import { MAX_CANDIDATES, candidateRows, rankEntries } from '@decaf-ts/harness-core/ui/common';
 import type { IAtFilePickerTheme } from './theme.js';
 import { atFilePickerTheme } from './theme.js';
 

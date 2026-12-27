@@ -2,7 +2,7 @@ import { reflectComponentType } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
-import { setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { workspaceTopbarEntries } from "@decaf-ts/harness-workspaces/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";

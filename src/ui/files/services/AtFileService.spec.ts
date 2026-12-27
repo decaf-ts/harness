@@ -5,8 +5,8 @@ import type { Observable } from 'rxjs';
 import { vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { AtFileService } from './AtFileService';
-import { INDEX_TTL_MS } from '../utils';
-import type { AtFileSearchResult, AtFileSettings } from '../types';
+import { INDEX_TTL_MS } from '@decaf-ts/harness-core/ui/common';
+import type { AtFileSearchResult, AtFileSettings } from '@decaf-ts/harness-core/ui/common';
 
 const RESULT: AtFileSearchResult = {
   files: [{ path: '/workspace/src/index.ts', relative: 'src/index.ts', kind: 'file' }],

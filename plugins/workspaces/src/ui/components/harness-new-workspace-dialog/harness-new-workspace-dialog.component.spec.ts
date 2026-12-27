@@ -16,8 +16,8 @@ import { provideRouter } from '@angular/router';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfHarnessNewWorkspaceDialogComponent } from './harness-new-workspace-dialog.component';
-import type { WorkspaceView } from '@harness/ui';
-import { HarnessUiApi } from '@harness/ui';
+import type { WorkspaceView } from '@decaf-ts/harness-core/ui/common';
+import { HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
 import { createHarnessApi, projectView, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { harnessNewWorkspaceDialogTheme } from './theme';

@@ -28,20 +28,20 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "@harness/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import {
   TerminalSurfaceComponent,
   type TerminalInteractionSnapshot,
 } from "@decaf-ts/for-angular/terminal";
-import { HarnessUiApi } from "@harness/ui";
-import { harnessErrorMessage } from "@harness/ui";
-import { HarnessScopedCredentialsComponent } from "@harness/ui";
-import { HarnessScopedIntegrationsComponent } from "@harness/ui";
-import type { ProjectView, SessionSummary, WorkspaceDirectoryEntry, WorkspaceDirectoryResult, WorkspaceView } from "@harness/ui";
-import { HarnessFilePreviewComponent, filePreviewKind } from "@harness/ui";
-import type { HarnessFilePreviewKind } from "@harness/ui";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { HarnessScopedCredentialsComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessScopedIntegrationsComponent } from "@decaf-ts/harness-core/ui";
+import type { ProjectView, SessionSummary, WorkspaceDirectoryEntry, WorkspaceDirectoryResult, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import { HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
+import type { HarnessFilePreviewKind } from "@decaf-ts/harness-core/ui";
 import {
   buildWorkspaceSessionRows,
   isActiveArchiveConflict,

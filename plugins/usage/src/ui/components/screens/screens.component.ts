@@ -7,7 +7,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, model, signal } from "@angular/core";
 import { DcfTranslatePipe, Dynamic, generateRandomValue, mergeTheme } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { HarnessCostRow } from "@harness/ui";
+import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 import { lastDays } from "../../helpers/period";
 import { followTheme } from "../../helpers/theme";
 import { USAGE_COST_CLIENT } from "../../transport/cost.client";

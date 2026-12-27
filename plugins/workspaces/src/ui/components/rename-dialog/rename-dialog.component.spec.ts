@@ -8,7 +8,7 @@ import { TestBed } from "@angular/core/testing";
 import { TranslateService } from "@ngx-translate/core";
 import { of, Subject, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HarnessUiApi } from "@harness/ui";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { createHarnessApi } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";

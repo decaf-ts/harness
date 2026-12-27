@@ -26,7 +26,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@harness/ui";
+import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import { harnessWorkspacesRenameDialogTheme } from "./theme";
 import type { IHarnessWorkspacesRenameDialogTheme } from "./theme";

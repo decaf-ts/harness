@@ -12,9 +12,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessWorkflowCanvas, HARNESS_PAGE_UPDATES } from '@harness/ui';
+import { HarnessWorkflowCanvas } from '@harness/ui';
+import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import { WORKFLOW_RUN_UPDATES } from '@decaf-ts/harness/shared';
-import type { WorkflowRunStatus } from '../../api/types';
+import type { WorkflowRunStatus } from '@decaf-ts/harness-core/ui/common';
 import {
   agentProfileView,
   workflowBlock,

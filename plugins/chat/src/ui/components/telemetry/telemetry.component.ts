@@ -29,7 +29,7 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { formatTurnDuration } from '@decaf-ts/harness/shared';
 import type { TurnPanelEntry } from '@decaf-ts/harness/shared';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import type { AgentChatRoundtripTelemetry } from '../../../shared/types';
 import { chatTelemetryTheme } from './theme';
 import type { IChatTelemetryTheme } from './theme';

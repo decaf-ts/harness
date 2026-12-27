@@ -1,4 +1,4 @@
-import type { AgenticRunEventFrame, AgenticSessionEvent, AgenticSessionMeta } from '../api/types';
+import type { AgenticRunEventFrame, AgenticSessionEvent, AgenticSessionMeta } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Kind of one rendered transcript entry.

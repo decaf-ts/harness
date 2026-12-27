@@ -1,11 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import {
-  HarnessPromptEvalPage,
-  type EvalVariantInput,
-  type PromptEvalCaseDetail,
-} from '@harness/ui';
+import { HarnessPromptEvalPage } from '@harness/ui';
+import { type EvalVariantInput, type PromptEvalCaseDetail } from '@decaf-ts/harness-core/ui/common';
 import { en } from '@harness/testing/catalogs';
 import { variantResult } from './eval-fixtures';
 

@@ -7,7 +7,7 @@
  * mapping and local search.
  */
 import { describe, expect, it } from 'vitest';
-import type { SessionSummary, WorkspaceView } from '@harness/ui';
+import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 import {
   COLLAPSED_SESSION_LIMIT,
   SEARCH_QUERY_MAX_LENGTH,

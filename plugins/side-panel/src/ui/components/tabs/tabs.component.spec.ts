@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HARNESS_UI_API_BASE, HarnessPreferencesService, setActivePlugins } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HarnessPreferencesService, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService } from '../../services/state.service';
 import { DcfHarnessSidePanelTabsComponent } from './tabs.component';
 import {

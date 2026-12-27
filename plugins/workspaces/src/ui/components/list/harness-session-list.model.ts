@@ -7,7 +7,7 @@
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
 import { DELEGATED_SESSION_ORIGINS } from "@decaf-ts/harness/shared";
-import type { SessionSummary, WorkspaceView } from '@harness/ui';
+import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 
 /** Order modes supported by the grouping derivation. */
 export type SessionsListOrderBy = 'updated' | 'manual';

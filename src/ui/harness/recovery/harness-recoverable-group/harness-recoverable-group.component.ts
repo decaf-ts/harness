@@ -18,7 +18,7 @@ import {
   generateRandomValue,
   AgentTranslateFallbackPipe,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { IHarnessRecoverableGroupTheme } from "./theme";
 import { harnessRecoverableGroupTheme } from "./theme";

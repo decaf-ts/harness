@@ -11,12 +11,12 @@ const B1_FOLDERS = [
   "src/ui/harness/chat/harness-decisions",
   "src/ui/harness/chat/harness-rewind-confirm",
   "src/ui/harness/chat/session-activities",
-  "src/ui/harness/command-palette",
-  "src/ui/harness/shell/harness-breadcrumb",
-  "src/ui/harness/shell/harness-rail",
-  "src/ui/harness/shell/harness-shell",
+  "plugins/core/src/ui/undrawn/harness-command-palette",
+  "plugins/core/src/ui/undrawn/harness-breadcrumb",
+  "plugins/core/src/ui/undrawn/harness-rail",
+  "plugins/core/src/ui/undrawn/harness-shell",
   "src/ui/harness/workspaces",
-  "src/ui/harness/workspaces/harness-file-preview",
+  "plugins/core/src/ui/components/harness-file-preview",
   "plugins/files/src/ui/components/tab",
 ];
 
@@ -37,7 +37,7 @@ const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldse
  * as a native `<table>`; the library has no read-only table component.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.html": [
+  "plugins/core/src/ui/components/harness-file-preview/harness-file-preview.component.html": [
     /<table\b/,
   ],
   "plugins/files/src/ui/components/tab/tab.component.html": [

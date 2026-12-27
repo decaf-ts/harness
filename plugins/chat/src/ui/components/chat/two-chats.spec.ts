@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxTranslateService } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { provideHarnessChat } from '../../provide';
 import { AgentChatService } from '../../services/AgentChatService';

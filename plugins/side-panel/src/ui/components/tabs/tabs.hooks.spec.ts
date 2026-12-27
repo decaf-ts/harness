@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HARNESS_UI_API_BASE, HarnessPreferencesService } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService, PANEL_WORKSPACES_MAX } from '../../services/state.service';
 import { DcfHarnessSidePanelTabsComponent } from './tabs.component';
 import {

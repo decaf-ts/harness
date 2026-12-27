@@ -12,7 +12,7 @@ import {
   harnessSettingsRowTheme,
   harnessSettingsRowsClass,
 } from "@decaf-ts/harness-core/ui";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { ping } from "../../transport/ping.client";
 import type { IDummyPingCardTheme } from "./theme";
 import { dummyPingCardTheme } from "./theme";

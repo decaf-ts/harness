@@ -6,7 +6,7 @@
  */
 import { type EnvironmentProviders, makeEnvironmentProviders, type Provider, type Type } from "@angular/core";
 import type { SkillTransport } from "@decaf-ts/harness/shared";
-import { HARNESS_CHAT_ENGINE } from "@harness/ui";
+import { HARNESS_CHAT_ENGINE } from "./services/chat-engine";
 import type { AgentChatTransport } from "../shared/types";
 import { AgentChatService } from "./services/AgentChatService";
 import { DcfHarnessClientCommandsService } from "./services/harness-client-commands.service";

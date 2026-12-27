@@ -37,26 +37,26 @@ import * as s26 from '../../ui/harness/board/harness-board-page/harness-board-pa
 import * as s27 from '../../ui/harness/chat/harness-decisions/harness-decisions.stories';
 import * as s28 from '../../ui/harness/chat/harness-rewind-confirm/harness-rewind-confirm.stories';
 import * as s29 from '../../ui/harness/chat/session-activities/harness-session-activities.stories';
-import * as s30 from '../../ui/harness/command-palette/harness-command-palette.stories';
+import * as s30 from '../../../plugins/core/src/ui/undrawn/harness-command-palette/harness-command-palette.stories';
 import * as s31 from '../../ui/harness/evals/harness-eval-results-page.stories';
 import * as s32 from '../../ui/harness/evals/harness-eval-run-page.stories';
 import * as s33 from '../../ui/harness/evals/harness-evals-page.stories';
 import * as s34 from '../../ui/harness/evals/harness-prompt-eval-page.stories';
 import * as s35 from '../../ui/harness/graph/graph-canvas/harness-graph-canvas.stories';
-import * as s36 from '../../ui/harness/graph/run-graph-mini/harness-run-graph-mini.stories';
+import * as s36 from '../../../plugins/core/src/ui/undrawn/run-graph-mini/harness-run-graph-mini.stories';
 import * as s37 from '../../ui/harness/integrations/harness-integrations-page.stories';
 import * as s38 from '../../ui/harness/memory/harness-memory-skills/harness-memory-skills.stories';
 import * as s39 from '../../ui/harness/projects/harness-project-settings/harness-project-settings.stories';
 import * as s40 from '../../ui/harness/projects/harness-projects-page/harness-projects-page.stories';
-import * as s41 from '../../ui/harness/projects/harness-scoped-credentials/harness-scoped-credentials.stories';
-import * as s42 from '../../ui/harness/projects/harness-scoped-integrations/harness-scoped-integrations.stories';
+import * as s41 from '../../../plugins/core/src/ui/undrawn/harness-scoped-credentials/harness-scoped-credentials.stories';
+import * as s42 from '../../../plugins/core/src/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.stories';
 import * as s43 from '../../ui/harness/projects/harness-workspace-picker/harness-workspace-picker.stories';
 import * as s44 from '../../ui/harness/recovery/harness-recoverable-group/harness-recoverable-group.stories';
 import * as s45 from '../../ui/harness/recovery/harness-recovery-card/harness-recovery-card.stories';
 import * as s46 from '../../ui/harness/runners/harness-runners-page.stories';
-import * as s47 from '../../ui/harness/shell/harness-breadcrumb/harness-breadcrumb.stories';
-import * as s48 from '../../ui/harness/shell/harness-rail/harness-rail.stories';
-import * as s49 from '../../ui/harness/shell/harness-shell/harness-shell.stories';
+import * as s47 from '../../../plugins/core/src/ui/undrawn/harness-breadcrumb/harness-breadcrumb.stories';
+import * as s48 from '../../../plugins/core/src/ui/undrawn/harness-rail/harness-rail.stories';
+import * as s49 from '../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories';
 import * as s50 from '../../ui/harness/studio/harness-agent-editor/harness-agent-editor.stories';
 import * as s51 from '../../ui/harness/studio/harness-agent-hierarchy-page.stories';
 import * as s52 from '../../ui/harness/studio/harness-agent-library/harness-agent-library.stories';
@@ -65,7 +65,7 @@ import * as s54 from '../../ui/harness/studio/harness-agentic-run-page.stories';
 import * as s55 from '../../ui/harness/workflow/harness-block-inspector/harness-block-inspector.stories';
 import * as s56 from '../../ui/harness/workflow/harness-block-palette/harness-block-palette.stories';
 import * as s57 from '../../ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.stories';
-import * as s58 from '../../ui/harness/workspaces/harness-file-preview/harness-file-preview.stories';
+import * as s58 from '../../../plugins/core/src/ui/components/harness-file-preview/harness-file-preview.stories';
 import * as s59 from '../../../plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session-page.stories';
 import * as s60 from '../../../plugins/workspaces/src/ui/undrawn/harness-workspaces-page/harness-workspaces-page.stories';
 import * as s61 from './app/pages/workspace/WorkspacePageModel.stories';
@@ -107,26 +107,26 @@ const FILES: Record<string, object> = {
   'src/ui/harness/chat/harness-decisions/harness-decisions.stories.ts': s27,
   'src/ui/harness/chat/harness-rewind-confirm/harness-rewind-confirm.stories.ts': s28,
   'src/ui/harness/chat/session-activities/harness-session-activities.stories.ts': s29,
-  'src/ui/harness/command-palette/harness-command-palette.stories.ts': s30,
+  'plugins/core/src/ui/undrawn/harness-command-palette/harness-command-palette.stories.ts': s30,
   'src/ui/harness/evals/harness-eval-results-page.stories.ts': s31,
   'src/ui/harness/evals/harness-eval-run-page.stories.ts': s32,
   'src/ui/harness/evals/harness-evals-page.stories.ts': s33,
   'src/ui/harness/evals/harness-prompt-eval-page.stories.ts': s34,
   'src/ui/harness/graph/graph-canvas/harness-graph-canvas.stories.ts': s35,
-  'src/ui/harness/graph/run-graph-mini/harness-run-graph-mini.stories.ts': s36,
+  'plugins/core/src/ui/undrawn/run-graph-mini/harness-run-graph-mini.stories.ts': s36,
   'src/ui/harness/integrations/harness-integrations-page.stories.ts': s37,
   'src/ui/harness/memory/harness-memory-skills/harness-memory-skills.stories.ts': s38,
   'src/ui/harness/projects/harness-project-settings/harness-project-settings.stories.ts': s39,
   'src/ui/harness/projects/harness-projects-page/harness-projects-page.stories.ts': s40,
-  'src/ui/harness/projects/harness-scoped-credentials/harness-scoped-credentials.stories.ts': s41,
-  'src/ui/harness/projects/harness-scoped-integrations/harness-scoped-integrations.stories.ts': s42,
+  'plugins/core/src/ui/undrawn/harness-scoped-credentials/harness-scoped-credentials.stories.ts': s41,
+  'plugins/core/src/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.stories.ts': s42,
   'src/ui/harness/projects/harness-workspace-picker/harness-workspace-picker.stories.ts': s43,
   'src/ui/harness/recovery/harness-recoverable-group/harness-recoverable-group.stories.ts': s44,
   'src/ui/harness/recovery/harness-recovery-card/harness-recovery-card.stories.ts': s45,
   'src/ui/harness/runners/harness-runners-page.stories.ts': s46,
-  'src/ui/harness/shell/harness-breadcrumb/harness-breadcrumb.stories.ts': s47,
-  'src/ui/harness/shell/harness-rail/harness-rail.stories.ts': s48,
-  'src/ui/harness/shell/harness-shell/harness-shell.stories.ts': s49,
+  'plugins/core/src/ui/undrawn/harness-breadcrumb/harness-breadcrumb.stories.ts': s47,
+  'plugins/core/src/ui/undrawn/harness-rail/harness-rail.stories.ts': s48,
+  'plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories.ts': s49,
   'src/ui/harness/studio/harness-agent-editor/harness-agent-editor.stories.ts': s50,
   'src/ui/harness/studio/harness-agent-hierarchy-page.stories.ts': s51,
   'src/ui/harness/studio/harness-agent-library/harness-agent-library.stories.ts': s52,
@@ -135,7 +135,7 @@ const FILES: Record<string, object> = {
   'src/ui/harness/workflow/harness-block-inspector/harness-block-inspector.stories.ts': s55,
   'src/ui/harness/workflow/harness-block-palette/harness-block-palette.stories.ts': s56,
   'src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.stories.ts': s57,
-  'src/ui/harness/workspaces/harness-file-preview/harness-file-preview.stories.ts': s58,
+  'plugins/core/src/ui/components/harness-file-preview/harness-file-preview.stories.ts': s58,
   'plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session-page.stories.ts': s59,
   'plugins/workspaces/src/ui/undrawn/harness-workspaces-page/harness-workspaces-page.stories.ts': s60,
   'src/frontend/src/app/pages/workspace/WorkspacePageModel.stories.ts': s61,

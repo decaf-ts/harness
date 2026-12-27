@@ -49,13 +49,13 @@ import {
   presentModalConfirm,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { HarnessUiApi } from '@harness/ui';
-import { harnessErrorMessage } from '@harness/ui';
-import type { WorkspaceView } from '@harness/ui';
+import { HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
+import { harnessErrorMessage } from '@decaf-ts/harness-core/ui/common';
+import type { WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessNewWorkspaceDialogComponent } from '../harness-new-workspace-dialog/harness-new-workspace-dialog.component';
 import { clearWorkspaceDrafts } from '../../helpers/workspace-draft-state';
 import type { WorkspaceDraftStorage } from '../../helpers/workspace-draft-state';
-import { HARNESS_WORKSPACE_NOTICES } from '@harness/ui';
+import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
 import { HarnessWorkspaceCardComponent, readWorkspaceFavorites } from './harness-workspaces-card.component';
 import type {
   IHarnessWorkspacesListTheme,

@@ -38,8 +38,8 @@ import {
   type HarnessSessionEvent,
 } from "../../../src/frontend/src/app/services/harness-api.client";
 import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
-import { HarnessPreferencesService } from "../../../src/ui/harness/settings/harness-preferences.service";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
+import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
 import { WorkspaceService } from "../../../plugins/workspaces/src/ui/services/workspace.service";
 import {

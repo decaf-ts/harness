@@ -3,7 +3,7 @@
  * @description Rows of the two charts of the attribution screen.
  * @summary One list for each currency: two of them never go in one chart.
  */
-import type { HarnessCostRow } from "@harness/ui";
+import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 import { dayOf } from "./period";
 
 /** How the spend is grouped in time. */

@@ -1,4 +1,4 @@
-import type { AgentHierarchyNodeView, ResolvedAgentHierarchyNode } from '../api/types';
+import type { AgentHierarchyNodeView, ResolvedAgentHierarchyNode } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description One hierarchy node positioned for absolute canvas rendering.

@@ -24,7 +24,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatConsoleLevel, AgentChatConsoleRow } from '@decaf-ts/harness-chat/shared';
 import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
-import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { chatArtifactConsoleTheme } from './theme';
 import type { IChatArtifactConsoleTheme } from './theme';
 

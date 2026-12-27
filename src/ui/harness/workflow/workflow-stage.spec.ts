@@ -1,4 +1,4 @@
-import type { BlockKind, WorkflowBlock, WorkflowBlockCost, WorkflowDocument } from '../api/types';
+import type { BlockKind, WorkflowBlock, WorkflowBlockCost, WorkflowDocument } from '@decaf-ts/harness-core/ui/common';
 import { buildWorkflowStage, workflowStageTone, type WorkflowStageView } from './workflow-stage';
 
 function block(id: string, kind: BlockKind): WorkflowBlock {

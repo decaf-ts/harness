@@ -42,7 +42,7 @@ import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsFormComponent,

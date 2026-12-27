@@ -25,7 +25,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { brandingMaxBytes, formatValidationError } from "@decaf-ts/harness/shared";
 import type { BrandingTarget } from "@decaf-ts/harness/shared";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "../../../preferences/harness-preferences.service";
 import { harnessBrandingAssetRowTheme } from "./theme";
 import type { IHarnessBrandingAssetRowTheme } from "./theme";
 

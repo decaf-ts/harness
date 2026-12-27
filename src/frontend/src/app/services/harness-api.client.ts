@@ -11,7 +11,7 @@ import type {
   WorkspacePinValue,
   WorkspaceSessionPermission,
   WorkspaceUnreadValue,
-} from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
 import { Injectable, inject } from "@angular/core";
 import type {
   FlowStepContribution,

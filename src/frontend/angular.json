@@ -22,7 +22,7 @@
             "tsConfig": "src/app/plugins/tsconfig.browser-app.json",
             "styles": [
               "src/tailwind.css",
-              "../ui/harness/styles/variables.css",
+              "../../plugins/core/src/ui/styles/variables.css",
               "src/global.scss",
               "src/theme/variables.scss",
               "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
@@ -42,11 +42,6 @@
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
-              },
-              {
-                "glob": "*.svg",
-                "input": "ui/harness/assets/icons",
-                "output": "assets/harness/icons"
               }
             ],
             "outputPath": "../../dist/client2",
@@ -129,7 +124,7 @@
             "port": 6007,
             "styles": [
               "../../.storybook/tailwind.css",
-              "../ui/harness/styles/variables.css",
+              "../../plugins/core/src/ui/styles/variables.css",
               "src/global.scss",
               "src/theme/variables.scss",
               "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
@@ -152,7 +147,7 @@
             "outputDir": "../../dist/storybook",
             "styles": [
               "../../.storybook/tailwind.css",
-              "../ui/harness/styles/variables.css",
+              "../../plugins/core/src/ui/styles/variables.css",
               "src/global.scss",
               "src/theme/variables.scss",
               "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
@@ -175,7 +170,7 @@
             "tsConfig": "src/app/plugins/tsconfig.browser-app.json",
             "styles": [
               "src/tailwind.css",
-              "../ui/harness/styles/variables.css",
+              "../../plugins/core/src/ui/styles/variables.css",
               "src/global.scss",
               "src/theme/variables.scss",
               "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
@@ -195,11 +190,6 @@
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
-              },
-              {
-                "glob": "*.svg",
-                "input": "ui/harness/assets/icons",
-                "output": "assets/harness/icons"
               }
             ],
             "outputPath": "../../dist/client2-test",

@@ -19,8 +19,8 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AtFileDockComponent } from '../at-file-dock/at-file-dock.component.js';
 import { AtFilePickerComponent } from '../at-file-picker/at-file-picker.component.js';
 import { AtFileService } from '../../services/AtFileService.js';
-import type { AtFileEntry, AtFileSettings } from '../../types.js';
-import { protectPastedMentions } from '../../utils.js';
+import type { AtFileEntry, AtFileSettings } from '@decaf-ts/harness-core/ui/common';
+import { protectPastedMentions } from '@decaf-ts/harness-core/ui/common';
 import type { IAtFileComposerTheme } from './theme.js';
 import { atFileComposerTheme } from './theme.js';
 

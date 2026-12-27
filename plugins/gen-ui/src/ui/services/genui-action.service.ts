@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { GenuiActionEvents } from '@harness/ui';
+import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
 import { firstValueFrom } from 'rxjs';
 import { GENUI_CONFIG } from '../helpers/genui.config';
 import type { GenuiActionEvent } from '../helpers/render-context';

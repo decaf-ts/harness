@@ -12,7 +12,7 @@ import {
 } from "@angular/core";
 import { DcfButtonComponent, DcfIconComponent, DcfTooltipDirective } from "@decaf-ts/for-angular";
 import { TranslatePipe } from "@ngx-translate/core";
-import { ShellResizeHandleComponent } from "../resize-handle/resize-handle.component";
+import { ShellResizeHandleComponent } from "@decaf-ts/harness-core/ui/common";
 import type { IShellFooterTheme } from "./theme";
 import { shellFooterTheme } from "./theme";
 

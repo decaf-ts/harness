@@ -11,7 +11,7 @@ import { provideRouter } from "@angular/router";
 import { NgxMediaService } from "@decaf-ts/for-angular";
 import { DcfHarnessChatMessageComponent } from "@decaf-ts/harness-chat/ui";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
-import { setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { TranslateModule } from "@ngx-translate/core";
 import { provideGenui } from "./helpers/genui.config";
 import { GenuiPlugin } from "./plugin";

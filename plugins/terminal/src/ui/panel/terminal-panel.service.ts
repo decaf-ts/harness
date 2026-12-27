@@ -7,11 +7,7 @@
  */
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
-import {
-  HARNESS_UI_API_BASE,
-  HARNESS_UI_API_TOKEN,
-  HARNESS_WORKSPACE_PAGE,
-} from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import {
   DcfHarnessSidePanelStateService,

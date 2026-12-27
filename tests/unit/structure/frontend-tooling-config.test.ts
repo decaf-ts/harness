@@ -53,15 +53,15 @@ describe("frontend tooling configuration", () => {
   });
 
   it("C9 token tests read the live TOKEN-MAP.md and styles README links it", () => {
-    expect(existsSync(join(ROOT, "src/ui/harness/styles/TOKEN-MAP.md"))).toBe(true);
+    expect(existsSync(join(ROOT, "plugins/core/src/ui/styles/TOKEN-MAP.md"))).toBe(true);
     const tokensTest = read("tests/unit/frontend/harness-ui/tokens-css.test.ts");
     expect(tokensTest).toContain(
-      'const TOKEN_MAP_REL = "src/ui/harness/styles/TOKEN-MAP.md";'
+      'const TOKEN_MAP_REL = "plugins/core/src/ui/styles/TOKEN-MAP.md";'
     );
     expect(tokensTest).not.toContain(".history/");
     expect(tokensTest).not.toContain("specs/features/harness-ui-tokens-and-elements");
     expect(tokensTest).toContain('@import "./tokens.css";');
-    const stylesReadme = read("src/ui/harness/styles/README.md");
+    const stylesReadme = read("plugins/core/src/ui/styles/README.md");
     expect(stylesReadme).toContain("TOKEN-MAP.md");
     expect(stylesReadme).not.toContain("specs/features/harness-ui-tokens-and-elements");
   });

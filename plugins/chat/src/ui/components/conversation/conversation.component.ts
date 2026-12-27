@@ -28,7 +28,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentChatTranscriptMarkdown } from '../../services/agentTranscriptMarkdown';
 import type { AgentChatMessageView, AgentChatTranscriptDownload } from '../../../shared/types';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';

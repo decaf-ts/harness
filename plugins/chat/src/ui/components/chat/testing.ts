@@ -9,7 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { NgxMediaService, NgxTranslateService } from '@decaf-ts/for-angular';
 import type { vi as Vi } from 'vitest';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { AgentChatService, agentChatMessagesFromUI } from '../../services/AgentChatService';
 import { AGENT_COMMAND_TRANSPORT } from '../../tokens/agent-chat.tokens';

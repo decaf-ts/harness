@@ -12,15 +12,15 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
-import type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from '@harness/ui';
-import type { HarnessWorkspacePage } from '@harness/ui';
-import { HARNESS_CHAT_ENGINE } from '@harness/ui';
-import { DcfHarnessComposerInsertService } from '@harness/ui';
-import { GenuiActionEvents } from '@harness/ui';
+import type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from '@decaf-ts/harness-chat/ui/shell';
+import type { HarnessWorkspacePage } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
+import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
+import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
 import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '@decaf-ts/harness-side-panel/ui/registry';
-import { currentNewSessionIsolation, newSessionIsolationProvider } from '@harness/ui';
-import type { NewSessionIsolationProvider } from '@harness/ui';
-import type { GenuiActionNotification } from '@harness/ui';
+import { currentNewSessionIsolation, newSessionIsolationProvider } from '@decaf-ts/harness-core/ui/common';
+import type { NewSessionIsolationProvider } from '@decaf-ts/harness-core/ui/common';
+import type { GenuiActionNotification } from '@decaf-ts/harness-core/ui/common';
 import type {
   AgentChatModel,
   AgentChatModelFavorite,
@@ -44,16 +44,16 @@ import {
 } from '../helpers/harness-session-transcript';
 import { IDLE, cutTurn, isBehind, joinLog, nextStep, waitingMessage, withoutAnswerOf } from '../helpers/workspace-conversation-state';
 import type { ConversationState, SessionActivity } from '../helpers/workspace-conversation-state';
-import { durableEventFromFrame, mergeTurnEvent } from '@harness/ui';
-import type { WorkspaceLiveFrame } from '@harness/ui';
-import { HARNESS_WORKSPACE_API } from '@harness/ui';
-import { HARNESS_WORKSPACE_NOTICES } from '@harness/ui';
-import { HARNESS_SESSION_FOLLOWER } from '@harness/ui';
-import type { WorkspaceSessionFollowerHandle } from '@harness/ui';
-import { HARNESS_PROVIDERS_API } from '@harness/ui';
+import { durableEventFromFrame, mergeTurnEvent } from '@decaf-ts/harness-core/ui/common';
+import type { WorkspaceLiveFrame } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_SESSION_FOLLOWER } from '@decaf-ts/harness-core/ui/common';
+import type { WorkspaceSessionFollowerHandle } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
 import { modelKey } from '@decaf-ts/harness-chat/shared';
 import { findModel, modelOfProvider, startingModel } from '../helpers/model-choice';
-import type { WorkspaceApprovalAccess, WorkspaceApprovalSecret, HarnessSession, HarnessSessionEvent, WorkspaceSummary } from '@harness/ui';
+import type { WorkspaceApprovalAccess, WorkspaceApprovalSecret, HarnessSession, HarnessSessionEvent, WorkspaceSummary } from '@decaf-ts/harness-core/ui/common';
 import { clearQueue, loadQueue, queuedAttachmentUsable, saveQueue } from '../helpers/workspace-queue-state';
 import { clearFastMode, hasFastModeChoice, loadFastModeChoice, moveFastMode, saveFastMode } from '../helpers/workspace-fast-state';
 import type { WorkspaceQueuedMessage } from '../helpers/workspace-queue-state';
@@ -71,7 +71,7 @@ import {
   workspaceDraftStorageKey,
 } from '../helpers/workspace-draft-state';
 import type { WorkspaceDraftStorage } from '../helpers/workspace-draft-state';
-export type { WorkspaceLiveFrame } from '@harness/ui';
+export type { WorkspaceLiveFrame } from '@decaf-ts/harness-core/ui/common';
 export type { WorkspaceQueuedMessage };
 
 export type { WorkspaceSummary };

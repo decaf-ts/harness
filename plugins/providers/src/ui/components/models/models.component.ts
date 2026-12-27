@@ -43,7 +43,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsItemComponent, DcfHarnessSettingsRowsComponent, harnessSettingsRowTheme } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
+import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress } from "../../../shared/address";
 import type { ProviderDefaultView } from "../../../shared/contracts";

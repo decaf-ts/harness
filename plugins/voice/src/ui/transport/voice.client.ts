@@ -7,7 +7,7 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type { VoiceGpuView, VoiceModelView } from "../../shared/catalog";
 import type { VoiceHealthView, VoiceInstallState } from "../../shared/health";

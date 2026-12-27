@@ -47,7 +47,7 @@ export interface IThemeSwatch {
 
 /**
  * Swatch of the default preset. It applies no overrides, so its real tokens are the ones of
- * `src/ui/harness/styles/tokens.css`; `palette-swatch.test.ts` fails when the two differ.
+ * `plugins/core/src/ui/styles/tokens.css`; `palette-swatch.test.ts` fails when the two differ.
  */
 export const DEFAULT_PALETTE_SWATCH: Readonly<Record<"light" | "dark", IThemeSwatch>> = {
   light: { bg: "#fafafa", primary: "oklch(0.24 0 0)", success: "#16a34a", danger: "#9d0006" },

@@ -28,7 +28,7 @@ import {
   DcfIconComponent,
   DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import type { IMenuAction } from "./actions.registry";
 import { HARNESS_SHORTCUT_KEYS, menuActions } from "./actions.registry";
 import type { IShellMenuActionsTheme } from "./theme";

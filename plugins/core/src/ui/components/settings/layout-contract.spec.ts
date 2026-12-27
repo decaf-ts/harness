@@ -11,7 +11,7 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { hidden, uichild, uielement, uilayout, uimodel } from "@decaf-ts/ui-decorators";
 import { DcfCrudFormComponent, DcfRendererComponent, DcfSectionComponent, Dynamic, NgxRenderingEngine, getNgxToast } from "@decaf-ts/for-angular";
 import { provideTranslateService } from "@ngx-translate/core";
-import { HARNESS_UI_API_BASE } from "@harness/ui";
+import { HARNESS_UI_API_BASE } from "../../api/harness-api.service";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessSettingsHandler } from "../../handlers/settings.handler";

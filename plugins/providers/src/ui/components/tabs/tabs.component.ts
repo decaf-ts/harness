@@ -20,7 +20,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsTabsComponent, type IHarnessSettingsTab } from "@decaf-ts/harness-core/ui";
-import { componentFailed, componentOf, requestComponent, retryComponent } from "@harness/ui";
+import { componentFailed, componentOf, requestComponent, retryComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessProvidersCliDirective } from "../../../cli/ui/directives/cli.directive";
 import { CliLayoutModel } from "../../../cli/ui/layout/CliLayoutModel";
 import { followTheme } from "../../helpers/theme";

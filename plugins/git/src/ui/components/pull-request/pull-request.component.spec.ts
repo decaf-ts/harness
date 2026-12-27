@@ -11,7 +11,7 @@ import {
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { getNgxToast, I18nParser } from "@decaf-ts/for-angular";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_PAGE } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

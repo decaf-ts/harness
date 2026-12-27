@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, tap } from 'rxjs';
-import type { AtFileSearchResult, AtFileSettings, AtFileSettingsUpdate } from '../types.js';
-import { INDEX_TTL_MS } from '../utils.js';
+import type { AtFileSearchResult, AtFileSettings, AtFileSettingsUpdate } from '@decaf-ts/harness-core/ui/common';
+import { INDEX_TTL_MS } from '@decaf-ts/harness-core/ui/common';
 
 interface CachedIndex {
   readonly at: number;

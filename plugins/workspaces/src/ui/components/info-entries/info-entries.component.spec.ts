@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it } from "vitest";
 import { registerInfoEntry } from "../info/info.registry";

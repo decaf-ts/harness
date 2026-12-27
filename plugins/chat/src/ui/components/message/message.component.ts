@@ -44,7 +44,7 @@ import type {
 import { DcfHarnessChatCodeBlockComponent, type IChatCodeBlockTheme } from '@decaf-ts/harness-core/ui';
 import { DcfHarnessChatToolComponent, chatToolEditPath, chatToolKind } from '../tool/tool.component';
 import type { IChatToolTheme } from '../tool/theme';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessMarkdownComponent, type IHarnessMarkdownTheme } from '@decaf-ts/harness-core/ui/markdown';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatReasoningComponent } from '../reasoning/reasoning.component';

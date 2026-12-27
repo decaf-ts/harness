@@ -19,7 +19,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { DcfIconComponent, DcfOverlayPanelDirective, DcfTooltipDirective, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DcfHarnessWorkspacesInfoEntriesComponent } from "../info-entries/info-entries.component";

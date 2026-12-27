@@ -6,7 +6,7 @@ import { DestroyRef, Injector, computed, effect, inject, signal, untracked } fro
 import type { FormGroup } from "@angular/forms";
 import { NgxEventHandler, getNgxToast } from "@decaf-ts/for-angular";
 import { formatValidationError } from "@decaf-ts/harness/shared";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
 import { TranslateService } from "@ngx-translate/core";
 import type { HarnessPluginApi, HarnessPluginSettings } from "../plugin/plugin";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "../services/save-queue.service";

@@ -16,7 +16,7 @@ import {
   harnessSettingsRowTheme,
   harnessSettingsRowsClass,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@harness/ui";
+import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type { VoiceModelView } from "../../../shared/catalog";
 import { keepFocus } from "../../helpers/focus";

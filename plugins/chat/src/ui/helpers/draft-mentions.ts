@@ -9,7 +9,7 @@
  * marker and never match a known path.
  */
 import { stripMentionPunctuation } from "../components/reference-text/reference-tokens";
-import { scanMentionLexemes, type MentionLexeme } from "../../../../../src/ui/files/utils";
+import { scanMentionLexemes, type MentionLexeme } from "@decaf-ts/harness-core/ui/common";
 
 /** One known workspace path, from the session index or a pick in the `@` menu. */
 export interface KnownDraftPath {

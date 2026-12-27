@@ -24,7 +24,7 @@ import {
   mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '../../directives/harness-inner-aria.directive';
 import { chatCodeBlockTheme } from './theme';
 import type { IChatCodeBlockTheme } from './theme';
 

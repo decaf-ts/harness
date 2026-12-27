@@ -76,8 +76,8 @@ import {
   type MockCallOutcome,
   type MockSession,
 } from './session-fixture';
-import type { HarnessCostRow } from '../../harness/ai/types';
-import type { CostTotals, HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
+import type { CostTotals, HarnessSession, HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
 import { openTurnStart } from '@decaf-ts/harness-workspaces/ui/shell';
 
 type GitSettingsValues = { -readonly [K in keyof typeof DEFAULT_GIT_SETTINGS]: (typeof DEFAULT_GIT_SETTINGS)[K] };

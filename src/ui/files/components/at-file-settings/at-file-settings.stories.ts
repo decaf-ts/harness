@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { expect, fn, userEvent } from 'storybook/test';
 import { of } from 'rxjs';
-import { AtFileSettingsComponent, AtFileService, type AtFileSettings } from '@harness/files';
+import { AtFileSettingsComponent, AtFileService } from '@harness/files';
+import { type AtFileSettings } from '@decaf-ts/harness-core/ui/common';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate, enterDarkMode } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';

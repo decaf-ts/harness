@@ -13,9 +13,9 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { Dynamic } from '@decaf-ts/for-angular';
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '@harness/ui';
-import { componentOf, requestComponent } from '@harness/ui';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '@decaf-ts/harness-core/ui/common';
+import { componentOf, requestComponent } from '@decaf-ts/harness-core/ui/common';
+import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { HarnessWorkspaceTopbarComponent } from '../harness-workspace-topbar/harness-workspace-topbar.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { workspaceTopbarEntries } from './workspace-topbar.registry';

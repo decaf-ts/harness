@@ -25,7 +25,7 @@ import {
   DcfLangToggleButtonComponent,
   NgxMenuService,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessThemeModeComponent } from "@harness/ui";
+import { DcfHarnessThemeModeComponent } from "@decaf-ts/harness-core/ui/common";
 import { setHarnessApiToken } from "../../services/harness-api.client";
 import type { IShellMenuFooterTheme } from "./theme";
 import {

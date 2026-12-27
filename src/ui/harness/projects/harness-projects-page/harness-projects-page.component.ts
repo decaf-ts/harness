@@ -40,22 +40,15 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { of, switchMap } from "rxjs";
-import { HarnessUiApi } from "../../api/harness-api.service";
-import { harnessErrorMessage } from "../../api/errors";
-import type { HarnessCostRow } from "../../ai/types";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
-import type {
-  CreateProjectRequest,
-  ProjectView,
-  ProjectVisibility,
-  TaskView,
-  UpdateProjectRequest,
-  WorkspaceView,
-} from "../../api/types";
+import type { CreateProjectRequest, ProjectView, ProjectVisibility, TaskView, UpdateProjectRequest, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type {
   EditorMode,
   IHarnessProjectsPageTheme,

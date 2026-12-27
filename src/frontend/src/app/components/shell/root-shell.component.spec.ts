@@ -7,7 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
-import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE, HarnessPreferencesService } from '@harness/ui';
+import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { DcfHarnessSidePanelTabsComponent } from '@decaf-ts/harness-side-panel/ui';
 import {

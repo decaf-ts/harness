@@ -1,4 +1,4 @@
-import { BLOCK_KINDS, type BlockKind } from '@harness/ui';
+import { BLOCK_KINDS, type BlockKind } from '@decaf-ts/harness-core/ui/common';
 import { blockClassOf, defaultDocument, deriveBlockMix, isLlmKind, newBlock } from '@harness/ui';
 
 describe('workflow block mix helpers', () => {

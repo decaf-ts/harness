@@ -31,7 +31,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { WorkspaceView } from "../../api/types";
+import type { WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessWorkspacePickerTheme } from "./theme";
 import { harnessWorkspacePickerTheme } from "./theme";
 

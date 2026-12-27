@@ -9,10 +9,7 @@ import { provideRouter } from "@angular/router";
 import { NgxMediaService } from "@decaf-ts/for-angular";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  HARNESS_UI_API_BASE,
-  HARNESS_UI_API_TOKEN,
-} from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import {
   WORKSPACE_FILES_TRANSPORT,
   provideWorkspaceFilesTransport,

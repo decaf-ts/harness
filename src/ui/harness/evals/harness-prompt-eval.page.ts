@@ -15,11 +15,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IHarnessPromptEvalTheme } from "./theme";
 import { harnessPromptEvalTheme } from "./theme";
-import type {
-  EvalVariantInput,
-  EvalVariantResult,
-  PromptEvalCaseDetail,
-} from "./types";
+import type { EvalVariantInput, EvalVariantResult, PromptEvalCaseDetail } from "@decaf-ts/harness-core/ui/common";
 
 let nextPromptEvalId = 0;
 

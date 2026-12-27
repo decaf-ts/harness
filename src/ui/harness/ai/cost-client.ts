@@ -1,5 +1,5 @@
 import { InternalError } from '@decaf-ts/db-decorators';
-import { normalizeCostRow, type HarnessCostRow } from './types';
+import { normalizeCostRow, type HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Error raised by the harness cost client.

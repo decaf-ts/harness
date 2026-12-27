@@ -11,7 +11,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { sessionTranscript } from '@decaf-ts/harness-workspaces/ui/shell';
 import { projectSessionTurns } from '@decaf-ts/harness/shared';
 import { GENERAL_VALUES } from '@harness/testing/general-values';

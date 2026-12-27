@@ -25,7 +25,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { BLOCK_PALETTE, type BlockKind } from "../../api/types";
+import { BLOCK_PALETTE, type BlockKind } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessBlockPaletteTheme } from "./theme";
 import { harnessBlockPaletteTheme } from "./theme";
 

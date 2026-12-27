@@ -1821,11 +1821,11 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
       ...collect(join(ROOT, "plugins/files/src/ui")),
       join(
         ROOT,
-        "src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.html"
+        "plugins/core/src/ui/components/harness-file-preview/harness-file-preview.component.html"
       ),
       join(
         ROOT,
-        "src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.ts"
+        "plugins/core/src/ui/components/harness-file-preview/harness-file-preview.component.ts"
       ),
     ];
     const keys = new Set<string>();

@@ -32,7 +32,7 @@ import {
   type HarnessMemorySkillSettings,
   type HarnessMemorySkillSettingsUpdate,
   type HarnessMemorySkillView,
-} from '../harness-memory.types';
+} from '@decaf-ts/harness-core/ui/common';
 
 /** Monotonic id source so multiple managers never share aria ids. */
 let memorySkillsSequence = 0;

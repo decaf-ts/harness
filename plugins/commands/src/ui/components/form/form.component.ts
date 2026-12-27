@@ -21,7 +21,7 @@ import {
   Dynamic,
   } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { CommandForm, setScopeOptions } from "../../../shared/models/CommandForm.js";
 import { confirmCommandDelete } from "../../helpers/confirm";

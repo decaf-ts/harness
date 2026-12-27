@@ -11,8 +11,8 @@ import { of } from 'rxjs';
 import type { Mock } from 'vitest';
 import { expect, vi } from 'vitest';
 
-import { HarnessUiApi } from '@harness/ui';
-import type { TaskView } from '../harness/api/types';
+import { HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
+import type { TaskView } from '@decaf-ts/harness-core/ui/common';
 import { createHarnessApi } from './harness-fixtures';
 import type { HarnessApiMethod } from './harness-fixtures';
 

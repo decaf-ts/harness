@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui';
 import type { HarnessNotice } from '@decaf-ts/harness/shared';
-import { GenuiActionEvents, HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, HARNESS_WORKSPACE_NOTICES } from '@harness/ui';
+import { GenuiActionEvents, HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

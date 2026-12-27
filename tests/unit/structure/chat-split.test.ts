@@ -22,8 +22,8 @@ describe("the split of the chat", () => {
     expect(files.length).toBeGreaterThan(100);
     // The two contracts of the chat that move into the plugin in part 3a of `src-ui-move` are held to the same rule now.
     const moving = [
-      "src/ui/harness/workspaces/workspace-composer.ts",
-      "src/ui/harness/workspaces/chat-engine.ts",
+      "plugins/chat/src/ui/services/workspace-composer.ts",
+      "plugins/chat/src/ui/services/chat-engine.ts",
     ];
     const named = /\bWorkspaceService\b|\bHARNESS_WORKSPACE_API\b|\bRouter\b|harness-workspaces|plugins\/workspaces/;
     expect([...files, ...moving].filter((file) => named.test(read(file)))).toEqual([]);

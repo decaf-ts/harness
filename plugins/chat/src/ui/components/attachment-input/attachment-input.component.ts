@@ -27,7 +27,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatAttachmentRejection } from '../../../shared/types';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
-import { HarnessInnerAriaDirective, validateImageForUpload } from '@harness/ui';
+import { HarnessInnerAriaDirective, validateImageForUpload } from '@decaf-ts/harness-core/ui/common';
 import { chatAttachmentInputTheme } from './theme';
 import type { IChatAttachmentInputTheme } from './theme';
 

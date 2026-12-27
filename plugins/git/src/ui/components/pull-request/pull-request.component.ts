@@ -28,7 +28,7 @@ import {
   copyToClipboard,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   GIT_PR_DESCRIPTION_MAX,

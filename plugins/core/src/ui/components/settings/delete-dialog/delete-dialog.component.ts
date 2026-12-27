@@ -12,7 +12,8 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "../../harness-modal/harness-modal.component";
+import { DcfHarnessModalSectionComponent } from "../../harness-modal-section/harness-modal-section.component";
 import type { IHarnessSettingsDeleteDialogTheme } from "./theme";
 import { harnessSettingsDeleteDialogTheme } from "./theme";
 

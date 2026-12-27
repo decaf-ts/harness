@@ -9,7 +9,7 @@
  * so each block class paints its own left border and a new `BlockClass` member
  * fails the build until handled.
  */
-import type { BlockClass } from '../../api/types';
+import type { BlockClass } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Tailwind class slots rendered by the block palette.

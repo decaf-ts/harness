@@ -12,8 +12,8 @@
  * second reads the other class as `undefined`. Import it by its path.
  * @memberOf module:harness-ui
  */
-export * from './types.js';
-export * from './utils.js';
+export * from '@decaf-ts/harness-core/ui/common';
+export * from '@decaf-ts/harness-core/ui/common';
 export * from './locales.js';
 export * from './services/AtFileService.js';
 export * from './components/at-file-picker/at-file-picker.component.js';

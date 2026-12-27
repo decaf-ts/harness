@@ -28,8 +28,9 @@ import type { AgentChatSlashCommand, AgentChatStagedAttachment } from "@decaf-ts
 import type { CommandMenuRow } from "../components/slash-commands/command-menu";
 import type { HarnessCommandPopupOption } from "../components/command-popup-select/command-popup-select.component";
 import type { HarnessFeedbackDraft } from "../components/feedback-dialog/feedback-dialog.component";
-import { DcfHarnessComposerInsertService, WORKSPACE_APPROVAL_MODES } from "@harness/ui";
-import type { WorkspaceApprovalMode } from "@harness/ui";
+import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
+import { WORKSPACE_APPROVAL_MODES } from "./workspace-composer";
+import type { WorkspaceApprovalMode } from "./workspace-composer";
 import { errorMessageOf } from "../helpers/error-message";
 import type { HarnessChatHost } from "../components/chat/host";
 

@@ -22,7 +22,7 @@ const WORKFLOW_THEME = readFileSync(
   "utf8"
 );
 const TOKENS = readFileSync(
-  resolve(ROOT, "src/ui/harness/styles/tokens.css"),
+  resolve(ROOT, "plugins/core/src/ui/styles/tokens.css"),
   "utf8"
 );
 

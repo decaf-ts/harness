@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 
 /** The look of the side menu is the library's: the harness only gives it colour tokens. */
 const ROOT = path.resolve(__dirname, "../../../..");
-const STYLES_REL = "src/ui/harness/styles";
+const STYLES_REL = "plugins/core/src/ui/styles";
 
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), "utf8");
 const code = (css: string): string => css.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");

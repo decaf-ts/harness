@@ -2,7 +2,8 @@ import { type Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { HARNESS_PAGE_UPDATES, HarnessAgentLibrary, HarnessWorkflowCanvas } from '@harness/ui';
+import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import { HarnessAgentLibrary, HarnessWorkflowCanvas } from '@harness/ui';
 import { en, pt } from '@harness/testing/catalogs';
 import { createFakeHarnessApi, harnessTestProviders } from '@harness/testing/harness-ui-testing';
 

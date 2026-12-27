@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { DEFAULT_PALETTE_SWATCH } from "../../../../src/shared/settings/theme-palettes";
 import { describe, it, expect } from "vitest";
 
-const css = readFileSync(path.resolve(__dirname, "../../../../src/ui/harness/styles/tokens.css"), "utf8");
+const css = readFileSync(path.resolve(__dirname, "../../../../plugins/core/src/ui/styles/tokens.css"), "utf8");
 const dark = css.indexOf("\n.dcf-palette-dark {");
 const token = (block: string, name: string) =>
   new RegExp(`\\n  --dcf-harness-${name}:\\s*([^;]+);`).exec(block)?.[1];

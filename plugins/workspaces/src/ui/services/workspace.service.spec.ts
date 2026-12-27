@@ -8,14 +8,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HARNESS_CHAT_ENGINE } from '@harness/ui';
-import { GenuiActionEvents } from '@harness/ui';
-import { HARNESS_WORKSPACE_API } from '@harness/ui';
-import { HARNESS_WORKSPACE_NOTICES } from '@harness/ui';
-import { HARNESS_SESSION_FOLLOWER } from '@harness/ui';
-import { HARNESS_PROVIDERS_API } from '@harness/ui';
-import { registerNewSessionIsolation } from '@harness/ui';
-import { DcfHarnessComposerInsertService } from '@harness/ui';
+import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
+import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_SESSION_FOLLOWER } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
+import { registerNewSessionIsolation } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from './workspace.service';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 import { workspaceQueueStorageKey } from '../helpers/workspace-queue-state';
@@ -28,7 +28,7 @@ import {
   workspaceDraftStorageKey,
 } from '../helpers/workspace-draft-state';
 import { mergeActionTranscript, mergeCommandTranscript, sessionTranscript } from '../helpers/harness-session-transcript';
-import type { HarnessChatEngine } from '@harness/ui';
+import type { HarnessChatEngine } from '@decaf-ts/harness-chat/ui/shell';
 
 const TABS = [
   { sessionId: 'before', title: 'Before' },

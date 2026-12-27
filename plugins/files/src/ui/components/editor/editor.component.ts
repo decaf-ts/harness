@@ -41,7 +41,8 @@ import {
 } from "@decaf-ts/for-angular";
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslateService } from "@ngx-translate/core";
-import { HarnessFilePreviewComponent, filePreviewKind, harnessErrorMessage } from "@harness/ui";
+import { HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { linesOfSelection, quoteText } from "../../../shared/quotes";
 import type { QuoteLines } from "../../../shared/quotes";
 import { WORKSPACE_FILES_CHAT } from "../../transport/chat";

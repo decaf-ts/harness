@@ -13,7 +13,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HARNESS_WORKSPACE_PAGE } from "@harness/ui";
+import { HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { harnessGitWorktreeToggleTheme } from "./theme";
 import type { IHarnessGitWorktreeToggleTheme } from "./theme";
 

@@ -8,7 +8,7 @@ import { provideRouter } from '@angular/router';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { AtFileComposerComponent } from './at-file-composer.component';
 import { AtFileService } from '../../services/AtFileService';
-import type { AtFileSearchResult, AtFileSettings } from '../../types';
+import type { AtFileSearchResult, AtFileSettings } from '@decaf-ts/harness-core/ui/common';
 import { atFileComposerTheme } from './theme';
 
 let mediaDark: WritableSignal<boolean>;

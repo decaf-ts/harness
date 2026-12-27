@@ -1,7 +1,7 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { WorkspaceService } from "../../services/workspace.service";
-import { setActivePlugins } from "@harness/ui";
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateService } from "@ngx-translate/core";
 import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
 import { afterEach, expect, it, vi } from "vitest";

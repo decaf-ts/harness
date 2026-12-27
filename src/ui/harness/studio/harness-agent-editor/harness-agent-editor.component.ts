@@ -23,7 +23,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { AgentProfileRequest, AgentProfileView } from "../../api/types";
+import type { AgentProfileRequest, AgentProfileView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessAgentEditorTheme } from "./theme";
 import { harnessAgentEditorTheme } from "./theme";
 

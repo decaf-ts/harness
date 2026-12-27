@@ -8,7 +8,7 @@
  * the host picks up entries registered after it mounted.
  */
 import { signal, type EnvironmentInjector } from '@angular/core';
-import type { ComponentLoader } from '@harness/ui';
+import type { ComponentLoader } from '@decaf-ts/harness-core/ui/common';
 
 /** One plugin action registered for the Workspace topbar. */
 export interface WorkspaceTopbarEntry {

@@ -3,7 +3,7 @@
  * @description How the commands screen reaches the server.
  */
 import { InjectionToken, inject } from "@angular/core";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { CustomCommandsClient } from "./client";
 
 /** The requests of the screen; the chat only expands a line, with its own client. */

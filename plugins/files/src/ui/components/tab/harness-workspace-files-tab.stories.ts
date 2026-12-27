@@ -8,7 +8,7 @@ import { directoryResult } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { createHarnessStoryApi } from '@harness/stories/harness-story-data';
-import type { HarnessUiApi, WorkspaceDirectoryEntry } from '@harness/ui';
+import type { HarnessUiApi, WorkspaceDirectoryEntry } from '@decaf-ts/harness-core/ui/common';
 import { WORKSPACE_FILES_TRANSPORT } from '../../transport/workspace.transport';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { WORKSPACE_FILES_CHAT } from '../../transport/chat';

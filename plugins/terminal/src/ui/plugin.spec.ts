@@ -2,7 +2,7 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { DcfHarnessConnectionService, provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
-import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_PAGE, setActivePlugins } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_PAGE, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
 import { rightPanelEntries, rightPanelGuests } from "@decaf-ts/harness-side-panel/ui/shell";
 import { TranslateService, provideTranslateService, provideTranslateParser } from "@ngx-translate/core";

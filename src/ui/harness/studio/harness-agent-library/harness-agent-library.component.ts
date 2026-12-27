@@ -25,13 +25,9 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { HarnessUiApi } from "../../api/harness-api.service";
-import { harnessErrorMessage } from "../../api/errors";
-import type {
-  AgentProfileRequest,
-  AgentProfileVersionView,
-  AgentProfileView,
-} from "../../api/types";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileRequest, AgentProfileVersionView, AgentProfileView } from "@decaf-ts/harness-core/ui/common";
 import { HarnessAgentEditor } from "../harness-agent-editor/harness-agent-editor.component";
 import { HarnessAgentTestBench } from "../harness-agent-test-bench/harness-agent-test-bench.component";
 import type { IHarnessAgentLibraryTheme } from "./theme";

@@ -20,8 +20,8 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import { HarnessUiApi } from "../api/harness-api.service";
-import { harnessErrorMessage } from "../api/errors";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyNodeView,
@@ -32,8 +32,8 @@ import type {
   ResolvedAgentHierarchyNode,
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
-} from "../api/types";
-import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
+} from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import {
   layoutAgentHierarchy,
   layoutAgentHierarchyNodes,

@@ -25,7 +25,7 @@ import {
   type HarnessContributionCatalogLike,
   type HarnessCostRow,
   type HarnessUsageWidget,
-} from "@harness/ui";
+} from "@decaf-ts/harness-core/ui/common";
 import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
 import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./theme";

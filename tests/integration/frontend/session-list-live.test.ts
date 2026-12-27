@@ -30,14 +30,14 @@ import type { InteractionService } from "../../../src/backend/core/interaction/I
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { ApprovalBrokerService } from "../../../src/backend/core/tools/ApprovalBrokerService";
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace";
-import { HARNESS_UI_API_BASE, HarnessUiApi } from "../../../src/ui/harness/api/harness-api.service";
-import { HARNESS_PREFERENCES_API } from "../../../src/ui/harness/settings/harness-preferences-api";
-import { HARNESS_PROVIDERS_API } from "../../../src/ui/harness/settings/harness-providers-api";
+import { HARNESS_UI_API_BASE, HarnessUiApi } from "../../../plugins/core/src/ui/api/harness-api.service";
+import { HARNESS_PREFERENCES_API } from "../../../plugins/core/src/ui/preferences/harness-preferences-api";
+import { HARNESS_PROVIDERS_API } from "../../../plugins/core/src/ui/preferences/harness-providers-api";
 import { UPDATES_LIMITS } from "../../../src/shared/updates";
 import {
   DcfHarnessWorkspacesListComponent,
 } from "../../../plugins/workspaces/src/ui/components/list/list.component";
-import { HARNESS_WORKSPACE_NOTICES } from "../../../src/ui/harness/workspaces/workspace-notices";
+import { HARNESS_WORKSPACE_NOTICES } from "../../../plugins/core/src/ui/workspace/workspace-notices";
 import { DcfHarnessWorkspacesListStore } from "../../../plugins/workspaces/src/ui/services/session-list.store";
 import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, serverUrl } from "../server/server-support";

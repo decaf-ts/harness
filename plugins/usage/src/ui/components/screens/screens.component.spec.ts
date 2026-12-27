@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, type HarnessCostRow } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, type HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
 import { lastDays } from '../../helpers/period';

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { HARNESS_UI_API_BASE } from '@harness/ui';
+import { HARNESS_UI_API_BASE } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessWorkspacesApprovalPinComponent } from './approval-pin.component';
 
 const BASE = '/api/workspace-settings';

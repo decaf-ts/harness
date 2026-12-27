@@ -5,8 +5,8 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { GraphCanvas } from '@harness/ui';
-import type { TaskGraphView } from '../../api/types';
-import { TASK_PRIORITIES, TASK_STATUSES } from '../../api/types';
+import type { TaskGraphView } from '@decaf-ts/harness-core/ui/common';
+import { TASK_PRIORITIES, TASK_STATUSES } from '@decaf-ts/harness-core/ui/common';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,

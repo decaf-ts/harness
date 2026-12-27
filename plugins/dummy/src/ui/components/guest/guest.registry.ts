@@ -3,7 +3,7 @@
  * @description The cards the other plugins add to the settings page.
  */
 import { signal, type EnvironmentInjector } from "@angular/core";
-import type { ComponentLoader } from "@harness/ui";
+import type { ComponentLoader } from "@decaf-ts/harness-core/ui/common";
 
 /** One card of another plugin. */
 export interface GuestCardEntry {

@@ -3,7 +3,7 @@
  * @summary Removing a composer reference chip from the chat drops its block from the next send.
  */
 import { TestBed } from '@angular/core/testing';
-import { DcfHarnessComposerInsertService } from '@harness/ui';
+import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 import { describe, expect, it, vi } from 'vitest';
 import { setupChat } from './testing';
 

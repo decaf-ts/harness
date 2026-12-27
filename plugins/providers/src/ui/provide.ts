@@ -5,7 +5,7 @@
  * the Git and Workspace sections ask it from outside the injector of the plugin.
  */
 import { type EnvironmentProviders, inject, makeEnvironmentProviders } from "@angular/core";
-import { HARNESS_PROVIDERS_API, type HarnessProvidersApi } from "@harness/ui";
+import { HARNESS_PROVIDERS_API, type HarnessProvidersApi } from "@decaf-ts/harness-core/ui/common";
 import { PROVIDERS_TRANSPORT, type ProvidersTransport } from "./transport/providers.transport";
 
 /**

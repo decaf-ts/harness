@@ -35,10 +35,10 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { HarnessUiApi } from "../../api/harness-api.service";
-import { harnessErrorMessage } from "../../api/errors";
-import { layoutGraph, subtreeOf, type GraphLayoutNode } from "../graph-layout";
-import type { CycleReport, TaskGraphView } from "../../api/types";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { layoutGraph, subtreeOf, type GraphLayoutNode } from "@decaf-ts/harness-core/ui";
+import type { CycleReport, TaskGraphView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessGraphCanvasTheme } from "./theme";
 import { harnessGraphCanvasTheme } from "./theme";
 

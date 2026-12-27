@@ -7,7 +7,7 @@ import {
   summarizeWorkspaceIndex,
   withoutArchivedSessionId,
 } from './workspace-activity-model';
-import type { SessionSummary, WorkspaceActiveSessionView, WorkspaceIndexStatus, WorkspaceView } from '@harness/ui';
+import type { SessionSummary, WorkspaceActiveSessionView, WorkspaceIndexStatus, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 
 const BASE_TS = Date.parse('2026-12-13T10:00:00.000Z');
 

@@ -2,7 +2,7 @@
  * @module harness-usage/ui/helpers/attribution
  * @description What the attribution screen adds up from the calls.
  */
-import type { HarnessCostRow } from "@harness/ui";
+import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 
 /** Shown for a call with no project, task or agent. */
 const NONE = "—";

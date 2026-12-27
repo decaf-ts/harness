@@ -5,7 +5,7 @@
  */
 import { Injectable, inject } from "@angular/core";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import {
   GENUI_ENGINE_UPDATES,
   type GenuiEngineId,

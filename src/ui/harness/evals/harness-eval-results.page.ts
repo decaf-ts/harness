@@ -13,12 +13,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IHarnessEvalResultsTheme } from "./theme";
 import { harnessEvalResultsTheme } from "./theme";
-import type {
-  EvalCaseResultView,
-  EvalComparisonRow,
-  EvalRunView,
-  EvalSuiteView,
-} from "./types";
+import type { EvalCaseResultView, EvalComparisonRow, EvalRunView, EvalSuiteView } from "@decaf-ts/harness-core/ui/common";
 
 function pct(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return "—";

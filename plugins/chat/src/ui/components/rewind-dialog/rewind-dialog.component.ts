@@ -11,7 +11,7 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from '@harness/ui';
+import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from '@decaf-ts/harness-core/ui/common';
 import { chatRewindDialogTheme } from './theme';
 import type { IChatRewindDialogTheme } from './theme';
 

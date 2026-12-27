@@ -50,7 +50,7 @@ import {
   harnessSettingsRowTheme,
   nameRefreshButton,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { SkillsSectionHandler } from "../../handlers/section.handler";
 import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";

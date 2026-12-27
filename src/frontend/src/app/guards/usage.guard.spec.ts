@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
-import { setActivePlugins } from '@harness/ui';
+import { setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DcfHarnessNoticesService, applyPluginStatuses } from '@decaf-ts/harness-core/ui/shell';
 import { usageGuard } from './usage.guard';

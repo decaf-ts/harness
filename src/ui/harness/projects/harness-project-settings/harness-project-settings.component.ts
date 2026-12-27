@@ -35,17 +35,12 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { of, switchMap } from "rxjs";
-import { HarnessUiApi } from "../../api/harness-api.service";
-import { harnessErrorMessage } from "../../api/errors";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
-import { HarnessScopedCredentialsComponent } from "../harness-scoped-credentials/harness-scoped-credentials.component";
-import { HarnessScopedIntegrationsComponent } from "../harness-scoped-integrations/harness-scoped-integrations.component";
-import type {
-  ProjectView,
-  ProjectVisibility,
-  UpdateProjectRequest,
-  WorkspaceView,
-} from "../../api/types";
+import { HarnessScopedCredentialsComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessScopedIntegrationsComponent } from "@decaf-ts/harness-core/ui";
+import type { ProjectView, ProjectVisibility, UpdateProjectRequest, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessProjectSettingsTheme } from "./theme";
 import { harnessProjectSettingsTheme } from "./theme";
 

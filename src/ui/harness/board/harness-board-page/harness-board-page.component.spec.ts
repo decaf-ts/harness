@@ -8,8 +8,8 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessBoardPage } from '@harness/ui';
-import type { BoardView, TaskView } from '../../api/types';
-import type { HarnessCostRow } from '../../ai/types';
+import type { BoardView, TaskView } from '@decaf-ts/harness-core/ui/common';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowView } from '@harness/testing/harness-fixtures';
 import {
   buttonByText,

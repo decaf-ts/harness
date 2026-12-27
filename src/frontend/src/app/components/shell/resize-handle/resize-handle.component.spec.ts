@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { ShellResizeHandleComponent } from './resize-handle.component';
-import { shellResizeHandleTheme } from './theme';
+import { ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
+import { shellResizeHandleTheme } from '@decaf-ts/harness-core/ui/common';
 import { classSet } from '../shell-spec-helpers';
 
 function create(edge: 'start' | 'end' | 'top' | 'bottom' | 'corner', value = 300) {

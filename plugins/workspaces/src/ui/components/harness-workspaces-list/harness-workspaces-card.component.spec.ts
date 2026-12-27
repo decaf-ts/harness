@@ -7,7 +7,7 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { I18nParser } from "@decaf-ts/for-angular";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { WorkspaceView } from "@harness/ui";
+import type { WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspaceCardComponent } from "./harness-workspaces-card.component";
 
 const TRANSLATIONS = {

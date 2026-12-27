@@ -38,7 +38,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
-import { HarnessInnerAriaDirective } from "@harness/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { copyText } from "../../helpers/clipboard";
 import { followTheme } from "../../helpers/theme";
 import { textOf } from "../../helpers/values";

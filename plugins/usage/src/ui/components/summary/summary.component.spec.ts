@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import type { HarnessContributionCatalogLike, HarnessCostRow } from '@harness/ui';
+import type { HarnessContributionCatalogLike, HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
 import { DcfHarnessUsageSummaryComponent } from './summary.component';

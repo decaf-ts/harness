@@ -9,8 +9,8 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AtFileService } from '../../services/AtFileService.js';
-import type { AtFileIgnoreRule, AtFileIgnoreRuleInput, AtFileSettings, AtFileSettingsScope } from '../../types.js';
-import { ignoreRuleKey, toIgnoreRule } from '../../utils.js';
+import type { AtFileIgnoreRule, AtFileIgnoreRuleInput, AtFileSettings, AtFileSettingsScope } from '@decaf-ts/harness-core/ui/common';
+import { ignoreRuleKey, toIgnoreRule } from '@decaf-ts/harness-core/ui/common';
 import type { IAtFileSettingsTheme } from './theme.js';
 import { atFileSettingsTheme } from './theme.js';
 

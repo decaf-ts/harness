@@ -11,7 +11,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { USER_SCOPE } from "../../../shared/models/CommandForm.js";
 import type {
   CustomCommandHarness,

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
-import { setActivePlugins } from '../../ui/harness/plugins/plugin-activity';
+import { setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 
 const IONIC_OVERLAY_SELECTOR =
   ':is(body, ion-app) > :is(ion-alert, ion-action-sheet, ion-loading, ion-modal, ion-picker-legacy, ion-popover, ion-select-popover, ion-toast)';

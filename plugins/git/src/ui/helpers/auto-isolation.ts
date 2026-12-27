@@ -8,7 +8,7 @@
  * workspace and answers the new workspace id. Failures reject with the reason so the composer can
  * show it; a half-created worktree is removed again.
  */
-import type { NewSessionIsolationInfo, NewSessionIsolationProvider } from "@harness/ui";
+import type { NewSessionIsolationInfo, NewSessionIsolationProvider } from "@decaf-ts/harness-core/ui/common";
 import { GIT_WORKTREE_BRANCH_PREFIX, type GitOperationError } from "../../shared/index";
 import type { IGitTransport } from "../transport/git.transport";
 

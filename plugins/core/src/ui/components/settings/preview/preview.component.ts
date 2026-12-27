@@ -4,7 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
 import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "../../harness-modal/harness-modal.component";
 import { harnessSettingsPreviewTheme } from "./theme";
 
 /**

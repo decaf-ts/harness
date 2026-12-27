@@ -8,7 +8,7 @@ import { GitPlugin } from "@decaf-ts/harness-git/ui/shell";
 import { HARNESS_UPDATES, provideHarnessPlugins, registerPluginPanels, type HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_PLUGINS } from "./plugins.generated";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService, workspaceBranchEntry } from "@decaf-ts/harness-workspaces/ui/shell";
 import { workspaceBottomEntry } from "@decaf-ts/harness-workspaces/ui";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";

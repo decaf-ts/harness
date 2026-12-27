@@ -13,7 +13,7 @@ import { GENERAL_VALUES, WORKSPACE_VALUES } from '@harness/testing/general-value
 import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
 import { createHarnessStoryApi, harnessStoryValue } from '../harness-story-data';
 import { sessionEvents, turnEvents, type MockSession } from './session-fixture';
-import type { HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import type { HarnessSession, HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
 
 /** Replacement fetch and lifecycle of one fake server. */
 export interface MockServerContract {

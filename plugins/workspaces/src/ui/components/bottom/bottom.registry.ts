@@ -4,7 +4,7 @@
  * @summary The bottom part is one seat: a plugin that declares a panel for the slot `workspace.dock.bottom` fills it.
  */
 import { signal, type EnvironmentInjector } from '@angular/core';
-import type { ComponentLoader } from '@harness/ui';
+import type { ComponentLoader } from '@decaf-ts/harness-core/ui/common';
 
 /** Start of the `instanceKey` given to the component; the id of the workspace follows it. */
 export const WORKSPACE_BOTTOM_KEY = 'bottom.';

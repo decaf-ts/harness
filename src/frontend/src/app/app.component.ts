@@ -10,7 +10,7 @@ import { installConfirmModalFocus } from "./utils/confirm-modal";
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
 import { SLOT_REGISTRY, DcfHarnessSlotOutletComponent } from "@decaf-ts/harness-core/ui/slots";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import { appTheme } from "./app.theme";
 import { MenuService } from "./services/menu.service";
 import {

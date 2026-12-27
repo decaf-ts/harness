@@ -4,8 +4,8 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import { HarnessAgenticRunPage } from './harness-agentic-run.page';
-import { HARNESS_PAGE_UPDATES } from '../api/page-updates';
-import type { AgenticSessionMeta } from '../api/types';
+import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import type { AgenticSessionMeta } from '@decaf-ts/harness-core/ui/common';
 import { en, pt } from '@harness/testing/catalogs';
 import { agentProfileView, agenticRunView, agenticSessionEvent } from '@harness/testing/harness-fixtures';
 import {

@@ -59,7 +59,7 @@
   The light entry `@decaf-ts/harness-workspaces/ui/shell` exports the plugin class, the services and the helpers and
   imports no component; `@decaf-ts/harness-workspaces/ui` exports the components.
 - The plugins drawn in the page (files, git, terminal) ask it only through `HARNESS_WORKSPACE_PAGE`
-  (`src/ui/harness/workspaces/workspace-page.ts`, exported by `@harness/ui` until part 3a of `src-ui-move` moves it to
+  (`plugins/core/src/ui/workspace/workspace-page.ts`, exported by `@harness/ui` until part 3a of `src-ui-move` moves it to
   the core); the application binds the token to `WorkspaceService` in `app.config.ts`. The page itself, `WorkspaceService`
   and the hosts and registries are no longer in `src/ui/harness/workspaces`.
 - `src/frontend` mounts the chat on the page and the group in the settings (`plugin-settings.registry.ts`).

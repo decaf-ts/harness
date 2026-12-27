@@ -4,7 +4,7 @@ import type {
   SessionCommandProjection,
   SessionEvent,
 } from "@decaf-ts/harness/shared";
-import type { HarnessSessionEvent } from "@harness/ui";
+import type { HarnessSessionEvent } from "@decaf-ts/harness-core/ui/common";
 
 type ChatMessages = UIMessage[];
 

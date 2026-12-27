@@ -34,7 +34,7 @@ import type {
   AgentChatVote,
   AgentChatVisibilityMode,
 } from '../../../shared/types';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatMessageActionsTheme } from './theme';
 import type { IChatMessageActionsTheme } from './theme';

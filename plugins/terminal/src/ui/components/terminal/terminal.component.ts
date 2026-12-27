@@ -41,7 +41,7 @@ import type {
 } from "@decaf-ts/for-angular/terminal";
 import { DEFAULT_PALETTE_ID } from "@decaf-ts/harness/shared";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { ThemePaletteService, HARNESS_WORKSPACE_PAGE } from "@harness/ui";
+import { ThemePaletteService, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { TERMINAL_PTY_TRANSPORT } from "../../transport/terminal-pty.transport";
 import {
   TerminalLiveConnection,

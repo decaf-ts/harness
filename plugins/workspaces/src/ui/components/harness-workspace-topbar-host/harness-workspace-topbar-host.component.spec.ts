@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
 import { provideTranslateService } from '@ngx-translate/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '@harness/ui';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '@decaf-ts/harness-core/ui/common';
+import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '../../services/workspace.service';
 import { HarnessWorkspaceTopbarHostComponent } from './harness-workspace-topbar-host.component';
 import { registerWorkspaceTopbarEntry } from './workspace-topbar.registry';

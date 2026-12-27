@@ -55,7 +55,7 @@ import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { harnessGitBranchTheme } from "./theme";
 import type { IHarnessGitBranchTheme } from "./theme";
 

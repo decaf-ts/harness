@@ -4,24 +4,17 @@
  */
 import { ElementRef, computed, effect, inject, signal, type WritableSignal } from "@angular/core";
 import { DcfHarnessChatComposerComponent } from "../components/composer/composer.component";
-import {
-  MAX_CANDIDATES,
-  activeAtQuery,
-  candidateRows,
-  mentionDrillToken,
-  protectPastedMentions,
-  rankEntries,
-} from "@harness/files";
+import { MAX_CANDIDATES, activeAtQuery, candidateRows, mentionDrillToken, protectPastedMentions, rankEntries } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessChatAtFilePickerComponent } from "../components/at-file-picker/at-file-picker.component";
 import type { HarnessAtFileCandidate } from "../components/at-file-picker/at-file-picker.component";
-import type { HarnessFileEntry, HarnessWorkspaceIndex } from "@harness/ui";
+import type { HarnessFileEntry, HarnessWorkspaceIndex } from "@decaf-ts/harness-core/ui/common";
 import { errorMessageOf } from "../helpers/error-message";
 import {
   canMentionPath,
   knownPathMap,
   type KnownDraftPath,
 } from "../helpers/draft-mentions";
-import { DcfHarnessComposerInsertService } from "@harness/ui";
+import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessChatHost } from "../components/chat/host";
 
 /** The parts of the chat the file mentions read and write. */

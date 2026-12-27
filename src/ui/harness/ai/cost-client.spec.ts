@@ -1,9 +1,5 @@
-import {
-  HarnessCostClientError,
-  createHarnessCostClient,
-  type HarnessCostClientOptions,
-  type HarnessCostRow,
-} from '@harness/ui';
+import { HarnessCostClientError, createHarnessCostClient, type HarnessCostClientOptions } from '@harness/ui';
+import { type HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 

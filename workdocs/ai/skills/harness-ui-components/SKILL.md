@@ -101,9 +101,9 @@ Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/p
 ## Styling
 
 - Tailwind utilities only, in `theme.ts` or the template. No BEM or semantic class names, no `styles:` metadata, no `style` attributes, no hex/rgb.
-- Colours: `var(--dcf-harness-*)` tokens of `src/ui/harness/styles/tokens.css` (they flip under `.dcf-palette-dark`), or Tailwind palette tokens with the `dark:` pair. Never `prefers-color-scheme`.
+- Colours: `var(--dcf-harness-*)` tokens of `plugins/core/src/ui/styles/tokens.css` (they flip under `.dcf-palette-dark`), or Tailwind palette tokens with the `dark:` pair. Never `prefers-color-scheme`.
 - New classes and hooks use the `dcf-` prefix. Library components before native elements.
-- **A library component is changed only through variables** (`src/ui/harness/styles/variables.css` or `tokens.css`): never restyle an input, select, checkbox, button, card, menu or `ion-*` element. When no variable serves, the change belongs in the library.
+- **A library component is changed only through variables** (`plugins/core/src/ui/styles/variables.css` or `tokens.css`): never restyle an input, select, checkbox, button, card, menu or `ion-*` element. When no variable serves, the change belongs in the library.
 
 ## Before reporting done
 

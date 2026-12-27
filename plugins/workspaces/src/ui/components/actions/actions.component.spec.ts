@@ -10,7 +10,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HarnessPreferencesService } from "@harness/ui";
+import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import type { IMenuAction } from "./actions.registry";
 import { HARNESS_SHORTCUT_KEYS, menuActions, registerMenuAction } from "./actions.registry";
 import { DcfHarnessWorkspacesActionsComponent } from "./actions.component";

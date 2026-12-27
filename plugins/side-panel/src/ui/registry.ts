@@ -14,7 +14,7 @@
  * never serves a request the previous instance already served.
  */
 import { computed, signal, type EnvironmentInjector, type Type } from '@angular/core';
-import type { ComponentLoader } from '@harness/ui';
+import type { ComponentLoader } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description What a page gives the side panel: its session, workspace and folder

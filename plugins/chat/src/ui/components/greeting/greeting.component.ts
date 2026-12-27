@@ -32,7 +32,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { ChatGreetingVariant } from './theme';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { chatGreetingTheme } from './theme';
 import type { IChatGreetingTheme } from './theme';
 

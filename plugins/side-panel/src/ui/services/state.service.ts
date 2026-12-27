@@ -8,7 +8,7 @@
  * session id is held per workspace and follows the session once it gets one.
  */
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { DEFAULT_SIDE_PANEL_SETTINGS, type SidePanelSettings } from "../../shared/models/SidePanelSettings";
 import { onRightPanelSessionEnd, rightPanelEntries, rightPanelPage } from "../registry";
 import type { RightPanelInstance, RightPanelPage, RightPanelTabContext, RightPanelUpdate } from "../registry";

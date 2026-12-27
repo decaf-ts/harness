@@ -39,7 +39,7 @@ import {
   ShellModel,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService, rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';

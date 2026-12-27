@@ -8,7 +8,8 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BLOCK_PALETTE, HarnessBlockPalette, type BlockKind } from '@harness/ui';
+import { BLOCK_PALETTE, type BlockKind } from '@decaf-ts/harness-core/ui/common';
+import { HarnessBlockPalette } from '@harness/ui';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText } from '@harness/testing/harness-ui-testing';
 import { harnessBlockPaletteTheme } from './theme';

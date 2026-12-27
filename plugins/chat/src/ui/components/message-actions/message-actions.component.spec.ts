@@ -14,8 +14,8 @@ import type {
   AgentChatMessageVoteChange,
   AgentChatVote,
 } from '../../../shared/types';
-import { DcfHarnessModalComponent } from '@harness/ui';
-import { resetModalLayers } from '../../../../../../src/ui/harness/modal/harness-modal/modal-layer-stack';
+import { DcfHarnessModalComponent } from '@decaf-ts/harness-core/ui/common';
+import { resetModalLayers } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessChatMessageActionsComponent } from './message-actions.component';
 import { chatMessageActionsTheme } from './theme';
 

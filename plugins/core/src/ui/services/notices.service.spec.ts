@@ -9,8 +9,8 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isPluginActive, setActivePlugins } from "@harness/ui";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { isPluginActive, setActivePlugins } from "../plugin/plugin-activity";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
 import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
 import {
   DcfHarnessConnectionService,
@@ -18,8 +18,8 @@ import {
   type HarnessUpdates,
 } from "../connection/connection.service";
 import { HarnessApiClient } from "../../../../../src/frontend/src/app/services/harness-api.client";
-import { HARNESS_PREFERENCES_API } from "../../../../../src/ui/harness/settings/harness-preferences-api";
-import { HARNESS_PROVIDERS_API } from "../../../../../src/ui/harness/settings/harness-providers-api";
+import { HARNESS_PREFERENCES_API } from "../preferences/harness-preferences-api";
+import { HARNESS_PROVIDERS_API } from "../preferences/harness-providers-api";
 import {
   DcfHarnessNoticesService,
   NOTICE_DEBOUNCE_MS,

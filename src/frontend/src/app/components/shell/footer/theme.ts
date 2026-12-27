@@ -3,7 +3,7 @@
  * @description Theme of the shell footer region.
  */
 
-import { shellResizeBorder } from '../resize-handle/theme';
+import { shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Tailwind class slots of the shell footer region.

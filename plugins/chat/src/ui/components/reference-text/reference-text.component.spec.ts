@@ -4,7 +4,7 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { provideTranslateService } from '@ngx-translate/core';
-import { DcfHarnessComposerInsertService } from '@harness/ui';
+import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatReferenceTextComponent } from './reference-text.component';

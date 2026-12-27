@@ -9,7 +9,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, un
 import { Router } from "@angular/router";
 import { Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessInfoGroupComponent, harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
-import { componentFailed, componentOf, isPluginActive, requestComponent, retryComponent } from "@harness/ui";
+import { componentFailed, componentOf, isPluginActive, requestComponent, retryComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslatePipe } from "@ngx-translate/core";
 import { infoEntries, type InfoEntry, type InfoPlace } from "../info/info.registry";
 import { harnessWorkspacesInfoEntriesTheme } from "./theme";

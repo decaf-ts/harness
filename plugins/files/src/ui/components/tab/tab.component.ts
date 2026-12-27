@@ -51,13 +51,10 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import {
-  HarnessFilePreviewComponent,
-  filePreviewKind,
-  harnessErrorMessage,
-} from "@harness/ui";
-import { mentionToken } from "@harness/files";
-import type { HarnessFilePreviewKind } from "@harness/ui";
+import { HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { mentionToken } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessFilePreviewKind } from "@decaf-ts/harness-core/ui";
 import {
   addRule,
   defaultRules,

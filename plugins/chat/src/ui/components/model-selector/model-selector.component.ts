@@ -35,7 +35,7 @@ import type { AgentChatModel, AgentChatModelEffort, AgentChatModelFavorite } fro
 import { modelKey } from '../../../shared/modelKey';
 import { isCliProvider, resolveProviderMark } from '../../../shared/providerMark';
 import type { ProviderMark } from '../../../shared/providerMark';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessMenuComponent } from '@decaf-ts/harness-core/ui/menu';
 import type { IHarnessMenuItem } from '@decaf-ts/harness-core/ui/menu';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';

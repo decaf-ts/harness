@@ -1,4 +1,4 @@
-import type { AgenticSessionEvent } from '@harness/ui';
+import type { AgenticSessionEvent } from '@decaf-ts/harness-core/ui/common';
 import { parsePatchFiles, projectWorkspaceSession } from './workspace-session-model';
 
 function event(

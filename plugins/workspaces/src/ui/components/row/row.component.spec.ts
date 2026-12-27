@@ -11,7 +11,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { of, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNgxToast } from "@decaf-ts/for-angular";
-import { HARNESS_WORKSPACE_API, HarnessPreferencesService, HarnessUiApi, setActivePlugins } from "@harness/ui";
+import { HARNESS_WORKSPACE_API, HarnessPreferencesService, HarnessUiApi, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { createHarnessApi } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";

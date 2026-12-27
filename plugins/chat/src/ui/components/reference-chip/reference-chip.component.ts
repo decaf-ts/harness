@@ -9,7 +9,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { DcfButtonComponent, DcfIconComponent, Dynamic } from '@decaf-ts/for-angular';
-import type { ComposerReference } from '@harness/ui';
+import type { ComposerReference } from '@decaf-ts/harness-core/ui/common';
 import { harnessComposerReferenceChipTheme } from './theme';
 import type { IHarnessComposerReferenceChipTheme } from './theme';
 

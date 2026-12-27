@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { NgxMenuService } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { SettingsMenuService } from '../settings-menu/settings-menu.component';
 import { SettingsMenuTopComponent } from './settings-menu-top.component';
 

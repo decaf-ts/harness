@@ -6,8 +6,8 @@ import type { ProviderSettingsView } from '@decaf-ts/harness-providers/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BROWSER_VIEW_UPDATES, browserViewId } from '@decaf-ts/harness-browser/shared';
 import { TERMINAL_UPDATES } from '@decaf-ts/harness-terminal/shared';
-import type { HarnessCostRow } from '../../harness/ai/types';
-import type { CostTotals, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
+import type { CostTotals, HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
 import { SESSIONS } from './sessions';
 import { WorkspaceMockServer } from './workspace-mock-server';
 

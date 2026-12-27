@@ -7,8 +7,8 @@ import {
   AgentTranslateFallbackPipe,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AtFileDraftMention } from '../../types.js';
-import { draftMentions } from '../../utils.js';
+import type { AtFileDraftMention } from '@decaf-ts/harness-core/ui/common';
+import { draftMentions } from '@decaf-ts/harness-core/ui/common';
 import type { IAtFileDockTheme } from './theme.js';
 import { atFileDockTheme } from './theme.js';
 

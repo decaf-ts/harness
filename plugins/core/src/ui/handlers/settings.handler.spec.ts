@@ -3,7 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { FormControl, FormGroup, Validators } from "@angular/forms";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import { HarnessError } from "@decaf-ts/harness/shared";
-import { HARNESS_UI_API_BASE } from "@harness/ui";
+import { HARNESS_UI_API_BASE } from "../api/harness-api.service";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { SETTINGS_REQUEST_LIMIT_MS } from "../services/save-queue.service";

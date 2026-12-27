@@ -11,7 +11,7 @@
  * canvas derives (mix badge, wire branch, node tone, node/run status,
  * validation outcome and log-entry event).
  */
-import type { BlockMixBadge, WorkflowRunStatus } from '../../api/types';
+import type { BlockMixBadge, WorkflowRunStatus } from '@decaf-ts/harness-core/ui/common';
 import type { WorkflowStageTone } from '../workflow-stage';
 
 /**

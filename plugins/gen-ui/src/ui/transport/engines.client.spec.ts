@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GENUI_ENGINE_UPDATES, type GenuiEngineJob } from "../../shared/engines";

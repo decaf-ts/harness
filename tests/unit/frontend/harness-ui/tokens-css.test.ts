@@ -5,11 +5,11 @@ import { describe, it, expect } from "vitest";
 import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
-const TOKENS_REL = "src/ui/harness/styles/tokens.css";
-const VARS_REL = "src/ui/harness/styles/variables.css";
-const README_REL = "src/ui/harness/styles/README.md";
+const TOKENS_REL = "plugins/core/src/ui/styles/tokens.css";
+const VARS_REL = "plugins/core/src/ui/styles/variables.css";
+const README_REL = "plugins/core/src/ui/styles/README.md";
 const ANGULAR_REL = "src/frontend/angular.json";
-const TOKEN_MAP_REL = "src/ui/harness/styles/TOKEN-MAP.md";
+const TOKEN_MAP_REL = "plugins/core/src/ui/styles/TOKEN-MAP.md";
 const COMPILE_STYLES_REL = "tests/unit/frontend/harness-ui/compile-global-styles.mjs";
 const BASE_COMMIT = "11ac144";
 
@@ -829,13 +829,13 @@ describe("[C14] owner precondition and token rename state", () => {
       git([
         "ls-files",
         "--error-unmatch",
-        "src/ui/harness/styles/variables.css",
+        "plugins/core/src/ui/styles/variables.css",
       ])
     ).not.toThrow();
     const status = git([
       "status",
       "--porcelain",
-      "src/ui/harness/styles",
+      "plugins/core/src/ui/styles",
       "src/ui/agent/components/agent-composer-shell",
       "src/ui/agent/components/agent-session-header",
       "src/ui/agent/components/agent-settings-drawer",

@@ -1,12 +1,6 @@
 import { inject, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import {
-  HARNESS_UI_API_BASE,
-  HarnessUiApi,
-  HARNESS_WORKSPACE_PAGE,
-  currentNewSessionIsolation,
-  setActivePlugins,
-} from "@harness/ui";
+import { HARNESS_UI_API_BASE, HarnessUiApi, HARNESS_WORKSPACE_PAGE, currentNewSessionIsolation, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { pendingRightPanelRequest } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";

@@ -10,7 +10,7 @@ import type {
   TerminalQuestionRequest,
 } from '../../../../plugins/terminal/src/shared/interactions';
 import type { TerminalInteractionKind } from '../../../../plugins/terminal/src/shared/models/TerminalInteraction';
-import type { HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import type { HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description One tool call the model ran during a turn.

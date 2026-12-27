@@ -34,7 +34,7 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfHarnessChatCodeBlockComponent, DcfHarnessGitArtifactDiffComponent } from '@decaf-ts/harness-core/ui';
+import { DcfHarnessChatCodeBlockComponent, DcfHarnessGitArtifactDiffComponent } from '@decaf-ts/harness-core/ui/common';
 import {
   DcfApexBarChartComponent,
   DcfApexLineChartComponent,

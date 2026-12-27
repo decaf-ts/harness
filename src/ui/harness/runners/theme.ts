@@ -5,7 +5,7 @@
  * Tailwind class string; a class that changes between palettes carries its `dark:`
  * counterpart in the same string, and every colour comes from the library palette.
  */
-import type { HarnessRunnerHealthState } from '../ai/types';
+import type { HarnessRunnerHealthState } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Tailwind class slots rendered by the runners page.

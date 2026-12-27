@@ -1,9 +1,9 @@
 # palette
 
 One "Theme" row: the menu of palette presets (name and swatch) and, on its right, the
-light / dark / system buttons (`src/ui/harness/theme/harness-theme-mode`). No inputs or outputs.
+light / dark / system buttons (`plugins/core/src/ui/components/harness-theme-mode`). No inputs or outputs.
 
-- `ThemePaletteService` (`src/ui/harness/theme/theme-palette.service.ts`) injects the preset stylesheet, sets
+- `ThemePaletteService` (`plugins/core/src/ui/theme/theme-palette.service.ts`) injects the preset stylesheet, sets
   `data-dcf-palette` on `<html>` and keeps the choice in `localStorage`. Inject it at app boot.
 - The buttons are the ones of the sidebar footer; `system` returns the menu to the default preset.
 - The swatch shows real tokens of the preset: background, primary, success and danger, from the same

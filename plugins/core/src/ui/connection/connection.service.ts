@@ -6,7 +6,8 @@ import { DOCUMENT } from "@angular/common";
 import { Injectable, InjectionToken, inject } from "@angular/core";
 import { UPDATES_LIMITS, connectionKey, connectionType, type ConnectionType, type UpdateOptions } from "@decaf-ts/harness/shared";
 import { Logging } from "@decaf-ts/logging";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessPreferencesService } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
+import { HarnessPreferencesService } from "../preferences/harness-preferences.service";
 import type { HarnessPluginConnection } from "../plugin/plugin";
 import type { ConnectionAdapter } from "./ConnectionAdapter";
 

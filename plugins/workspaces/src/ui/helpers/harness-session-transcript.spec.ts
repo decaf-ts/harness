@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sessionTranscript } from "./harness-session-transcript";
-import type { HarnessSessionEvent } from "@harness/ui";
+import type { HarnessSessionEvent } from "@decaf-ts/harness-core/ui/common";
 
 function event(seq: number, type: string, payload: Record<string, unknown>): HarnessSessionEvent {
   return { id: `s:${seq}`, sessionId: "s", seq, type, payload, ts: seq } as HarnessSessionEvent;

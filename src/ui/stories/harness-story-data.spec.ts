@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { of, type Observable } from 'rxjs';
 
-import { HarnessUiApi } from '@harness/ui';
+import { HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
 import {
   Agents,
   createHarnessStoryApi,

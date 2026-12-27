@@ -11,7 +11,7 @@ import {
   DELEGATED_SESSION_ORIGINS,
   type HarnessNotice,
 } from "@decaf-ts/harness/shared";
-import type { WorkspaceView } from "@harness/ui";
+import type { WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { SessionLiveReading } from "../components/list/harness-session-list.model";
 
 /** Newest live state per session id, from the notices. */

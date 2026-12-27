@@ -1,10 +1,4 @@
-import type {
-  WorkflowBlockResult,
-  WorkflowRunEvent,
-  WorkflowRunEventType,
-  WorkflowRunStatus,
-  WorkflowRunView,
-} from '../api/types';
+import type { WorkflowBlockResult, WorkflowRunEvent, WorkflowRunEventType, WorkflowRunStatus, WorkflowRunView } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Per-block lifecycle state derived from a run's event stream.

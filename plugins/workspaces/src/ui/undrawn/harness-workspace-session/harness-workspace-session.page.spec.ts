@@ -4,8 +4,8 @@ import { provideRouter } from '@angular/router';
 import { of, throwError, Subject } from 'rxjs';
 
 import { HarnessWorkspaceSessionPage } from './harness-workspace-session.page';
-import type { HarnessCostRow } from '@harness/ui';
-import type { AgenticSessionEvent, SessionSummary } from '@harness/ui';
+import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
+import type { AgenticSessionEvent, SessionSummary } from '@decaf-ts/harness-core/ui/common';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,

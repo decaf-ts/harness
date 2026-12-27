@@ -1,0 +1,317 @@
+/**
+ * @module harness-core/ui/common
+ * @description What every plugin takes from the core besides the settings (`@decaf-ts/harness-core/ui/common`).
+ */
+export {
+  HARNESS_AI_CONTRIBUTION_KINDS,
+  collectAgentRunners,
+  collectUsageWidgets,
+  normalizeAgentRunner,
+  normalizeCostRow,
+  normalizeUsageWidget,
+  summarizeCostRows,
+} from "./api/cost-types";
+export type {
+  HarnessAgentRunner,
+  HarnessAiContributionKind,
+  HarnessContributionCatalogLike,
+  HarnessCostRow,
+  HarnessCostTotals,
+  HarnessModelDescriptor,
+  HarnessRunnerAssignmentIntent,
+  HarnessRunnerAssignmentStatus,
+  HarnessRunnerAuthState,
+  HarnessRunnerAuthStatus,
+  HarnessRunnerCatalogView,
+  HarnessRunnerCredentialRequirement,
+  HarnessRunnerHealthState,
+  HarnessRunnerHealthStatus,
+  HarnessRunnerPending,
+  HarnessRunnerPendingAction,
+  HarnessRunnerPluginStatus,
+  HarnessRunnerRegistrationStatus,
+  HarnessRunnerView,
+  HarnessUsageWidget,
+} from "./api/cost-types";
+export { harnessErrorMessage, isRefusedRead } from "./api/errors";
+export type {
+  EvalCaseResultView,
+  EvalCaseView,
+  EvalComparisonRow,
+  EvalGatePolicy,
+  EvalGraderKind,
+  EvalGraderScore,
+  EvalGraderSpec,
+  EvalPromptCompareRequest,
+  EvalRunRequest,
+  EvalRunStatus,
+  EvalRunView,
+  EvalSuiteView,
+  EvalTargetKind,
+  EvalVariantInput,
+  EvalVariantRegression,
+  EvalVariantResult,
+  PromptEvalCaseDetail,
+} from "./api/eval-types";
+export { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessUiApi, asWorkflowRunEvent } from "./api/harness-api.service";
+export type { WorkflowValidationResponse } from "./api/harness-api.service";
+export {
+  HARNESS_MEMORY_DISCOVER_PATH,
+  HARNESS_MEMORY_HISTORY_PATH,
+  HARNESS_MEMORY_HISTORY_UNDO_PATH,
+  HARNESS_MEMORY_LINKS_PATH,
+  HARNESS_MEMORY_MERGE_APPLY_PATH,
+  HARNESS_MEMORY_MERGE_PREVIEW_PATH,
+  HARNESS_MEMORY_PLUGIN_ID,
+  HARNESS_MEMORY_RENAME_APPLY_PATH,
+  HARNESS_MEMORY_RENAME_PREVIEW_PATH,
+  HARNESS_MEMORY_ROUTE,
+  HARNESS_MEMORY_SETTINGS_PATH,
+  HARNESS_MEMORY_SKILLS_PATH,
+  MEMORY_SKILL_NAME_MAX,
+  MEMORY_SKILL_NAME_PATTERN,
+  MEMORY_SKILL_ROOT_MAX,
+  buildMemoryMergePreview,
+  buildMemoryRenamePreview,
+  canApplyMemoryPreview,
+  computeMemoryLinkRewrites,
+  diffMemoryLinkRewrites,
+  emptyMemoryConfirmation,
+  isCustomMemorySkillRoot,
+  isValidMemorySkillName,
+  isValidMemorySkillRoot,
+  memoryPreviewBlockers,
+  normalizeMemorySkillName,
+  rewriteMemorySkillLink,
+  toMemoryApplyRequest,
+} from "./api/harness-memory.types";
+export type {
+  HarnessMemoryApplyRequest,
+  HarnessMemoryConfirmation,
+  HarnessMemoryDiscoveryLink,
+  HarnessMemoryHistoryEntry,
+  HarnessMemoryLinkDiff,
+  HarnessMemoryLinkRewrite,
+  HarnessMemoryMergeDraft,
+  HarnessMemoryPreview,
+  HarnessMemoryRenameDraft,
+  HarnessMemoryRewriteOp,
+  HarnessMemoryScopeSummary,
+  HarnessMemorySkillLayer,
+  HarnessMemorySkillRoot,
+  HarnessMemorySkillSettings,
+  HarnessMemorySkillSettingsUpdate,
+  HarnessMemorySkillSource,
+  HarnessMemorySkillView,
+} from "./api/harness-memory.types";
+export { HARNESS_PAGE_UPDATES } from "./api/page-updates";
+export type { HarnessPageUpdates } from "./api/page-updates";
+export { BLOCK_KINDS, BLOCK_PALETTE, TASK_PRIORITIES, TASK_STATUSES } from "./api/types";
+export type {
+  AddAgentHierarchyNodeRequest,
+  AgentHierarchyNodeInput,
+  AgentHierarchyNodeView,
+  AgentHierarchyValidationIssue,
+  AgentHierarchyView,
+  AgentProfileRequest,
+  AgentProfileVersionView,
+  AgentProfileView,
+  AgentTestBenchResult,
+  AgenticCancelResult,
+  AgenticRunBudget,
+  AgenticRunBudgetInput,
+  AgenticRunEventFrame,
+  AgenticRunRequest,
+  AgenticRunStatus,
+  AgenticRunUsage,
+  AgenticRunView,
+  AgenticSessionEvent,
+  AgenticSessionMeta,
+  BindingScopeSelector,
+  BindingScopeType,
+  BlockClass,
+  BlockKind,
+  BlockMix,
+  BlockMixBadge,
+  BlockPaletteEntry,
+  BoardColumnView,
+  BoardIntakeResult,
+  BoardSourceDescriptor,
+  BoardView,
+  CreateAgentHierarchyRequest,
+  CreateCredentialBindingRequest,
+  CreateIntegrationBindingRequest,
+  CreateProjectRequest,
+  CreateTaskRequest,
+  CreateWorkflowRequest,
+  CreateWorkspaceRequest,
+  CredentialBindingView,
+  CycleReport,
+  DecomposeItem,
+  DecomposeRequest,
+  EffectiveCredentialBinding,
+  EffectiveIntegrationBinding,
+  IntegrationBindingView,
+  ProjectView,
+  ProjectVisibility,
+  ReorderAgentHierarchyRequest,
+  ResolvedAgentHierarchy,
+  ResolvedAgentHierarchyNode,
+  RunWorkflowRequest,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
+  SessionSummary,
+  TaskEdgeKind,
+  TaskGraphEdge,
+  TaskGraphNode,
+  TaskGraphView,
+  TaskPriority,
+  TaskRouteCurrentView,
+  TaskRouteView,
+  TaskSource,
+  TaskStatus,
+  TaskView,
+  UpdateAgentHierarchyNodeRequest,
+  UpdateAgentHierarchyRequest,
+  UpdateCredentialBindingRequest,
+  UpdateIntegrationBindingRequest,
+  UpdateProjectRequest,
+  UpdateTaskRequest,
+  UpdateWorkflowRequest,
+  WorkflowBlock,
+  WorkflowBlockCost,
+  WorkflowBlockResult,
+  WorkflowDocument,
+  WorkflowEdge,
+  WorkflowRunCancelResult,
+  WorkflowRunEvent,
+  WorkflowRunEventType,
+  WorkflowRunStatus,
+  WorkflowRunView,
+  WorkflowValidationIssue,
+  WorkflowVersionView,
+  WorkflowView,
+  WorkspaceActiveSessionView,
+  WorkspaceActivityView,
+  WorkspaceArchiveValue,
+  WorkspaceBaselineView,
+  WorkspaceCreateValue,
+  WorkspaceDirectoryEntry,
+  WorkspaceDirectoryResult,
+  WorkspaceFileEntryType,
+  WorkspaceFileMeta,
+  WorkspaceFileText,
+  WorkspaceIndexStatus,
+  WorkspacePickerEntry,
+  WorkspacePickerListing,
+  WorkspacePinValue,
+  WorkspaceSessionActivity,
+  WorkspaceSessionActivityState,
+  WorkspaceUnreadValue,
+  WorkspaceView,
+} from "./api/types";
+export {
+  MAX_UPLOAD_IMAGE_BYTES,
+  MAX_UPLOAD_IMAGE_DIMENSION,
+  imageOrientationOf,
+  imageTargetDimensions,
+  normalizeImageForUpload,
+  validateImageForUpload,
+} from "./attachments/image-normalize";
+export type { NormalizeImageOptions } from "./attachments/image-normalize";
+export { HARNESS_MERMAID_RENDERER } from "./components/harness-file-preview/mermaid-renderer.token";
+export { DcfHarnessModalSectionComponent } from "./components/harness-modal-section/harness-modal-section.component";
+export { DcfHarnessModalComponent } from "./components/harness-modal/harness-modal.component";
+export { resetModalLayers } from "./components/harness-modal/modal-layer-stack";
+export { ShellResizeHandleComponent } from "./components/harness-resize-handle/resize-handle.component";
+export { shellResizeBorder, shellResizeHandleTheme } from "./components/harness-resize-handle/theme";
+export type { IShellResizeHandleTheme, ShellResizeEdge } from "./components/harness-resize-handle/theme";
+export { DcfHarnessThemeModeComponent } from "./components/harness-theme-mode/harness-theme-mode.component";
+export { HarnessInnerAriaDirective } from "./directives/harness-inner-aria.directive";
+export type {
+  AtFileCandidate,
+  AtFileDraftMention,
+  AtFileEntry,
+  AtFileIgnoreRule,
+  AtFileIgnoreRuleInput,
+  AtFileSearchResult,
+  AtFileSettings,
+  AtFileSettingsScope,
+  AtFileSettingsUpdate,
+} from "./mentions/types";
+export {
+  INDEX_TTL_MS,
+  MAX_CANDIDATES,
+  activeAtQuery,
+  candidateRows,
+  draftMentions,
+  ignoreRuleKey,
+  mentionDrillToken,
+  mentionToken,
+  protectPastedMentions,
+  rankEntries,
+  scanMentionLexemes,
+  toIgnoreRule,
+} from "./mentions/utils";
+export type { MentionLexeme } from "./mentions/utils";
+export { componentFailed, componentOf, requestComponent, retryComponent } from "./plugin/lazy-component";
+export type { ComponentLoader } from "./plugin/lazy-component";
+export { addPluginTexts, isPluginActive, setActivePlugins } from "./plugin/plugin-activity";
+export { HARNESS_PREFERENCES_API } from "./preferences/harness-preferences-api";
+export type {
+  HarnessBranding,
+  HarnessBrandingUpload,
+  HarnessGeneralValues,
+  HarnessPreferencesApi,
+  HarnessPreferencesDocument,
+  HarnessWorkspaceValues,
+} from "./preferences/harness-preferences-api";
+export { DEFAULT_DOCUMENT_TITLE, HarnessPreferencesService } from "./preferences/harness-preferences.service";
+export { HARNESS_PROVIDERS_API } from "./preferences/harness-providers-api";
+export type { HarnessProvidersApi } from "./preferences/harness-providers-api";
+export { ThemeModeService } from "./theme/theme-mode.service";
+export type { ThemeMode } from "./theme/theme-mode.service";
+export { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY, ThemePaletteService, buildPaletteStylesheet } from "./theme/theme-palette.service";
+export { DcfHarnessComposerInsertService } from "./workspace/composer-insert.service";
+export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspace/composer-insert.service";
+export { registerWorkspaceComposerMicEntry, workspaceComposerMicEntry, workspaceComposerMicExpanded } from "./workspace/composer-mic.registry";
+export type { WorkspaceComposerMicEntry } from "./workspace/composer-mic.registry";
+export { GenuiActionEvents } from "./workspace/genui-action-events";
+export type { GenuiActionNotification } from "./workspace/genui-action-events";
+export { HARNESS_SESSION_FOLLOWER } from "./workspace/session-follower";
+export type {
+  WorkspaceSessionFollower,
+  WorkspaceSessionFollowerHandle,
+  WorkspaceSessionFollowerHandlers,
+  WorkspaceSessionFollowerOptions,
+} from "./workspace/session-follower";
+export { HARNESS_WORKSPACE_API } from "./workspace/workspace-api";
+export type {
+  CostTotals,
+  HarnessBudgetProviderUsage,
+  HarnessBudgetScope,
+  HarnessBudgetState,
+  HarnessBudgetView,
+  HarnessFileEntry,
+  HarnessFilesSettings,
+  HarnessSession,
+  HarnessSessionEvent,
+  HarnessWorkspaceApi,
+  HarnessWorkspaceIndex,
+  WorkspaceApprovalAccess,
+  WorkspaceApprovalRequest,
+  WorkspaceApprovalSecret,
+  WorkspaceSessionPermission,
+  WorkspaceSummary,
+} from "./workspace/workspace-api";
+export { currentNewSessionIsolation, newSessionIsolationProvider, registerNewSessionIsolation } from "./workspace/workspace-new-session.registry";
+export type { NewSessionIsolationInfo, NewSessionIsolationProvider } from "./workspace/workspace-new-session.registry";
+export { HARNESS_WORKSPACE_NOTICES } from "./workspace/workspace-notices";
+export type { WorkspaceNotices } from "./workspace/workspace-notices";
+export { HARNESS_WORKSPACE_PAGE } from "./workspace/workspace-page";
+export type { HarnessWorkspacePage } from "./workspace/workspace-page";
+export { durableEventFromFrame, mergeTurnEvent, turnTelemetryByMessage } from "./workspace/workspace-turn-state";
+export type { WorkspaceLiveFrame } from "./workspace/workspace-turn-state";
+export { DcfHarnessGitArtifactDiffComponent } from "./components/artifact-diff/artifact-diff.component";
+export { DcfHarnessChatCodeBlockComponent } from "./components/code-block/code-block.component";

@@ -13,7 +13,7 @@ import { provideHarnessPlugins, registerPluginPanels } from '@decaf-ts/harness-c
 import { ProvidersTabsLayoutModel } from '@decaf-ts/harness-providers/ui';
 import { PROVIDERS_TRANSPORT, ProvidersPlugin } from '@decaf-ts/harness-providers/ui/shell';
 import { panel } from '@decaf-ts/ui-decorators/plugin';
-import { HARNESS_UI_API_BASE, setActivePlugins } from '@harness/ui';
+import { HARNESS_UI_API_BASE, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../../src/frontend/src/app/AppRoutes';
 import { usageGuard } from '../../../../src/frontend/src/app/guards/usage.guard';

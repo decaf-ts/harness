@@ -24,7 +24,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatToolCallState } from '../../../shared/types';
-import { HarnessInnerAriaDirective } from '@harness/ui';
+import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatPlanTableComponent } from '../plan-table/plan-table.component';
 import { chatPlanSteps } from '../plan-table/plan-table.model';

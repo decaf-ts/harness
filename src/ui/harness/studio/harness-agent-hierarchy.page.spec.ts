@@ -7,7 +7,7 @@ import { EMPTY, of, throwError } from 'rxjs';
 
 import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
 import { harnessHierarchyTheme } from './theme';
-import type { AgentHierarchyNodeView, AgentHierarchyView } from '../api/types';
+import type { AgentHierarchyNodeView, AgentHierarchyView } from '@decaf-ts/harness-core/ui/common';
 import { en } from '@harness/testing/catalogs';
 import { agentHierarchyNodeView, agentHierarchyView, agentProfileView, resolvedAgentHierarchy, resolvedHierarchyNode } from '@harness/testing/harness-fixtures';
 import {
