@@ -129,6 +129,9 @@ export class DcfHarnessAgentsRouteComponent implements IDecafComponent {
     return options;
   });
 
+  /** Accessible name of the provider select, when no separate label text names it apart. */
+  protected readonly providerPlaceholder = computed(() => this.translate.instant("agents.model.provider"));
+
   /** Whether the model select waits for a provider. */
   protected readonly modelDisabled = computed(() => this.disabled() || !this.shownProvider());
 

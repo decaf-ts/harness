@@ -8,6 +8,7 @@
       [attr.data-testid]="prefix() + '-provider'"
       [options]="providerOptions()"
       [value]="shownProvider()"
+      [placeholder]="providerPlaceholder()"
       [translatable]="false"
       [disabled]="disabled()"
       (changeEvent)="pickProvider($event)"

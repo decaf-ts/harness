@@ -16,6 +16,7 @@
             data-testid="agents-picker-mode"
             [options]="modeOptions()"
             [value]="toolsMode()"
+            [placeholder]="'agents.picker.mode' | translate"
             [translatable]="false"
             (changeEvent)="setMode($event)"
           ></ngx-decaf-select>

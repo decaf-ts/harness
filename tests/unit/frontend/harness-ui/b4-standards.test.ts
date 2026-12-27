@@ -7,12 +7,7 @@ import { baselineOfCommit } from "./chat-moved-folders";
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
-const B4_FOLDERS = [
-  "plugins/agents/src/ui/components",
-  "plugins/agents/src/ui/components/harness-agent-editor",
-  "plugins/agents/src/ui/components/harness-agent-library",
-  "plugins/agents/src/ui/components/harness-agent-test-bench",
-];
+const B4_FOLDERS = ["plugins/agents/src/ui/components"];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -64,8 +59,14 @@ function nativeLines(file: string, source: string): string[] {
 
 describe("batch B4 standards and native elements", () => {
   it("keeps a theme.ts in every B4 component folder", () => {
-    for (const folder of B4_FOLDERS) {
-      expect(existsSync(path.join(ROOT, `${folder}/theme.ts`))).toBe(true);
+    const folders = new Set(
+      scopedFiles()
+        .filter((file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts"))
+        .map((file) => path.dirname(file))
+    );
+    expect(folders.size).toBeGreaterThan(0);
+    for (const folder of [...folders].sort()) {
+      expect(existsSync(path.join(ROOT, `${folder}/theme.ts`)), `${folder}/theme.ts`).toBe(true);
     }
   });
 

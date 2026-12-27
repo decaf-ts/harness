@@ -9,7 +9,7 @@
     <div [class]="resolvedTheme().root + ' ' + className()">
       <p [class]="resolvedTheme().cost" data-testid="agents-bench-cost">{{ "agents.bench.cost" | translate }}</p>
       <div [class]="resolvedTheme().field">
-        <label [for]="promptId()" [class]="resolvedTheme().label">{{ "agents.bench.prompt" | translate }}</label>
+        <ngx-decaf-label [for]="promptId()" label="agents.bench.prompt" [className]="resolvedTheme().label"></ngx-decaf-label>
         <ngx-decaf-text-area
           [rows]="3"
           [for]="promptId()"

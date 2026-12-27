@@ -21,6 +21,7 @@ import {
 } from "@angular/core";
 import {
   DcfButtonComponent,
+  DcfLabelComponent,
   DcfSpinnerComponent,
   DcfTextAreaComponent,
   DcfTranslatePipe,
@@ -46,6 +47,7 @@ import { harnessAgentsBenchTheme, type IHarnessAgentsBenchTheme } from "./theme"
   imports: [
     DcfButtonComponent,
     DcfHarnessModalComponent,
+    DcfLabelComponent,
     DcfSpinnerComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
@@ -97,38 +99,58 @@ export class DcfHarnessAgentsBenchComponent implements IDecafComponent {
       : { provider: answer.provider, model: answer.model };
   });
 
+  /** Id of the run the window accepts an answer for; a close, a reopen or another agent changes it. */
+  private turn = 0;
+  /** Agent of the open window; another one clears the message and the old answer. */
+  private agentId = "";
+
   constructor() {
     effect(() => {
       if (!this.open()) return;
       untracked(() => {
+        this.turn += 1;
         this.error.set("");
         this.result.set(null);
-        this.busy.set(false);
+        this.prompt.set("");
         this.shown.set(true);
         void this.state.ensureLoaded();
       });
     });
+    effect(() => {
+      const id = this.state.current()?.id ?? "";
+      untracked(() => {
+        if (id === this.agentId) return;
+        this.agentId = id;
+        this.turn += 1;
+        this.error.set("");
+        this.result.set(null);
+        this.prompt.set("");
+      });
+    });
   }
 
-  /** Runs one test of the draft; the button is off while it runs. */
+  /** Runs one test of the draft; the button is off while it runs and a late answer of another turn is ignored. */
   protected async run(): Promise<void> {
     const agent = this.state.current();
     const message = this.prompt().trim();
     if (!agent || !message || this.busy()) return;
+    const turn = ++this.turn;
     this.busy.set(true);
     this.error.set("");
     this.result.set(null);
     try {
-      this.result.set(await this.state.testDraft(agent.id, message));
+      const answer = await this.state.testDraft(agent.id, message);
+      if (turn === this.turn) this.result.set(answer);
     } catch (failure: unknown) {
-      this.error.set(reasonOf(failure));
+      if (turn === this.turn) this.error.set(reasonOf(failure));
     } finally {
       this.busy.set(false);
     }
   }
 
-  /** Close: leaves without a question. */
+  /** Close: leaves without a question; the run in flight settles first and its answer is ignored. */
   protected close(): void {
+    this.turn += 1;
     this.shown.set(false);
     this.closed.emit();
   }
