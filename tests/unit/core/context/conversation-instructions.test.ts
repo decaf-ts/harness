@@ -74,6 +74,44 @@ describe("conversation instructions fixes", () => {
   );
 
   void itReportsOnFailure(
+    "one unreadable file is skipped with one warning and the healthy ones stay",
+    async () => {
+      const report = newReport();
+      const ws = await makeDir("harness-conversation-one-unreadable-");
+      const home = await makeDir("harness-conversation-one-unreadable-home-");
+      await writeFile(join(ws, "AGENTS.md"), "HEALTHY_RULE\n", "utf8");
+      await writeFile(join(home, "CLAUDE.md"), "HEALTHY_HOME_RULE\n", "utf8");
+      const load = conversationInstructionLoader({
+        workspaceRoot: ws,
+        instruction: { userGlobalDirectories: [home] },
+      });
+
+      for (const file of [join(ws, "AGENTS.local.md"), join(home, "AGENTS.md")]) {
+        await writeFile(file, "UNREADABLE_RULE\n", "utf8");
+        await chmod(file, 0o000);
+        const warn = vi
+          .spyOn(console, "warn")
+          .mockImplementation(() => undefined);
+        const loaded = await load();
+        const text = loaded.sections.map((section) => section.text).join("\n");
+        report.assertToContain(text, "HEALTHY_RULE", `project rule stays, ${file}`);
+        report.assertToContain(text, "HEALTHY_HOME_RULE", `home rule stays, ${file}`);
+        report.assertToBe(false, text.includes("UNREADABLE_RULE"), "the file is skipped");
+        report.assertToBe(1, warn.mock.calls.length, "one warning is logged");
+        report.assertToContain(
+          warn.mock.calls.flat().join(" "),
+          file,
+          "the warning names the file"
+        );
+        warn.mockRestore();
+        await chmod(file, 0o600);
+        await removeDir(file);
+      }
+      await submitReport(reporter, report, { data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
     "an unreadable folder gives no rules and one warning",
     async () => {
       const report = newReport();

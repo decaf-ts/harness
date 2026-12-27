@@ -138,9 +138,10 @@ interface StepPrePayload {
  * file-reference guidance, then registers the time-context `agent/pre-step`
  * section and the latest-reminder `agent/request` handler as reversible
  * effects. A missing conversation uses the server folder; another session read
- * failure, folder resolution failure or file read failure logs one warning and
- * returns no instructions for that section. Neither text is a template: braces
- * in a folder name stay as they are. `enableInstructions` and
+ * failure, folder resolution failure or folder read failure logs one warning and
+ * returns no instructions for that section, and a file that cannot be read is
+ * skipped alone. Neither text is a template: braces in a folder name stay as
+ * they are. `enableInstructions` and
  * `enableFileReferenceContext` can switch off the prompt-context effects.
  * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
  * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.

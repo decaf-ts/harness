@@ -47,25 +47,23 @@ function isMissingPathError(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR";
 }
 
-async function isFile(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isFile();
-  } catch (error: unknown) {
-    if (isMissingPathError(error)) return false;
-    throw error;
-  }
-}
-
-async function readBounded(
+/** Reads one instruction file; one that exists and cannot be read is added to `unreadable` and skipped. */
+async function readInstructionFile(
   path: string,
-  maxBytes: number
+  maxBytes: number,
+  unreadable: string[]
 ): Promise<{ content: string; bytes: number; truncated: boolean } | undefined> {
   let buffer: Buffer;
   try {
+    if (!(await stat(path)).isFile()) return undefined;
     buffer = await readFile(path);
   } catch (error: unknown) {
-    if (isMissingPathError(error)) return undefined;
-    throw error;
+    if (!isMissingPathError(error)) {
+      unreadable.push(
+        `"${path}" (${(error as NodeJS.ErrnoException)?.code ?? String(error)})`
+      );
+    }
+    return undefined;
   }
   if (buffer.length > maxBytes) {
     const content = truncateUtf8(buffer.toString("utf8"), maxBytes);
@@ -222,6 +220,7 @@ export class InstructionContextLoader {
       this.options.projectRootMarkers
     );
 
+    const unreadable: string[] = [];
     const groups: CandidateGroup[] = [];
     if (this.options.includeUserGlobal) {
       const userGlobal: InstructionFile[] = [];
@@ -229,8 +228,11 @@ export class InstructionContextLoader {
         const directory = resolve(this.options.userGlobalDirectories[index]);
         for (const candidate of this.options.instructionFileCandidates) {
           const absolutePath = join(directory, candidate);
-          if (!(await isFile(absolutePath))) continue;
-          const read = await readBounded(absolutePath, this.options.maxSourceBytes);
+          const read = await readInstructionFile(
+            absolutePath,
+            this.options.maxSourceBytes,
+            unreadable
+          );
           if (!read) continue;
           userGlobal.push({
             absolutePath,
@@ -258,8 +260,11 @@ export class InstructionContextLoader {
       const entries: InstructionFile[] = [];
       for (let index = 0; index < candidates.length; index += 1) {
         const absolutePath = join(directory, candidates[index]);
-        if (!(await isFile(absolutePath))) continue;
-        const read = await readBounded(absolutePath, this.options.maxSourceBytes);
+        const read = await readInstructionFile(
+          absolutePath,
+          this.options.maxSourceBytes,
+          unreadable
+        );
         if (!read) continue;
         entries.push({
           absolutePath,
@@ -279,6 +284,12 @@ export class InstructionContextLoader {
       if (entries.length > 0) {
         groups.push({ group: `project:${directory}`, entries });
       }
+    }
+
+    if (unreadable.length > 0) {
+      log.warn(
+        `Skipped instruction files that cannot be read: ${unreadable.join(", ")}`
+      );
     }
 
     const deduped: InstructionFile[] = [];
@@ -395,7 +406,8 @@ export interface ConversationInstructionOptions {
  * instruction files fresh on every call, so a changed file reaches the next
  * turn. A conversation without a workspace, or no conversation at all, uses
  * the server folder as before. A folder that cannot be resolved or read logs
- * one warning and returns no instruction files instead of failing the caller.
+ * one warning and returns no instruction files instead of failing the caller; a
+ * file that cannot be read is skipped with one warning.
  * @typedef {function(Session=): Promise<InstructionLoadResult>} ConversationInstructionLoader
  * @category Context
  */
@@ -445,8 +457,9 @@ export async function resolveConversationFolder(
 /**
  * @description Load instructions from an already resolved conversation folder
  * @summary Constructs a fresh {@link InstructionContextLoader} for the folder,
- * falling back to the server folder when `folder` is undefined. A folder or
- * file read failure logs one warning and returns no instructions.
+ * falling back to the server folder when `folder` is undefined. Files that
+ * cannot be read are skipped with one warning and the others stay; a folder
+ * that cannot be read logs one warning and returns no instructions.
  * @param {ConversationInstructionOptions} options - server fallback and discovery options.
  * @param {string|undefined} folder - resolved conversation folder, if any.
  * @return {Promise<InstructionLoadResult>} loaded instruction files and sections.
