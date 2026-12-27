@@ -110,6 +110,9 @@ const SOCKET_FOLDERS = [
   // The remote entry forwards /api/updates upgrades from its own listener into the application's
   // existing door; it opens no WebSocket of its own, and it does not import ws.
   "src/backend/server/remote/",
+  // The local page of the desktop app forwards /api/updates upgrades from its own loopback
+  // listener into the same door; it opens no WebSocket of its own, and it does not import ws.
+  "src/backend/server/local/",
 ];
 
 /** What to do instead of opening a connection; every failure of a client list says it. */
