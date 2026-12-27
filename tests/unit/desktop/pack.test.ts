@@ -28,7 +28,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
-import { clientCommit, writeClientStamp } from "../../../bin/client-source-stamp.mjs";
+import { clientSourceHash, readClientStamp, writeClientStamp } from "../../../bin/client-source-stamp.mjs";
 
 const ROOT = resolve(__dirname, "../../..");
 const PACK_SCRIPT = join(ROOT, "desktop", "scripts", "pack.mjs");
@@ -165,6 +165,18 @@ function makeFixture(): Fixture {
   write(join(root, "plugins/demo/dist/index.js"), "export const demo = 1;\n", base + 1_000);
   write(join(root, "plugins/demo/dist/shared/index.js"), "export const shared = 1;\n", base + 1_000);
   write(join(root, "src/frontend/src/main.ts"), "export const page = 1;\n", base);
+  write(join(root, "src/frontend/tsconfig.json"), "{}\n", base);
+  write(join(root, "tsconfig.json"), "{}\n", base);
+  write(
+    join(root, "node_modules/@decaf-ts/for-angular/package.json"),
+    JSON.stringify({ name: "@decaf-ts/for-angular", version: "1.7.2" }),
+    base
+  );
+  write(
+    join(root, "node_modules/@decaf-ts/for-angular/fesm2022/library.mjs"),
+    "export const library = 1;\n",
+    base
+  );
   write(
     join(root, "build/client/browser/index.html"),
     "<!doctype html><html><body>fixture</body></html>\n",
@@ -619,7 +631,7 @@ describe("desktop pack", () => {
     expect(noPageResult.stderr).toContain("client page is not built");
   });
 
-  it("C2b refuses a page older than its sources, a deleted source or another commit", () => {
+  it("C2b refuses a page older than its sources, configs or installed library, or a deleted source", () => {
     const shared = makeFixture();
     write(join(shared.root, "plugins/demo/src/shared/index.ts"), "export const shared = 2;\n", Date.now());
     const sharedResult = runPack(shared.root, shared.out, shared.cache);
@@ -638,15 +650,50 @@ describe("desktop pack", () => {
     expect(deletedResult.status).toBe(1);
     expect(deletedResult.stderr).toContain("client page is older than its source");
 
+    const frontendConfig = makeFixture();
+    write(join(frontendConfig.root, "src/frontend/tsconfig.json"), '{"compilerOptions":{}}\n', Date.now());
+    const frontendConfigResult = runPack(frontendConfig.root, frontendConfig.out, frontendConfig.cache);
+    expect(frontendConfigResult.status).toBe(1);
+    expect(frontendConfigResult.stderr).toContain("client page is older than its source");
+
+    const rootConfig = makeFixture();
+    write(join(rootConfig.root, "tsconfig.json"), '{"compilerOptions":{}}\n', Date.now());
+    const rootConfigResult = runPack(rootConfig.root, rootConfig.out, rootConfig.cache);
+    expect(rootConfigResult.status).toBe(1);
+    expect(rootConfigResult.stderr).toContain("client page is older than its source");
+
+    const library = makeFixture();
+    write(
+      join(library.root, "node_modules/@decaf-ts/for-angular/fesm2022/library.mjs"),
+      "export const library = 2;\n",
+      Date.now()
+    );
+    const libraryResult = runPack(library.root, library.out, library.cache);
+    expect(libraryResult.status).toBe(1);
+    expect(libraryResult.stderr).toContain("client page is older than its source");
+
     const unstamped = makeFixture();
     rmSync(join(unstamped.root, "build/client/source-stamp.json"));
     const unstampedResult = runPack(unstamped.root, unstamped.out, unstamped.cache);
     expect(unstampedResult.status).toBe(1);
     expect(unstampedResult.stderr).toContain("no source stamp");
+  });
 
-    const other = makeFixture();
+  it("the stamp keeps the hash taken before the build", () => {
+    const fixture = makeFixture();
+    const before = clientSourceHash(fixture.root);
+    write(join(fixture.root, "src/frontend/src/main.ts"), "export const page = 2;\n", Date.now());
+    const stamp = writeClientStamp(fixture.root, before);
+    expect(stamp.hash).toBe(before);
+    expect(readClientStamp(fixture.root)?.hash).toBe(before);
+    expect(clientSourceHash(fixture.root)).not.toBe(before);
+  });
+
+  it("a new commit of documents does not make the page old", () => {
+    const fixture = makeFixture();
+    const env = prepareValidBubblewrap(fixture);
     const git = (args: string[]) =>
-      spawnSync("git", ["-C", other.root, ...args], {
+      spawnSync("git", ["-C", fixture.root, ...args], {
         encoding: "utf8",
         env: {
           ...process.env,
@@ -659,14 +706,12 @@ describe("desktop pack", () => {
     expect(git(["init", "-q"]).status).toBe(0);
     expect(git(["add", "-A"]).status).toBe(0);
     expect(git(["commit", "-q", "-m", "first"]).status).toBe(0);
-    writeClientStamp(other.root);
-    expect(clientCommit(other.root)).toBeDefined();
-    write(join(other.root, "README.md"), "second commit\n", Date.now());
+    writeClientStamp(fixture.root);
+    write(join(fixture.root, "README.md"), "second commit\n", Date.now());
     expect(git(["add", "README.md"]).status).toBe(0);
     expect(git(["commit", "-q", "-m", "second"]).status).toBe(0);
-    const otherResult = runPack(other.root, other.out, other.cache);
-    expect(otherResult.status).toBe(1);
-    expect(otherResult.stderr).toContain("built on another commit");
+    const result = runPack(fixture.root, fixture.out, fixture.cache, env);
+    expect(result.status, result.stderr).toBe(0);
   });
 
   it("C1b carries the runtime files plugins name in their manifest files", () => {

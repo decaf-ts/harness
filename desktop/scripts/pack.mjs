@@ -10,8 +10,8 @@
  * plugins never travel. Non-build files a plugin names in its manifest `files`
  * (its `skills/` folder, a notice file) travel beside its build. The built page
  * is accepted only when its build-time stamp (`build/client/source-stamp.json`,
- * commit and content hash of its sources) matches the present sources and
- * commit. `pack/pack.json` holds the content id (`sha256` of every packed file)
+ * the content hash of its sources taken before the build) matches the present
+ * sources. `pack/pack.json` holds the content id (`sha256` of every packed file)
  * and the version of the root `package.json`.
  *
  * The manifests under `pack/server` are generated from the repository
@@ -62,7 +62,6 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import {
-  clientCommit,
   clientSourceHash,
   readClientStamp,
 } from "../../bin/client-source-stamp.mjs";
@@ -384,18 +383,10 @@ export function buildProblems(root, plugins) {
       problems.push(
         "the client page has no source stamp: rebuild it with npm run build:client"
       );
-    } else {
-      if (stamp.hash !== clientSourceHash(root)) {
-        problems.push(
-          "the client page is older than its source: its sources changed after it was built; rebuild it with npm run build:client"
-        );
-      }
-      const head = clientCommit(root);
-      if (stamp.commit && head && stamp.commit !== head) {
-        problems.push(
-          `the client page was built on another commit (${String(stamp.commit).slice(0, 12)}, the checkout is ${head.slice(0, 12)}): rebuild it with npm run build:client`
-        );
-      }
+    } else if (stamp.hash !== clientSourceHash(root)) {
+      problems.push(
+        "the client page is older than its source: its sources changed after it was built; rebuild it with npm run build:client"
+      );
     }
   }
   return problems;

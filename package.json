@@ -98,7 +98,7 @@
     "build:plugins": "for d in harness-plugin-sdk plugins/agents plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/browser plugins/chat plugins/commands plugins/core plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/git plugins/files plugins/gen-ui plugins/hooks plugins/inbox plugins/memory plugins/modlens plugins/office plugins/open-in-app plugins/projects plugins/providers plugins/remote plugins/rewind plugins/runners plugins/sandbox-bwrap plugins/session-auto-resume plugins/side-panel plugins/skills plugins/studio-workflows plugins/terminal plugins/usage plugins/voice plugins/webhook plugins/workflow plugins/workspaces; do if [ -f \"$d/package.json\" ]; then npm --prefix \"$d\" run build || exit 1; fi; done",
     "prebuild": "npm run patch-env && npm run plugin-list && npm --prefix harness-plugin-sdk run build",
     "build": "build-scripts --dev",
-    "build:client": "cd src/frontend && ng build --configuration production --output-path ../../build/client && cd ../.. && node bin/client-source-stamp.mjs --write",
+    "build:client": "node bin/build-client.mjs",
     "desktop:pack": "node desktop/scripts/pack.mjs",
     "desktop:deb": "node desktop/scripts/build-deb.mjs",
     "prebuild:prod": "npm run patch-env && npm run plugin-list",
