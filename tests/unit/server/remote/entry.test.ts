@@ -239,6 +239,51 @@ describe("RemoteEntry", () => {
     }
   });
 
+
+  it("S2 note: every answer forbids another site framing it, and own previews still load", async () => {
+    const app = {
+      request: (req: any, res: any) => {
+        if (req.url === "/preview") {
+          res.writeHead(200, {
+            "content-type": "text/html",
+            "content-security-policy": "default-src 'self'; sandbox",
+          });
+          res.end("<html>own preview</html>");
+          return;
+        }
+        if (req.url === "/refresh") {
+          res.writeHead(304, {
+            "content-security-policy": "default-src 'none'; frame-ancestors *",
+          });
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      },
+      upgrade: () => undefined,
+    };
+    const { handle } = await openEntry({ app });
+    try {
+      for (const path of ["/sign-in", "/api/settings", "/api/preview", "/api/refresh"]) {
+        const answer = await call(handle.port, { path, headers: { "x-test-visitor": "yes" } });
+        expect(answer.headers["x-frame-options"], path).toBe("SAMEORIGIN");
+        const policy = String(answer.headers["content-security-policy"] ?? "");
+        expect(policy, path).toContain("frame-ancestors 'self'");
+        expect(policy, path).not.toContain("frame-ancestors *");
+      }
+      const preview = await call(handle.port, { path: "/api/preview", headers: { "x-test-visitor": "yes" } });
+      expect(preview.status).toBe(200);
+      expect(preview.text).toContain("own preview");
+      expect(String(preview.headers["content-security-policy"])).toContain("default-src 'self'");
+      expect(String(preview.headers["content-security-policy"])).toContain("sandbox");
+      const refresh = await call(handle.port, { path: "/api/refresh", headers: { "x-test-visitor": "yes" } });
+      expect(refresh.status).toBe(304);
+    } finally {
+      await handle.close();
+    }
+  });
+
   it("refuses an upgrade without a visitor with 401 and lets an admitted one into the live door", async () => {
     const { handle, seen } = await openEntry({});
     try {

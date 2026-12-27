@@ -277,10 +277,25 @@ function memorySecrets() {
 const QR_CONTEXT = { label: "iPhone", way: "tailscale" as const, host: "box.tail1234.ts.net", enteredBy: "qr" };
 const PIN_CONTEXT = { label: "iPhone", way: "tailscale" as const, host: "box.tail1234.ts.net", enteredBy: "pin" };
 
-function codesService(devices: RemoteDevicesService, secrets = memorySecrets()) {
+function memoryPinState(initial = false) {
+  let off = initial;
+  return {
+    pinIsOff: async () => off,
+    setPinOff: async (value: boolean) => {
+      off = value;
+    },
+  };
+}
+
+function codesService(
+  devices: RemoteDevicesService,
+  secrets = memorySecrets(),
+  pinState?: ReturnType<typeof memoryPinState>
+) {
   const codes = new RemoteCodesService();
   codes.attachDevices(devices);
   codes.attachSecrets(secrets);
+  if (pinState) codes.attachPinState(pinState);
   return { codes, secrets };
 }
 
@@ -313,21 +328,28 @@ describe("RemoteCodesService", () => {
     expect(await service.views()).toHaveLength(1);
   });
 
-  it("C34 limits wrong tries before looking at them, blocks a right code and lets it live after the block", async () => {
+  it("C34 limits wrong tries by confirmed address; a right code still enters and is spent without a lookup", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const { codes } = codesService(service);
-    const confirmed = async () => "100.64.10.1";
+    let lookups = 0;
+    const confirmed = async () => {
+      lookups += 1;
+      return "100.64.10.1";
+    };
     const right = codes.createCode();
     for (let index = 0; index < 5; index += 1) {
       await expect(codes.enterByCode("wrong-code", QR_CONTEXT, confirmed)).rejects.toMatchObject({ code: 401 });
     }
-    await expect(codes.enterByCode(right.code, QR_CONTEXT, confirmed)).rejects.toMatchObject({ code: 429 });
-    expect(await service.views()).toHaveLength(0);
-    vi.setSystemTime(T0 + 60_001);
+    expect(lookups).toBe(5);
     const cookie = await codes.enterByCode(right.code, QR_CONTEXT, confirmed);
     expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(lookups).toBe(5);
     expect(await service.views()).toHaveLength(1);
+    // A wrong try from the blocked address still gets 429; after the block the spent code is just wrong.
+    await expect(codes.enterByCode("wrong-code", QR_CONTEXT, confirmed)).rejects.toMatchObject({ code: 429 });
+    vi.setSystemTime(T0 + 60_001);
+    await expect(codes.enterByCode(right.code, QR_CONTEXT, confirmed)).rejects.toMatchObject({ code: 401 });
   });
 
   it("C34 uses one shared PIN key without a confirmed address and never limits QR by address", async () => {
@@ -377,6 +399,87 @@ describe("RemoteCodesService", () => {
     const cookie = await codes.enterByPin(pin, PIN_CONTEXT, distinct);
     expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(await service.views()).toHaveLength(2);
+  });
+
+  it("C34 a right QR code enters while wrong codes and PINs hold every lookup place", async () => {
+    const { codes } = codesService(service);
+    const pin = await codes.createPin();
+    const waiting: Array<(value: string | null) => void> = [];
+    let lookups = 0;
+    const hold = () => {
+      lookups += 1;
+      return new Promise<string | null>((resolve) => waiting.push(resolve));
+    };
+    const pending = [
+      ...Array.from({ length: 3 }, () => codes.enterByCode("wrong-code", QR_CONTEXT, hold).catch((error: unknown) => error)),
+      ...Array.from({ length: 2 }, () => codes.enterByPin("00000000", PIN_CONTEXT, hold).catch((error: unknown) => error)),
+    ];
+    for (let index = 0; index < 5; index += 1) await Promise.resolve();
+    const right = codes.createCode();
+    const cookie = await codes.enterByCode(right.code, QR_CONTEXT, hold);
+    expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(lookups).toBe(5);
+    expect(pin).toMatch(/^\d{8}$/);
+    expect(await service.views()).toHaveLength(1);
+    for (const resolve of waiting) resolve(null);
+    const answers = await Promise.all(pending);
+    expect(answers.every((answer: any) => answer?.code === 401)).toBe(true);
+    await expect(codes.enterByCode(right.code, QR_CONTEXT, async () => null)).rejects.toMatchObject({ code: 401 });
+  });
+
+  it("C34 a PIN turned off or changed while compared rejects that try", async () => {
+    const { codes } = codesService(service);
+    const first = await codes.createPin();
+    const offTry = expect(codes.enterByPin(first, PIN_CONTEXT, async () => "100.64.10.2")).rejects.toMatchObject({ code: 401 });
+    await codes.clearPin();
+    await offTry;
+    expect(await service.views()).toHaveLength(0);
+
+    const second = await codes.createPin();
+    const oldTry = expect(codes.enterByPin(second, PIN_CONTEXT, async () => "100.64.10.3")).rejects.toMatchObject({ code: 401 });
+    const replacement = await codes.createPin();
+    await oldTry;
+    expect(await service.views()).toHaveLength(0);
+    const entered = await codes.enterByPin(replacement, PIN_CONTEXT, async () => "100.64.10.4");
+    expect(entered).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(await service.views()).toHaveLength(1);
+  });
+
+  it("C34 turning the PIN off errors and kills it now and after a restart when the vault fails", async () => {
+    const secrets = memorySecrets();
+    const store = secrets.store;
+    const remove = secrets.delete;
+    let failing = false;
+    secrets.store = async (name: string, value: string) => {
+      if (failing) throw new Error("vault unavailable");
+      await store(name, value);
+    };
+    secrets.delete = async (name: string) => {
+      if (failing) throw new Error("vault delete failed");
+      await remove(name);
+    };
+    const pinState = memoryPinState();
+    const { codes } = codesService(service, secrets, pinState);
+    const pin = await codes.createPin();
+    failing = true;
+    await expect(codes.clearPin()).rejects.toMatchObject({ code: 500 });
+    expect(await codes.pinEnabled()).toBe(false);
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, async () => "100.64.10.5")).rejects.toMatchObject({ code: 401 });
+    expect(await service.views()).toHaveLength(0);
+
+    const restarted = new RemoteCodesService();
+    restarted.attachDevices(service);
+    restarted.attachSecrets(secrets);
+    restarted.attachPinState(pinState);
+    expect(await restarted.pinEnabled()).toBe(false);
+    await expect(restarted.enterByPin(pin, PIN_CONTEXT, async () => "100.64.10.6")).rejects.toMatchObject({ code: 401 });
+    expect(await service.views()).toHaveLength(0);
+    failing = false;
+    const fresh = await restarted.createPin();
+    expect(await restarted.pinEnabled()).toBe(true);
+    expect(await restarted.enterByPin(fresh, PIN_CONTEXT, async () => "100.64.10.7")).toMatch(
+      /^[A-Za-z0-9_-]{43}$/
+    );
   });
 
   it("C34 allows at most five tries to wait for an address lookup and starts none for the sixth", async () => {

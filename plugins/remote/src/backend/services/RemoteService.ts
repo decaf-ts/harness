@@ -460,8 +460,11 @@ export class RemoteService extends Service {
       this.notifyChanged();
       return { pin };
     }
-    await this.codes().clearPin(...args);
-    this.notifyChanged();
+    try {
+      await this.codes().clearPin(...args);
+    } finally {
+      this.notifyChanged();
+    }
     return {};
   }
 
@@ -849,7 +852,6 @@ export class RemoteService extends Service {
         body = {};
       }
       const settings = await this.currentSettings();
-      const described = await this.describeEntry(headers);
       try {
         const cookie = await this.codes().enterByCode(
           body?.code,
@@ -859,7 +861,7 @@ export class RemoteService extends Service {
             host: this.running?.host ?? this.hostname,
             enteredBy: "qr",
           },
-          () => Promise.resolve(described.limitKey)
+          () => this.signInLimitKey(headers)
         );
         writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
         this.notifyChanged();
@@ -886,7 +888,6 @@ export class RemoteService extends Service {
         body = {};
       }
       const settings = await this.currentSettings();
-      const described = await this.describeEntry(headers);
       try {
         const cookie = await this.codes().enterByPin(
           body?.pin,
@@ -896,7 +897,7 @@ export class RemoteService extends Service {
             host: this.running?.host ?? this.hostname,
             enteredBy: "pin",
           },
-          () => Promise.resolve(described.limitKey)
+          () => this.signInLimitKey(headers)
         );
         writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
         this.notifyChanged();
@@ -930,6 +931,14 @@ export class RemoteService extends Service {
     }
     writeJson(response, 404, { statusCode: 404, message: "Not found", error: "Not Found" });
     return true;
+  }
+
+  private async signInLimitKey(
+    headers: Record<string, string | string[] | undefined>
+  ): Promise<string | null> {
+    const driver = this.running?.driver;
+    if (!driver) return null;
+    return driver.limitKeyOf(headers);
   }
 
   private async describeEntry(

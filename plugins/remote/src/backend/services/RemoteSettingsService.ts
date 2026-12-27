@@ -70,6 +70,34 @@ export class RemoteSettingsService extends Service {
     return saved;
   }
 
+  /**
+   * @description Whether the entry PIN was stored as off
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true when the durable off marker is set.
+   * @method
+   */
+  async pinIsOff(...args: MaybeContextualArg<any>): Promise<boolean> {
+    const { ctxArgs } = (await this.logCtx(args, "pinIsOff", true)).for(this.pinIsOff);
+    return (await this.read(...ctxArgs))?.pinOff === true;
+  }
+
+  /**
+   * @description Mark the entry PIN off or on in the settings row, apart from the vault hash
+   * @param {boolean} off - true when the PIN must stay off.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves after the row is saved.
+   * @method
+   */
+  async setPinOff(off: boolean, ...args: MaybeContextualArg<any>): Promise<void> {
+    const { log, ctxArgs } = (await this.logCtx(args, "setPinOff", true)).for(this.setPinOff);
+    await this.change(async () => {
+      const current = await this.readOrCreate(...ctxArgs);
+      if (current.pinOff === off) return current;
+      return this.repo().update(new RemoteSettings({ ...current, pinOff: off }), ...ctxArgs);
+    });
+    log.info("Updated the entry PIN state", { off });
+  }
+
   /** Sets the stored `open` flag without validation noise. */
   async setOpen(open: boolean, ...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
     return this.change(async () =>

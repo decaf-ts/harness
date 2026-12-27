@@ -33,6 +33,7 @@ export const DEFAULT_REMOTE_SETTINGS = {
   open: false,
   terminal: false,
   access: "full" as RemoteAccess,
+  pinOff: false,
 };
 
 /**
@@ -110,4 +111,10 @@ export class RemoteSettings extends Model {
     startEmpty: false,
   })
   access!: RemoteAccess;
+
+  /** Internal: the entry PIN was turned off, even when the vault still holds an old hash. */
+  @required()
+  @prop()
+  @hidden()
+  pinOff!: boolean;
 }

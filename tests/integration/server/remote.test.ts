@@ -2116,6 +2116,82 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     });
     expect(Date.now() - started).toBeLessThan(11_500);
   });
+  it("S2 fix: a right QR code enters while wrong tries wait on a slow whois, asking no lookup", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    process.env.FAKE_WHOIS_ECHO = "1";
+    process.env.FAKE_WHOIS_DELAY = "200";
+    try {
+      const before = commands().filter((args) => args[0] === "whois").length;
+      const wrong = Array.from({ length: 5 }, (_, index) =>
+        entryCall(entryPort, "POST", "/sign-in/qr", {
+          body: { code: "wrong" },
+          headers: { "x-forwarded-for": `100.64.20.${index + 1}` },
+        })
+      );
+      await until(
+        async () => (commands().filter((args) => args[0] === "whois").length >= before + 5 ? true : undefined),
+        3_000,
+        20
+      );
+      for (let index = 0; index < 3; index += 1) {
+        const shown = await mainFetch("POST", "/remote/qr");
+        expect(shown.status, shown.text).toBe(200);
+        const code = String(shown.body.link).split("#code=")[1];
+        const entered = await entryCall(entryPort, "POST", "/sign-in/qr", {
+          body: { code },
+          headers: { "x-forwarded-for": "100.64.20.99" },
+        });
+        expect(entered.status, entered.text).toBe(200);
+        expect(commands().filter((args) => args[0] === "whois").length).toBe(before + 5);
+      }
+      const answers = await Promise.all(wrong);
+      expect(answers.every((answer) => answer.status === 401 || answer.status === 429)).toBe(true);
+    } finally {
+      delete process.env.FAKE_WHOIS_ECHO;
+      delete process.env.FAKE_WHOIS_DELAY;
+      await mainJson("DELETE", "/remote/qr");
+      await mainJson("DELETE", "/remote/devices");
+    }
+  });
+
+  it("S2 fix: turning the PIN off reports a vault failure and the PIN stays dead after a restart", async () => {
+    process.env.PATH = basePath;
+    const root = join(workRoot, "s2-pin-off");
+    await close();
+    await boot({ root });
+    try {
+      expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true })).status).toBe(200);
+      entryPort = await startDeviceBoot();
+      const turned = await mainFetch("PUT", "/remote/pin", { on: true });
+      expect(turned.status, turned.text).toBe(200);
+      const pin = String(turned.body.pin);
+      const secrets = Service.get<any>("harness-secret-store");
+      const originalDelete = secrets.delete;
+      secrets.delete = vi.fn().mockRejectedValue(new Error("vault delete failed"));
+      try {
+        const off = await mainFetch("PUT", "/remote/pin", { on: false });
+        expect(off.status).toBeGreaterThanOrEqual(500);
+      } finally {
+        secrets.delete = originalDelete;
+      }
+      expect((await state()).pin).toBe(false);
+      expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin } })).status).toBe(401);
+      expect((await state()).devices.some((row: any) => row.enteredBy === "pin")).toBe(false);
+      const port = entryPort;
+      await close();
+      await boot({ root, keepPort: true });
+      const restored = await until(async () => {
+        const current = await state();
+        return current.status === "on" ? current : undefined;
+      }, 8_000);
+      entryPort = (restored.port as number) ?? port;
+      expect((await state()).pin).toBe(false);
+      expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin } })).status).toBe(401);
+    } finally {
+      await close();
+      await boot();
+    }
+  });
 });
 
 async function freePort(): Promise<number> {

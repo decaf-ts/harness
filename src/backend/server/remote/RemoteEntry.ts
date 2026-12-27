@@ -241,25 +241,51 @@ function privateCacheValue(value: unknown): string {
 }
 
 /**
- * One place, where the headers of an entry answer leave: no answer may be
- * cached by a public proxy outside this computer.
+ * The Content-Security-Policy an answer of the entry leaves with: it keeps
+ * what the application set and always forbids another site framing it; own
+ * same-origin previews stay allowed (`frame-ancestors 'self'`).
  */
-function installPrivateCache(response: ServerResponse): void {
+function frameAncestorsSelf(value: unknown): string {
+  const raw = (Array.isArray(value) ? value.join("; ") : String(value ?? "")).trim();
+  const parts = raw
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !/^frame-ancestors(\s|$)/i.test(part));
+  parts.push("frame-ancestors 'self'");
+  return parts.join("; ");
+}
+
+/**
+ * One place, where the headers of an entry answer leave: no answer may be
+ * cached by a public proxy outside this computer, and no answer may be shown
+ * in a frame of another site (`frame-ancestors 'self'` and `X-Frame-Options:
+ * SAMEORIGIN`; the application's own previews use iframes of the same origin).
+ */
+function installEntryHeaders(response: ServerResponse): void {
   const original = response.writeHead.bind(response);
   response.writeHead = ((...args: any[]): any => {
     let headersIndex = -1;
     if (args[1] && typeof args[1] === "object") headersIndex = 1;
     else if (args[2] && typeof args[2] === "object") headersIndex = 2;
-    if (headersIndex >= 0) {
-      const headers = { ...(args[headersIndex] as Record<string, unknown>) };
-      const key = Object.keys(headers).find((name) => name.toLowerCase() === "cache-control");
-      const next = privateCacheValue(key ? headers[key] : response.getHeader("cache-control"));
-      if (key) headers[key] = next;
-      else response.setHeader("cache-control", next);
-      args[headersIndex] = headers;
-    } else {
-      response.setHeader("cache-control", privateCacheValue(response.getHeader("cache-control")));
-    }
+    const headers =
+      headersIndex >= 0 ? { ...(args[headersIndex] as Record<string, unknown>) } : undefined;
+    const set = (name: string, value: string): void => {
+      if (!headers) {
+        response.setHeader(name, value);
+        return;
+      }
+      const key = Object.keys(headers).find((entry) => entry.toLowerCase() === name);
+      if (key) headers[key] = value;
+      else headers[name] = value;
+    };
+    const current = (name: string): unknown =>
+      Object.keys(headers ?? {}).find((entry) => entry.toLowerCase() === name) !== undefined
+        ? headers![Object.keys(headers!).find((entry) => entry.toLowerCase() === name)!]
+        : response.getHeader(name);
+    set("cache-control", privateCacheValue(current("cache-control")));
+    set("content-security-policy", frameAncestorsSelf(current("content-security-policy")));
+    set("x-frame-options", "SAMEORIGIN");
+    if (headers && headersIndex >= 0) args[headersIndex] = headers;
     return (original as (...call: any[]) => any)(...args);
   }) as typeof response.writeHead;
 }
@@ -660,7 +686,7 @@ export class RemoteEntry extends Service {
     };
 
     const server = createServer((request, response) => {
-      installPrivateCache(response);
+      installEntryHeaders(response);
       void handler(request, response).catch((error: unknown) => {
         entryLog.error(`Remote entry request failed: ${(error as Error)?.message ?? String(error)}`);
         sendJson(response, 500, "The remote entry failed", "Internal Server Error");

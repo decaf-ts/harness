@@ -51,8 +51,17 @@ export const MAX_PENDING_LOOKUPS = 5;
 /** Most address records kept in memory; the oldest leave first. */
 export const MAX_ADDRESS_RECORDS = 1_000;
 
+/** Vault value written when a hash could not be deleted: it never parses as a PIN. */
+export const PIN_DISABLED = "!";
+
 const SCRYPT_KEY_BYTES = 32;
 const SCRYPT_SALT_BYTES = 16;
+
+/** Durable off marker of the entry PIN, apart from the vault hash. */
+export interface RemotePinStateStore {
+  pinIsOff(...args: MaybeContextualArg<any>[]): Promise<boolean>;
+  setPinOff(off: boolean, ...args: MaybeContextualArg<any>[]): Promise<void>;
+}
 
 /** Structural vault surface the plugin uses for the entry PIN hash. */
 export interface RemoteSecretStoreLike {
@@ -120,6 +129,9 @@ export class RemoteCodesService extends Service {
   private pendingLookups = 0;
   private readonly addresses = new Map<string, AddressRecord>();
   private pinSecret?: string;
+  private pinState?: RemotePinStateStore;
+  private pinDisabled = false;
+  private pinGeneration = 0;
   private pinWrongs: number[] = [];
   private pinPausedUntil = 0;
   private pinPauseMs = PIN_PAUSE_BASE_MS;
@@ -146,6 +158,16 @@ export class RemoteCodesService extends Service {
    */
   attachDevices(devices: RemoteDevicesService): void {
     this.devices = devices;
+  }
+
+  /**
+   * @description Bind the durable marker that keeps the entry PIN off across a restart
+   * @param {RemotePinStateStore | undefined} pinState - the settings-backed marker, when wired.
+   * @return {void}
+   * @method
+   */
+  attachPinState(pinState: RemotePinStateStore | undefined): void {
+    this.pinState = pinState;
   }
 
   private devicesService(): RemoteDevicesService {
@@ -189,10 +211,10 @@ export class RemoteCodesService extends Service {
    * @method
    */
   async pinEnabled(...args: MaybeContextualArg<any>): Promise<boolean> {
-    void args;
-    const secrets = this.secrets;
-    if (!secrets) return false;
-    return !!(await this.pinVaultName(secrets));
+    if (this.pinDisabled) return false;
+    if (await this.pinStateOff(...args)) return false;
+    const value = await this.readVaultPinValue();
+    return value !== undefined && value !== PIN_DISABLED;
   }
 
   /**
@@ -204,6 +226,7 @@ export class RemoteCodesService extends Service {
    * @method
    */
   async createPin(...args: MaybeContextualArg<any>): Promise<string> {
+    this.pinGeneration += 1;
     const { log } = (await this.logCtx(args, "createPin", true)).for(this.createPin);
     const secrets = this.secrets;
     if (!secrets) {
@@ -213,14 +236,24 @@ export class RemoteCodesService extends Service {
     const salt = randomBytes(SCRYPT_SALT_BYTES);
     const hash = await scryptAsync(pin, salt, SCRYPT_KEY_BYTES);
     const value = `${salt.toString("base64url")}:${hash.toString("base64url")}`;
+    let storedName: string;
     try {
       await secrets.store(ENTRY_PIN_SECRET, value);
-      this.pinSecret = ENTRY_PIN_SECRET;
+      storedName = ENTRY_PIN_SECRET;
     } catch (error: unknown) {
       if (!invalidSecretName(error)) throw error;
       await secrets.store(ENTRY_PIN_VAULT_FALLBACK, value);
-      this.pinSecret = ENTRY_PIN_VAULT_FALLBACK;
+      storedName = ENTRY_PIN_VAULT_FALLBACK;
     }
+    this.pinSecret = storedName;
+    try {
+      await this.pinState?.setPinOff(false, ...args);
+    } catch (error: unknown) {
+      this.pinDisabled = true;
+      this.pinSecret = undefined;
+      throw error;
+    }
+    this.pinDisabled = false;
     this.resetPinPause();
     log.info("Enabled the entry PIN");
     return pin;
@@ -228,19 +261,53 @@ export class RemoteCodesService extends Service {
 
   /**
    * @description Turn the entry PIN off
+   * @summary The PIN stops entering in the same turn, before the vault is asked to
+   * delete its hash. A durable off marker keeps it dead after a restart when the
+   * vault refuses the delete; that failure still reaches the owner.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
-   * @return {Promise<void>} resolves when the secret is gone or absent.
+   * @return {Promise<void>} resolves when the hash is gone and the off marker saved.
+   * @throws {RemoteError} 500 when the vault or the durable marker could not be written.
    * @method
    */
   async clearPin(...args: MaybeContextualArg<any>): Promise<void> {
-    const { log } = (await this.logCtx(args, "clearPin", true)).for(this.clearPin);
-    this.resetPinPause();
-    const secrets = this.secrets;
-    const name = secrets ? await this.pinVaultName(secrets) : undefined;
-    if (secrets && name) {
-      await secrets.delete(name).catch(() => undefined);
-    }
+    this.pinGeneration += 1;
+    this.pinDisabled = true;
     this.pinSecret = undefined;
+    this.resetPinPause();
+    const { log } = (await this.logCtx(args, "clearPin", true)).for(this.clearPin);
+    let failure: unknown;
+    try {
+      await this.pinState?.setPinOff(true, ...args);
+    } catch (error: unknown) {
+      failure ??= error;
+    }
+    const secrets = this.secrets;
+    if (secrets) {
+      for (const name of [ENTRY_PIN_SECRET, ENTRY_PIN_VAULT_FALLBACK]) {
+        let exists = false;
+        try {
+          exists = await secrets.exists(name);
+        } catch (error: unknown) {
+          if (invalidSecretName(error)) continue;
+          failure ??= error;
+        }
+        if (!exists) continue;
+        try {
+          await secrets.delete(name);
+        } catch (error: unknown) {
+          failure ??= error;
+          try {
+            await secrets.store(name, PIN_DISABLED);
+          } catch (storeError: unknown) {
+            failure ??= storeError;
+          }
+        }
+      }
+    }
+    if (failure) {
+      log.warn("The entry PIN is off, but the vault did not delete its hash");
+      throw new RemoteError("The entry PIN could not be turned off completely", "RemotePinOffError", 500);
+    }
     log.info("Turned the entry PIN off");
   }
 
@@ -260,28 +327,30 @@ export class RemoteCodesService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
     const { log } = (await this.logCtx(args, "enterByCode", true)).for(this.enterByCode);
-    const address = await this.lookup(lookup);
     const now = Date.now();
-    const key = address ? this.addressKey(address) : undefined;
-    const stamp = key ? this.beginAddressTry(key, now) : undefined;
     const current = this.currentCode(now);
-    const valid = current !== undefined && matchesHash(code, current.hash);
-    if (!valid) {
-      if (key && stamp !== undefined) this.finishAddressWrong(key, stamp, Date.now());
-      throw new RemoteUnauthorizedError("The entry code is not valid");
+    if (current !== undefined && matchesHash(code, current.hash)) {
+      // A right code is taken in this same turn, before any await and before
+      // any address lookup: wrong tries never hold the owner's right code out.
+      this.code = undefined;
+      const cookie = await this.devicesService().createDevice(
+        context.label,
+        context.way,
+        context.host,
+        context.enteredBy,
+        ...args
+      );
+      log.info("A device entered by QR code");
+      return cookie;
     }
-    if (key && stamp !== undefined) this.removeAddressTry(key, stamp);
-    // Take the code out in this same turn, before any await: two phones make one device.
-    this.code = undefined;
-    const cookie = await this.devicesService().createDevice(
-      context.label,
-      context.way,
-      context.host,
-      context.enteredBy,
-      ...args
-    );
-    log.info("A device entered by QR code");
-    return cookie;
+    // Only a wrong code looks for the address, to key its limits.
+    const address = await this.lookup(lookup);
+    if (address) {
+      const key = this.addressKey(address);
+      const stamp = this.beginAddressTry(key, Date.now());
+      this.finishAddressWrong(key, stamp, Date.now());
+    }
+    throw new RemoteUnauthorizedError("The entry code is not valid");
   }
 
   /**
@@ -299,6 +368,7 @@ export class RemoteCodesService extends Service {
     lookup?: () => Promise<string | null>,
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
+    const generation = this.pinGeneration;
     const { log } = (await this.logCtx(args, "enterByPin", true)).for(this.enterByPin);
     this.assertPinNotPaused(Date.now());
     const address = await this.lookup(lookup);
@@ -307,7 +377,7 @@ export class RemoteCodesService extends Service {
     const key = address ? this.addressKey(address) : "pin:shared";
     const stamp = this.beginAddressTry(key, now);
     const pinStamp = this.beginPinTry(now);
-    const stored = await this.readPin();
+    const stored = await this.readPin(...args);
     if (!stored) {
       this.removeAddressTry(key, stamp);
       this.removePinTry(pinStamp);
@@ -320,6 +390,11 @@ export class RemoteCodesService extends Service {
       this.finishPinWrong(pinStamp, end);
       throw new RemoteUnauthorizedError("The entry PIN is not valid");
     }
+    if (generation !== this.pinGeneration || this.pinDisabled) {
+      this.removeAddressTry(key, stamp);
+      this.removePinTry(pinStamp);
+      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+    }
     this.removeAddressTry(key, stamp);
     this.removePinTry(pinStamp);
     this.resetPinPause();
@@ -330,6 +405,10 @@ export class RemoteCodesService extends Service {
       context.enteredBy,
       ...args
     );
+    if (generation !== this.pinGeneration || this.pinDisabled) {
+      await this.devicesService().leave(cookie, ...args).catch(() => undefined);
+      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+    }
     log.info("A device entered by the entry PIN");
     return cookie;
   }
@@ -466,7 +545,24 @@ export class RemoteCodesService extends Service {
     return undefined;
   }
 
-  private async readPin(): Promise<string | undefined> {
+  private async readPin(...args: MaybeContextualArg<any>[]): Promise<string | undefined> {
+    if (await this.pinStateOff(...args)) return undefined;
+    const value = await this.readVaultPinValue();
+    if (!value || value === PIN_DISABLED) return undefined;
+    return value;
+  }
+
+  private async pinStateOff(...args: MaybeContextualArg<any>[]): Promise<boolean> {
+    if (this.pinDisabled) return true;
+    if (!this.pinState) return false;
+    try {
+      return await this.pinState.pinIsOff(...args);
+    } catch {
+      return true;
+    }
+  }
+
+  private async readVaultPinValue(): Promise<string | undefined> {
     const secrets = this.secrets;
     if (!secrets) return undefined;
     const name = await this.pinVaultName(secrets);

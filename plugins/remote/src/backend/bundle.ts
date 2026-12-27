@@ -7,6 +7,7 @@ import { RemoteDevice } from "./models/RemoteDevice.js";
 import { RemoteController } from "./http/RemoteController.js";
 import { RemoteCodesService, type RemoteSecretStoreLike } from "./services/RemoteCodesService.js";
 import { RemoteService } from "./services/RemoteService.js";
+import { RemoteSettingsService } from "./services/RemoteSettingsService.js";
 import type { RemoteInstallerLike } from "./ways/CloudflareWay.js";
 import { RemoteUpdateSource } from "./updates/RemoteUpdateSource.js";
 
@@ -46,6 +47,7 @@ export const remoteBundle = defineBundle({
     }
     const codes = Service.get<RemoteCodesService>("harness-remote-codes");
     codes.attachSecrets(ctx.secrets);
+    codes.attachPinState(Service.get<RemoteSettingsService>("harness-remote-settings"));
     ctx.effect(() => codes.clearCode());
     const service = Service.get<RemoteService>("harness-remote-service");
     const builder = ctx.commandEnvironment?.childEnvironment;
