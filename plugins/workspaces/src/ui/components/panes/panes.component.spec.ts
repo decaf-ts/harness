@@ -146,6 +146,19 @@ describe('two conversations side by side', () => {
     });
   });
 
+  it('opens a second pane beside the first, whose chat goes on, after a narrow split was closed', async () => {
+    app.region = 600;
+    await openTwo();
+    await app.page.closePane(1);
+    app.region = 1000;
+    await app.settle();
+    const chat = app.chats[0];
+    await app.page.openSplit('b');
+    await app.settle();
+    expect(app.chats).toHaveLength(2);
+    expect(app.chats[0]).toBe(chat);
+  });
+
   it('writes and answers in two workspaces side by side, also by the address', async () => {
     await openTwo('x', 'w2');
     expect(app.url).toBe('/workspace/w1?sessionId=a&split=x&splitWorkspace=w2');
