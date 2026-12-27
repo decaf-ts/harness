@@ -63,15 +63,19 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-/** The answers the test holds: one for each sent message, written when `release` is called. */
-const answers = new Map<string, { readonly held: Promise<void>; readonly release: () => void }>();
-
-function hold(message: string): () => void {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  answers.set(message, { held, release });
-  return release;
+interface Gate {
+  readonly opened: Promise<void>;
+  readonly open: () => void;
 }
+
+function gate(): Gate {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { opened, open };
+}
+
+/** The answers the test holds, one for each sent message: `last` writes the last piece, `end` ends the turn. */
+const answers = new Map<string, { readonly last: Gate; readonly end: Gate }>();
 
 const frame = (delta: Record<string, unknown>, finishReason?: string): string =>
   JSON.stringify({
@@ -80,14 +84,17 @@ const frame = (delta: Record<string, unknown>, finishReason?: string): string =>
     choices: [{ index: 0, delta, ...(finishReason ? { finish_reason: finishReason } : {}) }],
   });
 
-/** The answer to `message`: a first piece, then, when the test says so, the last one. */
-async function* answerOf(message: string, held: Promise<void>, signal?: AbortSignal): AsyncIterable<string> {
+/** The answer to `message`: a first piece, then the last one and the end, each when the test says so. */
+async function* answerOf(message: string, { last, end }: { last: Gate; end: Gate }, signal?: AbortSignal): AsyncIterable<string> {
+  const wait = (held: Gate) =>
+    new Promise<void>((resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      void held.opened.then(resolve);
+    });
   yield frame({ content: `first ${message}` });
-  await new Promise<void>((resolve, reject) => {
-    signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-    void held.then(resolve);
-  });
+  await wait(last);
   yield frame({ content: ` last ${message}` });
+  await wait(end);
   yield frame({}, "stop");
   yield "[DONE]";
 }
@@ -178,7 +185,9 @@ interface Pane {
   readonly injector: EnvironmentInjector;
   readonly chat: AgentChatService;
   readonly sessionId: string;
+  /** Writes the last piece; the turn goes on. */
   readonly release: () => void;
+  readonly finish: () => void;
 }
 
 /** One whole chat of the page, with a running turn whose answer the test holds. */
@@ -189,9 +198,10 @@ async function openChat(page: EnvironmentInjector, name: string): Promise<Pane> 
   const chat = injector.get(AgentChatService);
   chat.configure({ sessionId });
   chat.reset();
-  const release = hold(name);
+  const answer = { last: gate(), end: gate() };
+  answers.set(name, answer);
   await chat.send(name);
-  const pane = { injector, chat, sessionId, release };
+  const pane = { injector, chat, sessionId, release: answer.last.open, finish: answer.end.open };
   await until(() => said(pane).includes(`first ${name}`), `${name} shows its first piece`);
   return pane;
 }
@@ -200,6 +210,13 @@ const until = (what: () => boolean, label: string) =>
   waitFor(async () => what(), (done) => done, 15_000, 20).catch(() => {
     throw new Error(`timed out: ${label}`);
   });
+
+/** The last piece arrives by itself, before the turn ends and its stored message replaces the pieces. */
+async function lastPiece(pane: Pane, name: string): Promise<void> {
+  pane.release();
+  await until(() => said(pane) === `first ${name} last ${name}`, `${name} shows its last piece once`);
+  expect(pane.chat.running()).toBe(true);
+}
 
 /** What the assistant says in one chat. */
 const said = (pane: Pane): string =>
@@ -236,7 +253,7 @@ beforeAll(async () => {
     const text = JSON.stringify(last?.content ?? "");
     const name = [...answers.keys()].find((key) => text.includes(`"${key}"`));
     return name
-      ? answerOf(name, answers.get(name)!.held, options?.signal)
+      ? answerOf(name, answers.get(name)!, options?.signal)
       : originalStream.call(llm.mockClient, body, options);
   };
   (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"] = baseUrl;
@@ -249,7 +266,10 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  for (const { release } of answers.values()) release();
+  for (const { last, end } of answers.values()) {
+    last.open();
+    end.open();
+  }
   // The chats before their page.
   for (const injector of injectors.splice(0)) injector.destroy();
   await waitFor(async () => openConnections.size, (size) => size === 0, 10_000, 20);
@@ -280,7 +300,8 @@ describe.each(["sse", "websocket"] as const)("%s", (connection) => {
     expect((await endOfTurn(a.sessionId))?.payload).toMatchObject({ status: "cancelled" });
     expect(b.chat.running()).toBe(true);
 
-    b.release();
+    await lastPiece(b, "beta");
+    b.finish();
     await until(() => !b.chat.running(), "beta ended");
     expect(said(b)).toBe("first beta last beta");
     expect((await endOfTurn(b.sessionId))?.payload).toMatchObject({ status: "done", finishReason: "stop" });
@@ -297,10 +318,12 @@ describe.each(["sse", "websocket"] as const)("%s", (connection) => {
     injectors.splice(injectors.indexOf(a.injector), 1);
     expect(b.chat.running()).toBe(true);
 
-    b.release();
+    await lastPiece(b, "beta");
+    b.finish();
     await until(() => !b.chat.running(), "beta ended");
     expect(said(b)).toBe("first beta last beta");
     a.release();
+    a.finish();
     await waitFor(() => endOfTurn(a.sessionId), (end) => !!end, 15_000, 20);
     expect((await endOfTurn(a.sessionId))?.payload).toMatchObject({ status: "done", finishReason: "stop" });
     expect(requests.filter((request) => request.includes("/cancel"))).toEqual([]);
@@ -315,8 +338,10 @@ describe.each(["sse", "websocket"] as const)("%s", (connection) => {
     const items = [...(Service.get("harness-update-sources") as unknown as { items: Map<string, unknown> }).items.keys()];
     expect(items.filter((key) => key.includes(a.sessionId) || key.includes(b.sessionId))).toHaveLength(2);
 
-    a.release();
-    b.release();
+    await lastPiece(a, "alpha");
+    await lastPiece(b, "beta");
+    a.finish();
+    b.finish();
     await until(() => !a.chat.running() && !b.chat.running(), "both ended");
     for (const [pane, name] of [
       [a, "alpha"],
