@@ -7,7 +7,7 @@ import { cliProfileKey } from "../../shared/models/CliProfile";
 import { createCliLlmService, type CliLlmServiceClass } from "../CliLlmService";
 import type { CliService } from "../CliService";
 import { mergeModels } from "../model-list";
-import { cliProviderId } from "../provider-id";
+import { cliProviderId } from "../../shared/provider-id";
 
 /**
  * @description The models of the CLIs: asked to the program, stored, and offered in the chat
