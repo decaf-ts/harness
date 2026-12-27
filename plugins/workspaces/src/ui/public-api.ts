@@ -32,6 +32,7 @@ export { DcfHarnessWorkspacesDeleteDialogComponent } from "./components/delete-d
 export { DcfHarnessWorkspacesFilterComponent } from "./components/filter/filter.component";
 export { DcfHarnessWorkspacesPinnedComponent } from "./components/pinned/pinned.component";
 export { DcfHarnessWorkspacesFolderComponent } from "./components/folder/folder.component";
+export { DcfHarnessWorkspacesFolderBrowserComponent } from "./components/folder-browser/folder-browser.component";
 export { DcfHarnessWorkspacesRenameDialogComponent } from "./components/rename-dialog/rename-dialog.component";
 export { DcfHarnessWorkspacesRowComponent } from "./components/row/row.component";
 export { DcfHarnessWorkspacesSidebarComponent } from "./components/sidebar/sidebar.component";

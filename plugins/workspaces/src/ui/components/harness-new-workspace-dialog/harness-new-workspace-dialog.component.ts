@@ -35,16 +35,18 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import type { ProjectView, WorkspacePickerEntry, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import type { ProjectView, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessWorkspacesFolderBrowserComponent } from "../folder-browser/folder-browser.component";
 import type { IHarnessNewWorkspaceDialogTheme } from "./theme";
 import { harnessNewWorkspaceDialogTheme } from "./theme";
 
 /**
  * @description Harness new-workspace dialog (`ngx-decaf-harness-new-workspace-dialog`).
  * @summary Modal form that registers a real folder on disk as a workspace
- * (`POST /workspaces`), optionally assigns it to a project, and offers a
- * server-side folder browser that can create directories. Extracted from
- * `HarnessWorkspacesPage` so the home list and the page share one dialog.
+ * (`POST /workspaces`), optionally assigns it to a project, and offers the
+ * shared server-side folder browser (`ngx-decaf-harness-workspaces-folder-browser`)
+ * that can create directories. Extracted from `HarnessWorkspacesPage` so the
+ * home list and the page share one dialog.
  * The host binds `[(open)]`; opening resets the form, loads the project
  * catalog and moves focus into the dialog; closing returns focus to the
  * element that had it. A successful creation closes the dialog and emits
@@ -68,6 +70,7 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
+    DcfHarnessWorkspacesFolderBrowserComponent,
   ],
   templateUrl: "./harness-new-workspace-dialog.component.html",
   styleUrl: "./harness-new-workspace-dialog.component.scss",
@@ -128,17 +131,7 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   readonly createError = signal<string | null>(null);
   /** Whether the server-side folder picker is open inside the dialog. */
   readonly browseOpen = signal(false);
-  /** Absolute path currently listed by the folder picker. */
-  readonly browsePath = signal("");
-  /** Directory entries shown by the folder picker. */
-  readonly browseEntries = signal<WorkspacePickerEntry[]>([]);
-  /** `true` while the picker listing request is in flight. */
-  readonly browseLoading = signal(false);
-  /** `true` while picker folder creation is in flight. */
-  readonly browseBusy = signal(false);
-  /** Last folder-picker failure, or `null`. */
-  readonly browseError = signal<string | null>(null);
-  /** New folder name typed in the picker create row. */
+  /** New folder name typed in the picker create row, two-way bound to the folder browser. */
   readonly newFolderName = signal("");
 
   /** Uid-derived id of the dialog title. */
@@ -157,10 +150,6 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   /** Uid-derived id of the project select combobox. */
   readonly projectSelectId = computed(
     () => `${this.uid()}-new-workspace-project`
-  );
-  /** Uid-derived id of the browser new-folder input. */
-  readonly folderNameInputId = computed(
-    () => `${this.uid()}-new-workspace-folder-name`
   );
 
   /** Select options of the project picker: the "no project" entry plus the loaded catalog. */
@@ -206,8 +195,6 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     this.newPath.set("");
     this.newProjectId.set("");
     this.browseOpen.set(false);
-    this.browseEntries.set([]);
-    this.browseError.set(null);
     this.newFolderName.set("");
     this.loadProjectCatalog();
     const active = this.host.nativeElement.ownerDocument?.activeElement;
@@ -415,76 +402,18 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
 
   /**
    * @description Open the folder picker inside the dialog.
-   * @summary Lists the currently typed path when present, otherwise lets the
+   * @summary The shared folder browser lists the typed path when present, otherwise lets the
    * server choose its configured root.
    * @returns {void}
    * @method
    */
   handleOpenBrowser(): void {
     this.browseOpen.set(true);
-    this.browseError.set(null);
-    this.loadBrowser(this.newPath().trim() || undefined);
+    this.newFolderName.set("");
   }
 
   /**
-   * @description List one directory in the folder picker.
-   * @summary Keeps only directory entries so the picker only navigates folders;
-   * failures are stored in {@link browseError}.
-   * @param {string} [path] - absolute directory to list.
-   * @returns {void}
-   * @method
-   */
-  loadBrowser(path?: string): void {
-    this.browseLoading.set(true);
-    this.browseError.set(null);
-    this.api
-      .workspacePickerList(path)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (listing) => {
-          this.browsePath.set(listing.path);
-          this.browseEntries.set(
-            (listing.entries ?? []).filter(
-              (entry) => entry.type === "directory"
-            )
-          );
-          this.browseLoading.set(false);
-        },
-        error: (error: unknown) => {
-          this.browseError.set(harnessErrorMessage(error));
-          this.browseLoading.set(false);
-        },
-      });
-  }
-
-  /**
-   * @description Navigate into a directory entry in the folder picker.
-   * @param {WorkspacePickerEntry} entry - the picker entry to open; non-directory
-   * entries are ignored.
-   * @returns {void}
-   * @method
-   */
-  handleBrowseInto(entry: WorkspacePickerEntry): void {
-    if (entry.type !== "directory") return;
-    const base = this.browsePath().replace(/\/+$/, "");
-    this.loadBrowser(`${base}/${entry.name}`);
-  }
-
-  /**
-   * @description Move the folder picker to the parent directory.
-   * @summary No-op at the filesystem root.
-   * @returns {void}
-   * @method
-   */
-  handleBrowseUp(): void {
-    const current = this.browsePath().replace(/\/+$/, "");
-    if (!current || current === "/") return;
-    const index = current.lastIndexOf("/");
-    this.loadBrowser(index <= 0 ? "/" : current.slice(0, index));
-  }
-
-  /**
-   * @description Choose the picker's current directory as the workspace path.
+   * @description Choose the browser's listed directory as the workspace path.
    * @param {string} path - absolute directory path to copy into {@link newPath}.
    * @returns {void}
    * @method
@@ -494,33 +423,5 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     this.newPath.set(path);
     this.pathMissing.set(false);
     this.browseOpen.set(false);
-  }
-
-  /**
-   * @description Create a new folder under the picker's current directory.
-   * @summary Calls the picker create endpoint with {@link newFolderName}, then
-   * reloads the listing at the returned path and clears the name input.
-   * @returns {void}
-   * @method
-   */
-  handleCreateFolder(): void {
-    const name = this.newFolderName().trim();
-    if (!name || !this.browsePath() || this.browseBusy()) return;
-    this.browseBusy.set(true);
-    this.browseError.set(null);
-    this.api
-      .workspacePickerCreate(this.browsePath(), name)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (created) => {
-          this.browseBusy.set(false);
-          this.newFolderName.set("");
-          this.loadBrowser(created || this.browsePath());
-        },
-        error: (error: unknown) => {
-          this.browseBusy.set(false);
-          this.browseError.set(harnessErrorMessage(error));
-        },
-      });
   }
 }
