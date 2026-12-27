@@ -197,7 +197,11 @@ describe('two chats in one page', () => {
     const b = await mount('s-b');
     b.host.isOpen.set(false);
     await flush();
-    const overlay = (pane: Pane) => !!pane.element.querySelector('[data-role="drop-overlay"]');
+    // Seen: the input itself is in a hidden wrapper, and the sign is not.
+    const overlay = (pane: Pane) =>
+      [...pane.element.querySelectorAll('[data-role="drop-overlay"]')].some((sign) => !sign.closest('.hidden'));
+    const attach = a.element.querySelector('[data-action="attach"]')!;
+    expect(attach.closest('.hidden')?.getAttribute('aria-hidden')).toBe('true');
 
     await send(textareaOf(b), 'dragenter', 'sign.txt');
     expect([overlay(a), overlay(b)]).toEqual([false, true]);

@@ -80,17 +80,13 @@
         "closeHint": "Fechar painel (Ctrl+Alt+W)",
         "showOther": "Mostrar o outro painel",
         "resize": "Redimensionar painéis"
-      },
-      "sessionsList": {
-        "session": {
-          "splitView": "Visualização dividida"
-        }
       }
     },
     "sessionsList": {
       "session": {
         "openIn": "Abrir em",
         "newWindow": "Nova janela",
+        "splitView": "Visualização dividida",
         "pin": "Fixar",
         "unpin": "Desafixar",
         "markUnread": "Marcar como não lida",

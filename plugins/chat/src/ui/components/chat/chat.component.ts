@@ -13,6 +13,7 @@
  * @class DcfHarnessChatComponent
  * @memberOf module:harness-chat/ui/components/chat
  */
+import { NgTemplateOutlet } from "@angular/common";
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -39,7 +40,6 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
-import { AgentChatConversationGoneError, AgentChatService } from "../../services/AgentChatService";
 import { DcfHarnessChatAttachmentInputComponent } from "../attachment-input/attachment-input.component";
 import { DcfHarnessChatIconComponent } from "../icon/icon.component";
 import { DcfHarnessChatAttachmentPreviewComponent } from "../attachment-preview/attachment-preview.component";
@@ -80,7 +80,6 @@ import { DcfHarnessChatAtFilePickerComponent } from "../at-file-picker/at-file-p
 import {
   ShellResizeHandleComponent,
   DcfHarnessComposerInsertService,
-  HarnessInnerAriaDirective,
   turnTelemetryByMessage,
   HarnessPreferencesService,
 } from "@decaf-ts/harness-core/ui/common";
@@ -149,6 +148,7 @@ function loadWidth(): number | null {
   selector: "ngx-decaf-harness-chat",
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     DcfHarnessChatConversationComponent,
     DcfHarnessChatGreetingComponent,
     TerminalApprovalComponent,
@@ -169,7 +169,7 @@ function loadWidth(): number | null {
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessPinComponent,
-      DcfHarnessChatAttachmentInputComponent,
+    DcfHarnessChatAttachmentInputComponent,
     DcfHarnessChatAttachmentPreviewComponent,
     DcfHarnessChatContextMeterComponent,
     DcfHarnessChatModelSelectorComponent,
@@ -178,7 +178,6 @@ function loadWidth(): number | null {
     DcfTranslatePipe,
     DcfHarnessChatAtFilePickerComponent,
     ShellResizeHandleComponent,
-    HarnessInnerAriaDirective,
   ],
   templateUrl: "./chat.component.html",
   styleUrl: "./chat.component.scss",

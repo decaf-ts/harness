@@ -121,6 +121,8 @@ export class DcfHarnessDraftsService {
   private readonly restoredDrafts = new Set<string>();
   /** Draft and command last read from or written to storage for each scope, so an untouched composer writes nothing. */
   private readonly draftBaselines = new Map<string, string>();
+  /** Storage keys of the messages sent in this page whose answer has not come: a leaving message is no draft. */
+  private readonly leaving = new Set<string>();
   private stopDraftHooks: (() => void) | null = null;
   /** Composers on screen whose browser-owned attachments an unload discards. */
   private readonly openComposers = new Set<OpenComposer>();
@@ -438,8 +440,8 @@ export class DcfHarnessDraftsService {
   /**
    * @description Hands over, once, what was written in a conversation before it was left
    * @summary Also restores the text saved in browser storage for this conversation by an earlier page load;
-   * a stored text is handed over once per page. When the unload that preceded it discarded draft attachments,
-   * the composer shows the kit's error notice saying they must be added again.
+   * a stored text is handed over once per page, and never while it is a message on its way. When the unload that
+   * preceded it discarded draft attachments, the composer shows the kit's error notice saying they must be added again.
    * @param {string} key - conversation key of the composer.
    * @param {string} workspaceId - workspace of the conversation.
    * @param {string} storedConversation - storage id of the conversation.
@@ -452,7 +454,7 @@ export class DcfHarnessDraftsService {
     if (draft) {
       this.restoredDrafts.add(storageKey);
       this.draftBaselines.set(storageKey, draftSignature(draft.text, draft.command));
-    } else if (!this.restoredDrafts.has(storageKey)) {
+    } else if (!this.restoredDrafts.has(storageKey) && !this.leaving.has(storageKey)) {
       this.restoredDrafts.add(storageKey);
       const stored = loadStoredDraft(this.draftStorage(), workspaceId, storedConversation);
       if (stored.text) {
@@ -533,10 +535,12 @@ export class DcfHarnessDraftsService {
   markPendingSend(workspaceId: string, conversationId: string, message: string, after = -1): void {
     this.flushDraftWrites();
     markDraftPendingSent(this.draftStorage(), workspaceId, conversationId, message, after);
+    this.leaving.add(workspaceDraftStorageKey(workspaceId, conversationId));
   }
 
-  /** The message still waiting for the server's answer in one scope, or `null`. */
+  /** The message an earlier page load left waiting for the server's answer, or `null`; one of this page gets its own answer. */
   pendingSend(workspaceId: string, conversationId: string): string | null {
+    if (this.leaving.has(workspaceDraftStorageKey(workspaceId, conversationId))) return null;
     return pendingDraftMessage(this.draftStorage(), workspaceId, conversationId);
   }
 
@@ -557,6 +561,7 @@ export class DcfHarnessDraftsService {
   settlePendingSend(workspaceId: string, conversationId: string, accepted: boolean): void {
     this.flushDraftWrites();
     const key = workspaceDraftStorageKey(workspaceId, conversationId);
+    this.leaving.delete(key);
     const removed = settleDraftPendingSent(this.draftStorage(), workspaceId, conversationId, accepted);
     if (removed) {
       this.pendingDraftWrites.delete(key);

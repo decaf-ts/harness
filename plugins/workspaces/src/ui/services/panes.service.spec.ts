@@ -70,17 +70,21 @@ describe('DcfHarnessPanesService', () => {
     const panes = TestBed.inject(DcfHarnessPanesService);
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    await panes.navigateToRoute('ws-1', 's1');
+    const conversation = panes.focused();
+    const pane = panes.focusedInjector().get(HARNESS_PANE);
+    conversation.activeWorkspaceId.set('ws-1');
+    conversation.activeSessionId.set('s1');
+    await pane.goTo('ws-1', 's1');
     expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 's1' } });
 
     navigate.mockClear();
     const running = vi.fn(() => null as unknown);
     Object.defineProperty(router, 'currentNavigation', { value: running, configurable: true });
-    vi.spyOn(panes as unknown as { currentSelection(): unknown }, 'currentSelection').mockReturnValue({ workspaceId: 'ws-1', sessionId: 's1' });
-    await panes.navigateToRoute('ws-1', 's1');
+    vi.spyOn(TestBed.inject(WorkspaceService), 'routeSelection').mockReturnValue({ workspaceId: 'ws-1', sessionId: 's1', split: null, splitWorkspace: null });
+    await pane.goTo('ws-1', 's1');
     expect(navigate).not.toHaveBeenCalled();
     running.mockReturnValue({ id: 1 });
-    await panes.navigateToRoute('ws-1', 's1');
+    await pane.goTo('ws-1', 's1');
     expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 's1' }, onSameUrlNavigation: 'reload' });
   });
 

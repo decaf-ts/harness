@@ -203,7 +203,7 @@ export const harnessWorkspaceCaptureComposerTheme: Partial<IChatComposerTheme> =
 
 /** Attachment-input theme override: the 28 px ghost-circle attach button of the workspace toolbar. */
 export const harnessWorkspaceAttachmentInputTheme: Partial<IChatAttachmentInputTheme> = {
-  root: 'dcf-chat-attachment-input relative hidden items-center',
+  root: 'dcf-chat-attachment-input relative inline-flex items-center',
   overlay:
     'pointer-events-none absolute inset-0 z-[950] flex items-center justify-center bg-[var(--dcf-harness-alias-surface-scrim)] p-6 backdrop-blur-sm motion-reduce:backdrop-blur-none',
   trigger:

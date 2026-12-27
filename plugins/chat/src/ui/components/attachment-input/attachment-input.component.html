@@ -69,7 +69,7 @@
   }
 </div>
 
-@if (dragging()) {
+<ng-template #dropSign>
   <div
     [class]="resolvedTheme().overlay"
     data-role="drop-overlay"
@@ -89,4 +89,8 @@
       </p>
     </div>
   </div>
+</ng-template>
+
+@if (dragging()) {
+  <ng-container [ngTemplateOutlet]="dropSign" />
 }

@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  TemplateRef,
   computed,
   effect,
   inject,
@@ -13,6 +14,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import {
   AngularEngineKeys,
@@ -121,6 +123,8 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   // Kept for API compatibility.
   readonly error = output<string>();
   readonly dragging = signal(false);
+  /** The sign shown while a file is dragged; whoever hides the button draws it where it can be seen. */
+  readonly dropSign = viewChild.required<TemplateRef<unknown>>('dropSign');
   readonly rejectedCount = signal(0);
   /** Why the last rejected selection was refused, so its message is specific. */
   readonly rejectedReason = signal<AgentChatAttachmentRejection['reason'] | null>(null);

@@ -654,7 +654,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     // one visible `+` in the composer; the attachment input's own stays hidden
     const plus = Array.from(root().querySelectorAll('[name="plus"]')).filter((icon) => !icon.closest('.hidden'));
     expect(plus).toHaveLength(1);
-    expect(root().querySelector('ngx-decaf-harness-chat-attachment-input')?.parentElement?.classList.contains('contents')).toBe(true);
+    expect(root().querySelector('ngx-decaf-harness-chat-attachment-input')?.parentElement?.classList.contains('hidden')).toBe(true);
     typeInto('hello /');
     await flushAll();
     expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();

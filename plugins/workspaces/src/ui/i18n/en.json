@@ -80,17 +80,13 @@
         "closeHint": "Close pane (Ctrl+Alt+W)",
         "showOther": "Show the other pane",
         "resize": "Resize panes"
-      },
-      "sessionsList": {
-        "session": {
-          "splitView": "Split view"
-        }
       }
     },
     "sessionsList": {
       "session": {
         "openIn": "Open in",
         "newWindow": "New window",
+        "splitView": "Split view",
         "pin": "Pin",
         "unpin": "Unpin",
         "markUnread": "Mark as unread",

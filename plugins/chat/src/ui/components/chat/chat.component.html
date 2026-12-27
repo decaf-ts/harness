@@ -423,7 +423,7 @@
         >
           <ngx-decaf-harness-chat-icon name="plus" [size]="14" aria-hidden="true" />
         </ngx-decaf-button>
-        <div class="contents">
+        <div class="hidden" aria-hidden="true">
           <ngx-decaf-harness-chat-attachment-input
             #attachmentInput
             [theme]="attachmentInputTheme"
@@ -503,6 +503,9 @@
         />
       }
     </div>
+  }
+  @if (attachmentInput.dragging()) {
+    <ng-container [ngTemplateOutlet]="attachmentInput.dropSign()" />
   }
   <ngx-decaf-harness-chat-feedback-dialog
     [open]="slash.feedbackOpen()"
