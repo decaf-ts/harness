@@ -3,6 +3,55 @@
  * @description Client entry of the core plugin (`@decaf-ts/harness-core/ui`).
  */
 export * from "./common";
+export {
+  HARNESS_MEMORY_DISCOVER_PATH,
+  HARNESS_MEMORY_HISTORY_PATH,
+  HARNESS_MEMORY_HISTORY_UNDO_PATH,
+  HARNESS_MEMORY_LINKS_PATH,
+  HARNESS_MEMORY_MERGE_APPLY_PATH,
+  HARNESS_MEMORY_MERGE_PREVIEW_PATH,
+  HARNESS_MEMORY_PLUGIN_ID,
+  HARNESS_MEMORY_RENAME_APPLY_PATH,
+  HARNESS_MEMORY_RENAME_PREVIEW_PATH,
+  HARNESS_MEMORY_ROUTE,
+  HARNESS_MEMORY_SETTINGS_PATH,
+  HARNESS_MEMORY_SKILLS_PATH,
+  MEMORY_SKILL_NAME_MAX,
+  MEMORY_SKILL_NAME_PATTERN,
+  MEMORY_SKILL_ROOT_MAX,
+  buildMemoryMergePreview,
+  buildMemoryRenamePreview,
+  canApplyMemoryPreview,
+  computeMemoryLinkRewrites,
+  diffMemoryLinkRewrites,
+  emptyMemoryConfirmation,
+  isCustomMemorySkillRoot,
+  isValidMemorySkillName,
+  isValidMemorySkillRoot,
+  memoryPreviewBlockers,
+  normalizeMemorySkillName,
+  rewriteMemorySkillLink,
+  toMemoryApplyRequest,
+} from "./api/harness-memory.types";
+export type {
+  HarnessMemoryApplyRequest,
+  HarnessMemoryConfirmation,
+  HarnessMemoryDiscoveryLink,
+  HarnessMemoryHistoryEntry,
+  HarnessMemoryLinkDiff,
+  HarnessMemoryLinkRewrite,
+  HarnessMemoryMergeDraft,
+  HarnessMemoryPreview,
+  HarnessMemoryRenameDraft,
+  HarnessMemoryRewriteOp,
+  HarnessMemoryScopeSummary,
+  HarnessMemorySkillLayer,
+  HarnessMemorySkillRoot,
+  HarnessMemorySkillSettings,
+  HarnessMemorySkillSettingsUpdate,
+  HarnessMemorySkillSource,
+  HarnessMemorySkillView,
+} from "./api/harness-memory.types";
 export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";

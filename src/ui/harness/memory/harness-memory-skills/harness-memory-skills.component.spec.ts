@@ -23,7 +23,7 @@ import type {
   HarnessMemorySkillSettings,
   HarnessMemorySkillSettingsUpdate,
   HarnessMemorySkillView,
-} from '@decaf-ts/harness-core/ui/common';
+} from '@decaf-ts/harness-core/ui';
 import { harnessMemorySkillsTheme } from './theme';
 
 function skill(

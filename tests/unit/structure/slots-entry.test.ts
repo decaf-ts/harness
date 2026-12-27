@@ -86,7 +86,7 @@ describe("the slots are part of the core plugin", () => {
     for (const [name, entry] of Object.entries(entries)) {
       const files = [...reached(entry)].filter((file) => !/\.(spec|stories)\.ts$/.test(file));
       expect({ name, files: files.length > 1 }).toEqual({ name, files: true });
-      expect({ name, core: files.filter((file) => /(?:from|import\()\s*["']@decaf-ts\/harness-core/.test(read(file))) }).toEqual({ name, core: [] });
+      expect({ name, core: files.filter((file) => /(?:from|import\()\s*["']@decaf-ts\/harness-core/.test(read(file).replace(/\/\*[\s\S]*?\*\//g, ""))) }).toEqual({ name, core: [] });
       if (name === "common") {
         expect(files.filter((file) => file.includes("/components/settings/"))).toEqual([]);
       }

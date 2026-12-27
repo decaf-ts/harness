@@ -13,7 +13,6 @@
  * @memberOf module:harness-ui
  */
 export * from '@decaf-ts/harness-core/ui/common';
-export * from '@decaf-ts/harness-core/ui/common';
 export * from './locales.js';
 export * from './services/AtFileService.js';
 export * from './components/at-file-picker/at-file-picker.component.js';

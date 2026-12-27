@@ -55,55 +55,6 @@ export type {
 } from "./api/eval-types";
 export { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessUiApi, asWorkflowRunEvent } from "./api/harness-api.service";
 export type { WorkflowValidationResponse } from "./api/harness-api.service";
-export {
-  HARNESS_MEMORY_DISCOVER_PATH,
-  HARNESS_MEMORY_HISTORY_PATH,
-  HARNESS_MEMORY_HISTORY_UNDO_PATH,
-  HARNESS_MEMORY_LINKS_PATH,
-  HARNESS_MEMORY_MERGE_APPLY_PATH,
-  HARNESS_MEMORY_MERGE_PREVIEW_PATH,
-  HARNESS_MEMORY_PLUGIN_ID,
-  HARNESS_MEMORY_RENAME_APPLY_PATH,
-  HARNESS_MEMORY_RENAME_PREVIEW_PATH,
-  HARNESS_MEMORY_ROUTE,
-  HARNESS_MEMORY_SETTINGS_PATH,
-  HARNESS_MEMORY_SKILLS_PATH,
-  MEMORY_SKILL_NAME_MAX,
-  MEMORY_SKILL_NAME_PATTERN,
-  MEMORY_SKILL_ROOT_MAX,
-  buildMemoryMergePreview,
-  buildMemoryRenamePreview,
-  canApplyMemoryPreview,
-  computeMemoryLinkRewrites,
-  diffMemoryLinkRewrites,
-  emptyMemoryConfirmation,
-  isCustomMemorySkillRoot,
-  isValidMemorySkillName,
-  isValidMemorySkillRoot,
-  memoryPreviewBlockers,
-  normalizeMemorySkillName,
-  rewriteMemorySkillLink,
-  toMemoryApplyRequest,
-} from "./api/harness-memory.types";
-export type {
-  HarnessMemoryApplyRequest,
-  HarnessMemoryConfirmation,
-  HarnessMemoryDiscoveryLink,
-  HarnessMemoryHistoryEntry,
-  HarnessMemoryLinkDiff,
-  HarnessMemoryLinkRewrite,
-  HarnessMemoryMergeDraft,
-  HarnessMemoryPreview,
-  HarnessMemoryRenameDraft,
-  HarnessMemoryRewriteOp,
-  HarnessMemoryScopeSummary,
-  HarnessMemorySkillLayer,
-  HarnessMemorySkillRoot,
-  HarnessMemorySkillSettings,
-  HarnessMemorySkillSettingsUpdate,
-  HarnessMemorySkillSource,
-  HarnessMemorySkillView,
-} from "./api/harness-memory.types";
 export { HARNESS_PAGE_UPDATES } from "./api/page-updates";
 export type { HarnessPageUpdates } from "./api/page-updates";
 export { BLOCK_KINDS, BLOCK_PALETTE, TASK_PRIORITIES, TASK_STATUSES } from "./api/types";

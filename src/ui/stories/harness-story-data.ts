@@ -34,10 +34,6 @@ import {
   type HarnessAgentRunner,
   type HarnessContributionCatalogLike,
   type HarnessCostRow,
-  type HarnessMemoryDiscoveryLink,
-  type HarnessMemoryHistoryEntry,
-  type HarnessMemorySkillSettings,
-  type HarnessMemorySkillView,
   type HarnessRunnerCatalogView,
   type HarnessRunnerView,
   type HarnessUsageWidget,
@@ -60,7 +56,13 @@ import {
   type WorkspaceFileText,
   type WorkspaceView,
 } from '@decaf-ts/harness-core/ui/common';
-import { type HarnessCommand } from '@decaf-ts/harness-core/ui';
+import {
+  type HarnessCommand,
+  type HarnessMemoryDiscoveryLink,
+  type HarnessMemoryHistoryEntry,
+  type HarnessMemorySkillSettings,
+  type HarnessMemorySkillView,
+} from '@decaf-ts/harness-core/ui';
 import { type SessionAutoResumeView } from '@harness/ui';
 import type { HarnessBudgetGuardrails, HarnessProviderLimit } from '@decaf-ts/harness-usage/ui';
 import {
