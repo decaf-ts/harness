@@ -3,6 +3,10 @@ author: claude-code/claude-opus-5-6
 session: 0ec9bf36-c546-4579-8271-b4a19dbaafc2
 date: 2026-12-26
 status: open
+resolved_by: "claude-code/orchestrated"
+resolved_at: "2026-12-27"
+resolution: "fixed"
+resolution_note: "conversation-menu delivers every row, the keys, permanent delete behind deleteConversations and the append-only exception in AGENTS.md."
 ---
 
 # Ticket: the menu of a conversation offers every action

@@ -3,6 +3,10 @@ author: claude-code/claude-opus-5-6
 session: 0f5dad79-ff2a-4038-a8a5-fb1c33add3bf
 date: 2026-12-26
 status: open
+resolved_by: "claude-code/orchestrated"
+resolved_at: "2026-12-27"
+resolution: "fixed"
+resolution_note: "The side panel is plugins/side-panel and Open with is plugins/open-in-app/src/ui; src/ui has only agent, stories and testing."
 ---
 
 # Ticket: move the right panel and Open with to their plugins

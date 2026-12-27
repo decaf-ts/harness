@@ -1,3 +1,10 @@
+---
+resolved_by: "claude-code/orchestrated"
+resolved_at: "2026-12-27"
+resolution: "fixed"
+resolution_note: "The suite uses the updates entry (/api/updates); no /api/live in tests."
+---
+
 # BUG: the remote integration suite opens an address that no longer exists
 
 - Found: 2026-12-26, during remote control S5 part A.

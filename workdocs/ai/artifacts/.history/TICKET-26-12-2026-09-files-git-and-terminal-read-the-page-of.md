@@ -3,6 +3,10 @@ author: claude-code/claude-opus-5-6
 session: 0ec9bf36-c546-4579-8271-b4a19dbaafc2
 date: 2026-12-26
 status: open
+resolved_by: "claude-code/orchestrated"
+resolved_at: "2026-12-27"
+resolution: "fixed"
+resolution_note: "Files, Git and Terminal read the page through HARNESS_WORKSPACE_PAGE (AD-134)."
 ---
 
 # Ticket: Files, Git and Terminal read the page of the side panel, not the Workspace
