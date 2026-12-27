@@ -101,8 +101,7 @@ export class TerminalSource {
     let closed = false;
     let current: TerminalItemSink | undefined;
     const connect = (): void => {
-      let sink!: TerminalItemSink;
-      sink = new TerminalItemSink(changed, (ended) => {
+      const sink = new TerminalItemSink(changed, (ended) => {
         if (closed || ended !== current) return;
         connect();
         void changed().catch(() => undefined);
