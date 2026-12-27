@@ -1,10 +1,10 @@
 <main [class]="resolvedTheme().page" data-testid="onboarding-window">
   <div [class]="resolvedTheme().pageInner">
-  <h1 [class]="resolvedTheme().brand">
-    <img [class]="resolvedTheme().brandLogo" [src]="logo()" alt="" />
-    <span>{{ brand() | translate }}</span>
-  </h1>
   <section [class]="resolvedTheme().card" data-testid="onboarding-card">
+    <h1 [class]="resolvedTheme().brand" data-testid="onboarding-brand">
+      <img [class]="resolvedTheme().brandLogo" [src]="logo()" alt="" />
+      <span [class]="resolvedTheme().brandName">{{ brand() | translate }}</span>
+    </h1>
     @if (ready()) {
       <ngx-decaf-crud-wizard
         [pages]="titles().length"

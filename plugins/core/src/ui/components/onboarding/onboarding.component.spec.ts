@@ -360,6 +360,21 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(root.querySelector('[data-testid="onboarding-language"]')).not.toBeNull();
   });
 
+  it("C59 the brand is inside the card, above the steps, in one line on a low window", async () => {
+    addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
+    const { fixture, root } = await create();
+    await settle(fixture);
+    const card = root.querySelector('[data-testid="onboarding-card"]')!;
+    const brand = root.querySelector("h1")!;
+    expect(card.contains(brand)).toBe(true);
+    const wizard = card.querySelector("ngx-decaf-crud-wizard")!;
+    expect(brand.compareDocumentPosition(wizard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(brand.className).toContain("flex-col");
+    expect(brand.className).toContain("max-height:880px");
+    expect(brand.querySelector("img")!.className).toContain("size-14");
+    expect(root.querySelectorAll("h1")).toHaveLength(1);
+  });
+
   it("C53 where it continues and what it stores: starts at the stored step, stores each next id and none by Back", async () => {
     addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
     addStep("second", 20, "test.titles.two", { hooks: { complete: async () => true } });

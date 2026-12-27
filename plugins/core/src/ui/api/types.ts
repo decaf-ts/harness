@@ -743,6 +743,8 @@ export interface WorkspacePickerEntry {
   name: string;
   /** Filesystem entry kind. */
   type: 'file' | 'directory' | 'other';
+  /** Present and `true` when the directory holds a `.git` entry. */
+  git?: boolean;
 }
 
 /**
@@ -761,6 +763,8 @@ export interface WorkspacePickerListing {
   entries: WorkspacePickerEntry[];
   /** `true` when the listing was capped and more entries exist. */
   truncated: boolean;
+  /** Canonical home directory of the server, when it reports one. */
+  home?: string;
 }
 
 /**

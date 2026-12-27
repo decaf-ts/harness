@@ -11,10 +11,12 @@ export interface IHarnessOnboardingTheme {
   readonly page: string;
   /** Centred column of brand, card and footer, at least as tall as the page. */
   readonly pageInner: string;
-  /** Brand line: logo and name. */
+  /** Brand inside the card, above the step bar: logo over the name, centred; one line when the window is low. */
   readonly brand: string;
-  /** Logo of the brand. */
+  /** Logo of the brand: 56 px; 32 px in the one-line brand. */
   readonly brandLogo: string;
+  /** Name of the brand: 24 px, semibold. */
+  readonly brandName: string;
   /** Card that holds the wizard. */
   readonly card: string;
   /** Language and theme below the card. */
@@ -41,8 +43,10 @@ export interface IHarnessOnboardingTheme {
 export const harnessOnboardingTheme = {
   page: "dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [color-scheme:dark]",
   pageInner: "flex min-h-dvh flex-col items-center justify-center gap-4 px-4 py-8",
-  brand: "m-0 flex items-center gap-2 text-lg font-medium",
-  brandLogo: "size-6",
+  brand:
+    "m-0 mb-2 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:mb-4 [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2",
+  brandLogo: "size-14 shrink-0 [@media(max-height:880px)]:size-8",
+  brandName: "text-2xl font-semibold leading-6",
   card: "w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
   footer: "flex flex-wrap items-center justify-center gap-1 text-xs text-[var(--dcf-harness-fg-muted)]",
   footerButton:
