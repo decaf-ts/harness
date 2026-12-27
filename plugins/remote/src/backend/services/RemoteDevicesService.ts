@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { RemoteAccess, RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -80,6 +80,8 @@ interface EnterRecord {
   state: RequestState;
   /** The single admission in progress for this request, when any. */
   admitting?: Promise<boolean>;
+  /** Wrong codes typed by the owner when admitting under Cloudflare. */
+  wrongAdmitCodes: number;
   /** Plain cookie waiting for the one question of the phone; never persisted. */
   cookie?: string;
 }
@@ -317,13 +319,19 @@ export class RemoteDevicesService extends Service {
   async createRequest(
     label: unknown,
     address: string | null,
-    options: { deviceKey?: string; identity?: string | null; reservedSlot?: boolean } = {},
+    options: {
+      deviceKey?: string;
+      identity?: string | null;
+      reservedSlot?: boolean;
+      limitKey?: string | null;
+    } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; code: string }> {
     const clean = cleanLabel(label);
     const now = Date.now();
     this.pruneRequests(now);
-    const deviceKey = address?.trim() || options.deviceKey?.trim() || "door";
+    const deviceKey =
+      options.limitKey?.trim() || address?.trim() || options.deviceKey?.trim() || "door";
     const waiting = [...this.requests.values()].filter((row) => row.state === "waiting");
     const held = options.reservedSlot ? 1 : 0;
     if (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
@@ -344,6 +352,7 @@ export class RemoteDevicesService extends Service {
       createdAt: now,
       expiresAt: now + REQUEST_TTL_MS,
       state: "waiting",
+      wrongAdmitCodes: 0,
     };
     this.requests.set(id, record);
     const { log } = (await this.logCtx(args, "createRequest", true)).for(this.createRequest);
@@ -383,7 +392,13 @@ export class RemoteDevicesService extends Service {
   async decide(
     id: string,
     admit: boolean,
-    context: { way: RemoteWay; host: string; enteredBy?: string },
+    context: {
+      way: RemoteWay;
+      host: string;
+      enteredBy?: string;
+      requireCode?: boolean;
+      code?: unknown;
+    },
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
     const record = this.requests.get(id);
@@ -395,6 +410,22 @@ export class RemoteDevicesService extends Service {
     if (!admit) {
       record.state = "denied";
       return true;
+    }
+    if (context.requireCode) {
+      const candidate = typeof context.code === "string" ? context.code.trim().toUpperCase() : "";
+      const expected = record.code;
+      const same =
+        candidate.length === expected.length &&
+        candidate.length > 0 &&
+        timingSafeEqual(Buffer.from(candidate, "utf8"), Buffer.from(expected, "utf8"));
+      if (!same) {
+        record.wrongAdmitCodes += 1;
+        if (record.wrongAdmitCodes >= 5) {
+          record.state = "denied";
+          record.cookie = undefined;
+        }
+        throw new RemoteValidationError("The code shown on the phone is missing or wrong");
+      }
     }
     const work = (async (): Promise<boolean> => {
       await this.ensureLoaded(...args);

@@ -57,6 +57,16 @@ export interface WayChild {
   output(): string;
 }
 
+/** What the running way knows about a visitor for the sign-in routes. */
+export interface WayVisitor {
+  /** Address that may be shown to the owner, or null when unknown. */
+  readonly address: string | null;
+  /** Display identity, or null when the way proves none. */
+  readonly identity: string | null;
+  /** Key of the sign-in and waiting limits; never shown, admitted or logged. */
+  readonly limitKey: string | null;
+}
+
 /** What a successful start gives. */
 export interface WayStarted {
   readonly ok: true;
@@ -86,6 +96,8 @@ export type WayStartResult = WayStarted | WayNotStarted;
 export interface ConnectionWay {
   /** Whether starting this way always needs the owner's acceptance. */
   readonly requiresAcceptance: boolean;
+  /** Whether admitting a request to enter under this way needs the phone code. */
+  readonly needsRequestCode: boolean;
   /** Reads what the way can do now, without starting a child. */
   inspect(entryPort: number): Promise<WayInspection>;
   /** Starts the way for the entry. */
@@ -98,4 +110,8 @@ export interface ConnectionWay {
   addressOf(headers: WayHeaders): Promise<string | null>;
   /** The display identity the way proves, or null. */
   identityOf(headers: WayHeaders): string | null;
+  /** The key of the limits for this request; never a display value. */
+  limitKeyOf(headers: WayHeaders): Promise<string | null>;
+  /** What this way knows about a visitor, with one address lookup at most. */
+  identify(headers: WayHeaders): Promise<WayVisitor>;
 }

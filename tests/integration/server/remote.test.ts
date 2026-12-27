@@ -1981,6 +1981,141 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await entryCall(entryPort, "DELETE", "/api/remote/cloudflared", { cookie })).status).toBe(403);
     expect((await mainJson("DELETE", "/remote/devices")).status).toBe(200);
   });
+  it("S3 under Cloudflare the address is unknown, limits use cf-connecting-ip and admitting asks the phone code", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
+    process.env.FAKE_CLOUDFLARED = "ready";
+    await close();
+    await boot({ root: join(workRoot, "s3-cf-guard") });
+    try {
+      await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false });
+      expect((await mainFetch("PUT", "/remote/tunnel-token", { token: "test-tunnel-token-not-a-real-secret-0123456789" })).status).toBe(200);
+      const started = await mainJson("POST", "/remote/start", { accepted: true });
+      expect(started.status, started.text).toBe(200);
+      const on = await until(async () => {
+        const current = await state();
+        return current.status === "on" ? current : undefined;
+      });
+      const port = on.port as number;
+      const cfOrigin = "https://box.example.com";
+      const cfCall = (method: string, path: string, options: any = {}) =>
+        entryCall(port, method, path, { host: "box.example.com", origin: cfOrigin, ...options });
+      const asked = await cfCall("POST", "/sign-in/ask", {
+        headers: {
+          "tailscale-user-login": "alice@example.test",
+          "tailscale-user-name": "Alice",
+          "x-forwarded-for": "100.64.0.2",
+          "cf-connecting-ip": "203.0.113.7",
+        },
+        body: { label: "CF Phone" },
+      });
+      expect(asked.status, asked.text).toBe(202);
+      const waiting = await state();
+      const row = (waiting.requests as any[]).find((entry) => entry.id === asked.body.id);
+      expect(row).toBeTruthy();
+      expect(row.address).toBeNull();
+      expect(row.identity ?? null).toBeNull();
+      const serialized = JSON.stringify(waiting);
+      expect(serialized).not.toContain("203.0.113.7");
+      expect(serialized).not.toContain("100.64.0.2");
+
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        expect((await mainJson("POST", `/remote/requests/${asked.body.id}`, { admit: true })).status).toBe(400);
+      }
+      expect((await state()).requests.some((entry: any) => entry.id === asked.body.id)).toBe(true);
+      expect((await mainJson("POST", `/remote/requests/${asked.body.id}`, { admit: true, code: "WRONG1" })).status).toBe(400);
+      expect((await state()).requests.some((entry: any) => entry.id === asked.body.id)).toBe(false);
+      expect((await cfCall("GET", `/sign-in/ask/${asked.body.id}`)).body.state).toBe("denied");
+
+      const second = await cfCall("POST", "/sign-in/ask", {
+        headers: { "cf-connecting-ip": "203.0.113.8" },
+        body: { label: "CF Two" },
+      });
+      expect(second.status, second.text).toBe(202);
+      expect((await mainJson("POST", `/remote/requests/${second.body.id}`, { admit: true })).status).toBe(400);
+      expect((await state()).requests.some((entry: any) => entry.id === second.body.id)).toBe(true);
+      const admitted = await mainJson("POST", `/remote/requests/${second.body.id}`, {
+        admit: true,
+        code: second.body.code,
+      });
+      expect(admitted.status, admitted.text).toBe(200);
+      const entered = await cfCall("GET", `/sign-in/ask/${second.body.id}`);
+      expect(entered.status).toBe(200);
+      expect(entered.headers["set-cookie"]).toBeDefined();
+
+      const qr = await mainFetch("POST", "/remote/qr");
+      expect(qr.status, qr.text).toBe(200);
+      const code = String(qr.body.link).split("#code=")[1];
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        expect(
+          (await cfCall("POST", "/sign-in/qr", {
+            headers: { "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "100.64.9.9" },
+            body: { code: "wrong" },
+          })).status
+        ).toBe(401);
+      }
+      expect(
+        (await cfCall("POST", "/sign-in/qr", {
+          headers: { "cf-connecting-ip": "203.0.113.9" },
+          body: { code },
+        })).status
+      ).toBe(429);
+      expect(
+        (await cfCall("POST", "/sign-in/qr", {
+          headers: { "cf-connecting-ip": "203.0.113.10" },
+          body: { code },
+        })).status
+      ).toBe(200);
+      await mainJson("POST", "/remote/stop");
+    } finally {
+      process.env.PATH = basePath;
+      delete process.env.FAKE_CLOUDFLARED;
+      await close();
+      await boot();
+    }
+  });
+
+  it("S3 a sign-in body that does not arrive whole in 10 s ends the connection", async () => {
+    await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const port = entryPort;
+    const started = Date.now();
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = (): void => {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        resolve();
+      };
+      const req = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          method: "POST",
+          path: "/sign-in/ask",
+          headers: {
+            host: HOST,
+            origin: ORIGIN,
+            "content-type": "application/json",
+            "content-length": "100",
+          },
+        },
+        (res) => {
+          res.on("data", () => undefined);
+          res.on("end", finish);
+        }
+      );
+      req.on("error", finish);
+      req.on("close", finish);
+      const guard = setTimeout(() => {
+        req.destroy();
+        finish();
+      }, 12_000);
+      req.write("{");
+    });
+    expect(Date.now() - started).toBeLessThan(11_500);
+  });
 });
 
 async function freePort(): Promise<number> {

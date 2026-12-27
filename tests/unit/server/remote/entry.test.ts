@@ -177,6 +177,68 @@ describe("RemoteEntry", () => {
     }
   });
 
+
+  it("S3 every answer leaves with private or an already safe cache directive", async () => {
+    const app = {
+      request: (req: any, res: any) => {
+        if (req.url === "/image.png") {
+          res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=3600" });
+          res.end("img");
+          return;
+        }
+        if (req.url === "/preview") {
+          res.writeHead(200, { "content-type": "image/jpeg" });
+          res.end("jpg");
+          return;
+        }
+        if (req.url === "/nothing") {
+          res.statusCode = 304;
+          res.end();
+          return;
+        }
+        if (req.url === "/private") {
+          res.writeHead(200, { "cache-control": "private, max-age=60" });
+          res.end("p");
+          return;
+        }
+        if (req.url === "/store") {
+          res.writeHead(200, { "cache-control": "no-store" });
+          res.end("s");
+          return;
+        }
+        res.setHeader("cache-control", "no-cache");
+        res.end("x");
+      },
+      upgrade: () => undefined,
+    };
+    const { handle } = await openEntry({ app, files: { "photo.png": "png" } });
+    try {
+      const image = await call(handle.port, { path: "/api/image.png", headers: { "x-test-visitor": "yes" } });
+      expect(image.status).toBe(200);
+      expect(image.headers["cache-control"]).toBe("private, max-age=3600");
+      const preview = await call(handle.port, { path: "/api/preview", headers: { "x-test-visitor": "yes" } });
+      expect(preview.status).toBe(200);
+      expect(preview.headers["cache-control"]).toBe("private, no-cache");
+      const notModified = await call(handle.port, { path: "/api/nothing", headers: { "x-test-visitor": "yes" } });
+      expect(notModified.status).toBe(304);
+      expect(notModified.headers["cache-control"]).toBe("private, no-cache");
+      const page = await call(handle.port, { path: "/home", headers: { "x-test-visitor": "yes" } });
+      expect(page.status).toBe(200);
+      expect(String(page.headers["cache-control"])).not.toContain("public");
+      expect(String(page.headers["cache-control"])).toMatch(/no-cache|private/);
+      const asset = await call(handle.port, { path: "/photo.png", headers: { "x-test-visitor": "yes" } });
+      expect(asset.status).toBe(200);
+      expect(String(asset.headers["cache-control"])).not.toContain("public");
+      expect(String(asset.headers["cache-control"])).toMatch(/no-cache|private/);
+      const kept = await call(handle.port, { path: "/api/private", headers: { "x-test-visitor": "yes" } });
+      expect(kept.headers["cache-control"]).toBe("private, max-age=60");
+      const stored = await call(handle.port, { path: "/api/store", headers: { "x-test-visitor": "yes" } });
+      expect(stored.headers["cache-control"]).toBe("no-store");
+    } finally {
+      await handle.close();
+    }
+  });
+
   it("refuses an upgrade without a visitor with 401 and lets an admitted one into the live door", async () => {
     const { handle, seen } = await openEntry({});
     try {

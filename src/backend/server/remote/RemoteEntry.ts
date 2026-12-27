@@ -215,6 +215,56 @@ function refuseUpgrade(socket: Duplex, status: string): void {
 }
 
 /**
+ * The Cache-Control an answer of the entry may leave with: one with
+ * `private`, `no-store` or `no-cache` stays as it is; `public` becomes
+ * `private`; an absent value becomes `private, no-cache`; any other value is
+ * kept with `private`.
+ */
+function privateCacheValue(value: unknown): string {
+  const raw = (Array.isArray(value) ? value.join(", ") : String(value ?? "")).trim();
+  const tokens = raw
+    .toLowerCase()
+    .split(",")
+    .map((token) => token.trim())
+    .filter(Boolean);
+  if (tokens.some((token) => token === "private" || token === "no-store" || token === "no-cache")) {
+    return raw;
+  }
+  if (!raw) return "private, no-cache";
+  if (tokens.includes("public")) {
+    return raw
+      .split(",")
+      .map((part) => (part.trim().toLowerCase() === "public" ? "private" : part.trim()))
+      .join(", ");
+  }
+  return `private, ${raw}`;
+}
+
+/**
+ * One place, where the headers of an entry answer leave: no answer may be
+ * cached by a public proxy outside this computer.
+ */
+function installPrivateCache(response: ServerResponse): void {
+  const original = response.writeHead.bind(response);
+  response.writeHead = ((...args: any[]): any => {
+    let headersIndex = -1;
+    if (args[1] && typeof args[1] === "object") headersIndex = 1;
+    else if (args[2] && typeof args[2] === "object") headersIndex = 2;
+    if (headersIndex >= 0) {
+      const headers = { ...(args[headersIndex] as Record<string, unknown>) };
+      const key = Object.keys(headers).find((name) => name.toLowerCase() === "cache-control");
+      const next = privateCacheValue(key ? headers[key] : response.getHeader("cache-control"));
+      if (key) headers[key] = next;
+      else response.setHeader("cache-control", next);
+      args[headersIndex] = headers;
+    } else {
+      response.setHeader("cache-control", privateCacheValue(response.getHeader("cache-control")));
+    }
+    return (original as (...call: any[]) => any)(...args);
+  }) as typeof response.writeHead;
+}
+
+/**
  * @description Writes an SSE comment after a period of silence, between whole events
  * @summary An event stream passes through the entry; when a stream stays silent for
  * `intervalMs` the entry writes one comment line, never inside an event that is
@@ -610,6 +660,7 @@ export class RemoteEntry extends Service {
     };
 
     const server = createServer((request, response) => {
+      installPrivateCache(response);
       void handler(request, response).catch((error: unknown) => {
         entryLog.error(`Remote entry request failed: ${(error as Error)?.message ?? String(error)}`);
         sendJson(response, 500, "The remote entry failed", "Internal Server Error");

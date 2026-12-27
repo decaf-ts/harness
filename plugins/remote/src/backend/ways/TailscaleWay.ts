@@ -27,6 +27,7 @@ import {
   type WayStartRequest,
   type WayStarted,
   type WayChild,
+  type WayVisitor,
 } from "./way.js";
 
 /** Longest wait for the serve command to say it is serving. */
@@ -167,6 +168,7 @@ function addressOf(hostname: string, publicPort: number): string {
  */
 export class TailscaleWay implements ConnectionWay {
   readonly requiresAcceptance = false;
+  readonly needsRequestCode = false;
   private readonly platform: NodeJS.Platform;
   private readonly startTimeoutMs: number;
   /** Identifies the children this way instance spawns, through their environment. */
@@ -252,6 +254,27 @@ export class TailscaleWay implements ConnectionWay {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * @description The confirmed address is also the key of the limits
+   * @param {WayHeaders} headers - request headers.
+   * @return {Promise<string | null>} the confirmed address, or null.
+   * @method
+   */
+  async limitKeyOf(headers: WayHeaders): Promise<string | null> {
+    return this.addressOf(headers);
+  }
+
+  /**
+   * @description Address, identity and limit key with one whois for this request
+   * @param {WayHeaders} headers - request headers.
+   * @return {Promise<WayVisitor>} what Tailscale proves for this request.
+   * @method
+   */
+  async identify(headers: WayHeaders): Promise<WayVisitor> {
+    const address = await this.addressOf(headers);
+    return { address, identity: this.identityOf(headers), limitKey: address };
   }
 
   /**

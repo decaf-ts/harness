@@ -167,11 +167,14 @@ export class RemoteController {
   @HttpCode(200)
   async decide(
     @Param("id") id: string,
-    @Body() body: { admit?: unknown } = {},
+    @Body() body: { admit?: unknown; code?: unknown } = {},
     @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<RemoteState> {
     await requireApproval(headers);
-    return this.shown(this.service().decide(id, body?.admit === true, this.context), headers);
+    return this.shown(
+      this.service().decide(id, body?.admit === true, body?.code, this.context),
+      headers
+    );
   }
 
   /** Puts one device out. */

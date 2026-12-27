@@ -6,6 +6,7 @@ import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from "node
 import { chmod } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { delimiter, dirname, join } from "node:path";
+import { isIP } from "node:net";
 import type { RemoteMissing } from "../../shared/contracts.js";
 import {
   endLeftoverChildren,
@@ -23,6 +24,8 @@ import {
   type WayNotStarted,
   type WayStartRequest,
   type WayStartResult,
+  type WayVisitor,
+  headerText,
 } from "./way.js";
 
 /** Version of the official release this plugin downloads. */
@@ -244,7 +247,50 @@ function missingDomain(): RemoteMissing {
   };
 }
 
+function expandIpv6(address: string): string | undefined {
+  let text = address.toLowerCase();
+  const lastColon = text.lastIndexOf(":");
+  const tail = text.slice(lastColon + 1);
+  if (tail.includes(".")) {
+    const parts = tail.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+      return undefined;
+    }
+    text =
+      text.slice(0, lastColon + 1) +
+      `${((parts[0] << 8) | parts[1]).toString(16)}:${((parts[2] << 8) | parts[3]).toString(16)}`;
+  }
+  let groups: string[];
+  if (text.includes("::")) {
+    const [head, rest] = text.split("::");
+    const left = head ? head.split(":") : [];
+    const right = rest ? rest.split(":") : [];
+    const missing = 8 - left.length - right.length;
+    if (missing < 0) return undefined;
+    groups = [...left, ...Array.from({ length: missing }, () => "0"), ...right];
+  } else {
+    groups = text.split(":");
+    if (groups.length !== 8) return undefined;
+  }
+  if (groups.length !== 8 || groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return undefined;
+  return groups.map((group) => group.padStart(4, "0")).join(":");
+}
+
+function cloudflareLimitKey(headers: WayHeaders): string {
+  const raw = headerText(headers, "cf-connecting-ip").trim();
+  if (!raw || raw.includes(",")) return "shared";
+  const version = isIP(raw);
+  if (version === 4) return `cf:${raw}`;
+  if (version === 6) {
+    const expanded = expandIpv6(raw);
+    if (!expanded) return "shared";
+    return `cf:${expanded.split(":").slice(0, 4).join(":")}`;
+  }
+  return "shared";
+}
+
 /**
+ * @description The Cloudflare named-tunnel way/**
  * @description The Cloudflare named-tunnel way
  * @summary Starts the pinned `cloudflared` for the entry with an own configuration
  * file and the token only in the child environment. The domain, token and
@@ -256,6 +302,7 @@ function missingDomain(): RemoteMissing {
  */
 export class CloudflareWay implements ConnectionWay {
   readonly requiresAcceptance = true;
+  readonly needsRequestCode = true;
   private readonly platform: NodeJS.Platform;
   private readonly startTimeoutMs: number;
   private readonly owner = randomUUID();
@@ -427,6 +474,27 @@ export class CloudflareWay implements ConnectionWay {
   async addressOf(headers: WayHeaders): Promise<null> {
     void headers;
     return null;
+  }
+
+  /**
+   * @description The limit key from `cf-connecting-ip`, or the shared key
+   * @summary Only a valid address is a key; IPv6 counts by its first 64 bits.
+   * @param {WayHeaders} headers - request headers.
+   * @return {Promise<string>} a key for the limits, never an admitted identity.
+   * @method
+   */
+  async limitKeyOf(headers: WayHeaders): Promise<string> {
+    return cloudflareLimitKey(headers);
+  }
+
+  /**
+   * @description Under Cloudflare the address and identity are unknown; only the limit key is read
+   * @param {WayHeaders} headers - request headers.
+   * @return {Promise<WayVisitor>} unknown address and identity, and the limit key.
+   * @method
+   */
+  async identify(headers: WayHeaders): Promise<WayVisitor> {
+    return { address: null, identity: null, limitKey: cloudflareLimitKey(headers) };
   }
 
   /**

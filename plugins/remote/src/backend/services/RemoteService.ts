@@ -99,6 +99,7 @@ export interface RemoteServiceOptions {
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
+const SIGN_IN_BODY_TIMEOUT_MS = 10_000;
 const ENTRANT_COOKIE = "__Host-harness-entrant";
 
 function parseEntrantCookie(headerValue: string | string[] | undefined): string | undefined {
@@ -147,8 +148,18 @@ function readBody(request: any): Promise<string | undefined> {
     const finish = (value: string | undefined): void => {
       if (done) return;
       done = true;
+      clearTimeout(timer);
       resolve(value);
     };
+    const timer = setTimeout(() => {
+      finish(undefined);
+      try {
+        request.destroy?.();
+      } catch {
+        // the connection is already gone
+      }
+    }, SIGN_IN_BODY_TIMEOUT_MS);
+    timer.unref?.();
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_SIGN_IN_BODY_BYTES) {
@@ -690,18 +701,26 @@ export class RemoteService extends Service {
    * @return {Promise<RemoteState>} the state after the decision.
    * @method
    */
-  async decide(id: string, admit: boolean, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
+  async decide(id: string, admit: boolean, code?: unknown, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
     const settings = await this.currentSettings(...args);
-    const accepted = await this.devices().decide(
-      id,
-      admit,
-      {
-        way: this.running?.way ?? settings.way,
-        host: this.running?.host ?? (this.hostname || settings.hostname),
-        enteredBy: "owner",
-      },
-      ...args
-    );
+    const driver = this.running?.driver;
+    let accepted: boolean;
+    try {
+      accepted = await this.devices().decide(
+        id,
+        admit,
+        {
+          way: this.running?.way ?? settings.way,
+          host: this.running?.host ?? (this.hostname || settings.hostname),
+          enteredBy: "owner",
+          ...(driver?.needsRequestCode ? { requireCode: true, code } : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      this.notifyChanged();
+      throw error;
+    }
     if (!accepted) {
       throw new RemoteError("The request to enter was not found", "RemoteNotFoundError", 404);
     }
@@ -786,6 +805,7 @@ export class RemoteService extends Service {
           deviceKey,
           identity: described.identity,
           reservedSlot: true,
+          limitKey: described.limitKey,
         });
         writeJson(response, 202, created, entrantCookie ? { "set-cookie": entrantCookie } : undefined);
         this.notifyChanged();
@@ -829,6 +849,7 @@ export class RemoteService extends Service {
         body = {};
       }
       const settings = await this.currentSettings();
+      const described = await this.describeEntry(headers);
       try {
         const cookie = await this.codes().enterByCode(
           body?.code,
@@ -838,7 +859,7 @@ export class RemoteService extends Service {
             host: this.running?.host ?? this.hostname,
             enteredBy: "qr",
           },
-          () => this.confirmedAddress(headers)
+          () => Promise.resolve(described.limitKey)
         );
         writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
         this.notifyChanged();
@@ -865,6 +886,7 @@ export class RemoteService extends Service {
         body = {};
       }
       const settings = await this.currentSettings();
+      const described = await this.describeEntry(headers);
       try {
         const cookie = await this.codes().enterByPin(
           body?.pin,
@@ -874,7 +896,7 @@ export class RemoteService extends Service {
             host: this.running?.host ?? this.hostname,
             enteredBy: "pin",
           },
-          () => this.confirmedAddress(headers)
+          () => Promise.resolve(described.limitKey)
         );
         writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
         this.notifyChanged();
@@ -912,17 +934,10 @@ export class RemoteService extends Service {
 
   private async describeEntry(
     headers: Record<string, string | string[] | undefined>
-  ): Promise<{ address: string | null; identity: string | null }> {
+  ): Promise<{ address: string | null; identity: string | null; limitKey: string | null }> {
     const driver = this.running?.driver;
-    if (!driver) return { address: null, identity: null };
-    const address = await driver.addressOf(headers);
-    return { address, identity: driver.identityOf(headers) };
-  }
-
-  private async confirmedAddress(
-    headers: Record<string, string | string[] | undefined>
-  ): Promise<string | null> {
-    return (await this.running?.driver?.addressOf(headers)) ?? null;
+    if (!driver) return { address: null, identity: null, limitKey: null };
+    return driver.identify(headers);
   }
 
   private notifyChanged(): void {

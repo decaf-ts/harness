@@ -425,6 +425,16 @@ describe("CloudflareWay", () => {
     }
     const f = cloudflareFixture({});
     expect(f.way.requiresAcceptance).toBe(true);
+    expect(f.way.needsRequestCode).toBe(true);
+    expect(await f.way.addressOf({ "x-forwarded-for": "100.64.0.2" })).toBeNull();
+    expect(f.way.identityOf({ "tailscale-user-login": "alice@example.test" })).toBeNull();
+    expect(await f.way.limitKeyOf({ "cf-connecting-ip": "203.0.113.7" })).toBe("cf:203.0.113.7");
+    const v6a = await f.way.limitKeyOf({ "cf-connecting-ip": "2001:db8:1:2:aaaa::1" });
+    const v6b = await f.way.limitKeyOf({ "cf-connecting-ip": "2001:db8:1:2:bbbb:cccc:dddd:eeee" });
+    expect(v6a).toBe(v6b);
+    expect(v6a).not.toContain("aaaa");
+    expect(await f.way.limitKeyOf({ "cf-connecting-ip": "not-an-address" })).toBe("shared");
+    expect(await f.way.limitKeyOf({})).toBe("shared");
     expect(await f.way.inspect(ENTRY_PORT)).toMatchObject({ hostname: CF_HOST, publicPort: 443 });
     const started = await f.way.start({ entryPort: ENTRY_PORT });
     expect(started.ok).toBe(true);
