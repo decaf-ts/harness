@@ -1,4 +1,5 @@
 import type { Context } from "@decaf-ts/core";
+import { Logging } from "@decaf-ts/logging";
 import type { EventBus, NextHandler } from "../events/EventBus";
 import {
   renderPrompt,
@@ -12,7 +13,10 @@ import {
 } from "./file-references";
 import {
   conversationInstructionLoader,
+  loadConversationInstructions,
+  resolveConversationFolder,
   type ConversationInstructionLoader,
+  type ConversationInstructionOptions,
 } from "./instructions";
 import {
   LatestReminderService,
@@ -26,6 +30,9 @@ import type {
   InstructionLoadOptions,
 } from "./types";
 import type { Session } from "../../../shared/session/models";
+import { SessionNotFoundError } from "../../../shared/errors";
+
+const log = Logging.for("HarnessContextWiring");
 
 export const TIME_CONTEXT_SECTION = "harness:context:time";
 export const INSTRUCTION_CONTEXT_SECTION = "harness:context:instructions";
@@ -58,9 +65,10 @@ export interface ContextLoaderWiringOptions {
   /** Working directory used for instruction precedence; defaults to the root. */
   cwd?: string;
   /**
-   * Resolves the workspace folder of a conversation for instruction loading;
-   * return `undefined` when the conversation has no workspace and the server
-   * folder applies. Absent keeps the server folder for every conversation.
+   * Resolves the workspace folder of a conversation for instruction loading and
+   * the `harness:workspace` prompt section; return `undefined` when the
+   * conversation has no workspace and the server folder applies. Absent keeps
+   * the server folder for every conversation.
    */
   folderOf?: (session: Session) => Promise<string | undefined>;
   /** Extra instruction loading options (workspace/cwd are supplied here). */
@@ -125,10 +133,13 @@ interface StepPrePayload {
 /**
  * @description Wire the instruction, file-reference, time, and latest-reminder
  * context loaders into a bundle target
- * @summary Registers one instruction section that loads the conversation's
- * folder on each assembly, registers file-reference guidance, then registers
- * the time-context `agent/pre-step` section and the latest-reminder
- * `agent/request` handler as reversible effects. `enableInstructions` and
+ * @summary Registers the `harness:workspace` root section and one instruction
+ * section that load the conversation's folder on each assembly, registers
+ * file-reference guidance, then registers the time-context `agent/pre-step`
+ * section and the latest-reminder `agent/request` handler as reversible
+ * effects. A missing conversation uses the server folder; another session read
+ * failure, folder resolution failure or file read failure logs one warning and
+ * returns no instructions for that section. `enableInstructions` and
  * `enableFileReferenceContext` can switch off the prompt-context effects.
  * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
  * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.
@@ -140,12 +151,61 @@ export async function registerContextLoaders(
   target: ContextWiringTarget,
   options: ContextLoaderWiringOptions
 ): Promise<RegisteredContextLoaders> {
-  const instructions = conversationInstructionLoader({
+  const instructionOptions: ConversationInstructionOptions = {
     workspaceRoot: options.workspaceRoot,
     cwd: options.cwd,
     folderOf: options.folderOf,
     instruction: options.instruction,
-  });
+  };
+  const instructions = conversationInstructionLoader(instructionOptions);
+  const folderByAssembly = new WeakMap<
+    object,
+    { sessionId?: string; value: Promise<{ folder?: string; failed: boolean }> }
+  >();
+  const conversationFolder = (
+    context?: { sessionId?: string }
+  ): Promise<{ folder?: string; failed: boolean }> => {
+    const sessionId = context?.sessionId;
+    const key =
+      context && typeof context === "object" ? (context as object) : undefined;
+    if (key) {
+      const known = folderByAssembly.get(key);
+      if (known && known.sessionId === sessionId) return known.value;
+    }
+    const value: Promise<{ folder?: string; failed: boolean }> = (async () => {
+      if (!sessionId) return { failed: false };
+      let session: Session | undefined;
+      try {
+        session = await target.sessions.getSession(sessionId);
+      } catch (error: unknown) {
+        if (error instanceof SessionNotFoundError) return { failed: false };
+        log.warn(
+          `Could not read conversation "${sessionId}" for its instructions and workspace folder: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+        return { failed: true };
+      }
+      if (!session) return { failed: false };
+      return resolveConversationFolder(session, options.folderOf);
+    })();
+    if (key) folderByAssembly.set(key, { sessionId, value });
+    return value;
+  };
+  target.effect(
+    target.prompts.section(
+      {
+        name: "harness:workspace",
+        order: -950,
+        text: async (context) => {
+          const resolved = await conversationFolder(context);
+          if (resolved.failed) return "";
+          return `Workspace root: ${resolved.folder ?? options.workspaceRoot}`;
+        },
+      },
+      target.context
+    )
+  );
   if (options.enableInstructions !== false) {
     target.effect(
       target.prompts.section(
@@ -154,12 +214,12 @@ export async function registerContextLoaders(
           order: INSTRUCTION_SECTION_ORDER_BASE,
           interpolate: false,
           text: async (context) => {
-            const session = context?.sessionId
-              ? await target.sessions
-                  .getSession(context.sessionId)
-                  .catch(() => undefined)
-              : undefined;
-            const loaded = await instructions(session);
+            const resolved = await conversationFolder(context);
+            if (resolved.failed) return "";
+            const loaded = await loadConversationInstructions(
+              instructionOptions,
+              resolved.folder
+            );
             return loaded.sections
               .map((section) => section.text)
               .join("\n\n");

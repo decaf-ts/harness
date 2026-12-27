@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
@@ -169,6 +169,16 @@ describe("conversation instructions (real server)", () => {
         false,
         fromWorkspace.system.includes(RULES_SERVER),
         "conversation in a workspace does not use the server folder"
+      );
+      report.assertToContain(
+        fromServerFolder.system,
+        `Workspace root: ${realpathSync(serverDir)}`,
+        "conversation without a workspace names the server folder"
+      );
+      report.assertToContain(
+        fromWorkspace.system,
+        `Workspace root: ${realpathSync(workspaceDir)}`,
+        "conversation in a workspace names the workspace folder"
       );
 
       await submitReport(reporter, report, {

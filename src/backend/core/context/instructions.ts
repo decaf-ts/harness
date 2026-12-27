@@ -42,11 +42,17 @@ export function truncateUtf8(text: string, maxBytes: number): string {
   return DECODER.decode(encoded.slice(0, maxBytes));
 }
 
+function isMissingPathError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
 async function isFile(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isFile();
-  } catch {
-    return false;
+  } catch (error: unknown) {
+    if (isMissingPathError(error)) return false;
+    throw error;
   }
 }
 
@@ -57,8 +63,9 @@ async function readBounded(
   let buffer: Buffer;
   try {
     buffer = await readFile(path);
-  } catch {
-    return undefined;
+  } catch (error: unknown) {
+    if (isMissingPathError(error)) return undefined;
+    throw error;
   }
   if (buffer.length > maxBytes) {
     const content = truncateUtf8(buffer.toString("utf8"), maxBytes);
@@ -100,8 +107,9 @@ async function pathExists(path: string): Promise<boolean> {
   try {
     await stat(path);
     return true;
-  } catch {
-    return false;
+  } catch (error: unknown) {
+    if (isMissingPathError(error)) return false;
+    throw error;
   }
 }
 
@@ -408,6 +416,68 @@ function emptyInstructionLoad(folder: string): InstructionLoadResult {
 }
 
 /**
+ * @description Resolve the instruction folder of one conversation
+ * @summary Calls the optional conversation folder resolver; a failure logs one
+ * warning and marks the resolution failed so callers return no instructions.
+ * @param {Session} session - conversation whose folder is resolved.
+ * @param {function(Session): Promise<string|undefined>} [folderOf] - folder resolver.
+ * @return {Promise<{folder?: string; failed: boolean}>} resolved folder and failure flag.
+ * @function resolveConversationFolder
+ * @category Context
+ */
+export async function resolveConversationFolder(
+  session: Session,
+  folderOf?: (session: Session) => Promise<string | undefined>
+): Promise<{ folder?: string; failed: boolean }> {
+  if (!folderOf) return { failed: false };
+  try {
+    return { folder: await folderOf(session), failed: false };
+  } catch (error: unknown) {
+    log.warn(
+      `Could not resolve the instruction folder of conversation "${
+        session?.sessionId ?? ""
+      }": ${error instanceof Error ? error.message : String(error)}`
+    );
+    return { failed: true };
+  }
+}
+
+/**
+ * @description Load instructions from an already resolved conversation folder
+ * @summary Constructs a fresh {@link InstructionContextLoader} for the folder,
+ * falling back to the server folder when `folder` is undefined. A folder or
+ * file read failure logs one warning and returns no instructions.
+ * @param {ConversationInstructionOptions} options - server fallback and discovery options.
+ * @param {string|undefined} folder - resolved conversation folder, if any.
+ * @return {Promise<InstructionLoadResult>} loaded instruction files and sections.
+ * @function loadConversationInstructions
+ * @category Context
+ */
+export async function loadConversationInstructions(
+  options: ConversationInstructionOptions,
+  folder: string | undefined
+): Promise<InstructionLoadResult> {
+  const fallbackFolder = options.cwd ?? options.workspaceRoot;
+  const root = folder ?? options.workspaceRoot;
+  const cwd = folder ?? options.cwd;
+  try {
+    const loader = new InstructionContextLoader({
+      ...(options.instruction ?? {}),
+      workspaceRoot: root,
+      ...(cwd === undefined ? {} : { cwd }),
+    });
+    return await loader.load();
+  } catch (error: unknown) {
+    log.warn(
+      `Could not load instructions from folder "${
+        folder ?? fallbackFolder
+      }": ${error instanceof Error ? error.message : String(error)}`
+    );
+    return emptyInstructionLoad(folder ?? fallbackFolder);
+  }
+}
+
+/**
  * @description Build the one loader of instructions for a conversation's folder
  * @summary Prompt sections and the session info box both call the returned
  * function so they list the same files. Each call constructs a fresh
@@ -423,36 +493,9 @@ export function conversationInstructionLoader(
 ): ConversationInstructionLoader {
   const fallbackFolder = options.cwd ?? options.workspaceRoot;
   return async (session?: Session): Promise<InstructionLoadResult> => {
-    let folder: string | undefined;
-    try {
-      folder =
-        session && options.folderOf
-          ? await options.folderOf(session)
-          : undefined;
-    } catch (error: unknown) {
-      log.warn(
-        `Could not resolve the instruction folder of conversation "${
-          session?.sessionId ?? ""
-        }": ${error instanceof Error ? error.message : String(error)}`
-      );
-      return emptyInstructionLoad(fallbackFolder);
-    }
-    const root = folder ?? options.workspaceRoot;
-    const cwd = folder ?? options.cwd;
-    try {
-      const loader = new InstructionContextLoader({
-        ...(options.instruction ?? {}),
-        workspaceRoot: root,
-        ...(cwd === undefined ? {} : { cwd }),
-      });
-      return await loader.load();
-    } catch (error: unknown) {
-      log.warn(
-        `Could not load instructions from folder "${
-          folder ?? fallbackFolder
-        }": ${error instanceof Error ? error.message : String(error)}`
-      );
-      return emptyInstructionLoad(folder ?? fallbackFolder);
-    }
+    if (!session) return loadConversationInstructions(options, undefined);
+    const resolved = await resolveConversationFolder(session, options.folderOf);
+    if (resolved.failed) return emptyInstructionLoad(fallbackFolder);
+    return loadConversationInstructions(options, resolved.folder);
   };
 }

@@ -876,16 +876,6 @@ export const baseBundle: HarnessBundle = {
     ctx.effect(
       ctx.prompts.section(
         {
-          name: "harness:workspace",
-          order: -950,
-          text: `Workspace root: ${workspaceRoot}`,
-        },
-        ctx.context
-      )
-    );
-    ctx.effect(
-      ctx.prompts.section(
-        {
           name: "harness:guard",
           order: -900,
           text: `Tool guard mode: ${guardMode}`,
