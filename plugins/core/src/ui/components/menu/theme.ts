@@ -91,9 +91,9 @@ export const harnessMenuTheme = {
   // Where the menu opens from: it takes no click, the box inside it does.
   mark: "pointer-events-none fixed z-50 m-0 border-0 bg-transparent p-0",
   panel:
-    "pointer-events-auto absolute top-full z-50 mt-1 flex max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
+    "pointer-events-auto absolute top-full z-50 mt-1 flex max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
   submenu:
-    "fixed z-50 flex max-h-[calc(100dvh-0.5rem)] w-64 max-w-[calc(100vw-0.5rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 [box-shadow:var(--dcf-harness-shadow-popover)]",
+    "fixed z-50 flex max-h-[calc(100dvh-0.5rem)] w-64 max-w-[calc(100vw-0.5rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
   side: "inset-auto m-0 text-[length:calc(var(--dcf-font-size)*13/14)]",
   row: "flex w-full min-w-0 shrink-0 items-center gap-0.5",
   item: "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border-0 px-2 py-1.5 text-left outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] aria-expanded:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-not-allowed disabled:opacity-50",
