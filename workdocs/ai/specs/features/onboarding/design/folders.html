@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Onboarding, parcelas de pasta: o campo da pasta de trabalho e a pasta global (desenho)</title>
+  <link rel="stylesheet" href="../../../../../../plugins/core/src/ui/styles/tokens.css" />
+  <link rel="stylesheet" href="../../../../../../plugins/core/src/ui/styles/variables.css" />
+  <style>
+    @font-face { font-family: Montserrat; font-weight: 400; src: url("../../../../../../src/frontend/src/theme/montserrat-regular.woff2") format("woff2"); }
+    @font-face { font-family: Montserrat; font-weight: 500; src: url("../../../../../../src/frontend/src/theme/montserrat-medium.woff2") format("woff2"); }
+    @font-face { font-family: Montserrat; font-weight: 600; src: url("../../../../../../src/frontend/src/theme/montserrat-medium.woff2") format("woff2"); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--dcf-harness-bg);
+      color: var(--dcf-harness-fg);
+      font-family: Montserrat, var(--dcf-harness-default-dynamic-font);
+      font-size: 14px;
+      line-height: 1.42;
+      min-height: 100vh;
+    }
+    .page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 32px 16px; }
+    .brand { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 500; }
+    .brand img { width: 24px; height: 24px; }
+    .card {
+      width: 100%; max-width: 680px; border-radius: 14px;
+      border: 1px solid var(--dcf-harness-color-border);
+      background: var(--dcf-harness-card-background);
+      padding: 28px;
+      box-shadow: var(--dcf-harness-shadow-theme-sm);
+    }
+    .bar { display: flex; gap: 8px; margin-bottom: 24px; }
+    .bar span { min-width: 0; flex: 1; height: 4px; border-radius: 9999px; background: var(--dcf-harness-color-primary); }
+    h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; font-weight: 600; }
+    .description { margin: 0 0 20px; color: var(--dcf-harness-fg-muted); font-size: 14px; }
+    .field { display: flex; flex-direction: column; }
+    .label { font-size: 14px; font-weight: 500; line-height: 20px; margin-bottom: 6px; }
+    .required { color: var(--dcf-harness-color-text-danger); }
+    .folder-row { display: flex; align-items: flex-start; gap: 8px; }
+    .input {
+      min-width: 0; flex: 1; height: 36px; border-radius: 8px;
+      border: 1px solid var(--dcf-harness-color-border);
+      background: var(--dcf-harness-card-background);
+      color: var(--dcf-harness-fg); padding: 0 12px; font: inherit;
+      display: flex; align-items: center;
+    }
+    .input.placeholder { color: var(--dcf-harness-fg-muted); }
+    .input.error { border-color: var(--dcf-harness-color-text-danger); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 36px; border-radius: 8px; padding: 0 12px; font: inherit; font-weight: 500;
+      cursor: pointer; white-space: nowrap; text-transform: none;
+      border: 1px solid transparent; background: transparent; color: var(--dcf-harness-fg);
+    }
+    .btn.outline { border-color: var(--dcf-harness-color-border); background: var(--dcf-harness-card-background); }
+    .btn.solid { background: var(--dcf-harness-color-primary); color: var(--dcf-harness-color-primary-contrast); }
+    .btn.small { height: 32px; border-radius: 8px; padding: 0 12px; font-size: 13px; }
+    .btn.clear { padding: 0 10px; }
+    .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+    .mode-text { margin: 4px 0 0; color: var(--dcf-harness-fg-muted); font-size: 12px; line-height: 16px; }
+    .select { display: flex; align-items: center; justify-content: space-between; height: 36px; border-radius: 8px; border: 1px solid var(--dcf-harness-color-border); padding: 0 12px; background: var(--dcf-harness-card-background); }
+    .helper { margin: 4px 0 0; color: var(--dcf-harness-fg-muted); font-size: 12px; line-height: 16px; }
+    .error { margin: 4px 0 0; color: var(--dcf-harness-color-text-danger); font-size: 12px; font-weight: 600; line-height: 16px; }
+    .content { display: flex; flex-direction: column; gap: 16px; }
+
+    /* Global folder row */
+    .home-row {
+      display: flex; flex-direction: column; gap: 4px;
+      border-radius: 8px; border: 1px solid var(--dcf-harness-color-border);
+      background: var(--dcf-harness-interactive-hover); padding: 12px;
+    }
+    .home-head { display: flex; align-items: flex-start; gap: 12px; }
+    .home-head .grow { min-width: 0; flex: 1; }
+    .home-label { font-size: 14px; font-weight: 500; line-height: 20px; }
+    .home-desc { margin: 0; color: var(--dcf-harness-fg-muted); font-size: 12px; line-height: 16px; }
+    .home-path {
+      display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-family: var(--dcf-harness-font-mono); font-size: 12px; line-height: 18px;
+      background: var(--dcf-harness-alias-code-bg); border-radius: 6px; padding: 4px 8px; margin-top: 6px;
+    }
+    .home-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .home-actions { display: flex; align-items: center; gap: 8px; }
+    .home-pairs { display: flex; flex-direction: column; gap: 6px; }
+    .home-pair { display: flex; flex-direction: column; gap: 2px; }
+    .home-pair span { font-size: 12px; color: var(--dcf-harness-fg-muted); }
+    .alert {
+      display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; padding: 10px 12px;
+      border: 1px solid var(--dcf-harness-color-text-danger); color: var(--dcf-harness-color-text-danger);
+      font-size: 12px; line-height: 16px; font-weight: 500;
+    }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
+    .actions .right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .prefs { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; color: var(--dcf-harness-fg-muted); font-size: 12px; }
+    .pref { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; }
+
+    /* Settings card */
+    .settings-page { width: 100%; max-width: 880px; margin: 0 auto; padding: 32px 16px; display: flex; flex-direction: column; gap: 16px; }
+    .settings-title { margin: 0; font-size: 22px; font-weight: 600; }
+    .settings-card { border-radius: 14px; border: 1px solid var(--dcf-harness-color-border); background: var(--dcf-harness-card-background); padding: 20px; box-shadow: var(--dcf-harness-shadow-theme-sm); display: flex; flex-direction: column; gap: 12px; }
+    .settings-card h3 { margin: 0; font-size: 16px; font-weight: 600; }
+    .hidden { display: none; }
+    @media (max-width: 639px) {
+      .page { padding: 32px 16px; }
+      .card { padding: 20px; }
+      .row2 { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get("theme") === "dark" || params.get("state") === "step" || params.get("state") === "open" || params.get("state") === "refused" || params.get("state") === "readonly" || params.get("state") === "restart") {
+      if (params.get("state") === undefined || params.get("state") === "step" || params.get("state") === "open" || params.get("state") === "refused" || params.get("state") === "readonly" || params.get("state") === "restart") {
+        document.documentElement.classList.add("dcf-palette-dark");
+      }
+    }
+    if (params.get("theme") === "dark" && params.get("state") !== "step") document.documentElement.classList.add("dcf-palette-dark");
+    if (params.get("lang") === "en") document.documentElement.setAttribute("lang", "en");
+  </script>
+</head>
+<body>
+  <main class="page" id="onboarding" style="display:none">
+    <h1 class="brand">
+      <img src="../../../../../../angular-lib/assets/images/decaf-logo-icon.svg" alt="" />
+      Decaf Harness
+    </h1>
+    <section class="card">
+      <div class="bar" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h2 data-pt="Seu primeiro workspace" data-en="Your first workspace">Seu primeiro workspace</h2>
+      <p class="description" data-pt="Escolha a pasta onde a IA vai trabalhar." data-en="Choose the folder where the AI will work.">Escolha a pasta onde a IA vai trabalhar.</p>
+      <div class="content">
+        <div class="field">
+          <label class="label">Pasta <span class="required">*</span></label>
+          <div class="folder-row">
+            <div class="input">/home/voce/projetos/loja</div>
+            <button type="button" class="btn outline">Escolher</button>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label class="label">Nome</label>
+            <div class="input">loja</div>
+          </div>
+          <div class="field">
+            <label class="label">Modo de aprovação</label>
+            <div class="select"><span>Aceitar edições</span><span aria-hidden="true">▾</span></div>
+            <p class="mode-text">Aplica edições de arquivo sem perguntar</p>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label">Pasta de trabalho</label>
+          <div class="input">workdocs/ai</div>
+          <p class="helper">Onde a IA guarda documentos, planos e especificações, relativo ao workspace. Criado quando a IA escreve ali pela primeira vez.</p>
+        </div>
+        <div class="home-row" id="step-home">
+          <div class="home-head">
+            <div class="grow">
+              <div class="home-label">Pasta global</div>
+              <p class="home-desc">Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar.</p>
+              <span class="home-path">/home/voce/.decaf-harness</span>
+            </div>
+            <button type="button" class="btn outline small" id="step-change">Alterar</button>
+          </div>
+          <div class="home-body hidden" id="step-home-body"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn outline">Voltar</button>
+        <div class="right">
+          <button type="button" class="btn clear">Pular por enquanto</button>
+          <button type="button" class="btn solid">Criar e começar</button>
+        </div>
+      </div>
+    </section>
+    <div class="prefs">
+      <span class="pref">Português ▾</span>
+    </div>
+  </main>
+
+  <main class="settings-page" id="settings" style="display:none">
+    <h1 class="settings-title">Configurações</h1>
+    <section class="settings-card">
+      <h3>Workspace</h3>
+      <div id="settings-home"></div>
+      <div class="field">
+        <label class="label">Pasta de trabalho</label>
+        <div class="input">workdocs/ai</div>
+        <p class="helper">Pasta relativa dentro do repositório que contém documentos, skills e especificações do projeto.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = new URLSearchParams(location.search).get("state") || "step";
+    const onboarding = document.getElementById("onboarding");
+    const settings = document.getElementById("settings");
+    const stepHome = document.getElementById("step-home");
+    const stepBody = document.getElementById("step-home-body");
+    const stepChange = document.getElementById("step-change");
+
+    function rowHtml(mode) {
+      const head = `
+        <div class="home-head">
+          <div class="grow">
+            <div class="home-label">Pasta global</div>
+            <p class="home-desc">Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar.</p>
+            ${mode === "closed" || mode === "open" || mode === "refused" ? `<span class="home-path">/home/voce/.decaf-harness</span>` : ""}
+          </div>
+          ${mode === "closed" ? `<button type="button" class="btn outline small">Alterar</button>` : ""}
+        </div>`;
+      if (mode === "closed") return head;
+      if (mode === "readonly") {
+        return `${head}
+          <p class="helper">Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui.</p>`;
+      }
+      if (mode === "open" || mode === "refused") {
+        return `${head}
+          <div class="home-body">
+            <div class="field">
+              <label class="label">Nova pasta</label>
+              <div class="input ${mode === "refused" ? "error" : "placeholder"}">${mode === "refused" ? "/home/voce/projetos/loja" : "/home/voce/harness-home"}</div>
+              ${mode === "refused" ? `<p class="error">Esta pasta está dentro de um workspace. Escolha outra pasta.</p>` : ""}
+              <p class="helper">Passa a valer quando o app reiniciar. A pasta atual continua onde está.</p>
+            </div>
+            <div class="home-actions">
+              <button type="button" class="btn solid small">Salvar</button>
+              <button type="button" class="btn clear small">Cancelar</button>
+            </div>
+          </div>`;
+      }
+      if (mode === "restart") {
+        return `${head}
+          <div class="home-body">
+            <div class="home-pairs">
+              <div class="home-pair"><span>Em uso</span><span class="home-path">/home/voce/.decaf-harness</span></div>
+              <div class="home-pair"><span>Depois de reiniciar</span><span class="home-path">/home/voce/harness-home</span></div>
+            </div>
+            <p class="helper">Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá.</p>
+          </div>`;
+      }
+      if (mode === "failed") {
+        return `${head}
+          <div class="home-body">
+            <div class="home-pairs">
+              <div class="home-pair"><span>Em uso</span><span class="home-path">/home/voce/.decaf-harness</span></div>
+              <div class="home-pair"><span>Depois de reiniciar</span><span class="home-path">/home/voce/harness-home</span></div>
+            </div>
+            <p class="helper">Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá.</p>
+            <div class="alert" role="alert">Não foi possível mudar para /home/voce/harness-home: permissão negada. A pasta atual continua em uso.</div>
+          </div>`;
+      }
+      return "";
+    }
+
+    if (state === "settings-closed" || state === "settings-open" || state === "settings-readonly" || state === "settings-restart" || state === "settings-failed") {
+      settings.style.display = "flex";
+      const mode = state.replace("settings-", "");
+      document.getElementById("settings-home").innerHTML = rowHtml(mode);
+    } else {
+      onboarding.style.display = "flex";
+      if (state !== "step") {
+        const mode = state;
+        stepHome.innerHTML = rowHtml(mode);
+        if (mode === "readonly") stepHome.querySelector(".home-row")?.classList.remove("home-row");
+      }
+    }
+
+    if (new URLSearchParams(location.search).get("lang") === "en") {
+      document.querySelectorAll("[data-en]").forEach((el) => { el.textContent = el.getAttribute("data-en"); });
+    }
+  </script>
+</body>
+</html>

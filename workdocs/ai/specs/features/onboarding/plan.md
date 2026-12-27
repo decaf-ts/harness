@@ -82,8 +82,10 @@ sequenceDiagram
 | domain | the default theme of the application is dark (`DEFAULT_THEME_MODE` of `ThemeModeService`, passed to `provideDecafDarkMode` and painted by `index.html` before the app boots); a stored `light`, `dark` or `system` keeps its scheme; the onboarding window is always dark and has no theme selector (owner, 2026-12-27, 19:35) |
 | domain | the folder browser of `harness-new-workspace-dialog` becomes a component of its own that the dialog and step 3 draw; the dialog does not change on the screen |
 | stored data | one field in the general settings row; an old row reads empty, nothing to migrate |
-| readers | `GET /general-settings`, `HarnessPreferencesService` and the General page (criterion 50); `GET /plugins` (criterion 23) |
-| documents | `plugins/core/AGENTS.md` and README, `plugins/providers/AGENTS.md`, `plugins/workspaces` README, the table of slots and the manifest of the skill `harness-plugin`, root `AGENTS.md` (the wizard and the block of the manifest), `PARITY.md` |
+| readers | `GET /general-settings`, `HarnessPreferencesService` and the General page (criterion 50); `GET /plugins` (criterion 23); `GET`/`PUT /harness-home` and `HarnessPreferencesService` (criteria 59 to 65) |
+| domain | the work folder of a workspace (`WorkspaceSettings.workFolder`, default `workdocs/ai`) gets its owner: `src/backend/core/workspace/workFolder.ts` resolves `<workspace>/<workFolder>`, the `harness:workspace` prompt section names it, and the `project` skill layer discovers `<workspace>/<workFolder>/skills`; the folder is created only by the first write of the AI |
+| domain | the global folder of the harness has one owner at start: `src/backend/core/home/` resolves `HARNESS__HOME` > stored choice > `~/.decaf-harness`, copies and verifies the content at the next start, and every reader (secrets key, plugins, commands, skills, externals, instructions) resolves through `resolveHarnessHome()` |
+| documents | `plugins/core/AGENTS.md` and README, `plugins/providers/AGENTS.md`, `plugins/workspaces` README, the table of slots and the manifest of the skill `harness-plugin`, root `AGENTS.md` (the wizard and the block of the manifest), `PARITY.md`, `src/backend/core/AGENTS.md` (the home owner) |
 
 ```mermaid
 erDiagram
@@ -119,7 +121,9 @@ stateDiagram-v2
 | `decaf-angular-route-access` | both, S4 | the guard of Home |
 | `frontend-design`, `accessibility-audit` | both | the drawing, focus, names, contrast |
 | `typescript`, `vitest` | implementer | services and server tests |
-| `security-check` | implementer and reviewer of S2 | the key: typed, tested, stored once, never kept |
+| `security-check` | implementer and reviewer of S2, and of S5 | the key: typed, tested, stored once, never kept; the global folder: its guards, modes, failure and permissions |
+| `harness-settings` | both, S5 | the work folder field of the workspace settings, the row of the global folder in Settings |
+| `harness-ui-components`, `decaf-angular-styling`, `decaf-angular-testing`, `frontend-design` | both, S5 | the field and the row component |
 
 **Order**
 
@@ -130,6 +134,7 @@ stateDiagram-v2
 | S2 | step 1 in the same window: a default provider is set | S1 | S3 |
 | S3 | step 3 in the same window: a workspace is created | S1 | S2 |
 | S4 | the window opens by itself on the first start, continues where it stopped, and reopens from Settings | S2, S3 | - |
+| S5 | the work folder of the workspace has its effect and a field in step 3; the global folder is shown, chosen and copied at the next start from onboarding and Settings | S4 | - |
 
 While steps are missing, the bar has fewer parts and the last page says "Create and start": the whole window is compared with the drawing in S4, and each slice compares the content of its step. Until S4 finishing leads to Home and stores nothing about progress. Until then nobody is led to the window, so each slice can be committed alone. Two pieces of work of others touch the same files: `GeneralSettings` (slice S4 of `desktop-linux`) and the `package.json` of `plugins/terminal` and `plugins/agents`. Commit by path, read the file again before editing.
 
@@ -140,6 +145,9 @@ While steps are missing, the bar has fewer parts and the last page says "Create 
 | `PUT /general-settings` | `onboarding` | every field, `onboarding` included | `200`, `400`, `403` | the person at the computer or a device with full access; a limited device `403` |
 | `GET /plugins` | - | each plugin, with `onboarding` when its manifest has it | `200`, `401` | as today, others `401` |
 | `POST /providers/models` | as today | as today, with `status` and `timedOut` | `200`, `400`, `403` | as today, a limited device `403` |
+| `PUT /workspace-settings` | `workFolder` (and the fields it has today) | every field of the workspace settings | `200`, `400`, `403` | as today: the person at the computer or a device with full access; a limited device `403` |
+| `GET /harness-home` | - | `{ home, source, readOnly, pending, restartRequired, error, defaultHome }` | `200`, `401`, `403` | the person at the computer or a device with full access; a limited device `403` |
+| `PUT /harness-home` | `{ path }` | the same state, with `restartRequired: true` | `200`, `400`, `403` | the person at the computer or a device with full access; a limited device `403` |
 
 ## Landing
 
@@ -149,6 +157,7 @@ While steps are missing, the bar has fewer parts and the last page says "Create 
 | 2. Step of a plugin | slot `onboarding.step`; `interface OnboardingStepHooks { complete(): Promise<boolean>; action?(): Signal<{ label: string; busy: boolean; run(): void } \| null>; status?(): Signal<{ kind: "busy" \| "ok"; text: string } \| null>; leave?(): Promise<string>; closed?(): void }`; `props`: `skippable?: true`, `required?: true` (only `providers.onboarding`); ids and orders `providers.onboarding` 10, `core.onboarding` 20, `workspaces.onboarding` 30 | a new decorator or a registry of steps: `@panel` with `hooks` already carries both data and functions, and gives order, texts and life with the plugin |
 | 3. Shown in the onboarding | `decaf.plugin.onboarding`: `{ "order": 10, "optional": true, "selected": true, "title": { "en": "Terminal", "pt": "Terminal" }, "description": { "en": "...", "pt": "..." } }`; no `optional` means information only, no `selected` means not ticked, absent block means not listed; `title.en` is required, at most 40 characters, a description at most 80; an invalid block is ignored with one warning | texts in the i18n of each plugin: the office plugin has no `src/ui`, and the texts have to exist while the plugin is off. A list in a component: the core would know the plugins |
 | 4. Library | `<ng-content select="[wizardActions]" />` in the paged row of buttons of `ngx-decaf-crud-wizard`, between Back and Next, with no wrapper when nothing is projected | an input with a list of extra buttons: it needs a state, an event and a status for each, and the consumer already has components for them |
+| 5. Global folder choice | one owner `harness-home` resolves the folder at start: `HARNESS__HOME` (non-empty) wins and the field is read only, else the stored choice in the OS config folder (`$XDG_CONFIG_HOME/decaf-harness/home.json`, `%APPDATA%\decaf-harness\home.json`, `~/Library/Application Support/decaf-harness/home.json`): `{ "version": 1, "home": "<absolute path>", "active": "<absolute path>", "lastError"?: { "message": string, "at": number } }`, else `~/.decaf-harness`; `GET /harness-home` reads `{ home, source: "env" \| "choice" \| "default", readOnly, pending, restartRequired, error, defaultHome }`, `PUT /harness-home` stores `{ "path" }` as the next choice; at the next start the content of `active` is copied to `home` through a sibling staging folder, verified (entry, type, mode, size and SHA-256 of every file; link target of every link), renamed into `home` and only then used; the old folder stays | applying the copy while the server runs, or a pointer inside the folder itself: the key of the secrets and the plugins live there, a half-copied folder would lose them, and `HARNESS__HOME` has to win before anything reads it |
 
 - Nothing else in this change is hard to reverse
 
@@ -283,6 +292,38 @@ The window opens by itself when it should, and only then.
 
 **Open questions:** none - all resolved or logged above.
 
+### S5: The work folder and the global folder (owner, 2026-12-27, 19:50) (P1)
+
+The work folder of the AI is real, and the global folder of the harness can be chosen and moves at the next start.
+
+**Acceptance Criteria**
+
+53. WHEN the step "Your first workspace" opens THEN the system SHALL show the field "Work folder" filled with the stored `WorkspaceSettings.workFolder` or `workdocs/ai`, editable, with its helper line and placeholder, as in `design/pictures/18-workspace-work-folder-1440-dark.png` (AC 53)
+54. WHEN the person presses "Create and start" THEN the system SHALL store `workFolder` through `PUT /workspace-settings` (empty → `workdocs/ai`), then the approval mode, then create the workspace; IF `PUT /workspace-settings` answers `400` THEN the system SHALL stay, show the text under the field, focus it and create no workspace (AC 54)
+55. IF `workFolder` of `PUT /workspace-settings` is not a relative path inside the workspace (absolute, drive prefix, `.`, `..`, empty segment) THEN the server SHALL answer `400` and store nothing; a valid relative path answers `200` (AC 55)
+56. WHEN a turn of a conversation of a workspace builds its system prompt THEN the system SHALL include the absolute work folder `<workspace>/<workFolder>` and tell the model it is for documents, plans and specs, relative to the workspace root, created on first write (AC 56)
+57. WHEN a skill exists at `<workspace>/<workFolder>/skills/<name>/SKILL.md` THEN the skill catalog SHALL list it in the `project` layer (rank 100) and load it; the setting change and a new workspace are picked up without a restart (AC 57)
+58. The system SHALL NOT create `<workspace>/<workFolder>` when the workspace is created or the setting is saved; it SHALL exist after the AI first writes a file there with `fs_write` (AC 58)
+59. WHEN the server starts THEN the system SHALL resolve the global folder as `HARNESS__HOME` (non-empty) else the stored choice in the OS config folder else `~/.decaf-harness`, and every reader (secrets key, plugins, commands, skills, externals, instructions) SHALL use it; with `HARNESS__HOME` set, `GET /harness-home` SHALL answer `readOnly: true` (AC 59)
+60. WHEN the person calls `PUT /harness-home` with `{ path }` THEN the system SHALL validate: absolute path, empty or new folder only, never inside a registered workspace, not inside the current folder or around it, the server folder guards (protected places, allowed roots), and SHALL refuse with `400` and store nothing when one fails; a valid path SHALL answer `200` with `restartRequired: true`, store the choice outside the folder, and leave the folder in use untouched until the restart (AC 60)
+61. WHEN the server starts with a stored choice different from the folder in use THEN it SHALL copy the content to the new folder keeping modes, verify type, mode, size and content of every entry, then rename it into place and use it; the old folder SHALL remain with the same content (AC 61)
+62. IF the copy fails or is interrupted before the rename THEN the server SHALL keep using the old folder, record the reason, answer `error` on `GET /harness-home`, leave the new folder empty or absent, and never delete content of the old folder (AC 62)
+63. WHEN `GET /harness-home` is called THEN the system SHALL answer `{ home, source, readOnly, pending, restartRequired, error, defaultHome }`; WHEN a limited device calls `PUT /harness-home` THEN the system SHALL answer `403`; a device with full access answers as the person at the computer (AC 63)
+64. The step "Your first workspace" SHALL draw the "Global folder" row closed by default with its path and "Alterar", and its open, refused, read-only and waiting-for-restart states, dark only because the onboarding is always dark, as in `design/pictures/18-workspace-work-folder-1440-dark.png`, `design/pictures/19-global-folder-open-1440-dark.png`, `design/pictures/20-global-folder-refused-1440-dark.png`, `design/pictures/21-global-folder-readonly-1440-dark.png` and `design/pictures/22-global-folder-restart-1440-dark.png` (AC 64)
+65. WHEN Settings, General is opened THEN the system SHALL draw the same "Global folder" row in the light and dark palettes, closed, open and read-only, as in `design/pictures/23-settings-global-folder-closed-1440-light.png`, `design/pictures/23-settings-global-folder-closed-1440-dark.png`, `design/pictures/24-settings-global-folder-open-1440-light.png`, `design/pictures/24-settings-global-folder-open-1440-dark.png`, `design/pictures/25-settings-global-folder-readonly-1440-light.png` and `design/pictures/25-settings-global-folder-readonly-1440-dark.png` (AC 65)
+66. WHEN a start finished copying to the chosen folder THEN the desktop app SHALL offer to restart it, and the shell SHALL follow the same owner for its door 2 `home` folder; `desktop/**` is not changed by this slice and the lines the shell needs are written in `workdocs/ai/reports/onboarding-lines-folders.md` (AC 66)
+
+**Assumptions (S5)**
+
+| Assumption | Chosen default | Rationale | Confirmed? |
+| --- | --- | --- | --- |
+| Light drawings of the new onboarding states | not drawn: the onboarding is always dark | the owner's later decision of 19:35 (AC 10, AC 52) makes the light states no longer states; Settings > General is drawn light and dark | y - owner, 2026-12-27, 19:35 |
+| Where the choice is kept | the OS config folder (`decaf-harness/home.json`), outside the folder itself | the order says "outside the folder itself, by the conventions of the system"; `XDG_CONFIG_HOME`/`APPDATA`/`Library/Application Support` are those conventions | n |
+| Failing copy keeps trying | the next start tries the copy again while the choice stays stored; the error stays visible until a copy succeeds or the choice changes | the old folder keeps working, and a fixed permissions problem does not need the choice typed again | n |
+| The open edit of the global folder | a full path text field; no folder browser | the browser component belongs to the workspaces plugin and a row shared with Settings cannot depend on it | n |
+
+
+
 ## Differences from the source
 
 None - the product matches the source
@@ -293,3 +334,4 @@ None - the product matches the source
 - `design/onboarding.html`, `design/pictures/` and `design/SPEC.md` - binding - every state, measure and text. Drawn from the approved layout (`design/mock/`) with the fonts, logo, icons, colours and components of the application, which the owner said were provisional there; section 9 of `design/SPEC.md` lists what changed from it
 - `TICKET-22-12-2026-57` - reference - the order save, default, continue; the separate reason when only the last part fails; the cases of the earlier page
 - the README of `DcfCrudWizardComponent` - reference - page event and page gate
+- order of the owner, 2026-12-27, 19:50 (`workdocs/ai/reports/onboarding-folders-order.md`) - binding - the work folder field and the effect of `WorkspaceSettings.workFolder`; the global folder of the harness, its owner at start, the copy at the next start and the row in the onboarding and in Settings

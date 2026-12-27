@@ -9,6 +9,9 @@ Run provider: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/providers/s
 Run workspace: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/onboarding*.spec.ts' '../../../plugins/workspaces/src/ui/**/folder-browser*.spec.ts' '../../../plugins/workspaces/src/ui/**/harness-new-workspace-dialog*.spec.ts'`
 Run first: `NO_COLOR=1 npm run test:frontend -- '**/onboarding.guard.spec.ts' '**/main.component.spec.ts'`
 Run path: `npx vitest run tests/integration/server/onboarding.test.ts --reporter=verbose`
+Run folders: `npx vitest run tests/unit/core/workspace/work-folder.test.ts tests/unit/core/home/harness-home.test.ts tests/unit/plugins/workspaces/workspace-settings.test.ts --reporter=verbose`
+Run folders path: `npx vitest run tests/integration/server/folders.test.ts --reporter=verbose`
+Run home row: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/components/home-row/*.spec.ts'`
 Plan: `.specs/features/onboarding/plan.md`
 
 A test that does not exist yet is written by its slice, in the file and with the title given here. One run at a time, from the root. No proof uses a real key, a real provider or a real CLI: the providers are answered by a local server, `claude` by the program of test that `tests/integration/server/cli-provider.*` already has.
@@ -215,6 +218,62 @@ Proof: run theme | ✓ keeps light when light was stored
 Proof: run theme | ✓ stores system and follows it when chosen, and keeps light and dark as chosen
 Proof: run window | ✓ the window is always dark, with no theme selector
 
+### S5 - The work folder and the global folder
+
+**C59** - The "Work folder" field of step 3 starts at the stored setting or `workdocs/ai`, is editable and matches `design/pictures/18-workspace-work-folder-1440-dark.png` (AC 53, AC 64)
+Proof: run workspace | ✓ the work folder starts at the stored value
+Proof: browser - open step 3 on a new server, save `18-workspace-work-folder-1440-dark.running.png`
+
+**C60** - Create stores `workFolder` before the approval mode before creating the workspace; a `400` keeps the page, shows the text under the field, focuses it and creates no workspace (AC 54)
+Proof: run workspace | ✓ stores the work folder before creating the workspace
+Proof: run workspace | ✓ says why the work folder was refused
+
+**C61** - `PUT /workspace-settings` accepts a relative `workFolder` and answers `400` with nothing stored for absolute, drive prefix, `.`, `..` and empty segments (AC 55)
+Proof: run folders | ✓ refuses an invalid work folder with 400 and stores nothing
+Proof: run folders path | ✓ refuses a limited device with 403 and allows a full one
+
+**C62** - The system prompt of a conversation of a workspace names the absolute work folder for documents, plans and specs (AC 56)
+Proof: run folders | ✓ names the work folder in the workspace prompt section
+
+**C63** - A skill under `<workspace>/<workFolder>/skills` is listed in the `project` layer and loaded; a setting change and a new workspace appear without a restart (AC 57)
+Proof: run folders | ✓ discovers skills of the work folder in the project layer
+
+**C64** - The work folder is not created when the workspace is created or the setting is saved, and exists after the first `fs_write` (AC 58)
+Proof: run folders | ✓ creates the work folder on the first write and not before
+
+**C65** - The global folder resolves `HARNESS__HOME` then the stored choice then `~/.decaf-harness`, and every reader uses it; with the variable set the state is read-only (AC 59)
+Proof: run folders | ✓ resolves the folder in the order env then choice then default
+
+**C66** - `PUT /harness-home` stores a valid new or empty folder outside every workspace with `restartRequired: true`, refuses empty, relative, non-empty, inside a workspace, nested and protected paths with `400` and stores nothing; `GET`/`PUT /harness-home` answer `401` without the credential, `403` to a limited device and `200` to a full one (AC 60, AC 63)
+Proof: run folders | ✓ chooses a new folder only when it is new or empty and not inside a workspace
+Proof: run folders path | ✓ refuses a limited device with 403 and allows a full one
+Proof: run folders path | ✓ reads the home state and refuses a missing credential with 401
+Proof: run folders path | ✓ refuses an invalid folder with 400 and stores nothing
+Proof: run folders path | ✓ answers 200 and waits for a restart when a valid folder is chosen
+
+**C67** - The next start copies the content keeping file, directory and link entries and modes, verifies them, renames into place and uses the new folder; the old folder stays (AC 61)
+Proof: run folders | ✓ copies the content keeping modes and verifies it before using the new folder
+
+**C68** - A failed or interrupted copy keeps the old folder in use, records the reason and leaves the new folder unused and the old content intact (AC 62)
+Proof: run folders | ✓ keeps the old folder when the copy fails or is interrupted
+Proof: run folders path | ✓ the server killed in the middle of the copy keeps the old folder
+
+**C69** - `GET /harness-home` answers `{ home, source, readOnly, pending, restartRequired, error, defaultHome }` for every state (AC 63)
+Proof: run folders | ✓ reports the state of the global folder
+
+**C70** - The global folder row of step 3 matches `design/pictures/18-workspace-work-folder-1440-dark.png`, `design/pictures/19-global-folder-open-1440-dark.png`, `design/pictures/20-global-folder-refused-1440-dark.png`, `design/pictures/21-global-folder-readonly-1440-dark.png` and `design/pictures/22-global-folder-restart-1440-dark.png` (AC 64)
+Proof: browser - open step 3 with the row closed, open, refused, read-only by the environment variable and waiting for a restart, save `18-workspace-work-folder-1440-dark.running.png`, `19-global-folder-open-1440-dark.running.png`, `20-global-folder-refused-1440-dark.running.png`, `21-global-folder-readonly-1440-dark.running.png` and `22-global-folder-restart-1440-dark.running.png`
+
+**C71** - The global folder row of Settings, General matches `design/pictures/23-settings-global-folder-closed-1440-light.png`, `design/pictures/23-settings-global-folder-closed-1440-dark.png`, `design/pictures/24-settings-global-folder-open-1440-light.png`, `design/pictures/24-settings-global-folder-open-1440-dark.png`, `design/pictures/25-settings-global-folder-readonly-1440-light.png` and `design/pictures/25-settings-global-folder-readonly-1440-dark.png` (AC 65)
+Proof: browser - open Settings, General in light and dark with the row closed, open and read-only, save `23-settings-global-folder-closed-1440-light.running.png`, `23-settings-global-folder-closed-1440-dark.running.png`, `24-settings-global-folder-open-1440-light.running.png`, `24-settings-global-folder-open-1440-dark.running.png`, `25-settings-global-folder-readonly-1440-light.running.png` and `25-settings-global-folder-readonly-1440-dark.running.png`
+
+**C72** - The desktop shell lines say how door 2 `home` follows the owner, and the row component draws its closed, open, read-only, refused and waiting-for-restart states (AC 66)
+Proof: run home row | ✓ draws the global folder row closed and open
+Proof: run home row | ✓ shows the read-only state set by the environment variable
+Proof: run home row | ✓ says that a saved change waits for a restart
+Proof: run home row | ✓ shows the reason of a refused folder and of a failed copy
+Proof: `grep -q "door 2" workdocs/ai/reports/onboarding-lines-folders.md`
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -222,7 +281,18 @@ Proof: run window | ✓ the window is always dark, with no theme selector
 | `PUT /general-settings` statuses (3) | 200 C23 · 400 C23 · 403 C23 | - |
 | `GET /plugins` statuses (2) | 200 C27 · 401 C27 | - |
 | `POST /providers/models` statuses (3) | 200 C40 · 400 C40 · 403 C40 | - |
-| one-way doors (4) | progress C23 · step of a plugin C7 · block of the manifest C22 · region of the library C1 | - |
+| one-way doors (5) | progress C23 · step of a plugin C7 · block of the manifest C22 · region of the library C1 · global folder choice C67 | - |
+| `PUT /workspace-settings` statuses (3) | 200 C60 · 400 C61 · 403 C61 | - |
+| `GET /harness-home` statuses (3) | 200 C69 · 401 C66 · 403 C66 | - |
+| `PUT /harness-home` statuses (3) | 200 C66 · 400 C66 · 403 C66 | - |
+| resolution order of the global folder (3) | env C65 · choice C65 · default C65 | - |
+| choice refusals (6) | empty C66 · relative C66 · not empty C66 · inside a workspace C66 · nested C66 · protected C66 | - |
+| copy entries (3) | file C67 · directory C67 · link C67 | - |
+| copy failures (2) | failed C68 · interrupted C68 | - |
+| workFolder refusals (5) | absolute C61 · drive C61 · dot C61 · dotdot C61 · empty segment C61 | - |
+| work folder effect (3) | prompt C62 · skills C63 · first write C64 | - |
+| source controls: step 3 global row (5) | closed C70 · open C70 · refused C70 · read-only C70 · restart C70 | - |
+| source controls: settings global row (3) | closed C71 · open C71 · read-only C71 | - |
 | values of `onboarding` (4) | empty C52 · step C52 · done C52 · unknown step C53 | - |
 | hooks of a step (4) | complete C7 · action C36 · status C37 · leave C48 | - |
 | states of Claude Code (7) | asking C28 · ready C29 · absent C33 · signed out C33 · to renew C33 · no answer C33 · no model C33 | - |
@@ -241,15 +311,15 @@ Proof: run window | ✓ the window is always dark, with no theme selector
 
 ## Swept
 
-- validation: C22, C23, C34
-- failure modes: C20, C38, C43, C49, C54, C55
-- idempotency: C7, C43, C48, C55
-- authorization: C23, C27, C40, C54
-- concurrency: C7, C41
-- data lifecycle: C23, C45, C57
-- dependency failure: C33, C38, C52
-- state transitions: C7, C52, C53, C55, C57
-- observability: C22, C45
+- validation: C22, C23, C34, C61, C66
+- failure modes: C20, C38, C43, C49, C54, C55, C60, C68
+- idempotency: C7, C43, C48, C55, C65
+- authorization: C23, C27, C40, C54, C66
+- concurrency: C7, C41, C68
+- data lifecycle: C23, C45, C57, C67
+- dependency failure: C33, C38, C52, C68
+- state transitions: C7, C52, C53, C55, C57, C65, C67
+- observability: C22, C45, C69
 
 ## Handoff
 

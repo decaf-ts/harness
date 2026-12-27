@@ -87,6 +87,8 @@ The button of the library writes each word with a capital: every button of the w
   - At 390 wide there is no sideways scroll; the breadcrumb cuts its middle.
   - The new-workspace dialog draws the same component under its path field.
 - Name and approval mode side by side; under the mode, the text of the chosen one.
+- Work folder (owner, 2026-12-27, 19:50): a field under the name and approval mode, full width, label "Pasta de trabalho", filled with the stored `WorkspaceSettings.workFolder` (default `workdocs/ai`), editable; one line below it says what it is ("Onde a IA guarda documentos, planos e especificações, relativo ao workspace. Criado quando a IA escreve ali pela primeira vez."). It stores `workFolder` in the workspace settings together with the approval mode before the workspace is created; a refused value shows its text under the field and creates no workspace.
+- Global folder row (owner, 2026-12-27, 19:50): below the work folder, a row closed by default: label "Pasta global", the current folder path in the monospace token font as text, one line of description, and the button "Alterar" at the right. "Alterar" opens the row: a full-width folder path field (the full path is typed; the row has no folder browser) and the buttons "Salvar" (primary) and "Cancelar" (clear). While the environment variable `HARNESS__HOME` sets the folder, the row shows the path and the sentence "Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui." with no "Alterar". After a save the row says "Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá." and shows both the folder in use and the folder of the next start. A refused path shows its text under the field; a failed copy of the next start shows an alert under the path. The same row is drawn in Settings > General, in the general tab, under the preferences card (drawing `23` to `28`).
 
 ## 6. Texts
 
@@ -129,6 +131,11 @@ Keys start with `onboarding.` and live in the i18n of the plugin that draws them
 | Examples | /path/to/folder · e.g. My project | /caminho/da/pasta · ex.: Meu projeto |
 | Next | Creating the workspace… | Criando o workspace… |
 | Row in Settings, General | First-run setup · Opens the three steps of the first start again. · Open | Configuração inicial · Abre de novo os três passos do primeiro uso. · Abrir |
+| Work folder field (step 3 and Settings) | Work folder · Where the AI keeps documents, plans and specs, relative to the workspace. Created when the AI first writes there. · `workdocs/ai` | Pasta de trabalho · Onde a IA guarda documentos, planos e especificações, relativo ao workspace. Criado quando a IA escreve ali pela primeira vez. · `workdocs/ai` |
+| Global folder row | Global folder · Commands, skills, plugins, downloads and the key of the secrets. Changing it takes effect when the app restarts. · Change · New folder · Save · Cancel | Pasta global · Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar. · Alterar · Nova pasta · Salvar · Cancelar |
+| Global folder, read-only | Set by the environment variable HARNESS__HOME; it cannot be changed here. | Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui. |
+| Global folder, waiting for restart | Saved. It takes effect when the app restarts. The current folder stays in use until then. · In use · After restart | Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá. · Em uso · Depois de reiniciar |
+| Global folder, failed copy | Could not switch to {path}: {reason}. The current folder stays in use. | Não foi possível mudar para {path}: {reason}. A pasta atual continua em uso. |
 
 The approval modes and their texts are the keys that exist, `harness.workspace.approval.{mode,description}.*`; those of the folder browser, `harness.workspaces.field.*`. The types of API come from `PROVIDER_PROTOCOLS` and are not translated.
 
@@ -167,6 +174,14 @@ The approval modes and their texts are the keys that exist, `harness.workspace.a
 | Folder, 403 | This folder is protected. Choose the folder of a project. | Esta pasta é protegida. Escolha a pasta de um projeto. | under the field |
 | Folder, 400 | This folder does not exist, or it is a file. | Esta pasta não existe ou é um arquivo. | under the field |
 | End not stored | It could not be saved. Try again. | Não foi possível salvar. Tente de novo. | alert |
+| Work folder invalid | Use a relative path inside the workspace. | Use um caminho relativo dentro do workspace. | under the field |
+| Global folder empty | Type the folder path. | Informe o caminho da pasta. | under the field |
+| Global folder relative | Type the full path of the folder. | Informe o caminho completo da pasta. | under the field |
+| Global folder not empty | Choose a new or empty folder. | Escolha uma pasta nova ou vazia. | under the field |
+| Global folder inside a workspace | This folder is inside a workspace. Choose another folder. | Esta pasta está dentro de um workspace. Escolha outra pasta. | under the field |
+| Global folder protected | This folder is protected. Choose another folder. | Esta pasta é protegida. Escolha outra pasta. | under the field |
+| Global folder read-only | Set by the environment variable HARNESS__HOME. | Definida pela variável de ambiente HARNESS__HOME. | under the field |
+| Global folder failed copy | Could not switch to {path}: {reason}. The current folder stays in use. | Não foi possível mudar para {path}: {reason}. A pasta atual continua em uso. | alert |
 | Any other | It failed: {reason} | Falhou: {reason} | alert |
 
 401 or 403 of our own server, on any call, means a credential of the harness and not of the provider: the reason is the one of the server, never "refused the key". The test of the provider always answers 200 with its own `status`.
@@ -196,3 +211,11 @@ The approval modes and their texts are the keys that exist, `harness.workspace.a
 | "Verificar de novo" of normal size, no command | small, with the command and Copy | asked: say what to do |
 | "OpenAI Completions" | "OpenAI Chat Completions" | the name the option has in the application |
 | Theme selector under the card, light states | no theme selector; the window is always dark, and the dark pictures are the reference (owner, 2026-12-27, 19:35) | the owner asked for dark as the default theme of the application; the window keeps the person's theme untouched when it is left |
+
+## 10. The work folder and the global folder (owner, 2026-12-27, 19:50)
+
+Drawing: `folders.html` in this folder (real size; `?state=<name>&theme=<light|dark>` chooses the state). Pictures: `pictures/18-workspace-work-folder-1440-dark.png` (step 3 with the work folder field and the global folder row closed), `pictures/19-global-folder-open-1440-dark.png`, `pictures/20-global-folder-refused-1440-dark.png`, `pictures/21-global-folder-readonly-1440-dark.png`, `pictures/22-global-folder-restart-1440-dark.png` (the onboarding row in its other states: the onboarding is always dark, so these four are dark only), and `pictures/23-settings-global-folder-closed-1440-light.png`, `23-settings-global-folder-closed-1440-dark.png`, `24-settings-global-folder-open-1440-light.png`, `24-settings-global-folder-open-1440-dark.png`, `25-settings-global-folder-readonly-1440-light.png`, `25-settings-global-folder-readonly-1440-dark.png` (the same row in Settings > General, light and dark). A `-390-` set of the step with the new fields is not drawn: the layout is one column below 640, as the rest of the step.
+
+**Work folder field**: full width under the name and mode row, in the step content column (`flex flex-col gap-4`): label 14/20 medium, input 36 (`--dcf-control-height`, 42 on a touch screen), helper text 12 muted below it, placeholder `workdocs/ai`.
+
+**Global folder row**: a bordered card row of the card surface: radius 8, padding 12, border `--dcf-harness-color-border`, background `--dcf-harness-interactive-hover`; label 14 medium, description 12 muted below it. Closed: the path in `font-mono!` 12 on `--dcf-harness-alias-code-bg` with radius 6, at the left under the description; "Alterar" (outline, small) at the right, aligned with the label. Open: under the label and description a field "Nova pasta" (full path, placeholder `/home/you/harness-home`), then the line of description of the change ("Passa a valer quando o app reiniciar. A pasta atual continua onde está.") as the helper text, then the buttons "Salvar" (primary) and "Cancelar" (clear), at the left below the field; a refusal shows its text under the field. Read-only: the path and the sentence of the environment variable, in muted 12, no button. Waiting for restart: the path in use and the next one in two `font-mono!` lines with their labels "Em uso" and "Depois de reiniciar"; a failed copy shows an alert (`ngx-decaf-alert color="danger"`) with the reason under the description. In Settings > General the row sits in the "Workspace" group's card above the form fields, with the same measure.
