@@ -159,12 +159,14 @@ stateDiagram-v2
 | Part | Size | How |
 | --- | --- | --- |
 | Built page | 22 MB, 4.6 MB as xz | production build |
-| Server, plugins and plugin SDK, ES modules, no maps | 19 MB, 5.1 MB as xz | copy of the builds on disk |
+| Server, plugins, carried packages and plugin SDK, ES modules, no maps | 51 MB (server 15 MB, plugins 11 MB, carried packages 25 MB, SDK 0.2 MB) | copy of the builds on disk and of the carried packages from `node_modules` |
 | Node 24.24.0 `linux-x64` `.tar.xz` | 32.3 MB to download (`.tar.gz` is 58.5 MB) | size given by the server |
-| Third-party packages | 278 packages, 62.3 MB to download, 294 MB on disk | trimmed lock resolved, each file fetched and counted |
+| Third-party packages | 427 registry packages in the lock (39 workspaces; `npm ci` adds 448 packages), 62.1 MB to download, 321 MB on disk | `npm ci --omit=dev --omit=optional --ignore-scripts` with the pinned Node and a fresh cache; tarballs counted from the npm cache (62,098,063 bytes), `node_modules` measured with `du -sb` (320,675,233 bytes) |
 | Program of the shell | not measured, does not exist yet | criterion 40 holds the total |
 
-Install scripts do not run: `node-pty` brings its binary, and the script of `@decaf-ts/for-os` only builds an icon for a tray the harness does not use, not the voice model. The trimmed lock has no Angular package. It leaves out optional packages: one of them alone, a ready binary of a provider CLI, has 326 MB on disk, and the harness uses the CLI installed by the person.
+Install scripts do not run: `node-pty` brings its binary, and the script of `@decaf-ts/for-os` only builds an icon for a tray the harness does not use, not the voice model. The trimmed lock has no Angular package. It leaves out optional packages: one of them alone, a ready binary of a provider CLI, has 326 MB on disk, and the harness uses the CLI installed by the person. The cloud SDKs (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@azure/identity`, `@azure/storage-blob`, `@google-cloud/storage`) travel as normal dependencies because `@decaf-ts/integrations` imports its blob providers statically; the carried copies of `@decaf-ts/for-nest` and `@decaf-ts/integrations` replace their registry tarballs until those are published.
+
+First start footprint, measured again with the carried packages: unpacked Node 202 MB + pack copy 73 MB + `node_modules` 321 MB = 596 MB in the data folder; the npm cache 63 MB and the Node archive 31 MB in the cache folder bring the peak to about 690 MB. 1 GB (criterion 20) still holds, with about 310 MB to spare.
 
 ## Surface
 

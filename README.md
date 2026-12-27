@@ -124,7 +124,7 @@ The desktop app for Linux opens Decaf Harness in its own window, with no reposit
 ```bash
 npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
 node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
-node desktop/scripts/build-deb.mjs   # builds decaf-harness_<version>_amd64.deb
+npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb
 sudo apt install ./decaf-harness_<version>_amd64.deb
 ```
 
@@ -133,6 +133,8 @@ sudo apt install ./decaf-harness_<version>_amd64.deb
 - `${XDG_DATA_HOME:-~/.local/share}/decaf-harness/{home,db,work,webview,runtime,app,instance.lock}` — server home, persisted sessions and settings, the working folder, the WebView data, the downloaded Node runtime, the prepared code (`app/<id>`) and the instance lock;
 - `${XDG_CACHE_HOME:-~/.cache}/decaf-harness/{npm,downloads}` — the npm cache and the downloaded packages;
 - `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/log/desktop.log` — the shell log (masked, `0600`, at most 5 MB; the previous log is kept as `desktop.1.log`).
+
+**Carried packages.** Two packages of ours travel in the pack from this repository's `node_modules` until the registry publishes the same build: `@decaf-ts/for-nest` (runtime controller routing, `RuntimeControllerInvoker`, not yet in the published 1.2.0 tarball) and `@decaf-ts/integrations` (the embedded-IPv6 link-local address fix in `web/allowlist.js`, not yet in the published 1.8.1 tarball). `desktop/runtime.json` lists them under `carried`, each with a one-line reason; `pack.mjs` copies each one as npm publishes it (its `files`, licence included, without source maps, nested `node_modules` or `.env` files) into `pack/server/carried/` as a workspace, so the lock and `npm ci` use that copy, and prints a `carried until published: …` line. Every other `@decaf-ts/*` package the pack takes from the registry is compared with the tarball of the lock; a difference that is not in the list makes the pack fail naming the package. To leave the list, when the registry publishes the matching build: remove the entry from `carried` in `desktop/runtime.json`, run `node desktop/scripts/pack.mjs --write-lock` and pack again; the pack refuses a `carried` entry that already matches the registry tarball as no longer needed.
 
 **Update.** Install a newer `.deb` over the old one. A running app keeps the version it started with; after "Quit" the next start prepares the new code, keeps every setting and conversation, and deletes the older code only after the new one answered. When the new code cannot be prepared and the older folder is complete, the older one starts and the log says why.
 

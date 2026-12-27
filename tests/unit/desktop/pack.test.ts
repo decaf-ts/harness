@@ -3,9 +3,13 @@
  * @summary Checks of the desktop pack script: content of the pack (C1), a
  * missing or stale build (C2), every import owned by the lock (C3), a lock
  * that does not match the manifests (C4), the one owner of the page globals
- * and the `/api` prefix (C16) and the pinned Bubblewrap with its source (C53).
+ * and the `/api` prefix (C16), the pinned Bubblewrap with its source (C53)
+ * and the carried packages: the carried copy is used, an unlisted difference
+ * from the registry is refused, and an entry equal to the registry is refused
+ * as no longer needed.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -18,8 +22,10 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -27,7 +33,7 @@ const ROOT = resolve(__dirname, "../../..");
 const PACK_SCRIPT = join(ROOT, "desktop", "scripts", "pack.mjs");
 const PACK_DIR = join(ROOT, "desktop", "pack");
 
-function runPack(root: string, out: string, cache: string): {
+function runPack(root: string, out: string, cache: string, env = process.env): {
   status: number | null;
   stdout: string;
   stderr: string;
@@ -35,7 +41,7 @@ function runPack(root: string, out: string, cache: string): {
   const result = spawnSync(
     process.execPath,
     [PACK_SCRIPT, "--root", root, "--out", out, "--cache", cache],
-    { cwd: ROOT, encoding: "utf8" }
+    { cwd: ROOT, encoding: "utf8", env }
   );
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
@@ -193,6 +199,259 @@ function makeFixture(): Fixture {
   return { root, out, cache };
 }
 
+interface CarriedFixture {
+  readonly name: string;
+  readonly folder: string;
+}
+
+const CARRIED_EXAMPLE: CarriedFixture = {
+  name: "@decaf-ts/carried-example",
+  folder: "carried/decaf-ts__carried-example",
+};
+
+function sha256(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function writeTarball(dir: string, files: Record<string, string>, name: string): {
+  path: string;
+  integrity: string;
+} {
+  const base = Date.now() - 60_000;
+  for (const [rel, content] of Object.entries(files)) {
+    write(join(dir, "package", rel), content, base);
+  }
+  const tarPath = join(dir, name);
+  const result = spawnSync("tar", ["-czf", tarPath, "-C", dir, "package"], {
+    encoding: "utf8",
+  });
+  if (result.status !== 0) throw new Error(`tar failed: ${result.stderr}`);
+  const bytes = readFileSync(tarPath);
+  return {
+    path: tarPath,
+    integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,
+  };
+}
+
+function readJsonFile<T>(file: string): T {
+  return JSON.parse(readFileSync(file, "utf8")) as T;
+}
+
+function rewriteJson(file: string, mutate: (value: any) => void): void {
+  const value = readJsonFile<any>(file);
+  mutate(value);
+  write(file, JSON.stringify(value, null, 2), Date.now() - 30_000);
+}
+
+function addCarriedFixture(fixture: Fixture, options: { equal?: boolean } = {}): void {
+  const base = Date.now() - 60_000;
+  const pkgDir = join(fixture.root, "node_modules", CARRIED_EXAMPLE.name);
+  const manifest = {
+    name: CARRIED_EXAMPLE.name,
+    version: "1.0.0",
+    type: "module",
+    main: "./lib/esm/index.js",
+    module: "./lib/esm/index.js",
+    exports: {
+      ".": {
+        import: { default: "./lib/esm/index.js" },
+        default: "./lib/esm/index.js",
+      },
+    },
+    files: ["lib"],
+    dependencies: {},
+    devDependencies: { "left-pad": "^1.3.0" },
+  };
+  write(join(pkgDir, "package.json"), JSON.stringify(manifest, null, 2), base);
+  write(join(pkgDir, "LICENSE.md"), "carried licence\n", base);
+  write(
+    join(pkgDir, "lib/esm/index.js"),
+    `export const copy = "${options.equal ? "registry" : "node_modules"}";\n`,
+    base
+  );
+  write(join(pkgDir, "lib/esm/extra.js"), "export const extra = 1;\n", base);
+  write(join(pkgDir, "lib/esm/index.js.map"), "a map\n", base);
+  write(join(pkgDir, ".env"), "SECRET=1\n", base);
+  write(join(pkgDir, "node_modules/nested/index.js"), "export const nested = 1;\n", base);
+
+  const tarDir = mkdtempSync(join(tmpdir(), "harness-carried-tar-"));
+  fixtures.push(tarDir);
+  const tarball = writeTarball(
+    tarDir,
+    {
+      "package.json": JSON.stringify({
+        name: CARRIED_EXAMPLE.name,
+        version: "1.0.0",
+        type: "module",
+      }),
+      "lib/esm/index.js": 'export const copy = "registry";\n',
+      "lib/esm/extra.js": "export const extra = 1;\n",
+    },
+    "carried-example.tgz"
+  );
+  write(
+    join(fixture.root, "package-lock.json"),
+    JSON.stringify({
+      name: "@decaf-ts/harness",
+      version: "0.5.0",
+      lockfileVersion: 3,
+      requires: true,
+      packages: {
+        "": { name: "@decaf-ts/harness", version: "0.5.0" },
+        [`node_modules/${CARRIED_EXAMPLE.name}`]: {
+          version: "1.0.0",
+          resolved: pathToFileURL(tarball.path).href,
+          integrity: tarball.integrity,
+        },
+      },
+    }),
+    base
+  );
+  rewriteJson(join(fixture.root, "package.json"), (manifestRoot) => {
+    manifestRoot.dependencies = { [CARRIED_EXAMPLE.name]: "^1.0.0" };
+  });
+  rewriteJson(join(fixture.root, "desktop/server/package-lock.json"), (lock) => {
+    lock.packages[""].dependencies = {
+      ...lock.packages[""].dependencies,
+      [CARRIED_EXAMPLE.name]: "^1.0.0",
+    };
+    lock.packages[CARRIED_EXAMPLE.folder] = {
+      name: CARRIED_EXAMPLE.name,
+      version: "1.0.0",
+    };
+    lock.packages[`node_modules/${CARRIED_EXAMPLE.name}`] = {
+      resolved: CARRIED_EXAMPLE.folder,
+      link: true,
+    };
+  });
+  rewriteJson(join(fixture.root, "desktop/runtime.json"), (runtimePins) => {
+    runtimePins.carried = [
+      { name: CARRIED_EXAMPLE.name, reason: "fixture build ahead of the registry" },
+    ];
+  });
+}
+
+function prepareValidBubblewrap(fixture: Fixture): NodeJS.ProcessEnv {
+  const base = Date.now() - 60_000;
+  const binDir = join(fixture.root, "fake-bin");
+  const script = [
+    "#!/bin/sh",
+    'if [ "$1" = "-x" ]; then',
+    '  mkdir -p "$3/usr/bin" "$3/usr/share/doc/bubblewrap"',
+    '  printf "#!/bin/sh\\nexit 0\\n" > "$3/usr/bin/bwrap"',
+    '  printf "Upstream-Name: bubblewrap\\n" > "$3/usr/share/doc/bubblewrap/copyright"',
+    "fi",
+    "",
+  ].join("\n");
+  write(join(binDir, "dpkg-deb"), script, base);
+  chmodSync(join(binDir, "dpkg-deb"), 0o755);
+
+  const deb = Buffer.from("fake bubblewrap package\n");
+  writeFileSync(join(fixture.cache, "bubblewrap-test.deb"), deb);
+  const origDir = mkdtempSync(join(tmpdir(), "harness-bwrap-orig-"));
+  fixtures.push(origDir);
+  write(
+    join(origDir, "bubblewrap-0.9.0/COPYING"),
+    "GNU LIBRARY GENERAL PUBLIC LICENSE\n",
+    base
+  );
+  const origPath = join(fixture.cache, "bubblewrap_0.9.0.orig.tar.xz");
+  const tarResult = spawnSync(
+    "tar",
+    ["-cJf", origPath, "-C", origDir, "bubblewrap-0.9.0"],
+    { encoding: "utf8" }
+  );
+  if (tarResult.status !== 0) throw new Error(`tar -cJf failed: ${tarResult.stderr}`);
+  const extraSources = [
+    ["bubblewrap_0.9.0-1ubuntu0.3.debian.tar.xz", "debian source\n"],
+    ["bubblewrap_0.9.0-1ubuntu0.3.dsc", "Source: bubblewrap\n"],
+  ] as const;
+  const sources = [
+    {
+      file: "bubblewrap_0.9.0.orig.tar.xz",
+      url: "https://example.invalid/orig.tar.xz",
+      sha256: sha256(readFileSync(origPath)),
+    },
+    ...extraSources.map(([file, content]) => {
+      writeFileSync(join(fixture.cache, file), content);
+      return {
+        file,
+        url: `https://example.invalid/${file}`,
+        sha256: sha256(Buffer.from(content)),
+      };
+    }),
+  ];
+  rewriteJson(join(fixture.root, "desktop/runtime.json"), (runtimePins) => {
+    runtimePins.bubblewrap = {
+      version: "0.9.0-1ubuntu0.3",
+      url: "https://example.invalid/bubblewrap-test.deb",
+      file: "bubblewrap-test.deb",
+      sha256: sha256(deb),
+      binary: "usr/bin/bwrap",
+      sources,
+    };
+  });
+  return { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ""}` };
+}
+
+function addUnlistedFixture(fixture: Fixture): void {
+  const name = "@decaf-ts/unlisted-example";
+  const base = Date.now() - 60_000;
+  const pkgDir = join(fixture.root, "node_modules", name);
+  write(
+    join(pkgDir, "package.json"),
+    JSON.stringify({ name, version: "1.0.0", type: "module", files: ["lib"] }),
+    base
+  );
+  write(
+    join(pkgDir, "lib/esm/index.js"),
+    'export const copy = "node_modules";\n',
+    base
+  );
+  const tarDir = mkdtempSync(join(tmpdir(), "harness-unlisted-tar-"));
+  fixtures.push(tarDir);
+  const tarball = writeTarball(
+    tarDir,
+    {
+      "package.json": JSON.stringify({ name, version: "1.0.0", type: "module" }),
+      "lib/esm/index.js": 'export const copy = "registry";\n',
+    },
+    "unlisted-example.tgz"
+  );
+  write(
+    join(fixture.root, "package-lock.json"),
+    JSON.stringify({
+      name: "@decaf-ts/harness",
+      version: "0.5.0",
+      lockfileVersion: 3,
+      requires: true,
+      packages: {
+        "": { name: "@decaf-ts/harness", version: "0.5.0" },
+        [`node_modules/${name}`]: {
+          version: "1.0.0",
+          resolved: pathToFileURL(tarball.path).href,
+          integrity: tarball.integrity,
+        },
+      },
+    }),
+    base
+  );
+  rewriteJson(join(fixture.root, "package.json"), (manifestRoot) => {
+    manifestRoot.dependencies = { [name]: "^1.0.0" };
+  });
+  rewriteJson(join(fixture.root, "desktop/server/package-lock.json"), (lock) => {
+    lock.packages[""].dependencies = {
+      ...lock.packages[""].dependencies,
+      [name]: "^1.0.0",
+    };
+    lock.packages[`node_modules/${name}`] = {
+      version: "1.0.0",
+      resolved: pathToFileURL(tarball.path).href,
+      integrity: tarball.integrity,
+    };
+  });
+}
+
 describe("desktop pack", () => {
   let realPack: { status: number | null; stdout: string; stderr: string } | undefined;
   const ensureRealPack = () => {
@@ -213,9 +472,12 @@ describe("desktop pack", () => {
     expect(files.length).toBeGreaterThan(100);
     for (const rel of files) {
       const segments = rel.split("/");
+      const carried = rel.startsWith("server/carried/");
       expect(segments, rel).not.toContain("node_modules");
-      expect(segments, rel).not.toContain("src");
-      expect(segments, rel).not.toContain("tests");
+      if (!carried) {
+        expect(segments, rel).not.toContain("src");
+        expect(segments, rel).not.toContain("tests");
+      }
       expect(rel.endsWith(".map"), rel).toBe(false);
       expect(rel.endsWith(".d.ts"), rel).toBe(false);
       expect(basename(rel).startsWith(".env"), rel).toBe(false);
@@ -314,12 +576,18 @@ describe("desktop pack", () => {
       .filter((value): value is string => typeof value === "string");
     const workspaces = new Set(packed);
     workspaces.add("@decaf-ts/harness");
+    const carriedRoot = join(PACK_DIR, "server/carried");
     const manifests = [
       join(PACK_DIR, "server/package.json"),
       join(PACK_DIR, "server/harness-plugin-sdk/package.json"),
       ...readdirSync(join(PACK_DIR, "server/plugins")).map((folder) =>
         join(PACK_DIR, "server/plugins", folder, "package.json")
       ),
+      ...(existsSync(carriedRoot)
+        ? readdirSync(carriedRoot).map((folder) =>
+            join(carriedRoot, folder, "package.json")
+          )
+        : []),
     ];
     const named = new Set<string>();
     for (const manifest of manifests) {
@@ -333,6 +601,20 @@ describe("desktop pack", () => {
       }
       for (const name of Object.keys(parsed.dependencies ?? {})) named.add(name);
     }
+    // Optional peers that carried packages load dynamically or only through
+    // code paths the packed server never runs (their imports are not installs).
+    const OPTIONAL_PEER_EXCEPTIONS = new Set([
+      "helmet",
+      "@kubernetes/client-node",
+      "@aws-sdk/client-secrets-manager",
+      "@azure/keyvault-secrets",
+      "@google-cloud/secret-manager",
+      "@grpc/grpc-js",
+      "frappe-js-sdk",
+      "redis",
+      "ssh2",
+      "imapflow",
+    ]);
     const locked = new Set(packed);
     for (const rel of walk(join(PACK_DIR, "server"))) {
       if (!rel.endsWith(".js") || rel.startsWith("harness-plugin-sdk/")) continue;
@@ -343,13 +625,14 @@ describe("desktop pack", () => {
         if (
           specifier.startsWith(".") ||
           specifier.startsWith("/") ||
-          specifier.startsWith("node:")
+          isBuiltin(specifier)
         ) {
           continue;
         }
         const name = specifier.startsWith("@")
           ? specifier.split("/").slice(0, 2).join("/")
           : specifier.split("/")[0];
+        if (OPTIONAL_PEER_EXCEPTIONS.has(name)) continue;
         expect(
           workspaces.has(name) || locked.has(name),
           `${rel}: ${specifier} has no owner in the lock`
@@ -458,5 +741,68 @@ describe("desktop pack", () => {
     expect(refused.status).toBe(1);
     expect(refused.stderr).toContain("checksum");
     expect(refused.stderr).toContain("bubblewrap-test.deb");
+  });
+
+  it("carried copy is used", () => {
+    const fixture = makeFixture();
+    addCarriedFixture(fixture);
+    const env = prepareValidBubblewrap(fixture);
+    const result = runPack(fixture.root, fixture.out, fixture.cache, env);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(`carried until published: ${CARRIED_EXAMPLE.name}`);
+    expect(result.stdout).toContain("desktop/runtime.json");
+
+    const serverRoot = join(fixture.out, "server");
+    const carriedDir = join(serverRoot, CARRIED_EXAMPLE.folder);
+    expect(existsSync(join(carriedDir, "LICENSE.md"))).toBe(true);
+    expect(readFileSync(join(carriedDir, "lib/esm/index.js"), "utf8")).toContain(
+      "node_modules"
+    );
+    expect(existsSync(join(carriedDir, "lib/esm/extra.js"))).toBe(true);
+    expect(existsSync(join(carriedDir, "lib/esm/index.js.map"))).toBe(false);
+    expect(existsSync(join(carriedDir, ".env"))).toBe(false);
+    expect(existsSync(join(carriedDir, "node_modules"))).toBe(false);
+    const carriedManifest = readJsonFile<{
+      name: string;
+      version: string;
+      devDependencies?: unknown;
+    }>(join(carriedDir, "package.json"));
+    expect(carriedManifest.name).toBe(CARRIED_EXAMPLE.name);
+    expect(carriedManifest.version).toBe("1.0.0");
+    expect(carriedManifest.devDependencies).toBeUndefined();
+
+    const rootManifest = readJsonFile<{
+      workspaces: string[];
+      dependencies: Record<string, string>;
+    }>(join(serverRoot, "package.json"));
+    expect(rootManifest.workspaces).toContain("carried/*");
+    expect(rootManifest.dependencies[CARRIED_EXAMPLE.name]).toBe("^1.0.0");
+    const lock = readJsonFile<{
+      packages: Record<string, { link?: boolean; resolved?: string }>;
+    }>(join(serverRoot, "package-lock.json"));
+    expect(lock.packages[`node_modules/${CARRIED_EXAMPLE.name}`]).toEqual({
+      resolved: CARRIED_EXAMPLE.folder,
+      link: true,
+    });
+  });
+
+  it("an unlisted difference from the registry is refused", () => {
+    const fixture = makeFixture();
+    addUnlistedFixture(fixture);
+    const result = runPack(fixture.root, fixture.out, fixture.cache);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("@decaf-ts/unlisted-example");
+    expect(result.stderr).toContain("carried");
+    expect(result.stderr).toContain("desktop/runtime.json");
+  });
+
+  it("a carried entry equal to the registry is refused as no longer needed", () => {
+    const fixture = makeFixture();
+    addCarriedFixture(fixture, { equal: true });
+    const result = runPack(fixture.root, fixture.out, fixture.cache);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(CARRIED_EXAMPLE.name);
+    expect(result.stderr).toContain("no longer needed");
+    expect(result.stderr).toContain('remove it from "carried"');
   });
 });

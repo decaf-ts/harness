@@ -23,6 +23,17 @@
  * package is checked against its SHA-256 and unpacked to
  * `pack/bubblewrap/bwrap`, with its licence (`COPYING`), the Debian copyright
  * file and its three pinned source files beside it.
+ *
+ * Packages of ours whose `node_modules` build is ahead of the registry are
+ * listed under `carried` in `desktop/runtime.json`, each with a one-line
+ * reason. They are copied from `node_modules` as npm publishes them (their
+ * `files`, licence included, without source maps, nested `node_modules` or
+ * `.env` files) into `pack/server/carried/<folder>` as workspaces, so the lock
+ * and `npm ci` use that copy until the registry publishes the same code. Every
+ * other `@decaf-ts/*` package the pack takes from the registry is compared
+ * file by file (compiled `.js`/`.cjs`/`.mjs`) against the tarball of the lock
+ * and refused when it differs without a `carried` entry; a `carried` entry
+ * whose build matches the registry tarball is refused as no longer needed.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -79,6 +90,9 @@ const WRITE_LOCK_COMMAND = "node desktop/scripts/pack.mjs --write-lock";
 
 const SOURCE_EXTENSIONS = [".ts", ".mts", ".cts", ".tsx"];
 const COMPILED_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
+
+/** Workspace folder under `pack/server` that holds the carried packages. */
+const CARRIED_WORKSPACE_DIR = "carried";
 
 /**
  * @description Whether a relative path holds a UI build or UI source
@@ -177,6 +191,61 @@ export function readRuntimePins(root) {
     throw new Error(`the runtime pins are missing: ${relative(root, file)}`);
   }
   return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/**
+ * @description Reads the packages the pack carries ahead of the registry
+ * @summary Each entry names a package and gives a one-line reason; the list
+ * lives under `carried` in `desktop/runtime.json`.
+ * @param {object} runtime parsed runtime pins.
+ * @return {Array<{name:string,reason:string}>} carried entries, sorted by name.
+ * @throws {Error} when an entry has no name or no one-line reason, or repeats a name.
+ * @function carriedPackages
+ */
+export function carriedPackages(runtime) {
+  const list = runtime?.carried ?? [];
+  if (!Array.isArray(list)) {
+    throw new Error('desktop/runtime.json "carried" must be a list');
+  }
+  const seen = new Set();
+  const entries = [];
+  for (const raw of list) {
+    if (!raw || typeof raw.name !== "string" || raw.name.trim().length === 0) {
+      throw new Error('desktop/runtime.json "carried" entry needs a package name');
+    }
+    const name = raw.name.trim();
+    const reason = typeof raw.reason === "string" ? raw.reason.trim() : "";
+    if (!reason) throw new Error(`carried package ${name} needs a one-line reason in desktop/runtime.json`);
+    if (/\r|\n/.test(reason)) {
+      throw new Error(`carried package ${name} reason in desktop/runtime.json must be one line`);
+    }
+    if (seen.has(name)) throw new Error(`carried package ${name} is listed twice in desktop/runtime.json`);
+    seen.add(name);
+    entries.push({ name, reason });
+  }
+  return entries.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function carriedFolder(name) {
+  return name.replace(/^@/, "").replace(/\//g, "__");
+}
+
+function carriedWorkspaces(root, runtime) {
+  return carriedPackages(runtime).map((entry) => {
+    const dir = join(root, "node_modules", entry.name);
+    const manifestPath = join(dir, "package.json");
+    if (!existsSync(manifestPath)) {
+      throw new Error(
+        `carried package ${entry.name} is not installed in node_modules of ${root}`
+      );
+    }
+    return {
+      ...entry,
+      folder: carriedFolder(entry.name),
+      dir,
+      manifest: readJson(manifestPath),
+    };
+  });
 }
 
 function readJson(file) {
@@ -357,7 +426,7 @@ export function compiledFiles(buildDir, sourceRoot) {
   return files;
 }
 
-function trimmedRootManifest(root, dependencies) {
+function trimmedRootManifest(root, dependencies, carried = []) {
   const manifest = readJson(join(root, "package.json"));
   const exportsField = esmExports(manifest.exports);
   const out = {
@@ -368,7 +437,11 @@ function trimmedRootManifest(root, dependencies) {
   };
   if (exportsField["."]) out.main = exportsField["."];
   if (Object.keys(exportsField).length) out.exports = exportsField;
-  out.workspaces = ["harness-plugin-sdk", "plugins/*"];
+  out.workspaces = [
+    "harness-plugin-sdk",
+    "plugins/*",
+    ...(carried.length ? [`${CARRIED_WORKSPACE_DIR}/*`] : []),
+  ];
   if (manifest.engines) out.engines = manifest.engines;
   out.dependencies = sortedObject(dependencies);
   if (manifest.license) out.license = manifest.license;
@@ -405,6 +478,26 @@ function trimmedSdkManifest(root) {
   const exportsField = esmExports(manifest.exports);
   if (exportsField["."]) out.main = exportsField["."];
   if (Object.keys(exportsField).length) out.exports = exportsField;
+  if (manifest.dependencies && Object.keys(manifest.dependencies).length) {
+    out.dependencies = sortedObject(manifest.dependencies);
+  }
+  if (manifest.engines) out.engines = manifest.engines;
+  if (manifest.license) out.license = manifest.license;
+  return out;
+}
+
+function trimmedCarriedManifest(manifest) {
+  const out = {
+    name: manifest.name,
+    version: manifest.version,
+  };
+  if (manifest.type) out.type = manifest.type;
+  if (manifest.main) out.main = manifest.main;
+  if (manifest.module) out.module = manifest.module;
+  const exportsField = esmExports(manifest.exports);
+  if (exportsField["."]) out.main = exportsField["."];
+  if (Object.keys(exportsField).length) out.exports = exportsField;
+  if (manifest.bin) out.bin = manifest.bin;
   if (manifest.dependencies && Object.keys(manifest.dependencies).length) {
     out.dependencies = sortedObject(manifest.dependencies);
   }
@@ -494,13 +587,17 @@ function lockPackageNames(lock) {
  * @return {Array<{key:string,manifest:object}>} root, SDK and plugin manifests.
  * @function manifestEntries
  */
-function manifestEntries({ rootManifest, sdkManifest, plugins }) {
+function manifestEntries({ rootManifest, sdkManifest, plugins, carried = [] }) {
   return [
     { key: "", manifest: rootManifest },
     { key: "harness-plugin-sdk", manifest: sdkManifest },
     ...plugins.map((plugin) => ({
       key: `plugins/${plugin.folder}`,
       manifest: trimmedPluginManifest(plugin),
+    })),
+    ...carried.map((item) => ({
+      key: `${CARRIED_WORKSPACE_DIR}/${item.folder}`,
+      manifest: trimmedCarriedManifest(item.manifest),
     })),
   ];
 }
@@ -515,13 +612,13 @@ function manifestEntries({ rootManifest, sdkManifest, plugins }) {
  * @return {string[]} problems found; empty when the lock is valid.
  * @function lockProblems
  */
-export function lockProblems({ lock, rootManifest, sdkManifest, plugins, imported }) {
+export function lockProblems({ lock, rootManifest, sdkManifest, plugins, carried = [], imported }) {
   const problems = [];
   if (!lock || typeof lock !== "object" || !lock.packages) {
     return ["the lock has no packages table"];
   }
   const packages = lock.packages;
-  for (const entry of manifestEntries({ rootManifest, sdkManifest, plugins })) {
+  for (const entry of manifestEntries({ rootManifest, sdkManifest, plugins, carried })) {
     const lockEntry = packages[entry.key];
     const label = entry.key === "" ? "the root manifest" : entry.key;
     if (!lockEntry) {
@@ -537,8 +634,20 @@ export function lockProblems({ lock, rootManifest, sdkManifest, plugins, importe
       problems.push(`the lock dependencies of ${label} do not match the manifest`);
     }
   }
+  for (const item of carried) {
+    const lockEntry = packages[`node_modules/${item.name}`];
+    if (
+      !lockEntry ||
+      lockEntry.link !== true ||
+      lockEntry.resolved !== `${CARRIED_WORKSPACE_DIR}/${item.folder}`
+    ) {
+      problems.push(
+        `the lock does not link carried workspace ${item.name} at ${CARRIED_WORKSPACE_DIR}/${item.folder}`
+      );
+    }
+  }
   const workspaceKeys = new Set(
-    manifestEntries({ rootManifest, sdkManifest, plugins }).map((entry) => entry.key)
+    manifestEntries({ rootManifest, sdkManifest, plugins, carried }).map((entry) => entry.key)
   );
   for (const [key, entry] of Object.entries(packages)) {
     if (!key || workspaceKeys.has(key) || entry?.link === true) continue;
@@ -606,6 +715,192 @@ export async function fetchPinned(entry, cacheDir) {
   }
   writeFileSync(cached, bytes);
   return cached;
+}
+
+function registryPackageName(key) {
+  const marker = "node_modules/";
+  const index = key.lastIndexOf(marker);
+  if (index < 0) return undefined;
+  return packageNameOf(key.slice(index + marker.length));
+}
+
+function findRegistryReference(lock, name) {
+  const packages = lock?.packages ?? {};
+  const preferred = `node_modules/${name}`;
+  const keys = Object.keys(packages).filter((key) => {
+    if (key !== preferred && registryPackageName(key) !== name) return false;
+    const entry = packages[key];
+    return (
+      entry &&
+      entry.link !== true &&
+      typeof entry.resolved === "string" &&
+      typeof entry.integrity === "string"
+    );
+  });
+  const key = keys.includes(preferred) ? preferred : keys[0];
+  if (!key) return undefined;
+  return { key, entry: packages[key] };
+}
+
+function compiledFilesHash(dir) {
+  const hash = createHash("sha256");
+  const files = walkFiles(dir)
+    .filter((rel) => !rel.split("/").includes("node_modules"))
+    .filter((rel) => /\.(js|cjs|mjs)$/.test(rel))
+    .sort();
+  for (const rel of files) {
+    hash.update(rel);
+    hash.update("\0");
+    hash.update(readFileSync(join(dir, rel)));
+    hash.update("\0");
+  }
+  return hash.digest("hex");
+}
+
+function integrityMatches(bytes, integrity) {
+  const dash = integrity.indexOf("-");
+  if (dash <= 0) return false;
+  const algorithm = integrity.slice(0, dash);
+  const expected = integrity.slice(dash + 1);
+  try {
+    return createHash(algorithm).update(bytes).digest("base64") === expected;
+  } catch {
+    return false;
+  }
+}
+
+async function registryTarball(name, entry, cacheDir) {
+  const dir = join(cacheDir, "registry");
+  mkdirSync(dir, { recursive: true });
+  const file = join(
+    dir,
+    `${name.replace(/^@/, "").replace(/\//g, "-")}-${entry.version}.tgz`
+  );
+  if (existsSync(file)) {
+    const cachedBytes = readFileSync(file);
+    if (integrityMatches(cachedBytes, entry.integrity)) return file;
+    rmSync(file, { force: true });
+  }
+  let bytes;
+  if (entry.resolved.startsWith("file:")) {
+    bytes = readFileSync(fileURLToPath(entry.resolved));
+  } else {
+    let response;
+    try {
+      response = await fetch(entry.resolved);
+    } catch (error) {
+      throw new Error(
+        `could not download the registry tarball of ${name}@${entry.version}: ${error.message}`,
+        { cause: error }
+      );
+    }
+    if (!response.ok) {
+      throw new Error(
+        `could not download the registry tarball of ${name}@${entry.version}: HTTP ${response.status}`
+      );
+    }
+    bytes = Buffer.from(await response.arrayBuffer());
+  }
+  if (!integrityMatches(bytes, entry.integrity)) {
+    throw new Error(
+      `checksum of the registry tarball of ${name}@${entry.version} does not match the lock`
+    );
+  }
+  writeFileSync(file, bytes);
+  return file;
+}
+
+function tarballCompiledHash(tarPath, cacheDir, hashCache) {
+  if (hashCache.has(tarPath)) return hashCache.get(tarPath);
+  const extract = mkdtempSync(join(cacheDir, "registry-extract-"));
+  try {
+    runChecked("tar", ["-xzf", tarPath, "-C", extract]);
+    const roots = readdirSync(extract, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    const rootName = roots.includes("package") ? "package" : roots[0];
+    if (!rootName) throw new Error(`the tarball ${tarPath} has no package folder`);
+    const digest = compiledFilesHash(join(extract, rootName));
+    hashCache.set(tarPath, digest);
+    return digest;
+  } finally {
+    rmSync(extract, { recursive: true, force: true });
+  }
+}
+
+async function compareInstalledToRegistry(name, reference, root, cacheDir, hashCache) {
+  const installedDir = existsSync(join(root, reference.key))
+    ? join(root, reference.key)
+    : join(root, "node_modules", name);
+  if (!existsSync(join(installedDir, "package.json"))) {
+    return { differs: true, reason: "not installed in node_modules" };
+  }
+  const installed = readJson(join(installedDir, "package.json"));
+  if (installed.version !== reference.entry.version) {
+    return {
+      differs: true,
+      reason: `installed version ${installed.version}, lock ${reference.entry.version}`,
+    };
+  }
+  const tarPath = await registryTarball(name, reference.entry, cacheDir);
+  const registryHash = tarballCompiledHash(tarPath, cacheDir, hashCache);
+  if (compiledFilesHash(installedDir) !== registryHash) {
+    return {
+      differs: true,
+      reason: `compiled files differ from the registry tarball of ${reference.entry.version}`,
+    };
+  }
+  return { differs: false, reason: "matches the registry tarball" };
+}
+
+async function carriedRegistryProblems({ root, runtime, rootLock, lock, cacheDir }) {
+  const problems = [];
+  const carried = carriedPackages(runtime);
+  const carriedNames = new Set(carried.map((entry) => entry.name));
+  const hashCache = new Map();
+  const checked = new Set();
+  for (const [key, entry] of Object.entries(lock.packages ?? {})) {
+    if (!key.includes("node_modules/") || entry?.link === true) continue;
+    const name = registryPackageName(key);
+    if (!name || !name.startsWith("@decaf-ts/") || checked.has(name)) continue;
+    checked.add(name);
+    if (carriedNames.has(name)) continue;
+    const reference = findRegistryReference(rootLock, name) ?? { key, entry };
+    const comparison = await compareInstalledToRegistry(
+      name,
+      reference,
+      root,
+      cacheDir,
+      hashCache
+    );
+    if (comparison.differs) {
+      problems.push(
+        `node_modules/${name} is not the code of the registry tarball of the lock (${comparison.reason}); add ${name} to "carried" in desktop/runtime.json with a reason`
+      );
+    }
+  }
+  for (const entry of carried) {
+    const reference = findRegistryReference(rootLock, entry.name);
+    if (!reference) {
+      problems.push(
+        `carried package ${entry.name} has no registry tarball in package-lock.json to compare against; cannot tell whether it is still needed`
+      );
+      continue;
+    }
+    const comparison = await compareInstalledToRegistry(
+      entry.name,
+      reference,
+      root,
+      cacheDir,
+      hashCache
+    );
+    if (!comparison.differs) {
+      problems.push(
+        `carried package ${entry.name} matches the registry tarball of ${reference.entry.version}; remove it from "carried" in desktop/runtime.json (no longer needed)`
+      );
+    }
+  }
+  return problems;
 }
 
 function runChecked(command, args, options = {}) {
@@ -694,6 +989,90 @@ function copyClient(root, destDir) {
   return count;
 }
 
+function globToRegExp(pattern) {
+  const segments = pattern.split("/").map((segment) => {
+    if (segment === "**") return "(?:.*)";
+    return segment
+      .split("*")
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+      .join("[^/]*");
+  });
+  return new RegExp(`^${segments.join("/")}$`);
+}
+
+/**
+ * @description Lists the files npm would publish for one carried package
+ * @summary Keeps `package.json`, the root licence and readme files and every
+ * file matched by the manifest `files` list; drops source maps, nested
+ * `node_modules` folders and `.env` files.
+ * @param {string} dir package folder in `node_modules`.
+ * @param {object} manifest package manifest.
+ * @return {string[]} relative paths, sorted.
+ * @function publishFiles
+ */
+export function publishFiles(dir, manifest) {
+  const all = walkFiles(dir).filter((rel) => !rel.split("/").includes("node_modules"));
+  const included = new Set(["package.json"]);
+  const includes = [];
+  const excludes = [];
+  for (const raw of Array.isArray(manifest?.files) ? manifest.files : []) {
+    if (typeof raw !== "string") continue;
+    const negate = raw.startsWith("!");
+    const pattern = (negate ? raw.slice(1) : raw)
+      .replace(/^\.\//, "")
+      .replace(/\/+$/, "");
+    if (!pattern) continue;
+    (negate ? excludes : includes).push(pattern);
+  }
+  for (const pattern of includes) {
+    if (!pattern.includes("*")) {
+      const target = join(dir, pattern);
+      if (existsSync(target) && statSync(target).isDirectory()) {
+        for (const rel of all) {
+          if (rel === pattern || rel.startsWith(`${pattern}/`)) included.add(rel);
+        }
+      } else if (all.includes(pattern)) {
+        included.add(pattern);
+      }
+      continue;
+    }
+    const matcher = globToRegExp(pattern);
+    for (const rel of all) if (matcher.test(rel)) included.add(rel);
+  }
+  for (const rel of all) {
+    if (!rel.includes("/") && /^(readme|license|licence|copying|notice)(\.|$)/i.test(rel)) {
+      included.add(rel);
+    }
+  }
+  for (const pattern of excludes) {
+    if (!pattern.includes("*")) {
+      for (const rel of [...included]) {
+        if (rel === pattern || rel.startsWith(`${pattern}/`)) included.delete(rel);
+      }
+      continue;
+    }
+    const matcher = globToRegExp(pattern);
+    for (const rel of [...included]) if (matcher.test(rel)) included.delete(rel);
+  }
+  return [...included]
+    .filter((rel) => !rel.endsWith(".map"))
+    .filter((rel) => !rel.split("/").some((segment) => segment === ".env" || segment.startsWith(".env.")))
+    .filter((rel) => !rel.split("/").includes("node_modules"))
+    .sort();
+}
+
+function copyCarriedPackage(item, destDir) {
+  let count = 0;
+  for (const rel of publishFiles(item.dir, item.manifest)) {
+    if (rel === "package.json") continue;
+    const destination = join(destDir, rel);
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(join(item.dir, rel), destination);
+    count += 1;
+  }
+  return count;
+}
+
 /**
  * @description Computes the content id of a pack folder
  * @summary SHA-256 over every file path and its bytes, sorted by path; the
@@ -743,14 +1122,16 @@ function computedPackFiles(root, plugins) {
   return files;
 }
 
-function generatedManifests(root, plugins, rootLock) {
+function generatedManifests(root, plugins, runtime, rootLock) {
   const rootManifestSource = readJson(join(root, "package.json"));
   const sdkManifest = trimmedSdkManifest(root);
-  const workspaceNames = new Set([
+  const carried = carriedWorkspaces(root, runtime);
+  const workspaceFields = new Set([
     rootManifestSource.name,
     sdkManifest.name,
     ...plugins.map((plugin) => plugin.name),
   ]);
+  const workspaceNames = new Set([...workspaceFields, ...carried.map((item) => item.name)]);
   const imports = collectImports({
     root,
     files: computedPackFiles(root, plugins),
@@ -760,7 +1141,7 @@ function generatedManifests(root, plugins, rootLock) {
   // Server-side root dependencies travel even when only a third-party package
   // (for-nest's Swagger decorators, Nest's Express adapter) imports them by name.
   for (const name of Object.keys(rootManifestSource.dependencies ?? {})) {
-    if (workspaceNames.has(name)) continue;
+    if (workspaceFields.has(name)) continue;
     if (name.startsWith("@decaf-ts/harness-")) continue;
     if (FRONTEND_ONLY_DEPENDENCY.test(name)) continue;
     dependencies[name] = rootManifestSource.dependencies[name];
@@ -783,8 +1164,8 @@ function generatedManifests(root, plugins, rootLock) {
   for (const name of Object.keys(PINNED_DEPENDENCIES)) {
     dependencies[name] = PINNED_DEPENDENCIES[name];
   }
-  const rootManifest = trimmedRootManifest(root, dependencies);
-  return { rootManifest, sdkManifest, plugins, imported: imports };
+  const rootManifest = trimmedRootManifest(root, dependencies, carried);
+  return { rootManifest, sdkManifest, plugins, carried, imported: imports };
 }
 
 function runNpmLock(manifestsDir, cacheDir) {
@@ -814,7 +1195,7 @@ function runNpmLock(manifestsDir, cacheDir) {
   return readFileSync(join(manifestsDir, "package-lock.json"), "utf8");
 }
 
-function writeManifestFiles(dir, { rootManifest, sdkManifest, plugins }) {
+function writeManifestFiles(dir, { rootManifest, sdkManifest, plugins, carried = [] }) {
   mkdirSync(join(dir, "plugins"), { recursive: true });
   writeFileSync(join(dir, "package.json"), `${JSON.stringify(rootManifest, null, 2)}\n`);
   mkdirSync(join(dir, "harness-plugin-sdk"), { recursive: true });
@@ -830,6 +1211,14 @@ function writeManifestFiles(dir, { rootManifest, sdkManifest, plugins }) {
       `${JSON.stringify(trimmedPluginManifest(plugin), null, 2)}\n`
     );
   }
+  for (const item of carried) {
+    const folder = join(dir, CARRIED_WORKSPACE_DIR, item.folder);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "package.json"),
+      `${JSON.stringify(trimmedCarriedManifest(item.manifest), null, 2)}\n`
+    );
+  }
 }
 
 /**
@@ -841,10 +1230,11 @@ function writeManifestFiles(dir, { rootManifest, sdkManifest, plugins }) {
  */
 export function writeLock(root, cacheDir) {
   const plugins = packedPlugins(root);
+  const runtime = readRuntimePins(root);
   const rootLock = existsSync(join(root, "package-lock.json"))
     ? readJson(join(root, "package-lock.json"))
     : undefined;
-  const manifests = generatedManifests(root, plugins, rootLock);
+  const manifests = generatedManifests(root, plugins, runtime, rootLock);
   const temp = mkdtempSync(join(cacheDir, "pack-lock-"));
   try {
     writeManifestFiles(temp, manifests);
@@ -884,7 +1274,7 @@ export async function packProject(options = {}) {
   const rootLock = existsSync(join(root, "package-lock.json"))
     ? readJson(join(root, "package-lock.json"))
     : undefined;
-  const generated = generatedManifests(root, plugins, rootLock);
+  const generated = generatedManifests(root, plugins, runtime, rootLock);
   const lockFile = join(root, "desktop", "server", "package-lock.json");
   if (!existsSync(lockFile)) {
     throw new Error(
@@ -895,6 +1285,16 @@ export async function packProject(options = {}) {
   const lockIssues = lockProblems({ lock, ...generated });
   if (lockIssues.length) {
     throw new Error(`${lockIssues.join("\n")}\nrun ${WRITE_LOCK_COMMAND} to write the lock again`);
+  }
+  const registryIssues = await carriedRegistryProblems({
+    root,
+    runtime,
+    rootLock,
+    lock,
+    cacheDir,
+  });
+  if (registryIssues.length) {
+    throw new Error(registryIssues.join("\n"));
   }
 
   const bubblewrapSources = runtime.bubblewrap?.sources ?? [];
@@ -934,6 +1334,12 @@ export async function packProject(options = {}) {
     );
   }
   writeManifestFiles(serverDir, generated);
+  for (const item of generated.carried) {
+    fileCount += copyCarriedPackage(
+      item,
+      join(serverDir, CARRIED_WORKSPACE_DIR, item.folder)
+    );
+  }
   fileCount += plugins.length + 2;
   copyFileSync(lockFile, join(serverDir, "package-lock.json"));
   const startSource = join(root, "desktop", "server", "start.mjs");
@@ -952,7 +1358,12 @@ export async function packProject(options = {}) {
     join(outDir, "pack.json"),
     `${JSON.stringify({ id, version }, null, 2)}\n`
   );
-  return { id, version, files: fileCount };
+  return {
+    id,
+    version,
+    files: fileCount,
+    carried: generated.carried.map((item) => item.name),
+  };
 }
 
 function parseArgs(argv) {
@@ -983,6 +1394,11 @@ async function main() {
   }
   const result = await packProject({ ...options, root, cache });
   process.stdout.write(`packed ${result.files} files: id ${result.id}, version ${result.version}\n`);
+  process.stdout.write(
+    `carried until published: ${
+      result.carried.length ? result.carried.join(", ") : "none"
+    } (listed in desktop/runtime.json; remove a name once the registry tarball matches its node_modules build)\n`
+  );
 }
 
 const invokedDirectly =
