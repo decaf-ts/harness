@@ -1,0 +1,255 @@
+/**
+ * @module harness-workspaces/ui/services/onboarding.service.spec
+ * @summary Unit coverage for {@link DcfHarnessWorkspacesOnboardingService} and the panel hooks of
+ * `workspaces.onboarding`: the name following the folder, the mode starting at the stored value
+ * or `edits`, creating or skipping, and the reason a refused folder gives.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
+import { provideTranslateService } from '@ngx-translate/core';
+import {
+  HARNESS_WORKSPACE_PAGE,
+  HarnessPreferencesService,
+  HarnessUiApi,
+} from '@decaf-ts/harness-core/ui/common';
+import type { HarnessGeneralValues } from '@decaf-ts/harness-core/ui/common';
+import { GENERAL_VALUES } from '@harness/testing/general-values';
+import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtures';
+import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
+import {
+  DcfHarnessWorkspacesOnboardingService,
+  ONBOARDING_APPROVAL_MODES,
+  ONBOARDING_WORKSPACE_CREATING_KEY,
+  onboardingFolderName,
+} from './onboarding.service';
+
+interface PageStub {
+  activeWorkspaceId: WritableSignal<string | null>;
+  refresh: Mock;
+}
+
+describe('DcfHarnessWorkspacesOnboardingService', () => {
+  let api: Record<HarnessApiMethod, Mock>;
+  let general: WritableSignal<HarnessGeneralValues>;
+  let saveGeneral: Mock;
+  let loaded: Promise<void>;
+  let page: PageStub;
+
+  function configure(values: Partial<HarnessGeneralValues> = {}): void {
+    general = signal<HarnessGeneralValues>({ ...GENERAL_VALUES, ...values });
+    saveGeneral = vi.fn(async (patch: Partial<HarnessGeneralValues>) => {
+      general.set({ ...general(), ...patch });
+      return general();
+    });
+    loaded = Promise.resolve();
+    page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
+    api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
+    TestBed.configureTestingModule({
+      providers: [
+        DcfHarnessWorkspacesOnboardingService,
+        provideTranslateService(),
+        { provide: HarnessUiApi, useValue: api },
+        {
+          provide: HarnessPreferencesService,
+          useValue: { general, loaded, saveGeneral },
+        },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
+      ],
+    });
+  }
+
+  function service(): DcfHarnessWorkspacesOnboardingService {
+    return TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+  }
+
+  beforeEach(() => {
+    configure();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('the name follows the folder until the person types another', () => {
+    const subject = service();
+    subject.setFolder('/home/voce/projetos/loja');
+    expect(subject.name()).toBe('loja');
+    subject.setFolder('/home/voce/projetos/site/');
+    expect(subject.name()).toBe('site');
+
+    subject.setName('Meu projeto');
+    subject.setFolder('/home/voce/projetos/api');
+    expect(subject.name()).toBe('Meu projeto');
+  });
+
+  it('takes the last part of the path as the folder name', () => {
+    expect(onboardingFolderName('/home/voce/projetos/loja')).toBe('loja');
+    expect(onboardingFolderName('/etc/')).toBe('etc');
+    expect(onboardingFolderName('/')).toBe('');
+    expect(onboardingFolderName('')).toBe('');
+    expect(onboardingFolderName('   ')).toBe('');
+  });
+
+  it('creates or skips', async () => {
+    const workspace = workspaceView({ workspaceId: 'ws-new', title: 'proj' });
+    api.createWorkspace.mockReturnValue(of({ workspace, created: true }));
+    const subject = service();
+    subject.setFolder('/tmp/proj');
+
+    const created = await subject.complete();
+
+    expect(created).toBe(true);
+    expect(saveGeneral).toHaveBeenCalledWith({ sessionPermission: 'edits' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/tmp/proj', title: 'proj' });
+    expect(saveGeneral.mock.invocationCallOrder[0]).toBeLessThan(api.createWorkspace.mock.invocationCallOrder[0]);
+    expect(page.refresh).toHaveBeenCalledTimes(1);
+    expect(subject.created()).toEqual(workspace);
+    await expect(subject.leave()).resolves.toBe('/workspace/ws-new');
+
+    TestBed.resetTestingModule();
+    configure();
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-existing' }), created: false }));
+    const existing = service();
+    existing.setFolder('/tmp/proj');
+    await expect(existing.complete()).resolves.toBe(true);
+    await expect(existing.leave()).resolves.toBe('/workspace/ws-existing');
+
+    TestBed.resetTestingModule();
+    configure();
+    const skip = service();
+    page.activeWorkspaceId.set('ws-active');
+    await expect(skip.leave()).resolves.toBe('/workspace/ws-active');
+    expect(saveGeneral).not.toHaveBeenCalled();
+    expect(api.createWorkspace).not.toHaveBeenCalled();
+    page.activeWorkspaceId.set(null);
+    await expect(skip.leave()).resolves.toBe('/home');
+  });
+
+  it('asks the server once for two presses while creating', async () => {
+    let release: (() => void) | undefined;
+    api.createWorkspace.mockReturnValue(
+      new Observable((observer) => {
+        release = () => {
+          observer.next({ workspace: workspaceView({ workspaceId: 'ws-1' }), created: true });
+          observer.complete();
+        };
+      })
+    );
+    const subject = service();
+    subject.setFolder('/tmp/proj');
+    const first = subject.complete();
+    await vi.waitFor(() => expect(api.createWorkspace).toHaveBeenCalledTimes(1));
+    await expect(subject.complete()).resolves.toBe(false);
+    expect(api.createWorkspace).toHaveBeenCalledTimes(1);
+    expect(subject.busy()).toBe(true);
+    release?.();
+    await expect(first).resolves.toBe(true);
+    expect(subject.busy()).toBe(false);
+  });
+
+  it('says why the folder was refused', async () => {
+    const cases: { status: number; body?: unknown; key: string; reason?: string }[] = [
+      { status: 403, key: 'onboarding.workspace.folder.protected' },
+      { status: 400, key: 'onboarding.workspace.folder.notFound' },
+      { status: 500, body: 'boom', key: 'onboarding.workspace.error.failed', reason: 'boom' },
+    ];
+    for (const entry of cases) {
+      TestBed.resetTestingModule();
+      configure();
+      api.createWorkspace.mockReturnValue(
+        throwError(() => ({ status: entry.status, error: entry.body }))
+      );
+      const subject = service();
+      subject.setFolder('/etc');
+      subject.setName('etc');
+
+      await expect(subject.complete()).resolves.toBe(false);
+
+      expect(subject.error()?.key, `status ${entry.status}`).toBe(entry.key);
+      if (entry.reason) expect(subject.error()?.params?.['reason']).toBe(entry.reason);
+      expect(subject.folder()).toBe('/etc');
+      expect(subject.name()).toBe('etc');
+      expect(subject.created()).toBeNull();
+      expect(subject.busy()).toBe(false);
+    }
+
+    TestBed.resetTestingModule();
+    configure();
+    const empty = service();
+    await expect(empty.complete()).resolves.toBe(false);
+    expect(empty.error()?.key).toBe('onboarding.workspace.folder.empty');
+    expect(saveGeneral).not.toHaveBeenCalled();
+    expect(api.createWorkspace).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    configure();
+    saveGeneral.mockRejectedValueOnce({ status: 500, error: 'bad save' });
+    const unsaved = service();
+    unsaved.setFolder('/tmp/proj');
+    await expect(unsaved.complete()).resolves.toBe(false);
+    expect(unsaved.error()?.key).toBe('onboarding.workspace.error.failed');
+    expect(unsaved.error()?.params?.['reason']).toBe('bad save');
+    expect(api.createWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('the approval mode starts right', async () => {
+    const cases: [HarnessGeneralValues['sessionPermission'], string][] = [
+      ['', 'edits'],
+      ['agent', 'agent'],
+      ['edits', 'edits'],
+      ['auto', 'auto'],
+      ['full', 'full'],
+    ];
+    for (const [stored, expected] of cases) {
+      TestBed.resetTestingModule();
+      configure({ sessionPermission: stored });
+      const subject = service();
+      await loaded;
+      expect(subject.mode(), `stored "${stored}"`).toBe(expected);
+      expect(subject.modes).toEqual(['agent', 'edits', 'auto', 'full']);
+      expect(ONBOARDING_APPROVAL_MODES).toEqual(['agent', 'edits', 'auto', 'full']);
+    }
+
+    TestBed.resetTestingModule();
+    general = signal<HarnessGeneralValues>({ ...GENERAL_VALUES, sessionPermission: '' });
+    let resolveLoaded: (() => void) | undefined;
+    loaded = new Promise<void>((resolve) => (resolveLoaded = resolve));
+    saveGeneral = vi.fn(async (patch: Partial<HarnessGeneralValues>) => {
+      general.set({ ...general(), ...patch });
+      return general();
+    });
+    page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
+    api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
+    TestBed.configureTestingModule({
+      providers: [
+        DcfHarnessWorkspacesOnboardingService,
+        provideTranslateService(),
+        { provide: HarnessUiApi, useValue: api },
+        { provide: HarnessPreferencesService, useValue: { general, loaded, saveGeneral } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
+      ],
+    });
+    const late = service();
+    expect(late.mode()).toBe('edits');
+    general.set({ ...general(), sessionPermission: 'auto' });
+    resolveLoaded?.();
+    await vi.waitFor(() => expect(late.mode()).toBe('auto'));
+
+    late.setMode('full');
+    expect(late.mode()).toBe('full');
+    late.setMode('nope' as never);
+    expect(late.mode()).toBe('full');
+  });
+
+  it('shows the creating status while complete runs', async () => {
+    const subject = service();
+    subject.busy.set(true);
+    expect(subject.status()).toEqual({ kind: 'busy', text: ONBOARDING_WORKSPACE_CREATING_KEY });
+    subject.busy.set(false);
+    expect(subject.status()).toBeNull();
+  });
+});
