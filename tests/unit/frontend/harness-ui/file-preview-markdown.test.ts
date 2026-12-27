@@ -11,7 +11,7 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const PREVIEW_DIR = "src/ui/harness/workspaces/harness-file-preview";
 const READER_DIR = "plugins/core/src/ui/components/markdown";
 const ENTRY = "@decaf-ts/harness-core/ui/markdown";
-const MENU_ENTRY = "@decaf-ts/harness-core/ui/menu";
+const SHELL_ENTRY = "@decaf-ts/harness-core/ui/shell";
 const MENU_DIR = "plugins/core/src/ui/components/menu";
 
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), "utf8");
@@ -61,7 +61,12 @@ describe("the one markdown reader", () => {
     const entries = sources.filter((file) => [READER_DIR, MENU_DIR].some((dir) => file.startsWith(`${dir}/`)) && !file.endsWith(".stories.ts"));
     expect(entries).toContain(`${MENU_DIR}/menu.component.ts`);
     expect(entries.filter((file) => /from ["'](@harness\/|@decaf-ts\/harness|\.\.\/)/.test(read(file)))).toEqual([]);
-    const fromUi = sources.filter((file) => file.startsWith("src/ui/")).flatMap((file) => [...read(file).matchAll(/from ["'](@decaf-ts\/harness-core[^"']*)["']/g)].map(([, from]) => from));
-    expect([...new Set(fromUi)].sort()).toEqual([ENTRY, MENU_ENTRY]);
+    const taken = (files: string[]): string[] =>
+      [...new Set(files.flatMap((file) => [...read(file).matchAll(/from ["'](@decaf-ts\/harness-core[^"']*)["']/g)].map(([, from]) => from)))].sort();
+    const fromUi = sources.filter((file) => file.startsWith("src/ui/"));
+    const isStory = (file: string): boolean => file.startsWith("src/ui/stories/");
+    // The screens take the reader only. The story pages also stand in for the server, through the token of the shell entry.
+    expect(taken(fromUi.filter((file) => !isStory(file)))).toEqual([ENTRY]);
+    expect(taken(fromUi.filter(isStory))).toEqual([SHELL_ENTRY]);
   });
 });

@@ -2,7 +2,7 @@ import { type Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { HarnessAgentLibrary, HarnessWorkflowCanvas } from '@harness/ui';
+import { HARNESS_PAGE_UPDATES, HarnessAgentLibrary, HarnessWorkflowCanvas } from '@harness/ui';
 import { en, pt } from '@harness/testing/catalogs';
 import { createFakeHarnessApi, harnessTestProviders } from '@harness/testing/harness-ui-testing';
 
@@ -56,7 +56,13 @@ describe('harness.studio + harness.workflow i18n', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HarnessWorkflowCanvas, HarnessAgentLibrary],
-      providers: [...harnessTestProviders(createFakeHarnessApi()), provideTranslateService(), provideRouter([])],
+      providers: [
+        ...harnessTestProviders(createFakeHarnessApi()),
+        provideTranslateService(),
+        provideRouter([]),
+        // The canvas follows its run through the updates entry the application binds; nothing is sent here.
+        { provide: HARNESS_PAGE_UPDATES, useValue: { observe: () => () => undefined } },
+      ],
     });
     setupTranslations();
   });

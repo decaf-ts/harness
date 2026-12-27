@@ -5,7 +5,7 @@ import { provideRouter } from "@angular/router";
 import { provideTranslateService } from "@ngx-translate/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { GitPlugin } from "@decaf-ts/harness-git/ui/shell";
-import { provideHarnessPlugins, registerPluginPanels, type HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_UPDATES, provideHarnessPlugins, registerPluginPanels, type HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_PLUGINS } from "./plugins.generated";
 import { HarnessPreferencesService } from "@harness/ui";
@@ -52,6 +52,8 @@ describe("panels a plugin declares", () => {
           },
         },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
+        // The terminal follows its items through the updates entry; nothing is sent here.
+        { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
       ],
     });
     TestBed.tick();
