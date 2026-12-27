@@ -99,3 +99,4 @@ None stops the work.
 - planner: not available
 - implementer (1b): not available
 - implementer (1a): not available
+- implementer (B05, B11): not available
