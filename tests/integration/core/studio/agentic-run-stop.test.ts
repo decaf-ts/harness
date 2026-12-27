@@ -142,6 +142,7 @@ describe("stopping a conversation of an agentic run", () => {
     try {
       const response = await postJson<AgenticRunView>(`${baseUrl}/agents/runs`, runRequest);
       expect(response.status).toBe(201);
+      await waitFor(() => enqueued, Boolean, 10000);
       return response.body;
     } finally {
       dispose();
