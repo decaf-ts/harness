@@ -11,8 +11,9 @@
  * Prints one line `ok - <title>` for each check and exits 1 at the first
  * `not ok`. The checks are C5 (page and first-start plugins), C6 (a saved
  * setting survives and nothing is written outside the folders of door 2), C7
- * (terminal on the ready `node-pty` binary), C14 (end of standard input ends
- * the server and its commands) and C17 (version of the harness).
+ * (terminal on the ready `node-pty` binary), C8 (the packed server refuses a
+ * link-local address written inside an IPv6 address), C14 (end of standard
+ * input ends the server and its commands) and C17 (version of the harness).
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -384,6 +385,24 @@ async function main() {
         if (version !== rootVersion) {
           fail(
             `plugin ${item?.name ?? "?"} reports harness ${version}, expected ${rootVersion}`
+          );
+        }
+      }
+    });
+
+    await check("embedded link-local address refused", async () => {
+      for (const host of ["::ffff:a9fe:a9fe", "64:ff9b::a9fe:a9fe"]) {
+        const answer = await fetchJson(port, "/api/providers/models", {
+          method: "POST",
+          body: {
+            baseUrl: `http://[${host}]/v1`,
+            protocol: "openai-completions",
+            apiKey: "probe",
+          },
+        });
+        if (answer.status !== 403) {
+          fail(
+            `POST /api/providers/models for ${host} answered ${answer.status}: ${JSON.stringify(answer.body)}`
           );
         }
       }
