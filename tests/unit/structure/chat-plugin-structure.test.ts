@@ -79,18 +79,18 @@ describe("chat plugin structure", () => {
       })
     ));
 
-  it("C2 src/ui/harness and the other plugins name no chat service nor chat screen class", () => {
+  it("C2 src/ui and the other plugins name no chat service nor chat screen class", () => {
     const others = uiFolders().filter((folder) => folder !== "src/ui" && folder !== "plugins/chat/src/ui");
     // The Workspace binding of the chat is the one place that drives it.
     const binding = /^plugins\/workspaces\/src\/ui\/components\/chat\/chat\.component(\.spec)?\.ts$/;
-    const files = ["src/ui/harness", ...others].flatMap((folder) => sources(folder)).filter((file) => !binding.test(file));
+    const files = ["src/ui/stories", "src/ui/testing", ...others].flatMap((folder) => sources(folder)).filter((file) => !binding.test(file));
     expect(files.length).toBeGreaterThan(100);
     expect(files.filter((file) => /AgentChatService|DcfAgentChatComponent/.test(read(file)))).toEqual([]);
   });
 
   it("C4 no file outside the chat imports the fallback pipe from it", () => {
     const others = uiFolders().filter((folder) => folder !== "src/ui" && folder !== "plugins/chat/src/ui");
-    const files = ["src/ui/harness", "src/ui/files", ...others].flatMap((folder) => sources(folder));
+    const files = ["src/ui/stories", "src/ui/testing", ...others].flatMap((folder) => sources(folder));
     const fromChat = /import\s*(type\s*)?\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*["'](@harness\/agent|(\.\.\/)+agent[^"']*|@decaf-ts\/harness-chat[^"']*)["']/;
     expect(files.filter((file) => fromChat.test(read(file)))).toEqual([]);
   });

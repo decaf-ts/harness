@@ -9,7 +9,7 @@ open conversation.
 | `uid` | input | Unique id of the checkbox and the description it points at |
 
 The component reads the choice and its availability from the open Workspace page through
-`HARNESS_WORKSPACE_PAGE` (`@harness/ui`, bound to `WorkspaceService` by the application):
+`HARNESS_WORKSPACE_PAGE` (`@decaf-ts/harness-core/ui/common`, bound to `WorkspaceService` by the application):
 `newSessionIsolationAvailable`, `newSessionIsolate` and `newSessionIsolating`. A checkbox change
 calls `setNewSessionIsolate` on that page, which keeps the choice for that conversation only;
 `WorkspaceService.sendMessage` creates the worktree from it when the first message is sent.

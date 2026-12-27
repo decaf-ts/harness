@@ -1,7 +1,6 @@
 # undrawn
 
-Parts of the Workspace capability that no route, slot or template draws today. They came from
-`src/ui/harness/workspaces` in part 2 of `src-ui-move`; only their stories and specs mount them.
+Parts of the Workspace capability that no route, slot or template draws today; only their stories and specs mount them.
 
 | Folder | What it was for |
 | --- | --- |

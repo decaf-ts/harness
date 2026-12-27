@@ -19,7 +19,7 @@ import type { HarnessApiMethod } from './harness-fixtures';
 export * from './harness-fixtures';
 
 /**
- * Test-only harness helpers for the `@harness/ui`
+ * Test-only harness helpers for the harness screens
  * secondary entrypoint.
  *
  * This module is the `vitest` adapter: the pure data builders and the

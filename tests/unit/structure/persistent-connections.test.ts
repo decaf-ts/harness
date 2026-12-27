@@ -18,7 +18,7 @@ function clientRoots(): string[] {
   const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => join(ROOT, "plugins", entry.name, "src", "ui"));
-  return [join(ROOT, "src", "frontend", "src"), join(ROOT, "src", "ui"), ...plugins];
+  return [join(ROOT, "src", "frontend", "src"), join(ROOT, "src", "ui", "agent"), ...plugins];
 }
 
 function sourceFiles(dir: string): string[] {

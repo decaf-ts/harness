@@ -21,7 +21,7 @@
  *   HARNESS_RECOVERY_DESCRIPTOR,
  *   recoveryHasWork,
  *   type SessionAutoResumeView,
- * } from "@harness/ui";
+ * } from "@decaf-ts/harness-session-auto-resume/ui";
  *
  * function shouldMountCard(view: SessionAutoResumeView | null): boolean {
  *   return recoveryHasWork(view);

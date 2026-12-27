@@ -46,8 +46,9 @@ design; update it with every token or menu change.
 5. Default UI targets the DeepSeek `dsh web` surface: session sidebar,
    conversation/chat, composer, tool/reasoning rendering, settings drawer.
 6. Config uses `Environment.accumulate` nested `__` groups; immutable at runtime.
-7. Chat components live in `plugins/chat/src/ui`; a generic layout component belongs
-   to the `for-angular` library and is consumed as a published component.
+7. Screens live in the plugin that owns them (`plugins/<id>/src/ui`); chat components live in
+   `plugins/chat/src/ui`; a generic layout component belongs to the `for-angular` library and is
+   consumed as a published component.
 8. Every harness service uses core `@service(...)`; `@injectable`/`@inject` are
    reserved for non-service values. Every public/protected service method takes
    trailing contextual args and resolves `{ log, ctx }` via `logCtx(...)`.
@@ -264,11 +265,10 @@ src/
                decoration, command descriptors/parser and built-in command ids; no node:*, @nestjs/* or @angular/*
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
-src/ui/        what part 4 of src-ui-move has not moved yet, consumed through the @harness/* aliases:
-  harness/     remaining feature screens (ai, board, chat, evals, graph, integrations, memory, projects, recovery, runners, studio, testing, workflow) and `public-api.ts`; the messages, layout, theme, shell, modal and workspace contracts moved to `plugins/core/src/ui`
-  slots/       slot contribution components (the slot contract lives in `plugins/core/src/ui/slots`)
+src/ui/        what belongs to no plugin, consumed through its remaining @harness/* aliases:
   agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
-  files/       core @path picker/dock/settings components and services; the `@path` helpers and types live in `plugins/core/src/ui/mentions` (the workspace files tab lives in plugins/files)
+  stories/     Storybook mock application and shared story data
+  testing/     test support and fixtures for the screen specs
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
   board/       board page, columns and local board source
@@ -395,10 +395,11 @@ Hard rules (from the library contract):
   `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.
   What the shell needs at start comes from the plugin's light
   `ui/shell` entry; `src/frontend` reaches panel components only through a dynamic `import()` of `/ui`.
-  A component many plugins use lives in `plugins/core/src/ui/components/`; `src/ui` is what has not moved
-  yet. `src/frontend` is only the app shell:
-  routes, registrations, boot wiring, i18n. Move existing components only when a
-  task asks (skill `harness-ui-components`).
+  A component many plugins use lives in `plugins/core/src/ui/components/`. `src/ui` holds only
+  what belongs to no plugin: the frozen `agent/` screen, `stories/` and `testing/`.
+  `src/frontend` is only the app shell: routes, registrations, boot wiring, i18n. A screen
+  belongs to the plugin that owns its capability; `src/frontend` never holds one
+  (skill `harness-ui-components`).
 - **Shared harness components live in the core plugin (`plugins/core/src/ui`), not in
   `@decaf-ts/for-angular`.** What every plugin takes besides settings is imported from
   `@decaf-ts/harness-core/ui/common`; a component a screen draws through the full core UI
@@ -406,25 +407,21 @@ Hard rules (from the library contract):
   `/menu`, `/markdown` and `/shell` import nothing of the core outside their folders.
   `ui/common` imports no settings component, and undrawn components (no route or slot draws
   them yet) live under `plugins/core/src/ui/undrawn`.
-  `src/ui/agent` is frozen: nothing outside it imports it (`src/ui/agent/UNUSED.md`).
-  What part 4 has not moved yet stays under `src/ui/harness` and `src/ui/files`, imported
-  through the `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`) and
-  `@harness/files` (`src/ui/files/public-api.ts`); those files take from the chat plugin
-  only `@decaf-ts/harness-chat/shared`, from the side panel plugin only
-  `@decaf-ts/harness-side-panel/ui/registry` (which has nothing of the core at run time),
-  and from the core plugin `@decaf-ts/harness-core/ui/common`, `/ui`, `/shell`,
-  `/markdown`, `/menu` or `/slots`, never the core's backend. The workspace files tab is
-  plugin UI in `plugins/files/src/ui`, imported as `@decaf-ts/harness-files/ui`.
+  `src/ui/agent` is frozen: nothing outside it imports it (`src/ui/agent/UNUSED.md`), and
+  `src/ui/stories` and `src/ui/testing` hold Storybook and test support only. What remains
+  in `src/ui` is imported through its own `tsconfig` aliases (`@harness/stories/*` and
+  `@harness/testing/*` for the story and test folders). The workspace files tab and the moved
+  `@path` widgets are plugin UI in `plugins/files/src/ui`, imported as
+  `@decaf-ts/harness-files/ui`.
   Never import from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old
-  `angular-lib` build and are stale. Look for a ready component in `plugins/*/src/ui`
-  and `src/ui/*`, and change it where it is; a change made only in the library has to be
-  rebuilt and copied back by hand, which is the work this rule avoids. Other
-  library entries (for example the `terminal` emulator) stay in
-  `@decaf-ts/for-angular` until the owner moves them. The terminal panel is not a
-  core component: it lives in `plugins/terminal/src/ui`, imported as
-  `@decaf-ts/harness-terminal/ui`.
+  `angular-lib` build and are stale. Look for a ready component in `plugins/*/src/ui`,
+  change it where it is; a change made only in the library has to be rebuilt and copied
+  back by hand, which is the work this rule avoids. Other library entries (for example
+  the `terminal` emulator) stay in `@decaf-ts/for-angular` until the owner moves them.
+  The terminal panel is not a core component: it lives in `plugins/terminal/src/ui`,
+  imported as `@decaf-ts/harness-terminal/ui`.
 - **One class per plugin.** `plugins/<id>/src/ui/plugin.ts` exports a class that extends `HarnessPlugin`; `bin/plugin-list.mjs`
   writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). The plugins
   of that list work this way, and the dummy, which is a reference and not in it; the other plugins still register one by one. A plugin that draws
@@ -449,6 +446,10 @@ Hard rules (from the library contract):
 | `src/backend/acp/` | `src/backend/sdk`, `src/shared` |
 | `src/backend/cli/` | `src/backend/server`, `src/backend/sdk`, `src/backend/acp`, `src/shared` |
 | `src/frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
+| `plugins/<id>/src/shared/` | framework-free contracts only: no `node:*`, NestJS or Angular, and nothing of `ui/` or `backend/` (`plugin-rules.ts`) |
+| `plugins/<id>/src/ui/` | plugin `shared/` and `ui/` entries, `@decaf-ts/harness/shared`, core plugin entries and external packages; never its own or another plugin's backend (`plugin-rules.ts`) |
+| `src/ui/agent/` | the frozen agent entry, its own imports and external packages; never a backend folder |
+| `src/ui/stories/`, `src/ui/testing/` | `@decaf-ts/harness-chat/shared`, `@decaf-ts/harness-chat/ui/shell` and external packages, never a backend folder |
 
 The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
 plus the plugin context types; the public shared subpath is

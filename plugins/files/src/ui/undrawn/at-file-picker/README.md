@@ -15,11 +15,11 @@ Its translation pipe `AgentTranslateFallbackPipe` is imported from `@decaf-ts/fo
 
 ## Consumer API
 
-Lives in `src/ui/files` (imported through `@harness/files`) and is used by
-`AtFileComposerComponent`; standalone import works too.
+Lives in `plugins/files/src/ui/undrawn/at-file-picker` (imported through `@decaf-ts/harness-files/ui`) and
+is used by `AtFileComposerComponent`; standalone import works too.
 
 ```ts
-import { AtFilePickerComponent } from '@harness/files';
+import { AtFilePickerComponent } from '@decaf-ts/harness-files/ui';
 ```
 
 ```html

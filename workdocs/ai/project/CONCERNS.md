@@ -18,7 +18,7 @@
 | Debt item | Why it exists | Where | Risk if ignored | Suggested fix |
 |-----------|---------------|-------|-----------------|---------------|
 | bootstrap.ts monolith | every surface needs boot wiring | src/backend/server/bootstrap.ts | churn magnet | extract modules |
-| Doc drift: AGENTS.md module map omits src/ui and lists 8 plugins vs 27 actual; provider set described differently in AGENTS.md (deepseek/custom/mock), README (deepseek/custom/mock), env (deepseek/custom/mock) vs 4 code classes | docs not kept current | AGENTS.md; README.md:47; .env.template:68-81; src/backend/core/llm/ | agents follow stale map | file BUG (done: BUG-18-12-2026-01) + update docs |
+| Doc drift: older specs and reports keep pre-move paths under `src/ui`; the current module map and guides name the plugin UI homes and `src/ui` as what belongs to no plugin | docs not kept current | AGENTS.md; README.md; workdocs/ai/project/STRUCTURE.md | agents follow stale map | update the current guides when a home changes; historical specs keep their day |
 | Scan artifact .codebase-scan.txt sits in tracked dir workdocs/ai/project/ | scan default output path | workdocs/ai/project/.codebase-scan.txt | accidental commit | delete at commit time or ignore it |
 
 ### 3. Security Concerns

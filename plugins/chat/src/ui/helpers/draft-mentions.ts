@@ -1,7 +1,7 @@
 /**
  * @module harness-chat/ui/helpers/draft-mentions
  * @description Workspace paths referenced in a composer draft, validated against the known index.
- * @summary Uses the shared boundary scanner ({@link scanMentionLexemes}) of `@harness/files`;
+ * @summary Uses the shared boundary scanner ({@link scanMentionLexemes}) of `@decaf-ts/harness-core/ui/common`;
  * a draft token gets colour only when the path exists in the workspace index or was picked from the menu.
  * An unquoted token tries its exact spelling first (so a name that ends in `)`, `]`, `}` or `!` is
  * coloured) and falls back to the spelling without trailing sentence punctuation (so `@README.md.`

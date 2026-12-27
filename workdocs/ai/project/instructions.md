@@ -20,11 +20,11 @@ subject is `DECAF-895 <summary>`.
   component of a plugin's capability lives in `plugins/<id>/src/ui/components/<name>/`, next to
   that plugin's `src/shared` and `src/backend`, and is imported as `@decaf-ts/harness-<id>/ui`.
   A component many plugins use lives in
-  `plugins/core/src/ui/components/`. `src/ui` is what has not moved yet (shell, chat, theme, agent, slots, ...).
-  `src/frontend` is only the app shell: routes, registrations and wiring. Existing components
-  in `src/ui/harness` move only through the planned migration
-  (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`). This also applies
-  to every queued spec and ticket. The right panel already is the plugin `plugins/side-panel`; `src/ui` takes from it only `@decaf-ts/harness-side-panel/ui/registry`.
+  `plugins/core/src/ui/components/`. The move of the screens is done: `src/ui` holds only what
+  belongs to no plugin (`agent/` frozen, `stories/` and `testing/`).
+  `src/frontend` is only the app shell: routes, registrations and wiring. This also applies
+  to every queued spec and ticket. The right panel is the plugin `plugins/side-panel`; `src/ui`
+  takes from it only `@decaf-ts/harness-side-panel/ui/registry`.
 - The core plugin is shared (2026-12-26, owner): every plugin's UI may import `@decaf-ts/harness-core/ui`, its subpaths and `/shared`, never its backend.
 - One settings model per plugin (2026-12-22). A plugin that has settings has a `@table` model for them,
   saved through the decaf persistence and drawn by the renderer; a new option is a field of that

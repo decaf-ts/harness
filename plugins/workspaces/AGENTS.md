@@ -74,7 +74,7 @@
 - The plugins drawn in the page (files, git, terminal) ask it only through `HARNESS_WORKSPACE_PAGE`
   (`plugins/core/src/ui/workspace/workspace-page.ts`, exported by `@decaf-ts/harness-core/ui/common`); the application
   binds the token to `WorkspaceService` in `app.config.ts`. The page itself, `WorkspaceService` and the hosts and
-  registries live in this plugin, no longer in `src/ui/harness/workspaces`.
+  registries live in this plugin.
 - `src/frontend` mounts the chat on the page and the group in the settings (`plugin-settings.registry.ts`).
 
 ## Tests

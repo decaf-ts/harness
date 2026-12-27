@@ -94,9 +94,9 @@ Example of what a plugin owns: the chat. `plugins/chat` holds every element of t
 `src/ui/components/<name>/`), its services and tokens, and the contracts others may read
 (`@decaf-ts/harness-chat/shared`). The page that places it binds it: `plugins/workspaces/src/ui/components/chat/`.
 
-## What has not moved yet: `src/ui`
+## What stays in `src/ui`
 
-What many plugins use moved to the core plugin's `plugins/core/src/ui` (`@decaf-ts/harness-core/ui/common` and `@decaf-ts/harness-core/ui`; styles in `plugins/core/src/ui/styles`). What part 4 has not moved yet stays under `src/ui`, imported as `@harness/ui` (`src/ui/harness/public-api.ts`) and `@harness/files`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
+Every screen lives in the plugin that owns it (`plugins/<id>/src/ui`, `@decaf-ts/harness-<id>/ui`) or in the shared core plugin (`plugins/core/src/ui`: `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui`, and slots in `plugins/core/src/ui/slots` / `@decaf-ts/harness-core/ui/slots`; styles in `plugins/core/src/ui/styles`). `src/ui` holds only what belongs to no plugin: the frozen `agent/` folder, the Storybook mock app (`stories/`, `@harness/stories/*`) and test support (`testing/`, `@harness/testing/*`). Never import through `@decaf-ts/for-angular/...` library entries. Do not add a new capability to `src/ui`, and a new root entry needs the owner's word.
 
 ## Styling
 

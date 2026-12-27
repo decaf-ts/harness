@@ -26,7 +26,7 @@ import { atFileComposerTheme } from './theme.js';
 
 /**
  * @description Composer with Codex-style `@path` references
- * @summary Standalone composer that wraps the `@harness/agent`
+ * @summary Standalone composer that wraps the `@decaf-ts/harness-chat/ui`
  * `DcfHarnessChatComposerComponent` (`ngx-decaf-harness-chat-composer`) with the files plugin:
  * it loads the settings and workspace index on init, opens the path picker for
  * the active `@` query, inserts the chosen reference into the draft, lists

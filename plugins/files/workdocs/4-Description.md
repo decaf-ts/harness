@@ -68,7 +68,7 @@ node bin/harness.cjs web
 
 ## Angular surface
 
-The reusable UI lives in `src/ui/files` of the harness (`@harness/files`):
+The reusable UI lives in `plugins/files/src/ui/undrawn/` (`@decaf-ts/harness-files/ui`):
 `ngx-decaf-harness-at-file-composer` (wraps `ngx-decaf-harness-chat-composer`),
 `ngx-decaf-harness-at-file-picker`, `ngx-decaf-harness-at-file-dock`, and
 `ngx-decaf-harness-at-file-settings`, plus `AtFileService` (30 s index cache) and the

@@ -69,7 +69,6 @@ describe("usage plugin structure", () => {
   });
 
   it("C35 owns its two screens", () => {
-    expect(existsSync(join(ROOT, "src/ui/harness/usage"))).toBe(false);
     expect(names).toEqual(expect.arrayContaining(["attribution", "summary"]));
     for (const name of ["attribution", "summary"]) expect(existsSync(join(COMPONENTS, name, "theme.ts"))).toBe(true);
     const keys = (node: Record<string, any>, path = ""): string[] =>

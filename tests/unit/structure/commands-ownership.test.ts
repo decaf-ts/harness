@@ -47,7 +47,7 @@ describe("the custom commands plugin", () => {
       "src/backend/core/commands",
       "plugins/core/src/ui/preferences/harness-commands-settings",
     ]) expect({ path, exists: existsSync(join(ROOT, path)) }).toEqual({ path, exists: false });
-    const core = ["src/shared", "src/backend", "src/ui"].flatMap(files).filter((file) => !file.endsWith(".spec.ts"));
+    const core = ["src/shared", "src/backend", "plugins/core/src/ui"].flatMap(files).filter((file) => !file.endsWith(".spec.ts"));
     expect(core.length).toBeGreaterThan(100);
     expect(
       core.filter((file) => /plugins\/commands\/src|from "@decaf-ts\/harness-commands/.test(readFileSync(join(ROOT, file), "utf8")))

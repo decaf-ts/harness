@@ -6,7 +6,7 @@ component internals.
 ## What it is
 
 Codex-style composer that wraps `DcfHarnessChatComposerComponent` (`ngx-decaf-harness-chat-composer`) imported
-from `@harness/agent` (never `@decaf-ts/for-angular/agent`) with the files plugin: it loads the
+from `@decaf-ts/harness-chat/ui` (never `@decaf-ts/for-angular/agent`) with the files plugin: it loads the
 files settings and the workspace index on init, opens the `@path` picker for the active `@` query,
 inserts the chosen reference into the draft, lists referenced paths in `ngx-decaf-harness-at-file-dock`,
 and protects `@` tokens in pasted text. Every visual class comes from
@@ -15,11 +15,11 @@ and protects `@` tokens in pasted text. Every visual class comes from
 
 ## Consumer API
 
-Lives in `src/ui/files`, imported by its path: `@harness/files` does not export it, because the chat plugin imports that
-entry and this component imports the chat plugin.
+Lives in `plugins/files/src/ui/undrawn/at-file-composer` and is exported by `@decaf-ts/harness-files/ui`;
+the chat plugin does not import that entry.
 
 ```ts
-import { AtFileComposerComponent } from 'plugins/files/src/ui/undrawn/at-file-composer/at-file-composer.component';
+import { AtFileComposerComponent } from '@decaf-ts/harness-files/ui';
 ```
 
 ```html
@@ -66,7 +66,7 @@ the decaf dynamic registry comes from `@Dynamic()`.
   `at-file-composer__picker`, `at-file-composer__error`. New code selects children by tag.
 - The dock's remove/open events route to the base composer (`removeAtFileToken`) and to
   `openPathEvent`; the picker's keyboard navigation is forwarded by the composer.
-- Inner composer bindings follow the `@harness/agent` `DcfHarnessChatComposerComponent` contract:
+- Inner composer bindings follow the `@decaf-ts/harness-chat/ui` `DcfHarnessChatComposerComponent` contract:
   inputs `[value]`, `[running]`, `[disabled]`, `[placeholder]`, `[atFileEnabled]`; outputs
   `(valueChange)`, `(send)`, `(stop)`, `(slashQuery)`, `(atQuery)`, `(atNavigate)`, `(atPick)`,
   `(atDismiss)`. The public outputs `sendEvent`, `stopEvent`, `slashQueryEvent`,

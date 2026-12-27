@@ -14,11 +14,11 @@ span or the activated path. Every visual class comes from [`theme.ts`](./theme.t
 
 ## Consumer API
 
-Lives in `src/ui/files` (imported through `@harness/files`) and is used by
-`AtFileComposerComponent`; standalone import works too.
+Lives in `plugins/files/src/ui/undrawn/at-file-dock` (imported through `@decaf-ts/harness-files/ui`) and
+is used by `AtFileComposerComponent`; standalone import works too.
 
 ```ts
-import { AtFileDockComponent } from '@harness/files';
+import { AtFileDockComponent } from '@decaf-ts/harness-files/ui';
 ```
 
 ```html

@@ -28,7 +28,7 @@ source dependency points at it.
 | Shared contracts | `src/shared` | Pure TypeScript shared by every layer: `HarnessError` hierarchy, `Session`/`SessionEvent` models and event-type registry, token/statistics projections, and `@llmProvider` decoration. No `node:*`, `@nestjs/*` or `@angular/*` imports; published at `@decaf-ts/harness/shared`. |
 | Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, capability locator, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, plugin/profile/patch composition, and the `PluginHttpRegistry` gateway (live plugin controllers, runtime routes, and generated model routes). |
-| Client | `src/frontend`, `plugins/*/src/ui`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over the slot contract of the core plugin (`@decaf-ts/harness-core/ui/slots`), its shared entry (`@decaf-ts/harness-core/ui/common`), the plugin UI (`@decaf-ts/harness-<id>/ui`) and what is still in `src/ui` (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
+| Client | `src/frontend`, `plugins/*/src/ui`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over the slot contract of the core plugin (`@decaf-ts/harness-core/ui/slots`), its shared entry (`@decaf-ts/harness-core/ui/common`), the plugin UI (`@decaf-ts/harness-<id>/ui`) and what belongs to no plugin in `src/ui` (`@harness/agent`, `@harness/stories/*`, `@harness/testing/*`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
 | Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 27 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
@@ -297,7 +297,7 @@ architecture is unchanged — they compose through the same `HarnessRegistry`,
 | Plugins | `plugins/*`, `harness-plugin-sdk` | First-party plugins (parity capabilities, extension surfaces, AI-plane Providers/Runners/Usage, Studio agents/workflows, evals, board/integrations, projects, workspaces), the backend-only `office` tools plugin, and the merged `creator` skill plugin |
 | Runtime plugin HTTP routes | `src/backend/plugins/PluginHttpRegistry.ts` | Pre-router `registerRoute` mounting, disabled-plugin controller gating, reserved `/host`/`/sse`/`/events` auth |
 | Evals and prompt comparison | `src/backend/core/eval/`, `src/backend/server/controllers/evals.controller.ts`, `plugins/evals/` | Suites, frozen datasets, `POST /evals/:id/run` and `/evals/prompt/compare`, per-case graders, run/compare caps (including the combined invocation cap and time budget), ReDoS-safe regex grading (pre-flight unsafe-pattern rejection plus bounded worker-thread execution with a 50 ms per-test timeout), and redacted errors |
-| AI budget and caps | `src/backend/server/controllers/budget.controller.ts`, `src/backend/server/services/BudgetService.ts`, `src/backend/server/models/budget.model.ts`, `src/ui/harness` (cost/usage surfaces) | Persisted company/project spend limit, currency, warning/hard-stop thresholds, and per-provider caps via `GET`/`PUT /ai/budget` |
+| AI budget and caps | `src/backend/server/controllers/budget.controller.ts`, `src/backend/server/services/BudgetService.ts`, `src/backend/server/models/budget.model.ts`, `plugins/usage/src/ui` (cost/usage surfaces) | Persisted company/project spend limit, currency, warning/hard-stop thresholds, and per-provider caps via `GET`/`PUT /ai/budget` |
 | Extension surfaces (marketplace, creator console, inbox, audit) | `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit`, `plugins/creator/src/backend/console/` | Curated catalog with installed fallback, approval-gated creator request → plan → sandbox → diff → approve → apply/rollback pipeline with secret-reference redaction, attention inbox, and append-only audit trail; the merged client shell renders workspace/home/settings routes and does not yet mount the old deep-link surface pages |
 | Board intake and project attribution | `src/backend/core/board/` (`BoardService`, `BoardSourceRegistry`), `plugins/board*` | Project/workspace-scoped Jira and GitHub intake resolves the effective enabled integration, stamps the scope project on imported tasks, and reconciles legacy unscoped rows without overwriting an existing attribution |
 
@@ -407,8 +407,8 @@ request context, persistence composition, and the SSE bridge.
 `src/frontend` is a standalone Angular CLI application built on `for-angular`
 (outside the root `tsconfig.json` library program; it is type-checked and built
 with its own `tsconfig.app.json`). The harness-owned UI libraries live in the plugins
-(`plugins/*/src/ui`) and in what part 4 of `src-ui-move` has not moved from `src/ui`;
-they are imported through path aliases:
+(`plugins/*/src/ui`) and, for what belongs to no plugin, in `src/ui` (`agent/`, `stories/` and
+`testing/`); they are imported through path aliases:
 
 - `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`) — framework-neutral `SlotRegistry`
   (kinds `single`, `keyed`, `list`, `chain`, `hoc`) plus the Angular
@@ -418,13 +418,12 @@ they are imported through path aliases:
   active plugins, preferences, theme services, workspace contracts, modal, resize handle,
   theme mode, artifact diff and code block. `@decaf-ts/harness-core/ui`
   (`plugins/core/src/ui/public-api.ts`) adds the components and re-exports `common`.
-- `@harness/ui` (`src/ui/harness`) — the harness screens and panels that remain there
-  (board, projects, evals, studio agents and workflows, integrations, chat cards).
-- `@harness/agent` (`src/ui/agent`) — chat conversation, composer, and message
-  primitives.
+- Screen and panel components are in the plugin that owns them (`plugins/<id>/src/ui`, imported as
+  `@decaf-ts/harness-<id>/ui`) or in the shared core plugin (`plugins/core/src/ui`).
+- `@harness/agent` (`src/ui/agent`) — frozen components no screen draws.
 - `@decaf-ts/harness-genui/ui` (`plugins/gen-ui/src/ui`) — generated-UI building blocks.
 
-The module invariants are in the `src/ui/*/README.md` files; the Angular app
+The module invariants are in the plugin and `src/ui` READMEs; the Angular app
 composes these libraries and owns routing, shell layout, and transport.
 
 - `app/app.config.ts` wires Ionic, the decaf rendering engine, the HTTP client
@@ -459,8 +458,8 @@ composes these libraries and owns routing, shell layout, and transport.
 - **Workspace page.** `WorkspacePageModel` composes the root shell through
   `@uislot`: topbar, sidebar, `main` chat, and right panel. The topbar is the
   session tab bar (`WorkspaceTopbarComponent`); the sidebar hosts the session
-  list; `WorkspaceChatComponent` projects `AgentChatService` into the
-  `@harness/agent` conversation/composer and hosts model/reasoning/approval
+  list; `WorkspaceChatComponent` projects `AgentChatService` into the chat plugin's conversation/composer
+  and hosts model/reasoning/approval
   selectors and the `@` file-reference picker; the right panel is the tabbed
   host of `plugins/side-panel` (mounted from `@decaf-ts/harness-side-panel/ui`),
   fed by `rightPanelEntries()` in `plugins/side-panel/src/ui/registry.ts` (ordered, signal-reactive entries);

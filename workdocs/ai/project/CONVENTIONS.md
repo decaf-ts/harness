@@ -23,8 +23,8 @@
 ### 3. Import and Module Conventions
 
 - Per-folder import boundaries table (AGENTS.md Module boundaries; see STRUCTURE.md §3)
-- Aliases: @harness/ui (tsconfig.json); @decaf-ts/harness-core/ui/slots (plugins/core/src/ui/slots) for layouts and slots; @decaf-ts/harness/shared for shared contracts
-- Harness components live in src/ui, not in the library; never import harness-ui/gen-ui/slots through @decaf-ts/for-angular library entries (stale node_modules build) (AGENTS.md Frontend hard rules)
+- Aliases: plugin entries @decaf-ts/harness-<id>/ui (and @harness/agent, @harness/stories/*, @harness/testing/* for what stays in src/ui); @decaf-ts/harness-core/ui/slots (plugins/core/src/ui/slots) for layouts and slots; @decaf-ts/harness/shared for shared contracts
+- Harness components live in the plugin that owns them (plugins/<id>/src/ui), shared ones in plugins/core/src/ui; src/ui keeps only agent/, stories/ and testing/. Never import harness-ui/gen-ui/slots through @decaf-ts/for-angular library entries (stale node_modules build) (AGENTS.md Frontend hard rules)
 
 ### 4. Error and Logging Conventions
 

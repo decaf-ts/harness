@@ -15,10 +15,11 @@ Its translation pipe `AgentTranslateFallbackPipe` is imported from `@decaf-ts/fo
 
 ## Consumer API
 
-Lives in `src/ui/files` (imported through `@harness/files`); standalone import works too.
+Lives in `plugins/files/src/ui/undrawn/at-file-settings` (imported through `@decaf-ts/harness-files/ui`);
+standalone import works too.
 
 ```ts
-import { AtFileSettingsComponent } from '@harness/files';
+import { AtFileSettingsComponent } from '@decaf-ts/harness-files/ui';
 ```
 
 ```html
@@ -31,7 +32,7 @@ Contract members (`IDecafComponent`): `className` (caller classes joined to the 
 (`dcf-at-file-settings-<random>`), `locale`, `refreshing`, `enableDarkMode` (default `true`) and
 `elementClass`. Registration through the decaf dynamic registry comes from `@Dynamic()`.
 
-Data flow goes through `AtFileService` (also from `@harness/files`):
+Data flow goes through `AtFileService` (`plugins/files/src/ui/undrawn/AtFileService.ts`):
 
 - `getSettings()` on `ngOnInit` — `GET /files/settings`.
 - `updateSettings({ field, value })` on every toggle, rule add/remove, defaults restore and

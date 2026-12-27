@@ -3,6 +3,7 @@
  * @description Where the screens of the plugins live: what a plugin owns stays in its plugin, and the
  * application holds none of it.
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
@@ -97,7 +98,26 @@ describe("ui homes", () => {
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
     }
-    expect(existsSync(join(ROOT, "src/ui/harness/workspaces/workspace.service.ts"))).toBe(false);
-    expect(existsSync(join(ROOT, "src/ui/harness/workspaces/bottom"))).toBe(false);
+    expect(existsSync(join(ROOT, "plugins/workspaces/src/ui/services/workspace.service.ts"))).toBe(true);
+  });
+
+  it("src/ui holds only what belongs to no plugin", () => {
+    expect(readdirSync(join(ROOT, "src/ui")).sort()).toEqual(["agent", "stories", "testing"]);
+    for (const folder of ["agent", "stories", "testing"]) {
+      expect(existsSync(join(ROOT, "src/ui", folder)), folder).toBe(true);
+    }
+  });
+
+  it("nothing names the entries of the old place", () => {
+    const old = ["@harness/" + "ui", "@harness/" + "files", "src/ui/" + "harness", "src/ui/" + "files"];
+    const pattern = new RegExp(old.join("|"));
+    const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
+      .split("\n")
+      .filter((file) => /\.(ts|mjs|js|json|css|scss|html|md)$/.test(file) && existsSync(join(ROOT, file)))
+      .filter((file) => !/^(upstream\/|node_modules\/)/.test(file))
+      .filter((file) => !/^workdocs\/ai\/(reports|specs|artifacts|analisys|tasks)\//.test(file))
+      .filter((file) => !["tests/unit/frontend/harness-ui/moved-folders.json", "tests/unit/frontend/harness-ui/chat-moved-folders.ts", "tests/unit/frontend/harness-ui/b1-standards.test.ts"].includes(file));
+    expect(files.length).toBeGreaterThan(200);
+    expect(files.filter((file) => pattern.test(read(file))).sort()).toEqual([]);
   });
 });

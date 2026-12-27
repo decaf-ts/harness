@@ -11,7 +11,6 @@ export default defineConfig({
     dedupe: ['@decaf-ts/for-angular', '@ionic/angular'],
     // Whole names only: a package may read a path of its own, as `apexcharts/core`.
     alias: Object.entries({
-      '@harness/ui': new URL('../../ui/harness/public-api.ts', import.meta.url).pathname,
       '@xterm/xterm': rootModule('@xterm/xterm'),
       '@xterm/addon-fit': rootModule('@xterm/addon-fit'),
       apexcharts: rootModule('apexcharts'),

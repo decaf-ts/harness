@@ -168,7 +168,7 @@ const BROKEN: [Rule, string, Files][] = [
   ["shared-import", "../backend/service", { [`${P}/src/shared/contracts.ts`]: 'export * from "../backend/service";' }],
   ["shared-import", "../ui/shell", { [`${P}/src/shared/contracts.ts`]: 'export * from "../ui/shell";' }],
   ["shared-import", "@decaf-ts/harness-core/ui/slots", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-core/ui/slots";' }],
-  ["shared-import", "@harness/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/ui";' }],
+  ["shared-import", "@harness/agent", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/agent";' }],
   ["shared-import", "@decaf-ts/harness-git/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/ui";' }],
   ["shared-import", "@decaf-ts/harness-git/backend", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/backend";' }],
   ["shared-import", "the root entry, by package", { [`${P}/src/shared/contracts.ts`]: 'import type { Row } from "@decaf-ts/harness-git";' }],

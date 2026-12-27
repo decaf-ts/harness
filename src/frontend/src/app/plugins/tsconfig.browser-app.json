@@ -9,8 +9,6 @@
       "@decaf-ts/overrides/ui-decorators": [
         "../../node_modules/@decaf-ts/ui-decorators/lib/esm/model/overrides.js"
       ],
-      "@harness/ui": ["../ui/harness/public-api.ts"],
-      "@harness/files": ["../ui/files/public-api.ts"],
       "@harness/testing/*": ["../ui/testing/*"],
       "@decaf-ts/harness-core/ui/slots": ["../../plugins/core/src/ui/slots/public-api.ts"],
       "@decaf-ts/harness-core/ui/markdown": ["../../plugins/core/src/ui/components/markdown/public-api.ts"],

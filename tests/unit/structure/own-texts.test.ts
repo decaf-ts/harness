@@ -79,7 +79,6 @@ function declared(file: string, from: RegExp, member = /["']([\w-]+)["']/g): str
   return names;
 }
 
-const UI = "src/ui/harness";
 const TYPES = "plugins/core/src/ui/api/types.ts";
 const CHAT = "plugins/chat/src";
 const taskStatuses = declared(TYPES, /const TASK_STATUSES/);

@@ -30,3 +30,17 @@ The token stylesheets are `plugins/core/src/ui/styles/variables.css` and `plugin
 
     npm run build
     npm run lint
+
+## Texts
+
+Screens resolve user-visible strings under `harness.*` through `DcfTranslatePipe` / `TranslateService.instant`
+from the catalogues of the application (`src/frontend/src/assets/i18n`) and of the plugins (`plugins/<id>/src/ui/i18n`).
+A missing key renders as the raw key; never add invented copy to fill a catalogue. Relative time falls back to the
+`—` placeholder for a non-finite `updatedAt`, so a render never shows `NaN`.
+
+## Testing
+
+Test support for the screens stays in `src/ui/testing` (`harness-ui-testing.ts`): `createFakeHarnessApi`,
+`harnessTestProviders`, `mountHarness`/`harnessRoot` and typed fixture builders (`taskView`, `boardView`, `projectView`,
+`agentProfileView`, …). Specs use them; fixtures must satisfy the API view contracts (for example `TaskView.updatedAt`
+is required and finite).

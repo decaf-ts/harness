@@ -1,7 +1,6 @@
 # undrawn
 
-Parts of the core capability that no route, slot or template draws today. They came from `src/ui/harness` in
-part 3a of `src-ui-move`; only their stories and specs mount them.
+Parts of the core capability that no route, slot or template draws today; only their stories and specs mount them.
 
 | Entry | What it was for |
 | --- | --- |

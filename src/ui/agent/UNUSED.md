@@ -25,7 +25,7 @@ No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
 - `plugins/files/src/ui/undrawn/at-file-composer`
   - For: A composer that wraps the chat composer with the `@file` picker and dock. The chat has its own `@file` search (`at-file.controller.ts`), so no screen draws this one.
   - Imported by: its own stories and specs, and `src/ui/testing/fallback-pipe.spec.ts`; the files plugin entry exports it, and the chat plugin does not import that entry.
-  - Leaves with it: the note about it in `src/ui/files/index.ts`; the `file composer` case and import of `src/ui/testing/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`) and in the `ignores` of `eslint.config.js`; the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key.
+  - Leaves with it: its export line in `plugins/files/src/ui/public-api.ts`; the `file composer` case and import of `src/ui/testing/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`); the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key.
 
 ### Step 2 - the old chat screen
 
@@ -219,13 +219,13 @@ Independent of the steps above.
 
 - `plugins/core/src/ui/undrawn/harness-rewind-confirm`
   - For: Its own dialog that confirmed a rewind. The chat asks in the harness modal with the same content (`plugins/chat/src/ui/components/rewind-dialog`).
-  - Imported by: `src/ui/harness/public-api.ts` (export line).
-  - Leaves with it: that line; the `rewind confirm` case and import of `src/ui/testing/fallback-pipe.spec.ts`; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `REWIND_CONFIRM` in `tests/unit/structure/chat-unused.test.ts`. Keep the `rewind.confirm` keys: the chat uses them.
+  - Imported by: `plugins/core/src/ui/public-api.ts` (export line).
+  - Leaves with it: that line; the `rewind confirm` case and import of `src/ui/testing/fallback-pipe.spec.ts`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `REWIND_CONFIRM` in `tests/unit/structure/chat-unused.test.ts`. Keep the `rewind.confirm` keys: the chat uses them.
 
 - `plugins/core/src/ui/undrawn/harness-decisions`
   - For: Cards to choose between options. The chat shows the questions of the agent with `ngx-decaf-terminal-question`, in the dock of the approvals (`plugins/chat/src/ui/components/chat`).
-  - Imported by: `src/ui/harness/public-api.ts` (export lines).
-  - Leaves with it: those lines; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `DECISIONS` in `tests/unit/structure/chat-unused.test.ts`.
+  - Imported by: `plugins/core/src/ui/public-api.ts` (export lines).
+  - Leaves with it: those lines; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `DECISIONS` in `tests/unit/structure/chat-unused.test.ts`.
 
 ## In `plugins/chat`, used only by these parts
 

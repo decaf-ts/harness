@@ -10,7 +10,7 @@ No inputs and no outputs.
 ## Behavior
 
 - Fixed control order: theme, language, settings, logout (settings always above logout). Route rule: `/settings` shows only logout, `/workspace` shows theme, settings and logout (language hidden), every other route all four.
-- Theme is `ngx-decaf-harness-theme-mode` (`@harness/ui`), the same button group as in the settings:
+- Theme is `ngx-decaf-harness-theme-mode` (`@decaf-ts/harness-core/ui/common`), the same button group as in the settings:
   `light`, `dark`, `system` (default). `system` also returns to the default palette. Persistence is the library key
   `dcf-color-scheme`; `system` is the absence of the key.
 - Language reuses the library `DcfLangToggleButtonComponent` (`mode="full"` expanded, `mode="icon"`

@@ -188,7 +188,7 @@ describe("src-boundaries structure", () => {
 
   it("C22 Angular unit specs are .spec.ts beside their source", () => {
     expect(existsSync(join(ROOT, "tests/unit/client"))).toBe(false);
-    // The harness UI components moved to src/ui; their specs live beside them.
+    // The harness UI components live in the plugin that owns them; their specs live beside them.
     const specs = [...walk("src/frontend/src"), ...uiFolders().flatMap((folder) => walk(folder))].filter(
       (path) => path.endsWith(".spec.ts")
     );

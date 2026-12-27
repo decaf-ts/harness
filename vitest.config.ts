@@ -56,8 +56,6 @@ export default defineConfig({
       // Shared-package aliases to the source tree.
       { find: /^@decaf-ts\/harness\/shared$/, replacement: root("./src/shared/index.ts") },
       { find: /^@decaf-ts\/harness\/llm$/, replacement: root("./src/backend/core/llm/public.ts") },
-      { find: /^@harness\/ui$/, replacement: root("./src/ui/harness/public-api.ts") },
-      { find: /^@harness\/files$/, replacement: root("./src/ui/files/public-api.ts") },
       { find: /^@decaf-ts\/harness-core\/ui\/slots$/, replacement: root("./plugins/core/src/ui/slots/public-api.ts") },
       { find: /^@decaf-ts\/harness-core\/ui\/markdown$/, replacement: root("./plugins/core/src/ui/components/markdown/public-api.ts") },
       { find: /^@decaf-ts\/harness-core\/ui\/menu$/, replacement: root("./plugins/core/src/ui/components/menu/public-api.ts") },

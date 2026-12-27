@@ -336,12 +336,15 @@ describe("src-boundaries import rules", () => {
     expect(await linted(app, "../../../backend/core/errors")).toBe(true);
     expect(await linted(app, "@decaf-ts/harness-genui/backend")).toBe(true);
     expect(await linted(app, "@decaf-ts/harness/shared")).toBe(false);
-    const ui = "src/ui/harness/probe.ts";
+    const ui = "src/ui/stories/probe.ts";
     expect(await linted(ui, "../../backend/core/errors")).toBe(true);
-    expect(await linted(ui, "../../frontend/src/app/AppRoutes")).toBe(true);
     expect(await linted(ui, "@decaf-ts/harness-chat/ui")).toBe(true);
+    expect(await linted(ui, "@decaf-ts/harness-chat/shared")).toBe(false);
     expect(await linted("src/ui/agent/probe.ts", "../../backend/core/errors")).toBe(
       true
+    );
+    expect(await linted("src/ui/agent/probe.ts", "@decaf-ts/harness-chat/ui")).toBe(
+      false
     );
   });
 });

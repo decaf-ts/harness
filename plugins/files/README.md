@@ -156,8 +156,8 @@ on or off. The "File mentions" settings group is `FILES_SECTION`. Its search pre
 When `files/tree` answers `404` while `files/list` works, the tab keeps the
 tree and file view and hides search, reveal, add-to-chat, download and save-as.
 
-The core `@path` picker UI remains in `src/ui/files` of the harness
-(`@harness/files`): `ngx-decaf-harness-at-file-composer` (wraps
+The `@path` picker UI is in this plugin's `src/ui/undrawn/` and is exported by
+`@decaf-ts/harness-files/ui`: `ngx-decaf-harness-at-file-composer` (wraps
 `ngx-decaf-harness-chat-composer`), `ngx-decaf-harness-at-file-picker`,
 `ngx-decaf-harness-at-file-dock`, and `ngx-decaf-harness-at-file-settings`, plus `AtFileService`
 (30 s index cache) and the pure ranking/token utilities.

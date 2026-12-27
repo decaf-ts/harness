@@ -598,7 +598,7 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
 
 - **Workspace page.** The topbar carries the session tabs and new-session
   action; the sidebar lists sessions; the chat area projects
-  `AgentChatService` through `@harness/agent` and hosts the model and approval
+  `AgentChatService` through the chat plugin and hosts the model and approval
   selectors in the composer, plus the `@` workspace file picker backed by the
   Files plugin index; the right panel is the tabbed host of the side panel plugin, fed by
   `rightPanelEntries()`; the Workspaces plugin registers the page the panel follows, and the
@@ -694,7 +694,7 @@ mode) over `GET /terminal/interactions` and the `session/event` stream (frames
 whose `type` starts with `terminal/`), and lets an operator answer or cancel
 them through `POST /terminal/interactions/:id/{answer,cancel}`. The pre-merge
 client's `/terminal` page is not mounted in the merged `AppRoutes`; drive the
-REST routes directly or from the `@harness/agent` chat composer, and use the
+REST routes directly or from the chat composer, and use the
 `@decaf-ts/for-angular/terminal` secondary entry when building a dedicated
 terminal screen.
 
@@ -930,8 +930,7 @@ plugin is enabled. The merged client shell (`src/frontend`) mounts only
 pre-merge Plugins page, onboarding panel, deep-link surface routes
 (`/extensions`, `/creator`, `/inbox`, `/audit`, `/integrations`), and status
 rail badges are not yet ported, so use the REST APIs or the plugin screens under
-`plugins/*/src/ui` (and what part 4 of `src-ui-move` has not moved under `src/ui/harness`)
-when integrating them.
+`plugins/*/src/ui` (`@decaf-ts/harness-<id>/ui`) when integrating them.
 
 **Per-plugin detail (API).** `GET /plugins/:id/detail` returns the plugin's own
 `README.md`/`CHANGELOG.md` (redacted for secrets, bounded and truncated at
@@ -1149,9 +1148,9 @@ node bin/harness.cjs web
 | `FILES__MENTIONS__IGNORE_PASTED_MENTIONS` | `true` | Boundary half of the pasted-token policy. |
 | `FILES__SURFACE__ENABLED` | `true` | Mount `/files`. |
 
-The reusable UI (`ngx-decaf-at-file-composer`, `-picker`, `-dock`, `-settings`)
-lives in the `@decaf-ts/for-angular/files` entry point; it wraps the existing
-`ngx-decaf-chat-composer` rather than forking it. The chat page mounts the
+The reusable UI (`ngx-decaf-harness-at-file-composer`, `-picker`, `-dock`, `-settings`)
+lives in `plugins/files/src/ui/undrawn/` (`@decaf-ts/harness-files/ui`); it wraps the
+`ngx-decaf-harness-chat-composer` of the chat plugin rather than forking it. The chat page mounts the
 at-file composer only when the files plugin is actually mounted (it probes
 `GET /files/settings`) and falls back to the default composer shell otherwise,
 so a disabled plugin never leaves a broken `@` picker.
@@ -2087,8 +2086,8 @@ Providers, Runners, and Usage are composable plugins
 (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
 `@decaf-ts/harness-usage`), each contributing one `page` contribution
 (`/providers`, `/runners`, `/usage`). The providers screens belong to the
-providers plugin (`plugins/providers/src/ui`), the runners screen remains under
-`src/ui/harness` (`@harness/ui`), and their pre-merge host routes are not mounted
+providers plugin (`plugins/providers/src/ui`), the runners screen to the runners
+plugin (`plugins/runners/src/ui`), and their pre-merge host routes are not mounted
 in the merged `AppRoutes`; the usage screens belong to the plugin
 (`plugins/usage/src/ui`) and show at `/usage` and in the Usage tab of Settings,
 Providers. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
@@ -2149,6 +2148,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them). `enableSse()` is not for new code: what arrives by itself is a source of `harness-update-sources` (skill `harness-plugin`, `references/updates.md`).
-- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui` and the core light entries (`/shell`, `/menu`, `/markdown`), or the `@harness/*` aliases for what is still under `src/ui` (`@harness/ui`, `@harness/files`, `@harness/agent`, `@harness/gen-ui`); register side-panel entries through `registerRightPanelEntry` of `@decaf-ts/harness-side-panel/ui/shell`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
+- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui` and the core light entries (`/shell`, `/menu`, `/markdown`), or a plugin's own `/ui` entry (`@decaf-ts/harness-<id>/ui`); `src/ui` keeps only `agent/`, `stories/` and `testing/` (`@harness/agent`, `@harness/stories/*`, `@harness/testing/*`). Register side-panel entries through `registerRightPanelEntry` of `@decaf-ts/harness-side-panel/ui/shell`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@decaf-ts/harness-genui/ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

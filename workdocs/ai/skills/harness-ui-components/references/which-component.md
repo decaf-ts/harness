@@ -6,8 +6,8 @@
    see that looks like what you need. Find its component from the page: the custom tag in the
    inspector (`ngx-decaf-...`), or its text in `src/frontend/src/assets/i18n/en.json` and then the key in
    the templates.
-2. **In the harness.** `plugins/*/src/ui` and what remains in `src/ui` (`@harness/ui`, `@harness/files`).
-   Shared components live in `plugins/core/src/ui` (`@decaf-ts/harness-core/ui/common` or
+2. **In the harness.** `plugins/*/src/ui` and what belongs to no plugin in `src/ui` (the frozen
+   agent folder, `@harness/stories/*` and `@harness/testing/*`). Shared components live in `plugins/core/src/ui` (`@decaf-ts/harness-core/ui/common` or
    `@decaf-ts/harness-core/ui`; slots in `@decaf-ts/harness-core/ui/slots`; undrawn components in
    `plugins/core/src/ui/undrawn`):
 

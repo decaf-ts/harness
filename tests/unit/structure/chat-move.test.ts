@@ -101,18 +101,18 @@ describe("the move of the chat into its plugin", () => {
       const [result] = await eslint.lintText(dynamic ? `export const y = () => import("${specifier}");` : `import { x } from "${specifier}";\nexport const y = x;`, { filePath: join(ROOT, file) });
       return result.messages.some((message) => message.ruleId === (dynamic ? "no-restricted-syntax" : "no-restricted-imports"));
     };
-    const ui = "src/ui/harness/probe.ts";
+    const ui = "src/ui/stories/probe.ts";
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui")).toBe(true);
-    expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui/shell")).toBe(true);
+    expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui/shell")).toBe(false);
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/shared")).toBe(false);
     for (const frozen of ["src/ui/agent/probe.ts", "plugins/files/src/ui/undrawn/at-file-composer/probe.ts"]) {
       expect(await lint("eslint.config.js", frozen, "@decaf-ts/harness-chat/ui")).toBe(false);
       expect(await lint("eslint.config.js", frozen, "@decaf-ts/harness-chat/shared")).toBe(false);
     }
     for (const dynamic of [false, true]) {
-      expect(await lint("eslint.config.js", ui, "../../../plugins/chat/src/ui/public-api", dynamic)).toBe(true);
-      expect(await lint("eslint.config.js", ui, "../../../plugins/chat/src/backend/bundle", dynamic)).toBe(true);
-      expect(await lint("eslint.config.js", ui, "../../../plugins/chat/src/shared/types", dynamic)).toBe(false);
+      expect(await lint("eslint.config.js", ui, "../../../../plugins/chat/src/ui/public-api", dynamic)).toBe(true);
+      expect(await lint("eslint.config.js", ui, "../../../../plugins/chat/src/backend/bundle", dynamic)).toBe(true);
+      expect(await lint("eslint.config.js", ui, "../../../../plugins/chat/src/shared/types", dynamic)).toBe(false);
     }
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui", true)).toBe(true);
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/shared", true)).toBe(false);

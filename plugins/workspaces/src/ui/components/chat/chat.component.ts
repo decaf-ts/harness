@@ -245,7 +245,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
 
   /**
    * Inputs of a slot seat: its static `data` merged with the host values named in `hostInputs`.
-   * @param {import("@harness/ui").WorkspaceBranchEntry | undefined} entry - registered seat entry.
+   * @param {import("@decaf-ts/harness-workspaces/ui/shell").WorkspaceBranchEntry | undefined} entry - registered seat entry.
    * @returns {Record<string, unknown>} the component inputs.
    */
   private seatInputs(
