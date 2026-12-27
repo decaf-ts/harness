@@ -17,8 +17,11 @@ const APP = join(ROOT, "src/frontend");
 const MAIN = "src/frontend/src/main.ts";
 const TAG = /ngx-decaf-harness-[a-z0-9-]+/g;
 
-/** Tags that reading alone cannot decide, each with the reason. */
-const UNDECIDED: Record<string, string> = {};
+/** Uses (`tag in file`) that reading alone cannot decide, each with the reason. */
+const UNDECIDED: Record<string, string> = {
+  "ngx-decaf-harness-terminal in plugins/chat/src/ui/components/attachment-input/attachment-input.component.ts":
+    "a CSS selector for `closest()`, where a paste is left alone: it draws nothing, and a terminal that is not there matches nothing",
+};
 
 const options = ts.parseJsonConfigFileContent(
   ts.readConfigFile(join(APP, "tsconfig.json"), ts.sys.readFile).config,
@@ -234,7 +237,7 @@ function unheld(overrides: Sources = new Map()) {
   for (const folder of ["plugins", "src"])
     for (const name of readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" })) {
       const path = `${folder}/${name}`;
-      if (!/^(plugins\/[^/]+\/src\/ui|src\/ui|src\/frontend\/src)\/.*(?<!\.spec|\.stories|\.test|\.d)\.ts$/.test(path)) continue;
+      if (!/^(plugins\/[^/]+\/src\/(.*\/)?ui|src\/ui|src\/frontend\/src)\/.*(?<!\.spec|\.stories|\.test|\.d)\.ts$/.test(path)) continue;
       if (path.includes("node_modules")) continue;
       for (const { selector, name: owner } of parse(path, overrides).components)
         classes.set(selector, [...(classes.get(selector) ?? []), `${path}#${owner}`]);
@@ -244,7 +247,7 @@ function unheld(overrides: Sources = new Map()) {
   const judged = new Set<string>();
   for (const path of new Set(loads.flatMap((one) => [...one.files]))) {
     for (const tag of parse(path, overrides).tags) {
-      if (tag in UNDECIDED) continue;
+      if (`${tag} in ${path}` in UNDECIDED) continue;
       judged.add(tag);
       const drawing = loads.filter((one) => one === first || one.files.has(path));
       if (!(classes.get(tag) ?? []).some((key) => drawing.some((one) => one.names.has(key)))) found.add(`${tag} in ${path}`);
@@ -254,14 +257,15 @@ function unheld(overrides: Sources = new Map()) {
 }
 
 describe("a component drawn by its tag is taken by its class", () => {
-  const form = "plugins/core/src/ui/components/settings/section/section.component.ts";
-  const item = "ngx-decaf-harness-settings-item";
+  const form = "plugins/core/src/ui/components/settings/form/form.component.ts";
+  const section = "ngx-decaf-harness-settings-section";
 
+  // `form` is the only file that takes the class of `section`: the last two cases break that one import.
   it("holds for every tag the application reaches", () => {
     const { found, judged, entries } = unheld();
     expect(found).toEqual([]);
     // The walk did reach the application: the tags of the core and of the entries that arrive later.
-    expect(judged).toContain(item);
+    expect(judged).toContain(section);
     expect(judged.size).toBeGreaterThan(50);
     expect(entries.size).toBeGreaterThan(5);
   });
@@ -269,17 +273,17 @@ describe("a component drawn by its tag is taken by its class", () => {
   it("names the tag when the only import of the class goes away", () => {
     const source = readFileSync(join(ROOT, form), "utf8");
     const broken = source
-      .replace(/^import \{ DcfHarnessSettingsItemComponent \}.*$/m, "")
-      .replace(/\bDcfHarnessSettingsItemComponent\b,?/g, "");
+      .replace(/^import \{ DcfHarnessSettingsSectionComponent \}.*$/m, "")
+      .replace(/\bDcfHarnessSettingsSectionComponent\b,?/g, "");
     expect(broken).not.toBe(source);
-    expect(unheld(new Map([[form, broken]])).found.join("\n")).toContain(item);
+    expect(unheld(new Map([[form, broken]])).found.join("\n")).toContain(section);
   });
 
   it("does not take a re-export for an import", () => {
     const source = readFileSync(join(ROOT, form), "utf8");
     const broken = source
-      .replace(/^import \{ DcfHarnessSettingsItemComponent \}.*$/m, 'export { DcfHarnessSettingsItemComponent } from "../item/item.component";')
-      .replace(/(?<!\{ )\bDcfHarnessSettingsItemComponent\b,?/g, "");
-    expect(unheld(new Map([[form, broken]])).found.join("\n")).toContain(item);
+      .replace(/^import \{ DcfHarnessSettingsSectionComponent \}.*$/m, 'export { DcfHarnessSettingsSectionComponent } from "../section/section.component";')
+      .replace(/(?<!\{ )\bDcfHarnessSettingsSectionComponent\b,?/g, "");
+    expect(unheld(new Map([[form, broken]])).found.join("\n")).toContain(section);
   });
 });

@@ -337,6 +337,9 @@ Slots and panels: "Where each side registers", at the top.
 - A service of a panel is a plain `@Injectable()` listed in `providers`: with `providedIn: "root"` it outlives the plugin. A
   service of the settings section is the exception (skill `harness-settings`, section 2).
 - A plugin that is off registers no route.
+- **A tag does not keep a class.** With `"sideEffects": false` (the core), a component drawn only by its tag (a model, a layout,
+  `tag:`) and imported by class nowhere in the first load or in the entry that draws it is dropped from the production build,
+  with no error. `tests/unit/structure/tags-held.test.ts` names it.
 - **Body of a panel:** a component of the plugin, in `plugins/<id>/src/ui/components/<name>/` (skill `harness-ui-components`). The
   smallest is `plugins/dummy/src/ui/components/ping/`; a full one, `plugins/terminal/src/ui`, imported as
   `@decaf-ts/harness-terminal/ui`. A decorated model with no component serves only the settings page (skill `harness-settings`).
