@@ -15,7 +15,6 @@
  * @property {string} mark - the box of the mark.
  * @property {string} markImage - an image mark.
  * @property {string} texts - the name and the description.
- * @property {string} textsWithCommand - the same, narrower at 390 to leave room for "Check again".
  * @property {string} name - the name of the option.
  * @property {string} description - the text under the name.
  * @property {string} statusReady - "Ready" with its check.
@@ -37,7 +36,6 @@ export interface IHarnessProvidersOnboardingTheme {
   readonly mark: string;
   readonly markImage: string;
   readonly texts: string;
-  readonly textsWithCommand: string;
   readonly name: string;
   readonly description: string;
   readonly statusReady: string;
@@ -62,7 +60,6 @@ export const harnessProvidersOnboardingTheme = {
   mark: "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)]",
   markImage: "size-5",
   texts: "flex min-w-0 flex-1 flex-col",
-  textsWithCommand: "flex min-w-0 flex-1 flex-col max-sm:basis-[60%]",
   name: "text-sm font-medium text-[var(--dcf-harness-fg)]",
   description: "text-xs text-[var(--dcf-harness-fg-muted)]",
   statusReady: "inline-flex items-center gap-1 text-xs font-medium text-[var(--dcf-harness-color-text-success)]",

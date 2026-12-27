@@ -40,7 +40,9 @@ them, runs the messages on them and gives the settings screen:
   (they need Node 22), loaded when a provider of that format is first used;
 - the models are read live from the provider or typed by hand. Their context
   window is the one the session uses;
-- a key is stored in the encrypted secret store; the row holds the reference.
+- a key is stored in the encrypted secret store; the row holds the reference;
+- the first-run onboarding window gets its default provider step here (`providers.onboarding`): Claude Code
+  when it is installed and signed in, or a provider with a key, tested and set as the default.
 
 The plugin is on by default. Off, its routes answer `404`, no saved provider is
 listed, and a message fails naming this package.

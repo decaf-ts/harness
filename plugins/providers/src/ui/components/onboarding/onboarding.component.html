@@ -39,7 +39,7 @@
             </span>
           </ngx-decaf-button>
           @if (card.state === "checking" || card.state === "reading") {
-            <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+            <ngx-decaf-spinner name="crescent" [size]="20" color="primary" aria-hidden="true" />
           } @else if (card.state === "ready") {
             <span role="status" [class]="t.statusReady" data-testid="connect-status-ready">
               <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />{{ "onboarding.provider.readyStatus" | translate }}
