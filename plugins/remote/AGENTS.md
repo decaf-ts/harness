@@ -11,11 +11,17 @@ Remote control of the harness of this computer from another device.
   requests to enter, cookies and devices (the one `createDevice` place); `services/RemoteCodesService.ts` owns the one
   entry code, the 8-digit entry PIN in the vault as a scrypt hash and the wrong tries; `services/RemoteSettingsService.ts`
   the settings row; `services/RemoteService.ts` the connection state, start/stop/restore, the sign-in routes and the
-  QR/PIN owner routes; `ways/TailscaleWay.ts` runs `tailscale serve` in the foreground.
+  QR/PIN owner routes, the Cloudflare tunnel token and download routes; `ways/way.ts` and `ways/child.ts` are the common
+  contract and foreground child runner; `ways/TailscaleWay.ts` runs `tailscale serve` and `ways/CloudflareWay.ts` runs
+  the pinned `cloudflared` named tunnel with an own `0600` configuration, token only in the child environment and the
+  official release plan of `ctx.installer` (no download on macOS, where the missing piece tells `brew install cloudflared`).
 - `src/ui/`: the settings layout and its components: `components/panel` draws the state, devices, requests and settings
-  and hosts `components/qr` (the entry QR code through `ngx-decaf-barcode`; its link stays only in that component's
-  signal) and `components/entry-pin` (the entry PIN controls, always named entry PIN). Every request goes through the
-  panel's `run(...)` and its one confirmation PIN dialog. The plugin starts off and opens nothing by itself.
+  (tunnel and domain only under Cloudflare; under Cloudflare the owner types the phone code instead of seeing it) and
+  hosts `components/qr` (the entry QR code through `ngx-decaf-barcode`; its link stays only in that component's signal),
+  `components/entry-pin` (the entry PIN controls, always named entry PIN) and `components/cloudflare` (token password
+  field, the three dashboard steps with the `127.0.0.1` service URL and the download box). `helpers/start.ts` asks the
+  public notice through `services/confirm.ts` (`REMOTE_CONFIRM`, the library dialog), then starts and lets the panel's
+  `run(...)` ask the confirmation PIN on 401. The plugin starts off and opens nothing by itself.
 
 ## Boundaries
 
@@ -24,7 +30,16 @@ Remote control of the harness of this computer from another device.
   the plugin knows no way of connecting beyond what it starts.
 - No secret (cookie, entry code, entry PIN, tunnel token) is written to a log, the state or an error. Only the SHA-256 of a
   device cookie and of the entry code are stored; the entry PIN is a scrypt hash in the vault (`remote.entry-pin`; when a vault
-  refuses the dot in its secret name it falls back to `remote-entry-pin`). The entry code travels only in the link fragment.
+  refuses the dot in its secret name it falls back to `remote-entry-pin`); the tunnel token is in the vault (`remote.tunnel-token`,
+  with `remote-tunnel-token` fallback for the same rule) and reaches the child only as `TUNNEL_TOKEN`, never its arguments;
+  inherited `TUNNEL_*` names are removed. The entry code travels only in the link fragment.
+- On a public Cloudflare address the entry never shows a Tailscale identity or address (`cf-connecting-ip` is only the key of
+  the sign-in and waiting limits, an IPv6 address by its first 64 bits, else `shared`), admitting a request asks the phone code
+  (five wrong codes deny it), and every entry answer leaves with `private` or an already safe cache directive.
+  `POST /remote/start` needs `{ accepted: true }` for Cloudflare; `restore()` reopens an already accepted same way, tunnel and
+  domain. Saving a different way, tunnel or domain closes the stored `open` flag in the same save.
 - Every registration goes through `ctx.effect(...)`; the shutdown closes the entry, ends the child and leaves no `serve`
   configuration it created.
 - `tailscale` is never installed, never signed in and never run with `sudo`; a missing piece is shown with its command or link.
+  `cloudflared` is pinned to 2026.12.2 with its official sha-256 and size; its download starts only with the acceptance,
+  never runs on macOS, and a failed or cancelled download leaves no file.

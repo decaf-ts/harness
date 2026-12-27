@@ -3,6 +3,7 @@
  * @description Draws the state, the notice, the settings, the devices, the requests and their buttons.
  */
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, viewChild } from "@angular/core";
+import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfCheckboxComponent,
@@ -21,8 +22,11 @@ import {
   type RemoteActionRunner,
   type RemoteTransport,
 } from "../../transport/remote.transport";
+import { DcfHarnessRemoteCloudflareComponent } from "../cloudflare/cloudflare.component";
 import { DcfHarnessRemoteEntryPinComponent } from "../entry-pin/entry-pin.component";
 import { DcfHarnessRemoteQrComponent } from "../qr/qr.component";
+import { startRemoteControl } from "../../helpers/start";
+import { REMOTE_CONFIRM } from "../../services/confirm";
 
 @Dynamic()
 @Component({
@@ -37,6 +41,7 @@ import { DcfHarnessRemoteQrComponent } from "../qr/qr.component";
     DcfHarnessPinComponent,
     DcfHarnessRemoteQrComponent,
     DcfHarnessRemoteEntryPinComponent,
+    DcfHarnessRemoteCloudflareComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./panel.component.html",
@@ -52,6 +57,8 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     }
   })();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly confirm = inject(REMOTE_CONFIRM);
   private readonly pinInput = viewChild<DcfHarnessPinComponent>("pinInput");
   private stopUpdates?: () => void;
 
@@ -62,6 +69,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected readonly pinOpen = signal(false);
   protected readonly pinError = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
+  protected readonly requestCodes = signal<Record<string, string>>({});
   private pending?: RemoteAction;
 
   /** Passed to the QR and entry-PIN children so their requests use this panel's run(...). */
@@ -161,8 +169,14 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   }
 
   protected start(): Promise<void> {
-    return this.run(async (pin) => {
-      this.refresh(pin ? await this.transport.start(true, pin) : await this.transport.start());
+    return startRemoteControl({
+      way: this.settings()?.way ?? this.state()?.way ?? "tailscale",
+      confirm: this.confirm,
+      title: this.text("remote.panel.publicTitle"),
+      message: this.text("remote.panel.publicNotice"),
+      run: this.runAction,
+      start: (accepted, pin) => this.transport.start(accepted, pin),
+      onState: (next) => this.refresh(next),
     });
   }
 
@@ -171,8 +185,23 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   }
 
   protected admit(id: string): Promise<void> {
+    const code = this.isCloudflare() ? (this.requestCodes()[id] ?? "").trim() : undefined;
     return this.run(async (pin) => {
-      this.refresh(pin ? await this.transport.decide(id, true, pin) : await this.transport.decide(id, true));
+      const next = code !== undefined
+        ? pin
+          ? await this.transport.decide(id, true, pin, code)
+          : await this.transport.decide(id, true, undefined, code)
+        : pin
+          ? await this.transport.decide(id, true, pin)
+          : await this.transport.decide(id, true);
+      this.refresh(next);
+      if (code !== undefined) {
+        this.requestCodes.update((current) => {
+          const nextCodes = { ...current };
+          delete nextCodes[id];
+          return nextCodes;
+        });
+      }
     });
   }
 
@@ -218,6 +247,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
       this.settings.set(
         pin ? await this.transport.saveSettings(patch, pin) : await this.transport.saveSettings(patch)
       );
+      await this.reloadState();
     });
   }
 
@@ -241,6 +271,24 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     if (typeof event === "string" || typeof event === "number") return String(event);
     const value = (event as { value?: unknown } | null)?.value;
     return value === undefined || value === null ? "" : String(value);
+  }
+
+  /** Whether the running way is the public Cloudflare one. */
+  protected isCloudflare(): boolean {
+    return this.state()?.way === "cloudflare";
+  }
+
+  protected requestCode(id: string): string {
+    return this.requestCodes()[id] ?? "";
+  }
+
+  protected setRequestCode(id: string, event: unknown): void {
+    this.requestCodes.update((current) => ({ ...current, [id]: this.inputValue(event) }));
+  }
+
+  private text(key: string): string {
+    if (!this.translate) return key;
+    return this.translate.instant(key) as string;
   }
 
   /** Whether the terminal switch applies: it is a field only of the limited choice. */

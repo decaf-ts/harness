@@ -40,6 +40,8 @@ function answer(overrides: Record<string, unknown> = {}) {
     terminal: false,
     pin: false,
     qrExpiresAt: null,
+    tokenSaved: false,
+    download: null,
     access: "limited",
     device: false,
     devices: [
@@ -65,6 +67,9 @@ function transport(initial: Record<string, unknown>): any {
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: Date.now() + 120000 }),
     cancelQr: vi.fn().mockResolvedValue(answer({ qrExpiresAt: null })),
     setPin: vi.fn().mockResolvedValue({ pin: "12345678" }),
+    setTunnelToken: vi.fn().mockResolvedValue({ saved: true }),
+    startCloudflared: vi.fn().mockResolvedValue(answer({ download: null })),
+    cancelCloudflared: vi.fn().mockResolvedValue(answer()),
   };
 }
 

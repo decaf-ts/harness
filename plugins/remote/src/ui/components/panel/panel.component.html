@@ -95,26 +95,33 @@
             data-testid="remote-setting-way"
             (changeEvent)="updateSetting('way', inputValue($event))"
           />
-          <ngx-decaf-select
-            name="remote-tunnel"
-            [options]="tunnelOptions"
-            [value]="form.tunnel"
-            [translatable]="false"
-            [required]="true"
-            [clearInput]="false"
-            [ariaLabel]="'remote.panel.tunnel' | translate"
-            data-testid="remote-setting-tunnel"
-            (changeEvent)="updateSetting('tunnel', inputValue($event))"
-          />
-          <ngx-decaf-input
-            name="remote-hostname"
-            type="text"
-            [value]="form.hostname ?? ''"
-            [placeholder]="'remote.panel.hostname' | translate"
-            [ariaLabel]="'remote.panel.hostname' | translate"
-            data-testid="remote-setting-hostname"
-            (inputEvent)="updateSetting('hostname', inputValue($event))"
-          />
+          @if (form.way === "cloudflare") {
+            <ngx-decaf-select
+              name="remote-tunnel"
+              [options]="tunnelOptions"
+              [value]="form.tunnel"
+              [translatable]="false"
+              [required]="true"
+              [clearInput]="false"
+              [ariaLabel]="'remote.panel.tunnel' | translate"
+              data-testid="remote-setting-tunnel"
+              (changeEvent)="updateSetting('tunnel', inputValue($event))"
+            />
+            <ngx-decaf-input
+              name="remote-hostname"
+              type="text"
+              [value]="form.hostname ?? ''"
+              [placeholder]="'remote.panel.hostname' | translate"
+              [ariaLabel]="'remote.panel.hostname' | translate"
+              data-testid="remote-setting-hostname"
+              (inputEvent)="updateSetting('hostname', inputValue($event))"
+            />
+            @if (form.tunnel === "quick") {
+              <p data-testid="remote-named-hint" class="w-full text-sm text-amber-700 dark:text-amber-300">
+                {{ "remote.panel.namedHint" | translate }}
+              </p>
+            }
+          }
           <ngx-decaf-input
             name="remote-port"
             type="number"
@@ -154,6 +161,9 @@
           {{ "remote.panel.accesses." + (form.access ?? "full") | translate }}
         </p>
       </div>
+      @if (form.way === "cloudflare") {
+        <ngx-decaf-harness-remote-cloudflare [state]="current" [settings]="form" [run]="runAction" (changed)="reloadState()" />
+      }
     }
 
     <div data-testid="remote-requests">
@@ -173,7 +183,19 @@
               } @else {
                 <span data-testid="remote-request-address" class="text-gray-600 dark:text-gray-300">{{ "remote.panel.addressUnknown" | translate }}</span>
               }
-              <span data-testid="remote-request-code" class="font-mono">{{ "remote.panel.code" | translate }}: {{ request.code }}</span>
+              @if (isCloudflare()) {
+                <ngx-decaf-input
+                  name="remote-request-code"
+                  type="text"
+                  [value]="requestCode(request.id)"
+                  [placeholder]="'remote.panel.phoneCode' | translate"
+                  [ariaLabel]="'remote.panel.phoneCode' | translate"
+                  data-testid="remote-request-phone-code"
+                  (inputEvent)="setRequestCode(request.id, $event)"
+                />
+              } @else {
+                <span data-testid="remote-request-code" class="font-mono">{{ "remote.panel.code" | translate }}: {{ request.code }}</span>
+              }
               <span>{{ "remote.panel.timeLeft" | translate: { seconds: secondsLeft(request.timeLeftMs) } }}</span>
               <ngx-decaf-button type="button" size="small" data-testid="remote-admit" (clickEvent)="admit(request.id)">
                 {{ "remote.panel.admit" | translate }}

@@ -74,13 +74,20 @@
         "port": "A porta da entrada está em uso.",
         "status": "A Tailscale não respondeu.",
         "address": "A Tailscale não deu endereço para este computador.",
-        "failed": "O arranque falhou."
+        "failed": "O arranque falhou.",
+        "program": "O cloudflared não está instalado.",
+        "token": "O token do túnel Cloudflare não está guardado.",
+        "domain": "O domínio do túnel Cloudflare falta ou não é válido."
       },
       "access": "Acesso dos dispositivos",
       "accesses": {
         "full": "Acesso total: quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
         "limited": "Acesso limitado: o dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
-      }
+      },
+      "namedHint": "O endereço temporário ainda não está disponível; escolha o túnel com nome (Named).",
+      "phoneCode": "Código mostrado no telefone",
+      "publicTitle": "Abrir um endereço público?",
+      "publicNotice": "O endereço é público: qualquer pessoa pode abrir a página de entrada, a Cloudflare pode ler o tráfego e um dispositivo que admitir controla este computador (ou o que o acesso limitado permitir)."
     },
     "qr": {
       "show": "Mostrar código QR",
@@ -99,6 +106,43 @@
       "disable": "Desligar o PIN de entrada",
       "shown": "PIN de entrada: {{pin}}",
       "written": "Anotei-o"
+    },
+    "cloudflare": {
+      "title": "Túnel nomeado da Cloudflare",
+      "token": "Token do túnel",
+      "tokenPlaceholder": "Cole o token do túnel",
+      "saveToken": "Guardar token",
+      "saved": "Guardado",
+      "copy": "Copiar URL de serviço",
+      "copied": "Copiado",
+      "steps": {
+        "title": "Configurar no painel da Cloudflare",
+        "one": "Abra o painel da Cloudflare > Networking > Tunnels e escolha este túnel.",
+        "two": "Add route > Published application e indique esta URL de serviço:",
+        "three": "Escreva o mesmo domínio em Domínio acima, escolha o túnel com nome e guarde."
+      },
+      "download": {
+        "title": "cloudflared",
+        "version": "Versão: {{version}}",
+        "source": "Origem: {{source}}",
+        "size": "Tamanho: {{size}}",
+        "progress": "A transferir… {{percent}}%",
+        "download": "Transferir",
+        "cancel": "Cancelar",
+        "failed": "A transferência falhou.",
+        "errors": {
+          "network": "Não foi possível chegar à rede.",
+          "integrity": "O ficheiro não corresponde ao hash e foi removido.",
+          "too-large": "O ficheiro é maior do que o esperado.",
+          "extract": "Não foi possível abrir o arquivo.",
+          "verify": "Não foi possível verificar o programa transferido.",
+          "unsupported": "Este sistema não tem transferência disponível.",
+          "declined": "A transferência foi recusada.",
+          "unavailable": "A transferência não está disponível.",
+          "cancelled": "A transferência foi cancelada.",
+          "failed": "A transferência falhou."
+        }
+      }
     }
   },
   "settings": {

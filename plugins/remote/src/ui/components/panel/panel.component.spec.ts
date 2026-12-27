@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import { DcfHarnessRemotePanelComponent } from "./panel.component";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
+import { REMOTE_CONFIRM } from "../../services/confirm";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -40,6 +41,8 @@ function build(
     terminal: false,
     pin: false,
     qrExpiresAt: null,
+    tokenSaved: false,
+    download: null,
     access: "limited",
     device: false,
     devices,
@@ -62,6 +65,9 @@ function build(
     start: vi.fn().mockResolvedValue({ ...state, status: "on", devices: [], requests: [] }),
     stop: vi.fn().mockResolvedValue({ ...state, status: "off", address: null, devices: [], requests: [] }),
     decide: vi.fn().mockResolvedValue({ ...state, requests: [] }),
+    setTunnelToken: vi.fn().mockResolvedValue({ saved: true }),
+    startCloudflared: vi.fn().mockResolvedValue({ ...state, download: null }),
+    cancelCloudflared: vi.fn().mockResolvedValue({ ...state, download: { state: "absent", code: "cancelled" } }),
     revokeDevice: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
@@ -69,11 +75,14 @@ function build(
     setPin: vi.fn().mockResolvedValue({ pin: "12345678" }),
     leave: vi.fn().mockResolvedValue(undefined),
   };
+  const confirm = vi.fn().mockResolvedValue(true);
+  TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemotePanelComponent],
     providers: [
       provideTranslateService(),
       { provide: REMOTE_TRANSPORT, useValue: transport },
+      { provide: REMOTE_CONFIRM, useValue: confirm },
       { provide: HARNESS_UPDATES, useValue: options.updates ?? { observe: vi.fn(() => () => undefined) } },
     ],
   });
@@ -87,7 +96,7 @@ function build(
       fixture.detectChanges();
       check();
     }, 4000);
-  return { fixture, root, transport, until, now };
+  return { fixture, root, transport, until, now, confirm };
 }
 
 describe("DcfHarnessRemotePanelComponent", () => {
@@ -186,12 +195,24 @@ describe("DcfHarnessRemotePanelComponent", () => {
         return () => undefined;
       }),
     };
-    const { fixture, root, transport, until } = build([], [], { updates });
+    const { fixture, root, transport, until } = build([], [], {
+      updates,
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.com",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
     await until(() => expect(root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
     expect(updates.observe).toHaveBeenCalledWith("Remote", "all", expect.any(Function));
     expect(root.querySelector('[data-testid="remote-setting-way"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="remote-setting-hostname"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-cloudflare"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="remote-setting-port"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="remote-setting-restore"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="remote-setting-terminal"]')).not.toBeNull();
@@ -220,6 +241,67 @@ describe("DcfHarnessRemotePanelComponent", () => {
     );
   });
 
+
+  it("asks the public notice before starting Cloudflare and only accepts after yes", async () => {
+    const { root, transport, until, confirm } = build([], [], {
+      state: { status: "off", way: "cloudflare", tunnel: "named", address: null },
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.com",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-start"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-setting-hostname"]')).not.toBeNull();
+    confirm.mockResolvedValueOnce(false);
+    (root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
+    await until(() => expect(confirm).toHaveBeenCalled());
+    expect(String(confirm.mock.calls[0][1])).toContain("public");
+    expect(String(confirm.mock.calls[0][1])).toContain("Cloudflare");
+    expect(transport.start).not.toHaveBeenCalled();
+    (root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
+    await until(() => expect(transport.start).toHaveBeenCalledWith(true, undefined));
+  });
+
+  it("hides Tailscale domain and tunnel, and under Cloudflare asks the phone code instead of showing it", async () => {
+    const now = Date.now();
+    const tailscale = build();
+    await tailscale.until(() => expect(tailscale.root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
+    expect(tailscale.root.querySelector('[data-testid="remote-setting-tunnel"]')).toBeNull();
+    expect(tailscale.root.querySelector('[data-testid="remote-setting-hostname"]')).toBeNull();
+    expect(tailscale.root.querySelector('[data-testid="remote-cloudflare"]')).toBeNull();
+
+    const { fixture, root, transport, until } = build(
+      [],
+      [{ id: "r1", label: "Phone", address: null, code: "ABCDEF", createdAt: now, expiresAt: now + 60000, timeLeftMs: 42000 }],
+      {
+        state: { way: "cloudflare", tunnel: "named", address: "https://box.example.com" },
+        settings: {
+          way: "cloudflare",
+          tunnel: "named",
+          hostname: "box.example.com",
+          port: 3085,
+          restore: true,
+          terminal: false,
+          access: "limited",
+        },
+      }
+    );
+    await until(() => expect(root.querySelector('[data-testid="remote-request"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-request-code"]')).toBeNull();
+    const input = root.querySelector<HTMLInputElement>('input[name="remote-request-code"]')!;
+    expect(input).not.toBeNull();
+    input.value = "ABCDEF";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
+    await until(() => expect(transport.decide).toHaveBeenCalledWith("r1", true, undefined, "ABCDEF"));
+  });
   it("draws the empty state when no device has entered", async () => {
     const { root, until } = build();
     await until(() => expect(root.querySelector('[data-testid="remote-empty"]')).not.toBeNull());

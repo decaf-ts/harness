@@ -74,13 +74,20 @@
         "port": "The entry port is in use.",
         "status": "Tailscale did not answer.",
         "address": "Tailscale gave no address for this computer.",
-        "failed": "The start failed."
+        "failed": "The start failed.",
+        "program": "cloudflared is not installed.",
+        "token": "The Cloudflare tunnel token is not saved.",
+        "domain": "The Cloudflare tunnel domain is missing or not valid."
       },
       "access": "Device access",
       "accesses": {
         "full": "Full access: whoever holds an admitted device controls this computer until the device is put out or leaves.",
         "limited": "Limited access: the device stays in the restricted list; it cannot use the full mode, secrets, plugins or add workspaces, and may use the terminal only when you turn it on."
-      }
+      },
+      "namedHint": "The temporary address is not available yet; choose the Named tunnel.",
+      "phoneCode": "Code shown on the phone",
+      "publicTitle": "Open a public address?",
+      "publicNotice": "The address is public: anyone can open the sign-in page, Cloudflare can read the traffic, and a device you admit controls this computer (or what limited access allows)."
     },
     "qr": {
       "show": "Show QR code",
@@ -99,6 +106,43 @@
       "disable": "Turn off entry PIN",
       "shown": "Entry PIN: {{pin}}",
       "written": "I wrote it down"
+    },
+    "cloudflare": {
+      "title": "Cloudflare named tunnel",
+      "token": "Tunnel token",
+      "tokenPlaceholder": "Paste the tunnel token",
+      "saveToken": "Save token",
+      "saved": "Saved",
+      "copy": "Copy service URL",
+      "copied": "Copied",
+      "steps": {
+        "title": "Set up in the Cloudflare dashboard",
+        "one": "Open the Cloudflare dashboard > Networking > Tunnels and choose this tunnel.",
+        "two": "Add route > Published application and enter this Service URL:",
+        "three": "Type the same domain in Domain above, choose the Named tunnel and save."
+      },
+      "download": {
+        "title": "cloudflared",
+        "version": "Version: {{version}}",
+        "source": "Source: {{source}}",
+        "size": "Size: {{size}}",
+        "progress": "Downloading… {{percent}}%",
+        "download": "Download",
+        "cancel": "Cancel",
+        "failed": "The download failed.",
+        "errors": {
+          "network": "The network could not be reached.",
+          "integrity": "The file does not match its hash and was removed.",
+          "too-large": "The file is larger than expected.",
+          "extract": "The archive could not be opened.",
+          "verify": "The downloaded program could not be checked.",
+          "unsupported": "This system is not offered a download.",
+          "declined": "The download was declined.",
+          "unavailable": "The download is not available.",
+          "cancelled": "The download was cancelled.",
+          "failed": "The download failed."
+        }
+      }
     }
   },
   "settings": {

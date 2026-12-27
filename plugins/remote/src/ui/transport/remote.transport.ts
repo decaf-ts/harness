@@ -29,9 +29,13 @@ export interface RemoteTransport {
   state(): Promise<RemoteState>;
   settings(): Promise<RemoteSettings>;
   saveSettings(patch: Partial<RemoteSettings>, pin?: string): Promise<RemoteSettings>;
+  /** Starts remote control; only a public way passes `accepted: true`, after the notice. */
   start(accepted?: boolean, pin?: string): Promise<RemoteState>;
   stop(): Promise<RemoteState>;
-  decide(id: string, admit: boolean, pin?: string): Promise<RemoteState>;
+  decide(id: string, admit: boolean, pin?: string, code?: string): Promise<RemoteState>;
+  setTunnelToken(token: string, pin?: string): Promise<{ saved: boolean }>;
+  startCloudflared(accepted: boolean, pin?: string): Promise<RemoteState>;
+  cancelCloudflared(): Promise<RemoteState>;
   revokeDevice(id: string): Promise<RemoteState>;
   revokeAll(): Promise<RemoteState>;
   showQr(pin?: string): Promise<RemoteQrView>;
@@ -62,16 +66,33 @@ export class RemoteClient implements RemoteTransport {
     return this.call("PUT", "/remote/settings", patch, pin);
   }
 
-  start(accepted = true, pin?: string): Promise<RemoteState> {
-    return this.call("POST", "/remote/start", { accepted }, pin);
+  start(accepted?: boolean, pin?: string): Promise<RemoteState> {
+    return this.call("POST", "/remote/start", accepted === true ? { accepted: true } : {}, pin);
   }
 
   stop(): Promise<RemoteState> {
     return this.call("POST", "/remote/stop", {});
   }
 
-  decide(id: string, admit: boolean, pin?: string): Promise<RemoteState> {
-    return this.call("POST", `/remote/requests/${encodeURIComponent(id)}`, { admit }, pin);
+  decide(id: string, admit: boolean, pin?: string, code?: string): Promise<RemoteState> {
+    return this.call(
+      "POST",
+      `/remote/requests/${encodeURIComponent(id)}`,
+      { admit, ...(code !== undefined && code.length > 0 ? { code } : {}) },
+      pin
+    );
+  }
+
+  setTunnelToken(token: string, pin?: string): Promise<{ saved: boolean }> {
+    return this.call("PUT", "/remote/tunnel-token", { token }, pin);
+  }
+
+  startCloudflared(accepted: boolean, pin?: string): Promise<RemoteState> {
+    return this.call("POST", "/remote/cloudflared", { accepted: accepted === true }, pin);
+  }
+
+  cancelCloudflared(): Promise<RemoteState> {
+    return this.call("DELETE", "/remote/cloudflared");
   }
 
   revokeDevice(id: string): Promise<RemoteState> {
