@@ -388,8 +388,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     if (!agent) return "";
     if (field === "persona" && this.state.fieldRefusal()?.agentId === agent.id)
       return this.state.fieldRefusal()?.message ?? "";
-    const save = this.state.saveOf(agent.id);
-    return save.field === field ? save.error : "";
+    return this.state.fieldErrorOf(agent.id, field);
   }
 
   /** Retry of a failed save, at the end of its alert line. */

@@ -104,9 +104,9 @@ export class DcfHarnessAgentsNotesComponent implements IDecafComponent {
     const agent = this.state.current();
     if (!agent || this.saving()) return;
     this.saving.set(true);
-    await this.state.save(agent.id, { memory: this.memory(), handoff: this.handoff() });
+    const saved = await this.state.save(agent.id, { memory: this.memory(), handoff: this.handoff() });
     this.saving.set(false);
-    this.close();
+    if (saved) this.close();
   }
 
   /** Cancel: closes without saving and without a question. */

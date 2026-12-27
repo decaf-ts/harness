@@ -93,4 +93,31 @@ describe('DcfHarnessAgentsService', () => {
     expect(service.saveOf('a0').error).toBe('A name is required.');
     expect(transport["update"]).not.toHaveBeenCalled();
   });
+
+  it('note 1 keeps one refusal for each field and the notice follows the one still unsaved', async () => {
+    const rows = [agent('a1', 'Alpha')];
+    const transport = fakeAgentsTransport(rows);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: AGENTS_TRANSPORT, useValue: transport },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { settings: { failure: { offline: 'The server did not answer.' } }, agents: pluginEn.agents });
+    translate.use('en');
+    const service = TestBed.inject(DcfHarnessAgentsService);
+    await service.load();
+    service.patch('a1', { role: 'r'.repeat(81) });
+    service.patch('a1', { maxTokens: 0 });
+    expect(service.fieldErrorOf('a1', 'role')).toBe('Role must be at most 80 characters.');
+    expect(service.fieldErrorOf('a1', 'maxTokens')).toBe('Use a number greater than zero.');
+    service.patch('a1', { maxTokens: 100 });
+    await service.settled('a1');
+    expect(service.fieldErrorOf('a1', 'maxTokens')).toBe('');
+    expect(service.fieldErrorOf('a1', 'role')).toBe('Role must be at most 80 characters.');
+    expect(service.saveOf('a1').field).toBe('role');
+    expect(service.saveOf('a1').error).toBe('Role must be at most 80 characters.');
+  });
 });

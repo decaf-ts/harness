@@ -48,6 +48,7 @@ let transport: Record<string, ReturnType<typeof vi.fn>>;
 
 const byId = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const input = (id: string): HTMLInputElement => byId(id)!.querySelector<HTMLInputElement>("input")!;
+const area = (id: string): HTMLTextAreaElement => byId(id)!.querySelector<HTMLTextAreaElement>("textarea")!;
 const click = (id: string): void => byId(id)!.querySelector<HTMLElement>("button")!.click();
 const until = (check: () => void): Promise<void> =>
   vi.waitFor(() => {
@@ -61,7 +62,7 @@ const settle = async (): Promise<void> => {
   }
   fixture.detectChanges();
 };
-const type = async (target: HTMLInputElement, value: string): Promise<void> => {
+const type = async (target: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> => {
   target.value = value;
   target.dispatchEvent(new Event("input", { bubbles: true }));
   target.dispatchEvent(new Event("change", { bubbles: true }));
@@ -159,5 +160,32 @@ describe("DcfHarnessAgentsCreateComponent", () => {
     await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
     await until(() => expect(state.create().open).toBe(false));
     expect(byId("agents-create-name")).toBeNull();
+  });
+
+  it("C46 refuses the limited fields on the screen in the language of the page", async () => {
+    mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.loading()).toBe(false));
+    state.openCreate();
+    await until(() => expect(byId("agents-create-name")).not.toBeNull());
+    await type(input("agents-create-name"), "Reviewer");
+    await type(input("agents-create-role"), "r".repeat(81));
+    await type(area("agents-create-description"), "d".repeat(161));
+    click("agents-create-submit");
+    await until(() => expect(byId("agents-create-role-error")).not.toBeNull());
+    expect(byId("agents-create-role-error")!.textContent).toContain("Role must be at most 80 characters.");
+    expect(transport["create"]).not.toHaveBeenCalled();
+    expect(state.create().open).toBe(true);
+    await type(input("agents-create-role"), "Reviews work");
+    click("agents-create-submit");
+    await until(() => expect(byId("agents-create-description-error")).not.toBeNull());
+    expect(byId("agents-create-description-error")!.textContent).toContain("Description must be at most 160 characters.");
+    expect(transport["create"]).not.toHaveBeenCalled();
+    await type(input("agents-create-name"), "n".repeat(161));
+    await type(area("agents-create-description"), "Reads code");
+    click("agents-create-submit");
+    await until(() => expect(byId("agents-create-name-error")).not.toBeNull());
+    expect(byId("agents-create-name-error")!.textContent).toContain("Name must be at most 160 characters.");
+    expect(transport["create"]).not.toHaveBeenCalled();
   });
 });
