@@ -8,8 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@decaf-ts/harness-chat/ui';
-import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
+import { HARNESS_CHAT_ENGINE, provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
 import { GenuiActionEvents } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
@@ -1783,6 +1782,9 @@ describe('WorkspaceService transcript opening while a turn ends', () => {
   });
 });
 
+/** Stands for what the application gives the chat; each test says what it is. */
+class ChatPart {}
+
 describe('WorkspaceService unsent drafts across reloads', () => {
   const api = {
     listWorkspaces: vi.fn(async () => []),
@@ -1822,7 +1824,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
   const read = (workspaceId: string, conversationId: string): string | null =>
     localStorage.getItem(workspaceDraftStorageKey(workspaceId, conversationId));
 
-  /** Builds the page again; with `transport` the chat is the real `AgentChatService` over it. */
+  /** Builds the page again; with `transport` the chat is the real one of the application over it. */
   const build = (workspaceId = 'ws-1', sessionId: string | null = 'source', transport?: object): WorkspaceService => {
     TestBed.resetTestingModule();
     engine = {
@@ -1848,9 +1850,13 @@ describe('WorkspaceService unsent drafts across reloads', () => {
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         ...(transport
           ? [
-              AgentChatService,
-              { provide: AGENT_CHAT_TRANSPORT, useValue: transport },
-              { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
+              provideHarnessChat({
+                transport: ChatPart as never,
+                commands: ChatPart as never,
+                skills: ChatPart as never,
+                openSkill: () => undefined,
+              }),
+              { provide: ChatPart, useValue: transport },
             ]
           : [{ provide: HARNESS_CHAT_ENGINE, useValue: engine }]),
       ],
@@ -2693,7 +2699,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
 
     it('keeps a refused first message on screen, also after a second reconnection', async () => {
       build('ws-1', null, transportOf(() => Promise.reject(offline())));
-      const chat = TestBed.inject(AgentChatService);
+      const chat = TestBed.inject(HARNESS_CHAT_ENGINE);
       await service.newSession();
       const id = service.activeSessionId()!;
       await service.sendMessage('my first long message');
@@ -2703,12 +2709,12 @@ describe('WorkspaceService unsent drafts across reloads', () => {
       reconnect();
       await settle();
       expectKept(id);
-      expect(chat.messages().some((message) => message.content === 'my first long message')).toBe(true);
+      expect(JSON.stringify(chat.transcript()?.messages)).toContain('my first long message');
     });
 
     it('keeps a first message on its way and the one queued behind it', async () => {
       build('ws-1', null, transportOf());
-      const chat = TestBed.inject(AgentChatService);
+      const chat = TestBed.inject(HARNESS_CHAT_ENGINE);
       await service.newSession();
       const id = service.activeSessionId()!;
       await service.sendMessage('first on its way');
@@ -2717,7 +2723,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
       reconnect();
       await settle();
       expectKept(id);
-      expect(chat.messages().some((message) => message.content === 'first on its way')).toBe(true);
+      expect(JSON.stringify(chat.transcript()?.messages)).toContain('first on its way');
       expect(service.queued().map(({ text }) => text)).toEqual(['queued behind it']);
       expect(localStorage.getItem(workspaceQueueStorageKey(id))).toContain('queued behind it');
     });
@@ -2757,7 +2763,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
 
     it('obeys a real delete after a refused first message and a good retry', async () => {
       build('ws-1', null, transportOf(() => Promise.reject(offline())));
-      const chat = TestBed.inject(AgentChatService);
+      const chat = TestBed.inject(HARNESS_CHAT_ENGINE);
       await service.newSession();
       const id = service.activeSessionId()!;
       await service.sendMessage('one');
@@ -2844,7 +2850,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
       async (how) => {
         onServer.add('source');
         build('ws-1', null, transportOf());
-        const chat = TestBed.inject(AgentChatService);
+        const chat = TestBed.inject(HARNESS_CHAT_ENGINE);
         saveDraft(localStorage, 'ws-1', '', 'already waiting');
         await service.openSession('source', 'Source', 'ws-1');
         await service.sendMessage('being answered');
