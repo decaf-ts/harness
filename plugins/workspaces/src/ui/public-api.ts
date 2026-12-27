@@ -44,5 +44,6 @@ export { registerWorkspaceTopbarEntry, workspaceTopbarEntries } from "./componen
 export type { WorkspaceTopbarEntry } from "./components/harness-workspace-topbar-host/workspace-topbar.registry";
 export { HarnessWorkspaceTopbarComponent } from "./components/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspacesList } from "./components/harness-workspaces-list/harness-workspaces-list.component";
+export { HarnessWorkspaceCardComponent } from "./components/harness-workspaces-list/harness-workspaces-card.component";
 export { HarnessWorkspaceSessionPage } from "./undrawn/harness-workspace-session/harness-workspace-session.page";
 export { HarnessWorkspacesPage } from "./undrawn/harness-workspaces-page/harness-workspaces-page.component";

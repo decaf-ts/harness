@@ -54,4 +54,50 @@ describe("ui homes", () => {
       )
     ).toEqual([]);
   });
+
+  it("only the workspaces plugin and the application name WorkspaceService", () => {
+    const sources = (folder: string): string[] =>
+      readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(ts|html)$/.test(file) && !/\.(spec|stories)\.ts$/.test(file))
+        .map((file) => `${folder}/${file}`);
+    const named = (file: string): boolean => /\bWorkspaceService\b/.test(read(file));
+    // Specs that start the workspaces plugin still provide the service that plugin asks for; only the plugin's own
+    // sources and the application are held to this.
+    const plugins = readdirSync(join(ROOT, "plugins"))
+      .filter((id) => existsSync(join(ROOT, "plugins", id, "src")))
+      .flatMap((id) => sources(`plugins/${id}/src`))
+      .filter(named)
+      .map((file) => file.split("/")[1]);
+    expect([...new Set(plugins)]).toEqual(["workspaces"]);
+
+    const application = sources(`${APP}`).filter(named);
+    for (const file of [
+      "src/frontend/src/app/app.config.ts",
+      "src/frontend/src/app/transport/harness-agent-chat.transport.ts",
+      "src/frontend/src/app/transport/harness-agent-command.transport.ts",
+    ]) {
+      expect(application, file).toContain(file);
+      expect(read(file), file).toContain("@decaf-ts/harness-workspaces/ui/shell");
+    }
+
+    for (const file of [
+      "plugins/workspaces/src/ui/services/workspace.service.ts",
+      "plugins/workspaces/src/ui/services/leave-workspace.guard.ts",
+      "plugins/workspaces/src/ui/services/workspace-branch.registry.ts",
+      "plugins/workspaces/src/ui/services/workspace-worktree.registry.ts",
+      "plugins/workspaces/src/ui/helpers/workspace-session-model.ts",
+      "plugins/workspaces/src/ui/components/bottom/bottom.component.ts",
+      "plugins/workspaces/src/ui/components/harness-new-workspace-dialog/harness-new-workspace-dialog.component.ts",
+      "plugins/workspaces/src/ui/components/harness-workspace-approval-selector/harness-workspace-approval-selector.component.ts",
+      "plugins/workspaces/src/ui/components/harness-workspace-topbar-host/harness-workspace-topbar-host.component.ts",
+      "plugins/workspaces/src/ui/components/harness-workspace-topbar/harness-workspace-topbar.component.ts",
+      "plugins/workspaces/src/ui/components/harness-workspaces-list/harness-workspaces-list.component.ts",
+      "plugins/workspaces/src/ui/undrawn/harness-workspaces-page/harness-workspaces-page.component.ts",
+      "plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts",
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    expect(existsSync(join(ROOT, "src/ui/harness/workspaces/workspace.service.ts"))).toBe(false);
+    expect(existsSync(join(ROOT, "src/ui/harness/workspaces/bottom"))).toBe(false);
+  });
 });

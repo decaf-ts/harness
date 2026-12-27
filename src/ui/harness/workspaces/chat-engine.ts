@@ -1,7 +1,7 @@
 /**
  * @module harness-ui/workspaces/chat-engine
  * @summary What the Workspace page needs of the running chat.
- * @description {@link WorkspaceService} drives the conversation through {@link HARNESS_CHAT_ENGINE},
+ * @description The Workspace page drives the conversation through {@link HARNESS_CHAT_ENGINE},
  * so `src/ui/harness` does not know who holds it. The application binds the token to the chat
  * service.
  */
@@ -52,5 +52,5 @@ export interface HarnessChatEngine {
   transcript(): { messages: UIMessage[] } | null;
 }
 
-/** Binds {@link HarnessChatEngine} for {@link WorkspaceService}. */
+/** Binds {@link HarnessChatEngine} for the Workspace page. */
 export const HARNESS_CHAT_ENGINE = new InjectionToken<HarnessChatEngine>("HARNESS_CHAT_ENGINE");

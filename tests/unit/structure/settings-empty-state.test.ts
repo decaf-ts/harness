@@ -22,6 +22,15 @@ const workspaceSessions = join(
   "list",
   "list.component.html"
 );
+/** The list of workspaces of the Home page, not a settings card: it moved as it was. */
+const workspacesList = join(
+  "workspaces",
+  "src",
+  "ui",
+  "components",
+  "harness-workspaces-list",
+  "harness-workspaces-list.component.html"
+);
 
 describe("empty states of the plugin screens", () => {
   it("never use the library one, which draws a second border inside a card", () => {
@@ -35,7 +44,7 @@ describe("empty states of the plugin screens", () => {
           return [];
         }
       })
-      .filter((file) => file.endsWith(".html") && !file.startsWith(own) && !chat.includes(file) && file !== sidePanel && file !== workspaceSessions)
+      .filter((file) => file.endsWith(".html") && !file.startsWith(own) && !chat.includes(file) && file !== sidePanel && file !== workspaceSessions && file !== workspacesList)
       .filter((file) => readFileSync(join(plugins, file), "utf8").includes("<ngx-decaf-empty-state"));
     expect(offenders).toEqual([]);
   });

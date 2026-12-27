@@ -16,10 +16,17 @@ const filesUnder = (folder: string): string[] =>
 
 describe("the split of the chat", () => {
   it("C25 the chat plugin does not know the workspace nor the router", () => {
-    const files = filesUnder("plugins/chat/src");
+    // Product files of the plugin: like the plugin links (plan, C16), specs may build fixtures with a helper of
+    // another plugin; nothing the chat runs at runtime may take one.
+    const files = filesUnder("plugins/chat/src").filter((file) => !/\.(spec|stories)\.ts$/.test(file));
     expect(files.length).toBeGreaterThan(100);
+    // The two contracts of the chat that move into the plugin in part 3a of `src-ui-move` are held to the same rule now.
+    const moving = [
+      "src/ui/harness/workspaces/workspace-composer.ts",
+      "src/ui/harness/workspaces/chat-engine.ts",
+    ];
     const named = /\bWorkspaceService\b|\bHARNESS_WORKSPACE_API\b|\bRouter\b|harness-workspaces|plugins\/workspaces/;
-    expect(files.filter((file) => named.test(read(file)))).toEqual([]);
+    expect([...files, ...moving].filter((file) => named.test(read(file)))).toEqual([]);
   });
 
   it("C34 the page mounts the workspace binding", () => {

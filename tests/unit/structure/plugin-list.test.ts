@@ -23,9 +23,10 @@ const PROVIDERS_CONTRACT =
 /** The chat expands a typed custom command with the client of the plugin, from outside its injector. */
 const COMMANDS_CONTRACT = /^import \{ CustomCommandsClient \} from ["']@decaf-ts\/harness-commands\/ui\/shell["'];$/gm;
 
-/** The workspace settings are a group of the general ones, which the application draws and stores by hand. */
+/** The workspace settings are a group of the general ones, which the application draws and stores by hand; the
+ * application also binds the page service, its route guard and the Home workspaces list. */
 const WORKSPACES_CONTRACT =
-  /^import (type )?\{ (WORKSPACE_SECTION|DcfHarnessWorkspacesApprovalPinComponent|workspaceSettingsValues|WorkspaceSettingsValues) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+  /^import (type )?\{ (WORKSPACE_SECTION|DcfHarnessWorkspacesApprovalPinComponent|workspaceSettingsValues|WorkspaceSettingsValues|WorkspaceService|leaveWorkspaceGuard|HarnessWorkspacesList) \} from ["']@decaf-ts\/harness-workspaces\/ui(\/shell)?["'];$/gm;
 
 /** The "File mentions" group of the general settings, and what the chat and the generated UI ask the files plugin. */
 const FILES_CONTRACT =
@@ -42,8 +43,8 @@ const GENUI_ENGINES_CONTRACT =
 /** The application binds the tokens and the service of the chat, and the two transports take their contracts. */
 const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
 
-/** The Workspace page mounts the screen of the workspaces plugin and its side menu host. */
-const WORKSPACE_PAGE_CONTRACT = /^import \{ (DcfHarnessWorkspacesChatComponent(, DcfHarnessWorkspacesInfoComponent)?|DcfHarnessWorkspacesSidebarComponent) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+/** The Workspace page mounts the screen of the workspaces plugin, its side menu host, its top bar host and the bottom part. */
+const WORKSPACE_PAGE_CONTRACT = /^import \{ (DcfHarnessWorkspacesChatComponent(, DcfHarnessWorkspacesInfoComponent)?|DcfHarnessWorkspacesSidebarComponent|DcfHarnessWorkspacesBottomComponent, HarnessWorkspaceTopbarHostComponent) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
 
 /** The shell and the Settings menu draw the actions of the Workspace side menu, light enough for the first load. */
 const WORKSPACES_MENU_CONTRACT = /^import \{ DcfHarnessWorkspacesActionsComponent \} from ["']@decaf-ts\/harness-workspaces\/ui\/menu["'];$/gm;

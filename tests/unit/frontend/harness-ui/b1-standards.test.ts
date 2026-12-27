@@ -103,7 +103,7 @@ const COMPONENT_FOLDERS = [
   "src/ui/harness/shell/harness-breadcrumb",
   "src/ui/harness/shell/harness-rail",
   "src/ui/harness/shell/harness-shell",
-  "src/ui/harness/workspaces",
+  "plugins/workspaces/src/ui/undrawn/harness-workspace-session",
   "src/ui/harness/workspaces/harness-file-preview",
   "plugins/files/src/ui/components/tab",
 ];

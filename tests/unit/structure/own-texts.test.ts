@@ -78,7 +78,7 @@ const UI = "src/ui/harness";
 const TYPES = `${UI}/api/types.ts`;
 const CHAT = "plugins/chat/src";
 const taskStatuses = declared(TYPES, /const TASK_STATUSES/);
-const approvalModes = declared(`${UI}/workspaces/workspace.service.ts`, /const WORKSPACE_APPROVAL_MODES/);
+const approvalModes = declared(`${UI}/workspaces/workspace-composer.ts`, /const WORKSPACE_APPROVAL_MODES/);
 const evalTabs = declared(`${UI}/evals/harness-evals.page.ts`, /type EvalTab/);
 const commandHarnesses = declared("plugins/commands/src/shared/types.ts", /type CustomCommandHarness/);
 
@@ -106,7 +106,7 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   ],
   "harness.studio.agentic.stream": declared(`${UI}/studio/harness-agentic-run.page.ts`, /type StreamState/),
   "harness.studio.agentic.role": declared(`${UI}/studio/harness-agentic-model.ts`, /role\?: 'user'/),
-  "harness.workspaces.session.tool": declared(`${UI}/workspaces/workspace-session-model.ts`, /state: 'pending' \| 'done'/),
+  "harness.workspaces.session.tool": declared("plugins/workspaces/src/ui/helpers/workspace-session-model.ts", /state: 'pending' \| 'done'/),
   "harness.ai.runners.healthState": declared(`${UI}/ai/types.ts`, /type HarnessRunnerHealthState/),
   "harness.ai.runners.authState": declared(`${UI}/ai/types.ts`, /type HarnessRunnerAuthState/).map((state) =>
     state === "not-required" ? "notRequired" : state,
@@ -146,7 +146,7 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   // Written as the two sides of a condition in the screen that asks for them.
   "component.agent.chat_tool": ["hide_details", "show_details"],
   "harness.ai.runners.spec": ["yes", "no", "modeCli", "modeNative"],
-  "harness.workspaces.session.tab": declared(`${UI}/workspaces/harness-workspace-session.page.ts`, /readonly tabs:/, /id: "([\w-]+)"/g),
+  "harness.workspaces.session.tab": declared("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts", /readonly tabs:/, /id: "([\w-]+)"/g),
   "harness.memory.skills.blocker": [
     ...readFileSync(`${UI}/memory/harness-memory.types.ts`, "utf8").matchAll(/(?:blockedReasons|blockers)\.push\('([\w-]+)'\)/g),
   ].map(([, blocker]) => blocker),

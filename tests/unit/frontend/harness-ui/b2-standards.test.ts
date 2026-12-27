@@ -19,6 +19,12 @@ const B2_FOLDERS = [
 ];
 
 /**
+ * Folders of this batch created after the base commit: standards only, they have no base hook count of
+ * their own; their hooks count under the folder they were extracted from (`EXTRACTED_FOLDERS`).
+ */
+const LATER_FOLDERS = ["plugins/workspaces/src/ui/components/harness-new-workspace-dialog"];
+
+/**
  * Folders that received markup extracted from a B2 folder after the base commit. Their
  * `data-testid` hooks count for the folder they came from, so a move is not read as a loss.
  */
@@ -129,7 +135,7 @@ describe("batch B2 standards and native elements", () => {
   });
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
-    for (const folder of B2_FOLDERS) {
+    for (const folder of B2_FOLDERS.filter((name) => !LATER_FOLDERS.includes(name))) {
       const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
