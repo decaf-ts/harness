@@ -208,7 +208,7 @@ describe("one live channel", () => {
   const client = clientRoots().flatMap(sourceFiles);
   const server = serverRoots().flatMap(sourceFiles);
 
-  it("only the updates dispatcher opens a WebSocket, and nobody an EventSource", () => {
+  it("only one file opens a WebSocket, and nobody an EventSource", () => {
     expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/), INSTEAD).toEqual(SOCKET_OPENERS);
     expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?EventSource\s*\(/), INSTEAD).toEqual([]);
   });
@@ -250,10 +250,12 @@ describe("one live channel", () => {
     expect(matching(client, old), INSTEAD).toEqual([]);
   });
 
-  it("only the updates folder and the remote entry take or forward an upgrade", () => {
-    const found = matching(server, /\bWebSocketServer\b|\bWebSocketGateway\b|["'`]upgrade["'`]/);
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((file) => !SOCKET_FOLDERS.some((folder) => file.startsWith(folder)))).toEqual([]);
+  it("only the updates folder takes an upgrade, and only the remote entry forwards one", () => {
+    const sockets = matching(server, /\bWebSocketServer\b|\bWebSocketGateway\b/);
+    expect(sockets.length).toBeGreaterThan(0);
+    expect(sockets.filter((file) => !file.startsWith("src/backend/server/updates/"))).toEqual([]);
+    const upgrades = matching(server, /["'`]upgrade["'`]/);
+    expect(upgrades.filter((file) => !SOCKET_FOLDERS.some((folder) => file.startsWith(folder)))).toEqual([]);
   });
 
   it("no other server file writes an event stream, and a listed one still does", () => {

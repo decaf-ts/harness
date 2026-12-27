@@ -18,7 +18,6 @@ function apiStub() {
     uploadAttachment: vi.fn(async () => ({ id: "att-1" })),
     historyPage: vi.fn(async () => ({ sessionId: "s1", records: [], hasMore: false, cursor: -1 })),
     sendMessage: vi.fn(async () => "user-1"),
-    startLiveStream: vi.fn(),
   };
 }
 
