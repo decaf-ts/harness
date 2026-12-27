@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe("desktop server entry", () => {
-  it("sends the default desktop choices when the settings read fails and asks the isolation check at start", async () => {
+  it("logs a failed settings read without a settings line and asks the isolation check at start", async () => {
     const root = fixture();
     const child = spawn(process.execPath, [join(root, "desktop/server/start.mjs")], {
       cwd: root,
@@ -81,7 +81,7 @@ describe("desktop server entry", () => {
     const deadline = Date.now() + 15_000;
     while (
       Date.now() < deadline &&
-      (!stdout.includes('"event":"settings"') || !stderr.includes("isolation-asked"))
+      (!stderr.includes("Could not read the desktop settings") || !stderr.includes("isolation-asked"))
     ) {
       await new Promise((done) => setTimeout(done, 50));
     }
@@ -97,12 +97,7 @@ describe("desktop server entry", () => {
       .split("\n")
       .filter((line) => line.trim().length > 0)
       .map((line) => JSON.parse(line) as Record<string, unknown>);
-    expect(lines[0]).toEqual({ event: "ready", port: 17480 });
-    expect(lines).toContainEqual({
-      event: "settings",
-      closeToTray: true,
-      startWithComputer: false,
-    });
+    expect(lines).toEqual([{ event: "ready", port: 17480 }]);
     expect(stderr).toContain("Could not read the desktop settings: settings row unreadable");
     expect(stderr).toContain("isolation-asked");
   });

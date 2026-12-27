@@ -27,11 +27,12 @@ function isNamespaceRefusal(error: unknown): boolean {
  * @description Whether the desktop app can isolate commands
  * @summary Probes the active OS sandbox runner with a confined `true` command in a
  * read-only profile. A confirmed `true` is kept for the life of the process; a
- * refusal is asked again on the next call, so loading the AppArmor rule and asking
- * again recovers without a restart. Only a namespace refusal writes the refused
- * notice to the log once per refusal; another failure (for example the sandbox
- * plugin turned off) is logged with its own reason and thrown. The application
- * shows the notice through its notices service.
+ * refusal is asked again on the next call, but the sandbox runner keeps its own
+ * failed availability probe until the process restarts, so the notice says to
+ * restart the app after loading the rule. Only a namespace refusal writes the
+ * refused notice to the log once per refusal; another failure (for example the
+ * sandbox plugin turned off) is logged with its own reason and thrown. The
+ * application shows the notice through its notices service.
  * @class DesktopIsolationService
  * @extends Service
  * @category Plugins

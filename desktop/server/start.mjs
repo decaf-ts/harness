@@ -5,10 +5,11 @@
  * and prints one `ready` line with the port it really bound.
  *
  * Standard output carries only the JSON lines the shell reads (`ready` and
- * `settings`); log output goes to standard error. The end of standard input
- * means close: the process sends itself `SIGTERM`, which `closeOnSignal` turns
- * into an orderly shutdown of turns, commands and the server, and ends with
- * code 0.
+ * `settings`); log output goes to standard error. A failed read of the desktop
+ * settings is logged and sends no `settings` line, so the shell keeps the
+ * start-with-computer state of the person. The end of standard input means
+ * close: the process sends itself `SIGTERM`, which `closeOnSignal` turns into
+ * an orderly shutdown of turns, commands and the server, and ends with code 0.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -102,11 +103,9 @@ try {
     process.stdout.write(`${JSON.stringify({ event: "settings", closeToTray, startWithComputer })}\n`);
   });
 } catch (error) {
-  // The window is already open: a failed settings read must not end the server.
+  // The window is already open: a failed settings read only goes to the log and
+  // sends no `settings` line, so the shell keeps its own start-with-computer state.
   console.error(`Could not read the desktop settings: ${error?.message ?? String(error)}`);
-  process.stdout.write(
-    `${JSON.stringify({ event: "settings", closeToTray: true, startWithComputer: false })}\n`
-  );
 }
 // Criterion 39: the isolation line is written at start, also when no page asks.
 try {
