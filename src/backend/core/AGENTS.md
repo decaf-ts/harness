@@ -384,6 +384,23 @@ values only.
   `runtimeOf` at the start and keep that version. The output limit follows the
   agent, the settings value and the server ceiling read by
   `agentOutputLimit`/`agentOutputTokensCeiling`.
+- `AgentCallService` (`harness-agent-calls`) keeps the callable roster from the
+  shared call-name helpers and renews it from `AgentProfileService.onChange`. A
+  person message naming `@agent:<call name>` gets one `developer/message` with
+  `source: { kind: "agent", name, agentProfileId }` pointing at
+  `subagent_spawn` with that `agent`; delegated conversations are ignored and
+  a repeated turn input adds no second mark.
+- `subagent_spawn` derives its optional `agent` argument from the in-memory
+  roster at each `definition()`: at most 50 described agents, call-name order,
+  one line per agent and no template braces. With `agent`, `model`,
+  `systemPrompt` and `maxDepth` are refused, `maxSteps` must be smaller, and an
+  unknown agent refusal names the agents that exist. A called agent cannot call
+  another, and `subagent_fork` takes no agent.
+- `SubagentStartRequest.agentProfileId` resolves `runtimeOf` once, marks the
+  child session with the profile id and revision, titles it with the agent
+  name, stores the approval mode and then lets the loop supply text, model,
+  reserves, effort, limits, tools, skills, memory and instructions; continuation
+  keeps the stored agent and revision.
 
 ## Model decorator rules
 
