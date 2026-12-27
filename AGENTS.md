@@ -251,7 +251,8 @@ src/
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the one entry for what arrives by itself (the updates entry; the old live channel is gone)
-                 (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy)
+                 (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy; `client.ts` owns the page, the `/api` prefix and the page globals both entries call)
+                 (`local/` is `LocalPage`, the desktop app's listener on `127.0.0.1` over the first free port of 17480 to 17489, serving the built page and handing `/api` to the application of the same process)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
                  `plugins/core/src/ui/connection`; `UpdatesDoor` is the one upgrade door of `/updates`, with the Host and Origin rules, the Node
@@ -311,6 +312,10 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page
+desktop/       Linux desktop app: `runtime.json` (pinned Node, npm `ci` arguments and Bubblewrap),
+               `scripts/pack.mjs` (pack, one-way door 4), `scripts/check-clean-start.mjs` (clean start
+               under Bubblewrap), `server/{start.mjs,package-lock.json}`, `isolation/` (AppArmor rule and
+               package scripts), `splash/` (opening window), `src-tauri/` (Tauri 2 shell), `tests/`
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src,
                src/ui and plugins/*/src/ui

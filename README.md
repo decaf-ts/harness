@@ -117,6 +117,29 @@ To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-
 >
 > **Temporary: `npm run integrations:sync` until the integrations egress fix is released.** It builds the `@decaf-ts/integrations` checkout on branch `fix/egress-embedded-ipv4` (override with `DECAF_INTEGRATIONS_BRANCH`) with `npm run build:prod` and replaces `node_modules/@decaf-ts/integrations` with exactly what npm would publish. It asks for the checkout path once and keeps it in `.env.local` (`DECAF_INTEGRATIONS_DIR`); restart the harness server after syncing. A failed build leaves the installed copy untouched and names the likely cause: that checkout's dependencies are behind its lock file, so run `npm ci` there. A linked `node_modules` or `node_modules/@decaf-ts` parent, a symlinked target, a checkout on another branch or a `package.json` not named `@decaf-ts/integrations` are refused; the short commit is printed and uncommitted changes are warned about. To go back, update the `@decaf-ts/integrations` version in `package.json`, run `npm install`, and remove the script and npm script.
 
+## Desktop app
+
+The desktop app for Linux opens Decaf Harness in its own window, with no repository, Node or terminal installed on the computer. One `.deb` installs the program and a small opening window; the first start downloads the pinned Node (`desktop/runtime.json`), checks its SHA-256, copies the packed server and installs its packages from the lock.
+
+```bash
+npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
+node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
+npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb
+sudo apt install ./decaf-harness_<version>_amd64.deb
+```
+
+**Folders.** The app keeps its files outside the repository, following the XDG folders:
+
+- `${XDG_DATA_HOME:-~/.local/share}/decaf-harness/{home,db,work,webview,runtime,app,instance.lock}` — server home, persisted sessions and settings, the working folder, the WebView data, the downloaded Node runtime, the prepared code (`app/<id>`) and the instance lock;
+- `${XDG_CACHE_HOME:-~/.cache}/decaf-harness/{npm,downloads}` — the npm cache and the downloaded packages;
+- `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/log/desktop.log` — the shell log (masked, `0600`, at most 5 MB; the previous log is kept as `desktop.1.log`).
+
+**Update.** Install a newer `.deb` over the old one. A running app keeps the version it started with; after "Quit" the next start prepares the new code, keeps every setting and conversation, and deletes the older code only after the new one answered. When the new code cannot be prepared and the older folder is complete, the older one starts and the log says why.
+
+**Removal.** `sudo apt remove decaf-harness` (or `apt purge`) removes the package files and the AppArmor rule, loaded or on disk; the folders above are never touched.
+
+**Isolation rule.** Confined modes (`workspace-write`, `auto`, `danger-full-access`) run commands through Bubblewrap. Ubuntu 24.04 refuses the namespaces Bubblewrap needs to a program with no AppArmor rule, so the package carries its own `bwrap` (`/usr/lib/decaf-harness/bwrap`, root `0755`, no setuid bit) and one AppArmor rule, `/etc/apparmor.d/decaf-harness-bwrap` (source in `/usr/share/decaf-harness/apparmor`). The rule names only that path: the program profile has only the capabilities its set-up needs, and the child profile has none, mounts nothing and creates no namespace under `no_new_privs`. Another program, a copy of the same `bwrap` included, stays refused as before. The installed rule is loaded only when AppArmor, its parser and ABI 4.0 are present; the installer prints one line saying what it put and where, and skips it otherwise. To see it: `sudo aa-status` lists `decaf-harness-bwrap` and twice `decaf-harness-bwrap`; `cat /etc/apparmor.d/decaf-harness-bwrap` shows the text. When the bundled `bwrap` cannot create its namespace, the app opens and shows a notice that commands are refused in the confined modes; the desktop log has the same in one line. To allow it, load the rule with `sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap` or reinstall the package.
+
 ## Building
 
 ```bash
