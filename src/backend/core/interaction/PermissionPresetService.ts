@@ -869,6 +869,28 @@ export class PermissionPresetService extends Service {
   }
 
   /**
+   * @description Check the start of an agent by a person
+   * @summary An agent whose mode is wider than the default of the conversations
+   * takes the check of a widening before anything is created. Asked by a team
+   * run, a workflow and a task that a person starts. What the server starts by
+   * itself has no person to ask, and a called agent is never wider than the
+   * conversation that called it, so neither asks.
+   * @param {PermissionMode} [mode] - approval mode of the agent; absent follows the default.
+   * @param {function(): Promise<unknown>} [approve] - the human check, given
+   * when a person starts the agent; it throws when the check fails.
+   * @return {Promise<void>} resolves when the agent may start.
+   * @method
+   * @memberOf PermissionPresetService
+   */
+  async approveAgentStart(
+    mode: PermissionMode | undefined,
+    approve: (() => Promise<unknown>) | undefined
+  ): Promise<void> {
+    if (!mode || !approve) return;
+    if (this.widerThanDefault(PERMISSION_MODE_PRESETS[mode])) await approve();
+  }
+
+  /**
    * @description Select the preset of a conversation for a person
    * @summary The one way a person changes a mode, whatever route or call brings
    * the choice: the device ceiling first, then `verify` when the preset allows

@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -13,6 +14,8 @@ import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { TaskService } from "../../core/task/TaskService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import { personCheck } from "../auth/approval-access";
 import type {
   CreateTaskRequest,
   DecomposeRequest,
@@ -96,11 +99,20 @@ export class TaskController {
   /**
    * @description Route a task to an agent, a workflow, or a chat.
    * @summary Idempotent: repeating the same target returns the existing link
-   * unless `force` is set. References are validated before anything starts.
+   * unless `force` is set. References are validated before anything starts, and
+   * an agent with a wide mode asks for the human credential (`401` without it).
    */
   @Post(":id/route")
-  route(@Param("id") id: string, @Body() body: RouteTaskRequest) {
-    return this.routing.route(id, body ?? ({} as RouteTaskRequest), this.context);
+  route(
+    @Param("id") id: string,
+    @Body() body: RouteTaskRequest,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    return this.routing.route(
+      id,
+      { ...body, approve: personCheck(headers) },
+      this.context
+    );
   }
 
   /**

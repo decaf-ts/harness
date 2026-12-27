@@ -1629,6 +1629,115 @@ describe("agents plugin slice 1c: the callers", () => {
     }
     expect(shown).toBe("ANSWER-B");
   });
+
+  it("a person starts a wide agent with the check of a widening", async () => {
+    const make = (name: string, approvalMode: string): Promise<any> =>
+      createAgent(
+        {
+          name,
+          persona: name,
+          provider: "palpha",
+          model: "palpha-model",
+          approvalMode,
+        },
+        APPROVAL_HEADERS
+      );
+    const wide = await make("C28 wide start", "full");
+    const usual = await make("C28 usual start", "edits");
+    const workflowOf = (agentId: string) =>
+      ctx.workflows.create({
+        name: `C28 start ${agentId}`,
+        document: {
+          nodes: [
+            { id: "trigger", kind: "trigger" },
+            { id: "agent", kind: "agent", agentId, prompt: "Work" },
+            { id: "notify", kind: "notify", message: "{{last}}" },
+          ],
+          edges: [
+            { from: "trigger", to: "agent" },
+            { from: "agent", to: "notify" },
+          ],
+          entry: "trigger",
+        },
+      });
+    const task = await postJson<any>(`${base}/tasks`, { title: "C28 task" });
+    const wideFlow = await workflowOf(wide.id);
+    const usualFlow = await workflowOf(usual.id);
+    const starts = (
+      agentId: string,
+      workflowId: string
+    ): Array<[string, object]> => [
+      [
+        "/agents/runs",
+        { rootAgentId: agentId, prompt: "go", wait: true, approve: true },
+      ],
+      [`/workflows/${workflowId}/run`, { input: "go" }],
+      [
+        `/tasks/${task.body.id}/route`,
+        {
+          target: "agent",
+          agentProfileId: agentId,
+          wait: true,
+          force: true,
+          approve: true,
+        },
+      ],
+      [
+        `/tasks/${task.body.id}/route`,
+        { target: "workflow", workflowId, wait: true, force: true },
+      ],
+    ];
+    const sessionsBefore = (await ctx.sessions.listSessions()).length;
+    for (const [path, body] of starts(wide.id, wideFlow.id)) {
+      const refused = await postJson<any>(`${base}${path}`, body);
+      expect(refused.status, `${path} ${refused.text}`).toBe(401);
+    }
+    expect(calls).toHaveLength(0);
+    expect((await ctx.sessions.listSessions()).length).toBe(sessionsBefore);
+    expect(await ctx.workflows.listRuns(wideFlow.id)).toHaveLength(0);
+    for (const [path, body] of starts(wide.id, wideFlow.id)) {
+      const started = await postJson<any>(
+        `${base}${path}`,
+        body,
+        APPROVAL_HEADERS
+      );
+      expect(started.status, `${path} ${started.text}`).toBe(201);
+    }
+    for (const [path, body] of starts(usual.id, usualFlow.id)) {
+      const started = await postJson<any>(`${base}${path}`, body);
+      expect(started.status, `${path} ${started.text}`).toBe(201);
+    }
+
+    // What the server starts by itself asks nobody.
+    const inside = await ctx.agentic.start({
+      rootAgentId: wide.id,
+      prompt: "go",
+      wait: true,
+    });
+    expect((await ctx.presets.effective(inside.rootSessionId)).preset).toBe(
+      "danger-full-access"
+    );
+
+    delete process.env.HARNESS__APPROVAL__TOKEN;
+    try {
+      // With no credential nothing changes.
+      const [path, body] = starts(wide.id, wideFlow.id)[0];
+      const free = await postJson<any>(`${base}${path}`, body);
+      expect(free.status, free.text).toBe(201);
+      // The PIN alone counts as one.
+      const pin = vi
+        .spyOn(
+          Service.get<any>("harness-workspace-settings") as any,
+          "pinEnabled"
+        )
+        .mockResolvedValue(true);
+      const asked = await postJson<any>(`${base}${path}`, body);
+      pin.mockRestore();
+      expect(asked.status, asked.text).toBe(401);
+    } finally {
+      process.env.HARNESS__APPROVAL__TOKEN = APPROVAL_TOKEN;
+    }
+  });
 });
 
 describe("agents plugin slice 1c: the agent of a conversation", () => {

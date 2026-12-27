@@ -36,6 +36,7 @@ import {
   type WorkflowRoutingLike,
 } from "./executor";
 import type { AgentProfileService } from "../studio/AgentProfileService";
+import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { validateWorkflowDocument } from "./validation";
 import type {
   BlockMix,
@@ -68,6 +69,8 @@ export interface WorkflowRunOverrides {
   cost?: WorkflowCostSink;
   commands?: Map<string, WorkflowCommandHandler>;
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
+  /** Human check of the person who starts the run; absent when none does. */
+  approve?: () => Promise<unknown>;
 }
 
 /**
@@ -606,6 +609,25 @@ export class WorkflowService extends Service {
       startedAt: now,
       updatedAt: now,
     });
+    if (overrides.approve) {
+      // An agent that is gone fails the run itself, which then says so.
+      row.agents = await this.agentsOf(row, ...args).catch((error: unknown) => {
+        if (error instanceof HarnessError && error.code === 404) return undefined;
+        throw error;
+      });
+      const presets = Service.get<PermissionPresetService>(
+        "harness-permissions"
+      );
+      let asked = false;
+      const approveOnce = async (): Promise<void> => {
+        if (asked) return;
+        await overrides.approve!();
+        asked = true;
+      };
+      for (const agent of Object.values(row.agents ?? {})) {
+        await presets.approveAgentStart(agent.approvalMode, approveOnce);
+      }
+    }
     const created = await this.runs().create(row, ...args);
     const active = this.beginRun(created.id);
     try {
@@ -1376,6 +1398,7 @@ export class WorkflowService extends Service {
         reserves: runtime.reserves,
         effort: runtime.effort,
         maxTokens: runtime.maxTokens,
+        ...(runtime.approvalMode ? { approvalMode: runtime.approvalMode } : {}),
       };
     }
     return agents;

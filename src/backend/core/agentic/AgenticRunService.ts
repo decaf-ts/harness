@@ -54,6 +54,7 @@ import {
   type SubagentDescriptor,
 } from "../subagent/types";
 import type { ToolRegistry } from "../tools/ToolRegistry";
+import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import type { LlmUsage } from "../llm/LlmService";
 import {
   AgentDelegateTool,
@@ -587,6 +588,11 @@ export class AgenticRunService extends Service {
       rootNode?.instructions,
       ...args
     );
+    if (request.approve) {
+      await Service.get<PermissionPresetService>(
+        "harness-permissions"
+      ).approveAgentStart(rootRuntime.approvalMode, request.approve);
+    }
     const requestedOutputCap =
       request?.budget?.maxOutputTokensPerCall !== undefined
         ? budget.maxOutputTokensPerCall

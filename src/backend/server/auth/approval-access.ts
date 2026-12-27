@@ -141,6 +141,23 @@ export class ApprovalAccessService extends Service {
   }
 
   /**
+   * @description Verify a request only when the operator set a credential or the PIN is on
+   * @summary For an act that is free with none configured, on any address, such as starting an
+   * agent: {@link verify} would refuse it there.
+   * @param {ApprovalAccessHeaders} [headers] The request headers.
+   * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when the act may go on.
+   * @throws {HarnessError} with status 401 when the credential or PIN is missing or invalid.
+   * @method
+   */
+  async verifyWhenConfigured(
+    headers?: ApprovalAccessHeaders,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    if (await this.secret(headers)) await this.verify(headers, ...args);
+  }
+
+  /**
    * The decision of an admitted device: the operator credential when one is
    * configured (it must be sent), else the confirmation PIN when it is on, else
    * accepted as it is. The recorded actor is the name the owner gave the device.
@@ -306,4 +323,22 @@ export class ApprovalAccessService extends Service {
       if (record.expiresAt <= now) this.nonces.delete(token);
     }
   }
+}
+
+/**
+ * @description The check of the person behind a request that starts an agent
+ * @summary Handed by the routes to the service that starts the agent;
+ * `PermissionPresetService.approveAgentStart` decides whether it is asked.
+ * @param {ApprovalAccessHeaders} [headers] - headers of the request.
+ * @return {function(): Promise<void>} the check, which throws `401` when it fails.
+ * @function personCheck
+ * @category Server
+ */
+export function personCheck(
+  headers?: ApprovalAccessHeaders
+): () => Promise<void> {
+  return () =>
+    Service.get<ApprovalAccessService>(
+      APPROVAL_ACCESS_SERVICE_KEY
+    ).verifyWhenConfigured(headers ?? {});
 }

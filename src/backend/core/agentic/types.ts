@@ -97,6 +97,11 @@ export interface AgenticRunRequest {
   hierarchyId?: string;
   label?: string;
   wait?: boolean;
+  /**
+   * Human check of the person who starts the run, set by the server and never
+   * read from a request body; absent when no person starts it.
+   */
+  approve?: () => Promise<unknown>;
 }
 
 /**

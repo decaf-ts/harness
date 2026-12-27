@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Sse,
@@ -15,6 +16,8 @@ import { map, type Observable } from "rxjs";
 import { AgenticRunService } from "../../core/agentic/AgenticRunService";
 import type { AgenticRunRequest } from "../../core/agentic/types";
 import { RemoteMethodGuard } from "../auth/remote-method.guard";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import { personCheck } from "../auth/approval-access";
 
 function runs(): AgenticRunService {
   return Service.get<AgenticRunService>("harness-agentic-runs");
@@ -38,11 +41,19 @@ export class AgenticRunController {
   /**
    * @description Start an agentic run from a root agent.
    * @param {AgenticRunRequest} body - root agent, prompt, and optional caps.
+   * @param {ApprovalAccessHeaders} [headers] - human credential for an agent with a wide mode.
    * @returns {Promise<AgenticRunView>} the running (or awaited) run view.
+   * @throws {HarnessError} `401` when the mode of the agent asks for a credential that was not sent.
    */
   @Post()
-  start(@Body() body: AgenticRunRequest) {
-    return runs().start(body ?? ({} as AgenticRunRequest), this.context);
+  start(
+    @Body() body: AgenticRunRequest,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    return runs().start(
+      { ...body, approve: personCheck(headers) },
+      this.context
+    );
   }
 
   /**

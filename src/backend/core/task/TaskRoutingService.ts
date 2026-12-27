@@ -63,6 +63,8 @@ export interface TaskRoutingAgenticRuns {
       workspaceId?: string;
       /** Tenant id for LLM credential resolution; defaults to the single org. */
       organizationId?: string;
+      /** Human check of the person who starts the run. */
+      approve?: () => Promise<unknown>;
     },
     ...args: MaybeContextualArg<any>
   ): Promise<{ runId: string; status: string; rootSessionId: string }>;
@@ -92,6 +94,7 @@ export interface TaskRoutingWorkflows {
       agentProfileId?: string;
       wait?: boolean;
     },
+    overrides: { approve?: () => Promise<unknown> },
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; status: string; workflowId: string }>;
   getRun?(
@@ -391,6 +394,7 @@ export class TaskRoutingService {
         label: task.title,
         ...(task.projectId ? { projectId: task.projectId } : {}),
         ...(request.wait === true ? { wait: true } : {}),
+        ...(request.approve ? { approve: request.approve } : {}),
       },
       ...args
     );
@@ -494,6 +498,7 @@ export class TaskRoutingService {
           : {}),
         ...(request.wait !== undefined ? { wait: request.wait } : {}),
       },
+      request.approve ? { approve: request.approve } : {},
       ...args
     );
     const updated = await this.deps.tasks.setRoute(

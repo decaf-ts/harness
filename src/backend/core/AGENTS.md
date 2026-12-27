@@ -372,7 +372,8 @@ values only.
   own, plus the `skill` tool when skills were chosen. The same list filters the
   prompt and travels as `ConcurrencyLimits.toolNames`; `ToolRegistry.runOne`
   refuses a call outside it after alias resolution and before the guards with
-  a failed `tool/result`.
+  a failed `tool/result`. A listener of `tools/not-offered` may only change the
+  reason the model reads, as the read-only mode of the workflow plugin does.
 - Every way to a skill asks `chosenSkills` (`skills/chosenSkills.ts`, over
   `AgentProfileService.skillsForSession`): the catalogue, the `skill` tool and a
   message that starts with `/name`; the memory plugin asks the same service
@@ -387,7 +388,11 @@ values only.
   `PermissionPresetService` also answers a preset with no conversation: device
   ceiling and wider-than-default. A call that fails while establishing the child
   removes the child conversation. A person changes a mode only through
-  `selectForPerson`, with the device ceiling and the human check.
+  `selectForPerson`, with the device ceiling and the human check. A person who
+  starts an agent wider than the default (team run, workflow, task) takes the
+  same check through `approveAgentStart`, before anything is created, when an
+  operator credential or the PIN is configured; what the server starts by itself
+  asks nobody.
 - A turn carries the text of the agent apart from the harness prompt as
   `LlmRequest.agentInstructions` and the project-instructions switch as
   `LlmRequest.projectInstructions`; a provider with its own prompt (a CLI)

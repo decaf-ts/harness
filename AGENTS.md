@@ -71,7 +71,8 @@ design; update it with every token or menu change.
     default, which alone never skips a command prompt). A child session is never
     wider than its parent, and a schedule a session wrote never reaches a wider
     conversation; widening takes the same check as a human approval, or an
-    approval when the model asks. With no credential configured, a server
+    approval when the model asks. Starting an agent whose mode is wider than the default
+    takes it too, once a credential or the PIN is configured. With no credential configured, a server
     listening on this computer only takes Allow, Deny or a widening as it is,
     so a local process can also send it (the owner's choice); any other bind
     refuses. An optional PIN (Settings > General, off by default, only its

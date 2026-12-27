@@ -205,6 +205,11 @@ export interface RouteTaskRequest {
   force?: boolean;
   /** Await an agent/workflow run to completion before returning. */
   wait?: boolean;
+  /**
+   * Human check of the person who routes the task, set by the server and never
+   * read from a request body; absent when no person does.
+   */
+  approve?: () => Promise<unknown>;
 }
 
 /**

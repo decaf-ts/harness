@@ -24,6 +24,8 @@ import type {
   WorkflowDocument,
 } from "../../core/workflow/types";
 import { parseAfter, resolveCursor } from "../events/frames";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import { personCheck } from "../auth/approval-access";
 
 function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
@@ -266,13 +268,24 @@ export class WorkflowController {
    * @description Start a run of a workflow.
    * @param {string} id - the workflow id.
    * @param {RunWorkflowRequest} body - run input, variables, and overrides.
+   * @param {ApprovalAccessHeaders} [headers] - human credential for an agent with a wide mode.
    * @return {Promise<WorkflowRunView>} the resulting run.
+   * @throws {HarnessError} `401` when the mode of an agent asks for a credential that was not sent.
    * @method
    * @memberOf WorkflowController
    */
   @Post(":id/run")
-  run(@Param("id") id: string, @Body() body: RunWorkflowRequest) {
-    return workflows().run(id, body ?? {}, {}, this.context);
+  run(
+    @Param("id") id: string,
+    @Body() body: RunWorkflowRequest,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    return workflows().run(
+      id,
+      body ?? {},
+      { approve: personCheck(headers) },
+      this.context
+    );
   }
 
   /**

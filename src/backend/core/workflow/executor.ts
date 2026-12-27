@@ -1,6 +1,6 @@
 import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { LlmSelection } from "../ai/models";
-import { agentOutputLimit } from "../../../shared/agents";
+import { agentOutputLimit, type AgentApprovalMode } from "../../../shared/agents";
 import type {
   LlmChunkHandler,
   LlmRequest,
@@ -92,6 +92,8 @@ export interface WorkflowAgentSelection {
   effort?: string;
   /** Output limit of the agent, before the ceiling of the server. */
   maxTokens?: number;
+  /** Approval mode of the agent, for the check of a start by a person. */
+  approvalMode?: AgentApprovalMode;
 }
 
 /**
