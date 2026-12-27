@@ -30,6 +30,17 @@
       },
       "default": "./lib/esm/shared/index.js"
     },
+    "./shared/agents": {
+      "import": {
+        "types": "./lib/types/shared/agents.d.mts",
+        "default": "./lib/esm/shared/agents.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/agents.d.cts",
+        "default": "./lib/cjs/shared/agents.cjs"
+      },
+      "default": "./lib/esm/shared/agents.js"
+    },
     "./webhook-path": {
       "import": {
         "types": "./lib/types/shared/webhook-path.d.mts",

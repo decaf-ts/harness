@@ -143,6 +143,21 @@
           "failed": "A transferência falhou."
         }
       }
+    },
+    "info": {
+      "name": "Controlo remoto",
+      "switch": "Ligar ou desligar o controlo remoto",
+      "pinRequired": "O PIN de confirmação está ligado: abra as definições",
+      "deviceOffTitle": "Desligar o controlo remoto?",
+      "deviceOffNotice": "Este dispositivo perde a ligação de imediato, e só o computador o pode voltar a ligar.",
+      "states": {
+        "off": "Desligado",
+        "missing": "Falta alguma coisa",
+        "starting": "A iniciar…",
+        "consent": "À espera do consentimento de HTTPS",
+        "on": "Ligado em {{address}}",
+        "failed": "Falhou"
+      }
     }
   },
   "settings": {

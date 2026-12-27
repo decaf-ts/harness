@@ -19,15 +19,23 @@ Remote control of the harness of this computer from another device.
   (tunnel and domain only under Cloudflare; under Cloudflare the owner types the phone code instead of seeing it) and
   hosts `components/qr` (the entry QR code through `ngx-decaf-barcode`; its link stays only in that component's signal),
   `components/entry-pin` (the entry PIN controls, always named entry PIN) and `components/cloudflare` (token password
-  field, the three dashboard steps with the `127.0.0.1` service URL and the download box). `helpers/start.ts` asks the
-  public notice through `services/confirm.ts` (`REMOTE_CONFIRM`, the library dialog), then starts and lets the panel's
-  `run(...)` ask the confirmation PIN on 401. The plugin starts off and opens nothing by itself.
+  field, the three dashboard steps with the `127.0.0.1` service URL and the download box). `panels.ts` adds
+  `components/line` as the `remote.info.line` panel in `workspace.info.environment` (no `settingsKey`: off, nothing is
+  drawn); `services/info.service.ts` (`DcfHarnessRemoteInfoService`, a plugin provider) holds the row state and any
+  question while the session info box closes or a dialog takes focus, reads `state()` and observes `Remote`/`all`, and
+  starts or stops through `helpers/start.ts` and the transport (turning off from a device asks first). `helpers/start.ts`
+  asks the public notice through `services/confirm.ts` (`REMOTE_CONFIRM`, the library dialog), then starts and lets the
+  panel's `run(...)` ask the confirmation PIN on 401. The plugin starts off and opens nothing by itself.
 
 ## Boundaries
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
 - The entry listener, the admission check and the "computer only" policy belong to the core (`src/backend/server/remote/`);
-  the plugin knows no way of connecting beyond what it starts.
+  every entry answer forbids another site's frame (`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`) and keeps
+  its own previews working. The plugin knows no way of connecting beyond what it starts.
+- The right entry code is judged by its hash before any lookup; wrong tries never hold the places of right ones. Turning
+  the entry PIN off kills it at once in memory and writes a durable off marker (`RemoteSettings.pinOff` and a vault
+  sentinel when the delete fails); `clearPin` reports a vault failure as `RemotePinOffError` while the PIN stays dead.
 - No secret (cookie, entry code, entry PIN, tunnel token) is written to a log, the state or an error. Only the SHA-256 of a
   device cookie and of the entry code are stored; the entry PIN is a scrypt hash in the vault (`remote.entry-pin`; when a vault
   refuses the dot in its secret name it falls back to `remote-entry-pin`); the tunnel token is in the vault (`remote.tunnel-token`,

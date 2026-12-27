@@ -28,7 +28,7 @@ import {
   type AgentSettingLimit,
   type AgentsSettingField,
   type AgentsSettingsValues,
-} from "@decaf-ts/harness-plugin-sdk/shared";
+} from "@decaf-ts/harness-plugin-sdk/shared/agents";
 
 export {
   AGENT_APPROVAL_MODE_PRESETS,

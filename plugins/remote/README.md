@@ -14,7 +14,12 @@ A phone enters by "Ask to enter", by the one-use QR code (120 s) or by the 8-dig
   Settings > Remote control (under Cloudflare, admitting asks the code shown on the phone).
 - The entry is public under Cloudflare: every answer leaves with `private` or an already safe cache directive, the owner sees
   no Tailscale identity or address, and the limits count `cf-connecting-ip` (IPv6 by its first 64 bits) or the shared key.
-  `cloudflared` is offered for download with its version, source and size when missing, and never downloaded on macOS.
+  Every entry answer forbids being framed by another site (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), and
+  the application's own previews stay allowed. `cloudflared` is offered for download with its version, source and size
+  when missing, and never downloaded on macOS.
+- The session info box has a Remote control line (`workspace.info.environment`, no `settingsKey`): it shows the state in
+  words (or a link to Settings > Remote control when missing, failed, or the entry PIN is on), and its switch starts or
+  stops remote control; turning it off from a device asks first, and a question already open survives the box closing.
 - Each admitted device is a row of `harness_remote_devices` (30 days, put out alone or all), and the settings are the one row
   of `harness_remote_settings`.
 - A device may call only the method/route pairs in `src/shared/remote/device-routes.ts`; every other

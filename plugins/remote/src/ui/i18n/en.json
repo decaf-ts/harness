@@ -143,6 +143,21 @@
           "failed": "The download failed."
         }
       }
+    },
+    "info": {
+      "name": "Remote control",
+      "switch": "Turn remote control on or off",
+      "pinRequired": "Confirmation PIN is on: open the settings",
+      "deviceOffTitle": "Turn remote control off?",
+      "deviceOffNotice": "This device loses its connection at once, and only the computer can turn it on again.",
+      "states": {
+        "off": "Off",
+        "missing": "Something is missing",
+        "starting": "Starting…",
+        "consent": "Waiting for HTTPS consent",
+        "on": "On at {{address}}",
+        "failed": "Failed"
+      }
     }
   },
   "settings": {

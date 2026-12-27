@@ -1,0 +1,41 @@
+@if (info.visible()) {
+  <div [class]="rows.row" data-testid="remote-info-line">
+    <span [class]="rows.label">{{ "remote.info.name" | translate }}</span>
+    <span class="flex min-w-0 items-center gap-2">
+      @if (info.pinRequired()) {
+        <a [href]="settingsHref" [class]="rows.link" data-testid="remote-info-state">
+          {{ "remote.info.pinRequired" | translate }}
+        </a>
+      } @else if (info.failed() && !info.state()) {
+        <a [href]="settingsHref" [class]="rows.link" data-testid="remote-info-state">
+          {{ "remote.info.states.failed" | translate }}
+        </a>
+      } @else if (info.state(); as current) {
+        @if (current.status === "on" && current.address) {
+          <a [href]="settingsHref" [class]="rows.link" data-testid="remote-info-state">
+            {{ "remote.info.states.on" | translate: { address: current.address } }}
+          </a>
+        } @else if (current.status === "missing" || current.status === "failed") {
+          <a [href]="settingsHref" [class]="rows.link" data-testid="remote-info-state">
+            {{ "remote.info.states." + current.status | translate }}
+          </a>
+        } @else {
+          <span [class]="rows.value" data-testid="remote-info-state">
+            {{ "remote.info.states." + current.status | translate }}
+          </span>
+        }
+      }
+      @if (!info.pinRequired()) {
+        <ngx-decaf-checkbox
+          name="remote-info-switch"
+          [switcher]="true"
+          [checked]="on()"
+          [disabled]="info.busy()"
+          [ariaLabel]="'remote.info.switch' | translate"
+          data-testid="remote-info-switch"
+          (changeEvent)="handleToggle($event)"
+        ></ngx-decaf-checkbox>
+      }
+    </span>
+  </div>
+}

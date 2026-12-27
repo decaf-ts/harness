@@ -1,5 +1,6 @@
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { setActivePlugins } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it } from "vitest";
 import { registerInfoEntry } from "../info/info.registry";
@@ -12,6 +13,7 @@ let dispose: Array<() => void> = [];
 afterEach(() => {
   for (const remove of dispose) remove();
   dispose = [];
+  setActivePlugins(null);
 });
 
 it("C23 one failure stays in its group, and Try again loads it", async () => {
@@ -46,4 +48,24 @@ it("C23 one failure stays in its group, and Try again loads it", async () => {
   await settle();
   expect(root.querySelector('[role="alert"]')).toBeNull();
   expect(root.querySelectorAll("ngx-test-entry")).toHaveLength(2);
+});
+
+it("C42 an entry without settingsKey leaves no line in the box while its plugin is off", async () => {
+  setActivePlugins([]);
+  TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+  dispose.push(
+    registerInfoEntry("environment", {
+      id: "off.line",
+      order: 20,
+      labelKey: "off.name",
+      pluginId: "off",
+      loadComponent: async () => EntryComponent,
+    })
+  );
+  const fixture = TestBed.createComponent(DcfHarnessWorkspacesInfoEntriesComponent);
+  fixture.componentRef.setInput("place", "environment");
+  fixture.detectChanges();
+  await fixture.whenStable();
+  expect((fixture.nativeElement as HTMLElement).textContent?.trim()).toBe("");
+  expect(fixture.nativeElement.querySelector("ngx-test-entry")).toBeNull();
 });
