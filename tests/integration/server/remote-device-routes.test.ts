@@ -202,11 +202,9 @@ describe("the running server's routes against a device", () => {
     const { server } = await bootWith(pluginNames());
     try {
       const routes = server.routes();
-      const upgradeOnly = new Set(["GET /live"]);
       const unmatched: string[] = [];
       for (const rule of DEVICE_ROUTES) {
         const key = `${rule.method} ${rule.path}`;
-        if (upgradeOnly.has(key)) continue;
         const matched = routes.some(
           (route) =>
             route.method === rule.method &&

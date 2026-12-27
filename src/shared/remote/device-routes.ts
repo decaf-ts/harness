@@ -73,7 +73,6 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/updates", "updates entry stream"),
   r("POST", "/updates/subscribe", "subscribe to allowed update items"),
   r("POST", "/updates/unsubscribe", "unsubscribe from update items"),
-  r("GET", "/live", "live channel upgrade for allowed streams"),
   r("GET", "/session-auto-resume", "read recovery status"),
   r("GET", "/session-auto-resume/stream", "recovery stream"),
   r("POST", "/session-auto-resume/decide", "answer recovery"),
@@ -301,7 +300,6 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("POST", "/jobs/:jobId/kill", "kill a job while the terminal is allowed on devices", true),
   r("GET", "/jobs/:jobId/output", "read job output while the terminal is allowed on devices", true),
   r("GET", "/terminal/status", "read terminal status while the terminal is allowed on devices", true),
-  r("GET", "/terminal/live/:client", "terminal live stream while the terminal is allowed on devices", true),
   r("POST", "/terminal/live/:client/attach", "attach terminal while allowed on devices", true),
   r("POST", "/terminal/live/:client/close", "close terminal while allowed on devices", true),
   r("POST", "/terminal/live/:client/input", "type in terminal while allowed on devices", true),
@@ -346,9 +344,6 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
  * "Terminal on devices" is on; turning the switch off ends the device's open connections.
  */
 const DEVICE_TERMINAL_UPDATE_SOURCE = "Terminal";
-
-/** Live stream names a device may open on the old channel; its three run streams moved to updates. */
-export const DEVICE_LIVE_STREAMS: ReadonlySet<string> = new Set([]);
 
 function normalizePath(path: string): string {
   const clean = (path || "/").split("?")[0].split("#")[0];
@@ -427,16 +422,6 @@ export function deviceMayObserveTopic(visitor: RemoteVisitor | undefined, topic:
   if (!name) return false;
   if (name === DEVICE_TERMINAL_UPDATE_SOURCE) return visitor.terminal;
   return DEVICE_UPDATE_SOURCES.has(name);
-}
-
-/** Whether a device may open one stream of the old live channel. */
-export function deviceMayOpenLiveStream(
-  visitor: RemoteVisitor | undefined,
-  name: string
-): boolean {
-  if (!visitor) return true;
-  if (!remoteVisitorIsLimited(visitor)) return true;
-  return DEVICE_LIVE_STREAMS.has(name);
 }
 
 /** Throws 403 plain words when the matched route or path is not on the one device list. */

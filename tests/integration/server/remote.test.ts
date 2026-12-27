@@ -1200,10 +1200,10 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     const streamB = await openStream(entryPort, `/api/events/stream?sessionId=${sessionId}`, b.cookie);
     expect(streamA.status).toBe(200);
     expect(streamB.status).toBe(200);
-    const wsA = await openSocket(entryPort, "/api/live", a.cookie);
-    wsA.ws.send(JSON.stringify({ t: "hello", v: 1 }));
-    const wsB = await openSocket(entryPort, "/api/live", b.cookie);
-    wsB.ws.send(JSON.stringify({ t: "hello", v: 1 }));
+    const wsA = await openSocket(entryPort, "/api/updates", a.cookie);
+    wsA.ws.send(JSON.stringify({ topics: [] }));
+    const wsB = await openSocket(entryPort, "/api/updates", b.cookie);
+    wsB.ws.send(JSON.stringify({ topics: [] }));
     const endedWithin = (promise: Promise<unknown>, ms = 1000): Promise<boolean> =>
       Promise.race([promise.then(() => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms))]);
 
@@ -1751,10 +1751,5 @@ async function runGuardsWithoutToken(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 120));
   expect(updates.ws.readyState).toBe(WebSocketClient.OPEN);
   updates.ws.close();
-  const live = await openSocket(port, "/api/live", cookie);
-  live.ws.send(JSON.stringify({ t: "hello", v: 1 }));
-  const ready = await new Promise<any>((resolve) => live.ws.once("message", (data) => resolve(JSON.parse(String(data)))));
-  expect(ready).toMatchObject({ t: "ready" });
-  live.ws.close();
   await mainJson("POST", "/remote/stop");
 }

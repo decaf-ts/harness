@@ -11,7 +11,6 @@ import {
   DEVICE_ROUTES,
   assertDeviceRoute,
   deviceMayObserveTopic,
-  deviceMayOpenLiveStream,
   deviceRouteRuleFor,
   matchDeviceRoute,
 } from "../../../src/shared/remote/device-routes";
@@ -156,8 +155,6 @@ describe("remote device route list (door 6)", () => {
       expect(matchDeviceRoute(method, path, FULL_PHONE), `${method} ${path}`).toBeDefined();
     }
     expect(deviceMayObserveTopic(FULL_PHONE, "Secret.*.x")).toBe(true);
-    expect(deviceMayOpenLiveStream(FULL_PHONE, "anything")).toBe(true);
-    expect(deviceMayOpenLiveStream(PHONE, "anything")).toBe(false);
     // An access-less visitor stays under the limited rules.
     expect(() => assertDeviceRoute(PHONE, "PUT", "/general-settings")).toThrow(/not open/);
   });
