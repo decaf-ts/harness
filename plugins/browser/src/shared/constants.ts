@@ -94,6 +94,8 @@ export const BROWSER_TABS_TABLE = "harness_browser_tabs";
 export const BROWSER_CHROME_INSTALL_PATH = "/browser/chrome/install";
 /** Path of the Chrome discovery and WebSocket-reason status route. */
 export const BROWSER_CHROME_STATUS_PATH = "/browser/chrome/status";
+/** Longest wait for the status route when a lost feed asks why it closed. */
+export const BROWSER_STATUS_TIMEOUT_MS = 5_000;
 /** Close code reported when the backend has no browser route (plugin backend missing). */
 export const BROWSER_BACKEND_UNAVAILABLE_CODE = 4504;
 /** Close code reported when the server refuses the token of the panel. */

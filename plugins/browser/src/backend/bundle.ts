@@ -238,6 +238,8 @@ export async function activateBrowser(
     const updates = Service.get<
       Service & { register(source: BrowserViewSource | BrowserInstallSource): () => void }
     >("harness-update-sources");
+    // Registered after the views on purpose: the sources leave first, so the page hears the view
+    // is gone (changed) and closes with 1012 to connect again, as the terminal page does.
     ctx.effect(updates.register(new BrowserViewSource(views)));
     ctx.effect(updates.register(new BrowserInstallSource(install)));
   }

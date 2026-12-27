@@ -526,6 +526,22 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(third.fixture, 'browser-blocked')?.textContent).toContain('browser.screencastLaunchFailed');
   });
 
+  it('reconnects with a fresh view after the browser plugin restarts with 1012', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, feed } = await mount();
+      feed.emitClose(1012);
+      fixture.detectChanges();
+      expect(feed.closeCount).toBe(1);
+      expect(byTestId(fixture, 'browser-reconnecting')).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(500);
+      fixture.detectChanges();
+      expect(feed.openCount).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('C49 shows the reason of a Node without a WebSocket in place of the lost notice, and stops trying', async () => {
     vi.useFakeTimers();
     const reason =

@@ -6,7 +6,7 @@
  * `Authorization: Bearer <token>` header when a token is configured. Failures surface as
  * {@link HarnessError} subclasses that keep the HTTP status in `code`.
  */
-import { HarnessError } from "@decaf-ts/harness/shared";
+import { HarnessError, observeSourceItem } from "@decaf-ts/harness/shared";
 import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import type { TerminalPtyTransport } from "../../shared/contracts";
 import { TERMINAL_UPDATES } from "../../shared/live";
@@ -137,7 +137,6 @@ export class TerminalPtyClient implements TerminalPtyTransport {
       let settled = false;
       let leaving = false;
       let opened = false;
-      let changedSeen = false;
       let stop: (() => void) | undefined;
       const finish = (error?: unknown): void => {
         if (settled) return;
@@ -159,29 +158,26 @@ export class TerminalPtyClient implements TerminalPtyTransport {
         stop = undefined;
         void this.lostReason().then((reason) => finish(options.signal.aborted ? undefined : reason));
       };
-      stop = this.updates.observe(
-        TERMINAL_UPDATES,
-        client,
-        (piece) => {
+      stop = observeSourceItem(this.updates, TERMINAL_UPDATES, client, {
+        onOpen: () => {
           if (settled || leaving) return;
-          if (piece === undefined) {
-            if (changedSeen) {
-              finish();
-              return;
-            }
-            changedSeen = true;
-            options.onOpen?.();
-            if (opened) return;
-            opened = true;
-            options.onEvent({ type: "ready", client });
-            return;
-          }
+          options.onOpen?.();
+          if (opened) return;
+          opened = true;
+          options.onEvent({ type: "ready", client });
+        },
+        onRestart: () => {
+          if (settled || leaving) return;
+          finish();
+        },
+        onPiece: (piece) => {
+          if (settled || leaving) return;
           const event = piece as TerminalStreamEvent;
           if (event.type === "ready") opened = true;
           options.onEvent(event);
         },
-        { lost }
-      );
+        onLost: lost,
+      });
     });
   }
 

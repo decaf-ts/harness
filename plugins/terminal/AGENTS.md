@@ -120,9 +120,10 @@ SAA-2194): nothing here imports or reads it at runtime.
   `changed(data)`; when the service ends that sink while the item stays open (its own 10 s or 4 MiB
   waiting rule), the source connects a new sink and says `changed()`. There is no page signal
   (`onPageGone`): the end of the item closes the stream and starts the grace. `TerminalPtyClient.stream`
-  observes the item (`changed()` is `onOpen` and a `ready` event; pieces are `onEvent`, also one
-  before the first `changed()`; `lost` ends with the reason) and `TerminalLiveConnection` keeps its
-  reconnect states and three tries. On a Node without `shouldUpgradeCallback`, `GET /terminal/status`
+  observes the item through `observeSourceItem`: the first `changed()` is `onOpen` and a `ready`
+  event, a later `changed()` means the source left or restarted and ends the stream so the
+  connection opens it again; pieces are `onEvent`, also one before the first `changed()`; `lost`
+  ends with the reason. `TerminalLiveConnection` keeps its reconnect states and three tries. On a Node without `shouldUpgradeCallback`, `GET /terminal/status`
   answers `available: false` with the reason and no repair command.
 - One `Terminal` item per page: tabs never open their own connection. A view that leaves parks its terminal; only
   `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.

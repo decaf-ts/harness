@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
-import { BROWSER_VIEW_UPDATES } from '../../shared/constants.js';
+import { BROWSER_STATUS_TIMEOUT_MS, BROWSER_VIEW_UPDATES } from '../../shared/constants.js';
 import type { BrowserViewEvent } from '../../shared/protocol.js';
 import { browserViewId } from '../../shared/view-source.js';
 import {
@@ -134,6 +134,30 @@ describe('http browser feed', () => {
     entry.piece({ t: 'agent', busy: true });
     expect(second.h.onOpen).toHaveBeenCalledTimes(1);
     expect(second.h.events).toEqual([{ t: 'agent', busy: true }]);
+  });
+
+  it('closes with 1012 when the source changes again after opening', () => {
+    const { h } = connect();
+    entry.read();
+    expect(h.onOpen).toHaveBeenCalledTimes(1);
+    entry.read();
+    expect(h.closed).toEqual([{ code: 1012, reason: undefined }]);
+    expect(entry.last().stopped).toBe(true);
+  });
+
+  it('gives up on a status fetch that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
+      const { h } = connect({ baseUrl: 'http://h' });
+      entry.read();
+      entry.lost();
+      expect(h.closed).toEqual([]);
+      await vi.advanceTimersByTimeAsync(BROWSER_STATUS_TIMEOUT_MS);
+      expect(h.closed).toEqual([{ code: 1006, reason: undefined }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('delivers the pieces of the item', () => {

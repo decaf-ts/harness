@@ -34,8 +34,8 @@ A view's events are pieces of the `BrowserView` updates item (`[viewId, sessionI
 `null` when none); the install progress is the `BrowserInstall` item `all`, whose present state is
 read by `GET /browser/chrome/install`. `BrowserPlugin` declares `WEBSOCKET`, `own: true`, so both
 items travel on a WebSocket of their own, outside the browser's six. The old
-`GET /browser/view/:viewId/stream` is gone (`404`). A view keeps at most 64 waiting frames and drops
-the oldest. `GET /browser/chrome/status` carries `cause` when this Node takes no WebSocket
+`GET /browser/view/:viewId/stream` is gone (`404`). A view keeps only the newest waiting frame
+for a reader that is behind. `GET /browser/chrome/status` carries `cause` when this Node takes no WebSocket
 (`^22.21.0 || >=24.9.0`).
 
 The panel and the browser belong to the session. A view opened with a session shows the browser of
@@ -159,8 +159,11 @@ sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
   (`browserViewId(viewId, sessionId)`) observed through the `HARNESS_UPDATES` of the plugin's
   injector, and REST `/browser/view/:viewId/:command` POSTs with the token (`apiToken`) in the
   `Authorization` header, never in an address. `changed()` or the first piece calls `onOpen`; a
-  `close` piece, a close-coded `error` piece or `lost` (close `1006`) closes the feed once; the
-  panel retries with its backoff. The install feed follows `BrowserInstall` `all`, reads the present
+  `changed()` after the first closes with `1012` (the plugin restarted), and a `close` piece, a
+  close-coded `error` piece or `lost` closes the feed once; the panel retries with its backoff.
+  `lost` asks `GET /browser/chrome/status` with a time limit (`BROWSER_STATUS_TIMEOUT_MS`): a
+  refused token and a missing backend keep `4401` and `4504`, and any other answer or silence
+  closes `1006`. The install feed follows `BrowserInstall` `all`, reads the present
   state by `GET /browser/chrome/install` at each `changed()` (a piece that arrives meanwhile wins),
   and retries on `lost` with the same delays. When the panel is lost it reads
   `GET /browser/chrome/status` and shows its `cause` in the place of the lost notice.

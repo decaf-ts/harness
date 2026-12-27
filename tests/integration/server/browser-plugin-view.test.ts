@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
-import { removeDir } from "../../unit/core/tools/support";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
 import {
+  BROWSER_PLUGIN,
   bootBrowser,
   browserHome,
   libService,
@@ -17,6 +18,8 @@ import {
   BROWSER_VIEW_UPDATES,
 } from "../../../plugins/browser/src/shared/constants";
 import { browserViewId } from "../../../plugins/browser/src/shared/view-source";
+import { createHttpBrowserFeed, type IBrowserFeedHandlers } from "../../../plugins/browser/src/ui/transport/feed";
+import type { HarnessUpdates } from "../../../plugins/core/src/ui/connection/connection.service";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
@@ -76,10 +79,14 @@ describe("harness server integration: browser views", () => {
     server.app.getHttpServer().on("upgrade", (incoming: { url?: string }) => {
       if (incoming.url?.startsWith("/updates")) upgrades += 1;
     });
+    await pretendBrowser();
+  });
+
+  async function pretendBrowser(): Promise<void> {
     await pretendHost(join(home, "externals"), ["/usr/bin/google-chrome"]);
     const views = await libService("harness-browser-views");
     views.registry.options.createManager = pretendedManager;
-  });
+  }
   afterAll(async () => {
     await server?.close();
     await removeDir(home);
@@ -176,6 +183,50 @@ describe("harness server integration: browser views", () => {
       back.close();
     }
   });
+
+  it.each([CONNECTION_TYPE.WEBSOCKET, CONNECTION_TYPE.SSE])(
+    "B2 %s closes with 1012 and opens again after the plugin goes off and on unseen",
+    async (type) => {
+      const viewId = `again-${type}`;
+      const adapter = new ConnectionAdapter(type, { baseUrl: root });
+      const updates: HarnessUpdates = {
+        observe: (name, id, changed, options) => adapter.item(name, id, changed, options),
+      };
+      const closed: Array<{ code: number; reason?: string }> = [];
+      const make = (events: unknown[]) => {
+        const feed = createHttpBrowserFeed({ baseUrl: root, viewId, updates });
+        const handlers: IBrowserFeedHandlers = {
+          onOpen: () => {
+            feed.send({ t: "open", url: "http://127.0.0.1:9/", w: 800, h: 600, dpr: 1 });
+          },
+          onEvent: (event) => events.push(event),
+          onClose: (code, reason) => closed.push({ code, reason }),
+        };
+        feed.open(handlers);
+        return feed;
+      };
+      const hasView = (events: unknown[]): boolean =>
+        ["state", "tabs", "frame"].every((kind) => events.some((event: any) => event?.t === kind));
+      let events: unknown[] = [];
+      let feed = make(events);
+      try {
+        await waitFor(async () => hasView(events), (ready) => ready, 10_000, 20);
+        await server.loader.disable(BROWSER_PLUGIN);
+        await waitFor(async () => closed.length, (count) => count >= 1, 5_000, 10);
+        expect(closed[0]).toMatchObject({ code: 1012 });
+        feed.close();
+        await server.loader.enable(BROWSER_PLUGIN);
+        await pretendBrowser();
+        events = [];
+        feed = make(events);
+        await waitFor(async () => hasView(events), (ready) => ready, 15_000, 20);
+      } finally {
+        feed.close();
+        await server.loader.enable(BROWSER_PLUGIN).catch(() => undefined);
+        await pretendBrowser().catch(() => undefined);
+      }
+    }
+  );
 
   it("C52 the old stream route is gone, and one WebSocket carries the view and install items of a tab", async () => {
     expect((await request(`${root}/browser/view/v1/stream`)).status).toBe(404);

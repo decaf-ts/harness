@@ -137,6 +137,69 @@ export interface UpdateOptions {
   readonly lost?: () => void;
 }
 
+/** What a screen can ask of the updates entry when it follows an item. */
+export interface SourceUpdates {
+  /**
+   * @param {string} name - what is listened to.
+   * @param {string} id - the item.
+   * @param {function(unknown=): void} changed - called once when the item opened, again when its source left or restarted, and for each piece.
+   * @param {UpdateOptions} [options] - the options of the item.
+   * @returns {function(): void} stops following the item.
+   */
+  observe(name: string, id: string, changed: (data?: unknown) => void, options?: UpdateOptions): () => void;
+}
+
+/** What a screen does when the item of a source opens, restarts or carries a piece. */
+export interface SourceItemHandlers {
+  /** The first `changed()`: the source opened the item. */
+  onOpen(): void;
+  /** Another `changed()`: the source left or restarted; close and connect again. */
+  onRestart(): void;
+  /** A piece carried by an update. */
+  onPiece(piece: unknown): void;
+  /** The connection of the item was lost. */
+  onLost?(): void;
+}
+
+/**
+ * @description Follows one item and tells its first open from a source restart
+ * @summary The first `changed()` means the item opened; a later `changed()` means its source left
+ * or restarted, so the stream ends and connects again. A piece may arrive before the first
+ * `changed()` and is still delivered. The terminal stream and the live-image feed both use it.
+ * @param {SourceUpdates} updates - the updates entry of the plugin's injector.
+ * @param {string} name - what is listened to.
+ * @param {string} id - the item id.
+ * @param {SourceItemHandlers} handlers - what to do for each event.
+ * @returns {function(): void} stops following the item.
+ * @function observeSourceItem
+ * @category Shared
+ */
+export function observeSourceItem(
+  updates: SourceUpdates,
+  name: string,
+  id: string,
+  handlers: SourceItemHandlers
+): () => void {
+  let started = false;
+  return updates.observe(
+    name,
+    id,
+    (piece) => {
+      if (piece === undefined) {
+        if (started) {
+          handlers.onRestart();
+          return;
+        }
+        started = true;
+        handlers.onOpen();
+        return;
+      }
+      handlers.onPiece(piece);
+    },
+    handlers.onLost ? { lost: handlers.onLost } : undefined
+  );
+}
+
 /** One item of a topic; `id` is still encoded. */
 export interface UpdateItem {
   readonly name: string;
