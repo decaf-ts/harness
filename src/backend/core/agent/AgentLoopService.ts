@@ -1183,6 +1183,9 @@ export class AgentLoopService extends Service {
             agentId: agent.id,
             toolNames: allowedToolNames,
             signal: options.signal,
+            ...(agentRuntime
+              ? { projectInstructions: agentRuntime.projectInstructions }
+              : {}),
           },
           ...args
         );

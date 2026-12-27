@@ -13,6 +13,7 @@ import type {
 import type { Session } from "../../../shared/session/models";
 import { withHarnessContext } from "../context";
 import type { SessionLogService } from "../session/SessionLogService";
+import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { SubagentService } from "../subagent/SubagentService";
 import type { InstructionLoadResult } from "../context/types";
 import { isPathInside, realTarget } from "../tools/FileSystemService";
@@ -239,7 +240,8 @@ export class SessionInfoService extends Service {
    * loader as prompt assembly, so the box lists the files of the conversation's folder. A file
    * really inside that folder (links followed) gets its name and its path relative to the
    * folder; every other file gets only its name, saying where it is, with the home folder shown
-   * as `~`. When the conversation folder cannot be resolved the loader answers no files.
+   * as `~`. When the conversation folder cannot be resolved the loader answers no files; when
+   * the agent of the conversation has project instructions off, no file is listed.
    * @param {string} sessionId - the conversation id.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionInstructionsAnswer>} the instruction files.
@@ -253,6 +255,23 @@ export class SessionInfoService extends Service {
       this.instructions
     );
     const session = await this.requireSession(sessionId, ...args);
+    if (session.agentProfileId) {
+      let profiles: AgentProfileService | undefined;
+      try {
+        profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+      } catch {
+        profiles = undefined;
+      }
+      if (profiles && typeof profiles.runtimeOf === "function") {
+        const runtime = await profiles.runtimeOf(
+          session.agentProfileId,
+          session.agentRevision,
+          undefined,
+          ...args
+        );
+        if (runtime.projectInstructions === false) return { files: [] };
+      }
+    }
     const source = this.parts.instructions;
     if (!source) return { files: [] };
     const loaded = await source.load(session);

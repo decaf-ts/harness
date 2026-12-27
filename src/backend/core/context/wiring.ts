@@ -141,7 +141,10 @@ interface StepPrePayload {
  * failure, folder resolution failure or folder read failure logs one warning and
  * returns no instructions for that section, and a file that cannot be read is
  * skipped alone. Neither text is a template: braces in a folder name stay as
- * they are. `enableInstructions` and
+ * they are. When the assembly context carries
+ * `projectInstructions: false`, the instruction section returns no text at all,
+ * leaving every instruction file (the user's included) out of the prompt.
+ * `enableInstructions` and
  * `enableFileReferenceContext` can switch off the prompt-context effects.
  * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
  * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.
@@ -217,6 +220,7 @@ export async function registerContextLoaders(
           order: INSTRUCTION_SECTION_ORDER_BASE,
           interpolate: false,
           text: async (context) => {
+            if (context?.projectInstructions === false) return "";
             const resolved = await conversationFolder(context);
             if (resolved.failed) return "";
             const loaded = await loadConversationInstructions(

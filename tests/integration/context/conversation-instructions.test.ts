@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import type { AgentProfileService } from "../../../src/backend/core/studio/AgentProfileService";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import type { SessionInstructionsAnswer } from "../../../src/shared/session/info";
 import {
@@ -18,6 +20,7 @@ import {
   promptsOf,
   request,
   serverUrl,
+  sessionsApi,
 } from "../server/server-support";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
@@ -63,6 +66,8 @@ describe("conversation instructions (real server)", () => {
   let sessionB = "";
   let sessionChange = "";
   let sessionEmpty = "";
+  let sessionAgent = "";
+  let agentProfileId = "";
 
   async function createWorkspace(path: string, title: string): Promise<string> {
     const response = await postJson<{
@@ -84,7 +89,8 @@ describe("conversation instructions (real server)", () => {
 
   async function createSession(
     title: string,
-    workspaceId?: string
+    workspaceId?: string,
+    agentProfileId?: string
   ): Promise<string> {
     const response = await postJson<{ sessionId: string }>(
       `${baseUrl}/sessions`,
@@ -93,6 +99,7 @@ describe("conversation instructions (real server)", () => {
         model: "mock-model",
         provider: "mock",
         ...(workspaceId ? { workspaceId } : {}),
+        ...(agentProfileId ? { agentProfileId } : {}),
       }
     );
     if (response.status !== 201) {
@@ -124,6 +131,20 @@ describe("conversation instructions (real server)", () => {
     sessionB = await createSession("workspace b", workspaceB);
     sessionChange = await createSession("workspace change", workspaceChange);
     sessionEmpty = await createSession("workspace empty", workspaceEmpty);
+    const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    const agent = await profiles.create({
+      name: "C37 no project instructions",
+      persona: "AGENT_PERSONA_C37",
+      provider: "mock",
+      model: "mock-model",
+      projectInstructions: false,
+    });
+    agentProfileId = agent.id;
+    sessionAgent = await createSession(
+      "agent without project instructions",
+      workspaceB,
+      agent.id
+    );
   });
 
   afterAll(async () => {
@@ -268,6 +289,96 @@ describe("conversation instructions (real server)", () => {
 
       await submitReport(reporter, report, {
         data: { listed: listed.body, empty: empty.body },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "an agent without the project instructions",
+    async () => {
+      const report = newReport();
+      const prompts = promptsOf();
+      const ordinary = await prompts.assemble({ sessionId: sessionB });
+      report.assertToContain(
+        ordinary.system,
+        RULES_WORKSPACE,
+        "the conversation beside it keeps its instructions"
+      );
+
+      const row = await server.sessions.getSession(sessionAgent);
+      report.assertToBe(
+        agentProfileId,
+        row.agentProfileId,
+        "the agent conversation is marked"
+      );
+      const runtime = await Service.get<AgentProfileService>(
+        "harness-agent-profiles"
+      ).runtimeOf(agentProfileId);
+      report.assertToContain(
+        runtime.systemPrompt,
+        "AGENT_PERSONA_C37",
+        "the agent runtime has its persona"
+      );
+      report.assertToBe(
+        false,
+        runtime.projectInstructions,
+        "the agent runtime says project instructions are off"
+      );
+
+      const api = await sessionsApi(server);
+      const sent = await postJson(
+        `${baseUrl}/sessions/${encodeURIComponent(sessionAgent)}/messages`,
+        { content: "answer with no project instructions" }
+      );
+      report.assertToBe(201, sent.status, "agent message status");
+      await api.whenIdle(sessionAgent);
+      report.assertToBe(undefined, api.failureOf(sessionAgent), "agent turn failure");
+
+      const events = await server.sessions.history(sessionAgent);
+      const header = events.find((event) => event.type === "request/header");
+      const system = String(
+        (header?.payload as Record<string, any> | undefined)?.header?.system ??
+          ""
+      );
+      report.assertToBe(
+        false,
+        system.includes(RULES_WORKSPACE),
+        "agent turn leaves the workspace instruction file out"
+      );
+      report.assertToBe(
+        false,
+        system.includes(RULES_SERVER),
+        "agent turn leaves the server instruction file out"
+      );
+      report.assertToContain(
+        system,
+        "AGENT_PERSONA_C37",
+        "agent text still enters its turn"
+      );
+
+      const listedAgent = await request<SessionInstructionsAnswer>(
+        `${baseUrl}/sessions/${encodeURIComponent(sessionAgent)}/instructions`
+      );
+      report.assertToBe(200, listedAgent.status, "agent instructions route status");
+      report.assertToEqual(
+        [],
+        listedAgent.body.files,
+        "the box lists no instruction file for the agent"
+      );
+      const listedOrdinary = await request<SessionInstructionsAnswer>(
+        `${baseUrl}/sessions/${encodeURIComponent(sessionB)}/instructions`
+      );
+      report.assertToEqual(
+        [{ name: "AGENTS.md", path: "AGENTS.md" }],
+        listedOrdinary.body.files,
+        "the conversation beside it still lists its file"
+      );
+
+      await submitReport(reporter, report, {
+        data: {
+          agentSystemHasInstructions: system.includes(RULES_WORKSPACE),
+          listedAgent: listedAgent.body.files,
+        },
       });
     }
   );
