@@ -3,7 +3,7 @@
  * @description Keeps the answer of a device within the route list while it stays open.
  */
 import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
-import { assertDeviceRoute, matchDeviceRoute } from "./device-routes";
+import { assertDeviceRoute } from "./device-routes";
 
 /** The part of an answer {@link holdDeviceRoute} needs. */
 interface HeldResponse {
@@ -35,8 +35,12 @@ export function holdDeviceRoute(
   if (!visitor || typeof response?.write !== "function") return;
   const write = response.write;
   response.write = function (this: unknown, ...args: any[]): boolean {
-    if (matchDeviceRoute(method, path, visitor)) return write.apply(response, args);
-    response.destroy();
-    return false;
+    try {
+      assertDeviceRoute(visitor, method, path);
+    } catch {
+      response.destroy();
+      return false;
+    }
+    return write.apply(response, args);
   };
 }
