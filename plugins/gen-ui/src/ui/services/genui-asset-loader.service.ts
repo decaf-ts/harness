@@ -276,7 +276,13 @@ export class GenuiAssetLoaderService {
     }
     const id = `genui-engine-${descriptor.file}`;
     const found = document.getElementById(id);
-    if (found !== null) return Promise.resolve();
+    if (found !== null) {
+      if ((globalThis as Record<string, unknown>)[descriptor.global] !== undefined) {
+        return Promise.resolve();
+      }
+      // A tag without its global never ran, or still runs for another caller: load it again.
+      found.remove();
+    }
     return new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       script.id = id;
