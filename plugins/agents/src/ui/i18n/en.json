@@ -185,10 +185,6 @@
       "fallbackProvider": "Second reserve provider",
       "fallbackModel": "Second reserve model"
     },
-    "window": {
-      "discardTitle": "Discard changes",
-      "discard": "What you changed in this window is not saved. Close anyway?"
-    },
     "notes": {
       "title": "Notes and handoff"
     },

@@ -9,7 +9,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -32,10 +31,9 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { retryAlertButtons } from "../../helpers/actions";
-import { confirmDiscard } from "../../helpers/confirm";
 import { numberOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 
@@ -78,7 +76,7 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
 
   protected readonly state = inject(DcfHarnessAgentsTeamsService);
   private readonly translate = inject(TranslateService);
-  private readonly injector = inject(EnvironmentInjector);
+  private readonly confirm = inject(DcfHarnessConfirmService);
   private readonly nameField = viewChild<ElementRef<HTMLElement>>("nameField");
 
   protected readonly textOf = textOf;
@@ -140,7 +138,7 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
       return;
     }
     if (!this.dirty()) return this.close();
-    const accepted = await confirmDiscard(this.translate, this.injector);
+    const accepted = await this.confirm.discard();
     if (accepted) this.close();
     else this.shown.set(true);
   }

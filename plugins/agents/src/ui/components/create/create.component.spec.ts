@@ -6,17 +6,13 @@ import { Component, ChangeDetectionStrategy, type Type } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { patchRanges } from "../../testing/editor";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
 
-const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async (original) => ({
-  ...(await original<typeof import("@decaf-ts/for-angular")>()),
-  presentModalConfirm,
-}));
 
 let DcfHarnessAgentsService: (typeof import("../../services/agents.service"))["DcfHarnessAgentsService"];
 let I18nParser: (typeof import("@decaf-ts/for-angular"))["I18nParser"];
@@ -45,6 +41,7 @@ beforeAll(async () => {
 
 let fixture: ComponentFixture<unknown>;
 let transport: Record<string, ReturnType<typeof vi.fn>>;
+let discard: ReturnType<typeof vi.fn>;
 
 const byId = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const input = (id: string): HTMLInputElement => byId(id)!.querySelector<HTMLInputElement>("input")!;
@@ -72,12 +69,14 @@ const type = async (target: HTMLInputElement | HTMLTextAreaElement, value: strin
 function mount(): void {
   TestBed.resetTestingModule();
   transport = fakeAgentsTransport([]);
+  discard = vi.fn(async () => false);
   TestBed.configureTestingModule({
     imports: [HostComponent],
     providers: [
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
       { provide: AGENTS_TRANSPORT, useValue: transport },
+      { provide: DcfHarnessConfirmService, useValue: { discard } },
     ],
   });
   const translate = TestBed.inject(TranslateService);
@@ -90,7 +89,6 @@ function mount(): void {
 
 beforeEach(() => {
   document.body.replaceChildren();
-  presentModalConfirm.mockReset();
 });
 
 afterEach(() => {
@@ -139,25 +137,19 @@ describe("DcfHarnessAgentsCreateComponent", () => {
     state.openCreate();
     await until(() => expect(byId("agents-create-name")).not.toBeNull());
     await type(input("agents-create-name"), "Reviewer");
-    const answer = (role: string) =>
-      presentModalConfirm.mockResolvedValueOnce({
-        present: vi.fn(async () => undefined),
-        onDidDismiss: async () => ({ role }),
-      } as never);
-
     // The close button asks and an answer that stays keeps the window and what was typed.
-    answer("cancel");
+    discard.mockResolvedValueOnce(false);
     click("modal-close");
-    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(1));
+    await until(() => expect(discard).toHaveBeenCalledTimes(1));
     await settle();
     expect(byId("agents-create-name")).not.toBeNull();
     expect(input("agents-create-name").value).toBe("Reviewer");
     expect(state.create().open).toBe(true);
 
     // Escape asks too; accepted, the window closes and the fields are gone.
-    answer("confirm");
+    discard.mockResolvedValueOnce(true);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
+    await until(() => expect(discard).toHaveBeenCalledTimes(2));
     await until(() => expect(state.create().open).toBe(false));
     expect(byId("agents-create-name")).toBeNull();
   });

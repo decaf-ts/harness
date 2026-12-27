@@ -8,7 +8,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -27,9 +26,8 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import { confirmDiscard } from "../../helpers/confirm";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsNotesTheme, type IHarnessAgentsNotesTheme } from "./theme";
 
@@ -72,7 +70,7 @@ export class DcfHarnessAgentsNotesComponent implements IDecafComponent {
 
   protected readonly state = inject(DcfHarnessAgentsService);
   private readonly translate = inject(TranslateService);
-  private readonly injector = inject(EnvironmentInjector);
+  private readonly confirm = inject(DcfHarnessConfirmService);
 
   protected readonly shown = linkedSignal(() => this.open());
   protected readonly memory = signal("");
@@ -118,7 +116,7 @@ export class DcfHarnessAgentsNotesComponent implements IDecafComponent {
   protected async requestClose(): Promise<void> {
     if (this.saving()) return;
     if (!this.dirty()) return this.close();
-    const accepted = await confirmDiscard(this.translate, this.injector);
+    const accepted = await this.confirm.discard();
     if (accepted) this.close();
     else this.shown.set(true);
   }

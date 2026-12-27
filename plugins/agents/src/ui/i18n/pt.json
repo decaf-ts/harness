@@ -185,10 +185,6 @@
       "fallbackProvider": "Provedor da segunda reserva",
       "fallbackModel": "Modelo da segunda reserva"
     },
-    "window": {
-      "discardTitle": "Descartar mudanças",
-      "discard": "O que você mudou nesta janela não foi salvo. Fechar mesmo assim?"
-    },
     "notes": {
       "title": "Notas e handoff"
     },
