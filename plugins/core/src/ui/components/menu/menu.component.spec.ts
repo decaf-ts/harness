@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { DcfHarnessMenuComponent, harnessMenuPoint } from './menu.component';
+import { harnessMenuTheme } from './theme';
 import type { IHarnessMenuItem } from './theme';
 
 describe('DcfHarnessMenuComponent', () => {
@@ -9,6 +10,20 @@ describe('DcfHarnessMenuComponent', () => {
   const items: IHarnessMenuItem[] = [
     { id: 'open', label: 'Open', literal: true },
     { id: 'with', label: 'Open with', literal: true, children: [{ id: 'code', label: 'Code', literal: true, action: { icon: 'pin', label: 'pin', pressed: false } }] },
+  ];
+  const keyed: IHarnessMenuItem[] = [
+    { id: 'open', label: 'Open', literal: true, key: 'O' },
+    {
+      id: 'with',
+      label: 'Open with',
+      literal: true,
+      key: 'R',
+      children: [
+        { id: 'code', label: 'Code', literal: true, key: 'C' },
+        { id: 'disabled', label: 'Disabled', literal: true, key: 'D', disabled: true },
+      ],
+    },
+    { id: 'pinned', label: 'Pinned', literal: true, icon: 'pin', checked: true, key: 'P' },
   ];
 
   const settle = async (): Promise<void> => {
@@ -78,6 +93,82 @@ describe('DcfHarnessMenuComponent', () => {
   it('opens at a point from a right click or from the keyboard', () => {
     expect(harnessMenuPoint(new MouseEvent('contextmenu', { clientX: 3, clientY: 4 }))).toEqual({ x: 3, y: 4 });
     expect(harnessMenuPoint(new KeyboardEvent('keydown', { key: 'a' }))).toBeNull();
+  });
+
+  it('C18 draws the key at the end of the row, hidden from its name, and says it with aria-keyshortcuts', async () => {
+    await create({ items: keyed });
+    const withRow = row('with');
+    expect(withRow.getAttribute('aria-keyshortcuts')).toBe('R');
+    const keySpan = Array.from(withRow.querySelectorAll(':scope > span')).find((span) => span.textContent?.trim() === 'R')!;
+    expect(keySpan.getAttribute('aria-hidden')).toBe('true');
+    for (const token of harnessMenuTheme.key.split(/\s+/).filter(Boolean)) {
+      expect(keySpan.classList.contains(token), token).toBe(true);
+    }
+    const chevron = withRow.querySelector('ngx-decaf-icon')!;
+    expect(keySpan.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const pinnedRow = row('pinned');
+    expect(pinnedRow.getAttribute('aria-keyshortcuts')).toBe('P');
+    const spans = Array.from(pinnedRow.querySelectorAll(':scope > span'));
+    const checked = spans.findIndex((span) => span.getAttribute('aria-hidden') === 'true' && !!span.querySelector('ngx-decaf-icon'));
+    const key = spans.findIndex((span) => span.textContent?.trim() === 'P');
+    expect(checked).toBeGreaterThanOrEqual(0);
+    expect(key).toBeGreaterThan(checked);
+  });
+
+  it('C18 runs the row of its key at the level of the focus, in small letters', async () => {
+    await create({ items: keyed });
+    const events: string[] = [];
+    fixture.componentInstance.selectEvent.subscribe((item) => events.push(item.id));
+    fixture.componentInstance.closeEvent.subscribe(() => events.push('close'));
+    row('open').focus();
+    await key('open', 'o');
+    expect(events).toEqual(['close', 'open']);
+
+    fixture.componentRef.setInput('open', true);
+    await settle();
+    row('with').focus();
+    await key('with', 'r');
+    expect(row('with').getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(row('code'));
+
+    // A key of the first box does nothing while the focus is in the box beside it.
+    await key('code', 'o');
+    expect(events).toEqual(['close', 'open']);
+    expect(row('code')).not.toBeNull();
+
+    // A disabled row of that level does nothing.
+    await key('code', 'd');
+    expect(events).toEqual(['close', 'open']);
+    expect(row('code')).not.toBeNull();
+
+    await key('code', 'C');
+    expect(events).toEqual(['close', 'open', 'close', 'code']);
+  });
+
+  it('C18 leaves the letter alone with Ctrl, Alt or Meta, and in a searchable menu', async () => {
+    await create({ items: keyed });
+    const chosen: string[] = [];
+    fixture.componentInstance.selectEvent.subscribe((item) => chosen.push(item.id));
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      row('open').dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true, [modifier]: true }));
+    }
+    await settle();
+    expect(chosen).toEqual([]);
+
+    fixture.destroy();
+    fixture.nativeElement.remove();
+    await create({ items: keyed, searchable: true });
+    const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-search"]');
+    const typed: string[] = [];
+    fixture.componentInstance.selectEvent.subscribe((item) => typed.push(item.id));
+    expect(document.activeElement).toBe(field);
+    const press = new KeyboardEvent('keydown', { key: 'o', bubbles: true, cancelable: true });
+    field.dispatchEvent(press);
+    await settle();
+    expect(press.defaultPrevented).toBe(false);
+    expect(typed).toEqual([]);
+    expect(row('open')).not.toBeNull();
   });
 
   it('opens its first box beside an anchor, without the focus, and closes on the keys and outside', async () => {

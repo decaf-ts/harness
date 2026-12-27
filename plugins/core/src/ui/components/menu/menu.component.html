@@ -103,6 +103,7 @@
         [attr.aria-checked]="!listed && item.checked !== undefined ? item.checked : null"
         [attr.aria-haspopup]="item.children ? 'menu' : null"
         [attr.aria-expanded]="item.children ? isOpen(item, level) : null"
+        [attr.aria-keyshortcuts]="item.key ?? null"
         [attr.data-level]="level"
         [attr.data-row]="item.id"
         [attr.data-testid]="testId() + '-' + item.id"
@@ -125,6 +126,9 @@
         </span>
         @if (item.icon && item.checked) {
           <span [class]="resolvedTheme().trail" aria-hidden="true"><ngx-decaf-icon name="check" [size]="14" /></span>
+        }
+        @if (item.key) {
+          <span [class]="resolvedTheme().key" aria-hidden="true">{{ item.key }}</span>
         }
         @if (item.children) {
           <span [class]="resolvedTheme().trail" aria-hidden="true">

@@ -31,7 +31,7 @@ const items: IHarnessMenuItem[] = [
 | Input | Meaning |
 |:--|:--|
 | `open` | whether it is shown; the caller sets it back on `closeEvent` |
-| `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `title` (tooltip), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action` |
+| `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `title` (tooltip), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action`, `key` (one letter) |
 | `label` | text key of the name of the menu; also the placeholder of the search field |
 | `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |
@@ -54,6 +54,12 @@ Shift+F10 or the ContextMenu key (`null` for any other key).
   Crossing other rows closes it only after 250 ms, so the pointer can go to the box.
 - Keys: arrows, Home, End, Enter, Escape; ArrowRight and ArrowLeft open and leave a box, or reach the second
   action of a row. Closing gives the focus back.
+- A row with `key` (one letter) draws it at the end of the row, after the check and before the chevron: capital,
+  muted as `trail`, hidden from the accessible name, and named by `aria-keyshortcuts`. While the menu is open,
+  pressing that letter with no Ctrl, Alt or Meta runs the enabled row of the focused level as a click does: a
+  row with `children` opens its box with the focus in it, a leaf is chosen and closes the menu. Lower and upper
+  case are the same key. A disabled row, a box beside another one (its own level only) and a searchable menu
+  (the field keeps the letter) are not touched. A second action button stays at the end of the row.
 
 ## What the library dropdown does not do
 
@@ -69,6 +75,8 @@ combobox with `aria-activedescendant`, which `ngx-decaf-searchbar` does not set.
 
 - Every click and key of a row stops there: the dropdown would close the menu or move in the wrong box.
 - A new `point` builds the box again, so a second right click places it anew.
+- The library dropdown reads no letter (`handleMenuKeydown` only knows the arrows, Home and End): one press of a
+  key runs one row, at the level of the focus, and nothing else.
 
 Not done, not closed: rows added by another plugin (the list is plain data, so a slot can join it later).
 

@@ -313,10 +313,34 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
         event.stopPropagation();
         return;
       default:
+        this.handleLetterKey(event, level);
         return;
     }
     event.preventDefault();
     event.stopPropagation();
+  }
+
+  /**
+   * Runs the enabled row of this level whose key is the letter pressed: a click on it, with no
+   * Ctrl, Alt or Meta. A searchable menu leaves the letter to its field.
+   */
+  private handleLetterKey(event: KeyboardEvent, level: number): void {
+    if (this.searchable() || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key.length !== 1 || !/^[a-zA-Z]$/.test(event.key)) return;
+    const key = event.key.toLowerCase();
+    const item = this.levelItems(level).find(
+      (candidate) => !candidate.disabled && candidate.key?.toLowerCase() === key
+    );
+    if (!item) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.handleSelect(item, level, event);
+  }
+
+  /** Rows of one level: the first box, or the open box of that level. */
+  private levelItems(level: number): readonly IHarnessMenuItem[] {
+    if (level === 0) return this.items();
+    return this.submenus().find((box) => box.level === level)?.items ?? [];
   }
 
   protected handleSearch(event: Event): void {
