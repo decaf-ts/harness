@@ -4,6 +4,7 @@ Build: `npx tsc -p tsconfig.json --noEmit`; `(cd src/frontend && npx tsc -p tsco
 Run lib: `(cd "$(DECAF_LIB_SYNC_RESOLVE_ONLY=1 bash bin/lib-sync.sh)" && NO_COLOR=1 npm run test:fast -- --include='**/crud-wizard.component.spec.ts')`
 Run server: `npx vitest run tests/unit/plugins/core/general-settings.test.ts tests/unit/plugins/plugin-onboarding.test.ts plugins/providers/tests/unit/connection-test.test.ts tests/unit/structure/onboarding.test.ts --reporter=verbose`
 Run window: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/**/onboarding*.spec.ts'`
+Run theme: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/theme/theme-mode.service.spec.ts'`
 Run provider: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/providers/src/ui/**/onboarding*.spec.ts'`
 Run workspace: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/onboarding*.spec.ts' '../../../plugins/workspaces/src/ui/**/folder-browser*.spec.ts' '../../../plugins/workspaces/src/ui/**/harness-new-workspace-dialog*.spec.ts'`
 Run first: `NO_COLOR=1 npm run test:frontend -- '**/onboarding.guard.spec.ts' '**/main.component.spec.ts'`
@@ -16,7 +17,7 @@ A `browser` proof is a picture of the running application at the size of the dra
 
 The drawings show the three steps together, and slices S1 to S3 do not have them all. There a `browser` proof compares the content of the step (from its title to the last field or row, the extra button and the status line) and leaves out the bar, Back, Skip and the words of Next. The `.running.png` files that count are the ones S4 takes, of all the states, with the three steps; the checks with a `browser` proof are closed only then.
 
-57 checks in 5 slices · 4 one-way doors · 0 open, of which 0 block
+58 checks in 5 slices · 4 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -54,11 +55,11 @@ Proof: run window | ✓ focus and names of the steps
 **C10** - Choosing English changes title, buttons and content, keeps a typed value, and calls `saveGeneral` with `language: "en"` (AC 9)
 Proof: run window | ✓ language keeps what was typed
 
-**C11** - Choosing dark calls `ThemeModeService.setMode("dark")` and the class of the palette is on the document (AC 10)
-Proof: run window | ✓ theme applies at once
+**C11** - The window is always dark, with no theme selector, while the page of the person stays as it is (AC 10)
+Proof: run window | ✓ the window is always dark, with no theme selector
 
-**C12** - The step matches `design/pictures/10-plugins-1440-light.png` (AC 11)
-Proof: browser - open the step on a new server, save `10-plugins-1440-light.running.png`
+**C12** - The step matches `design/pictures/10-plugins-1440-dark.png` (AC 11)
+Proof: browser - open the step on a new server, save `10-plugins-1440-dark.running.png`
 
 **C13** - A plugin with no block is not listed; an information one that is off is not listed; both lists are in the order of the manifests (AC 11)
 Proof: run window | ✓ lists what the manifests declare
@@ -78,14 +79,14 @@ Proof: run window | ✓ a switch is only a choice
 **C18** - Next asks for the plugins that differ and no other, one at a time (AC 16)
 Proof: run window | ✓ turns on only what differs, one at a time
 
-**C19** - The plugin in progress matches `design/pictures/11-plugins-busy-1440-light.png` (AC 16)
-Proof: browser - hold the answer of the second plugin, save `11-plugins-busy-1440-light.running.png`
+**C19** - The plugin in progress matches `design/pictures/11-plugins-busy-1440-dark.png` (AC 16)
+Proof: browser - hold the answer of the second plugin, save `11-plugins-busy-1440-dark.running.png`
 
 **C20** - One refused: the others are done, the page stays, the reason is under that row; Next asks only for it; the switch put back moves the page with no request (AC 17)
 Proof: run window | ✓ a refused plugin holds the page
 
-**C21** - The refused plugin matches `design/pictures/12-plugins-refused-1440-light.png` (AC 17)
-Proof: browser - make the server refuse one, save `12-plugins-refused-1440-light.running.png`
+**C21** - The refused plugin matches `design/pictures/12-plugins-refused-1440-dark.png` (AC 17)
+Proof: browser - make the server refuse one, save `12-plugins-refused-1440-dark.running.png`
 
 **C22** - A block with no `title.en`, with a text of 200 characters, that is a list, or empty is absent, the plugin loads, and there is one warning with its name (AC 18)
 Proof: run server | ✓ ignores an invalid onboarding block
@@ -93,34 +94,34 @@ Proof: run server | ✓ ignores an invalid onboarding block
 **C23** - `""`, `done` and `workspaces.onboarding` are stored and read back after a restart; `Step 2`, `../x`, 65 characters and a number are refused with 400 and store nothing; a device with limited access gets 403; an old row reads `""` (AC 19)
 Proof: run server | ✓ progress of the onboarding
 
-**C24** - At 390 the step matches `design/pictures/10-plugins-390-light.png`, with no horizontal scroll (AC 20)
-Proof: browser - touch screen of 390x844, save `10-plugins-390-light.running.png`
+**C24** - At 390 the step matches `design/pictures/10-plugins-390-dark.png`, with no horizontal scroll (AC 20)
+Proof: browser - touch screen of 390x844, save `10-plugins-390-dark.running.png`
 
 **C25** - In dark the step matches `design/pictures/10-plugins-1440-dark.png` (AC 21)
-Proof: browser - choose the dark theme below the card, save `10-plugins-1440-dark.running.png`
+Proof: browser - the default dark state, save `10-plugins-1440-dark.running.png`
 
-**C26** - In English the step matches `design/pictures/10-plugins-en-1440-light.png` (AC 22)
-Proof: browser - choose English below the card, save `10-plugins-en-1440-light.running.png`
+**C26** - In English the step matches `design/pictures/10-plugins-en-1440-dark.png` (AC 22)
+Proof: browser - choose English below the card, save `10-plugins-en-1440-dark.running.png`
 
 **C27** - `GET /plugins` of a real server gives the block of the voice plugin, which is off; with a credential configured and none sent, 401 (AC 23)
 Proof: run path | ✓ plugins that are off say how they are shown
 
 ### S2 - The default provider
 
-**C28** - While Claude Code is asked, the step matches `design/pictures/01-provider-checking-1440-light.png` and the option of the key can be chosen (AC 24)
-Proof: browser - hold the answer of `GET /cli`, save `01-provider-checking-1440-light.running.png`
+**C28** - While Claude Code is asked, the step matches `design/pictures/01-provider-checking-1440-dark.png` and the option of the key can be chosen (AC 24)
+Proof: browser - hold the answer of `GET /cli`, save `01-provider-checking-1440-dark.running.png`
 
 **C29** - Installed and signed in: chosen, turned on, models read, the first one chosen; with another option already chosen, nothing is turned on (AC 25)
 Proof: run provider | ✓ chooses Claude Code when it is ready
 
-**C30** - Ready matches `design/pictures/02-provider-cli-ready-1440-light.png` (AC 25)
-Proof: browser - the program of test signed in, save `02-provider-cli-ready-1440-light.running.png`
+**C30** - Ready matches `design/pictures/02-provider-cli-ready-1440-dark.png` (AC 25)
+Proof: browser - the program of test signed in, save `02-provider-cli-ready-1440-dark.running.png`
 
-**C31** - Absent matches `design/pictures/03-provider-cli-absent-1440-light.png`; Copy copies the command (AC 26)
-Proof: browser - a `PATH` with no program, press Copy, save `03-provider-cli-absent-1440-light.running.png`
+**C31** - Absent matches `design/pictures/03-provider-cli-absent-1440-dark.png`; Copy copies the command (AC 26)
+Proof: browser - a `PATH` with no program, press Copy, save `03-provider-cli-absent-1440-dark.running.png`
 
-**C32** - Signed out matches `design/pictures/04-provider-cli-signed-out-1440-light.png` (AC 27)
-Proof: browser - the program of test signed out, save `04-provider-cli-signed-out-1440-light.running.png`
+**C32** - Signed out matches `design/pictures/04-provider-cli-signed-out-1440-dark.png` (AC 27)
+Proof: browser - the program of test signed out, save `04-provider-cli-signed-out-1440-dark.running.png`
 
 **C33** - Absent, signed out, to renew, no answer and no model each give their text and cannot be chosen; "Check again" asks again and, once ready, chooses it (AC 26, 27)
 Proof: run provider | ✓ states of Claude Code
@@ -128,20 +129,20 @@ Proof: run provider | ✓ states of Claude Code
 **C34** - Empty name, address and key and an address with a user mark their fields, focus the first and call nothing, by Test and by Next (AC 28)
 Proof: run provider | ✓ required fields before any call
 
-**C35** - The empty key matches `design/pictures/05-provider-key-empty-1440-light.png` (AC 28)
-Proof: browser - press Test with no key, save `05-provider-key-empty-1440-light.running.png`
+**C35** - The empty key matches `design/pictures/05-provider-key-empty-1440-dark.png` (AC 28)
+Proof: browser - press Test with no key, save `05-provider-key-empty-1440-dark.running.png`
 
 **C36** - The test sends address, type and key to `POST /providers/models` and nothing else is called; one model is chosen, two are not; no list gives a text field (AC 29)
 Proof: run provider | ✓ the test stores nothing
 
-**C37** - Testing and connected match `design/pictures/06-provider-testing-1440-light.png` and `design/pictures/08-provider-connected-1440-light.png` (AC 29)
-Proof: browser - a local provider that waits and then lists 214 models, save `06-provider-testing-1440-light.running.png` and `08-provider-connected-1440-light.running.png`
+**C37** - Testing and connected match `design/pictures/06-provider-testing-1440-dark.png` and `design/pictures/08-provider-connected-1440-dark.png` (AC 29)
+Proof: browser - a local provider that waits and then lists 214 models, save `06-provider-testing-1440-dark.running.png` and `08-provider-connected-1440-dark.running.png`
 
 **C38** - Each of the 5 reasons gives its own text (AC 30)
 Proof: run provider | ✓ one text for each reason
 
-**C39** - The refused test matches `design/pictures/07-provider-refused-1440-light.png` (AC 30)
-Proof: browser - a local provider that answers 401, save `07-provider-refused-1440-light.running.png`
+**C39** - The refused test matches `design/pictures/07-provider-refused-1440-dark.png` (AC 30)
+Proof: browser - a local provider that answers 401, save `07-provider-refused-1440-dark.running.png`
 
 **C40** - `listProviderModels` gives `status` 401, 403 and 500, `timedOut`, and neither when the address is not reached; an address with a user is refused with 400; the key is in no field of the answer; a device with limited access gets 403 on the route, as today (AC 30, 34)
 Proof: run server | ✓ the listing says why it failed
@@ -156,8 +157,8 @@ Proof: run provider | ✓ next asks for what is missing
 **C43** - Order of the calls of Next: store off, test the model, turn on, set the default, turn Claude Code off when this window turned it on; the chosen model is first and the only one on; a refused model stops after the test, and the next attempt is a `PUT` of the same id; "Back to Settings" also turns off a Claude Code turned on here (AC 33, 35)
 Proof: run provider | ✓ stores, tests, turns on, sets the default
 
-**C44** - The saving state matches `design/pictures/09-provider-saving-1440-light.png` (AC 33)
-Proof: browser - hold the answer of the model, save `09-provider-saving-1440-light.running.png`
+**C44** - The saving state matches `design/pictures/09-provider-saving-1440-dark.png` (AC 33)
+Proof: browser - hold the answer of the model, save `09-provider-saving-1440-dark.running.png`
 
 **C45** - On a real server: after a refused model `GET /ai/providers` has no provider and `GET /providers` one, off; after a good one the default is it; the key is in no file of the data folder outside the encrypted store, in no log line, in no answer, and in neither storage of the browser nor the state of the step after the save (AC 33, 34)
 Proof: run path | ✓ the key is stored once and a refused provider is not offered
@@ -168,16 +169,16 @@ Proof: run provider | ✓ starts from the provider that exists
 
 ### S3 - The first workspace
 
-**C47** - The name follows the folder until it is typed; with no folder nothing is called and the field is marked and focused; the empty, filled and choosing states match `design/pictures/13-workspace-empty-1440-light.png`, `design/pictures/14-workspace-filled-1440-light.png` and `design/pictures/15-workspace-choosing-1440-light.png` (AC 37)
+**C47** - The name follows the folder until it is typed; with no folder nothing is called and the field is marked and focused; the empty, filled and choosing states match `design/pictures/13-workspace-empty-1440-dark.png`, `design/pictures/14-workspace-filled-1440-dark.png` and `design/pictures/15-workspace-choosing-1440-dark.png` (AC 37)
 Proof: run workspace | ✓ the name follows the folder
-Proof: browser - the three states, save `13-workspace-empty-1440-light.running.png`, `14-workspace-filled-1440-light.running.png` and `15-workspace-choosing-1440-light.running.png`
+Proof: browser - the three states, save `13-workspace-empty-1440-dark.running.png`, `14-workspace-filled-1440-dark.running.png` and `15-workspace-choosing-1440-dark.running.png`
 
 **C48** - Create stores the mode, then creates, then gives `/workspace/<id>`; a folder that is a workspace gives its id; Skip stores and creates nothing and gives the workspace in use or `/home` (AC 38, 40)
 Proof: run workspace | ✓ creates or skips
 
-**C49** - 403, 400 and 500 give their texts under the field and keep what was typed; the first matches `design/pictures/16-workspace-refused-1440-light.png` (AC 39)
+**C49** - 403, 400 and 500 give their texts under the field and keep what was typed; the first matches `design/pictures/16-workspace-refused-1440-dark.png` (AC 39)
 Proof: run workspace | ✓ says why the folder was refused
-Proof: browser - type `/etc`, save `16-workspace-refused-1440-light.running.png`
+Proof: browser - type `/etc`, save `16-workspace-refused-1440-dark.running.png`
 
 **C50** - The mode starts at the stored one, or `edits`; the text below follows the choice; the 4 modes have the names of the chat (AC 41)
 Proof: run workspace | ✓ the approval mode starts right
@@ -199,13 +200,20 @@ Proof: run window | ✓ never holds a person who cannot store
 **C55** - `done` is stored before the address changes, when finished and when skipped; refused, the page stays with its text and the next press tries again, creating no second workspace (AC 49)
 Proof: run window | ✓ done is stored before leaving
 
-**C56** - The row of Settings opens the window at step 1, "Back to Settings" goes back, and nothing about progress is stored; it matches `design/pictures/17-reopened-1440-light.png` (AC 50)
+**C56** - The row of Settings opens the window at step 1, "Back to Settings" goes back, and nothing about progress is stored; it matches `design/pictures/17-reopened-1440-dark.png` (AC 50)
 Proof: run first | ✓ the row of settings opens it again
-Proof: browser - press Open in Settings, General, save `17-reopened-1440-light.running.png`
+Proof: browser - press Open in Settings, General, save `17-reopened-1440-dark.running.png`
 
 **C57** - On a new server with an empty data folder: the three steps end in the chat of the new workspace, which has the default provider; after a restart `/` opens Home; closed at step 2, `/` opens step 2 (AC 51)
 Proof: run path | ✓ what the three steps store survives a restart
 Proof: walk - the whole path in the browser on the demo server, once with the program of test and once with the local provider, a restart, and once closing at step 2
+
+**C58** - Nothing stored gives dark with the system in light; stored `system` follows the system; stored `light` gives light; the onboarding is dark in the three (AC 52)
+Proof: run theme | ✓ defaults to dark when nothing is stored, with the system in light
+Proof: run theme | ✓ follows the system when system was stored
+Proof: run theme | ✓ keeps light when light was stored
+Proof: run theme | ✓ stores system and follows it when chosen, and keeps light and dark as chosen
+Proof: run window | ✓ the window is always dark, with no theme selector
 
 ## Coverage
 
@@ -229,6 +237,7 @@ Proof: walk - the whole path in the browser on the demo server, once with the pr
 | gestures of step 2 (1) | switch C17 | - |
 | gestures of step 3 (4) | Choose C47 · Use this folder C47 · type C47 · choose the mode C50 | - |
 | states drawn (17) | 01 C28 · 02 C30 · 03 C31 · 04 C32 · 05 C35 · 06 C37 · 07 C39 · 08 C37 · 09 C44 · 10 C12 · 11 C19 · 12 C21 · 13 C47 · 14 C47 · 15 C47 · 16 C49 · 17 C56 | - |
+| theme default (4) | nothing stored -> dark C58 · stored system C58 · stored light C58 · onboarding dark in the three C58 | - |
 
 ## Swept
 

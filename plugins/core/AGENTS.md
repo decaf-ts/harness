@@ -72,16 +72,29 @@
   the one slot the core names, `onboarding.step`, since it owns the onboarding window.
 - `plugins/core/src/ui/onboarding/`: the contract of a step (`OnboardingStepHooks`, `OnboardingStepProps`), the slot, the
   registry of the panels (`onboardingSteps` orders them by `order` and drops a plugin that is off), `DcfHarnessOnboardingService`
-  (steps, page, busy, leaving) and `DcfHarnessOnboardingPluginsService` (the rules of the plugins step: the two lists,
-  the switch start state, turning on and off only what differs, one at a time).
+  (steps, page, busy, leaving, and the first-start rules: `homeEntry()` says whether Home opens the window, `begin()` decides
+  first run or reopened and stores the first progress, `shownOnNext()` stores each next id, `storeDone()` stores `done`,
+  `closeSteps()` runs `closed()` of every step) and `DcfHarnessOnboardingPluginsService` (the rules of the plugins step: the two lists,
+  the switch start state, turning on and off only what differs, one at a time). `src/frontend/src/app/guards/onboarding.guard.ts`
+  puts `homeEntry()` on Home and opens `/onboarding`.
 - `plugins/core/src/ui/components/onboarding/`: the onboarding window (`ngx-decaf-harness-onboarding`): the library wizard
   (`ngx-decaf-crud-wizard`) changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` (the gate of
   `complete()`) and the projected `[wizardActions]`; `DcfHarnessOnboardingStepHostComponent` mounts each step with the
-  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own step, `core.onboarding` (order 20).
+  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own step, `core.onboarding` (order 20). The
+  window is always dark (the root carries `dcf-palette-dark`; there is no theme selector), keeps only the language menu below
+  the card, and a reopened window adds "Back to Settings"; the end stores `done` (first run) before leaving and keeps the page
+  with its alert when it cannot.
 - `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
   `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
+- `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
+  "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
+  the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.
 - `GeneralSettings.onboarding` (`""`, `"done"` or the id of a panel matching `/^[a-z][a-z0-9.-]{0,63}$/`): progress of the
-  first-run onboarding; hidden from the settings form. The first-start flow that opens and resumes the window is the next slice.
+  first-run onboarding; drawn as the "First-run setup" row. `HarnessPreferencesService.generalLoaded` says whether the row was
+  read, so an unread setting is never taken for an empty one.
+- `plugins/core/src/ui/theme/theme-mode.service.ts`: the default theme is `DEFAULT_THEME_MODE` (`dark`), the one owner used
+  by `provideDecafDarkMode` in `app.config.ts` and by the dark first paint of `index.html`; a stored `light` or `dark` keeps
+  its scheme and a stored `system` follows the OS.
 
 - `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.

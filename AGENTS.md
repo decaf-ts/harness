@@ -121,6 +121,19 @@ design; update it with every token or menu change.
     information only, no `selected` is not ticked, absent is not listed; an invalid block is ignored
     with one warning. Progress is `GeneralSettings.onboarding`: `""` never opened, `"done"` finished,
     else the id of the panel to continue at (`/^[a-z][a-z0-9.-]{0,63}$/`).
+    The guard of Home (`onboarding.guard.ts`) asks `DcfHarnessOnboardingService.homeEntry`: after the
+    preferences loaded, `done` opens Home and asks for no provider; a step id opens the window; an empty
+    value asks `HARNESS_PROVIDERS_API.aiProviders()` once per page load and opens the window when none is
+    listed, while a step with `props.required` is registered; nothing unreadable or failed opens it. The
+    window calls `begin()` when it opens: a first run continues at the stored step and stores the id of
+    the step shown before any step acts (each next id when Next shows its page; Back stores nothing; a
+    refused write sends Home and the service does not lead back in that page load), and a reopened
+    window (opened after the end, or from the row "First-run setup" of Settings > General) starts at step
+    1, keeps `done` and stores nothing. Finishing or skipping stores `done` before leaving for the address
+    of `leave()`; a refused `done` keeps the page with its text and the next press tries only what is
+    missing. The window is always dark, with no theme selector; the application default theme is dark
+    (`DEFAULT_THEME_MODE` of `ThemeModeService`, passed to `provideDecafDarkMode`, dark first paint in
+    `index.html`), while a stored light, dark or system choice keeps its scheme.
 
 ## Upstream reference
 
@@ -310,7 +323,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   projects/    projects page and settings contributions
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
                the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
-  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
+  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
@@ -324,7 +337,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   voice/       microphone dictation for the chat composer, default off: capture in the browser (the server opens no microphone), settings row, `/voice` routes (install and repair answer only to the machine), local engines downloaded into `externals`, the light model of `@decaf-ts/for-os` (optional dependency, one import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
-  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page
+  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page. `components/folder-browser/` (`ngx-decaf-harness-workspaces-folder-browser`) is the shared server-side folder browser of the new-workspace dialog and the onboarding step; `components/onboarding/` is the first-workspace onboarding step (`workspaces.onboarding`, slot `onboarding.step`, order 30, skippable) whose rules live in `services/onboarding.service.ts`
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src,
                src/ui and plugins/*/src/ui

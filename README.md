@@ -346,7 +346,11 @@ One server per process: decaf's persistence boot is process-wide, so a second bo
 ### First run, persistence, and reset
 
 A fresh persistence root starts empty: there are no prepopulated projects,
-workspaces, or sessions. Projects, workspaces, sessions (including scope and
+workspaces, or sessions. On such an install the first start at `/` opens the
+first-run onboarding (`/onboarding`): the default provider, the plugins and the
+first workspace, ending in the chat of the new workspace; the progress is kept
+in `GeneralSettings.onboarding`, and Settings > General > First-run setup opens
+the window again. Projects, workspaces, sessions (including scope and
 settings), provider configuration and defaults, and encrypted provider
 credentials persist under the configured `persistence.root`
 (`PERSISTENCE__ROOT`, default `./.harness/data`) and reload after a restart. A

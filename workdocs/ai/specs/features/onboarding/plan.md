@@ -79,6 +79,7 @@ sequenceDiagram
 | domain | the rule "the core names no slot" of the skill `harness-plugin` and of `plugins/core/AGENTS.md` becomes "the core names one, `onboarding.step`, since it owns that window"; the plugin mechanism (`plugins/core/src/ui/plugin/`) still names none |
 | domain | the core plugin gets the class `CorePlugin` in `src/ui/plugin.ts`, as every other plugin, and enters the generated list; until now it was the only one with no class |
 | domain | `ProviderModelsResult` also carries `status` and `timedOut`, as the other test results do, so that the screen says the reason in the language of the person; today it has only an English sentence |
+| domain | the default theme of the application is dark (`DEFAULT_THEME_MODE` of `ThemeModeService`, passed to `provideDecafDarkMode` and painted by `index.html` before the app boots); a stored `light`, `dark` or `system` keeps its scheme; the onboarding window is always dark and has no theme selector (owner, 2026-12-27, 19:35) |
 | domain | the folder browser of `harness-new-workspace-dialog` becomes a component of its own that the dialog and step 3 draw; the dialog does not change on the screen |
 | stored data | one field in the general settings row; an old row reads empty, nothing to migrate |
 | readers | `GET /general-settings`, `HarnessPreferencesService` and the General page (criterion 50); `GET /plugins` (criterion 23) |
@@ -169,30 +170,30 @@ Someone opens `/onboarding`, sees the window, turns plugins on and leaves.
 
 **Acceptance Criteria**
 
-4. WHEN the person opens `/onboarding` THEN the system SHALL show the window with the name and logo of the application, one bar for each step, the title and text of the step, and the language and theme below the card, with no side menu and no header
+4. WHEN the person opens `/onboarding` THEN the system SHALL show the window with the name and logo of the application, one bar for each step, the title and text of the step, and the language below the card, always dark and with no theme selector, with no side menu and no header (owner, 2026-12-27, 19:35)
 5. The system SHALL draw one page for each panel of the slot `onboarding.step` whose plugin is on, by `order`, and no file of the onboarding in `plugins/core` SHALL have the id or the package of another plugin
 6. The wizard SHALL be the one of the library, changed only by `theme`, `locale`, `handlers` and the region for actions
 7. WHEN the person presses Next THEN the system SHALL call `complete()` of the step once, keep the page while it waits, with Back and Next disabled and the content not editable, and move only when it answers `true`
    - `false` or a rejection → the page and what was typed stay; two presses → one call
 8. WHEN a page is shown after a move THEN the system SHALL put the focus on the content of the step, named by its title, and every step name SHALL be readable by a screen reader, with the present one marked as current
 9. WHEN the person chooses a language below the card THEN the system SHALL change every text of the window without losing what was typed, and store it in `language` of the general settings
-10. WHEN the person chooses a theme below the card THEN the system SHALL apply it at once, by the service that the theme buttons of the menu use
-11. The step Plugins SHALL match `design/pictures/10-plugins-1440-light.png`: the plugins with information only that are on, and the optional ones with a switch, both in the order of their manifests
+10. The window SHALL always draw in the dark palette, whatever the system or the stored theme, and SHALL draw no theme selector; leaving it SHALL give the theme of the person back (owner, 2026-12-27, 19:35)
+11. The step Plugins SHALL match `design/pictures/10-plugins-1440-dark.png`: the plugins with information only that are on, and the optional ones with a switch, both in the order of their manifests
     - a plugin with no block in its manifest → not listed; an information one turned off by the operator → not listed
 12. The manifests SHALL list as information Chat, Workspaces, Side panel, Agents, Files, Git, Skills, Commands, Providers, Usage, AI screens and Open in other app, and as optional Terminal, Browser, Memory, Voice, Remote control, Office, Image reading and Resume conversations, with only the first three ticked
 13. IF a plugin downloads something, or needs a program that it does not bring, THEN its text SHALL say so
     - Browser, Voice and Remote control say that they may download; Office says that it needs LibreOffice; the other optional ones do neither
 14. WHILE the window was never finished the switches SHALL start on when the plugin is on or its manifest says `selected`; WHERE the window was opened again after being finished they SHALL show only what is on
 15. WHEN the person moves a switch THEN the system SHALL change only the choice, and call the server for nothing
-16. WHEN the person presses Next on the plugins THEN the system SHALL turn on and off, one at a time, only the plugins whose choice differs from their state, showing the one in progress as in `design/pictures/11-plugins-busy-1440-light.png`
-17. IF the server refuses one THEN the system SHALL go on with the others, stay on the page and show the reason under that plugin as in `design/pictures/12-plugins-refused-1440-light.png`
+16. WHEN the person presses Next on the plugins THEN the system SHALL turn on and off, one at a time, only the plugins whose choice differs from their state, showing the one in progress as in `design/pictures/11-plugins-busy-1440-dark.png`
+17. IF the server refuses one THEN the system SHALL go on with the others, stay on the page and show the reason under that plugin as in `design/pictures/12-plugins-refused-1440-dark.png`
     - Next again → only what still differs is asked; the switch put back → the page moves
 18. The system SHALL read an invalid or empty `onboarding` block of a manifest as absent, keep the plugin working, and write one warning with the name of the plugin
 19. IF `onboarding` of the general settings is not empty, `done` or a valid id THEN `PUT /general-settings` SHALL answer `400` and store nothing
     - `"workspaces.onboarding"` → `200`; `"Step 2"` → `400`; `"../x"` → `400`
-20. WHERE the window is 390 wide the system SHALL show one column, with no horizontal scroll with the fields and the buttons of normal size at the control height of a touch screen and every other target at least 24 by 24, as in `design/pictures/10-plugins-390-light.png`
-21. The system SHALL show the same states in the dark palette, as in `design/pictures/10-plugins-1440-dark.png`
-22. The system SHALL show the English texts of `design/SPEC.md`, as in `design/pictures/10-plugins-en-1440-light.png`
+20. WHERE the window is 390 wide the system SHALL show one column, with no horizontal scroll with the fields and the buttons of normal size at the control height of a touch screen and every other target at least 24 by 24, as in `design/pictures/10-plugins-390-dark.png`
+21. The system SHALL show every state in the dark palette, as in `design/pictures/10-plugins-1440-dark.png`: the dark pictures are the states and the light ones are no longer states (owner, 2026-12-27, 19:35)
+22. The system SHALL show the English texts of `design/SPEC.md`, as in `design/pictures/10-plugins-en-1440-dark.png`
 23. The route `GET /plugins` SHALL give the block `onboarding` of a plugin that is off
 
 ### S2: The default provider (P1)
@@ -201,18 +202,18 @@ Someone connects Claude Code or a provider with a key, and new conversations use
 
 **Acceptance Criteria**
 
-24. WHEN the step opens THEN the system SHALL ask for the state of Claude Code and show `design/pictures/01-provider-checking-1440-light.png` until the answer, with the option of the key already usable
-25. WHEN Claude Code is installed and signed in and no other option was chosen THEN the system SHALL choose it, read its models and show `design/pictures/02-provider-cli-ready-1440-light.png` with its first model chosen
-26. IF Claude Code is not installed THEN the system SHALL show `design/pictures/03-provider-cli-absent-1440-light.png`, with the command to copy, and choose the option of the key
-27. IF it is installed and not signed in THEN the system SHALL show `design/pictures/04-provider-cli-signed-out-1440-light.png`, with the command given by the server; and WHEN the person presses "Check again" THEN the system SHALL ask again
+24. WHEN the step opens THEN the system SHALL ask for the state of Claude Code and show `design/pictures/01-provider-checking-1440-dark.png` until the answer, with the option of the key already usable
+25. WHEN Claude Code is installed and signed in and no other option was chosen THEN the system SHALL choose it, read its models and show `design/pictures/02-provider-cli-ready-1440-dark.png` with its first model chosen
+26. IF Claude Code is not installed THEN the system SHALL show `design/pictures/03-provider-cli-absent-1440-dark.png`, with the command to copy, and choose the option of the key
+27. IF it is installed and not signed in THEN the system SHALL show `design/pictures/04-provider-cli-signed-out-1440-dark.png`, with the command given by the server; and WHEN the person presses "Check again" THEN the system SHALL ask again
     - the login waits to be renewed, the program does not answer, or it gives no model → the text of `design/SPEC.md` for it, "Check again", and the option cannot be chosen
-28. WHEN the person presses Test or Next with a required field empty or an address that is not valid THEN the system SHALL call no server, mark each field with its text and put the focus on the first, as in `design/pictures/05-provider-key-empty-1440-light.png`
-29. WHEN the person presses Test THEN the system SHALL ask the provider for its models with the address, type and key of the form, store nothing, and show `design/pictures/06-provider-testing-1440-light.png` and then `design/pictures/08-provider-connected-1440-light.png`
+28. WHEN the person presses Test or Next with a required field empty or an address that is not valid THEN the system SHALL call no server, mark each field with its text and put the focus on the first, as in `design/pictures/05-provider-key-empty-1440-dark.png`
+29. WHEN the person presses Test THEN the system SHALL ask the provider for its models with the address, type and key of the form, store nothing, and show `design/pictures/06-provider-testing-1440-dark.png` and then `design/pictures/08-provider-connected-1440-dark.png`
     - one model → chosen; more → the person chooses; the provider has no list → a text field for the id of the model
-30. IF the test fails THEN the system SHALL show the reason as in `design/pictures/07-provider-refused-1440-light.png`, with one text for each: key refused (401, 403), no answer in time, address not reached, other status, empty list
+30. IF the test fails THEN the system SHALL show the reason as in `design/pictures/07-provider-refused-1440-dark.png`, with one text for each: key refused (401, 403), no answer in time, address not reached, other status, empty list
 31. WHEN the address, the type or the key changes after a test THEN the system SHALL forget the test and the model
 32. WHEN the person presses Next with no passing test THEN the system SHALL run the test and stay on the page; with a passing test and no model it SHALL stay and mark the model
-33. WHEN the person presses Next with a passing test and a model THEN the system SHALL store the provider turned off, send one message to the model, and only when it answers turn the provider on, set it and the model as the default and go to the next step, showing `design/pictures/09-provider-saving-1440-light.png` meanwhile
+33. WHEN the person presses Next with a passing test and a model THEN the system SHALL store the provider turned off, send one message to the model, and only when it answers turn the provider on, set it and the model as the default and go to the next step, showing `design/pictures/09-provider-saving-1440-dark.png` meanwhile
     - the model refuses → the page stays with the reason, `GET /ai/providers` does not list the provider, and the next attempt changes the same provider and creates no second one
     - the chosen model is stored first and turned on, the others turned off
 34. The key SHALL go only in the body of the test and of the save, and SHALL be in no address, log, stored row, storage of the browser or answer; after the save the form SHALL hold it no more
@@ -227,11 +228,11 @@ Someone chooses a folder and lands in the chat of it, or skips.
 
 **Acceptance Criteria**
 
-37. WHEN the person chooses a folder, by typing or by "Choose" (`design/pictures/15-workspace-choosing-1440-light.png`), THEN the system SHALL fill the name with the last part of the path until the person types another, as in `design/pictures/14-workspace-filled-1440-light.png`
-    - Create and start with no folder → no call, the text of the empty field and the focus on it, over `design/pictures/13-workspace-empty-1440-light.png`
+37. WHEN the person chooses a folder, by typing or by "Choose" (`design/pictures/15-workspace-choosing-1440-dark.png`), THEN the system SHALL fill the name with the last part of the path until the person types another, as in `design/pictures/14-workspace-filled-1440-dark.png`
+    - Create and start with no folder → no call, the text of the empty field and the focus on it, over `design/pictures/13-workspace-empty-1440-dark.png`
 38. WHEN the person presses "Create and start" THEN the system SHALL store the approval mode in `sessionPermission`, create the workspace, and open `/workspace/<id>` of it
     - a folder that already is a workspace → that one is opened, no second one
-39. IF the server refuses the folder THEN the system SHALL stay, keep what was typed and show the reason under the field as in `design/pictures/16-workspace-refused-1440-light.png`: 403 protected, 400 not found or not a folder, other the reason of the server
+39. IF the server refuses the folder THEN the system SHALL stay, keep what was typed and show the reason under the field as in `design/pictures/16-workspace-refused-1440-dark.png`: 403 protected, 400 not found or not a folder, other the reason of the server
 40. WHEN the person presses "Skip for now" THEN the system SHALL store no mode and no workspace, and open the workspace in use, or Home when there is none
 41. The approval mode SHALL start at the stored one, or at `edits` when none is stored, with the names and texts that the chat uses, and the text of the chosen one below
 42. The dialog of a new workspace SHALL draw the same folder browser component and keep its behaviour
@@ -249,8 +250,9 @@ The window opens by itself when it should, and only then.
 47. IF the settings or the providers cannot be read, no plugin with a `required` step is on, or the progress cannot be stored (a device with limited access) THEN the system SHALL open Home and never hold the person in the window
 48. WHILE it is the first run the system SHALL store the id of the first step before that step stores anything, and the id of each page when Next shows it
 49. WHEN the last step is finished or skipped THEN the system SHALL store `done` and only then leave; IF it cannot be stored THEN it SHALL stay and say so
-50. WHEN the person presses "Open" in the row "First-run setup" of Settings, General THEN the system SHALL open the window at step 1 with "Back to Settings" below the card, as in `design/pictures/17-reopened-1440-light.png`, and store no progress
+50. WHEN the person presses "Open" in the row "First-run setup" of Settings, General THEN the system SHALL open the window at step 1 with "Back to Settings" below the card, as in `design/pictures/17-reopened-1440-dark.png`, and store no progress
 51. WHERE the server is new, with an empty data folder, the whole path SHALL end in the chat of the new workspace with a default provider, and after a restart Home SHALL open
+52. WHEN the application starts with no theme stored THEN the system SHALL be dark, also with the system in light, and the theme buttons SHALL show dark as chosen; a stored `system` SHALL follow the system, a stored `light` SHALL be light, and the onboarding SHALL be dark in all three (owner, 2026-12-27, 19:35)
 
 ## Out of scope
 

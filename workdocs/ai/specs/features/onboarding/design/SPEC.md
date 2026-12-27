@@ -1,6 +1,6 @@
 # SPEC: first-run onboarding, drawing to implement
 
-Drawing: `onboarding.html` (real size; the address chooses the state: `#state=08-provider-connected&theme=dark&lang=en`). Pictures: `pictures/<state>[-en]-<width>-<light|dark>.png`, at 1440x900, 1024x768 and 390x844 (touch screen), taller when the content is taller. The approved layout is in `mock/`.
+Drawing: `onboarding.html` (real size; the address chooses the state: `#state=08-provider-connected&theme=dark&lang=en`). Pictures: `pictures/<state>[-en]-<width>-<light|dark>.png`, at 1440x900, 1024x768 and 390x844 (touch screen), taller when the content is taller. The approved layout is in `mock/`. The onboarding is always dark (owner, 2026-12-27, 19:35): the `-dark` pictures are the reference and the `-light` ones are no longer states..
 Where the text and the picture differ, this file wins. Paths are relative to the repository; `core/` means `plugins/core/src/ui/`.
 
 The drawing uses the compiled styles of the application, its tokens and its Montserrat, and the class strings of the library components. A dot of a key, a caret or a font of the system may differ; nothing else should.
@@ -15,7 +15,7 @@ The drawing uses the compiled styles of the application, its tokens and its Mont
 | Switch of a plugin | `ngx-decaf-checkbox` with `[switcher]="true"`, as in `core/components/settings/switch` |
 | Refused connection | `ngx-decaf-alert color="danger" [closable]="false" [animated]="false"` |
 | Waiting | `ngx-decaf-spinner size="small"` |
-| Language and theme | `ngx-decaf-harness-menu` (`core/components/menu`) opened by a small clear button; `HarnessPreferencesService.saveGeneral({ language })`, `ThemeModeService.setMode` |
+| Language | `ngx-decaf-harness-menu` (`core/components/menu`) opened by a small clear button; `HarnessPreferencesService.saveGeneral({ language })`. There is no theme selector: the window is always dark and leaves the theme of the person as it was |
 | Mark of Claude Code | `resolveProviderMark("claude-cli")` of `@decaf-ts/harness-chat/shared`; the key is the icon `key` |
 | Choice between two cards | the pattern of `plugins/providers/src/ui/components/list`: unstyled `ngx-decaf-button` with `harnessInnerAria` (`role="radio"`, `aria-checked`) |
 | Folder browser | `plugins/workspaces/src/ui/components/folder-browser`: one box under the folder field, three parts divided by thin lines; the onboarding step and the new-workspace dialog draw it |
@@ -31,10 +31,10 @@ All in px at the 14 px base; write Tailwind steps. Classes go in `theme.ts`.
 
 | Part | Measure | Classes |
 |:--|:--|:--|
-| Page | centred both ways, 16 at the sides, 32 above and below, 16 between brand, card and footer; the page scrolls when taller | `flex min-h-full flex-col items-center justify-center gap-4 bg-[var(--dcf-harness-bg)] px-4 py-8 text-[var(--dcf-harness-fg)]` |
+| Page | centred both ways, 16 at the sides, 32 above and below, 16 between brand, card and footer; the page scrolls when taller; always dark (`.dcf-palette-dark` on the page, `[color-scheme:dark]`), whatever the theme of the person | page `dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [color-scheme:dark]`, inner `flex min-h-dvh flex-col items-center justify-center gap-4 px-4 py-8` |
 | Brand | `h1`, logo 24, name 18 medium, gap 8 | `m-0 flex items-center gap-2 text-lg font-medium` |
 | Card | 680 wide at most, radius 14, padding 28 (20 below 640) | `w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]` |
-| Footer | two small clear buttons, 12 muted, chevron 14; "Back to Settings" third when reopened | `flex flex-wrap items-center justify-center gap-1` |
+| Footer | one small clear button (language), 12 muted, chevron 14; "Back to Settings" second when reopened | `flex flex-wrap items-center justify-center gap-1` |
 
 **Theme of the wizard** (only these slots; the others keep the default)
 
@@ -96,7 +96,7 @@ Keys start with `onboarding.` and live in the i18n of the plugin that draws them
 |:--|:--|:--|
 | Buttons of the wizard | Back · Next · Create and start · Saving… | Voltar · Próximo · Criar e começar · Salvando… |
 | Skip, Test, Check again | Skip for now · Test · Check again | Pular por enquanto · Testar · Verificar de novo |
-| Footer | language by its own name · Theme: system, light, dark · Back to Settings | Tema: sistema, claro, escuro · Voltar às Configurações |
+| Footer | language by its own name · Back to Settings (no theme selector) | Voltar às Configurações (sem seletor de tema) |
 | Step 1 | Connect an AI | Conecte uma IA |
 | | It becomes the default provider of your conversations. You can change it later. | Ela será o provedor padrão das suas conversas. Dá para trocar depois. |
 | Group of the two cards | How to connect | Como conectar |
@@ -173,7 +173,7 @@ The approval modes and their texts are the keys that exist, `harness.workspace.a
 
 ## 8. Focus, keyboard and names
 
-- Order of Tab: content of the step from top to bottom, Back, the extra button, Skip, Next, language, theme, Back to Settings. The order on the screen is the same at every width.
+- Order of Tab: content of the step from top to bottom, Back, the extra button, Skip, Next, language, Back to Settings. The order on the screen is the same at every width.
 - The two cards are one stop: a `radiogroup` with a name; arrows move and choose, a card that cannot be chosen has `aria-disabled` and is passed over. "Check again" and "Copy" are stops of their own.
 - When a page is shown, the focus goes to the region of the content (`tabindex="-1"`, `role="group"`, named by the title of the step, no outline of its own). When the gate refuses, it goes to the first field with an error, or to the alert (`tabindex="-1"`).
 - After "Check again", the focus stays on the button; when the button goes away, it goes to the card.
@@ -195,3 +195,4 @@ The approval modes and their texts are the keys that exist, `harness.workspace.a
 | Nothing under the model | "The others are in Settings, Providers." | only the chosen one is turned on |
 | "Verificar de novo" of normal size, no command | small, with the command and Copy | asked: say what to do |
 | "OpenAI Completions" | "OpenAI Chat Completions" | the name the option has in the application |
+| Theme selector under the card, light states | no theme selector; the window is always dark, and the dark pictures are the reference (owner, 2026-12-27, 19:35) | the owner asked for dark as the default theme of the application; the window keeps the person's theme untouched when it is left |

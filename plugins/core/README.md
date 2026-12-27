@@ -18,6 +18,12 @@ It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slo
 the manifests and each plugin's `@panel`, and the window names no plugin. Its own step is the plugins one (`core.onboarding`, order 20),
 whose rules live in `DcfHarnessOnboardingPluginsService`. Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
 (`{ order, optional, selected, title, description }`, both languages). Progress is the field `onboarding` of the general settings.
+`DcfHarnessOnboardingService` owns the first start: Home opens the window through `onboarding.guard.ts` while the progress is
+empty and no provider is listed (or names a step) and a `required` step is registered; the window continues at the stored
+step, stores the step shown and `done` before leaving, and a reopened window (from the row "First-run setup" of Settings >
+General or an address on an install that needs none) starts at step 1 with "Back to Settings" and stores nothing. The window
+is always dark, with no theme selector; the application default theme is dark (`ThemeModeService` `DEFAULT_THEME_MODE`), while
+a stored light, dark or system choice keeps its scheme.
 
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
 

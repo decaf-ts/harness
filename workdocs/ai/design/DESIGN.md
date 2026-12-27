@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Harness
-description: Client-server AI harness built on decaf-ts. Light by default, with a class-based dark palette.
+description: Client-server AI harness built on decaf-ts. Dark by default, with a class-based light/dark palette.
 colors:
   background: "oklch(0.985 0 0)"
   surface: "oklch(1 0 0)"
@@ -213,9 +213,9 @@ The values above mirror the running app. Their source is `plugins/core/src/ui/st
 
 ## Colors
 
-Palette presets: `plugins/core/src/ui/theme/` holds 21 named palettes. A preset sets `data-dcf-palette` on `<html>`, and one injected stylesheet overrides, in both modes, the `--dcf-harness-*` surface, text, border, interaction, scrim, brand, primary, state (danger, success, warning, info), status and code tokens, plus the Tailwind `--color-gray-*` scale. `for-angular` has the colours of the installed `@decaf-ts/for-angular` and keeps its grays (`libraryGrays`). State and code colours move towards black or white until they are readable on the surfaces of the preset. `paletteTokens` in `theme-palette.service.ts` is the only map, and the picker swatches read it. The default `harness` preset adds no override, so the values below are the default look. The terminals follow the preset too; there is no terminal theme of its own. Settings > General > Theme picks the preset (kept in `localStorage`) and, on the same line, the light / dark / system mode with the button group of the sidebar footer (`ngx-decaf-harness-theme-mode`); choosing system returns to the default preset. `--dcf-harness-bg` and `--dcf-harness-fg` are hex because the terminal emulator parses computed colours and cannot read `oklch()`. The library page colour `--dcf-background-color` (read by Ionic and the charts) is bridged to `--dcf-harness-bg` on `:root`, `.dcf-palette-dark` and every preset rule, so the harness page colour wins in light and dark.
+Palette presets: `plugins/core/src/ui/theme/` holds 21 named palettes. A preset sets `data-dcf-palette` on `<html>`, and one injected stylesheet overrides, in both modes, the `--dcf-harness-*` surface, text, border, interaction, scrim, brand, primary, state (danger, success, warning, info), status and code tokens, plus the Tailwind `--color-gray-*` scale. `for-angular` has the colours of the installed `@decaf-ts/for-angular` and keeps its grays (`libraryGrays`). State and code colours move towards black or white until they are readable on the surfaces of the preset. `paletteTokens` in `theme-palette.service.ts` is the only map, and the picker swatches read it. The default `harness` preset adds no override, so the values below are the default look. The terminals follow the preset too; there is no terminal theme of its own. Settings > General > Theme picks the preset (kept in `localStorage`) and, on the same line, the light / dark / system mode with the button group of the sidebar footer (`ngx-decaf-harness-theme-mode`); choosing system returns to the default preset. The default mode is dark (`DEFAULT_THEME_MODE` of `plugins/core/src/ui/theme/theme-mode.service.ts`, the one owner, passed to `provideDecafDarkMode` and painted by `index.html` before the page boots): a person who never chose gets dark and the menu shows dark as chosen; a stored light, dark or system choice keeps its scheme (`system` stores `system` in `dcf-color-scheme` and follows the OS). The onboarding window is always dark, whatever the system or the stored theme, and has no theme selector. `--dcf-harness-bg` and `--dcf-harness-fg` are hex because the terminal emulator parses computed colours and cannot read `oklch()`. The library page colour `--dcf-background-color` (read by Ionic and the charts) is bridged to `--dcf-harness-bg` on `:root`, `.dcf-palette-dark` and every preset rule, so the harness page colour wins in light and dark.
 
-Light values live on `:root`; dark values live on `.dcf-palette-dark` and override only the tokens whose value differs. Dark mode is class-based and never uses `prefers-color-scheme`.
+Light values live on `:root`; dark values live on `.dcf-palette-dark` and override only the tokens whose value differs. Dark mode is class-based and never uses `prefers-color-scheme`. The application starts dark (`index.html` carries `dcf-palette-dark` and paints the body dark before the stylesheets and Angular boot), so nothing flashes white.
 
 | Role | Light token value | Dark token value | Use |
 | --- | --- | --- | --- |
@@ -497,7 +497,7 @@ Tooltips use the library `ngx-decaf-tooltip` directive on icon-only controls and
 
 ## Dark mode rule
 
-Light is the default on `:root` whatever the OS scheme. Dark values apply under the `.dcf-palette-dark` class only (never `prefers-color-scheme`). `tokens.css` declares dark overrides only for tokens whose dark value differs (81 of the light declarations); components put their `dark:` counterpart in the same class string. The shell/media components toggle the palette from `NgxMediaService.isDarkModeSignal()` (`enableDarkMode` input), and the sidebar width transition is width-only so palette swaps do not fade colours.
+Light values live on `:root` and dark values apply under the `.dcf-palette-dark` class only (never `prefers-color-scheme`; the OS is consulted only when the stored mode is `system`). Dark is the default mode when nothing was stored: the index page starts with `dcf-palette-dark` and `ThemeModeService` keeps it unless a stored `light` or `system` choice says otherwise. `tokens.css` declares dark overrides only for tokens whose dark value differs (81 of the light declarations); components put their `dark:` counterpart in the same class string. The shell/media components toggle the palette from `NgxMediaService.isDarkModeSignal()` (`enableDarkMode` input), and the sidebar width transition is width-only so palette swaps do not fade colours.
 
 ## Do's and Don'ts
 
