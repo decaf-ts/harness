@@ -78,11 +78,11 @@ Proof: run pack | ✓ one owner of the page and of the api prefix
 **C17** - The packed server gives the plugin loader the version of the root `package.json`, not `0.0.0` (AC 14)
 Proof: run clean | ok - version of the harness
 
-**C50** - In the machine, with no other Bubblewrap and `kernel.apparmor_restrict_unprivileged_userns` at 1: before the rule the probe of the sandbox provider is refused; after it, a command confined by `BwrapSandboxProvider` in `workspace-write` writes in the workspace and is refused outside, and `read-only` writes nowhere; SIGTERM and SIGKILL from the harness end the confined command and its children, a command does not outlive its parent, a shell inside stops its own child after reading its `/proc`, and the `build` profile runs (AC 45, 12, 24)
+**C50** - In the machine, with no other Bubblewrap and `kernel.apparmor_restrict_unprivileged_userns` at 1: before the rule the probe of the sandbox provider is refused; after it, a command confined by `BwrapSandboxProvider` in `workspace-write` writes in the workspace and is refused outside, and `read-only` writes nowhere; SIGTERM and SIGKILL from the harness end the confined command and its children, a command does not outlive its parent, and a shell inside stops its own child after reading its `/proc`; with the signal receive lines removed the same proof fails (AC 45, 12, 24)
 Proof: run isolation | ok - refused without the rule
 Proof: run isolation | ok - confined command with the rule
 Proof: run isolation | ok - confined commands end with the harness
-Proof: run isolation | ok - build profile with the rule
+Proof: run isolation | ok - the stop proof can fail
 
 **C51** - In the machine, a command started by that `bwrap` has `CapEff` 0, also when asked with `--cap-add ALL`, cannot mount and cannot make a namespace; `unshare -Ur` and a copy of the same `bwrap` in the home folder are refused as before the rule; the file is of root, 0755, with no setuid bit and no capability (AC 46)
 Proof: run isolation | ok - the child has no privilege

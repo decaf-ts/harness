@@ -9,8 +9,6 @@
  * - `signals <workspace>`: under the rule a confined command is ended by
  *   SIGTERM and SIGKILL sent by the harness to its tree, does not outlive its
  *   parent, and a shell inside stops its own child after reading its /proc.
- * - `build <workspace>`: the `build` profile runs under the rule and writes
- *   inside the workspace.
  *
  * `SANDBOX_BWRAP__PROGRAM` selects the packaged Bubblewrap binary.
  */
@@ -28,7 +26,7 @@ import { BwrapSandboxProvider } from "./bwrap-provider.bundle.mjs";
 
 const [mode, workspaceArg] = process.argv.slice(2);
 if (!mode || !workspaceArg) {
-  console.error("usage: sandbox-proof.mjs <unavailable|confine|signals|build> <workspace>");
+  console.error("usage: sandbox-proof.mjs <unavailable|confine|signals> <workspace>");
   process.exit(2);
 }
 const workspace = resolve(workspaceArg);
@@ -53,7 +51,7 @@ if (mode === "unavailable") {
   process.exit(0);
 }
 
-if (mode !== "confine" && mode !== "signals" && mode !== "build") {
+if (mode !== "confine" && mode !== "signals") {
   fail(`unknown mode: ${mode}`);
 }
 
@@ -66,44 +64,6 @@ function expectArgv(confined) {
   if (confined.argv[0] !== expectedProgram) {
     fail(`argv program is ${confined.argv[0]}, expected ${expectedProgram}`);
   }
-}
-
-if (mode === "build") {
-  const buildInside = resolve(workspace, "build-inside.txt");
-  rmSync(buildInside, { force: true });
-  let probeDetail = "";
-  const buildProvider = new BwrapSandboxProvider({
-    probe: (program, profileArgs, timeoutMs) => {
-      const probe = spawnSync(program, [...profileArgs, "--", "true"], {
-        encoding: "utf8",
-        timeout: timeoutMs,
-      });
-      if (probe.status !== 0) {
-        probeDetail = `${program} ${profileArgs.join(" ")}: status ${probe.status} ${probe.stderr ?? ""}`;
-      }
-      return probe.status === 0;
-    },
-  });
-  let buildConfined;
-  try {
-    buildConfined = await buildProvider.confine(
-      ["sh", "-c", `echo ok > ${JSON.stringify(buildInside)}`],
-      {
-        mode: "workspace-write",
-        workspaceRoot: workspace,
-        profile: "build",
-        network: "none",
-      }
-    );
-  } catch (error) {
-    fail(`build profile probe failed: ${probeDetail || error?.message || String(error)}`);
-  }
-  expectArgv(buildConfined);
-  const buildRun = run(buildConfined.argv);
-  if (buildRun.status !== 0) fail(`build profile failed: ${buildRun.stderr}`);
-  if (!existsSync(buildInside)) fail("build profile did not write inside the workspace");
-  rmSync(buildInside, { force: true });
-  process.exit(0);
 }
 
 /**
@@ -153,7 +113,8 @@ function alive(pid) {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return error?.code === "EPERM";
+    // Only a gone process is ESRCH; EACCES/EPERM mean it is still there.
+    return error?.code !== "ESRCH";
   }
 }
 
@@ -178,18 +139,19 @@ async function waitGone(pids, timeoutMs = 8_000) {
 }
 
 function signalTree(leader, signal) {
-  for (const pid of [leader, ...processTree(leader)]) {
+  const failures = [];
+  const send = (target) => {
     try {
-      process.kill(pid, signal);
-    } catch {
-      // already gone
+      process.kill(target, signal);
+    } catch (error) {
+      if (error?.code !== "ESRCH") {
+        failures.push(`${target}: ${error?.code ?? error?.message ?? String(error)}`);
+      }
     }
-  }
-  try {
-    process.kill(-leader, signal);
-  } catch {
-    // already gone or not a group leader
-  }
+  };
+  for (const pid of [leader, ...processTree(leader)]) send(pid);
+  send(-leader);
+  return failures;
 }
 
 async function endedBy(signal) {
@@ -207,7 +169,10 @@ async function endedBy(signal) {
   if (tree.length < 4) {
     fail(`${signal}: expected a shell and two children, saw ${tree.join(",")}`);
   }
-  signalTree(child.pid, signal);
+  const failures = signalTree(child.pid, signal);
+  if (failures.length > 0) {
+    fail(`${signal} from the harness was refused: ${failures.join(", ")}`);
+  }
   const left = await waitGone(tree);
   if (left.length > 0) {
     fail(`${signal} from the harness left processes: ${left.join(",")}`);

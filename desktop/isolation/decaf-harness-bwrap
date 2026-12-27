@@ -17,10 +17,6 @@ profile decaf-harness-bwrap /usr/lib/decaf-harness/bwrap flags=(attach_disconnec
   # Creating the user namespace is checked as a capability by the kernel
   # before the namespace exists; Bubblewrap needs sys_admin for that step.
   capability sys_admin,
-  # The build profile creates a network namespace and brings its loopback up
-  # (RTM_NEWADDR); the kernel checks that under net_admin. The child profile
-  # still denies every capability.
-  capability net_admin,
 
   # Bubblewrap builds the new root from mounts inside the user namespace.
   mount,
@@ -41,11 +37,11 @@ profile decaf-harness-bwrap /usr/lib/decaf-harness/bwrap flags=(attach_disconnec
   # Local sockets (session, IPC, and tool sockets) stay reachable.
   allow unix,
 
-  # The unconfined harness that started Bubblewrap may signal it (to stop it
-  # and to check that a process exists); ABI 4.0 mediates signals.
-  signal (receive) peer=unconfined,
-  # Existence checks (kill(pid, 0)) from the harness stay allowed.
-  signal (receive, send) set=("exists"),
+  # The harness that started Bubblewrap may signal it (to stop it and to check
+  # that a process exists), whatever profile the harness itself runs under;
+  # receiving a signal gives the program no power and the kernel still checks
+  # the owner. ABI 4.0 mediates signals.
+  signal (receive),
   # Bubblewrap signals the command it starts when setup fails or it is told
   # to stop, and that command may signal Bubblewrap back.
   signal (send) peer=decaf-harness-bwrap//&decaf-harness-bwrap-child,
@@ -98,11 +94,12 @@ profile decaf-harness-bwrap-child flags=(attach_disconnected) {
   # Local sockets stay reachable by the confined command.
   allow unix,
 
-  # The unconfined harness that started the command may signal it: Stop,
-  # tool timeouts, job_kill and the end of the server send SIGTERM and SIGKILL.
-  signal (receive) peer=unconfined,
-  # Existence checks (kill(pid, 0)) from the harness stay allowed.
-  signal (receive, send) set=("exists"),
+  # The harness that started the command may signal it: Stop, tool timeouts,
+  # job_kill and the end of the server send SIGTERM and SIGKILL; this holds
+  # whatever profile the harness itself runs under (a terminal with a named
+  # profile included). Receiving a signal gives the command no power and the
+  # kernel still checks the owner. ABI 4.0 mediates signals.
+  signal (receive),
   # A confined shell signals its own children (the same stacked profile: jobs,
   # timeout, test runners and interactive Ctrl+C).
   signal peer=decaf-harness-bwrap//&decaf-harness-bwrap-child,

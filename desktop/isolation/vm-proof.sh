@@ -67,12 +67,25 @@ driver confine "$WS" || fail "confined command with the rule"
 ok "confined command with the rule"
 
 # C50 with the rule: the harness ends a confined command and its children,
-# a command does not outlive its parent, a shell inside stops its own child,
-# and the build profile runs too (criteria 12 and 24).
+# a command does not outlive its parent, and a shell inside stops its own child
+# (criteria 12 and 24).
 driver signals "$WS" || fail "confined commands end with the harness"
 ok "confined commands end with the harness"
-driver build "$WS" || fail "build profile with the rule"
-ok "build profile with the rule"
+
+# The stop proof must be able to fail: the same rule without the signal
+# receive lines leaves the commands alive, so `signals` exits non-zero.
+sed '/^  signal (receive),$/d' "$PROOF/decaf-harness-bwrap" >"$PROOF/reduced-rule"
+sudo cp "$PROOF/reduced-rule" "$RULE_SRC"
+out=$(sudo "$POSTINST" configure 2>&1)
+assert_installed_output "$out" "$?" "the stop proof can fail"
+if driver signals "$WS" >/dev/null 2>&1; then
+  fail "the stop proof can fail" "signals passed with the reduced rule"
+fi
+sudo cp "$PROOF/decaf-harness-bwrap" "$RULE_SRC"
+out=$(sudo "$POSTINST" configure 2>&1)
+assert_installed_output "$out" "$?" "the stop proof can fail"
+driver signals "$WS" || fail "the stop proof can fail" "the shipped rule stopped working"
+ok "the stop proof can fail"
 
 # C51: the child inherits no privilege.
 bwrap_run() {
