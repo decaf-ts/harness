@@ -202,6 +202,11 @@ stop_app
 ok - isolation refused is said and the app opens
 
 # Purge: nothing of the package and no rule left, the folders of door 2 untouched.
+# Put the rule back first so the purge itself has to unload and remove it.
+sudo DEBIAN_FRONTEND=noninteractive apt-get install --reinstall -y "./$DEB3" >/tmp/reinstall.log 2>&1 ||
+  fail "purge keeps the data and leaves no rule" "restoring the rule before purge failed: $(tail -5 /tmp/reinstall.log)"
+[ -f "$RULE" ] || fail "purge keeps the data and leaves no rule" "the rule was not restored before purge"
+loaded || fail "purge keeps the data and leaves no rule" "the rule is not loaded before purge"
 stop_app
 before=$(snapshot)
 sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y decaf-harness >/tmp/purge.log 2>&1 ||
