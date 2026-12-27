@@ -84,8 +84,9 @@ if bwrap_run -- sh -c 'unshare -Ur true' >/dev/null 2>&1; then
   fail "the child has no privilege" "the child could create a namespace"
 fi
 # Even when Bubblewrap is asked for capabilities, the stacked child profile
-# still denies capability use: mknod on the private /tmp needs CAP_MKNOD in
-# the child user namespace.
+# still denies every capability check: mknod on the private /tmp needs
+# CAP_MKNOD in the child user namespace. (Bubblewrap raises ambient caps
+# before this profile is stacked, so CapEff is not the signal here.)
 mkdir -p "$WS"
 if "$BW" --ro-bind / / --dev /dev --unshare-pid --proc /proc --die-with-parent \
   --tmpfs /tmp --bind "$WS" "$WS" --cap-add ALL -- \

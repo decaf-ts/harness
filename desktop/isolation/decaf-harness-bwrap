@@ -47,9 +47,10 @@ profile decaf-harness-bwrap /usr/lib/decaf-harness/bwrap flags=(attach_disconnec
 # filesystem and network access, so mounts remain the sandbox boundary, but
 # has no capability, no user namespace and no mount rights of its own.
 profile decaf-harness-bwrap-child flags=(attach_disconnected) {
-  # Capability checks are denied even if Bubblewrap was asked for
-  # capabilities with --cap-add; the stacked main profile grants only sys_admin
-  # to the setup process, never to this child.
+  # Every capability check is denied. AppArmor cannot mediate capset() or the
+  # ambient-capability prctl() Bubblewrap runs before this profile is stacked,
+  # so --cap-add may leave bits in CapEff; the bits grant no usable privilege
+  # because this stacked profile denies the capability checks themselves.
   deny capability,
   # A command cannot create another user namespace inside the sandbox.
   deny userns,
