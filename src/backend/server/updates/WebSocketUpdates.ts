@@ -148,12 +148,10 @@ export class WebSocketUpdates {
           return socket.close(UPDATES_CODE.token, "token");
         }
         clearTimeout(hello);
-        const claim = subscriptions.claimConnection(page)!;
+        const claim = subscriptions.claimConnection(page, undefined, visitor)!;
         release = () => claim.release();
-        const asked: ObserverFilter = (name, event, ...[id]) => {
-          const topic = `${String(name)}.${String(event)}.${String(id)}`;
-          return deviceMayObserveTopic(visitor, topic) && subscriptions.matches(page, topic);
-        };
+        const asked: ObserverFilter = (name, event, ...[id]) =>
+          subscriptions.matches(page, `${String(name)}.${String(event)}.${String(id)}`);
         adapter.observe(observer, asked);
       }
       const topics = message.topics.filter((topic) => deviceMayObserveTopic(visitor, topic));

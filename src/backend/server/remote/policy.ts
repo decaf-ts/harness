@@ -3,6 +3,7 @@ import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { PATH_METADATA } from "@nestjs/common/constants";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { assertDeviceRoute } from "../../../shared/remote/device-routes";
+import { holdDeviceRoute } from "../../../shared/remote/hold-route";
 
 function pathParts(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap((entry) => pathParts(entry));
@@ -55,7 +56,8 @@ export function remoteRouteAllowed(
 /**
  * @description Nest guard enforcing the one device list on matched controller routes
  * @summary Mounted globally so every harness, plugin and generated controller route is
- * covered by the same default-deny decision before its controller runs.
+ * covered by the same default-deny decision before its controller runs, and again at each piece
+ * of an event stream.
  * @class RemotePolicyGuard
  * @category Server
  */
@@ -68,7 +70,7 @@ export class RemotePolicyGuard implements CanActivate {
     const controller = context.getClass();
     const path = matchedRoutePath(request, handler, controller);
     const method = String(request?.method ?? "GET");
-    assertDeviceRoute(visitor, method, path);
+    holdDeviceRoute(visitor, method, path, context.switchToHttp().getResponse());
     return true;
   }
 }

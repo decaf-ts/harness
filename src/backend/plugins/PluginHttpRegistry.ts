@@ -13,7 +13,7 @@ import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { invokeRuntimeController } from "@decaf-ts/for-nest";
 import { parseWebhookIngressPath } from "@decaf-ts/harness-plugin-sdk/webhook-path";
 import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
-import { assertDeviceRoute } from "../../shared/remote/device-routes";
+import { holdDeviceRoute } from "../../shared/remote/hold-route";
 import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, PluginRouteConflictError } from "../../shared/errors";
@@ -1058,7 +1058,7 @@ export class PluginHttpRegistry {
       const requestMethod = String(request?.method ?? "GET");
       request.params = { ...(request.params ?? {}), ...params };
       if (visitor) {
-        assertDeviceRoute(visitor, requestMethod, route.path);
+        holdDeviceRoute(visitor, requestMethod, route.path, response);
       }
       const value = await invokeRuntimeController({
         controller: entry.controller,
@@ -1181,7 +1181,7 @@ export class PluginHttpRegistry {
         const method = String(request?.method ?? "GET");
         const run = async (): Promise<void> => {
           if (visitor) {
-            assertDeviceRoute(visitor, method, route.path);
+            holdDeviceRoute(visitor, method, route.path, response);
           }
           const result = route.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
@@ -1202,7 +1202,7 @@ export class PluginHttpRegistry {
         request.params = { ...(request.params ?? {}), ...dynamicMatch.params };
         const run = async (): Promise<void> => {
           if (visitor) {
-            assertDeviceRoute(visitor, method, dynamicMatch.binding.path);
+            holdDeviceRoute(visitor, method, dynamicMatch.binding.path, response);
           }
           const result = dynamicMatch.binding.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
