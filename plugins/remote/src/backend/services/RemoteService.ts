@@ -15,7 +15,11 @@ import {
   RemoteError,
   RemoteValidationError,
 } from "../../shared/errors.js";
-import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
+import type {
+  RemoteSettings,
+  RemoteTunnel,
+  RemoteWay,
+} from "../../shared/models/RemoteSettings.js";
 import {
   RemoteDevicesService,
   deviceCookieHeader,
@@ -23,11 +27,8 @@ import {
 } from "./RemoteDevicesService.js";
 import { RemoteCodesService } from "./RemoteCodesService.js";
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
-import {
-  TailscaleWay,
-  normalizeWhoisAddress,
-  type TailscaleChild,
-} from "../ways/TailscaleWay.js";
+import { TailscaleWay } from "../ways/TailscaleWay.js";
+import type { ConnectionWay, WayChild } from "../ways/way.js";
 import { signInPage } from "../sign-in-page.js";
 import { REMOTE_CHANGE_CHANNEL } from "../updates/RemoteUpdateSource.js";
 
@@ -185,7 +186,13 @@ export class RemoteService extends Service {
   private port: number | null = null;
   private hostname = "";
   private handle?: { port: number; disconnect(visitorId: string): void; close(): Promise<void> };
-  private child?: TailscaleChild;
+  private child?: WayChild;
+  private running?: {
+    readonly way: RemoteWay;
+    readonly tunnel: RemoteTunnel;
+    readonly host: string;
+    readonly driver: ConnectionWay;
+  };
   private settings?: RemoteSettings;
   private starting?: Promise<RemoteState>;
   private startController?: AbortController;
@@ -217,6 +224,7 @@ export class RemoteService extends Service {
     this.handle = undefined;
     this.child = undefined;
     this.settings = undefined;
+    this.running = undefined;
     this.endCode();
     this.devices().configureDisconnect((id) => this.handle?.disconnect(id));
   }
@@ -269,8 +277,8 @@ export class RemoteService extends Service {
     const pin = await codes.pinEnabled(...args);
     return {
       status: this.status,
-      way: settings.way,
-      tunnel: settings.tunnel,
+      way: this.running?.way ?? settings.way,
+      tunnel: this.running?.tunnel ?? settings.tunnel,
       address: this.status === "on" ? this.address : null,
       missing: this.missing,
       reason: this.reason,
@@ -390,11 +398,6 @@ export class RemoteService extends Service {
     if (this.starting) return this.starting;
     const settings = await this.settingsService().get(...args);
     this.applySettings(settings);
-    if (settings.way === "cloudflare") {
-      throw new RemoteValidationError(
-        "The Cloudflare address is not available in this version; choose Tailscale"
-      );
-    }
     if (body?.accepted !== undefined && body.accepted !== true) {
       throw new RemoteValidationError("The acceptance must be true");
     }
@@ -427,6 +430,7 @@ export class RemoteService extends Service {
     }
     try {
       await this.teardown();
+      this.running = undefined;
       this.status = "off";
       this.address = null;
       this.missing = null;
@@ -458,6 +462,7 @@ export class RemoteService extends Service {
     try {
       await this.teardown();
     } finally {
+      this.running = undefined;
       this.stopping = false;
       this.status = "off";
       this.address = null;
@@ -501,7 +506,11 @@ export class RemoteService extends Service {
     const accepted = await this.devices().decide(
       id,
       admit,
-      { way: settings.way, host: this.hostname, enteredBy: "owner" },
+      {
+        way: this.running?.way ?? settings.way,
+        host: this.running?.host ?? (this.hostname || settings.hostname),
+        enteredBy: "owner",
+      },
       ...args
     );
     if (!accepted) {
@@ -636,8 +645,8 @@ export class RemoteService extends Service {
           body?.code,
           {
             label: deviceLabelFromUserAgent(headerValue(headers, "user-agent")),
-            way: settings.way,
-            host: this.hostname,
+            way: this.running?.way ?? settings.way,
+            host: this.running?.host ?? this.hostname,
             enteredBy: "qr",
           },
           () => this.confirmedAddress(headers)
@@ -672,8 +681,8 @@ export class RemoteService extends Service {
           body?.pin,
           {
             label: deviceLabelFromUserAgent(headerValue(headers, "user-agent")),
-            way: settings.way,
-            host: this.hostname,
+            way: this.running?.way ?? settings.way,
+            host: this.running?.host ?? this.hostname,
             enteredBy: "pin",
           },
           () => this.confirmedAddress(headers)
@@ -715,32 +724,16 @@ export class RemoteService extends Service {
   private async describeEntry(
     headers: Record<string, string | string[] | undefined>
   ): Promise<{ address: string | null; identity: string | null }> {
-    // Tailscale Serve's official identity headers are trusted only as a display name.
-    const login = headerValue(headers, "tailscale-user-login").trim();
-    const display = headerValue(headers, "tailscale-user-name").trim();
-    const identity = display || login || null;
-    // X-Forwarded-For is never a proof. It may only be a lookup hint for tailscale whois,
-    // and the address is shown only when whois confirms a Tailscale node.
-    const address = await this.confirmedAddress(headers);
-    return { address, identity };
+    const driver = this.running?.driver;
+    if (!driver) return { address: null, identity: null };
+    const address = await driver.addressOf(headers);
+    return { address, identity: driver.identityOf(headers) };
   }
 
   private async confirmedAddress(
     headers: Record<string, string | string[] | undefined>
   ): Promise<string | null> {
-    const settings = await this.currentSettings();
-    if (settings.way !== "tailscale") return null;
-    const raw = headerValue(headers, "x-forwarded-for");
-    const last = raw.split(",").map((part) => part.trim()).filter(Boolean).at(-1);
-    const hint = normalizeWhoisAddress(last ?? "");
-    if (!hint) return null;
-    // The confirmation belongs to this very request: a connection may come
-    // through a proxy that carries several devices, so nothing is remembered.
-    try {
-      return await this.way(settings.port).whois(hint);
-    } catch {
-      return null;
-    }
+    return (await this.running?.driver?.addressOf(headers)) ?? null;
   }
 
   private notifyChanged(): void {
@@ -767,8 +760,14 @@ export class RemoteService extends Service {
     return existsSync(join(this.clientRoot(), "index.html"));
   }
 
-  private way(entryPort: number): TailscaleWay {
-    if (this.options.tailscale) return this.options.tailscale(entryPort);
+  /** The one place that chooses a way from the settings. */
+  private wayFor(settings: RemoteSettings): ConnectionWay {
+    if (settings.way === "cloudflare") {
+      throw new RemoteValidationError(
+        "The Cloudflare address is not available in this version; choose Tailscale"
+      );
+    }
+    if (this.options.tailscale) return this.options.tailscale(settings.port);
     return new TailscaleWay({
       path: this.options.path ?? process.env.PATH,
       ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
@@ -800,11 +799,11 @@ export class RemoteService extends Service {
       return this.state(...args);
     }
     if (this.status === "on" && this.handle) return this.state(...args);
+    const way = this.wayFor(settings);
     this.status = "starting";
     const controller = new AbortController();
     this.startController = controller;
     try {
-      const way = this.way(settings.port);
       // Plan the way without starting any child, then open the door before the way is served.
       const plan = await way.inspect(settings.port);
       if (generation !== this.generation || this.disposed || controller.signal.aborted) {
@@ -814,7 +813,7 @@ export class RemoteService extends Service {
         this.status = "missing";
         this.missing = plan.missing ?? {
           code: "address",
-          message: "Tailscale gave no address for this computer.",
+          message: "The way gave no address for this computer.",
         };
         this.address = null;
         this.port = null;
@@ -827,7 +826,7 @@ export class RemoteService extends Service {
       try {
         handle = await this.entry().open({
           port: settings.port,
-          hosts: () => [hostname, `${hostname}:${publicPort}`],
+          hosts: () => way.hosts(hostname, publicPort),
           admit: async (request: any) => {
             const current = await this.currentSettings();
             return this.devices().authenticate(
@@ -890,6 +889,12 @@ export class RemoteService extends Service {
       this.child = child;
       this.hostname = result.hostname;
       this.address = result.address;
+      this.running = {
+        way: settings.way,
+        tunnel: settings.tunnel,
+        host: result.hostname,
+        driver: way,
+      };
       this.status = "on";
       this.missing = null;
       this.reason = null;
@@ -900,6 +905,7 @@ export class RemoteService extends Service {
         if (this.child !== child || this.stopping) return;
         this.child = undefined;
         this.handle = undefined;
+        this.running = undefined;
         this.endCode();
         void handle.close().catch(() => undefined);
         this.status = "failed";
@@ -907,9 +913,7 @@ export class RemoteService extends Service {
         this.port = null;
         this.hostname = "";
         this.missing = null;
-        this.reason =
-          child.lastOutputLine() ||
-          `Tailscale ended (${info.signal ?? info.code ?? "unknown"})`;
+        this.reason = child.lastOutputLine() || way.endedReason(info);
         void this.settingsService().setOpen(false).catch(() => undefined);
         this.settings = undefined;
         this.notifyChanged();
@@ -931,5 +935,6 @@ export class RemoteService extends Service {
     if (child) {
       await child.stop().catch(() => undefined);
     }
+    this.running = undefined;
   }
 }

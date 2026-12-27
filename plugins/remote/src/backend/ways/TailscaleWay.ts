@@ -4,10 +4,31 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, existsSync, readFileSync, readdirSync } from "node:fs";
-import { basename, delimiter, join } from "node:path";
+import { accessSync, constants, existsSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { isIP } from "node:net";
 import type { RemoteMissing } from "../../shared/contracts.js";
+import {
+  CHILD_OUTPUT_MAX,
+  endLeftoverChildren,
+  programNamed,
+  redactLine,
+  spawnForegroundChild,
+  type ChildLineDecision,
+  type ChildOutputHelpers,
+} from "./child.js";
+import {
+  headerText,
+  type ConnectionWay,
+  type WayExitInfo,
+  type WayHeaders,
+  type WayInspection,
+  type WayNotStarted,
+  type WayStartRequest,
+  type WayStartResult,
+  type WayStarted,
+  type WayChild,
+} from "./way.js";
 
 /** Longest wait for the serve command to say it is serving. */
 export const TAILSCALE_START_TIMEOUT_MS = 30_000;
@@ -85,44 +106,22 @@ export interface TailscaleWayOptions {
 }
 
 /** What a successful start gives. */
-export interface TailscaleStarted {
-  readonly ok: true;
-  readonly hostname: string;
-  readonly publicPort: number;
-  readonly address: string;
+export interface TailscaleStarted extends WayStarted {
   readonly child: TailscaleChild;
 }
 
 /** What a failed start gives: a reason the owner acts on. */
-export interface TailscaleNotStarted {
-  readonly ok: false;
-  readonly state: "missing" | "consent" | "failed";
-  readonly missing?: RemoteMissing;
-  readonly reason?: string;
-}
+export type TailscaleNotStarted = WayNotStarted;
 
 export type TailscaleStartResult = TailscaleStarted | TailscaleNotStarted;
 
-export interface TailscaleExitInfo {
-  readonly code: number | null;
-  readonly signal: string | null;
-  readonly output: string;
-}
+export type TailscaleExitInfo = WayExitInfo;
 
 /** The foreground `tailscale serve` child. */
-export interface TailscaleChild {
-  readonly pid?: number;
+export interface TailscaleChild extends WayChild {
   readonly hostname: string;
   readonly publicPort: number;
   readonly address: string;
-  /** Ends the child and removes only the port this start created. */
-  stop(): Promise<void>;
-  /** Tells when the child ends by itself. */
-  onExit(listener: (info: TailscaleExitInfo) => void): () => void;
-  /** The last useful line of its output, without secrets. */
-  lastOutputLine(): string;
-  /** Everything it wrote, bounded. */
-  output(): string;
 }
 
 interface RunResult {
@@ -132,30 +131,7 @@ interface RunResult {
   readonly errorCode?: string;
 }
 
-const OUTPUT_MAX = 16_384;
-
-function stripAnsi(value: string): string {
-  // eslint-disable-next-line no-control-regex
-  return value.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "");
-}
-
-function withoutControl(value: string, replacement: string): string {
-  let out = "";
-  for (const char of value) {
-    const code = char.charCodeAt(0);
-    out += code < 32 || code === 127 ? replacement : char;
-  }
-  return out;
-}
-
-function redactLine(line: string): string {
-  return withoutControl(stripAnsi(line), " ")
-
-    .replace(/([A-Za-z0-9+/=_-]{32,})/g, "[redacted]")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 300);
-}
+const OUTPUT_MAX = CHILD_OUTPUT_MAX;
 
 function permissionText(text: string): boolean {
   return /permission denied|access denied|not permitted|operation not permitted|must be run as root|requires root|not an operator|operator permission|set --operator/i.test(
@@ -190,7 +166,8 @@ function addressOf(hostname: string, publicPort: number): string {
  * @class TailscaleWay
  * @category Plugins
  */
-export class TailscaleWay {
+export class TailscaleWay implements ConnectionWay {
+  readonly requiresAcceptance = false;
   private readonly platform: NodeJS.Platform;
   private readonly startTimeoutMs: number;
   /** Identifies the children this way instance spawns, through their environment. */
@@ -256,14 +233,68 @@ export class TailscaleWay {
   }
 
   /**
+   * @description Confirm the visitor address for this very request with `tailscale whois`
+   * @param {WayHeaders} headers - request headers, read only for the lookup hint.
+   * @return {Promise<string | null>} the node address Tailscale proves, or null.
+   * @method
+   */
+  async addressOf(headers: WayHeaders): Promise<string | null> {
+    const raw = headerText(headers, "x-forwarded-for");
+    const last = raw
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .at(-1);
+    const hint = normalizeWhoisAddress(last ?? "");
+    if (!hint) return null;
+    // The confirmation belongs to this very request: nothing is remembered.
+    try {
+      return await this.whois(hint);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * @description The Tailscale identity headers, for display only
+   * @param {WayHeaders} headers - request headers.
+   * @return {string | null} the display name, login, or null.
+   * @method
+   */
+  identityOf(headers: WayHeaders): string | null {
+    const login = headerText(headers, "tailscale-user-login").trim();
+    const display = headerText(headers, "tailscale-user-name").trim();
+    return display || login || null;
+  }
+
+  /**
+   * @description Hosts the entry answers for this way
+   * @param {string} hostname - host Tailscale gave.
+   * @param {number} publicPort - public HTTPS port.
+   * @return {readonly string[]} hostname and hostname:port.
+   * @method
+   */
+  hosts(hostname: string, publicPort: number): readonly string[] {
+    return [hostname, `${hostname}:${publicPort}`];
+  }
+
+  /**
+   * @description The text used when the child ended without a useful line
+   * @param {WayExitInfo} info - how the child ended.
+   * @return {string} the ended reason.
+   * @method
+   */
+  endedReason(info: WayExitInfo): string {
+    return `Tailscale ended (${info.signal ?? info.code ?? "unknown"})`;
+  }
+
+  /**
    * @description Read what Tailscale can do now, before starting anything
    * @param {number} entryPort port of the entry listener on 127.0.0.1.
    * @return {Promise<{ missing?: RemoteMissing; hostname?: string; publicPort?: number }>} the plan or what is missing.
    * @method
    */
-  async inspect(
-    entryPort: number
-  ): Promise<{ missing?: RemoteMissing; hostname?: string; publicPort?: number }> {
+  async inspect(entryPort: number): Promise<WayInspection> {
     const binary = this.findBinary();
     if (!binary) {
       return {
@@ -364,12 +395,7 @@ export class TailscaleWay {
    * @return {Promise<TailscaleStartResult>} the child and address, or what is missing.
    * @method
    */
-  async start(request: {
-    entryPort: number;
-    hostname?: string;
-    publicPort?: number;
-    signal?: AbortSignal;
-  }): Promise<TailscaleStartResult> {
+  async start(request: WayStartRequest): Promise<TailscaleStartResult> {
     if (request.signal?.aborted) {
       return { ok: false, state: "failed", reason: "The start was cancelled" };
     }
@@ -460,239 +486,43 @@ export class TailscaleWay {
     publicPort: number,
     entryPort: number
   ): Promise<number> {
-    const procRoot = this.options.procRoot ?? (this.platform === "linux" ? "/proc" : undefined);
-    if (!procRoot || !existsSync(procRoot)) return 0;
-    const wanted = ["serve", `--https=${publicPort}`, `http://127.0.0.1:${entryPort}`];
-    let entries: string[];
-    try {
-      entries = readdirSync(procRoot);
-    } catch {
-      return 0;
-    }
-    let ended = 0;
-    for (const entry of entries) {
-      if (!/^\d+$/.test(entry)) continue;
-      const pid = Number(entry);
-      if (pid === process.pid) continue;
-      let cmdline: string;
-      try {
-        cmdline = readFileSync(join(procRoot, entry, "cmdline"), "utf8");
-      } catch {
-        continue;
-      }
-      const argv = cmdline.split("\u0000").filter((part) => part.length > 0);
-      if (!argv.length) continue;
-      if (!wanted.every((part) => argv.includes(part))) continue;
-      const named = argv.some(
-        (part) =>
-          part === binary ||
-          basename(part) === basename(binary) ||
-          /(^|[\\/])tailscale(\.exe)?$/i.test(part)
-      );
-      if (!named) continue;
-      if (await this.hasLiveOwner(procRoot, entry, pid)) continue;
-      try {
-        process.kill(pid, "SIGTERM");
-      } catch {
-        continue;
-      }
-      ended += 1;
-      await this.waitGone(procRoot, pid, 1_000);
-    }
-    return ended;
+    return endLeftoverChildren({
+      platform: this.platform,
+      ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+      binary,
+      includes: ["serve", `--https=${publicPort}`, `http://127.0.0.1:${entryPort}`],
+      isProgram: programNamed(/(^|[\\/])tailscale(\.exe)?$/i),
+      requireOwnerMarker: false,
+      owner: this.owner,
+    });
   }
 
-  /**
-   * A child of another live server (or another way instance in this process) carries an owner
-   * marker different from ours while its parent is still alive. Never touch it. A child without
-   * a marker, or one whose parent is gone (reparented/1), is a leftover of a killed server.
-   */
-  private async hasLiveOwner(procRoot: string, entry: string, pid: number): Promise<boolean> {
-    let env: string;
-    try {
-      env = readFileSync(join(procRoot, entry, "environ"), "utf8");
-    } catch {
-      return false;
-    }
-    const marker = env
-      .split("\u0000")
-      .find((part) => part.startsWith("HARNESS_REMOTE_CHILD_OWNER="));
-    if (!marker) return false;
-    const owner = marker.slice("HARNESS_REMOTE_CHILD_OWNER=".length);
-    if (owner === this.owner) return false;
-    return this.parentAlive(procRoot, entry, pid);
-  }
-
-  private parentAlive(procRoot: string, entry: string, pid: number): boolean {
-    let stat: string;
-    try {
-      stat = readFileSync(join(procRoot, entry, "stat"), "utf8");
-    } catch {
-      return false;
-    }
-    const close = stat.lastIndexOf(")");
-    if (close < 0) return false;
-    const fields = stat.slice(close + 1).trim().split(/\s+/);
-    const parent = Number(fields[1]);
-    if (!Number.isInteger(parent) || parent <= 1) return false;
-    if (parent === pid) return false;
-    try {
-      process.kill(parent, 0);
-      return true;
-    } catch {
-      return existsSync(join(procRoot, String(parent)));
-    }
-  }
-
-  private async waitGone(procRoot: string, pid: number, timeoutMs: number): Promise<void> {
-    const until = Date.now() + timeoutMs;
-    while (Date.now() < until) {
-      if (!existsSync(join(procRoot, String(pid)))) return;
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // already gone
-    }
-  }
-
-  private spawnServe(
+  private async spawnServe(
     binary: string,
     args: readonly string[],
     plan: { hostname: string; publicPort: number; signal?: AbortSignal }
   ): Promise<TailscaleStartResult> {
     const address = addressOf(plan.hostname, plan.publicPort);
-    if (plan.signal?.aborted) {
-      return Promise.resolve({ ok: false, state: "failed", reason: "The start was cancelled" });
-    }
-    return new Promise<TailscaleStartResult>((resolve) => {
-      let settled = false;
-      let terminating = false;
-      let output = "";
-      let pending = "";
-      let sawAvailable = false;
-      const exitListeners = new Set<(info: TailscaleExitInfo) => void>();
-      let exited = false;
-      let exitInfo: TailscaleExitInfo = { code: null, signal: null, output: "" };
-      const child: ChildProcess = spawn(binary, [...args], {
-        stdio: ["ignore", "pipe", "pipe"],
-        shell: false,
-        windowsHide: true,
-        env: this.options.childEnvironment({
-          HARNESS_REMOTE_CHILD_OWNER: this.owner,
-        }),
-      });
-
-      const kill = (): void => {
-        try {
-          child.kill("SIGTERM");
-        } catch {
-          // already gone
-        }
-      };
-
-      const onAbort = (): void => {
-        if (settled || terminating) return;
-        terminating = true;
-        kill();
-        void this.waitExit(child, 1_000).then(async (gone) => {
-          if (!gone) {
-            try {
-              child.kill("SIGKILL");
-            } catch {
-              // already gone
-            }
-            await this.waitExit(child, 1_000);
-          }
-          settle({ ok: false, state: "failed", reason: "The start was cancelled" });
-        });
-      };
-      const settle = (result: TailscaleStartResult): void => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        plan.signal?.removeEventListener("abort", onAbort);
-        resolve(result);
-      };
-
-      const fail = (result: TailscaleNotStarted, killChild = true): void => {
-        if (settled || terminating) return;
-        if (!killChild) {
-          settle(result);
-          return;
-        }
-        terminating = true;
-        kill();
-        void this.waitExit(child, 1_000).then(async (gone) => {
-          if (!gone) {
-            try {
-              child.kill("SIGKILL");
-            } catch {
-              // already gone
-            }
-            await this.waitExit(child, 1_000);
-          }
-          settle(result);
-        });
-      };
-
-      const ready = (): void => {
-        if (settled) return;
-        const handle: TailscaleChild = {
-          pid: child.pid,
-          hostname: plan.hostname,
-          publicPort: plan.publicPort,
-          address,
-          stop: async (): Promise<void> => {
-            if (!exited) {
-              kill();
-              const done = await this.waitExit(child, 5_000);
-              if (!done) {
-                try {
-                  child.kill("SIGKILL");
-                } catch {
-                  // already gone
-                }
-                await this.waitExit(child, 1_000);
-              }
-            }
-            // Removes only the port this start created; never resets another.
-            await this.run(binary, ["serve", `--https=${plan.publicPort}`, "off"], 3_000).catch(
-              () => undefined
-            );
-          },
-          onExit: (listener) => {
-            if (exited) {
-              listener(exitInfo);
-              return () => undefined;
-            }
-            exitListeners.add(listener);
-            return () => void exitListeners.delete(listener);
-          },
-          lastOutputLine: () => this.lastLine(output),
-          output: () => output,
-        };
-        settle({
-          ok: true,
-          hostname: plan.hostname,
-          publicPort: plan.publicPort,
-          address,
-          child: handle,
-        });
-      };
-
-      const handleLine = (raw: string): void => {
-        const line = stripAnsi(raw).trim();
-        if (!line) return;
+    let sawAvailable = false;
+    const result = await spawnForegroundChild({
+      binary,
+      args,
+      env: this.options.childEnvironment({
+        HARNESS_REMOTE_CHILD_OWNER: this.owner,
+      }),
+      startTimeoutMs: this.startTimeoutMs,
+      timeoutReason: `Tailscale did not start serving within ${Math.round(this.startTimeoutMs / 1000)} s`,
+      ...(plan.signal ? { signal: plan.signal } : {}),
+      onLine: (line): ChildLineDecision => {
         if (permissionText(line) && !/available within/i.test(line)) {
-          fail({ ok: false, state: "missing", missing: missingPermission() });
-          return;
+          return {
+            kind: "failed",
+            result: { ok: false, state: "missing", missing: missingPermission() },
+          };
         }
         if (/Available within your tailnet/i.test(line)) {
           sawAvailable = true;
-          ready();
-          return;
+          return { kind: "ready" };
         }
         const urls = line.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
         for (const candidate of urls) {
@@ -700,8 +530,7 @@ export class TailscaleWay {
             const url = new URL(candidate);
             const host = hostnameOf(url.hostname);
             if (host === plan.hostname) {
-              ready();
-              return;
+              return { kind: "ready" };
             }
             if (
               /login\.tailscale\.com|consent|authoriz|enable https|certificate|https.*not enabled/i.test(
@@ -709,131 +538,84 @@ export class TailscaleWay {
               ) ||
               /^login\.tailscale\.com$/i.test(host)
             ) {
-              fail({
-                ok: false,
-                state: "consent",
-                missing: {
-                  code: "https",
-                  message: "Tailscale needs permission to enable HTTPS.",
-                  link: candidate,
-                  instruction: "Open the link to allow HTTPS, then start remote control again.",
+              return {
+                kind: "failed",
+                result: {
+                  ok: false,
+                  state: "consent",
+                  missing: {
+                    code: "https",
+                    message: "Tailscale needs permission to enable HTTPS.",
+                    link: candidate,
+                    instruction: "Open the link to allow HTTPS, then start remote control again.",
+                  },
                 },
-              });
-              return;
+              };
             }
           } catch {
             // not a URL
           }
         }
-        if (sawAvailable && /proxy|serving/i.test(line)) ready();
-      };
-
-      const onChunk = (chunk: Buffer): void => {
-        const text = chunk.toString("utf8");
-        output = (output + text).slice(-OUTPUT_MAX);
-        pending += text;
-        const lines = pending.split(/\r?\n/);
-        pending = lines.pop() ?? "";
-        for (const line of lines) {
-          handleLine(line);
-          if (settled) return;
+        if (sawAvailable && /proxy|serving/i.test(line)) return { kind: "ready" };
+        return { kind: "continue" };
+      },
+      onExit: ({ code, signal, output }, helpers: ChildOutputHelpers): WayNotStarted => {
+        if (permissionText(output)) {
+          return { ok: false, state: "missing", missing: missingPermission() };
         }
-      };
-      child.stdout?.on("data", onChunk);
-      child.stderr?.on("data", onChunk);
-
-      const timer = setTimeout(() => {
-        fail({
+        return {
           ok: false,
           state: "failed",
-          reason: `Tailscale did not start serving within ${Math.round(this.startTimeoutMs / 1000)} s`,
-        });
-      }, this.startTimeoutMs);
-      timer.unref?.();
-      plan.signal?.addEventListener("abort", onAbort, { once: true });
-      if (plan.signal?.aborted) onAbort();
-
-      let exitHandled = false;
-      const onExit = (code: number | null, signal: string | null): void => {
-        if (exitHandled) return;
-        exitHandled = true;
-        if (pending.trim()) handleLine(pending);
-        exited = true;
-        exitInfo = { code, signal, output };
-        for (const listener of [...exitListeners]) {
-          try {
-            listener(exitInfo);
-          } catch {
-            // listener failures do not affect the others
-          }
-        }
-        if (settled || terminating) return;
-        const text = output;
-        if (permissionText(text)) {
-          settle({ ok: false, state: "missing", missing: missingPermission() });
-          return;
-        }
-        fail(
-          {
-            ok: false,
-            state: "failed",
-            reason: this.lastLine(output) || `Tailscale ended (${signal ?? code ?? "unknown"})`,
-          },
-          false
-        );
-      };
-      child.once("exit", onExit);
-      child.once("error", (error: NodeJS.ErrnoException) => {
+          reason:
+            helpers.lastLine() ||
+            this.endedReason({ code, signal, output }),
+        };
+      },
+      onError: (error): WayNotStarted => {
         if (error.code === "ENOENT") {
-          fail(
-            {
-              ok: false,
-              state: "missing",
-              missing: {
-                code: "command",
-                message: "Tailscale is not installed.",
-                link: TAILSCALE_INSTALL_LINK,
-                instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}`,
-              },
-            },
-            false
-          );
-          return;
-        }
-        fail(
-          {
+          return {
             ok: false,
-            state: "failed",
-            reason: `Tailscale could not start: ${error.message}`,
-          },
-          false
+            state: "missing",
+            missing: {
+              code: "command",
+              message: "Tailscale is not installed.",
+              link: TAILSCALE_INSTALL_LINK,
+              instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}`,
+            },
+          };
+        }
+        return {
+          ok: false,
+          state: "failed",
+          reason: `Tailscale could not start: ${error.message}`,
+        };
+      },
+      onStop: async (): Promise<void> => {
+        // Removes only the port this start created; never resets another.
+        await this.run(binary, ["serve", `--https=${plan.publicPort}`, "off"], 3_000).catch(
+          () => undefined
         );
-      });
+      },
     });
-  }
-
-  private waitExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
-    return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        child.removeListener("exit", done);
-        resolve(false);
-      }, timeoutMs);
-      timer.unref?.();
-      const done = (): void => {
-        clearTimeout(timer);
-        resolve(true);
-      };
-      child.once("exit", done);
-    });
-  }
-
-  private lastLine(output: string): string {
-    const lines = output
-      .split(/\r?\n/)
-      .map(redactLine)
-      .filter((line) => line.length > 0);
-    return lines.at(-1) ?? "";
+    if (!result.ok) return result;
+    const base = result.child;
+    const child: TailscaleChild = {
+      pid: base.pid,
+      hostname: plan.hostname,
+      publicPort: plan.publicPort,
+      address,
+      stop: () => base.stop(),
+      onExit: (listener) => base.onExit(listener),
+      lastOutputLine: () => base.lastOutputLine(),
+      output: () => base.output(),
+    };
+    return {
+      ok: true,
+      hostname: plan.hostname,
+      publicPort: plan.publicPort,
+      address,
+      child,
+    };
   }
 
   private run(binary: string, args: readonly string[], timeoutMs: number): Promise<RunResult> {
