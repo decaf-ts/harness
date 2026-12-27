@@ -1,10 +1,10 @@
 /**
  * @module harness/tests/integration/server/remote-access.test
  * @summary The owner's remote access choice: full (default) and limited, the whole route table
- * against the computer, and a change of the choice while a device is connected.
+ * against the computer, a change of the choice while a device is connected, and a device that commits.
  */
 import "reflect-metadata";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,6 +12,7 @@ import { delimiter, join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import WebSocketClient from "ws";
+import { gitCommand } from "./git-server-support";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale } from "../../unit/plugins/remote/fake-tailscale";
@@ -282,6 +283,26 @@ async function bootAll(): Promise<Booted> {
       resetHarnessProcessState();
     },
   };
+}
+
+/** The headers of an answer of the entry as they arrive; a stream is dropped at once. */
+function entryHeaders(port: number, path: string, cookie: string): Promise<Answer["headers"]> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        host: "127.0.0.1",
+        port,
+        path,
+        headers: { host: HOST, cookie: `__Host-harness-device=${cookie}`, "accept-encoding": "gzip" },
+      },
+      (res) => {
+        resolve(res.headers);
+        res.destroy();
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 function openUpdates(port: number, cookie: string): {
@@ -606,6 +627,61 @@ describe("remote access setting", () => {
       expect((await entryCall(booted.entryPort, "POST", "/sign-in/leave", { cookie })).status).toBe(204);
       expect((await device("GET", "/api/remote/state")).status).toBe(401);
       updates.ws.close();
+    } finally {
+      await booted.close();
+    }
+  });
+
+  it("C41 a device with full access commits, branches and adds a worktree; its answers are compressed", async () => {
+    const booted = await bootAll();
+    try {
+      const repo = join(workRoot, "repo");
+      mkdirSync(repo, { recursive: true });
+      gitCommand(repo, "init", "-q", "-b", "main");
+      gitCommand(repo, "config", "user.name", "Test User");
+      gitCommand(repo, "config", "user.email", "test@example.com");
+      gitCommand(repo, "config", "commit.gpgsign", "false");
+      const write = (content: string): void => writeFileSync(join(repo, "a.txt"), content);
+      write("one\n");
+      gitCommand(repo, "add", ".");
+      gitCommand(repo, "commit", "-q", "-m", "initial");
+      const commits = (): string[] => gitCommand(repo, "log", "--format=%s").trim().split("\n");
+
+      const created = await booted.main("POST", "/workspaces", { path: repo, title: "Device repo" });
+      expect(created.status, created.text).toBe(201);
+      const id = created.body.workspace?.workspaceId ?? created.body.workspaceId ?? created.body.workspace?.id;
+      const git = `/api/workspaces/${id}/git`;
+      const { cookie } = await booted.addDevice(booted.entryPort, "Git phone");
+      const device = (path: string, body: unknown, who: string | undefined = cookie) =>
+        entryCall(booted.entryPort, "POST", `${git}/${path}`, { cookie: who, body });
+
+      write("two\n");
+      expect((await device("stage", { path: "a.txt" })).status).toBe(201);
+      const committed = await device("commit", { message: "from the device" });
+      expect(committed.status, committed.text).toBe(201);
+      expect(commits()).toEqual(["from the device", "initial"]);
+
+      const branch = await device("create-branch", { name: "from-device" });
+      expect(branch.status, branch.text).toBe(201);
+      expect(gitCommand(repo, "branch", "--show-current").trim()).toBe("from-device");
+      const worktree = await device("worktree-add", { name: "device" });
+      expect(worktree.status, worktree.text).toBe(201);
+      expect(gitCommand(repo, "worktree", "list")).toContain("wt/device");
+
+      write("three\n");
+      expect((await device("stage", { path: "a.txt" })).status).toBe(201);
+      expect((await booted.main("PUT", "/remote/settings", { access: "limited" })).status).toBe(200);
+      expect((await device("commit", { message: "limited" })).status).toBe(403);
+      expect((await device("commit", { message: "nobody" }, "")).status).toBe(401);
+      expect(commits()).toEqual(["from the device", "initial"]);
+
+      // A large JSON answer of the real application goes out compressed, its event stream does not.
+      expect((await booted.main("PUT", "/remote/settings", { access: "full" })).status).toBe(200);
+      const large = await entryHeaders(booted.entryPort, "/api/plugins", cookie);
+      expect(large["content-encoding"]).toBe("gzip");
+      const stream = await entryHeaders(booted.entryPort, "/api/sse/events/stream", cookie);
+      expect(stream["content-type"]).toContain("text/event-stream");
+      expect(stream["content-encoding"]).toBeUndefined();
     } finally {
       await booted.close();
     }
