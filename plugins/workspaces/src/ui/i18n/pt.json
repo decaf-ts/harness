@@ -117,6 +117,18 @@
           "running": "Ainda há trabalho em andamento. Escolha Parar o trabalho e excluir para pará-lo primeiro."
         }
       }
+    },
+    "workspaces": {
+      "picker": {
+        "up": "Subir uma pasta",
+        "path": "Caminho da pasta",
+        "list": "Pastas",
+        "git": "Git",
+        "empty": "Nenhuma pasta aqui.",
+        "loading": "Carregando pastas…",
+        "truncated": "Só as primeiras {count} pastas são mostradas.",
+        "newFolder": "Nova pasta"
+      }
     }
   },
   "onboarding": {

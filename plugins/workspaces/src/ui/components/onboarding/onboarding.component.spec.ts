@@ -113,6 +113,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     TestBed.resetTestingModule();
   });
 
@@ -222,6 +223,29 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     document.dispatchEvent(escape);
     fixture.detectChanges();
     expect(root(fixture).querySelector('ngx-decaf-harness-workspaces-folder-browser')).toBeNull();
+    expect(document.activeElement).toBe(
+      root(fixture).querySelector('[data-testid="onboarding-workspace-choose"] button')
+    );
+  });
+
+  it('moves the list when the folder field names an existing folder', () => {
+    vi.useFakeTimers();
+    api.workspacePickerList.mockImplementation((path?: string) =>
+      of({
+        path: path ?? '/home',
+        entries: [{ name: path === '/home/outra' ? 'novo' : 'antigo', type: 'directory' }],
+        truncated: false,
+        home: '/home',
+      })
+    );
+    const fixture = mount();
+    click(fixture, 'onboarding-workspace-choose');
+    expect(root(fixture).querySelector('[data-testid="new-workspace-browser-entry-antigo"]')).not.toBeNull();
+    type(fixture, 'onboarding-workspace-folder', '/home/outra');
+    vi.advanceTimersByTime(250);
+    fixture.detectChanges();
+    expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/outra');
+    expect(root(fixture).querySelector('[data-testid="new-workspace-browser-entry-novo"]')).not.toBeNull();
   });
 
   it('says why the folder was refused', async () => {

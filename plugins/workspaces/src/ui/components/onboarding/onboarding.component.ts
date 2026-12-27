@@ -151,5 +151,26 @@ export class DcfHarnessWorkspacesOnboardingComponent {
     if (!path) return;
     this.service.setFolder(path);
     this.browserOpen.set(false);
+    this.focusFolderInput();
+  }
+
+  /**
+   * @description Close the folder browser and give the focus back to Choose
+   * @summary Runs on Escape from the browser; the dialog and the onboarding window stay open.
+   * @returns {void}
+   * @method
+   */
+  handleBrowserClose(): void {
+    this.browserOpen.set(false);
+    this.host.nativeElement
+      .querySelector<HTMLElement>('[data-testid="onboarding-workspace-choose"] button')
+      ?.focus();
+  }
+
+  /** Move focus to the folder input after a folder is chosen. */
+  private focusFolderInput(): void {
+    this.host.nativeElement
+      .querySelector<HTMLElement>('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input')
+      ?.focus();
   }
 }

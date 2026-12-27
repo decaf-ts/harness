@@ -44,7 +44,7 @@
       [path]="service.folder()"
       [(newFolderName)]="browserNewFolderName"
       (useEvent)="handleUseFolder($event)"
-      (closeEvent)="browserOpen.set(false)"
+      (closeEvent)="handleBrowserClose()"
     ></ngx-decaf-harness-workspaces-folder-browser>
   }
   <div [class]="theme.row">

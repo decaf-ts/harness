@@ -56,6 +56,15 @@
           </p>
         }
       </div>
+
+      @if (browseOpen()) {
+        <ngx-decaf-harness-workspaces-folder-browser
+          [path]="newPath()"
+          [(newFolderName)]="newFolderName"
+          (useEvent)="handleUseFolder($event)"
+          (closeEvent)="handleBrowserClose()"
+        ></ngx-decaf-harness-workspaces-folder-browser>
+      }
       <div [class]="theme.field">
         <ngx-decaf-label
           [for]="titleInputId()"
@@ -84,15 +93,6 @@
           (changeEvent)="newProjectId.set(($event.value ?? '').toString())"
         ></ngx-decaf-select>
       </div>
-
-      @if (browseOpen()) {
-        <ngx-decaf-harness-workspaces-folder-browser
-          [path]="newPath()"
-          [(newFolderName)]="newFolderName"
-          (useEvent)="handleUseFolder($event)"
-          (closeEvent)="browseOpen.set(false)"
-        ></ngx-decaf-harness-workspaces-folder-browser>
-      }
 
       <div [class]="theme.actions">
         <ngx-decaf-button

@@ -23,8 +23,9 @@
   All rules live in `src/ui/services/onboarding.service.ts` (`DcfHarnessWorkspacesOnboardingService`, in the providers
   of `WorkspacesPlugin`): the name follows the folder until typed, "Create and start" stores the mode in
   `sessionPermission`, creates the workspace and refreshes the page list, and a refused folder keeps the values and
-  says why under the field. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn by the
-  new-workspace dialog and by the onboarding step.
+  says why under the field. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn inside
+  the form by the new-workspace dialog and by the onboarding step: breadcrumb (`~` home, middle cut), folder rows with
+  the server's Git flag, inline new folder, keyboard navigation and loading/empty/refused/cut states.
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;
   `info.registry.ts` keeps what it draws and imports no component. `info-entries/` draws one place of it,
   `environment/`, `connectors/`, `tasks/` and `conversation/` are its own groups (`src/ui/panels.ts`), and the shared group is

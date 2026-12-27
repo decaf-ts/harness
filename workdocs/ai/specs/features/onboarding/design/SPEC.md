@@ -18,7 +18,7 @@ The drawing uses the compiled styles of the application, its tokens and its Mont
 | Language and theme | `ngx-decaf-harness-menu` (`core/components/menu`) opened by a small clear button; `HarnessPreferencesService.saveGeneral({ language })`, `ThemeModeService.setMode` |
 | Mark of Claude Code | `resolveProviderMark("claude-cli")` of `@decaf-ts/harness-chat/shared`; the key is the icon `key` |
 | Choice between two cards | the pattern of `plugins/providers/src/ui/components/list`: unstyled `ngx-decaf-button` with `harnessInnerAria` (`role="radio"`, `aria-checked`) |
-| Folder browser | taken out of `harness-new-workspace-dialog`, same classes |
+| Folder browser | `plugins/workspaces/src/ui/components/folder-browser`: one box under the folder field, three parts divided by thin lines; the onboarding step and the new-workspace dialog draw it |
 | Copy of a command | `plugins/providers/src/ui/helpers/clipboard.ts` |
 | Name and logo | `HarnessPreferencesService`: `branding().harnessName`, or `shell.menuActions.brand`; `logoUrl()`, or the icon of the library (`decaf-logo-icon.svg`), as the menu does |
 | Rules | skills `harness-ui-components`, `decaf-angular-styling` |
@@ -78,7 +78,14 @@ The button of the library writes each word with a capital: every button of the w
 
 ## 5. Step 3, workspace (13 to 16)
 
-- Folder: field and "Choose" on one line at every width. "Choose" opens the folder browser below the line and closes it when pressed again; "Use this folder" fills the field and closes it. Its list has at most 200 px of height, then scrolls.
+- Folder: field and "Choose" on one line at every width. "Choose" opens and closes the folder browser below the line, inside the form (not a window); "Use this folder" fills the field and closes it. Escape closes it and gives the focus back to "Choose". Typing an existing folder in the field moves the list.
+- Folder picker (state 15; `folder-browser-mock.png`): one bordered, rounded box with a thin line between its three parts:
+  - Top line: up icon button (off at the filesystem root), the path in the monospace token font as clickable breadcrumb parts, the last one stronger, `~` for the server home, cut in the middle with `…` when long; at the right the small filled button "Use this folder".
+  - List: fixed 200 px height, scrolls. One row per visible folder, the whole row a button: folder icon, name (`folder-code` icon when it is a Git repository, from the server's `git` answer), a small outlined `Git` badge, chevron at the right; hover and focus visible. States: skeleton rows while loading, empty ("No folders here."), refused alert, and a note when the server capped the list (`truncated`).
+  - Bottom line: "New folder", which turns into the name field with create and cancel in the same line; Enter in the name creates.
+  - Keyboard: ArrowUp/ArrowDown/Home/End in the list, Enter enters, Backspace goes up, Escape closes.
+  - At 390 wide there is no sideways scroll; the breadcrumb cuts its middle.
+  - The new-workspace dialog draws the same component under its path field.
 - Name and approval mode side by side; under the mode, the text of the chosen one.
 
 ## 6. Texts

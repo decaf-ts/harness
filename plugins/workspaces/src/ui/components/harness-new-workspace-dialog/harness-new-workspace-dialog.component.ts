@@ -298,7 +298,7 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
       this.escapeClosesInnerList = false;
       if (innerList) return;
       event.preventDefault();
-      if (this.browseOpen()) this.browseOpen.set(false);
+      if (this.browseOpen()) this.handleBrowserClose();
       else this.handleCancel();
     }
   }
@@ -401,15 +401,33 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   }
 
   /**
-   * @description Open the folder picker inside the dialog.
+   * @description Open or close the folder picker inside the dialog.
    * @summary The shared folder browser lists the typed path when present, otherwise lets the
-   * server choose its configured root.
+   * server choose its configured root; pressing Browse again closes it.
    * @returns {void}
    * @method
    */
   handleOpenBrowser(): void {
+    if (this.browseOpen()) {
+      this.browseOpen.set(false);
+      this.newFolderName.set("");
+      return;
+    }
     this.browseOpen.set(true);
     this.newFolderName.set("");
+  }
+
+  /**
+   * @description Close the folder picker and give the focus back to Browse
+   * @summary Runs on Escape from the picker; the dialog stays open.
+   * @returns {void}
+   * @method
+   */
+  handleBrowserClose(): void {
+    this.browseOpen.set(false);
+    this.host.nativeElement
+      .querySelector<HTMLElement>('[data-testid="new-workspace-browse"] button')
+      ?.focus();
   }
 
   /**
@@ -423,5 +441,8 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     this.newPath.set(path);
     this.pathMissing.set(false);
     this.browseOpen.set(false);
+    this.host.nativeElement
+      .querySelector<HTMLElement>('ngx-decaf-input[data-testid="new-workspace-path"] input')
+      ?.focus();
   }
 }

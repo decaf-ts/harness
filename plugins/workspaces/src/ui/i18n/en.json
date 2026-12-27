@@ -117,6 +117,18 @@
           "running": "Work is still running. Press Stop the work and delete to stop it first."
         }
       }
+    },
+    "workspaces": {
+      "picker": {
+        "up": "Up one folder",
+        "path": "Folder path",
+        "list": "Folders",
+        "git": "Git",
+        "empty": "No folders here.",
+        "loading": "Loading folders…",
+        "truncated": "Only the first {count} folders are shown.",
+        "newFolder": "New folder"
+      }
     }
   },
   "onboarding": {
