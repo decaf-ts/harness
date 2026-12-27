@@ -168,7 +168,8 @@ export class DcfHarnessProvidersOnboardingService {
     if (this.choice() !== KEY_CHOICE) return null;
     return {
       label: this.translate.instant("onboarding.provider.test"),
-      busy: this.testState() === "testing" || this.saving(),
+      // The window disables the button while Next works; the spinner inside it is for the test alone.
+      busy: this.testState() === "testing",
       run: () => void this.test(),
     };
   });
@@ -401,7 +402,6 @@ export class DcfHarnessProvidersOnboardingService {
     this.savingPhase.set("saving");
     try {
       const id = await this.storeProvider(fields, key, address);
-      this.afterSave(address);
       this.savingPhase.set("asking");
       const tested = await this.providers
         .testModel(id, model)
@@ -417,6 +417,7 @@ export class DcfHarnessProvidersOnboardingService {
         this.fail({ key: "onboarding.provider.error.savedNoDefault" });
         return false;
       }
+      this.afterSave(address);
       await this.turnOffEnabledHere();
       return true;
     } catch (error) {
@@ -445,7 +446,7 @@ export class DcfHarnessProvidersOnboardingService {
     return saved.id;
   }
 
-  /** Drops the typed key once the provider is stored; the test and its models stay. */
+  /** Drops the typed key once Next finished; the test and its models stay. */
   private afterSave(address: string): void {
     this.typedKey = "";
     this.hasKey.set(true);

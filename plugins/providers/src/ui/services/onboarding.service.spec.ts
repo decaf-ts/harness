@@ -468,6 +468,8 @@ describe('DcfHarnessProvidersOnboardingService', () => {
       protocol: 'openai-completions',
       baseUrl: 'https://openrouter.ai/api/v1',
       models: [{ id: 'm1', enabled: true }],
+      apiKey: 'sk-secret',
+      apiKeyOrigin: 'https://openrouter.ai/api/v1',
     });
     expect(api.update).toHaveBeenNthCalledWith(2, 'created-id', { enabled: true });
     expect(api.testModel).toHaveBeenLastCalledWith('created-id', 'm1');

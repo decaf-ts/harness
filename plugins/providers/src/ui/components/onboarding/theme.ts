@@ -58,7 +58,7 @@ export const harnessProvidersOnboardingTheme = {
   cardChosen: "border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-hover)]",
   cardRow: "flex flex-wrap items-center gap-3",
   radio:
-    "flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+    "flex w-full min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   mark: "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)]",
   markImage: "size-5",
   texts: "flex min-w-0 flex-1 flex-col",

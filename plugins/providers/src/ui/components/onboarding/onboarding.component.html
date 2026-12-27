@@ -11,6 +11,7 @@
       <div [class]="t.card + (chosen ? ' ' + t.cardChosen : '')" [attr.data-testid]="'connect-card-' + card.id">
         <div [class]="t.cardRow">
           <ngx-decaf-button
+            class="block min-w-0 flex-1"
             type="button"
             [unstyled]="true"
             [className]="t.radio + (canChoose ? ' cursor-pointer' : ' cursor-default')"
@@ -70,7 +71,7 @@
                 [attr.data-testid]="'connect-copy-' + card.id"
                 (clickEvent)="copy(card.command)"
               >
-                <ngx-decaf-icon [name]="copied() === card.command ? 'check' : 'copy'" [size]="14" aria-hidden="true" />
+                <ngx-decaf-icon name="copy" [size]="14" aria-hidden="true" />
               </ngx-decaf-button>
             </div>
           </div>
@@ -81,6 +82,7 @@
     <div [class]="t.card + (keyChosen ? ' ' + t.cardChosen : '')" data-testid="connect-card-key">
       <div [class]="t.cardRow">
         <ngx-decaf-button
+          class="block min-w-0 flex-1"
           type="button"
           [unstyled]="true"
           [className]="t.radio + ' cursor-pointer'"
