@@ -23,7 +23,7 @@ describe("TerminalPlugin", () => {
   });
 
   it("holds the stream and the tabs of the server only while it is on", async () => {
-    const connection = vi.fn((_connection: unknown, _plugin: string) => ({
+    const connection = vi.fn(() => ({
       observe: vi.fn(() => () => undefined),
     }));
     const agent = { id: "agent-1", kind: "agent", title: "build", sessionId: "s1", workspaceId: "w1" } as TerminalInfo;

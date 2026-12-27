@@ -23,6 +23,7 @@ describe("harness server integration: real browser", () => {
   let server: HarnessServer;
   let site: Server;
   let base = "";
+  let root = "";
   let siteUrl = "";
   let found = false;
   const requests: string[] = [];
@@ -37,7 +38,7 @@ describe("harness server integration: real browser", () => {
     siteUrl = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
     server = await bootBrowser({ alias: "browser-real" });
     base = `${serverUrl(server)}/browser`;
-    var root = serverUrl(server);
+    root = serverUrl(server);
     // A container without user namespaces cannot run the Chromium sandbox; the page is our own.
     await putJson(`${base}/settings`, { settings: { approvalMode: "off", noSandbox: Boolean(process.env.CI) } });
     const status = await (await fetch(`${base}/chrome/status`)).json();

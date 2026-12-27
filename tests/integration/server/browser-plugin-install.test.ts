@@ -27,7 +27,6 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 /** The whole install over HTTP, with a pretended download: no browser is fetched nor run as root. */
 describe("harness server integration: browser install", () => {
   let server: HarnessServer;
-  let base = "";
   let root = "";
   let host: Awaited<ReturnType<typeof pretendHost>>;
   let service: any;
@@ -42,7 +41,6 @@ describe("harness server integration: browser install", () => {
   beforeAll(async () => {
     server = await bootBrowser({ alias: "browser-install" });
     root = serverUrl(server);
-    base = `${root}/browser`;
     host = await pretendHost(externals);
     service = await libService("harness-browser-install");
     service.configure({
