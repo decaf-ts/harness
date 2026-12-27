@@ -109,6 +109,8 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
 
   /** Text of the editor. */
   readonly value = model("");
+  /** Names the document on screen: a new one always starts a new state, with no undo history. */
+  readonly documentId = input("");
   /** Whether the field cannot be changed. */
   readonly disabled = input(false);
   /** Whether the text can be read but not changed. */
@@ -188,6 +190,7 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
 
   private editor: TextEditorHandle | null = null;
   private text = "";
+  private currentDocument = "";
   private destroyed = false;
   private finalSnapshot: { doc?: string } | undefined;
   private finalScrollTop: number | undefined;
@@ -201,8 +204,16 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
     // the echo of what was typed is skipped so the cursor never moves.
     effect(() => {
       const next = this.value() ?? "";
+      const document = this.documentId();
       untracked(() => {
-        if (!this.editor || next === this.text) return;
+        if (!this.editor) return;
+        if (document !== this.currentDocument) {
+          this.currentDocument = document;
+          this.text = next;
+          this.editor.setExternalText(next);
+          return;
+        }
+        if (next === this.text) return;
         this.text = next;
         this.editor.setExternalText(next);
       });
@@ -278,7 +289,6 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
       events: {
         change: (text) => {
           this.text = text;
-          this.value.set(text);
           this.valueChange.emit(text);
         },
         save: () => this.save.emit(),
@@ -291,8 +301,9 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
       return;
     }
     this.editor = editor;
-    // The value, read-only state and palette may have changed while CodeMirror was loading.
+    // The value, document, read-only state and palette may have changed while CodeMirror was loading.
     this.text = text;
+    this.currentDocument = this.documentId();
     const latest = this.value() ?? "";
     if (latest !== this.text) {
       this.text = latest;

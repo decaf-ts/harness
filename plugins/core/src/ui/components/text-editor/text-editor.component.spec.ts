@@ -54,9 +54,11 @@ describe("DcfHarnessTextEditorComponent", () => {
     const { EditorView } = await import("@codemirror/view");
     const { undo } = await import("@codemirror/commands");
     const view = EditorView.findFromDOM(fixture.nativeElement.querySelector(".cm-editor") as HTMLElement)!;
+    const emitted: string[] = [];
+    fixture.componentInstance.valueChange.subscribe((text) => emitted.push(text));
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "Edited A" } });
     fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe("Edited A");
+    expect(emitted).toContain("Edited A");
     fixture.componentRef.setInput("value", "Text of B");
     fixture.detectChanges();
     await vi.waitFor(() => expect(view.state.doc.toString()).toBe("Text of B"));
@@ -65,6 +67,22 @@ describe("DcfHarnessTextEditorComponent", () => {
     view.dispatch({ changes: { from: view.state.doc.length, to: view.state.doc.length, insert: "!" } });
     undo(view);
     expect(view.state.doc.toString()).toBe("Text of B");
+  });
+
+  it("R6 starts a new state on a new document even when its text equals the old one", async () => {
+    mount("Same", { documentId: "agent-a", language: "plain", label: "" });
+    await vi.waitFor(() => expect(fixture.componentInstance.hasEditor()).toBe(true));
+    const { EditorView } = await import("@codemirror/view");
+    const { undo } = await import("@codemirror/commands");
+    const view = EditorView.findFromDOM(fixture.nativeElement.querySelector(".cm-editor") as HTMLElement)!;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "Edited in A" } });
+    fixture.detectChanges();
+    // The parent keeps the same bound text for B; only the document identity changes.
+    fixture.componentRef.setInput("documentId", "agent-b");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(view.state.doc.toString()).toBe("Same"));
+    undo(view);
+    expect(view.state.doc.toString()).toBe("Same");
   });
 
   it("names the editable content by the path when no label is given", async () => {
