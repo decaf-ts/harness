@@ -460,6 +460,24 @@ describe('two conversations side by side', () => {
       });
     }
 
+    it('leaves the address when the connection comes back and the server does not have it, also at rest', async () => {
+      await openTwo();
+      await app.type(0, 'of a');
+      await focus(1);
+      app.region = 600;
+      await app.settle();
+      const known = app.api.getSession;
+      app.api.getSession = async (id: string) => {
+        if (id === 'a') throw Object.assign(new Error('gone'), { code: 404 });
+        return known(id);
+      };
+      app.reconnect();
+      await app.settle();
+      expect([app.panes.count(), app.url]).toEqual([1, '/workspace/w1?sessionId=b']);
+      await app.goTo('/workspace/w1');
+      expect(app.written).toEqual(['of a']);
+    });
+
     it('closes the pane without the focus when it is archived in the menu', async () => {
       await openTwo();
       app.page.forgetArchivedSession('a');

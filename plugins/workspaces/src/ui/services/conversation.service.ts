@@ -58,7 +58,6 @@ import {
 import { IDLE, cutTurn, isBehind, joinLog, nextStep, waitingMessage, withoutAnswerOf } from '../helpers/workspace-conversation-state';
 import type { ConversationState, SessionActivity } from '../helpers/workspace-conversation-state';
 import { findModel, modelOfProvider, startingModel } from '../helpers/model-choice';
-import { isNotFoundError } from '../helpers/workspace-activity-model';
 import { clearQueue, loadQueue, queuedAttachmentUsable, saveQueue } from '../helpers/workspace-queue-state';
 import type { WorkspaceQueuedMessage } from '../helpers/workspace-queue-state';
 import { joinDrafts } from '../helpers/workspace-draft-state';
@@ -1288,7 +1287,7 @@ export class DcfHarnessConversationService {
    * @description The one way for a conversation that is gone for good
    * @summary Drops it from `sessions` and does what {@link forgetArchivedSession} does. Only the
    * word of the server calls it: the `session-deleted` notice and the list's `sessionDeleted`
-   * answer, always obeyed, and the `404` that {@link dropGoneSession} accepts.
+   * answer, always obeyed, and the `404` that the page accepts when the connection comes back.
    * @param {string} sessionId - the conversation that is gone.
    * @return {void}
    */
@@ -1298,34 +1297,6 @@ export class DcfHarnessConversationService {
     this.workspaces.forgetShown(sessionId);
     this.workspaces.removeSession(sessionId);
     this.forgetArchivedSession(sessionId);
-  }
-
-  /**
-   * @description Whether the server has ever shown this conversation to this page
-   * @param {string} sessionId - the conversation to test.
-   * @return {boolean} `true` when the server has shown it.
-   */
-  private shownByServer(sessionId: string): boolean {
-    return this.workspaces.shownByServer(sessionId);
-  }
-
-  /**
-   * @description On reconnect, treats a 404 of the open conversation as gone for good
-   * @summary A hidden tab hears no notice; when the connection comes back the server is asked once
-   * for the open conversation, only when it was {@link shownByServer} before the question. Any other
-   * failure, a failed network included, changes nothing.
-   * @param {string} sessionId - the open conversation when the connection came back.
-   * @return {Promise<void>}
-   */
-  async dropGoneSession(sessionId: string): Promise<void> {
-    if (!this.shownByServer(sessionId)) return;
-    try {
-      await this.workspaces.readSession(sessionId);
-    } catch (error) {
-      if (this.activeSessionId() !== sessionId) return;
-      if (!isNotFoundError(error)) return;
-      this.workspaces.forgetDeletedSession(sessionId);
-    }
   }
 
   /**

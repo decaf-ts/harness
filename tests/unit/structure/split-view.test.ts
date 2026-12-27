@@ -60,6 +60,7 @@ describe("the split of one conversation", () => {
     const keys = [
       "harness.workspace.split.close",
       "harness.workspace.split.closeHint",
+      "harness.workspace.split.closeHintMac",
       "harness.workspace.split.showOther",
       "harness.workspace.split.resize",
       "harness.workspace.split.unsentKept",

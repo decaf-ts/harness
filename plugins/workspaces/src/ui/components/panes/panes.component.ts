@@ -30,6 +30,8 @@ import type { IHarnessWorkspacesPanesTheme } from './theme';
 export const PANE_MIN_WIDTH = 360;
 /** Least region width that shows the two panes: both, and the divider. */
 export const TWO_PANES_MIN_WIDTH = PANE_MIN_WIDTH * 2 + 1;
+/** On a Mac the close keys are others. */
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 /** Where the close keys belong to somebody else. */
 const KEYS_BLOCKED =
   'dialog, [role="dialog"], [role="menu"], [role="listbox"], [data-terminal], .xterm, iframe, [contenteditable="true"]';
@@ -113,6 +115,9 @@ export class DcfHarnessWorkspacesPanesComponent {
     });
   }
 
+  /** Text key of the tooltip of the close button, which says the keys. */
+  protected readonly closeHint = `harness.workspace.split.closeHint${IS_MAC ? 'Mac' : ''}`;
+
   /** Translated text of one key. */
   protected text(key: string): string {
     return this.translate.instant(key);
@@ -128,8 +133,7 @@ export class DcfHarnessWorkspacesPanesComponent {
   /** Closes the focused pane on Ctrl+Alt+W (Cmd+Ctrl+W on a Mac) while two panes exist. */
   protected handleKeydown(event: KeyboardEvent): void {
     if (event.code !== 'KeyW' || event.defaultPrevented || !this.two() || !this.panes.onPage()) return;
-    const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-    const withCommand = isMac ? event.metaKey && event.ctrlKey : event.ctrlKey && event.altKey;
+    const withCommand = IS_MAC ? event.metaKey && event.ctrlKey : event.ctrlKey && event.altKey;
     if (!withCommand || event.getModifierState?.('AltGraph')) return;
     if ((event.target as Element | null)?.closest?.(KEYS_BLOCKED)) return;
     event.preventDefault();

@@ -32,6 +32,7 @@ import type {
 } from '@decaf-ts/harness-chat/shared';
 import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
+import { isNotFoundError } from '../helpers/workspace-activity-model';
 import { errorMessageOf, localStorageOrNull } from '../helpers/workspace-browser';
 import { DcfHarnessDraftsService } from './drafts.service';
 import { DcfHarnessPanesService, routeSelectionOf, workspaceIdOfRoute } from './panes.service';
@@ -273,11 +274,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
     const stopConnected = notices?.onConnected(() => {
       for (const conversation of this.panes.liveConversations()) {
-        const sessionId = conversation.activeSessionId();
-        conversation.turnBeganElsewhere(sessionId);
+        conversation.turnBeganElsewhere(conversation.activeSessionId());
         void conversation.refreshGoal();
-        if (sessionId) void conversation.dropGoneSession(sessionId);
       }
+      for (const { sessionId } of this.panes.paneInfos()) if (sessionId) void this.dropGoneSession(sessionId);
     });
     destroyRef.onDestroy(() => {
       stopNotices?.();
@@ -341,6 +341,24 @@ export class WorkspaceService implements HarnessWorkspacePage {
   /** Drops a conversation that is gone for good from the list and the page. */
   forgetDeletedSession(sessionId: string): void {
     this.panes.forgetSession(sessionId, true);
+  }
+
+  /**
+   * @description On reconnect, treats a 404 of the conversation of a pane as gone for good
+   * @summary A hidden tab hears no notice; when the connection comes back the server is asked once for
+   * the conversation of each pane, also at rest, only when it was {@link shownByServer} before the
+   * question. Any other failure, a failed network included, changes nothing.
+   * @param {string} sessionId - the conversation of a pane when the connection came back.
+   * @return {Promise<void>}
+   */
+  private async dropGoneSession(sessionId: string): Promise<void> {
+    if (!this.shownByServer(sessionId)) return;
+    try {
+      await this.readSession(sessionId);
+    } catch (error) {
+      const open = this.panes.paneInfos().some((pane) => pane.sessionId === sessionId);
+      if (open && isNotFoundError(error)) this.forgetDeletedSession(sessionId);
+    }
   }
 
   /** Sets the worktree choice of the open new conversation of the focused pane. */

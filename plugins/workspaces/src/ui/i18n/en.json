@@ -78,6 +78,7 @@
       "split": {
         "close": "Close pane",
         "closeHint": "Close pane (Ctrl+Alt+W)",
+        "closeHintMac": "Close pane (Cmd+Ctrl+W)",
         "showOther": "Show the other pane",
         "resize": "Resize panes",
         "unsentKept": "What you had not sent is in the new conversation of {workspace}."

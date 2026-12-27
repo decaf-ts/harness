@@ -78,6 +78,7 @@
       "split": {
         "close": "Fechar painel",
         "closeHint": "Fechar painel (Ctrl+Alt+W)",
+        "closeHintMac": "Fechar painel (Cmd+Ctrl+W)",
         "showOther": "Mostrar o outro painel",
         "resize": "Redimensionar painéis",
         "unsentKept": "O que você não enviou está na nova conversa de {workspace}."

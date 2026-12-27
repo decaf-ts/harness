@@ -58,6 +58,8 @@ export class WorkspacePage {
   /** The routes of the server; a case may replace one. */
   readonly api: any;
   notify!: (notice: { type: string; sessionId?: string; workspaceId?: string }) => void;
+  /** The connection is back after a drop or a hidden tab. */
+  reconnect!: () => void;
   router!: Router;
   page!: WorkspaceService;
   panes!: DcfHarnessPanesService;
@@ -121,6 +123,7 @@ export class WorkspacePage {
     };
     // What a case does not name answers nothing.
     this.api = new Proxy(known, {
+      set: (target, key: string, value) => ((target[key] = value), true),
       get: (target, key: string) => (key in target ? target[key] : key === 'then' ? undefined : (target[key] = vi.fn(async () => null))),
     });
     vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
@@ -179,7 +182,7 @@ export class WorkspacePage {
           provide: HARNESS_WORKSPACE_NOTICES,
           useValue: {
             onNotice: (listener: any) => ((this.notify = listener), () => undefined),
-            onConnected: () => () => undefined,
+            onConnected: (listener: any) => ((this.reconnect = listener), () => undefined),
           },
         },
         { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
