@@ -14,6 +14,21 @@ import type {
   SkillCatalogEntry,
   UpdateAgentProfileRequest,
 } from "@decaf-ts/harness/shared";
+import type {
+  AddAgentHierarchyNodeRequest,
+  AgentHierarchyView,
+  AgenticCancelResult,
+  AgenticRunRequest,
+  AgenticRunView,
+  AgenticSessionEvent,
+  CreateAgentHierarchyRequest,
+  ReorderAgentHierarchyRequest,
+  ResolvedAgentHierarchy,
+  UpdateAgentHierarchyNodeRequest,
+  UpdateAgentHierarchyRequest,
+  WorkspaceApprovalRequest,
+  WorkspaceView,
+} from "@decaf-ts/harness-core/ui/common";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   AgentApprovalAccess,
@@ -128,6 +143,94 @@ export class AgentsClient implements AgentsTransport {
 
   approvalAccess(): Promise<AgentApprovalAccess> {
     return this.request("GET", "/approvals/access");
+  }
+
+  hierarchies(filter?: {
+    namespace?: string;
+    ownerId?: string;
+    rootAgentId?: string;
+  }): Promise<AgentHierarchyView[]> {
+    const params = new URLSearchParams();
+    if (filter?.namespace) params.set("namespace", filter.namespace);
+    if (filter?.ownerId) params.set("ownerId", filter.ownerId);
+    if (filter?.rootAgentId) params.set("rootAgentId", filter.rootAgentId);
+    const query = params.toString();
+    return this.request("GET", query ? `/hierarchies?${query}` : "/hierarchies");
+  }
+
+  hierarchy(id: string): Promise<AgentHierarchyView> {
+    return this.request("GET", `/hierarchies/${encodeURIComponent(id)}`);
+  }
+
+  createHierarchy(body: CreateAgentHierarchyRequest): Promise<AgentHierarchyView> {
+    return this.request("POST", "/hierarchies", body);
+  }
+
+  updateHierarchy(id: string, body: UpdateAgentHierarchyRequest): Promise<AgentHierarchyView> {
+    return this.request("PATCH", `/hierarchies/${encodeURIComponent(id)}`, body);
+  }
+
+  deleteHierarchy(id: string): Promise<{ id: string; removed: boolean }> {
+    return this.request("DELETE", `/hierarchies/${encodeURIComponent(id)}`);
+  }
+
+  addHierarchyNode(id: string, body: AddAgentHierarchyNodeRequest): Promise<AgentHierarchyView> {
+    return this.request("POST", `/hierarchies/${encodeURIComponent(id)}/nodes`, body);
+  }
+
+  updateHierarchyNode(
+    id: string,
+    nodeId: string,
+    body: UpdateAgentHierarchyNodeRequest
+  ): Promise<AgentHierarchyView> {
+    return this.request(
+      "PATCH",
+      `/hierarchies/${encodeURIComponent(id)}/nodes/${encodeURIComponent(nodeId)}`,
+      body
+    );
+  }
+
+  removeHierarchyNode(id: string, nodeId: string): Promise<AgentHierarchyView> {
+    return this.request(
+      "DELETE",
+      `/hierarchies/${encodeURIComponent(id)}/nodes/${encodeURIComponent(nodeId)}`
+    );
+  }
+
+  reorderHierarchyNodes(id: string, body: ReorderAgentHierarchyRequest): Promise<AgentHierarchyView> {
+    return this.request("POST", `/hierarchies/${encodeURIComponent(id)}/nodes/reorder`, body);
+  }
+
+  resolveHierarchy(id: string): Promise<ResolvedAgentHierarchy> {
+    return this.request("GET", `/hierarchies/${encodeURIComponent(id)}/resolve`);
+  }
+
+  startRun(body: AgenticRunRequest, approval?: AgentApprovalHeaders): Promise<AgenticRunView> {
+    return this.request("POST", "/agents/runs", body, approval);
+  }
+
+  run(runId: string): Promise<AgenticRunView> {
+    return this.request("GET", `/agents/runs/${encodeURIComponent(runId)}`);
+  }
+
+  cancelRun(runId: string, reason?: string): Promise<AgenticCancelResult> {
+    return this.request(
+      "POST",
+      `/agents/runs/${encodeURIComponent(runId)}/cancel`,
+      reason ? { reason } : {}
+    );
+  }
+
+  sessionEvents(sessionId: string): Promise<AgenticSessionEvent[]> {
+    return this.request("GET", `/sessions/${encodeURIComponent(sessionId)}/events`);
+  }
+
+  sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]> {
+    return this.request("GET", `/sessions/${encodeURIComponent(sessionId)}/approvals`);
+  }
+
+  workspaces(): Promise<WorkspaceView[]> {
+    return this.request("GET", "/workspaces");
   }
 
   private path(id: string): string {

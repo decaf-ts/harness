@@ -1,0 +1,279 @@
+        @if (!hierarchy().nodes.length) {
+        <p [class]="theme.emptyText" role="status" aria-live="polite">
+          {{ "agents.tree.tree.empty" | translate }}
+        </p>
+        } @else {
+        <p [class]="theme.graphHint" [id]="hintId">
+          {{ "agents.tree.resolved.hint" | translate }}
+        </p>
+        <div [class]="theme.graphLayout">
+          <div
+            [class]="theme.graphScroll"
+            data-slot="graphscroll"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'agents.tree.tree.label' | translate"
+            [attr.aria-describedby]="hintId"
+          >
+            <div
+              [class]="theme.graph"
+              data-testid="hierarchy-graph"
+              [ngStyle]="{ width: editGraph().width + 'px', height: editGraph().height + 'px' }"
+            >
+              <svg
+                [class]="theme.graphWires"
+                [attr.width]="editGraph().width"
+                [attr.height]="editGraph().height"
+                aria-hidden="true"
+                focusable="false"
+              >
+                @for (edge of editGraph().edges; track edge.id) {
+                <path
+                  [class]="theme.graphWire"
+                  data-testid="hierarchy-edge"
+                  [attr.data-from]="edge.from"
+                  [attr.data-to]="edge.to"
+                  [attr.d]="edge.path"
+                ></path>
+                }
+              </svg>
+              <ul
+                [class]="theme.graphNodes"
+                role="tree"
+                [attr.aria-label]="'agents.tree.tree.label' | translate"
+              >
+                @for (item of editGraph().nodes; track item.node.id) {
+                <li
+                  role="treeitem"
+                  [class]="nodeClass(item)"
+                  [attr.aria-level]="item.depth + 1"
+                  [attr.aria-selected]="isSelected(item)"
+                  [attr.data-testid]="'hierarchy-node'"
+                  [attr.data-node-id]="item.node.id"
+                  [attr.data-depth]="item.depth"
+                  [attr.title]="nodeLabel(item.node)"
+                  [ngStyle]="{
+                          left: item.x + 'px',
+                          top: item.y + 'px',
+                          width: item.width + 'px',
+                          height: item.height + 'px'
+                        }"
+                  tabindex="0"
+                  (click)="select(item.node)"
+                  (keydown.enter)="select(item.node)"
+                  (keydown.space)="select(item.node); $event.preventDefault()"
+                >
+                  <span [class]="theme.graphNodeHead">
+                    <span [class]="theme.graphNodeLabel"
+                      >{{ nodeLabel(item.node) }}</span
+                    >
+                    @if (!item.node.parentNodeId) {
+                    <span [class]="theme.badgeRoot">
+                      {{ "agents.tree.tree.root" | translate }}
+                    </span>
+                    } @if (item.node.instructions) {
+                    <span
+                      [class]="theme.badge"
+                      [attr.data-testid]="'hierarchy-node-has-instructions'"
+                      [attr.data-node-id]="item.node.id"
+                    >
+                      {{ "agents.tree.tree.instructionsBadge" |
+                      translate }}
+                    </span>
+                    }
+                  </span>
+                  <span [class]="theme.graphNodeMeta">
+                    {{ agentName(item.node.agentProfileId) }}
+                  </span>
+                  <span [class]="theme.graphNodeInstructions">
+                    {{ item.node.instructions ||
+                    ("agents.tree.resolved.noInstructions" |
+                    translate) }}
+                  </span>
+                </li>
+                }
+              </ul>
+            </div>
+          </div>
+          <aside
+            [class]="theme.detail"
+            role="region"
+            data-testid="hierarchy-node-panel"
+            [attr.aria-label]="'agents.tree.resolved.detail.label' | translate"
+          >
+            @if (selectedNode(); as detail) {
+            <h3 [class]="theme.detailTitle">{{ nodeLabel(detail) }}</h3>
+            <dl [class]="theme.detailList">
+              <dt [class]="theme.detailTerm">
+                {{ "agents.tree.resolved.detail.agent" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">
+                {{ agentName(detail.agentProfileId) }}
+              </dd>
+              <dt [class]="theme.detailTerm">
+                {{ "agents.tree.resolved.detail.depth" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.depth }}</dd>
+              <dt [class]="theme.detailTerm">
+                {{ "agents.tree.resolved.detail.instructions" |
+                translate }}
+              </dt>
+              <dd [class]="theme.detailValue">
+                {{ detail.instructions ||
+                ("agents.tree.resolved.noInstructions" | translate)
+                }}
+              </dd>
+            </dl>
+            <div [class]="theme.formActions">
+              @if (detail.parentNodeId) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="hierarchy-node-up"
+                [attr.data-node-id]="detail.id"
+                [disabled]="!canMove(detail, -1) || busy()"
+                [ariaLabel]="'agents.tree.tree.moveUp' | translate"
+                (clickEvent)="move(detail, -1)"
+              >
+                ↑
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="hierarchy-node-down"
+                [attr.data-node-id]="detail.id"
+                [disabled]="!canMove(detail, 1) || busy()"
+                [ariaLabel]="'agents.tree.tree.moveDown' | translate"
+                (clickEvent)="move(detail, 1)"
+              >
+                ↓
+              </ngx-decaf-button>
+              }
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.button + ' ' + theme.buttonSmall"
+                data-testid="hierarchy-node-instructions"
+                [attr.data-node-id]="detail.id"
+                (clickEvent)="toggleInstructions(detail)"
+              >
+                {{ "agents.tree.tree.instructions" | translate }}
+              </ngx-decaf-button>
+              @if (detail.parentNodeId) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.buttonDanger + ' ' + theme.buttonSmall"
+                data-testid="hierarchy-node-remove"
+                [attr.data-node-id]="detail.id"
+                [disabled]="busy()"
+                (clickEvent)="requestRemoveNode(detail.id)"
+              >
+                {{ "agents.tree.tree.remove" | translate }}
+              </ngx-decaf-button>
+              }
+            </div>
+
+            @if (pendingRemoveNodeId() === detail.id) {
+            <div
+              [class]="theme.confirm + ' ' + theme.confirmInline"
+              role="group"
+              [attr.aria-label]="'agents.tree.remove.aria' | translate"
+            >
+              <p [class]="theme.confirmText">
+                {{ "agents.tree.remove.prompt" | translate }}
+              </p>
+              <div [class]="theme.confirmActions">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.buttonDanger"
+                  data-testid="hierarchy-node-remove-confirm"
+                  [attr.data-node-id]="detail.id"
+                  [disabled]="busy()"
+                  (clickEvent)="confirmRemoveNode(detail.id)"
+                >
+                  {{ "agents.tree.remove.confirm" | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button"
+                  data-testid="hierarchy-node-remove-cancel"
+                  (clickEvent)="cancelRemove()"
+                >
+                  {{ "agents.tree.action.cancel" | translate }}
+                </ngx-decaf-button>
+              </div>
+            </div>
+            } @if (editingNodeId() === detail.id) {
+            <form novalidate
+              [class]="theme.nodeEditor"
+              (submit)="$event.preventDefault(); saveNode(detail.id)"
+            >
+              <div [class]="theme.field">
+                <ngx-decaf-label
+                  [for]="fieldId('node-label-' + detail.id)"
+                  [label]="'agents.tree.field.label'"
+                ></ngx-decaf-label>
+                <ngx-decaf-input
+                  type="text"
+                  [for]="fieldId('node-label-' + detail.id)"
+                  [name]="'nodeLabel'"
+                  [className]="theme.input"
+                  [attr.data-testid]="'hierarchy-node-label-input'"
+                  [attr.data-node-id]="detail.id"
+                  [value]="labelDraft()"
+                  (inputEvent)="labelDraft.set(valueOf($event))"
+                ></ngx-decaf-input>
+              </div>
+              <div [class]="theme.field">
+                <ngx-decaf-label
+                  [for]="fieldId('node-instructions-' + detail.id)"
+                  [label]="'agents.tree.field.instructions'"
+                ></ngx-decaf-label>
+                <ngx-decaf-text-area
+                  [rows]="3"
+                  [for]="fieldId('node-instructions-' + detail.id)"
+                  [name]="'nodeInstructions'"
+                  [className]="theme.input"
+                  [attr.data-testid]="'hierarchy-node-instructions-input'"
+                  [attr.data-node-id]="detail.id"
+                  [value]="instructionsDraft()"
+                  (inputEvent)="instructionsDraft.set(valueOf($event))"
+                ></ngx-decaf-text-area>
+              </div>
+              <div [class]="theme.formActions">
+                <ngx-decaf-button
+                  type="submit"
+                  [unstyled]="true"
+                  [className]="theme.buttonPrimary"
+                  data-testid="hierarchy-node-save"
+                  [attr.data-node-id]="detail.id"
+                  [disabled]="busy()"
+                >
+                  {{ "agents.tree.action.save" | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button"
+                  data-testid="hierarchy-node-editor-cancel"
+                  (clickEvent)="cancelEditor()"
+                >
+                  {{ "agents.tree.action.cancel" | translate }}
+                </ngx-decaf-button>
+              </div>
+            </form>
+            } } @else {
+            <p [class]="theme.emptyText">
+              {{ "agents.tree.resolved.detail.empty" | translate }}
+            </p>
+            }
+          </aside>
+        </div>
+        }

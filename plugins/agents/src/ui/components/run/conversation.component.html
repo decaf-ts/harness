@@ -1,0 +1,84 @@
+    <section
+      [class]="theme.panel + ' ' + theme.conversation"
+      [attr.aria-label]="'agents.run.conversation.title' | translate"
+      data-testid="agentic-conversation"
+    >
+      <header [class]="theme.conversationHead">
+        <h2 [class]="theme.panelTitle">
+          {{ 'agents.run.conversation.title' | translate }}
+        </h2>
+        @if (selectedSession(); as selected) {
+        <span
+          [class]="theme.conversationMeta"
+          data-testid="agentic-conversation-meta"
+        >
+          {{ selected.label }} · {{ selected.agentId }} · {{
+          'agents.run.tree.depth' | translate }} {{ selected.depth
+          }}
+        </span>
+        }
+      </header>
+
+      <div
+        #transcriptEl
+        [class]="theme.transcript"
+        data-testid="agentic-transcript"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+      >
+        @if (loading()) {
+        <p [class]="theme.empty" role="status" aria-live="polite">
+          {{ 'agents.run.conversation.loading' | translate }}
+        </p>
+        } @else if (!transcript().length) {
+        <p
+          [class]="theme.empty"
+          role="status" aria-live="polite"
+          data-testid="agentic-transcript-empty"
+        >
+          {{ 'agents.run.conversation.empty' | translate }}
+        </p>
+        } @for (entry of transcript(); track entry.id) { @switch (entry.kind) {
+        @case ('message') {
+        <article
+          [class]="theme.messageRoleTone[entry.role ?? 'assistant'] || theme.message"
+          [attr.data-role]="entry.role"
+          data-testid="agentic-message"
+        >
+          <span [class]="theme.role">{{ roleKey(entry) | translate }}</span>
+          <p [class]="theme.text">{{ entry.text }}</p>
+        </article>
+        } @case ('tool-call') {
+        <div [class]="theme.tool" data-testid="agentic-tool-call">
+          <span [class]="theme.role">
+            {{ 'agents.run.tool.call' | translate }} · {{ entry.name
+            }}
+          </span>
+          @if (entry.text) {
+          <pre [class]="theme.pre">{{ entry.text }}</pre>
+          }
+        </div>
+        } @case ('tool-result') {
+        <div [class]="theme.toolResult" data-testid="agentic-tool-result">
+          <span [class]="theme.role">
+            {{ 'agents.run.tool.result' | translate }} · {{
+            entry.name }}
+          </span>
+          @if (entry.text) {
+          <pre [class]="theme.pre">{{ entry.text }}</pre>
+          }
+        </div>
+        } @case ('delegation') {
+        <p [class]="theme.marker" data-testid="agentic-delegation-marker">
+          {{ 'agents.run.delegation.marker' | translate }} {{
+          entry.text }}
+        </p>
+        } @case ('status') {
+        <p [class]="theme.markerStatus" data-testid="agentic-child-status">
+          {{ 'agents.run.child.status' | translate }}: {{
+          childStatusKey(entry.status ?? entry.text) | translate }}
+        </p>
+        } } }
+      </div>
+    </section>

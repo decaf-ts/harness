@@ -1428,6 +1428,8 @@ export interface AgenticRunView {
   rootAgentId: string;
   status: AgenticRunStatus;
   hierarchyId?: string;
+  /** Name of the persisted hierarchy (team) the run resolved, when one was used. */
+  hierarchyName?: string;
   usage: AgenticRunUsage;
   budget: AgenticRunBudget;
   sessions: AgenticSessionMeta[];
@@ -1452,6 +1454,9 @@ export interface AgenticRunRequest {
   budget?: AgenticRunBudgetInput;
   childAgentIds?: string[];
   hierarchyId?: string;
+  /** Workspace the conversation of the run works in; resolved by the server before the run starts. */
+  workspaceId?: string;
+  projectId?: string;
   label?: string;
   wait?: boolean;
 }

@@ -103,13 +103,13 @@ describe('harness.ai i18n', () => {
     expect({ key: offenders(CATALOG_PT), hasDoubleBrace: false }).toEqual({ key: [], hasDoubleBrace: false });
   });
 
-  it('interpolates the hierarchy delete prompt with the production parser in en and pt', () => {
+  it('interpolates a plugin toast with the production parser in en and pt', () => {
     const parser = new I18nParser();
-    expect(parser.interpolate(CATALOG_EN['harness.studio.hierarchy.delete.prompt'], { name: 'Agent' })).toEqual(
-      'Delete "Agent" and all of its nodes? This cannot be undone.'
+    expect(parser.interpolate(CATALOG_EN['main.pluginEnabledToast'], { name: 'Agent' })).toEqual(
+      'Plugin Agent enabled.'
     );
-    expect(parser.interpolate(CATALOG_PT['harness.studio.hierarchy.delete.prompt'], { name: 'Agent' })).toEqual(
-      'Eliminar "Agent" e todos os seus nós? Esta ação é irreversível.'
+    expect(parser.interpolate(CATALOG_PT['main.pluginEnabledToast'], { name: 'Agent' })).toEqual(
+      'Plugin Agent ativado.'
     );
   });
 

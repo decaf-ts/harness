@@ -679,7 +679,9 @@ export class AgenticRunService extends Service {
           rootAgentId,
           prompt,
           budget,
-          ...(hierarchy ? { hierarchyId: hierarchy.hierarchyId } : {}),
+          ...(hierarchy
+            ? { hierarchyId: hierarchy.hierarchyId, hierarchyName: hierarchy.resolved.name }
+            : {}),
           session: rootMeta,
           startedAt: now,
         },
@@ -1573,6 +1575,7 @@ export class AgenticRunService extends Service {
       budgetExceeded: state.budgetExceeded,
       childCount: state.childCount,
       hierarchyId: state.hierarchy?.hierarchyId,
+      hierarchyName: state.hierarchy?.resolved.name,
       sessions: [...state.sessions.values()],
       content: extra.content,
       error: extra.error,
@@ -1614,7 +1617,9 @@ export class AgenticRunService extends Service {
       rootSessionId: state.rootSessionId,
       rootAgentId: state.rootAgentId,
       status: state.status,
-      ...(state.hierarchy ? { hierarchyId: state.hierarchy.hierarchyId } : {}),
+      ...(state.hierarchy
+        ? { hierarchyId: state.hierarchy.hierarchyId, hierarchyName: state.hierarchy.resolved.name }
+        : {}),
       usage: { ...state.usage },
       budget: state.budget,
       sessions: [...state.sessions.values()].sort(compareSessionMeta),
@@ -1721,6 +1726,7 @@ export class AgenticRunService extends Service {
         rootAgentId: rootMeta.agentId,
         status,
         hierarchyId: optionalText(start.payload?.hierarchyId),
+        hierarchyName: optionalText(start.payload?.hierarchyName),
         usage,
         budget,
         sessions: [...meta.values()].sort(compareSessionMeta),

@@ -113,13 +113,13 @@ function stringField(record: Record<string, unknown> | undefined, field: string)
  * @summary A run or child stopped from its conversation is stored as
  * `cancelled`; the screen labels it as stopped, as the reference does.
  * @param {string} status - the status recorded by the run.
- * @return {string} the `harness.studio.agentic.status.*` key.
+ * @return {string} the `agents.run.status.*` key.
  * @function agenticStatusKey
  * @category Harness UI
  * @memberOf module:for-angular/harness-ui/studio
  */
 export function agenticStatusKey(status: string): string {
-  return `harness.studio.agentic.status.${status === 'cancelled' ? 'stopped' : status}`;
+  return `agents.run.status.${status === 'cancelled' ? 'stopped' : status}`;
 }
 
 /**

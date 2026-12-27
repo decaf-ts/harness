@@ -36,12 +36,16 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   trailing contextual arguments and `logCtx`.
 - `src/ui/`: the agent screens, compiled from source and left out of the `tsc` build. `plugin.ts`
   (`AgentsPlugin`) declares the settings section `agents.settings` with the layout
-  `layout/AgentsTabsLayoutModel.ts` (tabs Agents and Limits; Team comes with slice 5), its texts
+  `layout/AgentsTabsLayoutModel.ts` (three tabs: Agents, Team, Limits), its texts
   (`i18n/{en,pt}.json`, under `agents.*`) and the settings model `AgentsSettings` for the Limits
   tab; `shell.ts` is the light entry (`@decaf-ts/harness-agents/ui/shell`), `public-api.ts` the
-  full one (`@decaf-ts/harness-agents/ui`).
+  full one (`@decaf-ts/harness-agents/ui`). The team-run screen is also mounted by the
+  application at `/studio/team-run` through `src/frontend/src/app/pages/team-run/TeamRunPageModel.ts`
+  (no guard), the one import of the plugin outside `plugins/agents` allowed by
+  `tests/unit/structure/plugin-list.test.ts`.
 - `src/ui/layout/`: `AgentsLayoutModel` (tab Agents: heading, list on the left, pane on the right,
-  create window), `AgentsLimitsModel` (tab Limits: the cards "Team run" and "Test" through
+  create window), `AgentsTeamLayoutModel` (tab Team: `DcfHarnessAgentsTreeComponent`),
+  `AgentsLimitsModel` (tab Limits: the cards "Team run" and "Test" through
   `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`) and `AgentsTabsLayoutModel`.
 - `src/ui/components/`: `list` (agents grouped by department, search, keyboard tabs, states),
   `pane` (header, form and save notice of the selected agent; header and status are parts of the
@@ -55,10 +59,16 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   diff of the core from the chosen version to the draft; restore copies the version onto the draft
   only and a wide mode asks for the approval secret first) and `bench` (the draft on screen, cost
   warning before, provider, model, tokens and cost of the answer, and a note when a reserve
-  answered), the hierarchy and run pages (slice 5 replaces them with `tree` and `run`). No route
-  draws the hierarchy or run pages today. Every window stores its whole content in one `PATCH`
-  through `state.save()`, closes on Cancel without a question, and asks (`helpers/confirm.ts`,
-  `presentModalConfirm`) on Escape, the mask or the close button when something changed.
+  answered), `tree` (Team tab: `tree.component` owns the list, create/metadata/delete and discards;
+  `graph.component` draws the editable places graph from `helpers/tree.ts` and emits reorder/save/
+  remove; `resolved.component` draws the resolved preview with "Run this team" to
+  `/studio/team-run?team=<id>`), and `run` (team-run screen: `run.component` chooses the team of
+  the address, its root as orchestrator, asks and sends the workspace, starts/stops, follows the
+  run by `HARNESS_PAGE_UPDATES`, shows state, tokens, waiting approvals with a link to the
+  conversation, and asks for the PIN or credential on a `401`; `conversation.component` draws the
+  transcript). Every window stores its whole content in one `PATCH` through `state.save()`, closes
+  on Cancel without a question, and asks (`helpers/confirm.ts`, `presentModalConfirm`) on Escape,
+  the mask or the close button when something changed.
 - `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
   selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`), the tool roster
   and skill catalogue of the windows and the saves through `DcfHarnessSettingsSaveQueueService`,
@@ -69,10 +79,13 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   published versions, the draft test (waits for a save on its way first) and restore.
 - `src/ui/helpers/`: `values.ts` (`textOf`, `initialsOf`, `reasonOf`), `theme.ts`, `list.ts`
   (search and grouping), `confirm.ts` (the discard question), `versions.ts` (the text of a version
-  for the diff).
+  for the diff), `tree.ts` (graph layout: positions only), `run.ts` (transcript entries, delegation
+  tree and status keys).
 - `src/ui/transport/`: `AGENTS_TRANSPORT` (`AgentsTransport`), the one place the screens reach the
-  server; the types are those of `@decaf-ts/harness/shared` and `src/shared/contracts.ts` (the
-  roster, versions, restore, test, tools, skills, teams, settings and approval access).
+  server; the types are those of `@decaf-ts/harness/shared`, `src/shared/contracts.ts` and the core
+  common types of hierarchies, runs, sessions and workspaces (the roster, versions, restore, test,
+  tools, skills, teams, settings, approval access, hierarchies and their nodes, resolve, runs
+  start/read/cancel, session events and approvals, workspaces).
 - Texts in `i18n/{en,pt}.json` use single braces `{name}` for interpolation.
 - `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button) and `AgentsSettingsHandler`
   (`HarnessSettingsHandler` for the Limits cards: numbers converted, blank ones left out).

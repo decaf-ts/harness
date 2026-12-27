@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 
-import { HarnessAgenticRunPage } from './harness-agentic-run.page';
+import { DcfHarnessAgentsRunComponent } from './run.component';
+import { AGENTS_TRANSPORT } from '../../transport/agents.transport';
+import { storyTransport } from '../../testing/story-transport';
+import pluginEn from '../../i18n/en.json';
+import pluginPt from '../../i18n/pt.json';
 import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import type { AgenticSessionMeta } from '@decaf-ts/harness-core/ui/common';
+import { HarnessError } from '@decaf-ts/harness/shared';
 import { en, pt } from '@harness/testing/catalogs';
 import { agentProfileView, agenticRunView, agenticSessionEvent } from '@harness/testing/harness-fixtures';
 import {
@@ -18,10 +23,12 @@ import {
   settleFixture,
 } from '@harness/testing/harness-ui-testing';
 
-const EN = en as unknown as { harness: { studio: { agentic: unknown } } };
-const PT = pt as unknown as { harness: { studio: { agentic: unknown } } };
+const appEn = en as any;
+const appPt = pt as any;
+const EN = { ...appEn, agents: pluginEn.agents };
+const PT = { ...appPt, agents: pluginPt.agents };
 
-function valueOf(catalog: { harness: { studio: { agentic: unknown } } }, path: string): string {
+function valueOf(catalog: unknown, path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], catalog) as string;
 }
 
@@ -53,8 +60,11 @@ const SESSIONS: AgenticSessionMeta[] = [
   },
 ];
 
-describe('HarnessAgenticRunPage', () => {
+describe('DcfHarnessAgentsRunComponent', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
+  let approvals: Array<Record<string, unknown>>;
+  let access: { secret: 'pin' | 'token' | null; pinLength?: number };
+  let startRunSpy: ReturnType<typeof vi.fn>;
   let updates: {
     observed: Array<{ name: string; id: string; changed: (data?: unknown) => void }>;
     stop: ReturnType<typeof vi.fn>;
@@ -63,6 +73,10 @@ describe('HarnessAgenticRunPage', () => {
   beforeEach(() => {
     api = createFakeHarnessApi();
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Orchestrator' })]));
+    approvals = [];
+    access = { secret: null };
+    startRunSpy = vi.fn((body: unknown) => firstValueFrom(api.startAgenticRun(body as never)));
+    const transport = storyTransport(api);
     updates = {
       observed: [],
       stop: vi.fn(),
@@ -74,9 +88,18 @@ describe('HarnessAgenticRunPage', () => {
     } as never;
 
     TestBed.configureTestingModule({
-      imports: [HarnessAgenticRunPage],
+      imports: [DcfHarnessAgentsRunComponent],
       providers: [
         ...harnessTestProviders(api),
+        {
+          provide: AGENTS_TRANSPORT,
+          useValue: {
+            ...transport,
+            startRun: startRunSpy,
+            sessionApprovals: async () => approvals,
+            approvalAccess: async () => access,
+          },
+        },
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
         provideTranslateService(),
         provideRouter([]),
@@ -86,25 +109,25 @@ describe('HarnessAgenticRunPage', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setDefaultLang('en');
     translate.use('en');
-    translate.setTranslation('en', en, true);
+    translate.setTranslation('en', EN as never, true);
   });
 
   afterEach(() => {
     TestBed.resetTestingModule();
   });
 
-  function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessAgenticRunPage> {
-    return mountHarness(HarnessAgenticRunPage, inputs);
+  function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnessAgentsRunComponent> {
+    return mountHarness(DcfHarnessAgentsRunComponent, inputs);
   }
 
   /** Lets the updates read settle, then runs change detection. */
-  async function settle(fixture: ComponentFixture<HarnessAgenticRunPage>): Promise<void> {
+  async function settle(fixture: ComponentFixture<DcfHarnessAgentsRunComponent>): Promise<void> {
     for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
     fixture.detectChanges();
     await settleFixture(fixture);
   }
 
-  function byTestId(fixture: ComponentFixture<HarnessAgenticRunPage>, id: string): HTMLElement | null {
+  function byTestId(fixture: ComponentFixture<DcfHarnessAgentsRunComponent>, id: string): HTMLElement | null {
     return harnessRoot(fixture).querySelector(`[data-testid="${id}"]`);
   }
 
@@ -115,11 +138,11 @@ describe('HarnessAgenticRunPage', () => {
     return control!;
   }
 
-  function button(fixture: ComponentFixture<HarnessAgenticRunPage>, id: string): HTMLButtonElement {
+  function button(fixture: ComponentFixture<DcfHarnessAgentsRunComponent>, id: string): HTMLButtonElement {
     return innerButton(byTestId(fixture, id), id);
   }
 
-  function delegationButton(fixture: ComponentFixture<HarnessAgenticRunPage>, sessionId: string): HTMLButtonElement {
+  function delegationButton(fixture: ComponentFixture<DcfHarnessAgentsRunComponent>, sessionId: string): HTMLButtonElement {
     const item = harnessRoot(fixture).querySelector(`[role="treeitem"][data-session-id="${sessionId}"]`) as HTMLElement;
     const host = item.querySelector('[data-testid="agentic-delegation"]') as HTMLElement | null;
     return innerButton(host, 'agentic-delegation');
@@ -131,16 +154,17 @@ describe('HarnessAgenticRunPage', () => {
     expect(byTestId(fixture, 'studio-agentic-page')).not.toBeNull();
     const idle = byTestId(fixture, 'agentic-idle');
     expect(idle).not.toBeNull();
-    expect(normalizeText(idle!.textContent)).toBe(t('harness.studio.agentic.tree.empty'));
+    expect(normalizeText(idle!.textContent)).toBe(t('agents.run.tree.empty'));
     const status = byTestId(fixture, 'agentic-status');
     expect(status?.getAttribute('data-status')).toBe('idle');
-    expect(normalizeText(status?.textContent)).toBe(t('harness.studio.agentic.status.idle'));
+    expect(normalizeText(status?.textContent)).toBe(t('agents.run.status.idle'));
 
     await expectNoAxeViolations(harnessRoot(fixture));
   });
 
   it('starts a run and shows the running status', async () => {
     const fixture = mount();
+    await settle(fixture);
     fixture.componentInstance.request.set('Summarise the repository');
     fixture.detectChanges();
 
@@ -155,7 +179,7 @@ describe('HarnessAgenticRunPage', () => {
     });
     const status = byTestId(fixture, 'agentic-status');
     expect(status?.getAttribute('data-status')).toBe('running');
-    expect(normalizeText(status?.textContent)).toBe(t('harness.studio.agentic.status.running'));
+    expect(normalizeText(status?.textContent)).toBe(t('agents.run.status.running'));
     expect(byTestId(fixture, 'agentic-error')).toBeNull();
   });
 
@@ -276,6 +300,7 @@ describe('HarnessAgenticRunPage', () => {
 
   it('cancels a running run through the stop button', async () => {
     const fixture = mount();
+    await settle(fixture);
     fixture.componentInstance.request.set('Do the work');
     fixture.detectChanges();
     button(fixture, 'agentic-run').click();
@@ -290,11 +315,11 @@ describe('HarnessAgenticRunPage', () => {
     expect(api.cancelAgenticRun).toHaveBeenCalledWith('run-1', expect.stringContaining('cancelled'));
     const status = byTestId(fixture, 'agentic-status');
     expect(status?.getAttribute('data-status')).toBe('cancelled');
-    expect(normalizeText(status?.textContent)).toBe(t('harness.studio.agentic.status.stopped'));
-    expect(normalizeText(status?.textContent)).not.toBe(t('harness.studio.agentic.status.done'));
-    expect(valueOf(PT, 'harness.studio.agentic.status.stopped')).toBe('Interrompido');
-    expect(valueOf(PT, 'harness.studio.agentic.status.stopped')).not.toBe(
-      valueOf(PT, 'harness.studio.agentic.status.done')
+    expect(normalizeText(status?.textContent)).toBe(t('agents.run.status.stopped'));
+    expect(normalizeText(status?.textContent)).not.toBe(t('agents.run.status.done'));
+    expect(valueOf(PT, 'agents.run.status.stopped')).toBe('Interrompido');
+    expect(valueOf(PT, 'agents.run.status.stopped')).not.toBe(
+      valueOf(PT, 'agents.run.status.done')
     );
   });
 
@@ -316,7 +341,7 @@ describe('HarnessAgenticRunPage', () => {
 
     const marker = byTestId(fixture, 'agentic-delegation-state-s-child-a');
     expect(marker?.getAttribute('data-status')).toBe('cancelled');
-    expect(normalizeText(marker?.textContent)).toBe(t('harness.studio.agentic.status.stopped'));
+    expect(normalizeText(marker?.textContent)).toBe(t('agents.run.status.stopped'));
   });
 
   it('renders an error state when the run view carries an error', async () => {
@@ -374,18 +399,111 @@ describe('HarnessAgenticRunPage', () => {
     expect(byTestId(fixture, 'agentic-error')).toBeNull();
     expect(byTestId(fixture, 'agentic-status')?.getAttribute('data-status')).toBe('done');
     expect(normalizeText(byTestId(fixture, 'agentic-status')?.textContent)).toBe(
-      t('harness.studio.agentic.status.done')
+      t('agents.run.status.done')
     );
   });
 
-  it('never renders a raw harness.studio.agentic translation key', async () => {
+  it('never renders a raw agents.run translation key', async () => {
     const fixture = mount({ runId: 'run-9' });
     await settle(fixture);
     const rendered = harnessRoot(fixture).textContent ?? '';
 
-    expect(rendered).not.toContain('harness.studio.agentic.');
-    expect(rendered).toContain(t('harness.studio.agentic.title'));
-    expect(rendered).toContain(t('harness.studio.agentic.tree.title'));
-    expect(rendered).toContain(t('harness.studio.agentic.conversation.title'));
+    expect(rendered).not.toContain('agents.run.');
+    expect(rendered).toContain(t('agents.run.title'));
+    expect(rendered).toContain(t('agents.run.tree.title'));
+    expect(rendered).toContain(t('agents.run.conversation.title'));
+  });
+
+  it('runs the team of the address', async () => {
+    api.agents.mockReturnValue(
+      of([
+        agentProfileView({ id: 'agent-root', name: 'Orchestrator' }),
+        agentProfileView({ id: 'agent-other', name: 'Other' }),
+      ])
+    );
+    api.hierarchy.mockReturnValue(
+      of({
+        id: 'hierarchy-ops',
+        name: 'Ops team',
+        rootAgentId: 'agent-root',
+        maxDepth: 2,
+        maxNodes: 8,
+        revision: 1,
+        nodeCount: 1,
+        createdAt: 0,
+        updatedAt: 0,
+        nodes: [],
+      } as never)
+    );
+    api.workspaces.mockReturnValue(
+      of([{ workspaceId: 'ws-1', title: 'Project one', path: '/tmp/project', sessionIds: [], createdAt: '', updatedAt: '' }])
+    );
+    const running = agenticRunView({
+      runId: 'run-7',
+      rootSessionId: 's-root',
+      rootAgentId: 'agent-root',
+      hierarchyId: 'hierarchy-ops',
+      hierarchyName: 'Ops team',
+      status: 'running',
+      sessions: [SESSIONS[0]],
+    });
+    api.startAgenticRun.mockReturnValue(of(running));
+    api.agenticRun.mockReturnValue(of(running));
+    api.sessionEvents.mockReturnValue(of([]));
+    approvals = [{ id: 'ap-1', tool: 'shell', reason: 'Runs a command', sessionId: 's-child-a', createdAt: 1 }];
+
+    const fixture = mount({ team: 'hierarchy-ops' });
+    await settle(fixture);
+
+    expect(api.hierarchy).toHaveBeenCalledWith('hierarchy-ops');
+    expect(normalizeText(byTestId(fixture, 'agentic-hierarchy')?.textContent)).toContain('Ops team');
+    expect(byTestId(fixture, 'agentic-workspace')).not.toBeNull();
+    fixture.componentInstance.request.set('Do the work');
+    fixture.detectChanges();
+    button(fixture, 'agentic-run').click();
+    await settle(fixture);
+
+    expect(api.startAgenticRun).toHaveBeenCalledWith({
+      rootAgentId: 'agent-root',
+      prompt: 'Do the work',
+      hierarchyId: 'hierarchy-ops',
+      workspaceId: 'ws-1',
+    });
+    const waiting = byTestId(fixture, 'agentic-approvals');
+    expect(waiting).not.toBeNull();
+    expect(normalizeText(waiting!.textContent)).toContain('shell');
+    expect(normalizeText(waiting!.textContent)).toContain('Runs a command');
+    const link = byTestId(fixture, 'agentic-approval-link');
+    expect(link?.getAttribute('href')).toContain('/workspace/ws-1');
+    expect(link?.getAttribute('href')).toContain('session=s-child-a');
+  });
+
+  it('asks for the approval secret when the start is wider than the default', async () => {
+    access = { secret: 'token' };
+    api.startAgenticRun
+      .mockReturnValueOnce(throwError(() => new HarnessError('Approval required', 'ApprovalUnauthorizedError', 401)))
+      .mockReturnValue(of(agenticRunView({ runId: 'run-8', rootSessionId: 's-root', status: 'running' })));
+    api.agenticRun.mockReturnValue(of(agenticRunView({ runId: 'run-8', rootSessionId: 's-root', status: 'running' })));
+    api.sessionEvents.mockReturnValue(of([]));
+
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.request.set('Wide run');
+    fixture.detectChanges();
+    button(fixture, 'agentic-run').click();
+    await settle(fixture);
+
+    const prompt = byTestId(fixture, 'agentic-approval');
+    expect(prompt).not.toBeNull();
+    const token = byTestId(fixture, 'agentic-approval-token') as HTMLInputElement;
+    token.value = 'the-secret';
+    token.dispatchEvent(new Event('input', { bubbles: true }));
+    innerButton(byTestId(fixture, 'agentic-approval-submit'), 'agentic-approval-submit').click();
+    await settle(fixture);
+
+    expect(startRunSpy).toHaveBeenCalledTimes(2);
+    expect(startRunSpy.mock.calls[1][1]).toEqual({ token: 'the-secret' });
+    expect(byTestId(fixture, 'agentic-approval')).toBeNull();
   });
 });
+

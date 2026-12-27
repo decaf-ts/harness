@@ -147,6 +147,8 @@ export interface AgenticRunView {
   rootAgentId: string;
   status: AgenticRunStatus;
   hierarchyId?: string;
+  /** Name of the persisted hierarchy (team) the run resolved, when one was used. */
+  hierarchyName?: string;
   usage: AgenticRunUsage;
   budget: AgenticRunBudget;
   sessions: AgenticSessionMeta[];

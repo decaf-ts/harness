@@ -225,6 +225,195 @@
     "value": {
       "yes": "Yes",
       "no": "No"
+    },
+    "tree": {
+      "action": {
+        "cancel": "Cancel",
+        "create": "Create hierarchy",
+        "delete": "Delete hierarchy",
+        "new": "New hierarchy",
+        "save": "Save changes"
+      },
+      "add": {
+        "agent": "Child agent",
+        "agentPlaceholder": "Choose an agent",
+        "button": "Add child",
+        "parent": "Add under",
+        "root": "Root"
+      },
+      "agents": "Agents",
+      "delete": {
+        "aria": "Delete hierarchy confirmation",
+        "confirm": "Delete hierarchy",
+        "prompt": "Delete \"{name}\" and all of its nodes? This cannot be undone."
+      },
+      "discard": {
+        "aria": "Discard unsaved changes",
+        "cancel": "Keep editing",
+        "confirm": "Discard changes",
+        "prompt": "You have unsaved changes. Discard them?"
+      },
+      "empty": {
+        "text": "Create a hierarchy to choose an orchestrator and delegate to child agents.",
+        "title": "No hierarchies yet"
+      },
+      "field": {
+        "description": "Description",
+        "instructions": "Instruction override",
+        "label": "Label",
+        "maxDepth": "Max delegation depth",
+        "maxNodes": "Max nodes",
+        "name": "Name",
+        "root": "Orchestrator (root agent)",
+        "rootPlaceholder": "Choose the orchestrator"
+      },
+      "issues": {
+        "title": "This change was rejected"
+      },
+      "list": {
+        "depth": "depth",
+        "nodes": "nodes",
+        "title": "Hierarchies"
+      },
+      "metadata": {
+        "unsaved": "Unsaved changes"
+      },
+      "nav": {
+        "label": "Hierarchy navigation"
+      },
+      "new": {
+        "title": "New hierarchy"
+      },
+      "noAgents": "No agent profiles yet. Create one in the Agents tab first.",
+      "remove": {
+        "aria": "Remove node confirmation",
+        "confirm": "Remove",
+        "prompt": "Remove this node and its entire subtree?"
+      },
+      "resolved": {
+        "detail": {
+          "agent": "Agent",
+          "depth": "Depth",
+          "empty": "Select an agent in the graph to inspect it.",
+          "instructions": "Instructions",
+          "label": "Selected agent",
+          "model": "Model",
+          "provider": "Provider",
+          "tools": "Tools"
+        },
+        "empty": "No resolved nodes yet.",
+        "hint": "Each card is an agent. Click or press Enter on a card to inspect it; drag the scroll area to reach deeper levels.",
+        "label": "Resolved hierarchy",
+        "loading": "Resolving tree…",
+        "noInstructions": "No instruction override",
+        "refresh": "Refresh",
+        "run": "Run this team",
+        "title": "Resolved tree"
+      },
+      "select": {
+        "text": "Choose a hierarchy from the list, or create a new one.",
+        "title": "Select a hierarchy"
+      },
+      "status": {
+        "created": "Hierarchy created",
+        "deleted": "Hierarchy deleted",
+        "nodeAdded": "Child agent added",
+        "nodeRemoved": "Node removed",
+        "nodeSaved": "Node updated",
+        "saved": "Hierarchy saved"
+      },
+      "subtitle": "Build the orchestrator → child agent tree, set per-agent instructions and delegation depth, then run it.",
+      "teamRun": "Team run",
+      "title": "Agent hierarchies",
+      "tree": {
+        "empty": "The root agent is ready. Add child agents to build the tree.",
+        "instructions": "Instructions",
+        "instructionsBadge": "instructions",
+        "label": "Hierarchy nodes",
+        "moveDown": "Move node down",
+        "moveUp": "Move node up",
+        "remove": "Remove",
+        "root": "root",
+        "title": "Hierarchy tree"
+      }
+    },
+    "run": {
+      "status": {
+        "stopped": "Stopped",
+        "cancelled": "Cancelled",
+        "done": "Done",
+        "error": "Error",
+        "idle": "Idle",
+        "interrupted": "Interrupted",
+        "running": "Running"
+      },
+      "action": {
+        "run": "Run",
+        "stop": "Stop"
+      },
+      "back": "Agents",
+      "budget": {
+        "exceeded": "Token budget exceeded"
+      },
+      "child": {
+        "status": "Child status"
+      },
+      "conversation": {
+        "empty": "No messages yet.",
+        "loading": "Loading conversation…",
+        "title": "Conversation"
+      },
+      "delegation": {
+        "marker": "Delegated to"
+      },
+      "error": {
+        "title": "The run could not be completed"
+      },
+      "field": {
+        "orchestrator": "Orchestrator agent",
+        "orchestratorPlaceholder": "Choose an agent",
+        "request": "Request",
+        "workspace": "Workspace",
+        "workspacePlaceholder": "Choose a workspace"
+      },
+      "hierarchy": "Team",
+      "noAgents": "No agents are available. Create one in the Agents tab first.",
+      "placeholder": {
+        "request": "Describe what the team should do"
+      },
+      "role": {
+        "assistant": "Agent",
+        "system": "System",
+        "tool": "Tool",
+        "user": "You"
+      },
+      "stream": {
+        "closed": "Stream closed",
+        "connecting": "Connecting…",
+        "error": "Stream error",
+        "idle": "Not connected",
+        "live": "Live"
+      },
+      "subtitle": "Ask the orchestrator to distribute work across the agent team.",
+      "title": "Team run",
+      "tool": {
+        "call": "Tool call",
+        "result": "Tool result"
+      },
+      "tree": {
+        "depth": "depth",
+        "empty": "Run a request to see the main agent and its delegations.",
+        "title": "Delegation tree"
+      },
+      "usage": {
+        "input": "in",
+        "label": "Tokens",
+        "output": "out"
+      },
+      "approvals": {
+        "title": "Waiting for approval",
+        "open": "Open conversation"
+      }
     }
   }
 }

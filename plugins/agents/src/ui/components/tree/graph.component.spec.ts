@@ -1,0 +1,94 @@
+/**
+ * @module harness-agents/ui/components/tree/graph/spec
+ * @summary The editable graph selects a place, moves it among its siblings and edits its label and instructions.
+ */
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { en as appEn } from "@harness/testing/catalogs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import pluginEn from "../../i18n/en.json";
+import { agentHierarchyNodeView, agentHierarchyView, agentProfileView } from "@harness/testing/harness-fixtures";
+import { harnessRoot, settleFixture } from "@harness/testing/harness-ui-testing";
+import { DcfHarnessAgentsTreeGraphComponent } from "./graph.component";
+
+const en = {
+  ...(appEn as any),
+  agents: (pluginEn as any).agents,
+};
+
+const VIEW = agentHierarchyView({
+  id: "h-1",
+  name: "Team one",
+  rootAgentId: "agent-root",
+  nodes: [
+    agentHierarchyNodeView({ id: "n-root", hierarchyId: "h-1", agentProfileId: "agent-root", depth: 0, order: 0 }),
+    agentHierarchyNodeView({ id: "n-alpha", hierarchyId: "h-1", agentProfileId: "agent-alpha", parentNodeId: "n-root", depth: 1, order: 0 }),
+    agentHierarchyNodeView({ id: "n-beta", hierarchyId: "h-1", agentProfileId: "agent-beta", parentNodeId: "n-root", depth: 1, order: 1 }),
+  ],
+});
+
+const AGENTS = [
+  agentProfileView({ id: "agent-root", name: "Orchestrator" }),
+  agentProfileView({ id: "agent-alpha", name: "Researcher" }),
+  agentProfileView({ id: "agent-beta", name: "Writer" }),
+];
+
+let fixture: ComponentFixture<DcfHarnessAgentsTreeGraphComponent> | undefined;
+
+afterEach(() => {
+  fixture?.destroy();
+  fixture = undefined;
+  document.body.replaceChildren();
+  TestBed.resetTestingModule();
+});
+
+function mount(): ComponentFixture<DcfHarnessAgentsTreeGraphComponent> {
+  TestBed.configureTestingModule({
+    imports: [DcfHarnessAgentsTreeGraphComponent],
+    providers: [provideTranslateService()],
+  });
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation("en", en);
+  translate.use("en");
+  fixture = TestBed.createComponent(DcfHarnessAgentsTreeGraphComponent);
+  fixture.componentRef.setInput("hierarchy", VIEW);
+  fixture.componentRef.setInput("agents", AGENTS);
+  document.body.appendChild(fixture.nativeElement);
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe("the editable team graph", () => {
+  it("selects a place, moves it among its siblings and saves its label and instructions", async () => {
+    const host = mount();
+    const root = harnessRoot(host);
+    const beta = root.querySelector<HTMLElement>('[data-testid="hierarchy-node"][data-node-id="n-beta"]')!;
+    beta.click();
+    await settleFixture(host);
+    expect(root.querySelector('[data-testid="hierarchy-node-panel"]')?.textContent).toContain("Writer");
+
+    const reorder = vi.fn();
+    const save = vi.fn();
+    host.componentInstance.reorder.subscribe(reorder);
+    host.componentInstance.nodeSaved.subscribe(save);
+    root.querySelector<HTMLButtonElement>('[data-testid="hierarchy-node-up"] button')!.click();
+    expect(reorder).toHaveBeenCalledWith({ parentNodeId: "n-root", nodeIds: ["n-beta", "n-alpha"] });
+
+    root.querySelector<HTMLButtonElement>('[data-testid="hierarchy-node-instructions"] button')!.click();
+    await settleFixture(host);
+    const label = root.querySelector<HTMLInputElement>('[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input')!;
+    const instructions = root.querySelector<HTMLTextAreaElement>(
+      '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-beta"] textarea'
+    )!;
+    label.value = "Beta place";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    instructions.value = "Write short.";
+    instructions.dispatchEvent(new Event("input", { bubbles: true }));
+    host.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-testid="hierarchy-node-save"] button')!.click();
+    expect(save).toHaveBeenCalledWith({
+      nodeId: "n-beta",
+      body: { instructions: "Write short.", label: "Beta place" },
+    });
+  });
+});

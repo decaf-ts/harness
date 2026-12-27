@@ -5,8 +5,11 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import axe from 'axe-core';
 import { EMPTY, of, throwError } from 'rxjs';
 
-import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
-import { harnessHierarchyTheme } from './theme';
+import { DcfHarnessAgentsTreeComponent } from './tree.component';
+import { harnessTreeTheme } from './theme';
+import { AGENTS_TRANSPORT } from '../../transport/agents.transport';
+import { storyTransport } from '../../testing/story-transport';
+import pluginEn from '../../i18n/en.json';
 import type { AgentHierarchyNodeView, AgentHierarchyView } from '@decaf-ts/harness-core/ui/common';
 import { en } from '@harness/testing/catalogs';
 import { agentHierarchyNodeView, agentHierarchyView, agentProfileView, resolvedAgentHierarchy, resolvedHierarchyNode } from '@harness/testing/harness-fixtures';
@@ -21,13 +24,23 @@ import {
   settleFixture,
 } from '@harness/testing/harness-ui-testing';
 
-const EN = en as unknown as { harness: { studio: { hierarchy: unknown } } };
+const appEn = en as any;
+const EN = { ...appEn, agents: pluginEn.agents };
+
+/** Waits for the promise chain of the transport (read, then resolve), then checks the view. */
+async function settleAll(fixture: ComponentFixture<unknown>): Promise<void> {
+  for (let turn = 0; turn < 12; turn += 1) {
+    await Promise.resolve();
+    fixture.detectChanges();
+  }
+  await settleFixture(fixture);
+}
 
 function t(path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], EN) as string;
 }
 
-const HIERARCHY_STYLES = '../../plugins/agents/src/ui/components/harness-agent-hierarchy.page.scss';
+const HIERARCHY_STYLES = '../../plugins/agents/src/ui/components/tree/tree.component.scss';
 
 /**
  * The controls named by SAA-3702's dark-theme colour-contrast target list.
@@ -122,7 +135,7 @@ function secondHierarchy(): AgentHierarchyView {
   });
 }
 
-describe('HarnessAgentHierarchyPage', () => {
+describe('DcfHarnessAgentsTreeComponent', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
 
   beforeEach(() => {
@@ -130,29 +143,34 @@ describe('HarnessAgentHierarchyPage', () => {
     api.agents.mockReturnValue(of([ROOT_AGENT, ALPHA_AGENT, BETA_AGENT, GAMMA_AGENT]));
 
     TestBed.configureTestingModule({
-      imports: [HarnessAgentHierarchyPage],
-      providers: [...harnessTestProviders(api), provideTranslateService(), provideRouter([])],
+      imports: [DcfHarnessAgentsTreeComponent],
+      providers: [
+        ...harnessTestProviders(api),
+        { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
+        provideTranslateService(),
+        provideRouter([]),
+      ],
     });
 
     const translate = TestBed.inject(TranslateService);
     translate.setDefaultLang('en');
     translate.use('en');
-    translate.setTranslation('en', en, true);
+    translate.setTranslation('en', EN as never, true);
   });
 
   afterEach(() => {
     TestBed.resetTestingModule();
   });
 
-  function mount(): ComponentFixture<HarnessAgentHierarchyPage> {
-    return mountHarness(HarnessAgentHierarchyPage);
+  function mount(): ComponentFixture<DcfHarnessAgentsTreeComponent> {
+    return mountHarness(DcfHarnessAgentsTreeComponent);
   }
 
-  function byTestId(fixture: ComponentFixture<HarnessAgentHierarchyPage>, id: string): HTMLElement | null {
+  function byTestId(fixture: ComponentFixture<DcfHarnessAgentsTreeComponent>, id: string): HTMLElement | null {
     return harnessRoot(fixture).querySelector(`[data-testid="${id}"]`);
   }
 
-  function allByTestId(fixture: ComponentFixture<HarnessAgentHierarchyPage>, id: string): HTMLElement[] {
+  function allByTestId(fixture: ComponentFixture<DcfHarnessAgentsTreeComponent>, id: string): HTMLElement[] {
     return Array.from(harnessRoot(fixture).querySelectorAll(`[data-testid="${id}"]`)) as HTMLElement[];
   }
 
@@ -163,12 +181,12 @@ describe('HarnessAgentHierarchyPage', () => {
     return control!;
   }
 
-  function button(fixture: ComponentFixture<HarnessAgentHierarchyPage>, id: string): HTMLButtonElement {
+  function button(fixture: ComponentFixture<DcfHarnessAgentsTreeComponent>, id: string): HTMLButtonElement {
     return innerButton(byTestId(fixture, id), id);
   }
 
   function nodeButton(
-    fixture: ComponentFixture<HarnessAgentHierarchyPage>,
+    fixture: ComponentFixture<DcfHarnessAgentsTreeComponent>,
     action: 'up' | 'down' | 'remove' | 'instructions' | 'save',
     nodeId: string
   ): HTMLButtonElement {
@@ -180,7 +198,7 @@ describe('HarnessAgentHierarchyPage', () => {
     );
   }
 
-  function editNode(fixture: ComponentFixture<HarnessAgentHierarchyPage>, nodeId: string): HTMLElement {
+  function editNode(fixture: ComponentFixture<DcfHarnessAgentsTreeComponent>, nodeId: string): HTMLElement {
     const element = harnessRoot(fixture).querySelector(
       `[data-testid="hierarchy-node"][data-node-id="${nodeId}"]`
     ) as HTMLElement | null;
@@ -188,9 +206,9 @@ describe('HarnessAgentHierarchyPage', () => {
     return element;
   }
 
-  async function selectEditNode(fixture: ComponentFixture<HarnessAgentHierarchyPage>, nodeId: string): Promise<void> {
+  async function selectEditNode(fixture: ComponentFixture<DcfHarnessAgentsTreeComponent>, nodeId: string): Promise<void> {
     editNode(fixture, nodeId).click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
   }
 
   function installHierarchy(
@@ -209,7 +227,7 @@ describe('HarnessAgentHierarchyPage', () => {
   it('renders the empty state when there are no hierarchies', async () => {
     api.hierarchies.mockReturnValue(of([]));
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'studio-hierarchy-page')).not.toBeNull();
     expect(byTestId(fixture, 'hierarchy-empty')).not.toBeNull();
@@ -224,7 +242,7 @@ describe('HarnessAgentHierarchyPage', () => {
     api.hierarchy.mockReturnValue(EMPTY);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'hierarchy-empty')).toBeNull();
     expect(byTestId(fixture, 'hierarchy-list')).not.toBeNull();
@@ -255,10 +273,10 @@ describe('HarnessAgentHierarchyPage', () => {
     );
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     button(fixture, 'hierarchy-new').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
     expect(byTestId(fixture, 'hierarchy-create')).not.toBeNull();
 
     fixture.componentInstance.name.set('  Team  ');
@@ -271,7 +289,7 @@ describe('HarnessAgentHierarchyPage', () => {
     const create = button(fixture, 'hierarchy-create');
     expect(create.disabled).toBe(false);
     create.click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.createHierarchy).toHaveBeenCalledTimes(1);
     expect(api.createHierarchy).toHaveBeenCalledWith({
@@ -286,7 +304,7 @@ describe('HarnessAgentHierarchyPage', () => {
     expect(row).not.toBeNull();
     expect(byTestId(fixture, 'hierarchy-metadata')).not.toBeNull();
     expect(normalizeText(byTestId(fixture, 'hierarchy-status')?.textContent)).toBe(
-      t('harness.studio.hierarchy.status.created')
+      t('agents.tree.status.created')
     );
   });
 
@@ -306,7 +324,7 @@ describe('HarnessAgentHierarchyPage', () => {
     );
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.hierarchy).toHaveBeenCalledWith('h-1');
     expect(byTestId(fixture, 'hierarchy-metadata')).not.toBeNull();
@@ -328,7 +346,7 @@ describe('HarnessAgentHierarchyPage', () => {
     api.updateHierarchy.mockReturnValue(of(updated));
 
     button(fixture, 'hierarchy-save').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.updateHierarchy).toHaveBeenCalledTimes(1);
     expect(api.updateHierarchy).toHaveBeenCalledWith('h-1', {
@@ -340,7 +358,7 @@ describe('HarnessAgentHierarchyPage', () => {
     });
     expect(byTestId(fixture, 'hierarchy-dirty')).toBeNull();
     expect(normalizeText(byTestId(fixture, 'hierarchy-status')?.textContent)).toBe(
-      t('harness.studio.hierarchy.status.saved')
+      t('agents.tree.status.saved')
     );
 
     fixture.componentInstance.name.set('Unsaved again');
@@ -351,20 +369,20 @@ describe('HarnessAgentHierarchyPage', () => {
       'hierarchy-item h-2'
     );
     secondRow.click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'hierarchy-discard-confirm')).not.toBeNull();
     expect(api.hierarchy).not.toHaveBeenCalledWith('h-2');
 
     button(fixture, 'hierarchy-discard-cancel').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
     expect(byTestId(fixture, 'hierarchy-discard-confirm')).toBeNull();
     expect(api.hierarchy).not.toHaveBeenCalledWith('h-2');
 
     secondRow.click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
     button(fixture, 'hierarchy-discard-confirm').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.hierarchy).toHaveBeenCalledWith('h-2');
     expect(
@@ -377,11 +395,11 @@ describe('HarnessAgentHierarchyPage', () => {
     fixture.componentInstance.name.set('Another edit');
     fixture.detectChanges();
     button(fixture, 'hierarchy-new').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'hierarchy-discard-confirm')).not.toBeNull();
     button(fixture, 'hierarchy-discard-confirm').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
     expect(byTestId(fixture, 'hierarchy-create')).not.toBeNull();
   });
 
@@ -390,7 +408,7 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     fixture.componentInstance.addAgentId.set('agent-gamma');
     fixture.detectChanges();
@@ -412,7 +430,7 @@ describe('HarnessAgentHierarchyPage', () => {
     api.addHierarchyNode.mockReturnValue(of(updated));
 
     add.click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.addHierarchyNode).toHaveBeenCalledTimes(1);
     expect(api.addHierarchyNode).toHaveBeenCalledWith(view.id, {
@@ -427,13 +445,13 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     api.reorderHierarchyNodes.mockReturnValue(of(view));
 
     await selectEditNode(fixture, 'n-alpha');
     nodeButton(fixture, 'down', 'n-alpha').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.reorderHierarchyNodes).toHaveBeenCalledTimes(1);
     expect(api.reorderHierarchyNodes).toHaveBeenNthCalledWith(1, view.id, {
@@ -443,7 +461,7 @@ describe('HarnessAgentHierarchyPage', () => {
 
     await selectEditNode(fixture, 'n-beta');
     nodeButton(fixture, 'up', 'n-beta').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.reorderHierarchyNodes).toHaveBeenCalledTimes(2);
     expect(api.reorderHierarchyNodes).toHaveBeenNthCalledWith(2, view.id, {
@@ -457,19 +475,25 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     await selectEditNode(fixture, 'n-alpha');
     nodeButton(fixture, 'instructions', 'n-alpha').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     const instructionsInput = harnessRoot(fixture).querySelector(
       '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-alpha"] textarea'
     ) as HTMLTextAreaElement;
     expect(instructionsInput).not.toBeNull();
 
-    fixture.componentInstance.instructionsDraft.set('  Always cite sources. ');
-    fixture.componentInstance.labelDraft.set('  Researcher ');
+    const labelInput = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-label-input"][data-node-id="n-alpha"] input'
+    ) as HTMLInputElement;
+    expect(labelInput).not.toBeNull();
+    labelInput.value = '  Researcher ';
+    labelInput.dispatchEvent(new Event('input', { bubbles: true }));
+    instructionsInput.value = '  Always cite sources. ';
+    instructionsInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
 
     const updated = agentHierarchyView({
@@ -487,7 +511,7 @@ describe('HarnessAgentHierarchyPage', () => {
     api.updateHierarchyNode.mockReturnValue(of(updated));
 
     nodeButton(fixture, 'save', 'n-alpha').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.updateHierarchyNode).toHaveBeenCalledTimes(1);
     expect(api.updateHierarchyNode).toHaveBeenCalledWith(view.id, 'n-alpha', {
@@ -504,22 +528,22 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     button(fixture, 'hierarchy-delete').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'hierarchy-delete-confirm')).not.toBeNull();
     expect(api.deleteHierarchy).not.toHaveBeenCalled();
 
     api.deleteHierarchy.mockReturnValue(of({ id: view.id, removed: true }));
     button(fixture, 'hierarchy-delete-confirm').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.deleteHierarchy).toHaveBeenCalledTimes(1);
     expect(api.deleteHierarchy).toHaveBeenCalledWith(view.id);
     expect(normalizeText(byTestId(fixture, 'hierarchy-status')?.textContent)).toBe(
-      t('harness.studio.hierarchy.status.deleted')
+      t('agents.tree.status.deleted')
     );
   });
 
@@ -528,11 +552,11 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     await selectEditNode(fixture, 'n-alpha');
     nodeButton(fixture, 'remove', 'n-alpha').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(
       harnessRoot(fixture).querySelector('[data-testid="hierarchy-node-remove-confirm"][data-node-id="n-alpha"]')
@@ -554,7 +578,7 @@ describe('HarnessAgentHierarchyPage', () => {
       ),
       'hierarchy-node-remove-confirm'
     ).click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(api.removeHierarchyNode).toHaveBeenCalledTimes(1);
     expect(api.removeHierarchyNode).toHaveBeenCalledWith(view.id, 'n-alpha');
@@ -566,7 +590,7 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     fixture.componentInstance.name.set('Cycle team');
     fixture.detectChanges();
@@ -586,7 +610,7 @@ describe('HarnessAgentHierarchyPage', () => {
     );
 
     button(fixture, 'hierarchy-save').click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     const issues = byTestId(fixture, 'hierarchy-issues');
     expect(issues).not.toBeNull();
@@ -607,7 +631,7 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'hierarchy-graph')).not.toBeNull();
     const edges = allByTestId(fixture, 'hierarchy-edge');
@@ -653,7 +677,7 @@ describe('HarnessAgentHierarchyPage', () => {
     // Enter selects another card and completes it; Space selects a card too
     // and cancels the default scroll behavior.
     nodes[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await settleFixture(fixture);
+    await settleAll(fixture);
     expect(nodes[2].getAttribute('aria-selected')).toBe('true');
     expect(nodes[1].getAttribute('aria-selected')).toBe('false');
     expect(normalizeText(panel.textContent)).toContain('Writer');
@@ -666,7 +690,7 @@ describe('HarnessAgentHierarchyPage', () => {
       cancelable: true,
     });
     nodes[0].dispatchEvent(spaceEvent);
-    await settleFixture(fixture);
+    await settleAll(fixture);
     expect(spaceEvent.defaultPrevented).toBe(true);
     expect(nodes[0].getAttribute('aria-selected')).toBe('true');
     expect(nodes[2].getAttribute('aria-selected')).toBe('false');
@@ -716,7 +740,7 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view, resolved);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     const rows = allByTestId(fixture, 'hierarchy-resolved-node');
     expect(rows.map((row) => row.getAttribute('data-depth'))).toEqual(['0', '1', '1', '2']);
@@ -724,7 +748,7 @@ describe('HarnessAgentHierarchyPage', () => {
     expect(normalizeText(rows[3].textContent)).toContain('Reviewer');
 
     const run = byTestId(fixture, 'hierarchy-run') as HTMLAnchorElement;
-    expect(run.getAttribute('href')).toBe(`/studio/team-run?hierarchy=${view.id}`);
+    expect(run.getAttribute('href')).toBe(`/studio/team-run?team=${view.id}`);
   });
 
   it('renders the resolved hierarchy as a node/edge graph with selectable cards and a detail panel (SAA-4568)', async () => {
@@ -769,7 +793,7 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view, resolved);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(byTestId(fixture, 'hierarchy-resolved-graph')).not.toBeNull();
     const edges = allByTestId(fixture, 'hierarchy-resolved-edge');
@@ -793,7 +817,7 @@ describe('HarnessAgentHierarchyPage', () => {
     expect(normalizeText(byTestId(fixture, 'hierarchy-resolved-detail')!.textContent)).toContain('Orchestrator');
 
     alpha.click();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(alpha.getAttribute('aria-selected')).toBe('true');
     expect(alpha.getAttribute('tabindex')).toBe('0');
@@ -803,7 +827,7 @@ describe('HarnessAgentHierarchyPage', () => {
     // Enter selects a different card and moves the single selection.
     const gamma = cards.find((card) => card.getAttribute('data-node-id') === 'n-gamma')!;
     gamma.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(gamma.getAttribute('aria-selected')).toBe('true');
     expect(alpha.getAttribute('aria-selected')).toBe('false');
@@ -818,7 +842,7 @@ describe('HarnessAgentHierarchyPage', () => {
       cancelable: true,
     });
     beta.dispatchEvent(spaceEvent);
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     expect(beta.getAttribute('aria-selected')).toBe('true');
     expect(gamma.getAttribute('aria-selected')).toBe('false');
@@ -832,7 +856,7 @@ describe('HarnessAgentHierarchyPage', () => {
     installHierarchy(view);
 
     const fixture = mount();
-    await settleFixture(fixture);
+    await settleAll(fixture);
 
     const scroll = harnessRoot(fixture).querySelector('[data-slot="graphscroll"]') as HTMLElement;
     expect(scroll).not.toBeNull();
@@ -841,13 +865,13 @@ describe('HarnessAgentHierarchyPage', () => {
 
     const css = componentStyles(HIERARCHY_STYLES);
     expect(css).toMatch(/:host\s*\{[^}]*overflow-y:\s*auto/);
-    const graphScroll = harnessHierarchyTheme.graphScroll;
+    const graphScroll = harnessTreeTheme.graphScroll;
     expect(graphScroll).toMatch(/(^|\s)overflow-auto(\s|$)/);
     expect(graphScroll).toMatch(/max-h-\[32rem\]/);
   });
 
   it('keeps dark-theme primary buttons at >=4.5:1 (SAA-3702 D1)', async () => {
-    const primarySlot = harnessHierarchyTheme.buttonPrimary;
+    const primarySlot = harnessTreeTheme.buttonPrimary;
     expect(primarySlot).toMatch(/(^|\s)bg-primary-500(\s|$)/);
     expect(primarySlot).toMatch(/(^|\s)text-white(\s|$)/);
     expect(primarySlot).toContain('dark:bg-primary-500');
@@ -863,9 +887,9 @@ describe('HarnessAgentHierarchyPage', () => {
     document.body.setAttribute('data-ds-dark-theme', '');
     try {
       const fixture = mount();
-      await settleFixture(fixture);
+      await settleAll(fixture);
       nodeButton(fixture, 'instructions', 'n-root').click();
-      await settleFixture(fixture);
+      await settleAll(fixture);
 
       for (const id of [
         'hierarchy-new',
@@ -905,7 +929,7 @@ describe('HarnessAgentHierarchyPage', () => {
       }
 
       button(fixture, 'hierarchy-new').click();
-      await settleFixture(fixture);
+      await settleAll(fixture);
       const create = button(fixture, 'hierarchy-create');
       expect(create.classList.contains('bg-primary-500')).toBe(true);
     } finally {
@@ -914,7 +938,7 @@ describe('HarnessAgentHierarchyPage', () => {
   });
 
   it('keeps danger buttons at >=4.5:1 in both themes (SAA-3702 D3)', () => {
-    const dangerSlot = harnessHierarchyTheme.buttonDanger;
+    const dangerSlot = harnessTreeTheme.buttonDanger;
     expect(dangerSlot).toMatch(/(^|\s)text-error-700(\s|$)/);
     expect(dangerSlot).toContain('dark:text-error-400');
     expect(dangerSlot).toMatch(/(^|\s)border-error-600(\s|$)/);
@@ -926,21 +950,85 @@ describe('HarnessAgentHierarchyPage', () => {
     expect(contrastRatio('#f87171', '#111827')).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('edits one team alone', async () => {
+    const first = twoLevelHierarchy();
+    const second = secondHierarchy();
+    api.hierarchies.mockReturnValue(of([first, second]));
+    api.hierarchy.mockImplementation((id: string) => of(id === second.id ? second : first));
+    api.resolveHierarchy.mockImplementation((id: string) =>
+      of(
+        resolvedAgentHierarchy({
+          hierarchyId: id,
+          rootAgentId: id === second.id ? 'agent-alpha' : 'agent-root',
+          name: id === second.id ? 'Second team' : 'Support team',
+        })
+      )
+    );
+    const edited = agentHierarchyView({
+      ...first,
+      nodes: first.nodes.map((entry) =>
+        entry.id === 'n-beta' ? { ...entry, label: 'Beta place', instructions: 'Only in team one' } : entry
+      ),
+    });
+    api.updateHierarchyNode.mockImplementation((id: string) => of(id === first.id ? edited : second));
+
+    const fixture = mount();
+    await settleAll(fixture);
+    await selectEditNode(fixture, 'n-beta');
+    nodeButton(fixture, 'instructions', 'n-beta').click();
+    await settleAll(fixture);
+
+    const label = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input'
+    ) as HTMLInputElement;
+    const instructions = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-beta"] textarea'
+    ) as HTMLTextAreaElement;
+    label.value = 'Beta place';
+    label.dispatchEvent(new Event('input', { bubbles: true }));
+    instructions.value = 'Only in team one';
+    instructions.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    nodeButton(fixture, 'save', 'n-beta').click();
+    await settleAll(fixture);
+
+    expect(api.updateHierarchyNode).toHaveBeenCalledTimes(1);
+    expect(api.updateHierarchyNode).toHaveBeenCalledWith(first.id, 'n-beta', {
+      instructions: 'Only in team one',
+      label: 'Beta place',
+    });
+
+    // The same agent (agent-alpha) stands as root in the second team: it keeps its own place.
+    allByTestId(fixture, 'hierarchy-item')
+      .find((row) => row.getAttribute('data-hierarchy-id') === second.id)!
+      .querySelector<HTMLButtonElement>('button')!
+      .click();
+    await settleAll(fixture);
+    const secondRow = allByTestId(fixture, 'hierarchy-item').find(
+      (row) => row.getAttribute('data-hierarchy-id') === second.id
+    );
+    expect(secondRow?.getAttribute('data-state')).toBe('active');
+    const secondNodes = allByTestId(fixture, 'hierarchy-node');
+    expect(secondNodes.map((node) => node.getAttribute('data-node-id'))).toEqual(['n2-root']);
+    expect(api.updateHierarchyNode).not.toHaveBeenCalledWith(second.id, expect.anything(), expect.anything());
+  });
+
   describe('deep link (SAA-3702 D2)', () => {
     beforeEach(() => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [
           ...harnessTestProviders(api),
+          { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
           provideTranslateService(),
           provideRouter([
             {
               path: 'studio/hierarchy/:hierarchyId',
-              component: HarnessAgentHierarchyPage,
+              component: DcfHarnessAgentsTreeComponent,
             },
             {
               path: 'studio/hierarchy',
-              component: HarnessAgentHierarchyPage,
+              component: DcfHarnessAgentsTreeComponent,
             },
           ]),
         ],
@@ -949,7 +1037,7 @@ describe('HarnessAgentHierarchyPage', () => {
       const translate = TestBed.inject(TranslateService);
       translate.setDefaultLang('en');
       translate.use('en');
-      translate.setTranslation('en', en, true);
+      translate.setTranslation('en', EN as never, true);
     });
 
     function installTwoHierarchies(): void {
@@ -970,14 +1058,17 @@ describe('HarnessAgentHierarchyPage', () => {
 
     async function openRoute(url: string): Promise<{
       harness: RouterTestingHarness;
-      page: HarnessAgentHierarchyPage;
+      page: DcfHarnessAgentsTreeComponent;
       root: HTMLElement;
     }> {
       const harness = await RouterTestingHarness.create(url);
-      harness.detectChanges();
+      for (let turn = 0; turn < 12; turn += 1) {
+        await Promise.resolve();
+        harness.detectChanges();
+      }
       await harness.fixture.whenStable();
       harness.detectChanges();
-      const page = harness.routeDebugElement?.componentInstance as HarnessAgentHierarchyPage;
+      const page = harness.routeDebugElement?.componentInstance as DcfHarnessAgentsTreeComponent;
       return {
         harness,
         page,
@@ -1032,7 +1123,7 @@ describe('HarnessAgentHierarchyPage', () => {
       await harness.fixture.whenStable();
       harness.detectChanges();
 
-      const next = harness.routeDebugElement?.componentInstance as HarnessAgentHierarchyPage;
+      const next = harness.routeDebugElement?.componentInstance as DcfHarnessAgentsTreeComponent;
       expect(next.selected()?.id).toBe('h-2');
       expect(api.hierarchy).toHaveBeenCalledWith('h-2');
     });

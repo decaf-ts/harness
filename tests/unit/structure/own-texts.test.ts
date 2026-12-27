@@ -104,12 +104,6 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "harness.workflow.class": declared(TYPES, /type BlockClass/),
   "harness.workflow.badge": declared(TYPES, /type BlockMixBadge/),
   "harness.workspaces.activity.state": [...declared(TYPES, /type WorkspaceSessionActivityState/), "archived"],
-  "harness.studio.agentic.status": [
-    ...declared(TYPES, /type AgenticRunStatus/).map((status) => (status === "cancelled" ? "stopped" : status)),
-    "idle",
-  ],
-  "harness.studio.agentic.stream": declared("plugins/agents/src/ui/components/harness-agentic-run.page.ts", /type StreamState/),
-  "harness.studio.agentic.role": declared("plugins/agents/src/ui/components/harness-agentic-model.ts", /role\?: 'user'/),
   "harness.workspaces.session.tool": declared("plugins/workspaces/src/ui/helpers/workspace-session-model.ts", /state: 'pending' \| 'done'/),
   "harness.ai.runners.healthState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerHealthState/),
   "harness.ai.runners.authState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerAuthState/).map((state) =>

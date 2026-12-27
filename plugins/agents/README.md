@@ -90,9 +90,24 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
 
   A window closes on Cancel without a question; Escape, the mask and the close button ask when
   something changed; the focus goes back to the button that opened it.
+- **Team**: the persisted teams (hierarchies) on the left; the selected team on the right: its
+  metadata (name, description, root agent, maximum depth and places) saved in that team alone,
+  delete after a question, the add-child form, the editable graph of places (select, move among
+  siblings, label and instructions, remove a subtree after a question) and the resolved preview
+  with "Run this team", which opens `/studio/team-run?team=<id>`. Refusals of the server (a circle,
+  the depth, the number of places) show their issues and store nothing; switching or closing a dirty
+  team asks first.
 - **Limits**: `AgentsSettings` in two cards, "Team run" and "Test", each read and saved through a
   settings handler; a value over the bounds or over the operator ceiling shows the refusal in its
   field.
 
-The tab Team and the team run screen come with slice 5. The old hierarchy and run pages stay in
-`src/ui/components` without an address until then.
+## Team run screen (`/studio/team-run`)
+
+Mounted by `TeamRunPageModel` with no guard. `?team=<id>` chooses the team (its root becomes the
+orchestrator); without a team the orchestrator is chosen by hand. The workspace the run works in is
+asked for and sent when workspaces exist. Run and Stop control the run; the screen follows it by
+`HARNESS_PAGE_UPDATES` and shows state, tokens, the delegation tree, each conversation (messages by
+role, tool calls and results, delegation and status markers) and the tool calls waiting for a
+human with a link to their conversation. A start wider than the default answers `401`: the screen
+asks for the approval PIN (one call) or the configured credential (kept for the page) and starts
+again. The answer of a run names the team it used (`hierarchyName`).

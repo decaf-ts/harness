@@ -7,7 +7,7 @@ import {
   entryFromFrame,
   entryFromSessionEvent,
   flattenDelegations,
-} from './harness-agentic-model';
+} from './run';
 
 function session(overrides: Partial<AgenticSessionMeta> & { sessionId: string }): AgenticSessionMeta {
   return {
@@ -326,8 +326,8 @@ describe('harness-agentic-model entryFromSessionEvent', () => {
 
 describe('harness-agentic-model agenticStatusKey', () => {
   it('labels a cancelled run or child as stopped', () => {
-    expect(agenticStatusKey('cancelled')).toBe('harness.studio.agentic.status.stopped');
-    expect(agenticStatusKey('done')).toBe('harness.studio.agentic.status.done');
-    expect(agenticStatusKey('interrupted')).toBe('harness.studio.agentic.status.interrupted');
+    expect(agenticStatusKey('cancelled')).toBe('agents.run.status.stopped');
+    expect(agenticStatusKey('done')).toBe('agents.run.status.done');
+    expect(agenticStatusKey('interrupted')).toBe('agents.run.status.interrupted');
   });
 });

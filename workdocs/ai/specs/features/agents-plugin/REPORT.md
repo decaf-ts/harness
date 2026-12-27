@@ -101,3 +101,6 @@ None stops the work.
 - implementer (1a): not available
 - implementer (1c): not available
 - implementer (B05, B11): not available
+- implementer (3): not available
+- implementer (4): not available
+- implementer (5): not available

@@ -8,6 +8,7 @@ import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { AGENTS_TRANSPORT, type AgentsTransport } from '../../transport/agents.transport';
+import { teamRunTransportStubs } from "../../testing/story-transport";
 import { DcfHarnessAgentsBenchComponent } from './bench.component';
 
 /**
@@ -39,6 +40,7 @@ let behaviour: { mode: Mode; noAgents: boolean } = { mode: 'ok', noAgents: false
 const SETTINGS = { id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 };
 
 const transport: AgentsTransport = {
+  ...teamRunTransportStubs,
   list: async () => (behaviour.noAgents ? [] : [{ ...AGENT }]),
   create: async () => AGENT,
   update: async (id, body) => ({ ...AGENT, ...body, id }),

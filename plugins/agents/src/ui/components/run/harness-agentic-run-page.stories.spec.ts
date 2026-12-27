@@ -1,4 +1,4 @@
-import { HarnessAgenticRunPage } from './harness-agentic-run.page';
+import { DcfHarnessAgentsRunComponent } from './run.component';
 
 import stories, {
   DarkMode,
@@ -19,7 +19,7 @@ function argsOf(story: unknown): any {
 describe('harness-agentic-run-page.stories — Storybook contract', () => {
   it('exposes the Harness/Agentic Run meta and every story', () => {
     expect(stories.title).toBe('Libraries/Harness/Agentic Run');
-    expect(stories.component).toBe(HarnessAgenticRunPage);
+    expect(stories.component).toBe(DcfHarnessAgentsRunComponent);
     expect(Default).toBeDefined();
     expect(Streamed).toBeDefined();
     expect(StartRun).toBeDefined();

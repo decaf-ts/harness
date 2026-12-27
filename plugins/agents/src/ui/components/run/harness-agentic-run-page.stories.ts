@@ -3,7 +3,9 @@ import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
 import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
-import { HarnessAgenticRunPage } from './harness-agentic-run.page';
+import { DcfHarnessAgentsRunComponent } from './run.component';
+import { AGENTS_TRANSPORT } from '../../transport/agents.transport';
+import { storyTransport } from '../../testing/story-transport';
 import type { AgenticRunEventFrame, HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
@@ -12,7 +14,7 @@ import { createHarnessStoryApi, harnessStoryProviders } from '@harness/stories/h
 
 /**
  * @module stories/harness-agentic-run-page
- * @description Storybook stories for `HarnessAgenticRunPage` (`ngx-decaf-harness-agentic-run`).
+ * @description Storybook stories for `DcfHarnessAgentsRunComponent` (`ngx-decaf-harness-agents-run`).
  * @summary Covers the `runId`, `session` and `hierarchy` inputs, the idle team-run surface, the
  * streamed frames with the delegation tree, warning, usage and budget exceeded states, the
  * transcript from durable session events, starting and stopping a run, the no-agents, loading and
@@ -70,18 +72,20 @@ function storyUpdates(frames: AgenticRunEventFrame[]): HarnessPageUpdates {
 }
 
 function streamProviders(frames: AgenticRunEventFrame[], overrides: Record<string, unknown> = {}) {
+  const api = createHarnessStoryApi(overrides as never);
   return [
-    ...harnessStoryProviders(createHarnessStoryApi(overrides as never)),
+    ...harnessStoryProviders(api),
+    { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
     { provide: HARNESS_PAGE_UPDATES, useValue: storyUpdates(frames) },
   ];
 }
 
 // `valueOf` is a method of the component and would clash with `Object.valueOf` in the typed args.
-type Args = Omit<HarnessAgenticRunPage, 'valueOf'>;
+type Args = Omit<DcfHarnessAgentsRunComponent, 'valueOf'>;
 
 const meta: Meta<Args> = {
   title: 'Libraries/Harness/Agentic Run',
-  component: HarnessAgenticRunPage,
+  component: DcfHarnessAgentsRunComponent,
   ...getStoryMeta(
     [DcfThemeToggleButtonComponent],
     streamProviders(OPEN_FRAMES),
@@ -89,7 +93,8 @@ const meta: Meta<Args> = {
       argTypes: {
         runId: { control: 'text', description: 'Run id to open from a deep link' },
         session: { control: 'text', description: 'Session id to preselect inside the run' },
-        hierarchy: { control: 'text', description: 'Hierarchy id resolved for orchestrator and children' },
+        team: { control: 'text', description: 'Team id of the address (?team=)' },
+        hierarchy: { control: 'text', description: 'Team id input (older name)' },
       },
       args: {},
     },
@@ -245,11 +250,11 @@ export const DarkMode: Story = {
   render: (args) => ({
     props: args,
     template: darkModeTemplate(
-      `<ngx-decaf-harness-agentic-run
+      `<ngx-decaf-harness-agents-run
         [runId]="runId"
         [session]="session"
         [hierarchy]="hierarchy"
-      ></ngx-decaf-harness-agentic-run>`,
+      ></ngx-decaf-harness-agents-run>`,
       'Agentic Run Theme Colors'
     ).template,
   }),

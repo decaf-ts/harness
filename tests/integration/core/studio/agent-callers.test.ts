@@ -1738,6 +1738,184 @@ describe("agents plugin slice 1c: the callers", () => {
       process.env.HARNESS__APPROVAL__TOKEN = APPROVAL_TOKEN;
     }
   });
+
+  it("a team run follows its own tree", async () => {
+    const root = await createAgent({
+      name: "Team root",
+      persona: "ROOT_PERSONA_TEAM",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    const alpha = await createAgent({
+      name: "Team alpha",
+      persona: "ALPHA_PERSONA_TEAM",
+      provider: "pbravo",
+      model: "pbravo-model",
+    });
+    const beta = await createAgent({
+      name: "Team beta",
+      persona: "BETA_PERSONA_TEAM",
+      provider: "pcharlie",
+      model: "pcharlie-model",
+    });
+    const worker = await createAgent({
+      name: "Team worker",
+      persona: "WORKER_PERSONA_TEAM",
+      provider: "pbravo",
+      model: "pbravo-other",
+    });
+    const teamOne = await postJson<any>(`${base}/hierarchies`, {
+      name: "Team One",
+      rootAgentId: root.id,
+      maxDepth: 2,
+      nodes: [
+        { agentProfileId: alpha.id, parentAgentProfileId: root.id, instructions: "TEAM1_ALPHA_INSTRUCTIONS" },
+        { agentProfileId: worker.id, parentAgentProfileId: alpha.id, instructions: "TEAM1_WORKER_INSTRUCTIONS" },
+        { agentProfileId: beta.id, parentAgentProfileId: root.id, instructions: "TEAM1_BETA_INSTRUCTIONS" },
+      ],
+    });
+    expect(teamOne.status, teamOne.text).toBe(201);
+    const teamTwo = await postJson<any>(`${base}/hierarchies`, {
+      name: "Team Two",
+      rootAgentId: beta.id,
+      maxDepth: 2,
+      nodes: [
+        { agentProfileId: worker.id, parentAgentProfileId: beta.id, instructions: "TEAM2_WORKER_INSTRUCTIONS" },
+      ],
+    });
+    expect(teamTwo.status, teamTwo.text).toBe(201);
+
+    const requests: LlmRequest[] = [];
+    let rootQueued = false;
+    let alphaQueued = false;
+    let betaQueued = false;
+    disposers.push(
+      ctx.bus.register("agent/request", "waterfall", (llmRequest: LlmRequest) => {
+        requests.push(llmRequest);
+        const delegate = (llmRequest.tools ?? []).find(
+          (tool: any) => typeof tool?.name === "string" && tool.name.startsWith("agent_delegate_")
+        ) as { name: string } | undefined;
+        if (llmRequest.model === "palpha-model" && !rootQueued && delegate) {
+          rootQueued = true;
+          script(
+            "palpha",
+            {
+              toolCalls: [
+                {
+                  id: "call-alpha",
+                  name: delegate.name,
+                  arguments: JSON.stringify({ agent: alpha.id, prompt: "Do A", label: "A" }),
+                },
+                {
+                  id: "call-beta",
+                  name: delegate.name,
+                  arguments: JSON.stringify({ agent: beta.id, prompt: "Do B", label: "B" }),
+                },
+              ],
+              finishReason: "tool-calls",
+            },
+            { text: "ROOT_FINAL_TEAM", finishReason: "stop" }
+          );
+        } else if (llmRequest.model === "pbravo-model" && !alphaQueued && delegate) {
+          alphaQueued = true;
+          script(
+            "pbravo",
+            {
+              toolCalls: [
+                {
+                  id: "call-worker",
+                  name: delegate.name,
+                  arguments: JSON.stringify({ agent: worker.id, prompt: "Do the work", label: "work" }),
+                },
+              ],
+              finishReason: "tool-calls",
+            },
+            { text: "WORKER_FINAL_TEAM", finishReason: "stop" },
+            { text: "ALPHA_FINAL_TEAM", finishReason: "stop" }
+          );
+        } else if (llmRequest.model === "pcharlie-model" && !betaQueued) {
+          betaQueued = true;
+          script("pcharlie", { text: "BETA_FINAL_TEAM", finishReason: "stop" });
+        }
+        return undefined;
+      })
+    );
+
+    const run = await ctx.agentic.start({
+      rootAgentId: root.id,
+      hierarchyId: teamOne.body.id,
+      prompt: "Run team one",
+      wait: true,
+      budget: { maxDepth: 3, maxChildren: 4, maxSteps: 8, maxTokens: 24000, maxOutputTokensPerCall: 512 },
+    });
+    expect(run.status).toBe("done");
+    expect(run.hierarchyId).toBe(teamOne.body.id);
+    expect(run.hierarchyName).toBe("Team One");
+    expect(run.budget.maxDepth).toBe(2);
+    expect(rootQueued && alphaQueued && betaQueued).toBe(true);
+    expect(calls.filter((call) => call.provider === "pcharlie")).toHaveLength(1);
+
+    const delegations = (request: LlmRequest | undefined) =>
+      (request?.tools ?? []) as Array<{ name: string; description?: string }>;
+    const rootRequest = requests.find((request) => request.model === "palpha-model" && delegations(request).some((tool) => tool.name.startsWith("agent_delegate_")));
+    const rootTool = delegations(rootRequest).find((tool) => tool.name.startsWith("agent_delegate_"))!;
+    expect(rootTool.description).toContain(alpha.id);
+    expect(rootTool.description).toContain(beta.id);
+    expect(rootTool.description).not.toContain(worker.id);
+
+    const alphaRequest = requests.find((request) => request.model === "pbravo-model");
+    const alphaTool = delegations(alphaRequest).find((tool) => tool.name.startsWith("agent_delegate_"))!;
+    expect(alphaTool.description).toContain(worker.id);
+    expect(requestSystem(alphaRequest!)).toContain("TEAM1_ALPHA_INSTRUCTIONS");
+
+    const workerRequest = requests.find((request) => request.model === "pbravo-other");
+    expect(requestSystem(workerRequest!)).toContain("TEAM1_WORKER_INSTRUCTIONS");
+    expect(requestSystem(workerRequest!)).not.toContain("TEAM2_WORKER_INSTRUCTIONS");
+
+    // B is under the root in team one, with no children: team two's B -> worker is not offered.
+    const betaRequest = requests.find((request) => request.model === "pcharlie-model");
+    expect(requestSystem(betaRequest!)).toContain("TEAM1_BETA_INSTRUCTIONS");
+    expect(delegations(betaRequest).filter((tool) => tool.name.startsWith("agent_delegate_"))).toEqual([]);
+  });
+
+  it("the newest team is used and named", async () => {
+    const root = await createAgent({
+      name: "Newest root",
+      persona: "NEWEST_PERSONA",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    const oldTeam = await postJson<any>(`${base}/hierarchies`, {
+      name: "Old team",
+      rootAgentId: root.id,
+    });
+    expect(oldTeam.status, oldTeam.text).toBe(201);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const newTeam = await postJson<any>(`${base}/hierarchies`, {
+      name: "New team",
+      rootAgentId: root.id,
+    });
+    expect(newTeam.status, newTeam.text).toBe(201);
+
+    script("palpha", { text: "NEWEST_FINAL", finishReason: "stop" });
+    const run = await ctx.agentic.start({
+      rootAgentId: root.id,
+      prompt: "Run the newest team",
+      wait: true,
+    });
+    expect(run.status).toBe("done");
+    expect(run.hierarchyId).toBe(newTeam.body.id);
+    expect(run.hierarchyName).toBe("New team");
+
+    const events = await ctx.sessions.history(run.rootSessionId);
+    const start = events.find((event) => event.type === "agentic/run-start");
+    expect(start?.payload?.hierarchyId).toBe(newTeam.body.id);
+    expect(start?.payload?.hierarchyName).toBe("New team");
+    const fetched = await request<any>(`${base}/agents/runs/${encodeURIComponent(run.runId)}`);
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.hierarchyId).toBe(newTeam.body.id);
+    expect(fetched.body.hierarchyName).toBe("New team");
+  });
 });
 
 describe("agents plugin slice 1c: the agent of a conversation", () => {

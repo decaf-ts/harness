@@ -3,7 +3,7 @@ import {
   layoutAgentHierarchyNodes,
   type AgentHierarchyEditGraphNode,
   type AgentHierarchyGraphNode,
-} from './agent-hierarchy-graph';
+} from './tree';
 import { agentHierarchyNodeView, resolvedHierarchyNode, resolvedAgentHierarchy } from '@harness/testing/harness-fixtures';
 
 function tree() {

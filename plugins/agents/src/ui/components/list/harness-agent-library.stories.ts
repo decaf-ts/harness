@@ -7,6 +7,7 @@ import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { AGENTS_TRANSPORT, type AgentsTransport } from '../../transport/agents.transport';
+import { teamRunTransportStubs } from "../../testing/story-transport";
 import { DcfHarnessAgentsListComponent } from './list.component';
 
 /**
@@ -64,6 +65,7 @@ function transport(
   rows: readonly AgentProfileView[] | Promise<never> = AGENTS
 ): AgentsTransport {
   return {
+    ...teamRunTransportStubs,
     list: async () => (empty ? [] : rows) as AgentProfileView[],
     create: async () => AGENTS[0],
     update: async (id, body) => ({ ...(AGENTS.find((entry) => entry.id === id) ?? AGENTS[0]), ...body }),

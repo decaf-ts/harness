@@ -1,4 +1,4 @@
-import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
+import { DcfHarnessAgentsTreeComponent } from './tree.component';
 
 import stories, {
   AddChild,
@@ -19,7 +19,7 @@ import stories, {
 describe('harness-agent-hierarchy-page.stories — Storybook contract', () => {
   it('exposes the Harness/Agent Hierarchy meta and every story', () => {
     expect(stories.title).toBe('Libraries/Harness/Agent Hierarchy');
-    expect(stories.component).toBe(HarnessAgentHierarchyPage);
+    expect(stories.component).toBe(DcfHarnessAgentsTreeComponent);
     expect(Default).toBeDefined();
     expect(SelectHierarchy).toBeDefined();
     expect(NodePanel).toBeDefined();

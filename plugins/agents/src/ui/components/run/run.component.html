@@ -6,24 +6,24 @@
   <header [class]="theme.header">
     <div [class]="theme.heading">
       <h1 [class]="theme.title">
-        {{ 'harness.studio.agentic.title' | translate }}
+        {{ 'agents.run.title' | translate }}
       </h1>
       <p [class]="theme.subtitle">
-        {{ 'harness.studio.agentic.subtitle' | translate }}
+        {{ 'agents.run.subtitle' | translate }}
       </p>
       @if (hierarchyName()) {
       <p [class]="theme.subtitle" data-testid="agentic-hierarchy">
-        {{ 'harness.studio.agentic.hierarchy' | translate }}:
+        {{ 'agents.run.hierarchy' | translate }}:
         <strong>{{ hierarchyName() }}</strong>
       </p>
       }
     </div>
     <a
       [class]="theme.link"
-      routerLink="/studio/agents"
+      routerLink="/settings/agents"
       data-testid="agentic-back-to-agents"
     >
-      {{ 'harness.studio.agentic.back' | translate }}
+      {{ 'agents.run.back' | translate }}
     </a>
   </header>
 
@@ -31,7 +31,7 @@
     <div [class]="theme.field">
       <ngx-decaf-label
         [for]="fieldId('orchestrator')"
-        [label]="'harness.studio.agentic.field.orchestrator'"
+        [label]="'agents.run.field.orchestrator'"
       ></ngx-decaf-label>
       <ngx-decaf-select
         [for]="fieldId('orchestrator')"
@@ -41,16 +41,37 @@
         [options]="agentOptions()"
         [value]="orchestratorId()"
         [translatable]="false"
-        [placeholder]="'harness.studio.agentic.field.orchestratorPlaceholder' | translate"
-        [disabled]="isRunning()"
+        [placeholder]="'agents.run.field.orchestratorPlaceholder' | translate"
+        [disabled]="isRunning() || teamLocked()"
         (changeEvent)="orchestratorId.set(valueOf($event))"
       ></ngx-decaf-select>
     </div>
 
+    @if (workspaces().length) {
+    <div [class]="theme.field">
+      <ngx-decaf-label
+        [for]="fieldId('workspace')"
+        [label]="'agents.run.field.workspace'"
+      ></ngx-decaf-label>
+      <ngx-decaf-select
+        [for]="fieldId('workspace')"
+        [name]="'workspace'"
+        [className]="theme.input"
+        data-testid="agentic-workspace"
+        [options]="workspaceOptions()"
+        [value]="workspaceId()"
+        [translatable]="false"
+        [placeholder]="'agents.run.field.workspacePlaceholder' | translate"
+        [disabled]="isRunning()"
+        (changeEvent)="workspaceId.set(valueOf($event))"
+      ></ngx-decaf-select>
+    </div>
+    }
+
     <div [class]="theme.field">
       <ngx-decaf-label
         [for]="fieldId('request')"
-        [label]="'harness.studio.agentic.field.request'"
+        [label]="'agents.run.field.request'"
       ></ngx-decaf-label>
       <ngx-decaf-text-area
         [rows]="3"
@@ -59,7 +80,7 @@
         [className]="theme.input + ' ' + theme.textarea"
         data-testid="agentic-request"
         [value]="request()"
-        [placeholder]="'harness.studio.agentic.placeholder.request' | translate"
+        [placeholder]="'agents.run.placeholder.request' | translate"
         [disabled]="isRunning()"
         (inputEvent)="request.set(valueOf($event))"
       ></ngx-decaf-text-area>
@@ -73,7 +94,7 @@
         data-testid="agentic-run"
         [disabled]="!canRun()"
       >
-        {{ 'harness.studio.agentic.action.run' | translate }}
+        {{ 'agents.run.action.run' | translate }}
       </ngx-decaf-button>
       <ngx-decaf-button
         type="button"
@@ -83,7 +104,7 @@
         [disabled]="!isRunning() || canceling()"
         (clickEvent)="stop()"
       >
-        {{ 'harness.studio.agentic.action.stop' | translate }}
+        {{ 'agents.run.action.stop' | translate }}
       </ngx-decaf-button>
     </div>
   </form>
@@ -94,7 +115,7 @@
     role="status" aria-live="polite"
     data-testid="agentic-no-agents"
   >
-    {{ 'harness.studio.agentic.noAgents' | translate }}
+    {{ 'agents.run.noAgents' | translate }}
   </p>
   } @if (displayError(); as error) {
   <p
@@ -102,7 +123,7 @@
     role="alert" aria-live="assertive"
     data-testid="agentic-error"
   >
-    <strong>{{ 'harness.studio.agentic.error.title' | translate }}</strong>
+    <strong>{{ 'agents.run.error.title' | translate }}</strong>
     <span> — {{ error }}</span>
   </p>
   } @if (warning(); as warning) {
@@ -113,6 +134,83 @@
   >
     {{ warning }}
   </p>
+  }
+
+  @if (approvalPrompt(); as prompt) {
+  <form
+    [class]="theme.panel"
+    data-testid="agentic-approval"
+    (submit)="$event.preventDefault(); submitApproval(prompt.secret)"
+  >
+    <label [for]="approvalId()" [class]="theme.label">
+      {{ (prompt.secret === 'pin' ? 'agents.approval.pin' : 'agents.approval.token') | translate }}
+    </label>
+    @if (prompt.secret === 'pin') {
+    <ngx-decaf-harness-pin
+      #pinInput
+      [name]="uid + '-approval-pin'"
+      [length]="prompt.pinLength ?? 0"
+    ></ngx-decaf-harness-pin>
+    } @else {
+    <input
+      #tokenInput
+      [id]="approvalId()"
+      type="password"
+      autocomplete="off"
+      [class]="theme.input"
+      data-testid="agentic-approval-token"
+    />
+    }
+    <div [class]="theme.actions">
+      <ngx-decaf-button
+        type="submit"
+        [unstyled]="true"
+        [className]="theme.buttonPrimary"
+        data-testid="agentic-approval-submit"
+      >
+        {{ 'agents.approval.save' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="agentic-approval-cancel"
+        (clickEvent)="cancelApproval()"
+      >
+        {{ 'agents.action.cancel' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </form>
+  }
+
+  @if (approvals().length) {
+  <section
+    [class]="theme.panel"
+    data-testid="agentic-approvals"
+    [attr.aria-label]="'agents.run.approvals.title' | translate"
+  >
+    <h2 [class]="theme.panelTitle">{{ 'agents.run.approvals.title' | translate }}</h2>
+    <ul [class]="theme.tree" role="list">
+      @for (approval of approvals(); track approval.id) {
+      <li [class]="theme.treeItem" data-testid="agentic-approval-waiting">
+        <span [class]="theme.nodeLabel">{{ approval.tool }}</span>
+        @if (approval.reason) {
+        <span [class]="theme.nodeMeta"> — {{ approval.reason }}</span>
+        }
+        @if (workspaceId() && (approval.sessionId || run()?.rootSessionId)) {
+        <a
+          [class]="theme.link"
+          [routerLink]="['/workspace', workspaceId()]"
+          [queryParams]="{ session: approval.sessionId || run()?.rootSessionId }"
+          data-testid="agentic-approval-link"
+        >
+          {{ 'agents.run.approvals.open' | translate }}
+        </a>
+        }
+      </li>
+      }
+    </ul>
+  </section>
   }
 
   <div [class]="theme.statusbar">
@@ -129,14 +227,14 @@
     </span>
     @if (run(); as activeRun) {
     <span [class]="theme.usage" data-testid="agentic-usage">
-      {{ 'harness.studio.agentic.usage.label' | translate }}: {{
-      activeRun.usage.inputTokens }} {{ 'harness.studio.agentic.usage.input' |
+      {{ 'agents.run.usage.label' | translate }}: {{
+      activeRun.usage.inputTokens }} {{ 'agents.run.usage.input' |
       translate }} · {{ activeRun.usage.outputTokens }} {{
-      'harness.studio.agentic.usage.output' | translate }}
+      'agents.run.usage.output' | translate }}
     </span>
     } @if (run()?.budgetExceeded) {
     <span [class]="theme.warningInline" data-testid="agentic-budget-exceeded">
-      {{ 'harness.studio.agentic.budget.exceeded' | translate }}
+      {{ 'agents.run.budget.exceeded' | translate }}
     </span>
     }
   </div>
@@ -144,11 +242,11 @@
   <div [class]="theme.body">
     <nav
       [class]="theme.panel + ' ' + theme.treePanel"
-      [attr.aria-label]="'harness.studio.agentic.tree.title' | translate"
+      [attr.aria-label]="'agents.run.tree.title' | translate"
       data-testid="agentic-delegation-tree"
     >
       <h2 [class]="theme.panelTitle">
-        {{ 'harness.studio.agentic.tree.title' | translate }}
+        {{ 'agents.run.tree.title' | translate }}
       </h2>
       @if (delegationRows().length) {
       <ul [class]="theme.tree" role="tree">
@@ -180,7 +278,7 @@
               >{{ row.label }}</span
             >
             <span [class]="theme.nodeMeta">
-              {{ row.agentId }} · {{ 'harness.studio.agentic.tree.depth' |
+              {{ row.agentId }} · {{ 'agents.run.tree.depth' |
               translate }} {{ row.depth }}
             </span>
             @if (childStatus()[row.sessionId]; as state) {
@@ -201,94 +299,15 @@
         role="status" aria-live="polite"
         data-testid="agentic-idle"
       >
-        {{ 'harness.studio.agentic.tree.empty' | translate }}
+        {{ 'agents.run.tree.empty' | translate }}
       </p>
       }
     </nav>
 
-    <section
-      [class]="theme.panel + ' ' + theme.conversation"
-      [attr.aria-label]="'harness.studio.agentic.conversation.title' | translate"
-      data-testid="agentic-conversation"
-    >
-      <header [class]="theme.conversationHead">
-        <h2 [class]="theme.panelTitle">
-          {{ 'harness.studio.agentic.conversation.title' | translate }}
-        </h2>
-        @if (selectedSession(); as selected) {
-        <span
-          [class]="theme.conversationMeta"
-          data-testid="agentic-conversation-meta"
-        >
-          {{ selected.label }} · {{ selected.agentId }} · {{
-          'harness.studio.agentic.tree.depth' | translate }} {{ selected.depth
-          }}
-        </span>
-        }
-      </header>
-
-      <div
-        #transcriptEl
-        [class]="theme.transcript"
-        data-testid="agentic-transcript"
-        role="log"
-        aria-live="polite"
-        aria-relevant="additions"
-      >
-        @if (loadingConversation()) {
-        <p [class]="theme.empty" role="status" aria-live="polite">
-          {{ 'harness.studio.agentic.conversation.loading' | translate }}
-        </p>
-        } @else if (!transcript().length) {
-        <p
-          [class]="theme.empty"
-          role="status" aria-live="polite"
-          data-testid="agentic-transcript-empty"
-        >
-          {{ 'harness.studio.agentic.conversation.empty' | translate }}
-        </p>
-        } @for (entry of transcript(); track entry.id) { @switch (entry.kind) {
-        @case ('message') {
-        <article
-          [class]="theme.messageRoleTone[entry.role ?? 'assistant'] || theme.message"
-          [attr.data-role]="entry.role"
-          data-testid="agentic-message"
-        >
-          <span [class]="theme.role">{{ roleKey(entry) | translate }}</span>
-          <p [class]="theme.text">{{ entry.text }}</p>
-        </article>
-        } @case ('tool-call') {
-        <div [class]="theme.tool" data-testid="agentic-tool-call">
-          <span [class]="theme.role">
-            {{ 'harness.studio.agentic.tool.call' | translate }} · {{ entry.name
-            }}
-          </span>
-          @if (entry.text) {
-          <pre [class]="theme.pre">{{ entry.text }}</pre>
-          }
-        </div>
-        } @case ('tool-result') {
-        <div [class]="theme.toolResult" data-testid="agentic-tool-result">
-          <span [class]="theme.role">
-            {{ 'harness.studio.agentic.tool.result' | translate }} · {{
-            entry.name }}
-          </span>
-          @if (entry.text) {
-          <pre [class]="theme.pre">{{ entry.text }}</pre>
-          }
-        </div>
-        } @case ('delegation') {
-        <p [class]="theme.marker" data-testid="agentic-delegation-marker">
-          {{ 'harness.studio.agentic.delegation.marker' | translate }} {{
-          entry.text }}
-        </p>
-        } @case ('status') {
-        <p [class]="theme.markerStatus" data-testid="agentic-child-status">
-          {{ 'harness.studio.agentic.child.status' | translate }}: {{
-          childStatusKey(entry.status ?? entry.text) | translate }}
-        </p>
-        } } }
-      </div>
-    </section>
+    <ngx-decaf-harness-agents-run-conversation
+      [transcript]="transcript()"
+      [loading]="loadingConversation()"
+      [selectedSession]="selectedSession()"
+    ></ngx-decaf-harness-agents-run-conversation>
   </div>
 </section>

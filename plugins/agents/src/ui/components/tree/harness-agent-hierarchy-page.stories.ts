@@ -2,15 +2,22 @@ import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
-import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
+import { DcfHarnessAgentsTreeComponent } from './tree.component';
+import { AGENTS_TRANSPORT } from '../../transport/agents.transport';
+import { storyTransport } from '../../testing/story-transport';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { createHarnessStoryApi, harnessStoryProviders, harnessStoryValue } from '@harness/stories/harness-story-data';
 
+const storyProviders = (api: ReturnType<typeof createHarnessStoryApi>) => [
+  ...harnessStoryProviders(api),
+  { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
+];
+
 /**
  * @module stories/harness-agent-hierarchy-page
- * @description Storybook stories for `HarnessAgentHierarchyPage` (`ngx-decaf-harness-agent-hierarchy`).
+ * @description Storybook stories for `DcfHarnessAgentsTreeComponent` (`ngx-decaf-harness-agents-tree`).
  * @summary Covers the API-backed hierarchy list and selection, the editable graph tree and
  * resolved hierarchy graph, the node side panel, node instructions editing, adding a child,
  * reordering siblings, the create and delete flows, the 422 validation issues, the loading,
@@ -29,12 +36,12 @@ const REORDERED_HIERARCHY = {
   }),
 };
 
-const meta: Meta<HarnessAgentHierarchyPage> = {
+const meta: Meta<DcfHarnessAgentsTreeComponent> = {
   title: 'Libraries/Harness/Agent Hierarchy',
-  component: HarnessAgentHierarchyPage,
+  component: DcfHarnessAgentsTreeComponent,
   ...getStoryMeta(
     [DcfThemeToggleButtonComponent],
-    harnessStoryProviders(createHarnessStoryApi()),
+    storyProviders(createHarnessStoryApi()),
     {
       args: {},
     },
@@ -43,7 +50,7 @@ const meta: Meta<HarnessAgentHierarchyPage> = {
 };
 
 export default meta;
-type Story = StoryObj<HarnessAgentHierarchyPage>;
+type Story = StoryObj<DcfHarnessAgentsTreeComponent>;
 
 /** Picks an option of a select of the library, by its label. */
 async function choose(select: Element, label: string): Promise<void> {
@@ -60,7 +67,7 @@ async function choose(select: Element, label: string): Promise<void> {
 
 /** A story that writes gets its own data: the pages keep what was written, across stories. */
 const ownData = (overrides: Parameters<typeof createHarnessStoryApi>[0] = {}) =>
-  applicationConfig({ providers: harnessStoryProviders(createHarnessStoryApi(overrides)) });
+  applicationConfig({ providers: storyProviders(createHarnessStoryApi(overrides)) });
 
 async function selectAddableAgent(canvasElement: HTMLElement): Promise<HTMLButtonElement> {
   const select = await waitFor(() => {
@@ -119,7 +126,7 @@ export const ReorderNode: Story = {
   name: 'Reorder node',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
+      providers: storyProviders(
         createHarnessStoryApi({ reorderHierarchyNodes: () => of(REORDERED_HIERARCHY) })
       ),
     }),
@@ -206,7 +213,7 @@ export const ValidationIssues: Story = {
   name: 'Validation issues',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
+      providers: storyProviders(
         createHarnessStoryApi({
           addHierarchyNode: () =>
             throwError(
@@ -292,7 +299,7 @@ export const Loading: Story = {
   name: 'Loading',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ hierarchies: () => NEVER })),
+      providers: storyProviders(createHarnessStoryApi({ hierarchies: () => NEVER })),
     }),
   ],
 };
@@ -301,7 +308,7 @@ export const Error: Story = {
   name: 'Error',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
+      providers: storyProviders(
         createHarnessStoryApi({
           hierarchies: () => throwError(() => new globalThis.Error('Hierarchies unavailable.')),
         })
@@ -314,7 +321,7 @@ export const Empty: Story = {
   name: 'Empty',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ hierarchies: () => of([]) })),
+      providers: storyProviders(createHarnessStoryApi({ hierarchies: () => of([]) })),
     }),
   ],
 };
@@ -332,7 +339,7 @@ export const DarkMode: Story = {
   ],
   render: () => ({
     template: darkModeTemplate(
-      '<ngx-decaf-harness-agent-hierarchy></ngx-decaf-harness-agent-hierarchy>',
+      '<ngx-decaf-harness-agents-tree></ngx-decaf-harness-agents-tree>',
       'Agent Hierarchy Theme Colors'
     ).template,
   }),
