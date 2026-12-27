@@ -27,6 +27,7 @@ import {
   remoteClientAvailable,
   resolveRemoteClientRoot,
 } from "./client";
+import { compressResponse } from "./compression";
 
 /** Default time of silence before an SSE comment is written on an open stream. */
 const DEFAULT_SSE_COMMENT_MS = 30_000;
@@ -354,7 +355,9 @@ function listenOn(
  * the listener it used, never by a header. The entry judges `Host`, the `Origin`
  * of writes and upgrades, refuses funnel requests, asks `admit` for the visitor
  * and hands admitted requests to the application of the same process: `/api/*`
- * without the prefix, every other path served from the built page. It replaces
+ * without the prefix, every other path served from the built page. A whole text,
+ * JSON or script answer of 1 KiB or more goes out compressed (`compressResponse`);
+ * streams pass as they are. It replaces
  * `remoteAddress` of each socket with `remote`, so no rule reads it as this
  * computer, and closes the connections of a device when `disconnect` is called.
  * @class RemoteEntry
@@ -396,6 +399,8 @@ export class RemoteEntry extends Service {
     const clientRoot = options.clientRoot ?? resolveRemoteClientRoot();
     const commentMs = options.sseCommentMs ?? DEFAULT_SSE_COMMENT_MS;
     const tracked = new Set<Tracked>();
+    // The compressed files of the built page, the same for every device, by ETag.
+    const compressedPage = new Map<string, Buffer>();
 
     const track = (entry: Tracked): (() => void) => {
       tracked.add(entry);
@@ -457,6 +462,8 @@ export class RemoteEntry extends Service {
           response.setHeader(name, value);
         }
         const isHtml = (served.headers["content-type"] ?? "").includes("text/html");
+        // index.html is written anew for each answer, so its compressed form is not kept.
+        compressResponse(request, response, isHtml ? undefined : compressedPage);
         if (served.body !== undefined && isHtml) {
           const body = Buffer.from(injectRemoteApi(served.body.toString("utf8")), "utf8");
           response.setHeader("content-length", String(body.byteLength));
@@ -485,6 +492,10 @@ export class RemoteEntry extends Service {
         sendJson(response, 503, "The remote entry is not attached yet", "Service Unavailable");
         return;
       }
+      // Order matters: compression wraps `write` and `end` first, then the SSE guard wraps
+      // over it. A comment of a silent stream goes through `write`, which compression
+      // never changes, and the guard clears its timer before compression sees `end`.
+      compressResponse(request, response);
       const clearSse = guardSse(response, commentMs);
       response.once("close", clearSse);
       const untrack = track({
@@ -647,6 +658,7 @@ export class RemoteEntry extends Service {
         if (closed) return Promise.resolve();
         closed = true;
         this.openHandles.delete(handle);
+        compressedPage.clear();
         const active = currentResponse.getStore();
         let deferred = false;
         for (const entry of [...tracked]) {
