@@ -72,11 +72,18 @@
             Close
           </button>
         </div>
-        <button class="dcf-splash-link" type="button" data-testid="details-toggle" data-action="details">
+        <button
+          class="dcf-splash-link"
+          type="button"
+          data-testid="details-toggle"
+          data-action="details"
+          aria-expanded="false"
+          aria-controls="splash-details"
+        >
           Show details
         </button>
       </section>
-      <section class="dcf-splash-details" data-testid="details" hidden>
+      <section class="dcf-splash-details" id="splash-details" data-testid="details" hidden>
         <div class="dcf-splash-log" data-testid="log-box">
           <header class="dcf-splash-log-head">
             <span class="dcf-splash-log-title" data-testid="log-heading">Startup log</span>
@@ -87,6 +94,7 @@
             data-testid="log-lines"
             role="region"
             aria-label="Startup log"
+            tabindex="0"
           ></div>
         </div>
       </section>

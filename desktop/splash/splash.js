@@ -80,6 +80,7 @@ function updateTexts() {
 function updateToggle() {
   const copy = t();
   toggleEl.textContent = state.expanded ? copy.hideDetails : copy.showDetails;
+  toggleEl.setAttribute("aria-expanded", state.expanded ? "true" : "false");
 }
 
 function updateStatus() {
@@ -261,7 +262,21 @@ function bindActions() {
     if (state.retrying) return;
     state.retrying = true;
     retryEl.disabled = true;
-    request("retry");
+    let pending;
+    try {
+      pending = request("retry");
+    } catch {
+      state.retrying = false;
+      retryEl.disabled = false;
+      return;
+    }
+    if (pending && typeof pending.catch === "function") {
+      pending.catch(() => {
+        if (!state.failed) return;
+        state.retrying = false;
+        retryEl.disabled = false;
+      });
+    }
   });
   copyEl.addEventListener("click", () => {
     const pending = request("copy");

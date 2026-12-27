@@ -346,6 +346,11 @@ button:focus-visible {
   user-select: text;
 }
 
+.dcf-splash-log-lines:focus-visible {
+  outline: 2px solid var(--dcf-harness-color-brand-primary);
+  outline-offset: -2px;
+}
+
 .dcf-splash-log-line {
   margin: 0;
   font-family: inherit;

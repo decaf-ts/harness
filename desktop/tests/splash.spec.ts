@@ -517,6 +517,35 @@ test("failure state and its buttons", async ({ browser }) => {
   await splash.context.close();
 });
 
+test("the log box takes keyboard focus, the toggle says its state and a rejected retry enables again", async ({ browser }) => {
+  const splash = await openSplash(browser);
+  const { page, emit } = splash;
+  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "step", step: "server" });
+  expect(await page.getByTestId("log-lines").getAttribute("tabindex")).toBe("0");
+  const toggle = page.getByTestId("details-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "failed", reason: "boom" });
+  await page.evaluate(() => {
+    (window as any).splashBridge.retry = () => {
+      (window as any).__splash.calls.push(["retry"]);
+      return Promise.reject(new Error("shell busy"));
+    };
+  });
+  const retry = page.getByTestId("retry");
+  await retry.click();
+  await expect(retry).toBeEnabled();
+  await retry.click();
+  expect((await splash.calls()).filter((call) => call[0] === "retry")).toHaveLength(2);
+  await splash.context.close();
+});
+
 test("keyboard, contrast and motion", async ({ browser }) => {
   // Keyboard reaches every button with a visible focus; the status is announced.
   const keyboard = await openSplash(browser);
