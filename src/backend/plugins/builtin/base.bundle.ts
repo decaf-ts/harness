@@ -3,6 +3,8 @@ import { expose } from "@decaf-ts/for-nest";
 import { Interaction, PermissionSelection } from "../../core/interaction/models";
 import { Schedule, ScheduleDelivery } from "../../core/schedule/models";
 import { DeletedSession } from "../../core/session/deleted-session";
+import type { SessionDeletionService } from "../../core/session/SessionDeletionService";
+import "../../core/session/SessionDeletionService";
 import { WorkspaceRecord, WorkspaceRegistryState } from "../../core/workspace/models";
 import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";
@@ -1140,6 +1142,9 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(() => {
       void workspaces.dispose();
     });
+    await Service.get<SessionDeletionService>(
+      "harness-session-deletion"
+    ).finishCutDeletions(ctx.context);
 
     const workspaceFiles = Service.get<WorkspaceFiles>(
       "harness-workspace-files"

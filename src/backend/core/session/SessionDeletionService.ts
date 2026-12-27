@@ -100,7 +100,8 @@ function sleep(ms: number): Promise<void> {
  * folder, the events and the row, which goes last. The record, the archived
  * mark and the other marks leave together at the end. After a stop at any point
  * the conversation is archived, and the next delete of it goes on from the
- * record: a conversation without a row has nothing left but its marks.
+ * record: a conversation without a row has nothing left but its marks, which
+ * {@link SessionDeletionService.finishCutDeletions} removes at the next start.
  * @class SessionDeletionService
  * @extends Service
  * @category Session
@@ -146,6 +147,35 @@ export class SessionDeletionService extends Service {
       return await run;
     } finally {
       this.inFlight.delete(id);
+    }
+  }
+
+  /**
+   * @description Finish at the start the deletes that a stop cut after the last row left
+   * @summary Only the marks of such a conversation are left, and no list shows it any more. An entry
+   * of the record is finished only when its row is confirmed not found. One that still has a row waits
+   * for the person to delete it again, and one that cannot be read stays as it is.
+   * @param {...MaybeContextualArg} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves also when an entry could not be finished.
+   * @method
+   * @memberOf SessionDeletionService
+   */
+  async finishCutDeletions(...args: MaybeContextualArg<any>): Promise<void> {
+    const { log } = (await this.logCtx(args, "finishCutDeletions", true)).for(
+      this.finishCutDeletions
+    );
+    const registry = this.registry();
+    for (const { sessionId } of await registry.deletingSessions(...args)) {
+      try {
+        if (await this.rowOf(sessionId, ...args)) continue;
+        await registry.forgetSession(sessionId, [], ...args);
+        log.info("Finished a deletion that a stop had cut", { sessionId });
+      } catch (error: unknown) {
+        log.warn(`Could not finish the deletion of "${sessionId}"`, {
+          sessionId,
+          error: messageOf(error),
+        });
+      }
     }
   }
 
@@ -373,9 +403,16 @@ export class SessionDeletionService extends Service {
     const rows = cited.size > 0 ? await this.sessions().listSessions(...args) : [];
     for (const row of rows) {
       if (row.sessionId === id) continue;
-      for (const kept of await this.citedBy(row.sessionId, ...args)) {
-        cited.delete(kept);
+      let kept: Set<string>;
+      try {
+        kept = await this.citedBy(row.sessionId, ...args);
+      } catch (error: unknown) {
+        throw new HarnessError(
+          `The delete of "${id}" stopped: conversation "${row.sessionId}" could not be read, and it may use the same attachments (${messageOf(error)})`,
+          "SessionDeletionError"
+        );
       }
+      for (const attachmentId of kept) cited.delete(attachmentId);
     }
     let removed = 0;
     for (const attachmentId of cited) {

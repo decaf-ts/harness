@@ -847,6 +847,7 @@ describe("conversation delete", () => {
       sessions.history = originalHistory;
     }
     expect(failed.status).toBe(500);
+    expect(JSON.stringify(failed.body)).toContain(forkId);
     await attachmentStillThere();
 
     const originalList = sessions.listSessions;
@@ -1310,9 +1311,10 @@ describe("conversation delete", () => {
       registry.forgetSession = originalForget;
     }
 
+    // Only its marks were left: the start finishes it.
     await restartServer();
     const afterRestart = await call("DELETE", `/sessions/${marksSession}?stopActivity=true`);
-    expect(afterRestart.status).toBe(200);
+    expect(afterRestart.status).toBe(404);
     expect((await call("GET", `/sessions/${marksSession}`)).status).toBe(404);
     const baseline = await (
       await libService<any>("harness-workspace-registry")
@@ -1454,7 +1456,6 @@ describe("conversation delete", () => {
           expect((await callAt(restarted.base, "GET", `/sessions/${childId}`)).status).toBe(404);
         } else if (step === "row") {
           expect(read.status).toBe(404);
-          expect(archived).toContain(sessionId);
         }
         if (step === "marks") {
           expect(read.status).toBe(404);
@@ -1463,7 +1464,10 @@ describe("conversation delete", () => {
         const marked = await callAt<any>(restarted.base, "GET", "/workspaces/baseline");
         const needsWork =
           read.status === 200 || marked.body.archivedSessionIds.includes(sessionId);
-        expect(needsWork).toBe(step !== "marks");
+        // Without a row only marks were left, and the start took them.
+        const rowLeft = !["row", "members", "marks"].includes(step);
+        expect(needsWork).toBe(ofChild || rowLeft);
+        if (!rowLeft) expect(marked.body.archivedSessionIds).not.toContain(target);
         const registryFile = join(
           data,
           "fs",
@@ -1477,7 +1481,7 @@ describe("conversation delete", () => {
           if (childRow.status === 200 && (ofChild || step !== "archive")) {
             expect(marks).toContain(childId);
           }
-          if (step !== "archive") {
+          if (step !== "archive" && rowLeft) {
             // What is half gone is never given back.
             const back = await callAt(
               restarted.base,
@@ -2121,6 +2125,49 @@ describe("conversation delete", () => {
     expect(await statusOf(registry.unarchiveSession(parent))).toBe(409);
     expect((await call("DELETE", `/sessions/${parent}?stopActivity=true`)).status).toBe(200);
     expect(filesMentioning(dataRoot, parent)).toEqual([]);
+  });
+
+  it("C21 finishes at the start only a recorded delete whose row is confirmed gone", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("start");
+    const sessions = await libService<any>("harness-sessions");
+    const registry = await libService<any>("harness-workspace-registry");
+    const gone = await createSession("Gone", workspace.workspaceId);
+    const unreadable = await createSession("Unreadable", workspace.workspaceId);
+    const waiting = await createSession("Waiting", workspace.workspaceId);
+    const bystander = await createSession("Bystander", workspace.workspaceId);
+    await registry.pinSession(bystander);
+    await registry.recordDeletion(
+      [gone, unreadable, waiting].map((sessionId) => ({ sessionId }))
+    );
+    await sessions.deleteSession(gone);
+    await sessions.deleteSession(unreadable);
+
+    const { SessionLogService: LibSessionLog } = await import(
+      "../../../lib/esm/backend/core/session/SessionLogService"
+    );
+    const originalGet = LibSessionLog.prototype.getSession;
+    LibSessionLog.prototype.getSession = async function (id: string, ...all: any[]) {
+      if (id === unreadable) throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
+      return originalGet.apply(this, [id, ...all]);
+    } as any;
+    try {
+      await restartServer();
+    } finally {
+      LibSessionLog.prototype.getSession = originalGet;
+    }
+    const restarted = await libService<any>("harness-workspace-registry");
+    const left = (await restarted.deletingSessions()).map((entry: any) => entry.sessionId);
+    expect(left.sort()).toEqual([unreadable, waiting].sort());
+    const baseline = await restarted.baseline();
+    expect(baseline.archivedSessionIds).not.toContain(gone);
+    expect(baseline.archivedSessionIds).toEqual(expect.arrayContaining([unreadable, waiting]));
+    expect(baseline.pinnedSessionIds).toContain(bystander);
+    expect((await call("GET", `/sessions/${waiting}`)).status).toBe(200);
+    expect(filesMentioning(dataRoot, gone)).toEqual([]);
+    for (const id of [unreadable, waiting]) {
+      expect((await call("DELETE", `/sessions/${id}`)).status).toBe(200);
+    }
   });
 
   it("C20 deletes a parent and its child asked for at once, and leaves nothing", async () => {
