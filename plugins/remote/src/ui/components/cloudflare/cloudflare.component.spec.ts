@@ -97,6 +97,21 @@ describe("DcfHarnessRemoteCloudflareComponent", () => {
     });
   });
 
+  it("S4 temporary address: no token or dashboard steps, title names it, download still shown", async () => {
+    const download = {
+      version: "2026.12.2",
+      source: "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64",
+      bytes: 40_733_367,
+      state: "absent" as const,
+      progress: 0,
+    };
+    const { root } = build({ tunnel: "quick", download }, { tunnel: "quick", hostname: "" });
+    expect(root.querySelector('[data-testid="remote-token"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-service-url"]')).toBeNull();
+    expect(root.textContent).toContain("temporary address");
+    expect(root.querySelector('[data-testid="remote-download"]')).not.toBeNull();
+  });
+
   it("shows the download box, starts, shows progress, cancels and names the failure code", async () => {
     const download = {
       version: "2026.12.2",

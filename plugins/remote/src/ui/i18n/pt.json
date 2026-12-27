@@ -77,17 +77,24 @@
         "failed": "O arranque falhou.",
         "program": "O cloudflared não está instalado.",
         "token": "O token do túnel Cloudflare não está guardado.",
-        "domain": "O domínio do túnel Cloudflare falta ou não é válido."
+        "domain": "O domínio do túnel Cloudflare falta ou não é válido.",
+        "websocket": "Este Node não aceita o WebSocket que o endereço temporário usa; use Node ^22.21.0 || >=24.9.0."
       },
       "access": "Acesso dos dispositivos",
       "accesses": {
         "full": "Acesso total: quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
         "limited": "Acesso limitado: o dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
       },
-      "namedHint": "O endereço temporário ainda não está disponível; escolha o túnel com nome (Named).",
       "phoneCode": "Código mostrado no telefone",
       "publicTitle": "Abrir um endereço público?",
-      "publicNotice": "O endereço é público: qualquer pessoa pode abrir a página de entrada, a Cloudflare pode ler o tráfego e um dispositivo que admitir controla este computador (ou o que o acesso limitado permitir)."
+      "publicNotice": "O endereço é público: qualquer pessoa pode abrir a página de entrada, a Cloudflare pode ler o tráfego e um dispositivo que admitir controla este computador (ou o que o acesso limitado permitir).",
+      "tunnels": {
+        "quick": "Endereço temporário (sem conta)",
+        "named": "O meu domínio"
+      },
+      "tempNotice": "O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
+      "copy": "Copiar",
+      "copied": "Copiado"
     },
     "qr": {
       "show": "Mostrar código QR",
@@ -142,7 +149,8 @@
           "cancelled": "A transferência foi cancelada.",
           "failed": "A transferência falhou."
         }
-      }
+      },
+      "titleQuick": "Endereço temporário da Cloudflare"
     },
     "info": {
       "name": "Controlo remoto",

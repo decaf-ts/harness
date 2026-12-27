@@ -7,4 +7,6 @@ Cloudflare dashboard steps with the service URL `http://127.0.0.1:<port>` to cop
 box: version, source, size, Download, progress, Cancel and the failure by its code. The download box exists only while
 the Cloudflare way is chosen and no program was found. On macOS no download is offered: the missing piece shows the
 `brew install cloudflared` instruction. All requests go through the panel's `run(...)`, which owns the confirmation PIN
-dialog. Inputs: `state`, `settings`, `run`; output: `changed`. Spec: `cloudflare.component.spec.ts`.
+dialog. For the temporary address (`settings.tunnel = "quick"`) the token field and the dashboard steps are hidden
+(no domain and no token) and the download box remains. Inputs: `state`, `settings`, `run`; output: `changed`. Spec:
+`cloudflare.component.spec.ts`.

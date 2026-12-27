@@ -4,7 +4,9 @@
 
 Draws the connection state, the notice of what a device can do, the waiting requests with Admit and Deny, the devices
 with Put out and Put everybody out, the empty state, and Start and Stop. Tunnel and domain appear only under the
-Cloudflare way; the Cloudflare token, dashboard steps and download live in `../cloudflare`. Under Cloudflare the owner
-types the code shown on the phone in place of seeing it, and Start asks the public notice through `REMOTE_CONFIRM`
-before sending `accepted: true`. The requests go through `REMOTE_TRANSPORT`. Spec: `panel.component.spec.ts` and
+Cloudflare way; the Cloudflare token, dashboard steps and download live in `../cloudflare`. The temporary address
+("Temporary address (no account)") has no domain or restore switch, adds one sentence to the public notice, and while
+it is on shows the address with Copy and the QR code of the entry. Under Cloudflare the owner types the code shown on
+the phone in place of seeing it, and Start asks the public notice through `REMOTE_CONFIRM` before sending
+`accepted: true`. The requests go through `REMOTE_TRANSPORT`. Spec: `panel.component.spec.ts` and
 `../../layout/RemoteLayoutModel.spec.ts`.

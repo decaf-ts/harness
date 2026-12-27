@@ -70,6 +70,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected readonly pinError = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
   protected readonly requestCodes = signal<Record<string, string>>({});
+  protected readonly addressCopied = signal(false);
   private pending?: RemoteAction;
 
   /** Passed to the QR and entry-PIN children so their requests use this panel's run(...). */
@@ -84,8 +85,8 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     { value: "limited", text: "remote.panel.accesses.limited" },
   ];
   protected readonly tunnelOptions = [
-    { value: "quick", text: "Quick" },
-    { value: "named", text: "Named" },
+    { value: "quick", text: "remote.panel.tunnels.quick" },
+    { value: "named", text: "remote.panel.tunnels.named" },
   ];
 
   ngOnInit(): void {
@@ -173,7 +174,11 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
       way: this.settings()?.way ?? this.state()?.way ?? "tailscale",
       confirm: this.confirm,
       title: this.text("remote.panel.publicTitle"),
-      message: this.text("remote.panel.publicNotice"),
+      message:
+        (this.settings()?.way ?? this.state()?.way) === "cloudflare" &&
+        (this.settings()?.tunnel ?? this.state()?.tunnel) === "quick"
+          ? `${this.text("remote.panel.publicNotice")} ${this.text("remote.panel.tempNotice")}`
+          : this.text("remote.panel.publicNotice"),
       run: this.runAction,
       start: (accepted, pin) => this.transport.start(accepted, pin),
       onState: (next) => this.refresh(next),
@@ -237,7 +242,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     const patch: Partial<RemoteSettings> = {
       way: settings.way ?? "tailscale",
       tunnel: settings.tunnel ?? "quick",
-      hostname: settings.hostname ?? "",
+      hostname: settings.tunnel === "quick" ? "" : settings.hostname ?? "",
       port: Number(settings.port ?? 3085),
       restore: settings.restore ?? true,
       terminal: settings.terminal ?? false,
@@ -261,6 +266,23 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
       const patch = { [field]: on };
       this.settings.set(pin ? await this.transport.saveSettings(patch, pin) : await this.transport.saveSettings(patch));
     });
+  }
+
+  protected isQuick(): boolean {
+    const form = this.settings();
+    const state = this.state();
+    const way = form?.way ?? state?.way;
+    const tunnel = form?.tunnel ?? state?.tunnel;
+    return way === "cloudflare" && tunnel === "quick";
+  }
+
+  protected async copyAddress(address: string): Promise<void> {
+    try {
+      await globalThis.navigator?.clipboard?.writeText(address);
+      this.addressCopied.set(true);
+    } catch {
+      this.addressCopied.set(false);
+    }
   }
 
   protected numberValue(event: unknown): number {

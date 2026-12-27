@@ -1,6 +1,7 @@
 <section data-testid="remote-cloudflare" class="flex flex-col gap-3 rounded border border-gray-200 p-3 dark:border-gray-700">
-  <h3 class="text-sm font-semibold">{{ "remote.cloudflare.title" | translate }}</h3>
+  <h3 class="text-sm font-semibold">{{ (quick() ? "remote.cloudflare.titleQuick" : "remote.cloudflare.title") | translate }}</h3>
 
+  @if (!quick()) {
   <div class="flex flex-col gap-2">
     <h4 class="text-sm font-medium">{{ "remote.cloudflare.token" | translate }}</h4>
     <div class="flex flex-wrap items-center gap-2">
@@ -39,6 +40,7 @@
       <li>{{ "remote.cloudflare.steps.three" | translate }}</li>
     </ol>
   </div>
+  }
 
   @if (download(); as box) {
     <div data-testid="remote-download" class="flex flex-col gap-2 rounded border border-gray-200 p-2 dark:border-gray-700">

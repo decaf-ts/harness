@@ -302,6 +302,45 @@ describe("DcfHarnessRemotePanelComponent", () => {
     (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
     await until(() => expect(transport.decide).toHaveBeenCalledWith("r1", true, undefined, "ABCDEF"));
   });
+  it("S4 temporary address: no hostname or restore, one more notice, address copy and QR when on", async () => {
+    const quickSettings = {
+      way: "cloudflare",
+      tunnel: "quick",
+      hostname: "",
+      port: 3085,
+      restore: true,
+      terminal: false,
+      access: "limited",
+    };
+    const off = build([], [], {
+      state: { status: "off", way: "cloudflare", tunnel: "quick", address: null },
+      settings: quickSettings,
+    });
+    await off.until(() => expect(off.root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
+    expect(off.root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull();
+    expect(off.root.querySelector('[data-testid="remote-setting-hostname"]')).toBeNull();
+    expect(off.root.querySelector('[data-testid="remote-setting-restore"]')).toBeNull();
+    expect(off.root.querySelector('[data-testid="remote-temp-notice"]')!.textContent).toContain("changes each time");
+    expect(off.root.querySelector('[data-testid="remote-token"]')).toBeNull();
+    expect(off.root.querySelector('[data-testid="remote-cloudflare"]')).not.toBeNull();
+    (off.root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? off.root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
+    await off.until(() => expect(off.confirm).toHaveBeenCalled());
+    expect(String(off.confirm.mock.calls[0][1])).toContain("Cloudflare");
+    expect(String(off.confirm.mock.calls[0][1])).toContain("changes each time");
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const on = build([], [], {
+      state: { status: "on", way: "cloudflare", tunnel: "quick", address: "https://quiet-words.trycloudflare.com" },
+      settings: quickSettings,
+    });
+    await on.until(() => expect(on.root.querySelector('[data-testid="remote-address"]')).not.toBeNull());
+    expect(on.root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull();
+    const copy = on.root.querySelector<HTMLElement>('[data-testid="remote-copy-address"] button') ?? on.root.querySelector<HTMLElement>('[data-testid="remote-copy-address"]');
+    copy!.click();
+    await on.until(() => expect(writeText).toHaveBeenCalledWith("https://quiet-words.trycloudflare.com"));
+  });
+
   it("draws the empty state when no device has entered", async () => {
     const { root, until } = build();
     await until(() => expect(root.querySelector('[data-testid="remote-empty"]')).not.toBeNull());

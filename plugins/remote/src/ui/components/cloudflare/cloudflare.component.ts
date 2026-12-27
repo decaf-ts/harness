@@ -52,6 +52,7 @@ export class DcfHarnessRemoteCloudflareComponent {
     return Math.max(0, Math.min(100, Math.round((view.progress ?? 0) * 100)));
   });
   protected readonly saved = computed(() => this.state()?.tokenSaved === true || this.justSaved());
+  protected readonly quick = computed(() => this.settings()?.tunnel === "quick");
 
   protected inputValue(event: unknown): string {
     if (typeof event === "string" || typeof event === "number") return String(event);

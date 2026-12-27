@@ -77,17 +77,24 @@
         "failed": "The start failed.",
         "program": "cloudflared is not installed.",
         "token": "The Cloudflare tunnel token is not saved.",
-        "domain": "The Cloudflare tunnel domain is missing or not valid."
+        "domain": "The Cloudflare tunnel domain is missing or not valid.",
+        "websocket": "This Node cannot take the WebSocket that the temporary address uses; use Node ^22.21.0 || >=24.9.0."
       },
       "access": "Device access",
       "accesses": {
         "full": "Full access: whoever holds an admitted device controls this computer until the device is put out or leaves.",
         "limited": "Limited access: the device stays in the restricted list; it cannot use the full mode, secrets, plugins or add workspaces, and may use the terminal only when you turn it on."
       },
-      "namedHint": "The temporary address is not available yet; choose the Named tunnel.",
       "phoneCode": "Code shown on the phone",
       "publicTitle": "Open a public address?",
-      "publicNotice": "The address is public: anyone can open the sign-in page, Cloudflare can read the traffic, and a device you admit controls this computer (or what limited access allows)."
+      "publicNotice": "The address is public: anyone can open the sign-in page, Cloudflare can read the traffic, and a device you admit controls this computer (or what limited access allows).",
+      "tunnels": {
+        "quick": "Temporary address (no account)",
+        "named": "My domain"
+      },
+      "tempNotice": "The address changes each time, its devices are put out when it closes, and Cloudflare means the temporary address for tests.",
+      "copy": "Copy",
+      "copied": "Copied"
     },
     "qr": {
       "show": "Show QR code",
@@ -142,7 +149,8 @@
           "cancelled": "The download was cancelled.",
           "failed": "The download failed."
         }
-      }
+      },
+      "titleQuick": "Cloudflare temporary address"
     },
     "info": {
       "name": "Remote control",

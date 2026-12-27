@@ -31,6 +31,11 @@
       </span>
       @if (current.status === "on" && current.address) {
         <span data-testid="remote-address" class="text-sm">{{ "remote.panel.running" | translate: { address: current.address } }}</span>
+        @if (isQuick()) {
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-copy-address" (clickEvent)="copyAddress(current.address)">
+            {{ (addressCopied() ? "remote.panel.copied" : "remote.panel.copy") | translate }}
+          </ngx-decaf-button>
+        }
       }
       @if (current.status === "off" || current.status === "failed" || current.status === "missing" || current.status === "consent") {
         <ngx-decaf-button type="button" size="small" data-testid="remote-start" (clickEvent)="start()">
@@ -100,25 +105,26 @@
               name="remote-tunnel"
               [options]="tunnelOptions"
               [value]="form.tunnel"
-              [translatable]="false"
+              [translatable]="true"
               [required]="true"
               [clearInput]="false"
               [ariaLabel]="'remote.panel.tunnel' | translate"
               data-testid="remote-setting-tunnel"
               (changeEvent)="updateSetting('tunnel', inputValue($event))"
             />
-            <ngx-decaf-input
-              name="remote-hostname"
-              type="text"
-              [value]="form.hostname ?? ''"
-              [placeholder]="'remote.panel.hostname' | translate"
-              [ariaLabel]="'remote.panel.hostname' | translate"
-              data-testid="remote-setting-hostname"
-              (inputEvent)="updateSetting('hostname', inputValue($event))"
-            />
-            @if (form.tunnel === "quick") {
-              <p data-testid="remote-named-hint" class="w-full text-sm text-amber-700 dark:text-amber-300">
-                {{ "remote.panel.namedHint" | translate }}
+            @if (form.tunnel !== "quick") {
+              <ngx-decaf-input
+                name="remote-hostname"
+                type="text"
+                [value]="form.hostname ?? ''"
+                [placeholder]="'remote.panel.hostname' | translate"
+                [ariaLabel]="'remote.panel.hostname' | translate"
+                data-testid="remote-setting-hostname"
+                (inputEvent)="updateSetting('hostname', inputValue($event))"
+              />
+            } @else {
+              <p data-testid="remote-temp-notice" class="w-full text-sm text-amber-700 dark:text-amber-300">
+                {{ "remote.panel.tempNotice" | translate }}
               </p>
             }
           }
@@ -131,16 +137,18 @@
             data-testid="remote-setting-port"
             (inputEvent)="updateSetting('port', numberValue($event))"
           />
-          <label class="flex items-center gap-1 text-sm">
-            <ngx-decaf-checkbox
-              name="remote-restore"
-              [switcher]="true"
-              [checked]="form.restore ?? true"
-              data-testid="remote-setting-restore"
-              (changeEvent)="toggleSetting('restore', $event)"
-            />
-            {{ "remote.panel.restore" | translate }}
-          </label>
+          @if (!isQuick()) {
+            <label class="flex items-center gap-1 text-sm">
+              <ngx-decaf-checkbox
+                name="remote-restore"
+                [switcher]="true"
+                [checked]="form.restore ?? true"
+                data-testid="remote-setting-restore"
+                (changeEvent)="toggleSetting('restore', $event)"
+              />
+              {{ "remote.panel.restore" | translate }}
+            </label>
+          }
           @if (limited()) {
             <label class="flex items-center gap-1 text-sm">
               <ngx-decaf-checkbox
