@@ -938,7 +938,11 @@ export function createHarnessApi<S = HarnessApiStub>(
   const intake: BoardIntakeResult = { sourceId: 'src', imported: [], skipped: 0 };
   const cycle: CycleReport = { hasCycle: false, cycle: [] };
 
-  const base: Record<HarnessApiMethod, S> = {
+  // A baseline built from this fake's own workspaces: a spec that overrides `workspaces` keeps
+  // feeding the list, and one that overrides `workspaceBaseline` supplies pins and marks itself.
+  // The closure reads `base` when called, after it is built.
+  let base!: Record<HarnessApiMethod, S>;
+  base = {
     board: spy(() => of(boardView())),
     boardSources: spy(() => of([])),
     boardIntake: spy(() => of(intake)),
@@ -972,13 +976,15 @@ export function createHarnessApi<S = HarnessApiStub>(
     updateProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     workspaces: spy(() => of([])),
     workspaceBaseline: spy(() =>
-      of({
-        items: [],
-        workspaceIds: [],
-        archivedSessionIds: [],
-        pinnedSessionIds: [],
-        unreadSessionIds: [],
-      } satisfies WorkspaceBaselineView)
+      (base.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(
+        map((items) => ({
+          items,
+          workspaceIds: items.map((item) => item.workspaceId),
+          archivedSessionIds: items.flatMap((item) => item.activity?.archivedSessionIds ?? []),
+          pinnedSessionIds: [],
+          unreadSessionIds: [],
+        } satisfies WorkspaceBaselineView))
+      )
     ),
     createWorkspace: spy(() => of({ workspace: workspaceView({ workspaceId: 'w1' }), created: true })),
     workspacePickerList: spy(() => of({ path: '/tmp', entries: [], truncated: false })),
@@ -1157,19 +1163,6 @@ export function createHarnessApi<S = HarnessApiStub>(
       )
     ),
   };
-
-  // A baseline built from this fake's own workspaces: a spec that overrides `workspaces` keeps
-  // feeding the list, and one that overrides `workspaceBaseline` supplies pins and marks itself.
-  base.workspaceBaseline = spy((() =>
-    (base.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(
-      map((items) => ({
-        items,
-        workspaceIds: items.map((item) => item.workspaceId),
-        archivedSessionIds: items.flatMap((item) => item.activity?.archivedSessionIds ?? []),
-        pinnedSessionIds: [],
-        unreadSessionIds: [],
-      } satisfies WorkspaceBaselineView))
-    )) as HarnessApiStubMethod);
 
   return base;
 }
