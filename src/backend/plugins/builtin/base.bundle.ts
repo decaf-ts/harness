@@ -888,6 +888,7 @@ export const baseBundle: HarnessBundle = {
         {
           name: "harness:source",
           order: -940,
+          interpolate: false,
           text: `Harness source checkout: ${sourceRoot}
 Use this checkout when a task concerns the harness itself: its services, tools, prompt sections, plugins, or UI. Read it to understand behavior; obtain approval before changing it and keep upstream reference trees untouched.`,
         },

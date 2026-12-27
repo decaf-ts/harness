@@ -139,7 +139,8 @@ interface StepPrePayload {
  * section and the latest-reminder `agent/request` handler as reversible
  * effects. A missing conversation uses the server folder; another session read
  * failure, folder resolution failure or file read failure logs one warning and
- * returns no instructions for that section. `enableInstructions` and
+ * returns no instructions for that section. Neither text is a template: braces
+ * in a folder name stay as they are. `enableInstructions` and
  * `enableFileReferenceContext` can switch off the prompt-context effects.
  * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
  * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.
@@ -197,6 +198,7 @@ export async function registerContextLoaders(
       {
         name: "harness:workspace",
         order: -950,
+        interpolate: false,
         text: async (context) => {
           const resolved = await conversationFolder(context);
           if (resolved.failed) return "";

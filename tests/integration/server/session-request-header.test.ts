@@ -23,10 +23,13 @@ import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-request-header-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-request-header-home-"));
+/** A folder of a project template: its braces are not a variable of the prompt. */
+const sourceRoot = "/srv/{{project}}/harness";
 
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__SOURCE__ROOT = sourceRoot;
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
@@ -84,6 +87,7 @@ describe("session request/header recording over a RAM adapter", () => {
     delete process.env.HARNESS__HOME;
     delete process.env.HARNESS__LLM__PROVIDER;
     delete process.env.HARNESS__GUARD;
+    delete process.env.HARNESS__SOURCE__ROOT;
     delete process.env.HARNESS__TOOLS__WORKSPACE_ROOT;
   });
 
@@ -114,6 +118,11 @@ describe("session request/header recording over a RAM adapter", () => {
       );
       report.assertToBe(1, headers.length, "one request/header per provider call");
       const headerEvent = headers[0];
+      report.assertToContain(
+        String(headerEvent?.payload?.header?.system ?? ""),
+        `Harness source checkout: ${sourceRoot}`,
+        "the source folder enters the prompt as it is"
+      );
       const assistantIndex = events.body.findIndex(
         (event) => event.type === "assistant/message"
       );

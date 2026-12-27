@@ -106,13 +106,15 @@ describe("conversation instructions fixes", () => {
   );
 
   async function wiredPrompt(
-    getSession: () => Promise<never>
+    getSession: () => Promise<never>,
+    folder = ""
   ): Promise<{
     system: string;
     warnings: number;
     dispose: () => void;
   }> {
-    const workspaceRoot = await makeDir("harness-conversation-wiring-");
+    const workspaceRoot = join(await makeDir("harness-conversation-wiring-"), folder);
+    await mkdir(workspaceRoot, { recursive: true });
     await writeFile(
       join(workspaceRoot, "AGENTS.md"),
       "SERVER_FALLBACK_RULE\n",
@@ -195,4 +197,23 @@ describe("conversation instructions fixes", () => {
     }
   );
 
+  void itReportsOnFailure(
+    "a workspace folder with braces in its name enters the prompt as it is",
+    async () => {
+      const report = newReport();
+      const wired = await wiredPrompt(async () => {
+        throw new SessionNotFoundError("Session was not found");
+      }, "{{project}}");
+      try {
+        report.assertToContain(
+          wired.system,
+          "/{{project}}",
+          "the root line keeps the braces"
+        );
+        await submitReport(reporter, report, { data: { system: wired.system } });
+      } finally {
+        wired.dispose();
+      }
+    }
+  );
 });
