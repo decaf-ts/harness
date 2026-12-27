@@ -1,0 +1,229 @@
+@let t = resolvedTheme();
+<div [class]="t.root + ' ' + className()" data-testid="providers-onboarding">
+  <div
+    [class]="t.radiogroup"
+    role="radiogroup"
+    [attr.aria-label]="'onboarding.provider.connect' | translate"
+  >
+    @for (card of state.clis(); track card.id) {
+      @let chosen = state.choice() === card.id;
+      @let canChoose = card.state === "ready";
+      <div [class]="t.card + (chosen ? ' ' + t.cardChosen : '')" [attr.data-testid]="'connect-card-' + card.id">
+        <div [class]="t.cardRow">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="t.radio + (canChoose ? ' cursor-pointer' : ' cursor-default')"
+            [tabIndex]="tabIndexOf(card.id, canChoose)"
+            [harnessInnerAria]="{
+              role: 'radio',
+              'aria-checked': chosen,
+              'aria-disabled': canChoose ? null : 'true'
+            }"
+            [attr.data-testid]="'connect-' + card.id"
+            (clickEvent)="state.choose(card.id)"
+            (keydown)="handleRadioKey($event, card.id)"
+          >
+            <span [class]="t.mark">
+              @let mark = markOf(card.id);
+              @if (mark.kind === "image") {
+                <img [class]="t.markImage" [src]="mark.src" alt="" />
+              } @else if (mark.kind === "icon") {
+                <ngx-decaf-icon [name]="mark.name" [size]="20" aria-hidden="true" />
+              }
+            </span>
+            <span [class]="card.command ? t.textsWithCommand : t.texts">
+              <span [class]="t.name">{{ card.label }}</span>
+              <span [class]="t.description">{{ card.textKey | translate }}</span>
+            </span>
+          </ngx-decaf-button>
+          @if (card.state === "checking" || card.state === "reading") {
+            <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+          } @else if (card.state === "ready") {
+            <span role="status" [class]="t.statusReady" data-testid="connect-status-ready">
+              <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />{{ "onboarding.provider.readyStatus" | translate }}
+            </span>
+          } @else {
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              size="small"
+              className="normal-case!"
+              [attr.data-testid]="'connect-check-' + card.id"
+              (clickEvent)="state.checkAgain()"
+              >{{ "onboarding.provider.checkAgain" | translate }}</ngx-decaf-button
+            >
+          }
+        </div>
+        @if (card.command) {
+          <div [class]="t.command">
+            <span [class]="t.commandHint">{{ card.hintKey! | translate }}</span>
+            <div [class]="t.commandBox">
+              <code [class]="t.commandCode">{{ card.command }}</code>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="t.copyButton"
+                [ariaLabel]="
+                  (copied() === card.command ? 'onboarding.provider.copied' : 'onboarding.provider.copy') | translate
+                "
+                [attr.data-testid]="'connect-copy-' + card.id"
+                (clickEvent)="copy(card.command)"
+              >
+                <ngx-decaf-icon [name]="copied() === card.command ? 'check' : 'copy'" [size]="14" aria-hidden="true" />
+              </ngx-decaf-button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+    @let keyChosen = state.choice() === "key";
+    <div [class]="t.card + (keyChosen ? ' ' + t.cardChosen : '')" data-testid="connect-card-key">
+      <div [class]="t.cardRow">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="t.radio + ' cursor-pointer'"
+          [tabIndex]="tabIndexOf('key', true)"
+          [harnessInnerAria]="{ role: 'radio', 'aria-checked': keyChosen, 'aria-disabled': null }"
+          data-testid="connect-key"
+          (clickEvent)="state.choose('key')"
+          (keydown)="handleRadioKey($event, 'key')"
+        >
+          <span [class]="t.mark">
+            <ngx-decaf-icon name="key" [size]="18" aria-hidden="true" />
+          </span>
+          <span [class]="t.texts">
+            <span [class]="t.name">{{ "onboarding.provider.keyCard" | translate }}</span>
+            <span [class]="t.description">{{ "onboarding.provider.keyCardDescription" | translate }}</span>
+          </span>
+        </ngx-decaf-button>
+      </div>
+    </div>
+  </div>
+
+  @if (state.choice() === "key") {
+    <div [class]="t.fields">
+      <div [class]="t.field" data-focus="name">
+        <ngx-decaf-label [for]="uid() + '-name'" label="onboarding.provider.name" [required]="true" />
+        <ngx-decaf-input
+          type="text"
+          [for]="uid() + '-name'"
+          name="name"
+          autocomplete="off"
+          [placeholder]="'onboarding.provider.namePlaceholder'"
+          [value]="state.label()"
+          [error]="marked('name')"
+          [ariaDescribedBy]="describedBy('name')"
+          data-testid="connect-name"
+          (inputEvent)="state.setLabel(valueOf($event))"
+          (keydown.enter)="nextOnEnter($event)"
+        />
+        <ngx-decaf-field-error [error]="errorTexts().name" [errorId]="uid() + '-name-error'" />
+      </div>
+      <div [class]="t.field" data-focus="protocol">
+        <ngx-decaf-select
+          [for]="uid() + '-protocol'"
+          name="protocol"
+          label="onboarding.provider.protocol"
+          [required]="true"
+          [options]="state.protocols"
+          [value]="state.protocol()"
+          [translatable]="false"
+          [disableClear]="true"
+          data-testid="connect-protocol"
+          (changeEvent)="state.setProtocol(valueOf($event))"
+        />
+      </div>
+      <div [class]="t.field" data-focus="address">
+        <ngx-decaf-label [for]="uid() + '-address'" label="onboarding.provider.address" [required]="true" />
+        <ngx-decaf-input
+          type="text"
+          [for]="uid() + '-address'"
+          name="address"
+          autocomplete="off"
+          [placeholder]="'onboarding.provider.addressPlaceholder'"
+          [value]="state.address()"
+          [error]="marked('address')"
+          [ariaDescribedBy]="describedBy('address')"
+          data-testid="connect-address"
+          (inputEvent)="state.setAddress(valueOf($event))"
+          (keydown.enter)="nextOnEnter($event)"
+        />
+        <ngx-decaf-field-error [error]="errorTexts().address" [errorId]="uid() + '-address-error'" />
+      </div>
+      <div [class]="t.field" data-focus="key">
+        <ngx-decaf-label [for]="uid() + '-key'" label="onboarding.provider.key" [required]="true" />
+        <ngx-decaf-password-field
+          [for]="uid() + '-key'"
+          name="apiKey"
+          autocomplete="new-password"
+          [placeholder]="'onboarding.provider.keyPlaceholder'"
+          [value]="keyText"
+          [showToggle]="true"
+          [error]="marked('key')"
+          [helperText]="state.hasKey() ? 'onboarding.provider.keyKept' : ''"
+          [ariaDescribedBy]="describedBy('key')"
+          data-testid="connect-key-field"
+          (inputEvent)="keyTyped($event)"
+          (keydown.enter)="nextOnEnter($event)"
+        />
+        <ngx-decaf-field-error [error]="errorTexts().key" [errorId]="uid() + '-key-error'" />
+      </div>
+    </div>
+  }
+
+  @if (modelKind() !== "none") {
+    <div [class]="t.fields">
+      <div [class]="t.field" data-focus="model">
+        @if (modelKind() === "select") {
+          <ngx-decaf-select
+            [for]="uid() + '-model'"
+            name="model"
+            label="onboarding.provider.model"
+            [required]="true"
+            [options]="modelOptions()"
+            [value]="modelValue()"
+            [translatable]="false"
+            [disableClear]="true"
+            [placeholder]="'onboarding.provider.modelPlaceholder'"
+            [helperText]="modelHelper()"
+            [error]="marked('model')"
+            [ariaDescribedBy]="describedBy('model')"
+            data-testid="connect-model"
+            (changeEvent)="modelChosen($event)"
+          />
+        } @else {
+          <ngx-decaf-label [for]="uid() + '-model'" label="onboarding.provider.modelId" [required]="true" />
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-model'"
+            name="model"
+            autocomplete="off"
+            [value]="state.model()"
+            [helperText]="'onboarding.provider.noList'"
+            [error]="marked('model')"
+            [ariaDescribedBy]="describedBy('model')"
+            data-testid="connect-model-id"
+            (inputEvent)="state.setModel(valueOf($event))"
+            (keydown.enter)="nextOnEnter($event)"
+          />
+        }
+        <ngx-decaf-field-error [error]="errorTexts().model" [errorId]="uid() + '-model-error'" />
+      </div>
+    </div>
+  }
+
+  @if (alertText()) {
+    <ngx-decaf-alert
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="alertText()"
+      tabindex="-1"
+      data-focus="alert"
+      data-testid="connect-alert"
+    />
+  }
+</div>
