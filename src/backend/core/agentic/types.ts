@@ -9,6 +9,7 @@ import type {
   ResolvedAgentHierarchyNode,
 } from "../hierarchy/types";
 import type { LlmSelector } from "../llm/LlmSelector";
+import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 
 /**
  * @description Lifecycle status of an agentic run.
@@ -77,7 +78,13 @@ export interface AgenticRunRequest {
    * When omitted the process-wide default-org credential is used.
    */
   projectId?: string;
-  /** Optional explicit workspace override for LLM credential resolution. */
+  /**
+   * Workspace id the conversation of the run works in. Resolved through
+   * `WorkspaceRegistry.requireRoot` before anything is created; an unknown
+   * workspace fails the start with `404`. Also scopes LLM credentials when
+   * given. When omitted but `projectId` names a project with a workspace, that
+   * workspace applies.
+   */
   workspaceId?: string;
   /** Tenant id for LLM credential resolution; defaults to the single org. */
   organizationId?: string;
@@ -185,6 +192,8 @@ export interface AgenticRunDependencies {
   profiles?: AgentProfileService;
   /** Agent-hierarchy service used to resolve the run's delegation tree. */
   hierarchies?: AgentHierarchyService;
+  /** Workspace registry used to validate the workspace a run works in. */
+  workspaces?: WorkspaceRegistry;
   selector?: LlmSelector;
   maxDepth?: number;
   maxChildren?: number;

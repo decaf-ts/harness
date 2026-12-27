@@ -146,6 +146,11 @@ describe("AgenticRunService per-request credential scope (RAM session log)", () 
       agents: agents as any,
       profiles: profiles as any,
       hierarchies: hierarchies as any,
+      workspaces: {
+        async requireRoot(workspaceId: string) {
+          return workspaceId;
+        },
+      } as any,
       tools: tools as any,
       maxDepth: 1,
     });

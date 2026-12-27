@@ -6,6 +6,8 @@ import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { AgentProfileView } from "../studio/types";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { ResolvedAgentHierarchyNode } from "../hierarchy/types";
+import type { ProjectService } from "../project/ProjectService";
+import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import {
   AgentLoopService,
   type AgentTurnOptions,
@@ -407,6 +409,9 @@ export class AgenticRunService extends Service {
   @service("harness-agent-hierarchies")
   protected injectedHierarchies!: AgentHierarchyService;
 
+  @service("harness-workspace-registry")
+  protected injectedWorkspaces!: WorkspaceRegistry;
+
   @service("harness-llm")
   protected injectedSelector!: LlmSelector;
 
@@ -416,6 +421,7 @@ export class AgenticRunService extends Service {
   private toolsRef?: ToolRegistry;
   private profilesRef?: AgentProfileService;
   private hierarchiesRef?: AgentHierarchyService;
+  private workspacesRef?: WorkspaceRegistry;
   private selectorRef?: LlmSelector;
   private llmRef?: LlmServiceLike;
   private defaultsRef: Partial<AgenticRunBudget> = {};
@@ -449,6 +455,7 @@ export class AgenticRunService extends Service {
     if (deps.tools) this.toolsRef = deps.tools;
     if (deps.profiles) this.profilesRef = deps.profiles;
     if (deps.hierarchies) this.hierarchiesRef = deps.hierarchies;
+    if (deps.workspaces) this.workspacesRef = deps.workspaces;
     if (deps.selector) this.selectorRef = deps.selector;
     if (deps.llm) this.llmRef = deps.llm;
     if (deps.maxDepth !== undefined) {
@@ -494,6 +501,10 @@ export class AgenticRunService extends Service {
     return this.hierarchiesRef ?? this.injectedHierarchies;
   }
 
+  private get workspaces(): WorkspaceRegistry {
+    return this.workspacesRef ?? this.injectedWorkspaces;
+  }
+
   private get selector(): LlmSelector {
     return this.selectorRef ?? this.injectedSelector;
   }
@@ -504,6 +515,42 @@ export class AgenticRunService extends Service {
   }
 
   /**
+   * @description Resolve and validate the workspace a run works in
+   * @summary Prefers an explicit `workspaceId`; otherwise asks the project
+   * service for the workspace of `projectId` when the project has one. A
+   * resolved workspace is validated with `WorkspaceRegistry.requireRoot` before
+   * anything is created, so an unknown workspace fails with `404`. A missing
+   * project lookup leaves the run without a workspace.
+   * @param {AgenticRunRequest} request - the run start request.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<string | undefined>} the validated workspace id, if any.
+   * @private
+   */
+  private async workspaceIdFor(
+    request: AgenticRunRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const asked = optionalText(request?.workspaceId);
+    if (asked) {
+      await this.workspaces.requireRoot(asked);
+      return asked;
+    }
+    const projectId = optionalText(request?.projectId);
+    if (!projectId) return undefined;
+    let workspaceId: string | undefined;
+    try {
+      const projects = Service.get<ProjectService>("harness-projects");
+      const project = await projects.get(projectId, ...args);
+      workspaceId = optionalText(project?.workspaceId);
+    } catch {
+      return undefined;
+    }
+    if (!workspaceId) return undefined;
+    await this.workspaces.requireRoot(workspaceId);
+    return workspaceId;
+  }
+
+  /**
    * @description Start an agentic run from a root agent.
    * @summary Resolves the delegation tree first: an explicit `hierarchyId` is
    * resolved and must be rooted at `rootAgentId`; otherwise the newest hierarchy
@@ -511,6 +558,10 @@ export class AgenticRunService extends Service {
    * runtime fall back to `childAgentIds`/`settings.delegates`. A resolved
    * hierarchy also caps `budget.maxDepth` with the tree's `maxDepth`, sets the
    * run's `hierarchyId`, and supplies per-node `instructions`. A
+   * `workspaceId` on the request is resolved through
+   * `WorkspaceRegistry.requireRoot` before any conversation is created, and the
+   * conversation of the run stores it; when only `projectId` is given, the
+   * project's workspace applies if the project has one. A
    * `projectId`/`workspaceId`/`organizationId` on the request is captured once
    * as the run's credential scope and handed to the root turn and every
    * delegated turn, so all requests in the run resolve the provider credential
@@ -527,6 +578,7 @@ export class AgenticRunService extends Service {
    * @throws {AgenticRunError} `INVALID_REQUEST` when the resolved hierarchy is
    * rooted at a different agent, or when the root agent profile has an empty
    * model and so cannot start a run (HTTP 400).
+   * @throws {HarnessError} `404` when the requested workspace does not exist.
    * @throws {AgentProfileNotFoundError} when the root agent profile is missing.
    * @category Agentic
    * @memberOf module:harness/core/agentic
@@ -561,6 +613,7 @@ export class AgenticRunService extends Service {
         "INVALID_REQUEST"
       );
     }
+    const workspaceId = await this.workspaceIdFor(request, ...args);
     const runId = `agentic-${randomUUID()}`;
     const rootSessionId = runId;
     const label = optionalText(request?.label) ?? rootProfile.name;
@@ -591,6 +644,7 @@ export class AgenticRunService extends Service {
         title: label,
         model: rootProfile.model ?? "",
         status: "active",
+        ...(workspaceId ? { workspaceId } : {}),
       },
       ...args
     );
