@@ -86,8 +86,6 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   async uploadAttachments(
     attachments: AgentChatStagedAttachment[],
   ): Promise<AgentChatStagedAttachment[]> {
-    // The pane may close before the file is up; the message still goes to its conversation.
-    this.workspace();
     const uploaded: AgentChatStagedAttachment[] = [];
     for (const attachment of attachments) {
       if (attachment.attachmentId) {

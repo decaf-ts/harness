@@ -794,6 +794,26 @@ describe('DcfHarnessChatComposerComponent', () => {
       }
     });
 
+    it('marks a known agent wherever the server calls it', async () => {
+      const source = TestBed.inject(HARNESS_CHAT_AGENTS);
+      const dispose = source.bind(async () => [{ callName: 'reviewer', name: 'Code Reviewer' }]);
+      await source.load();
+      try {
+        const fixture = mount({ value: "Ask (@agent:reviewer), \"@agent:reviewer\", **@agent:reviewer** and @agent:reviewer's notes" });
+        const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+        const agents = Array.from(layer.querySelectorAll<HTMLElement>('[data-mention-agent]'));
+        expect(agents.map((token) => token.dataset['mentionAgent'])).toEqual([
+          'reviewer',
+          'reviewer',
+          'reviewer',
+          'reviewer',
+        ]);
+        expect(layer.textContent).toBe("Ask (@agent:reviewer), \"@agent:reviewer\", **@agent:reviewer** and @agent:reviewer's notes");
+      } finally {
+        dispose();
+      }
+    });
+
     it('keeps the native selection highlight visible over the transparent textarea', () => {
       const fixture = mount({ value: '@README.md', knownPaths: known });
       const textarea = textareaOf(fixture);

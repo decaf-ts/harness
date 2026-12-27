@@ -44,8 +44,9 @@ the `ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChip
 
 ## Behavior contracts
 
-- A reference is recognized only at text start or after whitespace. `a@b.com` and a mid-path slash
-  stay plain text.
+- A file, folder or skill reference is recognized only at text start or after whitespace, so
+  `a@b.com` and a mid-path slash stay plain text. An `@agent:<call name>` is recognized wherever the
+  shared server rule calls it (parentheses, quotes, bold, before an apostrophe).
 - `@path` yields a `file` token with `value` without the `@`, `label` set to the basename and
   `raw` kept as the original spelling; a trailing slash marks a `folder` token; `@agent:<call name>`
   marks an `agent` token; a leading `/name` marks a `skill` token.

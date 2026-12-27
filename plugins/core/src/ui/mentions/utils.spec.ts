@@ -175,11 +175,11 @@ describe('at-file utils', () => {
     });
   });
 
-  it('protects and strips pasted mention markers', () => {
-    const protectedText = protectPastedMentions('a@b c@d');
-    expect(protectedText).toBe(`a@${PASTED_MENTION_MARKER}b c@${PASTED_MENTION_MARKER}d`);
+  it('protects and strips pasted mention markers without touching addresses', () => {
+    const protectedText = protectPastedMentions('me@x.com @a (@b)');
+    expect(protectedText).toBe(`me@x.com @${PASTED_MENTION_MARKER}a (@${PASTED_MENTION_MARKER}b)`);
     expect(isProtectedMentionToken(`${PASTED_MENTION_MARKER}b`)).toBe(true);
-    expect(stripPastedMentionMarkers(protectedText)).toBe('a@b c@d');
+    expect(stripPastedMentionMarkers(protectedText)).toBe('me@x.com @a (@b)');
     expect(scanMentions(protectedText)).toEqual([]);
   });
 

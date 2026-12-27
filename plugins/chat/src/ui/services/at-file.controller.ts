@@ -1,6 +1,10 @@
 /**
  * @module harness-chat/ui/services/at-file.controller
  * @description The `@` mentions of the composer: the agents above the files, their keys and the pasted tokens.
+ * @summary Reads the agent source again when the menu opens, keeps the previous list meanwhile and
+ * retries a failed list only then; the active row follows the person's pick across list changes or
+ * the best name match (description only filters); Tab waits for the files unless the person moved
+ * to an agent.
  */
 import { ElementRef, computed, effect, inject, signal, untracked, type WritableSignal } from "@angular/core";
 import { DcfHarnessChatComposerComponent } from "../components/composer/composer.component";
@@ -43,8 +47,38 @@ export interface AtFileView {
   readonly elementRef: ElementRef<HTMLElement>;
 }
 
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function fileNameOf(relative: string): string {
+  const index = relative.lastIndexOf("/");
+  return index < 0 ? relative : relative.slice(index + 1);
+}
+
+function nameMatchScore(name: string, query: string): number {
+  const needle = normalizeSearch(query.trim());
+  if (!needle) return 0;
+  const normalized = normalizeSearch(name.trim());
+  if (normalized === needle) return 3;
+  if (normalized.startsWith(needle)) return 2;
+  if (normalized.includes(needle)) return 1;
+  return 0;
+}
+
+function candidateKey(candidate: HarnessAtMentionCandidate): string {
+  return candidate.kind === "agent"
+    ? `agent:${candidate.callName}`
+    : `file:${candidate.relative}`;
+}
+
 /**
  * @description State and actions of the `@` menu of one chat: the agents above the files, their keys and pasted tokens
+ * @summary Ranks candidates by name (exact, prefix, inside; a file wins a tie), fixes the active
+ * row on the first row for `@` alone and follows the same row when the list changes.
  * @class DcfHarnessChatAtFileController
  */
 export class DcfHarnessChatAtFileController {
@@ -90,8 +124,8 @@ export class DcfHarnessChatAtFileController {
   readonly atLoading = signal(false);
   /** Last index error message, if any. */
   readonly atError = signal<string | null>(null);
-  /** Highlighted picker row. */
-  readonly atActiveIndex = signal(0);
+  /** Row chosen by the person; `null` follows the best name match of the active query. */
+  private readonly chosenKey = signal<string | null>(null);
   /** Id of the picker listbox while it is mounted, for the textarea combobox attributes. */
   readonly pickerListId = computed(() => this.picker()?.listId() ?? null);
   /** Id of the active picker option while it is mounted. */
@@ -100,14 +134,14 @@ export class DcfHarnessChatAtFileController {
   private readonly agentCandidates = computed<readonly HarnessAtAgentCandidate[]>(() => {
     const query = this.atQuery();
     if (query === null || this.ownTools()) return [];
-    const needle = query.trim().toLowerCase().replace(/^agent:/, "");
+    const needle = normalizeSearch(query.trim()).replace(/^agent:/, "");
     return this.agents()
       .filter((agent) => {
         if (!needle) return true;
         return (
-          agent.callName.toLowerCase().includes(needle) ||
-          agent.name.toLowerCase().includes(needle) ||
-          (agent.description ?? "").toLowerCase().includes(needle)
+          normalizeSearch(agent.callName).includes(needle) ||
+          normalizeSearch(agent.name).includes(needle) ||
+          normalizeSearch(agent.description ?? "").includes(needle)
         );
       })
       .map((agent) => ({
@@ -139,6 +173,23 @@ export class DcfHarnessChatAtFileController {
     ...this.agentCandidates(),
     ...this.fileCandidates(),
   ]);
+  /**
+   * Highlighted picker row: the row the person moved to while it stays in the list, otherwise
+   * the best match by name across files and agents, a file first on a tie. With only `@` typed
+   * the first row (the agents group when there are agents) is chosen.
+   */
+  readonly atActiveIndex = computed<number>(() => {
+    const candidates = this.atCandidates();
+    if (candidates.length === 0) return 0;
+    const chosen = this.chosenKey();
+    if (chosen !== null) {
+      const index = candidates.findIndex(
+        (candidate) => candidateKey(candidate) === chosen
+      );
+      if (index >= 0) return index;
+    }
+    return this.defaultActiveIndex(candidates);
+  });
   /** Paths picked or entered from the `@` menu, kept when the index is truncated. */
   private readonly picked = signal<ReadonlyMap<string, "file" | "dir">>(new Map());
   /** Known workspace paths, from the loaded index and the menu picks. */
@@ -151,22 +202,31 @@ export class DcfHarnessChatAtFileController {
   });
   private readonly knownMap = computed(() => knownPathMap(this.knownEntries()));
   private loadedIndexKey: string | null = null;
+  private attemptedIndexKey: string | null = null;
   private pendingIndexKey: string | null = null;
   private indexPromise: Promise<void> | null = null;
   /** Tracks the active `@` query and lazily loads the agents and the workspace index. */
   handleAtQuery(query: string | null): void {
+    const previous = this.atQuery();
     this.atQuery.set(query);
-    this.atActiveIndex.set(0);
-    if (query !== null) {
+    if (query !== previous) this.chosenKey.set(null);
+    if (query === null) return;
+    if (previous === null) {
       if (this.filesEnabled()) void this.loadIndex();
-      if (this.agentSource && !this.agentSource.loaded()) void this.loadAgents();
+      void this.loadAgents(true);
     }
   }
   /** Moves the active picker row with wrap-around. */
   handleAtNavigate(delta: number): void {
-    const length = this.atCandidates().length;
+    const candidates = this.atCandidates();
+    const length = candidates.length;
     if (length === 0) return;
-    this.atActiveIndex.update((index) => (index + delta + length) % length);
+    const current = Math.min(
+      Math.max(this.atActiveIndex(), 0),
+      candidates.length - 1
+    );
+    const next = candidates[(current + delta + length) % length];
+    if (next) this.chosenKey.set(candidateKey(next));
   }
   /** Accepts the active picker row. */
   handleAtPick(): void {
@@ -176,7 +236,7 @@ export class DcfHarnessChatAtFileController {
   handleAtDismiss(): void {
     this.composer()?.clearAtQuery();
     this.atQuery.set(null);
-    this.atActiveIndex.set(0);
+    this.chosenKey.set(null);
   }
   /** Inserts the picked agent or reference into the composer draft and closes the picker. */
   handlePick(candidate: HarnessAtMentionCandidate): void {
@@ -187,7 +247,7 @@ export class DcfHarnessChatAtFileController {
       this.composer()?.acceptAtFileReference(candidate.relative, candidate.kind);
     }
     this.atQuery.set(null);
-    this.atActiveIndex.set(0);
+    this.chosenKey.set(null);
   }
   /** Replaces the active token with the drilled folder spelling (`@relative/`, or `@"relative/` with the quote left open while typing inside) and keeps the picker open. */
   handleNavigate(candidate: HarnessAtMentionCandidate): void {
@@ -240,11 +300,19 @@ export class DcfHarnessChatAtFileController {
     if (!(event.target instanceof HTMLTextAreaElement)) return;
     if (event.key === "Tab") {
       const active = this.activeCandidate();
+      const loadingFiles = this.filesEnabled() && this.atLoading();
+      const movedToAgent =
+        active?.kind === "agent" && this.isUserChosen();
       if (!active) {
-        if (this.atLoading()) {
+        if (loadingFiles) {
           event.preventDefault();
           event.stopPropagation();
         }
+        return;
+      }
+      if (loadingFiles && !movedToAgent) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
       event.preventDefault();
@@ -303,16 +371,17 @@ export class DcfHarnessChatAtFileController {
       this.filesEnabled.set(enabled);
       if (!enabled && !this.atFileEnabled()) {
         this.atQuery.set(null);
-        this.atActiveIndex.set(0);
+        this.chosenKey.set(null);
       }
     } catch {
       this.filesEnabled.set(false);
     }
   }
   /** Loads the callable agents through the source the agents plugin binds. */
-  private loadAgents(): Promise<void> {
+  private loadAgents(refresh = false): Promise<void> {
     const source = this.agentSource;
-    if (!source || source.loaded()) return Promise.resolve();
+    if (!source) return Promise.resolve();
+    if (!refresh && source.loaded()) return Promise.resolve();
     if (this.agentsPending) return this.agentsPending;
     const pending = source
       .load()
@@ -346,15 +415,20 @@ export class DcfHarnessChatAtFileController {
     const key = this.sessionKey();
     if (this.loadedIndexKey === key) return Promise.resolve();
     if (this.pendingIndexKey === key && this.indexPromise) return this.indexPromise;
-    if (this.loadedIndexKey !== null && this.loadedIndexKey !== key) {
+    if (
+      (this.loadedIndexKey !== null && this.loadedIndexKey !== key) ||
+      (this.attemptedIndexKey !== null && this.attemptedIndexKey !== key)
+    ) {
       this.atEntries.set([]);
       this.atTruncated.set(false);
       this.picked.set(new Map());
       this.loadedIndexKey = null;
+      this.attemptedIndexKey = null;
     }
     this.atLoading.set(true);
     this.atError.set(null);
     this.pendingIndexKey = key;
+    this.attemptedIndexKey = key;
     const pending = this.fetchIndex(key)
       .then((index) => {
         if (this.sessionKey() !== key) return;
@@ -395,6 +469,43 @@ export class DcfHarnessChatAtFileController {
     );
     return candidates[index] ?? null;
   }
+  private isUserChosen(): boolean {
+    const chosen = this.chosenKey();
+    return (
+      chosen !== null &&
+      this.atCandidates().some((candidate) => candidateKey(candidate) === chosen)
+    );
+  }
+  /** Best row by name for the active query; description matches score zero and a file wins a tie. */
+  private defaultActiveIndex(
+    candidates: readonly HarnessAtMentionCandidate[]
+  ): number {
+    const query = (this.atQuery() ?? "").trim();
+    if (query.length === 0) return 0;
+    const agentNeedle = normalizeSearch(query).replace(/^agent:/, "");
+    let bestIndex = 0;
+    let bestScore = -1;
+    let bestIsFile = false;
+    candidates.forEach((candidate, index) => {
+      const score =
+        candidate.kind === "agent"
+          ? Math.max(
+              nameMatchScore(candidate.name, agentNeedle),
+              nameMatchScore(candidate.callName, agentNeedle)
+            )
+          : nameMatchScore(fileNameOf(candidate.relative), query);
+      const isFile = candidate.kind !== "agent";
+      if (
+        score > bestScore ||
+        (score === bestScore && isFile && !bestIsFile)
+      ) {
+        bestIndex = index;
+        bestScore = score;
+        bestIsFile = isFile;
+      }
+    });
+    return bestIndex;
+  }
   private textareaElement(): HTMLTextAreaElement | null {
     return this.elementRef.nativeElement.querySelector<HTMLTextAreaElement>(
       "ngx-decaf-text-area textarea"
@@ -406,12 +517,17 @@ export class DcfHarnessChatAtFileController {
     effect(() => {
       const source = this.agentSource;
       const loaded = source?.loaded() ?? true;
-      const draft = this.draft();
       untracked(() => {
         if (source && !loaded) void this.loadAgents();
-        if (!draft.includes("@") || !this.filesEnabled()) return;
+      });
+    });
+    effect(() => {
+      const draft = this.draft();
+      const filesEnabled = this.filesEnabled();
+      untracked(() => {
+        if (!draft.includes("@") || !filesEnabled) return;
         const key = this.sessionKey();
-        if (this.loadedIndexKey === key) return;
+        if (this.loadedIndexKey === key || this.attemptedIndexKey === key) return;
         void this.loadIndex();
       });
     });

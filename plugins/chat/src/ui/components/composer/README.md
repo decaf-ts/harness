@@ -127,9 +127,10 @@ and auto-grow resizes both with the textarea.
 | `knownPaths` | `readonly KnownDraftPath[]` | `[]` | Workspace-relative paths (`{ relative, kind }`) that count as known; only `@path` tokens resolving to one get colour and click handling, including quoted `@"my docs/"` spellings. An unquoted token is tried exactly first (names ending in `)`, `]`, `}` or `!`), then without trailing sentence punctuation. Unknown hand-typed paths stay plain text. |
 | `mentionOpen` | `output<string>` | — | Emits the relative path when a single click lands on a highlighted file mention (double-click keeps native word selection). |
 
-Known agents come from the chat's `HARNESS_CHAT_AGENTS` source (the agents plugin binds it): a typed
-`@agent:<call name>` of a known agent is marked in the layer with `data-mention-agent` and the agent name in
-`data-agent-name`, while an unknown or pasted token stays plain. `acceptAtFileReference`,
+Known agents come from the chat's `HARNESS_CHAT_AGENTS` source (the agents plugin binds it): a
+`@agent:<call name>` of a known agent, found by the shared server call rule wherever the server calls it
+(parentheses, quotes, bold, before an apostrophe), is marked in the layer with `data-mention-agent` and
+the agent name in `data-agent-name`, while an unknown or pasted token stays plain. `acceptAtFileReference`,
 `acceptAtAgentReference` and `removeAtFileToken` replace their range with
 `document.execCommand('insertText')`, so picks, typing, undo and redo share the browser's single
 history. The component keeps no undo stack. Mentions make no chip; editing the text removes them like any word. The link

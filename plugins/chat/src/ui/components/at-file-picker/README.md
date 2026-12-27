@@ -62,8 +62,8 @@ it, Tab on a file or agent accepts it, Shift+Tab dismisses and ArrowRight still 
   (ArrowUp/Down/Enter/Escape) and the host forwards ArrowRight/Tab (Tab drills into a folder, accepts a
   file or agent; Shift+Tab dismisses). The browse button prevents mousedown default so focus stays in the
   textarea, and its click stops propagation so it never picks the folder.
-- The host must reset `activeIndex` when the candidate list changes; the picker clamps only for rendering
-  and picking.
+- The host follows the chosen row by identity when the candidate list changes and resets it when the
+  query changes; the picker clamps `activeIndex` only for rendering and picking.
 - No agents means no group wrappers and no headings; do not render an empty Agents group.
 
 Spec: `at-file-picker.component.spec.ts`, run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`.

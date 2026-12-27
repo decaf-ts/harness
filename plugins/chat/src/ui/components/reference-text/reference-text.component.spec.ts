@@ -117,6 +117,20 @@ describe('chat reference text parser', () => {
     ]);
   });
 
+  it('parses a called agent wherever the server calls it', () => {
+    expect(parseReferenceTokens('Ask (@agent:reviewer), "@agent:reviewer", **@agent:reviewer** and @agent:reviewer\'s notes')).toEqual([
+      { kind: 'text', value: 'Ask (' },
+      { kind: 'reference', reference: 'agent', value: 'reviewer', label: '@agent:reviewer', raw: '@agent:reviewer' },
+      { kind: 'text', value: '), "' },
+      { kind: 'reference', reference: 'agent', value: 'reviewer', label: '@agent:reviewer', raw: '@agent:reviewer' },
+      { kind: 'text', value: '", **' },
+      { kind: 'reference', reference: 'agent', value: 'reviewer', label: '@agent:reviewer', raw: '@agent:reviewer' },
+      { kind: 'text', value: '** and ' },
+      { kind: 'reference', reference: 'agent', value: 'reviewer', label: '@agent:reviewer', raw: '@agent:reviewer' },
+      { kind: 'text', value: "'s notes" },
+    ]);
+  });
+
   it('returns no tokens for empty text', () => {
     expect(parseReferenceTokens('')).toEqual([]);
   });
@@ -292,6 +306,48 @@ describe('DcfHarnessChatReferenceTextComponent', () => {
     expect(host.querySelector('[data-agent-call-name="gone"]')).toBeNull();
     expect(host.textContent).toContain('@agent:gone');
     expect(host.textContent).toContain('Code Reviewer');
+  });
+
+  it('C67 marks a known agent wherever the server calls it', async () => {
+    const source: HarnessChatAgentsSource = {
+      agents: signal([{ callName: 'reviewer', name: 'Code Reviewer' }]).asReadonly(),
+      loaded: signal(true).asReadonly(),
+      load: vi.fn(async () => [{ callName: 'reviewer', name: 'Code Reviewer' }]),
+      bind: vi.fn(() => () => undefined),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessChatReferenceTextComponent],
+      providers: [
+        provideTranslateService(),
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: dark,
+            toggleClass: (host: ElementRef<HTMLElement>, name: string, value: boolean) =>
+              host.nativeElement.classList.toggle(name, value),
+          },
+        },
+        { provide: HARNESS_CHAT_AGENTS, useValue: source },
+      ],
+    });
+    const fixture = mount({
+      text: 'See (@agent:reviewer), "@agent:reviewer", **@agent:reviewer** and @agent:reviewer\'s notes',
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element(fixture).querySelectorAll('[data-reference-kind="agent"]').length).toBe(4);
+    });
+    const host = element(fixture);
+    const links = Array.from(host.querySelectorAll<HTMLElement>('[data-reference-kind="agent"]'));
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Code Reviewer',
+      'Code Reviewer',
+      'Code Reviewer',
+      'Code Reviewer',
+    ]);
+    expect(links.every((link) => link.getAttribute('title') === '@agent:reviewer')).toBe(true);
+    expect(host.textContent).toContain("See (Code Reviewer), \"Code Reviewer\", **Code Reviewer** and Code Reviewer's notes");
   });
 
   it('[C18] makes a known skill with a path a button that asks the opener for the preview', async () => {

@@ -3,7 +3,8 @@
  * @description Call name of an agent, used to call it by name from a conversation.
  * @summary Pure: lower-case letters without accents, runs of other characters turned into
  * one `-`; equal names keep the base for the older agent and add the first four characters
- * of the newer agent's id to the others.
+ * of the newer agent's id to the others. Also holds the one rule that finds `@agent:<call name>`
+ * calls in text, shared by the server and the screen.
  */
 
 /**
@@ -71,4 +72,46 @@ export function agentCallNames(
     names.set(agent.id, callName);
   }
   return names;
+}
+
+/**
+ * @description One `@agent:<call name>` call found in text
+ * @interface AgentCallMention
+ * @category Agents
+ */
+export interface AgentCallMention {
+  /** Call name written after `@agent:`. */
+  readonly callName: string;
+  /** Exact spelling of the call, from `@` to the end of the call name. */
+  readonly raw: string;
+  /** Inclusive start offset in the text. */
+  readonly start: number;
+  /** Exclusive end offset in the text. */
+  readonly end: number;
+}
+
+/**
+ * @description Find every agent call in text, wherever it is written
+ * @summary The one rule shared by the server mark and the screen: a call starts with `@agent:`,
+ * followed by a lower-case call name of letters, digits and single hyphens. It matches in
+ * parentheses, quotes, bold markers or before an apostrophe; a pasted marker between `@` and
+ * `agent:` keeps a call plain.
+ * @param {string} text - message or draft text.
+ * @return {AgentCallMention[]} calls in source order.
+ * @function scanAgentCalls
+ * @category Agents
+ */
+export function scanAgentCalls(text: string): AgentCallMention[] {
+  const out: AgentCallMention[] = [];
+  if (!text) return out;
+  for (const match of text.matchAll(
+    /@agent:([a-z0-9]+(?:-[a-z0-9]+)*)(?![a-z0-9-])/g
+  )) {
+    const callName = match[1];
+    if (!callName) continue;
+    const raw = match[0];
+    const start = match.index ?? 0;
+    out.push({ callName, raw, start, end: start + raw.length });
+  }
+  return out;
 }

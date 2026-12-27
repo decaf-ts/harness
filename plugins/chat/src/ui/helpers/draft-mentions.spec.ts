@@ -79,6 +79,21 @@ describe("draft mentions", () => {
     expect(text.slice(mentions[0]!.start, mentions[0]!.end)).toBe("@agent:reviewer");
   });
 
+  it("marks a known agent wherever the server calls it", () => {
+    const agents = new Map([
+      ["reviewer", { callName: "reviewer", name: "Code Reviewer" }],
+    ]);
+    const text = 'Ask (@agent:reviewer), "@agent:reviewer", **@agent:reviewer** and @agent:reviewer\'s notes';
+    const mentions = scanDraftMentions(text, known, agents);
+    expect(mentions.map((mention) => [mention.kind, mention.kind === "agent" ? mention.callName : "", text.slice(mention.start, mention.end)])).toEqual([
+      ["agent", "reviewer", "@agent:reviewer"],
+      ["agent", "reviewer", "@agent:reviewer"],
+      ["agent", "reviewer", "@agent:reviewer"],
+      ["agent", "reviewer", "@agent:reviewer"],
+    ]);
+    expect(draftSegments(text, mentions).map((segment) => segment.text).join("")).toBe(text);
+  });
+
   it('prefers a known path that ends in punctuation and falls back without trailing punctuation', () => {
     const paths = knownPathMap([
       { relative: 'notes(1)', kind: 'file' },

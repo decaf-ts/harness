@@ -29,6 +29,7 @@ import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatPlanTableComponent } from '../plan-table/plan-table.component';
 import { chatPlanSteps } from '../plan-table/plan-table.model';
 import { chatToolTheme } from './theme';
+import { HARNESS_CHAT_AGENTS } from '../../tokens/agent-mentions.tokens';
 import type { IChatToolTheme } from './theme';
 
 let chatToolSequence = 0;
@@ -278,6 +279,7 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   readonly variant = input<'card' | 'row'>('card');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly agentSource = inject(HARNESS_CHAT_AGENTS, { optional: true });
   readonly name = input('');
   readonly title = input<string | null>(null);
   readonly state = input<AgentChatToolCallState>('input-available');
@@ -383,11 +385,18 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
       ? chatPlanSteps(this.name(), parsedInput(this.toolInput()), parsedInput(this.toolOutput()))
       : null
   );
-  /** Agent name shown by a subagent row, taken from the result when it names one. */
+  /** Agent name shown by a subagent row: the result, else the `agent` argument resolved by the chat source, else its label. */
   readonly subagentName = computed<string>(() => {
     const fromResult = subagentResultName(this.toolOutput());
     if (fromResult) return fromResult;
     const record = parsedInput(this.toolInput());
+    const callName = stringField(record, 'agent');
+    if (callName) {
+      const agent = this.agentSource
+        ?.agents()
+        .find((candidate) => candidate.callName === callName);
+      return agent?.name ?? callName;
+    }
     return stringField(record, 'label') || this.name();
   });
   /** Task brief shown by a subagent row. */
@@ -413,6 +422,11 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
     effect(() => {
       const isDark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+    });
+    effect(() => {
+      const callName = stringField(parsedInput(this.toolInput()), 'agent');
+      if (!callName || !this.agentSource || this.agentSource.loaded()) return;
+      void this.agentSource.load().catch(() => undefined);
     });
   }
 

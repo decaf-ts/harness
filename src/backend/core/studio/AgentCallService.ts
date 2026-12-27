@@ -4,7 +4,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { EventBus, type NextHandler } from "../events/EventBus";
 import type { SessionLogService } from "../session/SessionLogService";
 import { DELEGATED_SESSION_ORIGINS } from "../../../shared/session/models";
-import { agentCallName, agentCallNames } from "../../../shared/agents";
+import { agentCallName, agentCallNames, scanAgentCalls } from "../../../shared/agents";
 import { AgentProfileService } from "./AgentProfileService";
 
 /**
@@ -281,11 +281,7 @@ export class AgentCallService extends Service {
     const text = firstTextBlock(payload?.content);
     if (text === undefined) return;
     const mentioned = new Set<string>();
-    for (const match of text.matchAll(
-      /@agent:([a-z0-9]+(?:-[a-z0-9]+)*)(?![a-z0-9-])/g
-    )) {
-      if (match[1]) mentioned.add(match[1]);
-    }
+    for (const call of scanAgentCalls(text)) mentioned.add(call.callName);
     if (mentioned.size === 0) return;
     await this.reload(...args).catch(() => undefined);
     const history = await sessions

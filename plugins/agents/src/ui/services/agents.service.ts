@@ -9,6 +9,7 @@
  */
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { HARNESS_CHAT_AGENTS } from "@decaf-ts/harness-chat/ui/shell";
 import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import type {
   AgentProfileState,
@@ -86,6 +87,7 @@ export class DcfHarnessAgentsService {
   private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
   private readonly translate = inject(TranslateService);
   private readonly providerApi = inject(HARNESS_PROVIDERS_API, { optional: true });
+  private readonly chatAgents = inject(HARNESS_CHAT_AGENTS, { optional: true });
 
   private readonly rows = signal<readonly AgentProfileView[]>([]);
   /** Changes the server refused: kept on screen, sent again on Retry. */
@@ -298,6 +300,7 @@ export class DcfHarnessAgentsService {
       this.search.set("");
       this.create.set({ open: false, busy: false, field: "", text: "" });
       this.askFocus("persona");
+      this.refreshChatAgents();
       return true;
     } catch (error: unknown) {
       const reason = reasonOf(error);
@@ -450,6 +453,7 @@ export class DcfHarnessAgentsService {
       this.selectedId.set(next?.id ?? "");
     }
     this.tick.update((turn) => turn + 1);
+    this.refreshChatAgents();
     return true;
   }
 
@@ -710,9 +714,25 @@ export class DcfHarnessAgentsService {
     return true;
   }
 
-  /** The server took a write: its row is the newest one. */
+  /** The server took a write: its row is the newest one, and a name or description change refreshes the chat. */
   private wrote(saved: AgentProfileView): void {
+    const previous = this.rows().find((row) => row.id === saved.id);
     this.rows.update((rows) => rows.map((row) => (row.id === saved.id ? saved : row)));
+    if (
+      !previous ||
+      previous.name !== saved.name ||
+      previous.description !== saved.description ||
+      previous.callName !== saved.callName
+    ) {
+      this.refreshChatAgents();
+    }
+  }
+
+  /** Reads the chat roster again after the callable agents changed. */
+  private refreshChatAgents(): void {
+    const source = this.chatAgents;
+    if (!source) return;
+    void source.load().catch(() => undefined);
   }
 
   /** Forgets what waited or failed for an agent that is gone. */

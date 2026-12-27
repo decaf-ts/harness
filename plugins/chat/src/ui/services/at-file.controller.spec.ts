@@ -29,6 +29,25 @@ function agentSource(list: readonly HarnessChatAgent[] = agents, fails = false):
   };
 }
 
+
+function controllableAgentSource(loader: () => Promise<readonly HarnessChatAgent[]>) {
+  const current = signal<readonly HarnessChatAgent[]>([]);
+  const loaded = signal(false);
+  const load = vi.fn(async () => {
+    const list = await loader();
+    current.set(list);
+    loaded.set(true);
+    return list;
+  });
+  const source: HarnessChatAgentsSource = {
+    agents: current.asReadonly(),
+    loaded: loaded.asReadonly(),
+    load,
+    bind: vi.fn(() => () => undefined),
+  };
+  return { source, load, current, loaded };
+}
+
 describe('DcfHarnessChatAtFileController', () => {
   let chat: Awaited<ReturnType<typeof setupChat>>;
   const picker = () => chat.root().querySelector('[data-testid="harness-at-file-picker"]');
@@ -96,7 +115,7 @@ describe('DcfHarnessChatAtFileController', () => {
       expect(chat.textarea().value).toBe('@agent:reviewer ');
     });
 
-    chat.type('@ops');
+    chat.type('@helper');
     await chat.flush();
     await chat.flush();
     chat.key('Tab');
@@ -158,6 +177,447 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(chat.root().querySelector('[data-testid="harness-at-file-picker-agents-heading"]')).toBeNull();
     expect(chat.root().querySelector('[data-testid="harness-at-file-picker-files-heading"]')).toBeNull();
     expect(chat.root().querySelector('[data-kind="agent"]')).toBeNull();
+  });
+
+  it('reads the agents again when the menu opens, keeps the old list meanwhile and drops a removed agent', async () => {
+    chat.destroy();
+    let list: HarnessChatAgent[] = [{ callName: 'reviewer', name: 'Reviewer' }];
+    let gate = Promise.resolve();
+    let gated = false;
+    let release: () => void = () => undefined;
+    const { source, load } = controllableAgentSource(async () => {
+      if (gated) await gate;
+      return list;
+    });
+    const agentRows = () =>
+      Array.from(chat.root().querySelectorAll<HTMLElement>('[role="option"][data-kind="agent"]')).map(
+        (row) => row.textContent?.trim() ?? ''
+      );
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: source }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [{ relative: 'README.md', kind: 'file', name: 'README.md' }],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    const before = load.mock.calls.length;
+    list = [];
+    gated = true;
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    chat.type('@rev');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(load).toHaveBeenCalledTimes(before + 1);
+    });
+    expect(agentRows().some((text) => text.includes('Reviewer'))).toBe(true);
+    release();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(agentRows()).toEqual([]);
+    });
+    chat.type('Look @agent:reviewer now');
+    await chat.flush();
+    await chat.flush();
+    expect(chat.root().querySelector('[data-testid="composer-mention-layer"] [data-mention-agent]')).toBeNull();
+    expect(chat.textarea().value).toBe('Look @agent:reviewer now');
+  });
+
+  it('offers a first agent created after the chat was opened when the menu opens again', async () => {
+    chat.destroy();
+    let list: HarnessChatAgent[] = [];
+    const { source } = controllableAgentSource(async () => list);
+    const agentRows = () =>
+      Array.from(chat.root().querySelectorAll<HTMLElement>('[role="option"][data-kind="agent"]')).map(
+        (row) => row.textContent?.trim() ?? ''
+      );
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: source }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [{ relative: 'a.ts', kind: 'file', name: 'a.ts' }],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    chat.key('Escape');
+    await chat.flush();
+    list = [{ callName: 'reviewer', name: 'Reviewer' }];
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(agentRows().some((text) => text.includes('Reviewer'))).toBe(true);
+    });
+  });
+
+  it('asks again for a failed agent list only when the menu opens', async () => {
+    chat.destroy();
+    const load = vi.fn(async () => {
+      throw new Error('agents unavailable');
+    });
+    const source: HarnessChatAgentsSource = {
+      agents: signal<readonly HarnessChatAgent[]>([]).asReadonly(),
+      loaded: signal(false).asReadonly(),
+      load,
+      bind: vi.fn(() => () => undefined),
+    };
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: source }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [{ relative: 'a.ts', kind: 'file', name: 'a.ts' }],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    const initial = load.mock.calls.length;
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    expect(load).toHaveBeenCalledTimes(initial + 1);
+    chat.type('@r');
+    await chat.flush();
+    chat.type('@re');
+    await chat.flush();
+    chat.type('@rev');
+    await chat.flush();
+    expect(load).toHaveBeenCalledTimes(initial + 1);
+    chat.key('Escape');
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    expect(load).toHaveBeenCalledTimes(initial + 2);
+  });
+
+  it('asks again for a failed file list only when the menu opens', async () => {
+    chat.host.loadFileIndex.mockRejectedValue(new Error('no index'));
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    expect(chat.host.loadFileIndex).toHaveBeenCalledTimes(1);
+    chat.type('@r');
+    await chat.flush();
+    chat.type('@re');
+    await chat.flush();
+    chat.type('@rev');
+    await chat.flush();
+    expect(chat.host.loadFileIndex).toHaveBeenCalledTimes(1);
+    chat.key('Escape');
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    expect(chat.host.loadFileIndex).toHaveBeenCalledTimes(2);
+  });
+
+  it('picks a file by name over an agent found only by its description', async () => {
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        {
+          provide: HARNESS_CHAT_AGENTS,
+          useValue: agentSource([
+            { callName: 'auditor', name: 'Auditor', description: 'Reads the code and tests it' },
+          ]),
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [
+            { relative: 'README.md', kind: 'file', name: 'README.md' },
+            { relative: 'src/test.ts', kind: 'file', name: 'test.ts' },
+          ],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    const active = () =>
+      chat.root().querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+    chat.type('@read');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(active()?.dataset['kind']).toBe('file');
+    });
+    expect(active()?.textContent).toContain('README.md');
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@README.md ');
+    });
+    chat.type('@test');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(active()?.dataset['kind']).toBe('file');
+    });
+    expect(active()?.textContent).toContain('test.ts');
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@src/test.ts ');
+    });
+  });
+
+  it('ranks exact over prefix and prefers a file when the name match ties', async () => {
+    const again = async (list: HarnessChatAgent[], files: { relative: string; kind: 'file'; name: string }[]) => {
+      chat.destroy();
+      chat = await setupChat({
+        fn: vi.fn,
+        providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: agentSource(list) }],
+        host: (host) => {
+          host.loadFileSettings.mockResolvedValue({ enabled: true });
+          host.loadFileIndex.mockResolvedValue({ files, truncated: false });
+        },
+      });
+      await chat.flush();
+      await chat.flush();
+    };
+    const active = () =>
+      chat.root().querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+
+    await again([{ callName: 'release', name: 'Release' }], [
+      { relative: 'release.ts', kind: 'file', name: 'release.ts' },
+      { relative: 'note.txt', kind: 'file', name: 'note.txt' },
+    ]);
+    chat.type('@release');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(active()?.dataset['kind']).toBe('agent');
+    });
+
+    await again([{ callName: 'release', name: 'Release' }], [
+      { relative: 'release', kind: 'file', name: 'release' },
+      { relative: 'release.ts', kind: 'file', name: 'release.ts' },
+      { relative: 'note.txt', kind: 'file', name: 'note.txt' },
+    ]);
+    chat.type('@release');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(active()?.dataset['kind']).toBe('file');
+    });
+    expect(active()?.textContent).toContain('release');
+
+    await again([{ callName: 'the-auditor', name: 'The Auditor' }], [
+      { relative: 'auditor.ts', kind: 'file', name: 'auditor.ts' },
+      { relative: 'note.txt', kind: 'file', name: 'note.txt' },
+    ]);
+    chat.type('@audit');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(active()?.dataset['kind']).toBe('file');
+    });
+    expect(active()?.textContent).toContain('auditor.ts');
+  });
+
+  it('keeps the chosen row when the agents arrive while the files are shown', async () => {
+    chat.destroy();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { source } = controllableAgentSource(async () => {
+      await gate;
+      return [{ callName: 'ops-helper', name: 'Ops Helper' }];
+    });
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: source }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [
+            { relative: 'a.ts', kind: 'file', name: 'a.ts' },
+            { relative: 'reader.ts', kind: 'file', name: 'reader.ts' },
+          ],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.root().querySelectorAll('[role="option"][data-kind="file"]').length).toBe(2);
+    });
+    chat.key('ArrowDown');
+    await chat.flush();
+    expect(selected()).toContain('reader.ts');
+    release();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.root().querySelector('[role="option"][data-kind="agent"]')).not.toBeNull();
+    });
+    expect(selected()).toContain('reader.ts');
+  });
+
+  it('waits for the files on Tab while loading unless the person moved to an agent', async () => {
+    chat.destroy();
+    let releaseIndex: (value: { files: { relative: string; kind: 'file'; name: string }[]; truncated: boolean }) => void =
+      () => undefined;
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        {
+          provide: HARNESS_CHAT_AGENTS,
+          useValue: agentSource([{ callName: 'auditor', name: 'Auditor', description: 'Reads code' }]),
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockReturnValue(
+          new Promise((resolve) => {
+            releaseIndex = resolve;
+          })
+        );
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@read');
+    await chat.flush();
+    chat.key('Tab');
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@read');
+    releaseIndex({
+      files: [{ relative: 'README.md', kind: 'file', name: 'README.md' }],
+      truncated: false,
+    });
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(selected()).toContain('README.md');
+    });
+    chat.key('Tab');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@README.md ');
+    });
+
+    chat.destroy();
+    let releaseAgentsFile: (value: { files: { relative: string; kind: 'file'; name: string }[]; truncated: boolean }) => void =
+      () => undefined;
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        {
+          provide: HARNESS_CHAT_AGENTS,
+          useValue: agentSource([
+            { callName: 'auditor', name: 'Auditor', description: 'Reads code' },
+            { callName: 'ops-helper', name: 'Ops Helper', description: 'Reads operations' },
+          ]),
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockReturnValue(
+          new Promise((resolve) => {
+            releaseAgentsFile = resolve;
+          })
+        );
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@read');
+    await chat.flush();
+    chat.key('ArrowDown');
+    await chat.flush();
+    expect(selected()).toContain('Ops Helper');
+    chat.key('Tab');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@agent:ops-helper ');
+    });
+    releaseAgentsFile({ files: [], truncated: false });
+    await chat.flush();
+  });
+
+  it('with only @ typed shows the agents first and chooses the first row', async () => {
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        {
+          provide: HARNESS_CHAT_AGENTS,
+          useValue: agentSource([
+            { callName: 'reviewer', name: 'Reviewer' },
+            { callName: 'ops-helper', name: 'Ops Helper' },
+          ]),
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [{ relative: 'README.md', kind: 'file', name: 'README.md' }],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(selected()).toContain('Reviewer');
+    });
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@agent:reviewer ');
+    });
+  });
+
+  it('pastes an address without a hidden marker and keeps a pasted agent plain', async () => {
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: agentSource() }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: false });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    const composer = chat.root().querySelector('[data-testid="workspace-composer"]')!;
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { getData: () => 'me@x.com and @agent:reviewer' },
+    });
+    composer.dispatchEvent(event);
+    await chat.flush();
+    await chat.flush();
+    expect(chat.textarea().value).toBe('me@x.com and @\u2060agent:reviewer');
+    expect(chat.root().querySelector('[data-testid="composer-mention-layer"] [data-mention-agent]')).toBeNull();
   });
 
   it('C68 no agents for a program with its own tools', async () => {

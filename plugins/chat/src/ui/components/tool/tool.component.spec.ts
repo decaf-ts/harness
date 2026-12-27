@@ -11,6 +11,7 @@ import { DcfHarnessChatSkillRowComponent } from '../skill-row/skill-row.componen
 import { chatLine } from '../../theme/line';
 import { DcfHarnessChatToolComponent } from './tool.component';
 import { chatToolTheme } from './theme';
+import { HARNESS_CHAT_AGENTS } from '../../tokens/agent-mentions.tokens';
 
 let translate: TranslateService;
 let darkMode: ReturnType<typeof signal<boolean>>;
@@ -408,6 +409,26 @@ describe('DcfHarnessChatToolComponent', () => {
     expect(button.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Code Reviewer');
     expect(button.querySelector('[data-slot="target"]')?.textContent?.trim()).toBe('Check the diff');
     expect(button.getAttribute('aria-label')).toContain('Code Reviewer');
+  });
+
+  it('C67 names the called agent from its argument while it runs', async () => {
+    const source = TestBed.inject(HARNESS_CHAT_AGENTS);
+    const dispose = source.bind(async () => [{ callName: 'reviewer', name: 'Code Reviewer' }]);
+    await source.load();
+    try {
+      const fixture = row(
+        'subagent_spawn',
+        { agent: 'reviewer', prompt: 'Check the diff' },
+        { state: 'input-available', toolOutput: undefined }
+      );
+      const button = trigger(fixture);
+      expect(button.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Code Reviewer');
+      expect(button.querySelector('[data-slot="target"]')?.textContent?.trim()).toBe('Check the diff');
+      expect(button.getAttribute('aria-label')).toContain('Code Reviewer');
+      expect(button.getAttribute('aria-label')).not.toContain('subagent_spawn');
+    } finally {
+      dispose();
+    }
   });
 
   it('draws no template whitespace in the title of the opened tool card', () => {

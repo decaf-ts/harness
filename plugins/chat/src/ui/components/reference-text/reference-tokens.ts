@@ -1,9 +1,11 @@
+import { scanAgentCalls } from '@decaf-ts/harness/shared';
+
 /**
  * @description Kind of reference recognized in user-authored message text
  * @summary Mirrors the upstream user-text reference rules: `@relative` tokens
  * are workspace file references, a trailing slash marks a folder, a leading
  * `/name` token references a skill, and `@agent:<call name>` references a
- * registered agent.
+ * registered agent wherever the shared server rule calls it.
  * @typedef {"file" | "folder" | "skill" | "agent"} ReferenceTokenKind
  * @memberOf module:for-angular.agent
  */
@@ -178,10 +180,11 @@ export function referenceBasename(path: string): string {
  * @description Scan reference tokens in source order with their offsets
  * @summary The single scanner shared by sent-message rendering (and the legacy draft path).
  * Recognizes `@relative/path` file/folder mentions and `/skill` references only at a word
- * boundary, so `a@b.com` and mid-path slashes stay plain text. Trailing punctuation is stripped
- * from unquoted `@` mentions and stays outside the token range; quoted `@"..."` tokens keep
- * their exact path and punctuation. Folder tokens keep their trailing slash in `raw` and drop
- * it from `value`.
+ * boundary, so `a@b.com` and mid-path slashes stay plain text, and `@agent:<call name>` wherever
+ * the shared server rule calls it (parentheses, quotes, bold, before an apostrophe). Trailing
+ * punctuation is stripped from unquoted `@` mentions and stays outside the token range; quoted
+ * `@"..."` tokens keep their exact path and punctuation. Folder tokens keep their trailing slash
+ * in `raw` and drop it from `value`.
  * @param {string} text The message or draft text.
  * @returns {ReferenceTokenRange[]} Reference tokens in source order.
  * @function scanReferenceTokens
@@ -195,8 +198,18 @@ export function referenceBasename(path: string): string {
  * ```
  */
 export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
-  const tokens: ReferenceTokenRange[] = [];
+  const calls = scanAgentCalls(text);
+  const tokens: ReferenceTokenRange[] = calls.map((call) => ({
+    kind: 'reference',
+    reference: 'agent',
+    value: call.callName,
+    label: call.raw,
+    raw: call.raw,
+    start: call.start,
+    end: call.end,
+  }));
   for (const lexeme of scanReferenceLexemes(text)) {
+    if (calls.some((call) => lexeme.start < call.end && lexeme.end > call.start)) continue;
     if (lexeme.reference === 'skill') {
       tokens.push({
         kind: 'reference',
@@ -230,21 +243,8 @@ export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
       path = stripped;
     }
     if (path === '') continue;
-    if (path.startsWith('agent:')) {
-      const callName = path.slice('agent:'.length);
-      if (callName === '') continue;
-      const raw = `@${path}`;
-      tokens.push({
-        kind: 'reference',
-        reference: 'agent',
-        value: callName,
-        label: raw,
-        raw,
-        start: lexeme.start,
-        end: lexeme.start + raw.length,
-      });
-      continue;
-    }
+    // Valid agent calls are emitted from the shared rule above; any other `@agent:` spelling stays plain.
+    if (path.startsWith('agent:')) continue;
     const folder = path.endsWith('/');
     const value = folder ? path.slice(0, -1) : path;
     const raw = `@${path}`;
@@ -258,6 +258,7 @@ export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
       end: lexeme.start + raw.length,
     });
   }
+  tokens.sort((left, right) => left.start - right.start);
   return tokens;
 }
 

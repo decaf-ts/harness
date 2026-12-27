@@ -1,8 +1,10 @@
 /**
  * @module harness-chat/ui/helpers/draft-mentions
  * @description Workspace paths referenced in a composer draft, validated against the known index.
- * @summary Uses the shared boundary scanner ({@link scanMentionLexemes}) of `@decaf-ts/harness-core/ui/common`;
- * a draft token gets colour only when the path exists in the workspace index or was picked from the menu.
+ * @summary Uses the shared boundary scanner ({@link scanMentionLexemes}) of `@decaf-ts/harness-core/ui/common`
+ * for paths and the shared agent call rule of `@decaf-ts/harness/shared` wherever the server calls
+ * an agent; a draft token gets colour only when the path exists in the workspace index or was picked
+ * from the menu.
  * An unquoted token tries its exact spelling first (so a name that ends in `)`, `]`, `}` or `!` is
  * coloured) and falls back to the spelling without trailing sentence punctuation (so `@README.md.`
  * is coloured). Quoted `@"..."` tokens keep their exact path. Pasted tokens carry the invisible
@@ -10,6 +12,7 @@
  */
 import { stripMentionPunctuation } from "../components/reference-text/reference-tokens";
 import { scanMentionLexemes, type MentionLexeme } from "@decaf-ts/harness-core/ui/common";
+import { scanAgentCalls } from "@decaf-ts/harness/shared";
 
 /** One known workspace path, from the session index or a pick in the `@` menu. */
 export interface KnownDraftPath {
@@ -99,7 +102,8 @@ export function knownAgentMap(entries: readonly KnownDraftAgent[]): ReadonlyMap<
  * @description Find every draft `@path` or `@agent:` token that resolves to a known target
  * @summary Keeps duplicate occurrences so a removal can drop every mention of one path. A token
  * with a trailing slash resolves only to a folder; a token without one resolves to a file or folder.
- * `@agent:<call name>` resolves only to a known agent; an unknown or pasted token stays plain text.
+ * `@agent:<call name>` is found by the shared rule wherever the server calls it and resolves only
+ * to a known agent; an unknown or pasted token stays plain text.
  * @param {string} text - Draft or message text.
  * @param {ReadonlyMap<string, "file" | "dir">} known - Workspace-relative paths available.
  * @param {ReadonlyMap<string, KnownDraftAgent>} [agents] - Agents available by call name.
@@ -112,25 +116,29 @@ export function scanDraftMentions(
   agents?: ReadonlyMap<string, KnownDraftAgent>
 ): DraftMention[] {
   const out: DraftMention[] = [];
+  const calls = agents ? scanAgentCalls(text) : [];
+  if (agents) {
+    for (const call of calls) {
+      const agent = agents.get(call.callName);
+      if (!agent) continue;
+      out.push({
+        callName: call.callName,
+        name: agent.name,
+        kind: "agent",
+        start: call.start,
+        end: call.end,
+        raw: call.raw,
+      });
+    }
+  }
   for (const lexeme of scanMentionLexemes(text)) {
-    if (!lexeme.quoted && agents) {
-      const value = stripMentionPunctuation(lexeme.value);
-      if (value.startsWith("agent:")) {
-        const callName = value.slice("agent:".length);
-        const agent = callName.length > 0 ? agents.get(callName) : undefined;
-        if (agent) {
-          const raw = `@agent:${callName}`;
-          out.push({
-            callName,
-            name: agent.name,
-            kind: "agent",
-            start: lexeme.start,
-            end: lexeme.start + raw.length,
-            raw,
-          });
-          continue;
-        }
-      }
+    if (calls.some((call) => lexeme.start < call.end && lexeme.end > call.start)) continue;
+    if (
+      agents &&
+      !lexeme.quoted &&
+      stripMentionPunctuation(lexeme.value).startsWith("agent:")
+    ) {
+      continue;
     }
     for (const candidate of draftMentionCandidates(lexeme)) {
       const kind = known.get(candidate.relative);
@@ -146,6 +154,7 @@ export function scanDraftMentions(
       break;
     }
   }
+  out.sort((left, right) => left.start - right.start);
   return out;
 }
 
