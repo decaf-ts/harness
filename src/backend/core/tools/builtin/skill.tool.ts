@@ -1,12 +1,11 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { Service } from "@decaf-ts/core";
 import {
   SkillError,
   isSkillName,
   type SkillRegistryService,
   type SkillSummary,
 } from "../../skills/SkillRegistryService";
-import type { AgentProfileService } from "../../studio/AgentProfileService";
+import { chosenSkills } from "../../skills/chosenSkills";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 import type { ToolRegistry } from "../ToolRegistry";
 
@@ -256,14 +255,15 @@ export class SkillTool extends Tool {
    * @param {ToolExecutionContext} context - supplies the session id.
    * @returns {Promise<ToolOutput>} the catalog or skill content markup.
    * @throws {SkillError} when the name is not kebab-case, the skill is unknown
-   * or disappeared while loading (`SKILL_NOT_FOUND`, 404), or the skill is not
-   * model-invocable (`SKILL_NOT_MODEL_INVOCABLE`, 403).
+   * or disappeared while loading (`SKILL_NOT_FOUND`, 404), the agent of the
+   * conversation was not given it (`SKILL_NOT_AVAILABLE`, 403), or the skill is
+   * not model-invocable (`SKILL_NOT_MODEL_INVOCABLE`, 403).
    */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
-    const chosen = await this.chosenSkills(context.sessionId);
+    const chosen = await chosenSkills(context.sessionId);
     if (args.name === undefined || args.name === null || args.name === "") {
       const snapshot = await this.skills.snapshot();
       const catalog = snapshot.skills.filter(
@@ -307,19 +307,6 @@ export class SkillTool extends Tool {
         sessionId: context.sessionId,
       },
     };
-  }
-
-  private async chosenSkills(
-    sessionId: string | undefined
-  ): Promise<readonly string[] | undefined> {
-    if (!sessionId) return undefined;
-    let profiles: AgentProfileService | undefined;
-    try {
-      profiles = Service.get<AgentProfileService>("harness-agent-profiles");
-    } catch {
-      return undefined;
-    }
-    return profiles.skillsForSession(sessionId);
   }
 }
 

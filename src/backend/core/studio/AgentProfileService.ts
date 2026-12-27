@@ -11,7 +11,7 @@ import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { WorkflowCostSink } from "../workflow/executor";
 import type { LlmRequest, LlmResponse } from "../llm/LlmService";
 import type { LlmSelection } from "../ai/models";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   AGENT_APPROVAL_MODES,
   AGENT_PROFILE_LIMITS,
@@ -1404,7 +1404,10 @@ export class AgentProfileService extends Service {
     }
     const session = await sessions
       .getSession(sessionId, ...args)
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (error instanceof SessionNotFoundError) return undefined;
+        throw error;
+      });
     if (!session?.agentProfileId) return undefined;
     const runtime = await this.runtimeOf(
       session.agentProfileId,

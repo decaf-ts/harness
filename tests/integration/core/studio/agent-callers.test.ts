@@ -1131,6 +1131,71 @@ describe("agents plugin slice 1c: the callers", () => {
       agentId: agent.id,
     });
   });
+
+  it("a skill named at the start of a message is loaded only when the agent has it", async () => {
+    const names = ["skill-keep", "skill-other"];
+    const invocation = { modelInvocable: true, userInvocable: true };
+    disposers.push(
+      ctx.skills.registerProvider({
+        name: "callers-invoked-skills",
+        discover: async () => ({
+          skills: names.map((name) => ({
+            name,
+            description: name,
+            source: "custom",
+            invocation,
+          })),
+          complete: true,
+        }),
+        load: async (name: string) =>
+          names.includes(name)
+            ? {
+                name,
+                description: name,
+                source: "custom",
+                invocation,
+                content: `BODY ${name}`,
+              }
+            : undefined,
+      } as SkillProvider)
+    );
+    const agent = await createAgent({
+      name: "C27 invoked",
+      persona: "invoked",
+      skills: ["skill-keep"],
+    });
+    const bodies = async (sessionId: string): Promise<string[]> => {
+      await ctx.loop.runTurn(sessionId, "/skill-other do it");
+      await ctx.loop.runTurn(sessionId, "/skill-keep do it");
+      return (await historyOf(sessionId))
+        .filter((event) => event.payload?.["source"]?.kind === "skill")
+        .map((event) => event.payload["source"].name);
+    };
+    const sessionId = await agentSession(agent.id);
+    expect(await bodies(sessionId)).toEqual(["skill-keep"]);
+    expect(
+      calls.some((call) => JSON.stringify(call.messages).includes("BODY skill-other"))
+    ).toBe(false);
+    const ordinary = await ctx.sessions.createSession({
+      title: "no agent",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    expect(await bodies(ordinary.sessionId)).toEqual(["skill-other", "skill-keep"]);
+
+    // An agent that cannot be read offers and loads nothing.
+    await ctx.profiles.remove(agent.id);
+    await expect(
+      ctx.tools.get("skill")!.execute(
+        { name: "skill-keep" },
+        { sessionId, workspaceRoot, workingDirectory: workspaceRoot }
+      )
+    ).rejects.toMatchObject({ code: 403 });
+    const listed = await ctx.tools
+      .get("skill")!
+      .execute({}, { sessionId, workspaceRoot, workingDirectory: workspaceRoot });
+    expect((listed as { content: string }).content).not.toContain("skill-");
+  });
 });
 
 describe("agents plugin slice 1c: the agent of a conversation", () => {

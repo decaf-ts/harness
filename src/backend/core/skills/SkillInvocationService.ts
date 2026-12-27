@@ -9,6 +9,7 @@ import {
   renderSkillContent,
 } from "../tools/builtin/skill.tool";
 import { SkillRegistryService } from "./SkillRegistryService";
+import { chosenSkills } from "./chosenSkills";
 
 /**
  * @description Collaborators required by {@link SkillInvocationService}
@@ -57,8 +58,8 @@ function firstTextBlock(content: unknown): string | undefined {
  * non-excluded skill (and no host command) appends one durable
  * `developer/message` event carrying a `user`-role message whose content is the
  * skill's `<skill_content>` block and `source: { kind: "skill", name }`.
- * Unknown names, excluded names, model-only skills and host commands leave the
- * text as ordinary prose. The handler never throws into the turn: failures are
+ * Unknown names, excluded names, model-only skills, host commands and a skill
+ * the agent of the conversation was not given leave the text as ordinary prose. The handler never throws into the turn: failures are
  * logged. When another handler already bound `user/message` to a mode, the
  * service registers in that mode.
  * @class SkillInvocationService
@@ -133,6 +134,13 @@ export class SkillInvocationService extends Service {
     if (!invocation) return;
     const { name } = invocation;
     if (deps.isHostCommand?.(name)) return;
+    const chosen = await chosenSkills(sessionId, ...args);
+    if (chosen && !chosen.includes(name)) {
+      log.info(`Skill "${name}" is not available to the agent of the session`, {
+        sessionId,
+      });
+      return;
+    }
     let skill;
     try {
       skill = await deps.skills.load(name, ...args);

@@ -5,7 +5,7 @@ import { withHarnessContext } from "../context";
 import { EventBus, type NextHandler } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
 import { AgentLoopService } from "../agent/AgentLoopService";
-import type { AgentProfileService } from "../studio/AgentProfileService";
+import { chosenSkills } from "./chosenSkills";
 import {
   SKILLS_CHANGE_EVENT,
   SkillRegistryService,
@@ -417,7 +417,7 @@ export class SkillCatalogPublisher extends Service {
     for (const sessionId of this.agents.sessionIds(...args)) {
       const snapshot = this.snapshotOf(
         base,
-        await this.allowedSkills(sessionId, ...args)
+        await chosenSkills(sessionId, ...args)
       );
       const digest = snapshot.digest;
       const previous = this.digests.get(sessionId);
@@ -524,7 +524,7 @@ export class SkillCatalogPublisher extends Service {
     const snapshot = await this.skills.snapshot(...args);
     return this.snapshotOf(
       snapshot,
-      sessionId ? await this.allowedSkills(sessionId, ...args) : undefined
+      sessionId ? await chosenSkills(sessionId, ...args) : undefined
     );
   }
 
@@ -554,23 +554,6 @@ export class SkillCatalogPublisher extends Service {
       complete: snapshot.complete,
       digest: digestSkillCatalog(catalog, snapshot.complete),
     };
-  }
-
-  private async allowedSkills(
-    sessionId: string,
-    ...args: MaybeContextualArg<any>[]
-  ): Promise<readonly string[] | undefined> {
-    try {
-      const profiles = Service.get<AgentProfileService>(
-        "harness-agent-profiles"
-      );
-      if (profiles && typeof profiles.skillsForSession === "function") {
-        return await profiles.skillsForSession(sessionId, ...args);
-      }
-    } catch {
-      // A registry without agent profiles leaves every skill available.
-    }
-    return undefined;
   }
 
   private async lastCatalogEvent(
