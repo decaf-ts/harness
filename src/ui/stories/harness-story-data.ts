@@ -63,7 +63,7 @@ import {
   type HarnessMemorySkillSettings,
   type HarnessMemorySkillView,
 } from '@decaf-ts/harness-core/ui';
-import { type SessionAutoResumeView } from '@harness/ui';
+import { type SessionAutoResumeView } from '@decaf-ts/harness-session-auto-resume/ui';
 import type { HarnessBudgetGuardrails, HarnessProviderLimit } from '@decaf-ts/harness-usage/ui';
 import {
   agentHierarchyNodeView,

@@ -10,14 +10,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { describe, expect, it } from 'vitest';
-import { AtFileComposerComponent } from '../files/components/at-file-composer/at-file-composer.component';
-import { AtFileDockComponent } from '../files/components/at-file-dock/at-file-dock.component';
-import { AtFilePickerComponent } from '../files/components/at-file-picker/at-file-picker.component';
-import { AtFileSettingsComponent } from '../files/components/at-file-settings/at-file-settings.component';
-import { HarnessRecoverableGroupComponent } from '../harness/recovery/harness-recoverable-group/harness-recoverable-group.component';
-import { HarnessRecoveryCardComponent } from '../harness/recovery/harness-recovery-card/harness-recovery-card.component';
-import { HarnessRewindConfirmComponent } from '../harness/chat/harness-rewind-confirm/harness-rewind-confirm.component';
-import { HarnessSessionActivitiesComponent } from '../harness/chat/session-activities/harness-session-activities.component';
+import { AtFileComposerComponent } from '@decaf-ts/harness-files/ui';
+import { AtFileDockComponent } from '@decaf-ts/harness-files/ui';
+import { AtFilePickerComponent } from '@decaf-ts/harness-files/ui';
+import { AtFileSettingsComponent } from '@decaf-ts/harness-files/ui';
+import { HarnessRecoverableGroupComponent } from '@decaf-ts/harness-session-auto-resume/ui';
+import { HarnessRecoveryCardComponent } from '@decaf-ts/harness-session-auto-resume/ui';
+import { HarnessRewindConfirmComponent } from '@decaf-ts/harness-core/ui';
+import { HarnessSessionActivitiesComponent } from '@decaf-ts/harness-core/ui';
 
 const CASES: Array<[string, Type<unknown>, Record<string, unknown>, string, ((component: any) => void)?]> = [
   [

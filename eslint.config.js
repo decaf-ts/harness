@@ -257,7 +257,7 @@ export default [
     },
     ignores: [
       "src/ui/agent/**",
-      "src/ui/files/components/at-file-composer/**",
+      "plugins/files/src/ui/undrawn/at-file-composer/**",
       "src/ui/stories/**",
       "src/ui/testing/**",
     ],
@@ -265,7 +265,7 @@ export default [
   {
     files: [
       "src/ui/agent/**/*.ts",
-      "src/ui/files/components/at-file-composer/**/*.ts",
+      "plugins/files/src/ui/undrawn/at-file-composer/**/*.ts",
     ],
     rules: {
       "no-restricted-imports": uiBoundaryRule(uiBackendBoundary, false),
