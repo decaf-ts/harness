@@ -227,7 +227,10 @@ function createBridge() {
   if (typeof core.invoke !== "function" || typeof event.listen !== "function") return null;
   return {
     onEvent(callback) {
-      event.listen("splash-event", (message) => callback(message && message.payload));
+      return event
+        .listen("splash-event", (message) => callback(message && message.payload))
+        .then((unlisten) => core.invoke("splash_ready").then(() => unlisten))
+        .catch(() => {});
     },
     setExpanded(expanded) {
       return core.invoke("splash_set_expanded", { expanded });

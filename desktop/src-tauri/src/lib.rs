@@ -50,6 +50,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            app::splash_ready,
             app::splash_set_expanded,
             app::splash_copy,
             app::splash_retry,

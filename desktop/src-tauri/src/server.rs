@@ -16,7 +16,7 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// A line the shell reads on standard output (door 3).
@@ -153,79 +153,100 @@ impl Drop for ServerHandle {
 }
 
 /// Starts the server and watches it.
+///
+/// The child is spawned and waited on in one long-lived thread: on Linux
+/// `PR_SET_PDEATHSIG` fires when the thread that spawned the child ends, so
+/// the thread that starts it also waits for it.
 pub fn start(spec: &ServerSpec, sink: EventSink) -> std::io::Result<ServerHandle> {
-    let mut command = Command::new(&spec.program);
-    command
-        .args(&spec.args)
-        .current_dir(&spec.cwd)
-        .env_clear()
-        .envs(&spec.env);
-    configure_child(&mut command);
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let stdin = child.stdin.take();
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-    let pid = child.id();
     let ready = Arc::new(AtomicBool::new(false));
     let finished = Arc::new(AtomicBool::new(false));
     let kill = Arc::new(AtomicBool::new(false));
-
-    if let Some(stdout) = stdout {
-        let sink = sink.clone();
-        let ready = ready.clone();
-        std::thread::spawn(move || {
-            let reader = BufReader::new(stdout);
-            for line in reader.lines().map_while(Result::ok) {
-                match parse_line(&line) {
-                    Some(ShellLine::Ready { port }) => {
-                        ready.store(true, Ordering::SeqCst);
-                        sink(ServerEvent::Ready(port));
-                    }
-                    Some(ShellLine::Settings {
-                        close_to_tray,
-                        start_with_computer,
-                    }) => sink(ServerEvent::Settings {
-                        close_to_tray,
-                        start_with_computer,
-                    }),
-                    None => {
-                        if !line.trim().is_empty() {
-                            sink(ServerEvent::Stdout(line));
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<(Option<ChildStdin>, u32), String>>(1);
+    let spec = spec.clone();
+    let ready_thread = ready.clone();
+    let finished_thread = finished.clone();
+    let kill_thread = kill.clone();
+    std::thread::spawn(move || {
+        let mut command = Command::new(&spec.program);
+        command
+            .args(&spec.args)
+            .current_dir(&spec.cwd)
+            .env_clear()
+            .envs(&spec.env);
+        configure_child(&mut command);
+        let mut child = match command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+        {
+            Ok(child) => child,
+            Err(error) => {
+                let _ = tx.send(Err(error.to_string()));
+                return;
+            }
+        };
+        let stdin = child.stdin.take();
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+        let pid = child.id();
+        if let Some(stdout) = stdout {
+            let sink = sink.clone();
+            let ready = ready_thread.clone();
+            std::thread::spawn(move || {
+                let reader = BufReader::new(stdout);
+                for line in reader.lines().map_while(Result::ok) {
+                    match parse_line(&line) {
+                        Some(ShellLine::Ready { port }) => {
+                            ready.store(true, Ordering::SeqCst);
+                            sink(ServerEvent::Ready(port));
+                        }
+                        Some(ShellLine::Settings {
+                            close_to_tray,
+                            start_with_computer,
+                        }) => sink(ServerEvent::Settings {
+                            close_to_tray,
+                            start_with_computer,
+                        }),
+                        None => {
+                            if !line.trim().is_empty() {
+                                sink(ServerEvent::Stdout(line));
+                            }
                         }
                     }
                 }
-            }
-        });
-    }
-    if let Some(stderr) = stderr {
-        let sink = sink.clone();
-        std::thread::spawn(move || {
-            let reader = BufReader::new(stderr);
-            for line in reader.lines().map_while(Result::ok) {
-                sink(ServerEvent::Stderr(line));
-            }
-        });
-    }
-
-    let ready_monitor = ready.clone();
-    let finished_monitor = finished.clone();
-    let kill_monitor = kill.clone();
-    let ready_timeout = spec.ready_timeout;
-    std::thread::spawn(move || {
-        monitor(child, ready_monitor, finished_monitor, kill_monitor, ready_timeout, sink);
+            });
+        }
+        if let Some(stderr) = stderr {
+            let sink = sink.clone();
+            std::thread::spawn(move || {
+                let reader = BufReader::new(stderr);
+                for line in reader.lines().map_while(Result::ok) {
+                    sink(ServerEvent::Stderr(line));
+                }
+            });
+        }
+        let _ = tx.send(Ok((stdin, pid)));
+        monitor(
+            child,
+            ready_thread,
+            finished_thread,
+            kill_thread,
+            spec.ready_timeout,
+            sink,
+        );
     });
-
-    Ok(ServerHandle {
-        stdin,
-        ready,
-        finished,
-        kill,
-        pid,
-    })
+    match rx.recv() {
+        Ok(Ok((stdin, pid))) => Ok(ServerHandle {
+            stdin,
+            ready,
+            finished,
+            kill,
+            pid,
+        }),
+        Ok(Err(message)) => Err(std::io::Error::other(message)),
+        Err(_) => Err(std::io::Error::other("the server thread ended before starting")),
+    }
 }
 
 fn monitor(
@@ -276,9 +297,6 @@ fn monitor(
         }
     }
 }
-
-/// Keeps the standard input of a server handle alive while the shell runs.
-pub type SharedStdin = Arc<Mutex<Option<ChildStdin>>>;
 
 #[cfg(test)]
 mod tests {

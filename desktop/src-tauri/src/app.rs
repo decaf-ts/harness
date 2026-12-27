@@ -20,7 +20,7 @@ use std::time::Duration;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PermissionKind, PermissionResponse};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, Theme, Url, WebviewUrl, WebviewWindowBuilder,
     Window, WindowEvent,
@@ -183,12 +183,6 @@ fn build_splash_window(app: &AppHandle, folders: &Folders) -> tauri::Result<()> 
         .transparent(true)
         .center()
         .data_directory(folders.webview.clone())
-        .on_page_load(|window, payload| {
-            if payload.event() == PageLoadEvent::Finished {
-                let app = window.app_handle().clone();
-                emit_snapshot(&app);
-            }
-        })
         .build()?;
     let dark = window.theme().map(|theme| theme == Theme::Dark).unwrap_or(false);
     {
@@ -701,6 +695,12 @@ pub fn quit_app(app: &AppHandle) {
     } else {
         app.exit(0);
     }
+}
+
+/// The opening window registered its listener: sends the current state.
+#[tauri::command]
+pub fn splash_ready(app: AppHandle) {
+    emit_snapshot(&app);
 }
 
 /// Resizes the opening window when the details box opens or closes.
