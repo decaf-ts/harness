@@ -1,6 +1,6 @@
 /**
- * @module harness-workspaces/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component.spec
- * @summary Unit and contract coverage for {@link HarnessWorkspaceSessionsList}: scoped and
+ * @module harness-workspaces/ui/components/list/list.component.spec
+ * @summary Unit and contract coverage for {@link DcfHarnessWorkspacesListComponent}: scoped and
  * all-workspaces modes, the hidden-by-default orchestration pill, Fixadas/Sessões folding,
  * the 5-row overflow, local search states, refresh/loading/error states, every output,
  * every `theme.ts` slot through the rendered DOM, the `IDecafComponent` surface and the dark
@@ -20,11 +20,11 @@ import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
 import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
 import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi } from '@harness/ui';
-import { HarnessWorkspaceSessionsList } from './harness-workspace-sessions-list.component';
+import { DcfHarnessWorkspacesListComponent } from './list.component';
 import type { SessionSummary, WorkspaceView } from '@harness/ui';
 import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
-import { harnessWorkspaceSessionsListTheme } from './theme';
+import { harnessWorkspacesListTheme } from './theme';
 import { harnessWorkspacesRowTheme } from '../row/theme';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 
@@ -158,18 +158,18 @@ function expectSlotRendered(elements: Element[], classes: string): void {
   expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
 }
 
-function elementsOf(fixtures: ComponentFixture<HarnessWorkspaceSessionsList>[]): Element[] {
+function elementsOf(fixtures: ComponentFixture<DcfHarnessWorkspacesListComponent>[]): Element[] {
   return fixtures.flatMap((fixture) => Array.from(harnessRoot(fixture).querySelectorAll('*')));
 }
 
 function byTestId<T extends HTMLElement = HTMLElement>(
-  fixture: ComponentFixture<HarnessWorkspaceSessionsList>,
+  fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>,
   testId: string
 ): T | null {
   return harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`);
 }
 
-function clickable(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, testId: string): HTMLButtonElement {
+function clickable(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, testId: string): HTMLButtonElement {
   const host = byTestId(fixture, testId);
   expect(host, `missing testid ${testId}`).not.toBeNull();
   const button = host!.matches('button') ? (host as HTMLButtonElement) : host!.querySelector('button');
@@ -177,26 +177,26 @@ function clickable(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, test
   return button as HTMLButtonElement;
 }
 
-function clickTestId(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, testId: string): void {
+function clickTestId(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, testId: string): void {
   clickable(fixture, testId).click();
   fixture.detectChanges();
 }
 
-function searchInput(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): HTMLInputElement {
+function searchInput(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): HTMLInputElement {
   const host = byTestId(fixture, 'sessions-list-search-input');
   const input = host?.querySelector('input') ?? null;
   expect(input, 'inner search input').not.toBeNull();
   return input as HTMLInputElement;
 }
 
-function typeSearch(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, value: string): void {
+function typeSearch(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, value: string): void {
   const input = searchInput(fixture);
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   fixture.detectChanges();
 }
 
-function rowsOf(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, containerTestId: string): HTMLButtonElement[] {
+function rowsOf(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, containerTestId: string): HTMLButtonElement[] {
   const container = byTestId(fixture, containerTestId);
   expect(container).not.toBeNull();
   return Array.from(container!.querySelectorAll<HTMLButtonElement>('[role="listitem"]'));
@@ -211,7 +211,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       sessions: vi.fn(() => of(SESSIONS)),
     });
     TestBed.configureTestingModule({
-      imports: [HarnessWorkspaceSessionsList],
+      imports: [DcfHarnessWorkspacesListComponent],
       providers: [...testProviders(api), mediaProvider()],
     });
   });
@@ -245,7 +245,7 @@ describe('HarnessWorkspaceSessionsList', () => {
     });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [HarnessWorkspaceSessionsList],
+      imports: [DcfHarnessWorkspacesListComponent],
       providers: [
         ...testProviders(api),
         mediaProvider(),
@@ -265,8 +265,8 @@ describe('HarnessWorkspaceSessionsList', () => {
     expect(api.sessions).toHaveBeenCalledTimes(1);
   });
 
-  function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessWorkspaceSessionsList> {
-    return mountHarness(HarnessWorkspaceSessionsList, inputs);
+  function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnessWorkspacesListComponent> {
+    return mountHarness(DcfHarnessWorkspacesListComponent, inputs);
   }
 
   describe('scoped mode', () => {
@@ -486,37 +486,37 @@ describe('HarnessWorkspaceSessionsList', () => {
       { workspaceId: 'ws-3', label: 'Third' },
     ];
 
-    async function openMenu(): Promise<ComponentFixture<HarnessWorkspaceSessionsList>> {
+    async function openMenu(): Promise<ComponentFixture<DcfHarnessWorkspacesListComponent>> {
       const fixture = mount({ workspaceId: 'ws-1', workspaceOptions: options });
       document.body.appendChild(harnessRoot(fixture));
       await toggleMenu(fixture);
       return fixture;
     }
 
-    async function toggleMenu(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): Promise<void> {
+    async function toggleMenu(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): Promise<void> {
       clickable(fixture, 'sessions-list-workspace-trigger').focus();
       clickTestId(fixture, 'sessions-list-workspace-trigger');
       await fixture.whenStable();
     }
 
-    function field(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): HTMLInputElement {
+    function field(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): HTMLInputElement {
       return byTestId(fixture, 'sessions-list-workspace-search')!.querySelector('input')!;
     }
 
-    function type(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, value: string): void {
+    function type(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, value: string): void {
       field(fixture).value = value;
       field(fixture).dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges();
     }
 
-    function press(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, key: string): KeyboardEvent {
+    function press(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, key: string): KeyboardEvent {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
       document.activeElement!.dispatchEvent(event);
       fixture.detectChanges();
       return event;
     }
 
-    function labels(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): (string | null)[] {
+    function labels(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): (string | null)[] {
       return Array.from(harnessRoot(fixture).querySelectorAll('[role="menuitemradio"]')).map((item) =>
         item.getAttribute('aria-label')
       );
@@ -542,7 +542,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       const empty = byTestId(fixture, 'sessions-list-workspace-empty');
       expect(empty?.getAttribute('role')).toBe('status');
       expect(normalizeText(empty?.textContent)).toBe('harness.workspaces.list.emptyFiltered');
-      expectSlotRendered([empty!], harnessWorkspaceSessionsListTheme.searchEmpty);
+      expectSlotRendered([empty!], harnessWorkspacesListTheme.searchEmpty);
 
       press(fixture, 'Enter');
       expect(byTestId(fixture, 'sessions-list-workspace-empty')).not.toBeNull();
@@ -808,12 +808,12 @@ describe('HarnessWorkspaceSessionsList', () => {
   });
 
   describe('archive and archived view', () => {
-    const dialogRoot = (fixture: ComponentFixture<HarnessWorkspaceSessionsList>): HTMLElement | null =>
+    const dialogRoot = (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): HTMLElement | null =>
       byTestId(fixture, 'sessions-list-archive-dialog')?.querySelector<HTMLElement>('[role="dialog"]') ?? null;
-    const menuRoot = (fixture: ComponentFixture<HarnessWorkspaceSessionsList>, sessionId: string): HTMLElement | null =>
+    const menuRoot = (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, sessionId: string): HTMLElement | null =>
       byTestId(fixture, `sessions-list-session-menu-panel-${sessionId}`)?.querySelector<HTMLElement>('[role="menu"]') ?? null;
 
-    function chooseFilter(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, filter: 'default' | 'show' | 'only'): void {
+    function chooseFilter(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, filter: 'default' | 'show' | 'only'): void {
       clickTestId(fixture, 'sessions-list-view-options');
       clickTestId(fixture, `sessions-list-archived-filter-${filter}`);
     }
@@ -1185,7 +1185,7 @@ describe('HarnessWorkspaceSessionsList', () => {
         multi,
         empty,
       ]);
-      for (const classes of Object.values(harnessWorkspaceSessionsListTheme)) {
+      for (const classes of Object.values(harnessWorkspacesListTheme)) {
         expectSlotRendered(elements, classes);
       }
     });
@@ -1204,7 +1204,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(isSignal(component.workspaceOptions)).toBe(true);
       expect(isSignal(component.activeSessionId)).toBe(true);
       expect(isSignal(component.showOrchestration)).toBe(true);
-      expect(component.elementClass()).toContain(harnessWorkspaceSessionsListTheme.root);
+      expect(component.elementClass()).toContain(harnessWorkspacesListTheme.root);
       expect(component.elementClass()).toContain('caller-class');
       expect(component.uid()).toMatch(/^dcf-harness-workspace-sessions-list-/);
 
@@ -1278,7 +1278,7 @@ describe('live notices', () => {
       session: vi.fn((id: string) => of(rows.find((row) => row.sessionId === id) ?? sessionSummary({ sessionId: id, workspaceId: 'ws-live' }))),
     });
     TestBed.configureTestingModule({
-      imports: [HarnessWorkspaceSessionsList],
+      imports: [DcfHarnessWorkspacesListComponent],
       providers: [...testProviders(api), mediaProvider(), { provide: HARNESS_WORKSPACE_NOTICES, useValue: notices }],
     });
   });
@@ -1288,7 +1288,7 @@ describe('live notices', () => {
   });
 
   it('lists 20 sessions and marks one that starts waiting for a permission', () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     expect(fixture.componentInstance.groups()[0].rows).toHaveLength(20);
     expect(fixture.componentInstance.groups()[0].rows.every((row) => row.status === 'idle')).toBe(true);
 
@@ -1305,7 +1305,7 @@ describe('live notices', () => {
   });
 
   it('marks a running session and drops the mark when its turn ends', () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     notices.emit(live('s2', 1, { running: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's2')?.running).toBe(true);
@@ -1315,7 +1315,7 @@ describe('live notices', () => {
   });
 
   it('keeps running and waiting separate, and takes the newest reading in any order of arrival', () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const row = () => {
       fixture.detectChanges();
       return fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
@@ -1331,7 +1331,7 @@ describe('live notices', () => {
   });
 
   it('returns to idle, not running, when a question outside a turn is answered', () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     notices.emit(live('s5', 1, { waiting: true }));
     notices.emit(live('s5', 2));
     fixture.detectChanges();
@@ -1357,7 +1357,7 @@ describe('live notices', () => {
       ])
     );
     api.sessions.mockReturnValue(of([sessionSummary({ sessionId: 's1', title: 'Waiting', workspaceId: 'ws-live' })]));
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     let row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's1');
     expect(row?.running).toBe(true);
     expect(row?.waiting).toBe(true);
@@ -1375,7 +1375,7 @@ describe('live notices', () => {
         of([workspaceView({ workspaceId: 'ws-live', title: 'Live', sessionIds: ['s1', 's2'], activity: { rev, activeSessions } })])
       );
     answers(10, [active]);
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const statusOf = (sessionId: string) =>
       fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === sessionId)?.status;
     expect(statusOf('s1')).toBe('waiting');
@@ -1406,14 +1406,14 @@ describe('live notices', () => {
         }),
       ])
     );
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     expect(fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's1')?.status).toBe('idle');
   });
 
   it('drops the mark of a session of no workspace when the list is loaded again', () => {
     api.workspaces.mockReturnValue(of([]));
     api.sessions.mockReturnValue(of([sessionSummary({ sessionId: 'loose', title: 'Loose' })]));
-    const fixture = mountHarness(HarnessWorkspaceSessionsList);
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent);
     const statusOf = () => fixture.componentInstance.allRows().find((entry) => entry.sessionId === 'loose')?.status;
     notices.emit(live('loose', 1, { running: true }));
     expect(statusOf()).toBe('running');
@@ -1424,7 +1424,7 @@ describe('live notices', () => {
   });
 
   it('reads a session again after a read that failed, also for a rename that came meanwhile', async () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const titleOf = () => fixture.componentInstance.sessions().find((row) => row.sessionId === 's3')?.title;
     const rename = async (title: string) => {
       api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's3', title, workspaceId: 'ws-live' })));
@@ -1449,7 +1449,7 @@ describe('live notices', () => {
   });
 
   it('patches one title from a single session read without reloading the list', async () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const listCalls = api.sessions.mock.calls.length;
     api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's3', title: 'Renamed', workspaceId: 'ws-live' })));
     notices.emit({ type: 'session-title', sessionId: 's3' });
@@ -1462,7 +1462,7 @@ describe('live notices', () => {
   });
 
   it('adds a created session and removes a removed one without reloading the list', async () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const listCalls = api.sessions.mock.calls.length;
     api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's-new', title: 'New one', workspaceId: 'ws-live' })));
     notices.emit({ type: 'session-created', sessionId: 's-new' });
@@ -1477,7 +1477,7 @@ describe('live notices', () => {
   });
 
   it('coalesces notices for one session into one read and skips children and other workspaces', async () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     api.session.mockClear();
     for (let index = 0; index < 50; index += 1) {
       const sessionId = `bulk-${index}`;
@@ -1511,7 +1511,7 @@ describe('live notices', () => {
     const secondSessions = new Subject<SessionSummary[]>();
     api.workspaces.mockReturnValueOnce(firstWorkspaces).mockReturnValueOnce(secondWorkspaces);
     api.sessions.mockReturnValueOnce(firstSessions).mockReturnValueOnce(secondSessions);
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     fixture.componentInstance.refresh();
 
     notices.emit(live('s1', 1, { waiting: true }));
@@ -1545,7 +1545,7 @@ describe('live notices', () => {
   });
 
   it('keeps a removed session archived when its title read ends later', async () => {
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const pending = new Subject<SessionSummary>();
     api.session.mockReturnValueOnce(pending.asObservable());
     notices.emit({ type: 'session-title', sessionId: 's3' });
@@ -1571,7 +1571,7 @@ describe('live notices', () => {
       ])
     );
     api.sessions.mockReturnValue(of([sessionSummary({ sessionId: 's1', title: 'One', workspaceId: 'ws-live' })]));
-    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's4')).toBe(false);
     api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's4', title: 'Restored', workspaceId: 'ws-live' })));
     notices.emit({ type: 'session-created', sessionId: 's4', workspaceId: 'ws-live' });
@@ -1581,7 +1581,7 @@ describe('live notices', () => {
   });
 
   it('reads the list once when the notice stream comes back', () => {
-    mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-live' });
     const before = api.sessions.mock.calls.length;
     notices.connect();
     expect(api.sessions.mock.calls.length).toBe(before + 1);

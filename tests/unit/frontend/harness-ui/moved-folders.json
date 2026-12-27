@@ -1,6 +1,6 @@
 {
   "plugins/workspaces/src/ui/components/actions": "src/frontend/src/app/components/shell-menu-actions",
-  "plugins/workspaces/src/ui/components/harness-workspace-sessions-list": "src/ui/harness/workspaces/harness-workspace-sessions-list",
+  "plugins/workspaces/src/ui/components/list": "src/ui/harness/workspaces/harness-workspace-sessions-list",
   "plugins/workspaces/src/ui/components/harness-workspace-sidebar": "src/ui/harness/workspaces/harness-workspace-sidebar",
   "plugins/workspaces/src/ui/components/workspace-sidebar-host": "src/frontend/src/app/components/workspace-sidebar-host",
   "plugins/workspaces/src/ui/helpers": "src/ui/harness/workspaces",

@@ -1,0 +1,46 @@
+# list
+
+`DcfHarnessWorkspacesListComponent` (`ngx-decaf-harness-workspaces-list`): what is left of the sessions list of
+the side menu of the Workspace, after its sections became components. It puts them together in one workspace and
+in all of them.
+
+## API
+
+- `workspaceId` (`input<string | null>`) — scoped when set, all workspaces grouped when `null`.
+- `workspaceOptions` (`input<IHarnessWorkspaceOption[]>`) — choices of the scoped folder selector.
+- `activeSessionId` (`input<string | null>`) — highlighted conversation.
+- `showOrchestration` (`input<boolean>`, default `false`) — draws the "Orquestração" pill.
+- `headerActions` (`input<boolean>`, default `true`) — draws the search, refresh and new-session actions of the
+  scoped header.
+- `searchResultLimit` (`input<number>`, default `50`) — cap of the local search results.
+- `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` — the `IDecafComponent` surface.
+- Outputs: `sessionSelected`, `newSession`, `workspaceSelected`, `orchestrationClick`, `refreshDone`,
+  `sessionArchived`, `sessionUnarchived`.
+- Methods used by its host: `refresh()`, `focusSearch()`, `handleToggleSearch()`, `handleArchiveSession(row)`,
+  `handleUnarchiveSession(row)`, `dismissArchiveDialog()`.
+- Signals exposed: `workspaces`, `sessions`, `loading`, `error`, `groups`, `allRows`, `archivedSessionIds`,
+  `archiveDialog`, `archiveBusy`, `archiveError`.
+
+## Composition
+
+- The state and the actions live in `DcfHarnessWorkspacesListStore`
+  (`plugins/workspaces/src/ui/services/session-list.store.ts`), one instance for this list (`providers`). The
+  component gives it the signals of its inputs and its outputs through `connect` and keeps what needs the host
+  element: the palette class, the search focus and the click blocked while the stop-and-archive dialog is busy.
+- `ngx-decaf-harness-workspaces-folder`: the folder selector, or the folder name with one choice, and the group
+  fold button of all-workspaces mode.
+- `ngx-decaf-harness-workspaces-filter`: the view options button and menu of archived rows, the search toggle and
+  the search box (`part="box"`).
+- `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
+- `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace, or the rows of one group.
+- `ngx-decaf-harness-workspaces-row`: one conversation (state, fork mark, title, time, menu) and its search
+  result.
+- `ngx-decaf-harness-workspaces-archive-dialog`: the stop-and-archive question.
+- The list draws the loading, error and empty states, the orchestration pill, the refresh, new-session and
+  switch buttons, the search results panel and the archived-only empty view.
+
+The pure helpers of the list stay in `harness-session-list.model.ts` (groups, ordering, fork nesting, 5-row
+collapse, search); the live marks of the tab's notices in `helpers/workspace-session-notices.ts`; the rows of the
+row menu in `helpers/conversation-menu.ts`.
+
+Spec: `list.component.spec.ts` and `harness-session-list.model.spec.ts` (`npm run test:frontend`).

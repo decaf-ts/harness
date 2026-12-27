@@ -19,7 +19,7 @@ import {
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import { HarnessInnerAriaDirective } from "@harness/ui";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
-import type { IHarnessSessionRow } from "../harness-workspace-sessions-list/harness-session-list.model";
+import type { IHarnessSessionRow } from "../list/harness-session-list.model";
 import { harnessWorkspacesRowTheme } from "./theme";
 import type { IHarnessWorkspacesRowTheme } from "./theme";
 

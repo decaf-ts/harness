@@ -2,7 +2,7 @@
  * @module harness-workspaces/ui/components/folder/theme
  * @description Tailwind class slots of the folder selector and of the group folder header.
  */
-import { harnessWorkspaceSessionsListTheme } from "../harness-workspace-sessions-list/theme";
+import { harnessWorkspacesListTheme } from "../list/theme";
 
 /** Tailwind class slots of the folder header. */
 export interface IHarnessWorkspacesFolderTheme {
@@ -53,5 +53,5 @@ export const harnessWorkspacesFolderTheme = {
     'flex min-w-0 flex-1 cursor-pointer items-center gap-[6px] rounded-md bg-transparent p-0 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   groupTitle: 'min-w-0 flex-1 truncate text-sm leading-[calc(var(--dcf-font-size)*20/14)]',
   groupChevron: 'flex size-[14px] shrink-0 items-center justify-center transition-transform duration-150',
-  searchEmpty: harnessWorkspaceSessionsListTheme.searchEmpty,
+  searchEmpty: harnessWorkspacesListTheme.searchEmpty,
 } as const satisfies IHarnessWorkspacesFolderTheme;

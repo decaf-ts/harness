@@ -14,7 +14,7 @@ import { HarnessUiApi } from "@harness/ui";
 import { createHarnessApi } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
-import type { IHarnessSessionRow } from "../harness-workspace-sessions-list/harness-session-list.model";
+import type { IHarnessSessionRow } from "../list/harness-session-list.model";
 import { DcfHarnessWorkspacesRowComponent } from "./row.component";
 import { harnessWorkspacesRowTheme } from "./theme";
 

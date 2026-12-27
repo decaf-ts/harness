@@ -19,8 +19,8 @@ const workspaceSessions = join(
   "src",
   "ui",
   "components",
-  "harness-workspace-sessions-list",
-  "harness-workspace-sessions-list.component.html"
+  "list",
+  "list.component.html"
 );
 
 describe("empty states of the plugin screens", () => {

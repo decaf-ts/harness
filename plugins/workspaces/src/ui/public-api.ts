@@ -22,8 +22,8 @@ export type {
   IHarnessSessionListSession,
   IHarnessSessionRow,
   RelativeTimeBucket,
-} from "./components/harness-workspace-sessions-list/harness-session-list.model";
-export { HarnessWorkspaceSessionsList } from "./components/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+} from "./components/list/harness-session-list.model";
+export { DcfHarnessWorkspacesListComponent } from "./components/list/list.component";
 export { HarnessWorkspaceSidebarComponent } from "./components/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { DcfHarnessWorkspacesActionsComponent } from "./components/actions/actions.component";
 export { DcfHarnessWorkspacesArchiveDialogComponent } from "./components/archive-dialog/archive-dialog.component";

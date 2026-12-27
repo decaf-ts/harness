@@ -2,7 +2,7 @@
  * @module harness-workspaces/ui/components/filter/theme
  * @description Tailwind class slots of the view options, the search toggle and the search box.
  */
-import { harnessWorkspaceSessionsListTheme } from "../harness-workspace-sessions-list/theme";
+import { harnessWorkspacesListTheme } from "../list/theme";
 
 /** Tailwind class slots of the filter controls. */
 export interface IHarnessWorkspacesFilterTheme {
@@ -15,7 +15,7 @@ export interface IHarnessWorkspacesFilterTheme {
 
 /** Tailwind classes of the filter controls. */
 export const harnessWorkspacesFilterTheme = {
-  iconButton: harnessWorkspaceSessionsListTheme.iconButton,
+  iconButton: harnessWorkspacesListTheme.iconButton,
   searchButton:
     'inline-flex size-5 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   searchBox: 'mx-1 mt-0.5 mb-1.5 flex items-center gap-1',

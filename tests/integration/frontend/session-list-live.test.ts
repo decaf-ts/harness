@@ -35,8 +35,8 @@ import { HARNESS_PREFERENCES_API } from "../../../src/ui/harness/settings/harnes
 import { HARNESS_PROVIDERS_API } from "../../../src/ui/harness/settings/harness-providers-api";
 import { UPDATES_LIMITS } from "../../../src/shared/updates";
 import {
-  HarnessWorkspaceSessionsList,
-} from "../../../plugins/workspaces/src/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+  DcfHarnessWorkspacesListComponent,
+} from "../../../plugins/workspaces/src/ui/components/list/list.component";
 import { HARNESS_WORKSPACE_NOTICES } from "../../../src/ui/harness/workspaces/workspace-notices";
 import { DcfHarnessWorkspacesListStore } from "../../../plugins/workspaces/src/ui/services/session-list.store";
 import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
@@ -153,7 +153,7 @@ describe("marks of the session list, over a real server", () => {
     const notices = injector.get(DcfHarnessNoticesService);
     let connected = 0;
     notices.onConnected(() => (connected += 1));
-    const list = runInInjectionContext(injector, () => new HarnessWorkspaceSessionsList());
+    const list = runInInjectionContext(injector, () => new DcfHarnessWorkspacesListComponent());
     notices.start();
     const loaded = (times: number) =>
       waitFor(async () => connected >= times && !list.loading(), (done) => done, 8000, 5);

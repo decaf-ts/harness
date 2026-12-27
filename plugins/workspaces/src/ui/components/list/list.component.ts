@@ -1,13 +1,13 @@
 /**
- * @module harness-workspaces/ui/components/harness-workspace-sessions-list/harness-workspace-sessions-list.component
- * @description Harness workspace sessions list (`ngx-decaf-harness-workspace-sessions-list`).
+ * @module harness-workspaces/ui/components/list
+ * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
  * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
  * null (one foldable group per workspace in host order plus an ungrouped bucket). The state and
  * the actions live in {@link DcfHarnessWorkspacesListStore}, one instance for each list (given in
  * `providers`); the component keeps its inputs, its outputs and what needs the host element: the
  * search and selector focus, the palette class and the click blocked while the stop-and-archive
- * confirmation is busy. Every visual class comes from {@link harnessWorkspaceSessionsListTheme}.
+ * confirmation is busy. Every visual class comes from {@link harnessWorkspacesListTheme}.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -50,22 +50,22 @@ import { DcfHarnessWorkspacesPinnedComponent } from "../pinned/pinned.component"
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
-import { harnessWorkspaceSessionsListTheme } from "./theme";
-import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
+import { harnessWorkspacesListTheme } from "./theme";
+import type { IHarnessWorkspacesListTheme } from "./theme";
 
 /**
- * @description Harness workspace sessions list (`ngx-decaf-harness-workspace-sessions-list`).
+ * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-list`).
  * @summary Reusable sessions list supporting a scoped single-workspace mode and an
  * all-workspaces grouped mode. The store ({@link DcfHarnessWorkspacesListStore}) self-loads
  * workspaces and sessions through {@link HarnessUiApi}, exposes search, refresh, section/group
  * fold and 5-row collapse, and emits the host actions through the outputs of this component. No
  * router usage inside the component.
- * @class HarnessWorkspaceSessionsList
+ * @class DcfHarnessWorkspacesListComponent
  * @category Harness UI
  */
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-harness-workspace-sessions-list",
+  selector: "ngx-decaf-harness-workspaces-list",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DcfHarnessWorkspacesListStore],
@@ -85,13 +85,13 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
     DcfHarnessWorkspacesPinnedComponent,
     DcfHarnessWorkspacesRowComponent,
   ],
-  templateUrl: "./harness-workspace-sessions-list.component.html",
-  styleUrl: "./harness-workspace-sessions-list.component.scss",
+  templateUrl: "./list.component.html",
+  styleUrl: "./list.component.scss",
 })
-export class HarnessWorkspaceSessionsList implements IDecafComponent {
+export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   /** Theme slots of the sessions list. */
-  readonly theme: IHarnessWorkspaceSessionsListTheme =
-    harnessWorkspaceSessionsListTheme;
+  readonly theme: IHarnessWorkspacesListTheme =
+    harnessWorkspacesListTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly injector = inject(Injector);

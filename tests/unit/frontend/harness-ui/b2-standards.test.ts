@@ -13,7 +13,7 @@ const B2_FOLDERS = [
   "src/ui/harness/projects/harness-scoped-credentials",
   "src/ui/harness/projects/harness-scoped-integrations",
   "src/ui/harness/projects/harness-workspace-picker",
-  "plugins/workspaces/src/ui/components/harness-workspace-sessions-list",
+  "plugins/workspaces/src/ui/components/list",
   "src/ui/harness/workspaces/harness-workspaces-page",
   "src/ui/harness/workspaces/harness-new-workspace-dialog",
 ];

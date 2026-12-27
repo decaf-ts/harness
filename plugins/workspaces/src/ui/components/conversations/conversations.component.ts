@@ -14,7 +14,7 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
-import type { IHarnessSessionGroup } from "../harness-workspace-sessions-list/harness-session-list.model";
+import type { IHarnessSessionGroup } from "../list/harness-session-list.model";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import { harnessWorkspacesConversationsTheme } from "./theme";
 import type { IHarnessWorkspacesConversationsTheme } from "./theme";

@@ -1,7 +1,7 @@
 /**
- * @module harness-workspaces/ui/components/harness-workspace-sessions-list/theme
+ * @module harness-workspaces/ui/components/list/theme
  * @description Tailwind class slots of the harness workspace sessions list.
- * @summary Holds every class string rendered by {@link HarnessWorkspaceSessionsList}. Every slot is
+ * @summary Holds every class string rendered by {@link DcfHarnessWorkspacesListComponent}. Every slot is
  * a plain Tailwind utility string; colour utilities carry their `dark:` counterpart in the same
  * string and come from the library palette. Geometry follows the reference engine page: 34 px
  * header, 32 px session rows, 28 px section headers, 20×20 search control, 28 px circle icon
@@ -66,10 +66,10 @@
  * @property {string} searchStatus - Search status line (overflow notice).
  * @property {string} state - Loading/status block.
  * @property {string} emptyState - Library empty-state host reset.
- * @interface IHarnessWorkspaceSessionsListTheme
- * @memberOf module:harness-workspaces/ui/components/harness-workspace-sessions-list/theme
+ * @interface IHarnessWorkspacesListTheme
+ * @memberOf module:harness-workspaces/ui/components/list/theme
  */
-export interface IHarnessWorkspaceSessionsListTheme {
+export interface IHarnessWorkspacesListTheme {
   readonly root: string;
   readonly header: string;
   readonly headerFixed: string;
@@ -95,12 +95,12 @@ export interface IHarnessWorkspaceSessionsListTheme {
 /**
  * @description Theme of the harness workspace sessions list.
  * @summary `as const satisfies` keeps every class string literal while the compiler enforces
- * coverage of {@link IHarnessWorkspaceSessionsListTheme}.
- * @const harnessWorkspaceSessionsListTheme
- * @type {IHarnessWorkspaceSessionsListTheme}
- * @memberOf module:harness-workspaces/ui/components/harness-workspace-sessions-list/theme
+ * coverage of {@link IHarnessWorkspacesListTheme}.
+ * @const harnessWorkspacesListTheme
+ * @type {IHarnessWorkspacesListTheme}
+ * @memberOf module:harness-workspaces/ui/components/list/theme
  */
-export const harnessWorkspaceSessionsListTheme = {
+export const harnessWorkspacesListTheme = {
   root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-[var(--dcf-harness-fg)]',
   header: 'flex h-[34px] items-center gap-[6px] rounded-lg px-2 text-[var(--dcf-harness-fg)] select-none',
   headerFixed: 'cursor-default',
@@ -126,4 +126,4 @@ export const harnessWorkspaceSessionsListTheme = {
   searchStatus: 'm-0 px-3 py-2.5 text-xs text-[var(--dcf-harness-fg-muted)]',
   state: 'flex flex-1 items-center justify-center gap-2 p-4 text-sm text-[var(--dcf-harness-fg-muted)]',
   emptyState: 'border-0 bg-transparent p-2 shadow-none',
-} as const satisfies IHarnessWorkspaceSessionsListTheme;
+} as const satisfies IHarnessWorkspacesListTheme;

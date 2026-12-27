@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/harness-workspace-sidebar/harness-workspace-sidebar.component
  * @description Left part of the Workspace page.
- * @summary Thin wrapper around `ngx-decaf-harness-workspace-sessions-list`. The list receives the
+ * @summary Thin wrapper around `ngx-decaf-harness-workspaces-list`. The list receives the
  * active workspace/session plus the workspace choices that drive its scoped header selector, and
  * forwards `sessionSelected`, `newSession` and `workspaceSelected` to the page service
  * (`openSession`, `newSession`, `selectWorkspace`). Route `workspaceId` selection and navigation
@@ -21,7 +21,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
-import { HarnessWorkspaceSessionsList } from "../harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+import { DcfHarnessWorkspacesListComponent } from "../list/list.component";
 import { WorkspaceService } from "@harness/ui";
 import type { WorkspaceSummary } from "@harness/ui";
 import { harnessWorkspaceSidebarTheme } from "./theme";
@@ -31,7 +31,7 @@ import type { IHarnessWorkspaceSidebarTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-workspace-sidebar",
   standalone: true,
-  imports: [HarnessWorkspaceSessionsList],
+  imports: [DcfHarnessWorkspacesListComponent],
   templateUrl: "./harness-workspace-sidebar.component.html",
   host: { class: "contents" },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,7 +40,7 @@ export class HarnessWorkspaceSidebarComponent implements OnInit {
   /** Tailwind class slots of the wrapper. */
   readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
   protected readonly page = inject(WorkspaceService);
-  private readonly sessions = viewChild(HarnessWorkspaceSessionsList);
+  private readonly sessions = viewChild(DcfHarnessWorkspacesListComponent);
 
   /** Workspace choices offered by the sessions list header selector. */
   protected readonly workspaceOptions = computed(() =>

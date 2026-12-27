@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NgxMediaService } from "@decaf-ts/for-angular";
 import { HarnessUiApi, WorkspaceService } from "@harness/ui";
 import type { HarnessSession, WorkspaceSummary } from "@harness/ui";
-import { HarnessWorkspaceSessionsList } from "../harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+import { DcfHarnessWorkspacesListComponent } from "../list/list.component";
 import { HarnessWorkspaceSidebarComponent } from "./harness-workspace-sidebar.component";
 
 describe("HarnessWorkspaceSidebarComponent", () => {
@@ -71,8 +71,8 @@ describe("HarnessWorkspaceSidebarComponent", () => {
     return fixture;
   };
 
-  const listOf = (fixture: ReturnType<typeof mount>): HarnessWorkspaceSessionsList =>
-    fixture.debugElement.query(By.directive(HarnessWorkspaceSessionsList)).componentInstance;
+  const listOf = (fixture: ReturnType<typeof mount>): DcfHarnessWorkspacesListComponent =>
+    fixture.debugElement.query(By.directive(DcfHarnessWorkspacesListComponent)).componentInstance;
 
   it("calls init once and sends the chosen conversation, workspace, new session and archived conversation to the page service", () => {
     const fixture = mount();

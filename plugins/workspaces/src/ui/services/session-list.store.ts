@@ -54,14 +54,14 @@ import {
   deriveSearchResults,
   relativeTime,
   sanitizeSearchQuery,
-} from "../components/harness-workspace-sessions-list/harness-session-list.model";
+} from "../components/list/harness-session-list.model";
 import type {
   ArchivedFilter,
   ICollapsedRowsResult,
   IHarnessSessionGroup,
   IHarnessSessionListSession,
   IHarnessSessionRow,
-} from "../components/harness-workspace-sessions-list/harness-session-list.model";
+} from "../components/list/harness-session-list.model";
 
 const UNGROUPED_KEY = "ungrouped";
 

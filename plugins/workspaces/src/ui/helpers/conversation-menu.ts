@@ -6,7 +6,7 @@
  * unarchive row for an archived conversation.
  */
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
-import type { IHarnessSessionRow } from "../components/harness-workspace-sessions-list/harness-session-list.model";
+import type { IHarnessSessionRow } from "../components/list/harness-session-list.model";
 
 /** A row of one of the menus of the list, with what it does. */
 export interface IHarnessListMenuItem extends IHarnessMenuItem {
