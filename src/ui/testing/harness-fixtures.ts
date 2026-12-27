@@ -940,9 +940,9 @@ export function createHarnessApi<S = HarnessApiStub>(
 
   // A baseline built from this fake's own workspaces: a spec that overrides `workspaces` keeps
   // feeding the list, and one that overrides `workspaceBaseline` supplies pins and marks itself.
-  // The closure reads `base` when called, after it is built.
-  let base!: Record<HarnessApiMethod, S>;
-  base = {
+  // The closure reads the built fake when called.
+  const apiRef: { base?: Record<HarnessApiMethod, S> } = {};
+  const base: Record<HarnessApiMethod, S> = {
     board: spy(() => of(boardView())),
     boardSources: spy(() => of([])),
     boardIntake: spy(() => of(intake)),
@@ -976,7 +976,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     updateProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     workspaces: spy(() => of([])),
     workspaceBaseline: spy(() =>
-      (base.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(
+      (apiRef.base!.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(
         map((items) => ({
           items,
           workspaceIds: items.map((item) => item.workspaceId),
@@ -1164,5 +1164,6 @@ export function createHarnessApi<S = HarnessApiStub>(
     ),
   };
 
+  apiRef.base = base;
   return base;
 }
