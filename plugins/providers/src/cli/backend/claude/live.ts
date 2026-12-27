@@ -8,6 +8,7 @@ import type {
   Query,
   SDKMessage,
   SDKUserMessage,
+  Settings,
   SpawnedProcess,
   SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
@@ -83,12 +84,15 @@ const PROGRAM_MODE: Record<CliPermission, PermissionMode> = {
   full: "bypassPermissions",
 };
 
+/** The settings that keep the memory of Claude Code out of a bare run. */
+const BARE_SETTINGS: Settings = { autoMemoryEnabled: false };
+
 /** The options that keep everything of Claude Code out of a run. */
 const BARE: Options = {
   settingSources: [],
   strictMcpConfig: true,
   skills: [],
-  settings: { autoMemoryEnabled: false },
+  settings: BARE_SETTINGS,
 };
 
 /**
@@ -149,7 +153,7 @@ async function sources(request: CliRequest): Promise<Options> {
       ...shared,
       ...BARE,
       ...(exclusions
-        ? { settings: { ...BARE.settings, claudeMdExcludes: exclusions } }
+        ? { settings: { ...BARE_SETTINGS, claudeMdExcludes: exclusions } }
         : {}),
       mcpServers: mcpServers(config),
     };
