@@ -2,41 +2,47 @@
  * @module harness-agents/ui/components/create/spec
  * @summary The window that creates an agent, over the real state, with the pane that takes the focus.
  */
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { Component, ChangeDetectionStrategy, type Type } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { I18nParser } from "@decaf-ts/for-angular";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
-import { en as appEn } from "@harness/testing/catalogs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
-import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
-import { DcfHarnessAgentsPaneComponent } from "../pane/pane.component";
-import { DcfHarnessAgentsCreateComponent } from "./create.component";
 
 const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async () => {
-  const actual = await vi.importActual<Record<string, unknown>>("@decaf-ts/for-angular");
-  return { ...actual, presentModalConfirm };
+vi.mock("@decaf-ts/for-angular", async (original) => ({
+  ...(await original<typeof import("@decaf-ts/for-angular")>()),
+  presentModalConfirm,
+}));
+
+let DcfHarnessAgentsService: (typeof import("../../services/agents.service"))["DcfHarnessAgentsService"];
+let I18nParser: (typeof import("@decaf-ts/for-angular"))["I18nParser"];
+let DcfHarnessAgentsPaneComponent: (typeof import("../pane/pane.component"))["DcfHarnessAgentsPaneComponent"];
+let DcfHarnessAgentsCreateComponent: (typeof import("./create.component"))["DcfHarnessAgentsCreateComponent"];
+let HostComponent: Type<unknown>;
+let en: any;
+
+beforeAll(async () => {
+  ({ I18nParser } = await import("@decaf-ts/for-angular"));
+  ({ DcfHarnessAgentsService } = await import("../../services/agents.service"));
+  ({ DcfHarnessAgentsPaneComponent } = await import("../pane/pane.component"));
+  ({ DcfHarnessAgentsCreateComponent } = await import("./create.component"));
+  const app = (await import("@harness/testing/catalogs")).en as any;
+  en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
+  HostComponent = Component({
+    standalone: true,
+    imports: [DcfHarnessAgentsCreateComponent, DcfHarnessAgentsPaneComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+      <ngx-decaf-harness-agents-pane part="body"></ngx-decaf-harness-agents-pane>
+      <ngx-decaf-harness-agents-create></ngx-decaf-harness-agents-create>
+    `,
+  })(class {});
 });
 
-const app = appEn as any;
-const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
-
-@Component({
-  standalone: true,
-  imports: [DcfHarnessAgentsCreateComponent, DcfHarnessAgentsPaneComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <ngx-decaf-harness-agents-pane part="body"></ngx-decaf-harness-agents-pane>
-    <ngx-decaf-harness-agents-create></ngx-decaf-harness-agents-create>
-  `,
-})
-class HostComponent {}
-
-let fixture: ComponentFixture<HostComponent>;
+let fixture: ComponentFixture<unknown>;
 let transport: Record<string, ReturnType<typeof vi.fn>>;
 
 const byId = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -147,7 +153,7 @@ describe("DcfHarnessAgentsCreateComponent", () => {
     answer("confirm");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
-    await until(() => expect(byId("agents-create-name")).toBeNull());
-    expect(state.create().open).toBe(false);
+    await until(() => expect(state.create().open).toBe(false));
+    expect(byId("agents-create-name")).toBeNull();
   });
 });
