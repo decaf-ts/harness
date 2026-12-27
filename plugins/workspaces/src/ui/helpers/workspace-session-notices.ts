@@ -7,7 +7,10 @@
  * whose optional scope names a child session or another workspace asks for no
  * read.
  */
-import type { HarnessNotice } from "@decaf-ts/harness/shared";
+import {
+  DELEGATED_SESSION_ORIGINS,
+  type HarnessNotice,
+} from "@decaf-ts/harness/shared";
 import type { WorkspaceView } from "@harness/ui";
 import type { SessionLiveReading } from "../components/list/harness-session-list.model";
 
@@ -61,9 +64,6 @@ export function newestLiveReading(current: SessionLiveStates): number {
   return Math.max(0, ...Object.values(current).map((state) => state.rev));
 }
 
-/** Origins of child sessions the list does not show as their own row. */
-const CHILD_SESSION_ORIGINS = new Set(["subagent", "agentic", "workflow"]);
-
 /**
  * @description Whether a notice asks for one session to be read
  * @summary A created or renamed session needs its line from the server; the
@@ -84,7 +84,7 @@ export function noticeReadsSession(
   }
   const origin = notice.origin;
   if (
-    (origin && CHILD_SESSION_ORIGINS.has(origin)) ||
+    (origin && DELEGATED_SESSION_ORIGINS.has(origin)) ||
     (notice.parentSessionId && origin && origin !== "fork" && origin !== "rewind")
   ) {
     return false;

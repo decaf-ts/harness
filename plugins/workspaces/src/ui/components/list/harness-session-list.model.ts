@@ -6,6 +6,7 @@
  * rows, nests forked sessions below their source and applies the 5-row collapse. Timestamps and time buckets follow the
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
+import { DELEGATED_SESSION_ORIGINS } from "@decaf-ts/harness/shared";
 import type { SessionSummary, WorkspaceView } from '@harness/ui';
 
 /** Order modes supported by the grouping derivation. */
@@ -544,7 +545,9 @@ function statusMapFor(
  */
 export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] {
   const workspaces = input.workspaces ?? [];
-  const sessions = input.sessions ?? [];
+  const sessions = (input.sessions ?? []).filter(
+    (session) => !DELEGATED_SESSION_ORIGINS.has(session.origin ?? "")
+  );
   const archived = collectArchivedIds(input);
   const archivedFilter = input.archivedFilter ?? 'default';
   const pinned = new Set(input.pinnedSessionIds ?? []);

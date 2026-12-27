@@ -277,6 +277,33 @@ describe('harness-session-list.model', () => {
       expect(group.rows).toEqual([]);
     });
 
+    it('leaves delegated child sessions out of every group, even when they carry the workspace', () => {
+      const workspaceWithChildren = workspace('ws-c', {
+        title: 'Children',
+        sessionIds: ['root', 'helper', 'team', 'workflow', 'fork'],
+      });
+      const rows: IHarnessSessionListSession[] = [
+        session('root', { workspaceId: 'ws-c' }),
+        session('helper', { workspaceId: 'ws-c', origin: 'subagent', parentSessionId: 'root' }),
+        session('team', { workspaceId: 'ws-c', origin: 'agentic', parentSessionId: 'root' }),
+        session('workflow', { workspaceId: 'ws-c', origin: 'workflow', parentSessionId: 'root' }),
+        session('fork', { workspaceId: 'ws-c', origin: 'fork', parentSessionId: 'root' }),
+        session('loose-helper', { workspaceId: 'ws-c', origin: 'subagent' }),
+      ];
+      const scoped = deriveGroups({
+        workspaces: [workspaceWithChildren],
+        sessions: rows,
+        workspaceId: 'ws-c',
+      });
+      expect(scoped[0].rows.map((row) => row.sessionId)).toEqual(['root', 'fork']);
+
+      const all = deriveGroups({ workspaces: [workspaceWithChildren], sessions: rows });
+      expect(all.flatMap((group) => group.rows).map((row) => row.sessionId)).toEqual([
+        'root',
+        'fork',
+      ]);
+    });
+
     it('shows archived rows in place when the show filter is chosen and only archived rows for the archived-only filter', () => {
       const withArchived = workspace('ws-f', {
         title: 'Filter',
