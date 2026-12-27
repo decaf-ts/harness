@@ -38,6 +38,18 @@ export class WorkspaceRecord extends Model {
   updatedAt!: number;
 }
 
+/**
+ * @description One conversation of a delete that has not finished
+ * @property {string} sessionId - the conversation being deleted.
+ * @property {string} [parentSessionId] - its parent, so a delete of the parent finds it after its row left.
+ * @interface DeletingSession
+ * @category Workspace
+ */
+export interface DeletingSession {
+  sessionId: string;
+  parentSessionId?: string;
+}
+
 @table("harness_workspace_registry")
 @model()
 export class WorkspaceRegistryState extends Model {
@@ -67,6 +79,15 @@ export class WorkspaceRegistryState extends Model {
   @prop()
   @list(() => String)
   unreadSessionIds?: string[];
+
+  /**
+   * Conversations being deleted for good. Written before anything is removed and cleared with
+   * the marks, so a delete that a stop cut goes on with exactly these; optional, as
+   * {@link unreadSessionIds}.
+   */
+  @prop()
+  @list([Object])
+  deletingSessions?: DeletingSession[];
 
   @prop()
   defaultWorkspaceId?: string;

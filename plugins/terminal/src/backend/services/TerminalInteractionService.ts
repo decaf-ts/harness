@@ -167,6 +167,7 @@ export class TerminalInteractionService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalInteraction>} the persisted pending row.
    * @throws {TerminalError} when the session id is missing.
+   * @throws {SessionNotFoundError} `404` when the conversation does not exist or was deleted; no row is stored.
    */
   async create(
     input: TerminalInteractionCreateInput,
@@ -177,6 +178,7 @@ export class TerminalInteractionService extends Service {
       throw new TerminalError("A terminal interaction requires a session id");
     }
     await this.assertDeviceMayWrite(input.sessionId);
+    await this.sessions.getSession?.(input.sessionId, ...args);
     const now = Date.now();
     const timeoutMs =
       input.timeoutMs ??

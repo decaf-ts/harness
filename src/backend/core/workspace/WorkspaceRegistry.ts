@@ -24,7 +24,11 @@ import type { TurnTrackingService } from "../session/turnTracking";
 import type { ApprovalBrokerService } from "../tools/ApprovalBrokerService";
 import { isolatedEnvironment } from "../tools/childEnvironment";
 import { WorkspaceError } from "./errors";
-import { WorkspaceRecord, WorkspaceRegistryState } from "./models";
+import {
+  WorkspaceRecord,
+  WorkspaceRegistryState,
+  type DeletingSession,
+} from "./models";
 import {
   defaultWorkspaceTitle,
   fullyQualifiedWorkspacePath,
@@ -168,6 +172,7 @@ interface RegistrySnapshot {
   archivedSessionIds: string[];
   pinnedSessionIds: string[];
   unreadSessionIds: string[];
+  deletingSessions: DeletingSession[];
   defaultWorkspaceId?: string;
   activeWorkspaceId?: string;
 }
@@ -876,6 +881,12 @@ export class WorkspaceRegistry extends Service {
       if (!snapshot.archivedSessionIds.includes(session)) {
         return { archivedSessionIds: [...snapshot.archivedSessionIds] };
       }
+      if (snapshot.deletingSessions.some((row) => row.sessionId === session)) {
+        throw new WorkspaceError(
+          "WORKSPACE_SESSION_ARCHIVED",
+          `Cannot unarchive session "${session}": it is being deleted; delete it again to finish`
+        );
+      }
       await this.dispatchUnarchiving(session, ...args);
       const archivedSessionIds = snapshot.archivedSessionIds.filter(
         (id) => id !== session
@@ -1156,72 +1167,64 @@ export class WorkspaceRegistry extends Service {
   }
 
   /**
-   * @description Whether the registry still names a session anywhere
-   * @summary Checks workspace memberships and the archived, pinned and unread sets.
-   * @param {string} sessionId - the session to look for.
-   * @param {...MaybeContextualArg} args - trailing contextual arguments.
-   * @return {Promise<boolean>} `true` while a workspace or a mark set names it.
-   * @method
-   * @category Workspace
-   */
-  async namesSession(
-    sessionId: string,
-    ...args: MaybeContextualArg<any>
-  ): Promise<boolean> {
-    void args;
-    await this.ensureReady();
-    if ([...this.entities.values()].some((record) => record.sessionIds.includes(sessionId))) {
-      return true;
-    }
-    const snapshot = this.requireSnapshot();
-    return (
-      snapshot.archivedSessionIds.includes(sessionId) ||
-      snapshot.pinnedSessionIds.includes(sessionId) ||
-      snapshot.unreadSessionIds.includes(sessionId)
-    );
-  }
-
-  /**
-   * @description Every session id the registry still names
-   * @summary Collects the ids held in workspace memberships and in the
-   * archived, pinned and unread sets. A retrying delete uses it to finish a
-   * conversation whose row is already gone but whose marks were left by a stop.
+   * @description Conversations a delete still has to finish
+   * @summary Written by {@link recordDeletion} and cleared by {@link forgetSession}.
    * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
-   * @return {Promise<string[]>} the unique session ids named by the registry.
+   * @return {Promise<DeletingSession[]>} each conversation with its parent.
    * @method
    * @category Workspace
    */
-  async namedSessionIds(
-    ...args: MaybeContextualArg<any>[]
-  ): Promise<string[]> {
-    const { log } = this.logCtx(
-      withHarnessContext(args),
-      this.namedSessionIds
-    );
+  async deletingSessions(
+    ...args: MaybeContextualArg<any>
+  ): Promise<DeletingSession[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.deletingSessions);
     await this.ensureReady();
-    const ids = new Set<string>();
-    for (const record of this.entities.values()) {
-      for (const id of record.sessionIds) ids.add(id);
-    }
-    const snapshot = this.requireSnapshot();
-    for (const id of [
-      ...snapshot.archivedSessionIds,
-      ...snapshot.pinnedSessionIds,
-      ...snapshot.unreadSessionIds,
-    ]) {
-      ids.add(id);
-    }
-    log.debug(`Registry names ${ids.size} session(s)`);
-    return [...ids];
+    const deleting = [...this.requireSnapshot().deletingSessions];
+    log.debug(`${deleting.length} session(s) being deleted`);
+    return deleting;
   }
 
   /**
-   * @description Remove every registry trace of a session
-   * @summary Removes the session from every workspace membership and from the
-   * archived, pinned and unread sets, then persists the registry row. Workspace
-   * records are written first so a failure leaves a mark set that still names
-   * the session and lets a retry finish.
+   * @description Record the conversations of one delete before anything is removed
+   * @summary One write names them and leaves every one of them archived; none can be
+   * unarchived from then on. They stay named until {@link forgetSession}.
+   * @param {readonly DeletingSession[]} sessions - each conversation with its parent.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @category Workspace
+   */
+  async recordDeletion(
+    sessions: readonly DeletingSession[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = this.logCtx(withHarnessContext(args), this.recordDeletion);
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      const snapshot = this.requireSnapshot();
+      const ids = new Set(sessions.map((row) => row.sessionId));
+      await this.persistSnapshot({
+        ...snapshot,
+        archivedSessionIds: [
+          ...new Set([...snapshot.archivedSessionIds, ...ids]),
+        ],
+        deletingSessions: [
+          ...snapshot.deletingSessions.filter((row) => !ids.has(row.sessionId)),
+          ...sessions,
+        ],
+      });
+      log.debug(`Recorded the deletion of ${ids.size} session(s)`);
+    });
+  }
+
+  /**
+   * @description Remove every registry trace of a deleted session
+   * @summary Removes the session, and the descendants deleted with it, from every
+   * workspace membership; then one write takes them out of the archived, pinned and
+   * unread sets and out of the record of {@link recordDeletion}. The memberships go
+   * first, so a stop between the two leaves the record and a retry finishes.
    * @param {string} sessionId - the session to forget.
+   * @param {readonly string[]} descendants - the sessions deleted with it.
    * @param {...MaybeContextualArg} args - trailing contextual arguments.
    * @return {Promise<void>}
    * @method
@@ -1229,51 +1232,38 @@ export class WorkspaceRegistry extends Service {
    */
   async forgetSession(
     sessionId: string,
+    descendants: readonly string[],
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const { log } = this.logCtx(withHarnessContext(args), this.forgetSession);
     return this.enqueue(async () => {
       await this.ensureReady();
-      const session = this.sessionIdOrThrow(sessionId);
-      const snapshot = this.requireSnapshot();
-      const changedWorkspaces: WorkspaceRecord[] = [];
+      const gone = new Set([this.sessionIdOrThrow(sessionId), ...descendants]);
+      const without = (ids: string[]): string[] =>
+        ids.filter((id) => !gone.has(id));
       for (const record of [...this.entities.values()]) {
-        if (!record.sessionIds.includes(session)) continue;
-        changedWorkspaces.push(
-          await this.updateRecord(
-            record,
-            {
-              sessionIds: record.sessionIds.filter((id) => id !== session),
-              updatedAt: Date.now(),
-            },
-            ...args
-          )
+        const sessionIds = without(record.sessionIds);
+        if (sessionIds.length === record.sessionIds.length) continue;
+        const workspace = await this.updateRecord(
+          record,
+          { sessionIds, updatedAt: Date.now() },
+          ...args
         );
+        this.publish({ type: "upsert", workspace: this.view(workspace) });
       }
-      const archivedSessionIds = snapshot.archivedSessionIds.filter(
-        (id) => id !== session
-      );
-      const pinnedSessionIds = snapshot.pinnedSessionIds.filter(
-        (id) => id !== session
-      );
-      const unreadSessionIds = snapshot.unreadSessionIds.filter(
-        (id) => id !== session
-      );
-      const changed =
-        changedWorkspaces.length > 0 ||
-        archivedSessionIds.length !== snapshot.archivedSessionIds.length ||
-        pinnedSessionIds.length !== snapshot.pinnedSessionIds.length ||
-        unreadSessionIds.length !== snapshot.unreadSessionIds.length;
-      if (!changed) return;
+      const snapshot = this.requireSnapshot();
+      const archivedSessionIds = without(snapshot.archivedSessionIds);
+      const pinnedSessionIds = without(snapshot.pinnedSessionIds);
+      const unreadSessionIds = without(snapshot.unreadSessionIds);
       await this.persistSnapshot({
         ...snapshot,
         archivedSessionIds,
         pinnedSessionIds,
         unreadSessionIds,
+        deletingSessions: snapshot.deletingSessions.filter(
+          (row) => !gone.has(row.sessionId)
+        ),
       });
-      for (const workspace of changedWorkspaces) {
-        this.publish({ type: "upsert", workspace: this.view(workspace) });
-      }
       if (archivedSessionIds.length !== snapshot.archivedSessionIds.length) {
         this.publish({ type: "archived", archivedSessionIds });
       }
@@ -1283,7 +1273,7 @@ export class WorkspaceRegistry extends Service {
       if (unreadSessionIds.length !== snapshot.unreadSessionIds.length) {
         this.publish({ type: "unread", unreadSessionIds });
       }
-      log.debug(`Forgot session "${session}"`);
+      log.debug(`Forgot ${gone.size} deleted session(s)`);
     });
   }
 
@@ -1606,6 +1596,7 @@ export class WorkspaceRegistry extends Service {
       archivedSessionIds: [...(row.archivedSessionIds ?? [])],
       pinnedSessionIds: [...(row.pinnedSessionIds ?? [])],
       unreadSessionIds: [...(row.unreadSessionIds ?? [])],
+      deletingSessions: [...(row.deletingSessions ?? [])],
       ...(row.defaultWorkspaceId
         ? { defaultWorkspaceId: row.defaultWorkspaceId }
         : {}),
@@ -1632,6 +1623,7 @@ export class WorkspaceRegistry extends Service {
       archivedSessionIds: [...next.archivedSessionIds],
       pinnedSessionIds: [...next.pinnedSessionIds],
       unreadSessionIds: [...next.unreadSessionIds],
+      deletingSessions: [...next.deletingSessions],
       defaultWorkspaceId: next.defaultWorkspaceId,
       activeWorkspaceId: next.activeWorkspaceId,
     });
@@ -1642,6 +1634,7 @@ export class WorkspaceRegistry extends Service {
       archivedSessionIds: [...next.archivedSessionIds],
       pinnedSessionIds: [...next.pinnedSessionIds],
       unreadSessionIds: [...next.unreadSessionIds],
+      deletingSessions: [...next.deletingSessions],
     };
   }
 

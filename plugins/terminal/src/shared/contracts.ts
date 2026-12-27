@@ -69,6 +69,12 @@ export interface TerminalSessionLog {
     payload?: Record<string, any>,
     ...args: any[]
   ): Promise<any>;
+  /**
+   * @param {string} sessionId - durable session id.
+   * @param {...any} args - optional contextual arguments.
+   * @returns {Promise<unknown>} the session row; rejects with `404` when there is none.
+   */
+  getSession?(sessionId: string, ...args: any[]): Promise<unknown>;
 }
 
 /**

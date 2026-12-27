@@ -134,6 +134,8 @@ export class AttachmentService extends Service {
   private store?: AttachmentStore;
   private localBlobRoot?: string;
   private initializing?: Promise<void>;
+  /** Bytes are shared by content: storing and removing them take turns. */
+  private bytesTurn: Promise<unknown> = Promise.resolve();
 
   constructor() {
     super();
@@ -185,21 +187,24 @@ export class AttachmentService extends Service {
     const { log } = (await this.logCtx(args, "upload", true)).for(this.upload);
     await this.ensureReady();
     const normalized = normalizeAttachmentInput(input, this.config.maxBytes);
-    const stored = await this.store!.put(normalized.data);
     const owner = this.ownerOf(args);
-    const record = await this.records!.create(
-      new Attachment({
-        id: randomUUID(),
-        owner,
-        filename: normalized.filename,
-        contentType: normalized.contentType,
-        size: normalized.size,
-        sha256: stored.sha256,
-        storageKey: stored.storageKey,
-        createdAt: Date.now(),
-      }),
-      ...args
-    );
+    const { stored, record } = await this.inBytesTurn(async () => {
+      const stored = await this.store!.put(normalized.data);
+      const record = await this.records!.create(
+        new Attachment({
+          id: randomUUID(),
+          owner,
+          filename: normalized.filename,
+          contentType: normalized.contentType,
+          size: normalized.size,
+          sha256: stored.sha256,
+          storageKey: stored.storageKey,
+          createdAt: Date.now(),
+        }),
+        ...args
+      );
+      return { stored, record };
+    });
     log.info(`Stored attachment "${record.id}" for owner "${owner}"`, {
       contentType: record.contentType,
       size: record.size,
@@ -291,15 +296,23 @@ export class AttachmentService extends Service {
     log: { info: (message: string) => void },
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const records = (await this.records!.select().execute()) as Attachment[];
-    const shared = records.some(
-      (entry) => entry.id !== record.id && entry.sha256 === record.sha256
-    );
-    if (!shared) {
-      await this.store!.delete(record.storageKey);
-    }
-    await this.records!.delete(record.id, ...args);
+    await this.inBytesTurn(async () => {
+      const records = (await this.records!.select().execute()) as Attachment[];
+      const shared = records.some(
+        (entry) => entry.id !== record.id && entry.sha256 === record.sha256
+      );
+      if (!shared) {
+        await this.store!.delete(record.storageKey);
+      }
+      await this.records!.delete(record.id, ...args);
+    });
     void log;
+  }
+
+  private inBytesTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.bytesTurn.then(work);
+    this.bytesTurn = result.catch(() => undefined);
+    return result;
   }
 
   /**

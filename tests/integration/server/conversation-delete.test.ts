@@ -1321,21 +1321,40 @@ describe("conversation delete", () => {
     expect(existsSync(join(workspace.path, ".harness", "sessions", folderName(marksSession)))).toBe(false);
   });
 
-  it("C15 with a real SIGKILL at each deletion step leaves it archived and finishes on retry", async () => {
-    const steps = [
-      "archive",
-      "bytes",
-      "spill",
-      "plugins",
-      "folder",
-      "marks",
-      "events",
-      "beforerow",
-      "row",
-    ];
+  const PARENT_KILL_STEPS = [
+    "archive",
+    "record",
+    "closed",
+    "bytes",
+    "spill",
+    "plugins",
+    "folder",
+    "members",
+    "marks",
+    "events",
+    "beforerow",
+    "row",
+  ];
+  const CHILD_KILL_STEPS = [
+    "archive",
+    "closed",
+    "bytes",
+    "spill",
+    "plugins",
+    "folder",
+    "events",
+    "beforerow",
+    "row",
+  ];
+
+  it.each([
+    ["conversation", PARENT_KILL_STEPS],
+    ["delegated child", CHILD_KILL_STEPS],
+  ])("C15 with a real SIGKILL at each deletion step of the %s leaves it archived and finishes on retry", async (label, steps) => {
+    const ofChild = label === "delegated child";
     const { NODE_OPTIONS: _nodeOptions, ...baseEnv } = process.env;
     for (const step of steps) {
-      const stepRoot = join(workRoot, `kill-${step}`);
+      const stepRoot = join(workRoot, `stop-${ofChild ? "child-" : ""}${step}`);
       const wsRoot = join(stepRoot, "workspace-root");
       const wsPath = join(wsRoot, "ws");
       const home = join(stepRoot, "home");
@@ -1344,12 +1363,18 @@ describe("conversation delete", () => {
       mkdirSync(home, { recursive: true });
       mkdirSync(data, { recursive: true });
       const sessionId = `kill-${step}`;
+      const childId = `born-${step}`;
+      const bystanderId = `bystander-${step}`;
+      const target = ofChild ? childId : sessionId;
       const commonEnv: NodeJS.ProcessEnv = {
         ...baseEnv,
         NODE_OPTIONS: "",
         DELETE_KILL_DATA_ROOT: data,
         DELETE_KILL_WORKSPACE_PATH: wsPath,
         DELETE_KILL_SESSION: sessionId,
+        DELETE_KILL_CHILD: childId,
+        DELETE_KILL_BYSTANDER: bystanderId,
+        DELETE_KILL_TARGET: target,
         DELETE_KILL_PLUGINS: JSON.stringify(DELETED_PLUGINS),
         HARNESS__WORKSPACES__ROOTS: wsRoot,
         HARNESS__TOOLS__WORKSPACE_ROOT: wsRoot,
@@ -1425,14 +1450,43 @@ describe("conversation delete", () => {
         } else {
           expect(read.status).toBe(404);
         }
-        if (step === "row") {
+        if (step === "row" && ofChild) {
+          expect((await callAt(restarted.base, "GET", `/sessions/${childId}`)).status).toBe(404);
+        } else if (step === "row") {
           expect(read.status).toBe(404);
           expect(archived).toContain(sessionId);
         }
         if (step === "marks") {
           expect(read.status).toBe(404);
         }
-        const needsWork = read.status === 200 || archived.includes(sessionId);
+        // The activity counts the members of the workspace; the marks outlive that place.
+        const marked = await callAt<any>(restarted.base, "GET", "/workspaces/baseline");
+        const needsWork =
+          read.status === 200 || marked.body.archivedSessionIds.includes(sessionId);
+        expect(needsWork).toBe(step !== "marks");
+        const registryFile = join(
+          data,
+          "fs",
+          "harness_workspace_registry",
+          "workspace-registry.json"
+        );
+        if (needsWork) {
+          // The child is archived too while a row of it or a mark is left.
+          const childRow = await callAt(restarted.base, "GET", `/sessions/${childId}`);
+          const marks = readFileSync(registryFile, "utf8");
+          if (childRow.status === 200 && (ofChild || step !== "archive")) {
+            expect(marks).toContain(childId);
+          }
+          if (step !== "archive") {
+            // What is half gone is never given back.
+            const back = await callAt(
+              restarted.base,
+              "POST",
+              `/workspaces/sessions/${target}/unarchive`
+            );
+            expect(back.status).toBe(409);
+          }
+        }
         const retried = await callAt(
           restarted.base,
           "DELETE",
@@ -1470,12 +1524,36 @@ describe("conversation delete", () => {
         expect(
           existsSync(join(wsPath, ".harness", "sessions", folderName(sessionId)))
         ).toBe(false);
+        for (const place of [data, wsRoot]) {
+          expect(filesMentioning(place, sessionId)).toEqual([]);
+          expect(filesMentioning(place, childId)).toEqual([]);
+        }
+
+        const kept = await callAt<any>(restarted.base, "GET", "/workspaces/baseline");
+        expect(kept.body.pinnedSessionIds).toEqual([bystanderId]);
+        expect(
+          kept.body.items.some((item: any) => item.sessionIds.includes(bystanderId))
+        ).toBe(true);
+        const keptEvents = await callAt<any[]>(
+          restarted.base,
+          "GET",
+          `/sessions/${bystanderId}/events`
+        );
+        expect(
+          keptEvents.body.filter((event) => event.type === "user/message")
+        ).toHaveLength(61);
+        expect(
+          readFileSync(
+            join(`${wsPath}-other`, ".harness", "sessions", bystanderId, "note.txt"),
+            "utf8"
+          )
+        ).toBe(`inside ${bystanderId}`);
       } finally {
         await stopKillServer(first);
         if (second) await stopKillServer(second);
       }
     }
-  });
+  }, 400_000);
 
   it("C15b finishes a delegated child after a failed folder or mark step", async () => {
     await setDeletion(true);
@@ -1565,13 +1643,20 @@ describe("conversation delete", () => {
     // between the row removal and the mark removal): deleting the parent
     // finishes the child folder and mark.
     const three = await makeChild("orphan");
-    await call(
-      "POST",
-      `/workspaces/${workspace.workspaceId}/sessions`,
-      { sessionId: three.childId }
-    );
-    await registry.archiveSession(three.childId, { stopActivity: true });
-    await sessions.deleteSession(three.childId);
+    const originalDelete = sessions.deleteSession;
+    sessions.deleteSession = async (id: string, ...all: any[]) => {
+      if (id === three.parent) throw new Error("stopped before the parent row");
+      return originalDelete.apply(sessions, [id, ...all]);
+    };
+    try {
+      expect(
+        (await call("DELETE", `/sessions/${three.parent}?stopActivity=true`)).status
+      ).toBeGreaterThanOrEqual(400);
+    } finally {
+      sessions.deleteSession = originalDelete;
+    }
+    expect((await call("GET", `/sessions/${three.childId}`)).status).toBe(404);
+    expect((await registry.baseline()).archivedSessionIds).toContain(three.childId);
     const cleaned = await call<{ removed: string[] }>(
       "DELETE",
       `/sessions/${three.parent}?stopActivity=true`
@@ -1582,5 +1667,422 @@ describe("conversation delete", () => {
     expect((await call("GET", `/sessions/${three.childId}`)).status).toBe(404);
     expect(existsSync(three.childFolder)).toBe(false);
     expect((await registry.baseline()).archivedSessionIds).not.toContain(three.childId);
+
+    // The own delete of a child was cut after its row left: the delete of its
+    // parent finishes that one too, and the record is empty on disk.
+    const four = await makeChild("own");
+    let cut = false;
+    registry.forgetSession = async (id: string, ...all: any[]) => {
+      if (id === four.childId && !cut) {
+        cut = true;
+        throw new Error("marks failure");
+      }
+      return originalForget.apply(registry, [id, ...all]);
+    };
+    try {
+      expect(
+        (await call("DELETE", `/sessions/${four.childId}?stopActivity=true`)).status
+      ).toBeGreaterThanOrEqual(400);
+      const parentGone = await call("DELETE", `/sessions/${four.parent}?stopActivity=true`);
+      expect(parentGone.status).toBe(200);
+      expect(parentGone.body.removed).toEqual([four.parent, four.childId]);
+    } finally {
+      registry.forgetSession = originalForget;
+    }
+    const stored = JSON.parse(
+      readFileSync(
+        join(dataRoot, "fs", "harness_workspace_registry", "workspace-registry.json"),
+        "utf8"
+      )
+    );
+    expect(JSON.stringify(stored)).not.toContain(four.childId);
+    expect(JSON.stringify(stored)).not.toContain(four.parent);
+  });
+
+  const uploadText = async (name: string, text: string) => {
+    const upload = await request<{ id: string; sha256: string }>(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: { ...jsonHeaders, "x-harness-owner": "alice" },
+      body: JSON.stringify({
+        filename: name,
+        contentType: "text/plain",
+        data: Buffer.from(text, "utf8").toString("base64"),
+      }),
+    });
+    expect(upload.status).toBe(201);
+    return upload.body;
+  };
+  const statusOf = (work: Promise<unknown>): Promise<unknown> =>
+    work.then(
+      () => "accepted",
+      (error: any) => error?.code ?? error?.status
+    );
+
+  it("C18 touches nothing of a conversation created, moved or pinned while it runs, nor of an orphan mark", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("busy");
+    const elsewhere = await createWorkspace("elsewhere");
+    const sessions = await libService<any>("harness-sessions");
+    const registry = await libService<any>("harness-workspace-registry");
+    const attachments = await libService<any>("harness-attachments");
+    const bus = await libService<any>("harness-event-bus");
+    const parent = await createSession("Busy parent", workspace.workspaceId);
+    const child = await sessions.createSession({
+      title: "Busy child",
+      origin: "subagent",
+      parentSessionId: parent,
+      workspaceId: workspace.workspaceId,
+    });
+    const moved = await createSession("Moved meanwhile", workspace.workspaceId);
+    // A mark whose row is missing is of nobody this delete knows.
+    const orphan = await createSession("Orphan mark", elsewhere.workspaceId);
+    const orphanFolder = writeSessionFolder(elsewhere.path, orphan);
+    await registry.archiveSession(orphan, { stopActivity: true });
+    await sessions.deleteSession(orphan);
+    // Nor is a fork of the parent whose own delete was cut.
+    const { sessionId: fork } = await sessions.createSession({
+      title: "Fork cut",
+      origin: "fork",
+      parentSessionId: parent,
+    });
+    const originalForget = registry.forgetSession;
+    registry.forgetSession = async () => {
+      throw new Error("marks failure");
+    };
+    try {
+      expect(
+        (await call("DELETE", `/sessions/${fork}?stopActivity=true`)).status
+      ).toBeGreaterThanOrEqual(400);
+    } finally {
+      registry.forgetSession = originalForget;
+    }
+
+    const told: string[] = [];
+    const release = bus.register("session/change", "parallel", (change: any) => {
+      if (change?.type === "deleted") told.push(change.sessionId);
+    });
+    let created = "";
+    let createdFolder = "";
+    let attachmentId = "";
+    const originalDelete = sessions.deleteSession;
+    sessions.deleteSession = async (id: string, ...all: any[]) => {
+      const answer = await originalDelete.apply(sessions, [id, ...all]);
+      if (id !== child.sessionId) return answer;
+      created = await createSession("Created meanwhile", elsewhere.workspaceId);
+      createdFolder = writeSessionFolder(elsewhere.path, created);
+      const attachment = await uploadText("meanwhile.txt", "created while a delete runs");
+      attachmentId = attachment.id;
+      await sessions.append(created, "user/message", {
+        id: "meanwhile",
+        role: "user",
+        content: "mine",
+        attachments: [attachment],
+      });
+      expect((await call("POST", `/workspaces/sessions/${created}/pin`)).status).toBeLessThan(300);
+      const moving = await call("POST", `/sessions/${moved}/context`, {
+        workspaceId: elsewhere.workspaceId,
+      });
+      expect(moving.status).toBeLessThan(300);
+      return answer;
+    };
+    let deleted: JsonResponse;
+    try {
+      deleted = await call("DELETE", `/sessions/${parent}?stopActivity=true`);
+    } finally {
+      sessions.deleteSession = originalDelete;
+      release();
+    }
+    expect(deleted.status).toBe(200);
+    expect((deleted.body as any).removed).toEqual([parent, child.sessionId]);
+    expect(told.sort()).toEqual([parent, child.sessionId].sort());
+    expect(readFileSync(join(createdFolder, "note.txt"), "utf8")).toBe(`inside ${created}`);
+    expect(await sessions.history(created)).toHaveLength(1);
+    expect(
+      await attachments.get(attachmentId, { headers: { "x-harness-owner": "alice" } })
+    ).toBeTruthy();
+    const baseline = await registry.baseline();
+    expect(baseline.pinnedSessionIds).toContain(created);
+    const place = baseline.items.find(
+      (item: any) => item.workspaceId === elsewhere.workspaceId
+    );
+    expect(place.sessionIds).toEqual(expect.arrayContaining([created, moved, orphan]));
+    expect(baseline.archivedSessionIds).toContain(orphan);
+    expect(existsSync(orphanFolder)).toBe(true);
+    expect(baseline.archivedSessionIds).toContain(fork);
+    expect((await call("DELETE", `/sessions/${fork}?stopActivity=true`)).status).toBe(200);
+    expect((await registry.baseline()).archivedSessionIds).not.toContain(fork);
+  });
+
+  it("C18b keeps the folder of an id that looks alike, asked for while the folder leaves", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("alike");
+    const sessions = await libService<any>("harness-sessions");
+    const deletion = await libService<any>("harness-session-deletion");
+    await sessions.createSession({
+      sessionId: "alike:1",
+      title: "Alike",
+      workspaceId: workspace.workspaceId,
+    });
+    const folder = writeSessionFolder(workspace.path, "alike:1");
+    const originalRemove = deletion.removeSessionFolder;
+    const originalList = sessions.listSessions;
+    let asked: unknown;
+    deletion.removeSessionFolder = async (...all: any[]) => {
+      sessions.listSessions = async (...listArgs: any[]) => {
+        const rows = await originalList.apply(sessions, listArgs);
+        asked ??= await statusOf(
+          sessions.createSession({
+            sessionId: "alike_1",
+            title: "Alike too",
+            workspaceId: workspace.workspaceId,
+          })
+        );
+        return rows;
+      };
+      try {
+        return await originalRemove.apply(deletion, all);
+      } finally {
+        sessions.listSessions = originalList;
+      }
+    };
+    try {
+      expect(
+        (await call("DELETE", `/sessions/${encodeURIComponent("alike:1")}?stopActivity=true`)).status
+      ).toBe(200);
+    } finally {
+      deletion.removeSessionFolder = originalRemove;
+    }
+    // Refused while the folder leaves, and free to be made after.
+    expect(asked).toBe(409);
+    expect(existsSync(folder)).toBe(false);
+    expect(
+      await statusOf(sessions.createSession({ sessionId: "alike_1", title: "Alike too" }))
+    ).toBe("accepted");
+  });
+
+  it("C18c waits for a fork that already runs and keeps every attachment the fork cites", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("forkrun");
+    const sessionId = await createSession("Fork running", workspace.workspaceId);
+    const sessions = await libService<any>("harness-sessions");
+    const attachments = await libService<any>("harness-attachments");
+    const inMessage = await uploadText("message.txt", "cited by a message of the fork");
+    const inResult = await uploadText("result.txt", "cited by a tool result of the fork");
+    await sessions.append(sessionId, "turn/start", { turnId: "r1" });
+    await sessions.append(sessionId, "user/message", {
+      id: "user-run",
+      role: "user",
+      content: "with attachment",
+      attachments: [inMessage],
+    });
+    await sessions.append(sessionId, "tool/result", {
+      message: { id: "tool-run", role: "tool", content: "made a file" },
+      attachments: [inResult],
+    });
+    await sessions.append(sessionId, "turn/end", { turnId: "r1", status: "completed" });
+
+    const eventsRepo = (sessions as any).events;
+    const originalCreate = eventsRepo.create;
+    let copying!: () => void;
+    const started = new Promise<void>((resolve) => {
+      copying = resolve;
+    });
+    let goOn!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      goOn = resolve;
+    });
+    eventsRepo.create = async (event: any, ...all: any[]) => {
+      if (event.sessionId === "fork-running") {
+        copying();
+        await gate;
+      }
+      return originalCreate.apply(eventsRepo, [event, ...all]);
+    };
+    let deleted: JsonResponse;
+    try {
+      const fork = sessions.forkSession({
+        sourceSessionId: sessionId,
+        boundarySeq: 3,
+        childSessionId: "fork-running",
+      });
+      await started;
+      const deleting = call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+      await Promise.race([deleting, sleep(1_500)]);
+      goOn();
+      await fork;
+      deleted = await deleting;
+    } finally {
+      goOn();
+      eventsRepo.create = originalCreate;
+    }
+    expect(deleted.status).toBe(200);
+    expect(await sessions.history("fork-running")).toHaveLength(5);
+    const owner = { headers: { "x-harness-owner": "alice" } };
+    const content = await attachments.content(inMessage.id, owner);
+    expect(Buffer.from(content.data).toString("utf8")).toBe("cited by a message of the fork");
+    expect(await attachments.get(inResult.id, owner)).toBeTruthy();
+  });
+
+  it("C18d keeps the bytes another conversation uploads while the same bytes leave", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("samebytes");
+    const sessionId = await createSession("Same bytes", workspace.workspaceId);
+    const sessions = await libService<any>("harness-sessions");
+    const attachments = await libService<any>("harness-attachments");
+    const text = "bytes that two conversations have";
+    await sessions.append(sessionId, "user/message", {
+      id: "same",
+      role: "user",
+      content: "mine",
+      attachments: [await uploadText("mine.txt", text)],
+    });
+    const store = (attachments as any).store;
+    const originalStoreDelete = store.delete;
+    let uploading: Promise<{ id: string }> | undefined;
+    store.delete = async (...all: any[]) => {
+      uploading = uploadText("theirs.txt", text);
+      await Promise.race([uploading, sleep(500)]);
+      return originalStoreDelete.apply(store, all);
+    };
+    try {
+      expect((await call("DELETE", `/sessions/${sessionId}?stopActivity=true`)).status).toBe(200);
+    } finally {
+      store.delete = originalStoreDelete;
+    }
+    const theirs = await uploading!;
+    const content = await attachments.content(theirs.id, {
+      headers: { "x-harness-owner": "alice" },
+    });
+    expect(Buffer.from(content.data).toString("utf8")).toBe(text);
+  });
+
+  it("C19 takes no row, child or schedule for a conversation while its events leave", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("window");
+    const sessionId = await createSession("Window", workspace.workspaceId);
+    const sessions = await libService<any>("harness-sessions");
+    const interactions = await libService<any>("harness-interactions");
+    const permissions = await libService<any>("harness-permissions");
+    const terminal = await libService<any>("harness-terminal-interactions");
+    const { ScheduleService } = await import(
+      "../../../lib/esm/backend/core/schedule/ScheduleService"
+    );
+    const schedules = ScheduleService.current();
+    await sessions.append(sessionId, "user/message", {
+      id: "window",
+      role: "user",
+      content: "leaving",
+    });
+    const question = { questions: [{ id: "w", question: "WINDOW_TEXT?" }] };
+    const answers: Record<string, unknown> = {};
+    const originalDelete = sessions.deleteSession;
+    sessions.deleteSession = async (id: string, ...all: any[]) => {
+      if (id === sessionId) {
+        // The owners are done and the row still answers.
+        answers.interaction = await statusOf(
+          interactions.create({ sessionId, kind: "question", payload: question, timeoutMs: 0 })
+        );
+        answers.terminal = await statusOf(
+          terminal.create({ sessionId, kind: "question", payload: question, timeoutMs: 0 })
+        );
+        answers.permission = await statusOf(permissions.select(sessionId, "auto"));
+        answers.schedule = await statusOf(
+          schedules.create({
+            title: "Window",
+            prompt: "WINDOW_TEXT",
+            timing: { kind: "at", at: Date.now() + 3_600_000 },
+            target: { kind: "session", sessionId },
+          })
+        );
+        answers.quotes = (
+          await call("PUT", `/files/sessions/${sessionId}/quotes`, {
+            quotes: [{ id: "q", kind: "file", path: "a.md", text: "@a.md" }],
+          })
+        ).status;
+        answers.child = await statusOf(
+          sessions.createSession({ title: "Late child", origin: "subagent", parentSessionId: sessionId })
+        );
+      }
+      return originalDelete.apply(sessions, [id, ...all]);
+    };
+    try {
+      expect((await call("DELETE", `/sessions/${sessionId}?stopActivity=true`)).status).toBe(200);
+    } finally {
+      sessions.deleteSession = originalDelete;
+    }
+    expect(answers).toEqual({
+      interaction: 404,
+      terminal: 404,
+      permission: 404,
+      // An archived conversation takes no schedule.
+      schedule: 409,
+      quotes: 404,
+      child: 404,
+    });
+    expect(filesMentioning(dataRoot, sessionId)).toEqual([]);
+    expect(filesMentioning(dataRoot, "WINDOW_TEXT")).toEqual([]);
+  });
+
+  it("C19b keeps a deleted id closed after a restart and leaves no row for it", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("closed");
+    const sessionId = await createSession("Closed", workspace.workspaceId);
+    expect((await call("DELETE", `/sessions/${sessionId}?stopActivity=true`)).status).toBe(200);
+    for (const restarted of [false, true]) {
+      if (restarted) await restartServer();
+      const sessions = await libService<any>("harness-sessions");
+      const permissions = await libService<any>("harness-permissions");
+      const terminal = await libService<any>("harness-terminal-interactions");
+      expect(await statusOf(permissions.select(sessionId, "auto"))).toBe(404);
+      expect(
+        (await call("POST", `/sessions/${sessionId}/permission`, { mode: "agent" })).status
+      ).toBe(404);
+      expect(await statusOf(sessions.createSession({ sessionId, title: "Back" }))).toBe(404);
+      for (const id of [sessionId, "never-created"]) {
+        expect(
+          await statusOf(
+            terminal.create({
+              sessionId: id,
+              kind: "question",
+              payload: { questions: [{ id: "l", question: "LATE_TEXT?" }] },
+              timeoutMs: 0,
+            })
+          )
+        ).toBe(404);
+      }
+      expect(filesMentioning(dataRoot, sessionId)).toEqual([]);
+      expect(filesMentioning(dataRoot, "LATE_TEXT")).toEqual([]);
+    }
+    // A mode chosen before the conversation exists is still kept for it.
+    const permissions = await libService<any>("harness-permissions");
+    await permissions.select("not-created-yet", "ask");
+    expect(await permissions.current("not-created-yet")).toBe("ask");
+  });
+
+  it("C20 deletes a parent and its child asked for at once, and leaves nothing", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("atonce");
+    const sessions = await libService<any>("harness-sessions");
+    for (let round = 0; round < 6; round += 1) {
+      const parent = await createSession(`Parent ${round}`, workspace.workspaceId);
+      const { sessionId: child } = await sessions.createSession({
+        title: `Child ${round}`,
+        origin: "subagent",
+        parentSessionId: parent,
+        workspaceId: workspace.workspaceId,
+      });
+      writeSessionFolder(workspace.path, parent);
+      writeSessionFolder(workspace.path, child);
+      const order = round % 2 === 0 ? [parent, child] : [child, parent];
+      const answers = await Promise.all(
+        [...order, parent].map((id) => call("DELETE", `/sessions/${id}?stopActivity=true`))
+      );
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+      for (const id of [parent, child]) {
+        expect((await call("GET", `/sessions/${id}`)).status).toBe(404);
+        expect(filesMentioning(dataRoot, id)).toEqual([]);
+        expect(filesMentioning(workspace.path, id)).toEqual([]);
+      }
+    }
   });
 });

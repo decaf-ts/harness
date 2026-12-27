@@ -47,6 +47,8 @@ const REMOVED_BY: Readonly<Record<string, string>> = {
 /** Tables that keep their rows after a conversation is gone, with the reason. */
 const STAYS: Readonly<Record<string, string>> = {
   AuditEntry: "the activity trail only grows; rows carry no conversation text",
+  DeletedSession:
+    "a one-way hash of the id, so a write for a deleted conversation is refused after a restart",
   CostRow: "money already spent; rows carry no conversation text",
   MemoryEntry:
     "memory belongs to its layer (workspace/project/user), not to a conversation",

@@ -33,6 +33,8 @@ import {
 } from "../context/device-origin";
 import { assertDeviceMayWriteSession } from "../interaction/device-session-write";
 import { notifySessionLive } from "./liveState";
+import { DeletedSession, deletedSessionKey } from "./models";
+import { sessionFolderName } from "./working-directory";
 import {
   DELEGATED_SESSION_ORIGINS,
   deriveMessageFromEvent,
@@ -204,6 +206,11 @@ export type SessionQueueAppend = (
   payload?: Record<string, any>
 ) => Promise<SessionEvent>;
 
+/** Queue of the forks of a conversation, apart from its append queue. */
+function forkQueue(sessionId: string): string {
+  return `fork\u0000${sessionId}`;
+}
+
 /**
  * @description Append-only durable session log
  * @summary The harness' "model-visible means logged" boundary. Every durable
@@ -265,9 +272,10 @@ export class SessionLogService extends Service {
     string,
     Map<AbortController, string | undefined>
   >();
-  /** Conversations deleted for good; every write for one of them is refused. */
-  private readonly deletedSessions = new Set<string>();
-  /** Conversations whose deletion started, used to refuse a concurrent fork. */
+  /** Keys of the closed conversations, read from disk; every write for one of them is refused. */
+  private readonly closedSessions = new Set<string>();
+  private closedRows?: ModelService<DeletedSession>;
+  /** Conversations whose deletion runs, used to refuse a concurrent fork or child. */
   private readonly deletingSessions = new Set<string>();
   private readonly deletedSessionListeners = new Set<(sessionId: string) => void>();
   private dataService?: SessionDataService;
@@ -357,9 +365,6 @@ export class SessionLogService extends Service {
       this.createSession
     );
     await this.ensureReady();
-    if (typeof input?.sessionId === "string") {
-      this.assertNotDeleted(input.sessionId);
-    }
     const session = await this.persistSession(input, ...args);
     this.notifySessionChange(this.changeOf(session, { type: "created" }));
     log.info(`Created harness session "${session.sessionId}"`);
@@ -385,31 +390,60 @@ export class SessionLogService extends Service {
 
   /**
    * @description Mark a conversation as being deleted
-   * @summary Called by {@link SessionDeletionService} from its first step, before
-   * archiving, so a fork asked while the deletion runs is refused. The returned
-   * disposer clears the mark when the attempt settles; a successful deletion
-   * also leaves the id closed through {@link deleteSession}.
+   * @summary Called by {@link SessionDeletionService} before it archives the
+   * conversation. From then on a new fork of it, a new conversation it would
+   * delegate to, and a new conversation with the same session folder are
+   * refused; a fork that already runs is waited for, so its copy is whole.
    * @param {string} sessionId - conversation being deleted.
-   * @return {function(): void} an idempotent disposer that clears the mark.
+   * @return {Promise<function(): void>} a disposer that clears the mark when the attempt settles.
    * @method
    * @memberOf SessionLogService
    */
-  markDeleting(sessionId: string): () => void {
+  async markDeleting(sessionId: string): Promise<() => void> {
     this.assertSessionId(sessionId);
     this.deletingSessions.add(sessionId);
-    let released = false;
+    await this.queues.get(forkQueue(sessionId));
     return () => {
-      if (released) return;
-      released = true;
       this.deletingSessions.delete(sessionId);
     };
   }
 
-  private assertNotDeletingForFork(sessionId: string): void {
+  /**
+   * @description Close a conversation for every later write, also after a restart
+   * @summary Stores the {@link DeletedSession} key of the id before anything of
+   * the conversation is removed; its rows can still be read until they leave.
+   * @param {string} sessionId - conversation to close.
+   * @param {...MaybeContextualArg} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf SessionLogService
+   */
+  async closeSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "closeSession", true)).for(
+      this.closeSession
+    );
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const id = deletedSessionKey(sessionId);
+    if (this.closedSessions.has(id)) return;
+    try {
+      await this.closedRows!.create(new DeletedSession({ id }), ...args);
+    } catch (error: unknown) {
+      // Another server of the same data root closed it.
+      if (!(error instanceof ConflictError)) throw error;
+    }
+    this.closedSessions.add(id);
+    log.debug(`Closed session "${sessionId}"`);
+  }
+
+  private assertNotDeleting(sessionId: string): void {
     if (this.deletingSessions.has(sessionId)) {
       throw new HarnessError(
         `Session "${sessionId}" is being deleted`,
-        "SessionForkError",
+        "SessionDeletingError",
         409
       );
     }
@@ -417,9 +451,9 @@ export class SessionLogService extends Service {
 
   /**
    * @description Delete one conversation for good
-   * @summary Runs inside the conversation's append queue and closes the id from
-   * its first line: later appends, queued work, creates and `ensureSession` for
-   * it raise `SessionNotFoundError`. Reads what another process wrote, removes
+   * @summary Closes the id first ({@link closeSession}): later appends, queued
+   * work and creates for it raise `SessionNotFoundError`. Then, inside the
+   * conversation's append queue, reads what another process wrote, removes
    * every event of the conversation from the adapter in parallel groups of
    * five hundred that let the event loop breathe, then removes the session row
    * last; finally drops the in-memory caches (known sessions, sequence cache,
@@ -442,9 +476,9 @@ export class SessionLogService extends Service {
     );
     this.assertSessionId(sessionId);
     await this.ensureReady();
-    await this.assertDeviceMayWrite(sessionId);
+    await assertDeviceMayWriteSession(sessionId);
+    await this.closeSession(sessionId, ...args);
     const result = await this.enqueue(sessionId, async () => {
-      this.deletedSessions.add(sessionId);
       await this.loadForeignEvents(sessionId);
       const rows = (await this.events!
         .select()
@@ -651,16 +685,19 @@ export class SessionLogService extends Service {
 
   /**
    * @description Refuse a remote device write in a conversation left in full mode
-   * @summary The single rule for conversation writes: the session log owns it,
+   * @summary A conversation deleted for good, or being removed, is refused with
+   * `404` for everybody. The single rule for conversation writes: the session log owns it,
    * every append, queued mutation, row update and rewind calls it, and the
    * synchronous entry points (message, command, goal, action, answer, resume
    * and job) call it before their side effects. The visitor comes from the
    * request context, or from an explicit device flag where the caller knows it.
+   * An owner that stores a row for a conversation calls it before the write.
    * A fork is not a write of the source and stays allowed: the child starts
    * within the device limit.
    * @param {string} sessionId - conversation about to be written.
    * @param {boolean} [device=false] - true when the caller knows it is a device.
    * @return {Promise<void>} resolves when the write is allowed.
+   * @throws {SessionNotFoundError} `404` when the conversation was deleted.
    * @throws {ComputerOnlyError} 403 in plain words when the conversation is in full mode.
    * @method
    * @memberOf SessionLogService
@@ -670,6 +707,8 @@ export class SessionLogService extends Service {
     device = false
   ): Promise<void> {
     this.assertSessionId(sessionId);
+    await this.ensureReady();
+    this.assertNotDeleted(sessionId);
     await assertDeviceMayWriteSession(sessionId, device);
   }
 
@@ -704,13 +743,11 @@ export class SessionLogService extends Service {
   ): Promise<SessionEvent> {
     const { log } = (await this.logCtx(args, "append", true)).for(this.append);
     this.assertSessionId(sessionId);
-    this.assertNotDeleted(sessionId);
     this.validateAppend(type, payload);
     await this.ensureReady();
     await this.assertDeviceMayWrite(sessionId);
 
     const event = await this.enqueue(sessionId, async () => {
-      this.assertNotDeleted(sessionId);
       await this.ensureSession(sessionId, log, ...args);
       return this.appendQueued(sessionId, type, payload, log, ...args);
     });
@@ -742,7 +779,6 @@ export class SessionLogService extends Service {
       this.runInAppendQueue
     );
     this.assertSessionId(sessionId);
-    this.assertNotDeleted(sessionId);
     await this.ensureReady();
     await this.assertDeviceMayWrite(sessionId);
     const appended: SessionEvent[] = [];
@@ -750,7 +786,6 @@ export class SessionLogService extends Service {
     let result: T | undefined;
     try {
       result = await this.enqueue(sessionId, async () => {
-        this.assertNotDeleted(sessionId);
         await this.ensureSession(sessionId, log, ...args);
         return task(async (type, payload = {}) => {
           this.validateAppend(type, payload);
@@ -1262,7 +1297,18 @@ export class SessionLogService extends Service {
     );
     const sourceSessionId = input?.sourceSessionId;
     this.assertSessionId(sourceSessionId);
-    this.assertNotDeletingForFork(sourceSessionId);
+    // One fork of a source at a time, so a deletion can wait for the copy.
+    return this.enqueue(forkQueue(sourceSessionId), () =>
+      this.copyFork(input, log, ...args)
+    );
+  }
+
+  private async copyFork(
+    input: ForkSessionInput,
+    log: { info: (message: string) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<ForkSessionResult> {
+    const sourceSessionId = input.sourceSessionId;
     if (
       !Number.isInteger(input?.boundarySeq) ||
       input.boundarySeq < 0
@@ -1274,10 +1320,10 @@ export class SessionLogService extends Service {
       );
     }
     await this.ensureReady();
-    this.assertNotDeletingForFork(sourceSessionId);
+    this.assertNotDeleted(sourceSessionId);
+    this.assertNotDeleting(sourceSessionId);
     const source = await this.requireSession(sourceSessionId, ...args);
     const events = await this.storedEvents(sourceSessionId, ...args);
-    this.assertNotDeletingForFork(sourceSessionId);
     const boundaryEvent = events.find(
       (event) => event.seq === input.boundarySeq
     );
@@ -1791,19 +1837,34 @@ export class SessionLogService extends Service {
 
   /**
    * @description Refuse a write for a conversation deleted for good
-   * @summary Called by the session log before its own writes and by owners
-   * that persist side rows for a conversation without first appending to the
-   * log, so a deleted id never gains a row again after its deletion started.
+   * @summary It holds from the moment a deletion closes the conversation, before
+   * it removes anything, and after a restart. {@link assertDeviceMayWrite} calls it.
    * @param {string} sessionId - conversation about to be written.
    * @return {void}
    * @throws {SessionNotFoundError} `404` when the conversation was deleted.
    * @method
    */
   assertNotDeleted(sessionId: string): void {
-    if (this.deletedSessions.has(sessionId)) {
+    if (this.closedSessions.has(deletedSessionKey(sessionId))) {
       throw new SessionNotFoundError(
         `Session "${sessionId}" was deleted`
       );
+    }
+  }
+
+  /** Refuse a new row that a deletion made impossible or would remove by mistake. */
+  private assertMayOpen(session: Session): void {
+    this.assertNotDeleted(session.sessionId);
+    const parent = DELEGATED_SESSION_ORIGINS.has(session.origin ?? "")
+      ? session.parentSessionId
+      : undefined;
+    if (parent) {
+      this.assertNotDeleted(parent);
+      this.assertNotDeleting(parent);
+    }
+    const folder = sessionFolderName(session.sessionId);
+    for (const id of this.deletingSessions) {
+      if (sessionFolderName(id) === folder) this.assertNotDeleting(id);
     }
   }
 
@@ -1855,6 +1916,17 @@ export class SessionLogService extends Service {
       SessionEvent,
       adapter.alias
     );
+    const closedRows = new AdapterBoundModelService(
+      DeletedSession,
+      Repository.forModel<DeletedSession, Repo<DeletedSession>>(
+        DeletedSession,
+        adapter.alias
+      )
+    );
+    for (const row of (await closedRows.select().execute()) as DeletedSession[]) {
+      this.closedSessions.add(row.id);
+    }
+    this.closedRows = closedRows;
     this.sessions = new AdapterBoundModelService(Session, sessionRepository);
     this.events = new AdapterBoundModelService(SessionEvent, eventRepository);
   }
@@ -1905,7 +1977,8 @@ export class SessionLogService extends Service {
     this.lastSeq.clear();
     this.eventCache.clear();
     this.turnControllers.clear();
-    this.deletedSessions.clear();
+    this.closedSessions.clear();
+    this.closedRows = undefined;
     this.deletingSessions.clear();
     this.deletedSessionListeners.clear();
     this.dataService?.invalidate();
@@ -1964,7 +2037,6 @@ export class SessionLogService extends Service {
   ): Promise<Session> {
     const now = new Date();
     const sessionId = input.sessionId ?? crypto.randomUUID();
-    this.assertNotDeleted(sessionId);
     const deviceOrigin =
       !currentRequestIsFullDevice() &&
       (currentRequestIsLimitedDevice() ||
@@ -1993,6 +2065,7 @@ export class SessionLogService extends Service {
         : {}),
       ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
+    this.assertMayOpen(session);
     try {
       const created = await this.sessions!.create(session, ...args);
       this.knownSessions.set(created.sessionId, created);

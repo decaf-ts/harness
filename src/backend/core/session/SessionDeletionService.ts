@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import type { Stats } from "node:fs";
-import { lstat, rm } from "node:fs/promises";
+import { lstat, realpath, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
@@ -27,6 +27,7 @@ import type { InteractionService } from "../interaction/InteractionService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { SessionSecretService } from "../interaction/SessionSecretService";
 import { ScheduleService } from "../schedule/ScheduleService";
+import type { DeletingSession } from "../workspace/models";
 import {
   WORKSPACE_SESSION_DELETED_CHANNEL,
   WorkspaceRegistry,
@@ -59,23 +60,14 @@ interface WorkspaceSettingsStore {
   conversationsDeletable(): Promise<boolean>;
 }
 
-/** Owner of stored rows of one conversation in the core. */
-interface SessionOwnerService {
-  deleteSession?(sessionId: string, ...args: any[]): Promise<void>;
-  forgetSession?(sessionId: string, ...args: any[]): Promise<void> | void;
-  readonly adapterAlias?: string | undefined;
-}
-
-interface DeleteSummary {
-  events: number;
-  attachments: number;
-  delegated: number;
-  removed: string[];
+/** The part of the logger the steps of a deletion use. */
+interface DeletionLog {
+  warn(message: string, meta?: object): void;
+  info(message: string, meta?: object): void;
 }
 
 const TURN_WAIT_MS = 10_000;
 const TURN_POLL_MS = 50;
-// ponytail: per-session in-flight map only; a cross-process delete is not serialized
 const SETTING_REFUSAL =
   "Deleting conversations for good is off in the workspace settings";
 
@@ -83,43 +75,32 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isDelegated(session: Session): boolean {
+  return DELEGATED_SESSION_ORIGINS.has(session.origin ?? "");
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 }
 
 /**
- * @description One owner of a conversation that lives in the core
- * @interface CoreSessionOwners
- * @category Session
- */
-interface CoreSessionOwners {
-  interactions?: InteractionService;
-  permissions?: PermissionPresetService;
-  deliverables?: DeliverableService;
-  schedules?: ScheduleService;
-  secrets?: SessionSecretService;
-  goals?: GoalService;
-  goalDriver?: GoalRoundDriverService;
-  turnTracking?: TurnTrackingService;
-  query?: SessionQueryService;
-  spill?: SpillStore;
-}
-
-/**
  * @description Delete a conversation for good, in one place
- * @summary The single decider of a conversation deletion. The operation runs
- * one conversation at a time per id (a second call for the same one waits for
- * the first and gets its answer): it reads the workspace setting, archives the
- * conversation through {@link WorkspaceRegistry.archiveSession} (stopping what
- * runs when asked, or refusing `409` with the activity), waits at most 10 s
- * for the turn to end and the append queue to drain, deletes the delegated
- * conversations from the leaves up, dispatches `workspace/session-deleted` to
- * the owners that keep plugin rows and calls the core owners, removes the safe
- * session folder, removes the events and the row through
- * {@link SessionLogService.deleteSession}, forgets the registry marks and
- * tells the pages. The archived mark goes last, after the events and the row,
- * so a stop at any point leaves the conversation archived or already gone; a
- * retry finishes the remaining marks and any child the registry still names.
+ * @summary The single decider of a conversation deletion, one at a time in the
+ * process. It never guesses what to remove: it reads the workspace setting,
+ * then establishes the conversations of the delete, the one asked for and its
+ * delegated descendants by the parent their rows name. Each one is archived
+ * through {@link WorkspaceRegistry.archiveSession} (stopping what runs when
+ * asked, or refusing `409` with the activity), and its turn is waited for, at
+ * most 10 s; meanwhile it can gain no child, fork or neighbour of its folder.
+ *
+ * {@link WorkspaceRegistry.recordDeletion} then stores exactly these ids, and
+ * {@link SessionLogService.closeSession} refuses every later write for them.
+ * Only after that is something removed, from the leaves up: what the core
+ * owners keep, what the plugins keep (`workspace/session-deleted`), the session
+ * folder, the events and the row, which goes last. The record, the archived
+ * mark and the other marks leave together at the end. After a stop at any point
+ * the conversation is archived, and the next delete of it goes on from the
+ * record: a conversation without a row has nothing left but its marks.
  * @class SessionDeletionService
  * @extends Service
  * @category Session
@@ -127,6 +108,9 @@ interface CoreSessionOwners {
 @service("harness-session-deletion")
 export class SessionDeletionService extends Service {
   private readonly inFlight = new Map<string, Promise<SessionDeletionResult>>();
+  // ponytail: one deletion at a time in the process; one by tree if many at once ever matter.
+  // A second process on the same data root is not serialized.
+  private turn: Promise<unknown> = Promise.resolve();
 
   constructor() {
     super();
@@ -135,15 +119,16 @@ export class SessionDeletionService extends Service {
   /**
    * @description Delete one conversation for good
    * @summary A second call for the same conversation while the first runs
-   * waits for it and returns its answer.
+   * waits for it and returns its answer. A conversation that the delete of its
+   * parent removed while this call waited is answered as removed.
    * @param {string} sessionId - conversation to delete.
    * @param {SessionDeletionOptions} [options] - whether to stop running work.
    * @param {...MaybeContextualArg} args - trailing decaf contextual arguments.
    * @return {Promise<SessionDeletionResult>} the requested id and every removed
    * conversation, requested one first.
    * @throws {HarnessError} `403` when the setting is off or cannot be read,
-   * `404` when the conversation is unknown everywhere, `409` with the activity
-   * when work runs and `stopActivity` is not given.
+   * `404` when the conversation is unknown and no delete of it is unfinished,
+   * `409` with the activity when work runs and `stopActivity` is not given.
    * @method
    * @memberOf SessionDeletionService
    */
@@ -152,27 +137,21 @@ export class SessionDeletionService extends Service {
     options: SessionDeletionOptions = {},
     ...args: MaybeContextualArg<any>[]
   ): Promise<SessionDeletionResult> {
-    const existing = this.inFlight.get(sessionId);
+    const id = typeof sessionId === "string" ? sessionId.trim() : "";
+    const existing = this.inFlight.get(id);
     if (existing) return existing;
-    const trimmed =
-      typeof sessionId === "string" ? sessionId.trim() : "";
-    const sessions = trimmed
-      ? this.service<SessionLogService>("harness-sessions")
-      : undefined;
-    const releaseDeleting = sessions?.markDeleting(trimmed) ?? (() => undefined);
-    const run = this.runDelete(sessionId, options, ...args);
-    this.inFlight.set(sessionId, run);
+    const run = this.runDelete(id, options.stopActivity === true, ...args);
+    this.inFlight.set(id, run);
     try {
       return await run;
     } finally {
-      releaseDeleting();
-      if (this.inFlight.get(sessionId) === run) this.inFlight.delete(sessionId);
+      this.inFlight.delete(id);
     }
   }
 
   private async runDelete(
-    sessionId: string,
-    options: SessionDeletionOptions,
+    id: string,
+    stopActivity: boolean,
     ...args: MaybeContextualArg<any>[]
   ): Promise<SessionDeletionResult> {
     const { log } = (await this.logCtx(args, "deleteSession", true)).for(
@@ -181,137 +160,127 @@ export class SessionDeletionService extends Service {
     if (!(await this.deletionAllowed())) {
       throw new HarnessError(SETTING_REFUSAL, "ConversationDeletionDisabledError", 403);
     }
-    if (typeof sessionId !== "string" || sessionId.trim().length === 0) {
-      throw new SessionNotFoundError("A session id is required");
-    }
-    const id = sessionId.trim();
-    const sessions = this.requireService<SessionLogService>("harness-sessions");
-    const registry = this.requireService<WorkspaceRegistry>(
-      "harness-workspace-registry"
-    );
-    let session: Session | undefined;
-    try {
-      session = await sessions.getSession(id, ...args);
-    } catch (error: unknown) {
-      if (!(error instanceof SessionNotFoundError)) throw error;
-      session = undefined;
-    }
-    if (!session) {
-      if (await registry.namesSession(id, ...args)) {
-        await this.finishFromStepSeven(id, undefined, log, ...args);
-        log.info("Deleted conversation", {
-          sessionId: id,
-          events: 0,
-          attachments: 0,
-          delegated: 0,
-        });
-        return { sessionId: id, removed: [id] };
-      }
+    if (!id) throw new SessionNotFoundError("A session id is required");
+    if (!(await this.isKnown(id, ...args))) {
       throw new SessionNotFoundError(`Session "${id}" was not found`);
     }
-    const summary = await this.deleteExisting(
-      session,
-      options.stopActivity === true,
-      log,
-      new Set([id]),
-      ...args
+    const result = this.turn.then(async () =>
+      // The delete of its parent may have removed it while this one waited.
+      (await this.isKnown(id, ...args))
+        ? this.deleteTree(id, stopActivity, log, ...args)
+        : [id]
     );
-    return {
-      sessionId: id,
-      removed: [id, ...summary.removed],
-    };
+    this.turn = result.catch(() => undefined);
+    return { sessionId: id, removed: await result };
   }
 
-  private async deleteExisting(
-    session: Session,
-    stopActivity: boolean,
-    log: { warn: (message: string, meta?: object) => void; info: (message: string, meta?: object) => void; debug: (message: string) => void },
-    visited: Set<string>,
+  /** Whether the conversation has a row, or a delete of it that did not finish. */
+  private async isKnown(
+    id: string,
     ...args: MaybeContextualArg<any>[]
-  ): Promise<DeleteSummary> {
-    const id = session.sessionId;
-    const sessions = this.requireService<SessionLogService>("harness-sessions");
-    const registry = this.requireService<WorkspaceRegistry>(
-      "harness-workspace-registry"
-    );
-    await registry.archiveSession(id, { stopActivity }, ...args);
-    await this.waitForTurnToEnd(sessions, id, TURN_WAIT_MS, ...args);
+  ): Promise<boolean> {
+    if (await this.rowOf(id, ...args)) return true;
+    const unfinished = await this.registry().deletingSessions(...args);
+    return unfinished.some((entry) => entry.sessionId === id);
+  }
 
-    let events = 0;
-    let attachments = 0;
-    let delegated = 0;
-    const removed: string[] = [];
-
-    let all: Session[] = [];
+  private async deleteTree(
+    id: string,
+    stopActivity: boolean,
+    log: DeletionLog,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<string[]> {
+    const sessions = this.sessions();
+    const registry = this.registry();
+    const releases: Array<() => void> = [];
     try {
-      all = await sessions.listSessions(...args);
-    } catch (error: unknown) {
-      if (!(error instanceof SessionNotFoundError)) throw error;
+      const tree = await this.establish(id, stopActivity, releases, ...args);
+      const ids = tree.map((entry) => entry.sessionId);
+      await registry.recordDeletion(tree, ...args);
+      let events = 0;
+      let attachments = 0;
+      for (const current of ids) await sessions.closeSession(current, ...args);
+      for (const current of [...ids].reverse()) {
+        // The row is the last thing of a conversation to go: without one nothing else is left.
+        const row = await this.rowOf(current, ...args);
+        if (!row) continue;
+        attachments += await this.removeOwners(current, log, ...args);
+        await this.dispatchDeletedOwners(current, log, ...args);
+        await this.removeSessionFolder(row, ...args);
+        events += (await sessions.deleteSession(current, ...args)).events;
+      }
+      await registry.forgetSession(id, ids.slice(1), ...args);
+      for (const current of ids) await this.announceDeleted(current, log, ...args);
+      log.info("Deleted conversation", {
+        sessionId: id,
+        events,
+        attachments,
+        delegated: ids.length - 1,
+      });
+      return ids;
+    } finally {
+      for (const release of releases) release();
     }
-    const children = all.filter(
-      (row) =>
-        row.parentSessionId === id &&
-        DELEGATED_SESSION_ORIGINS.has(row.origin ?? "")
-    );
-    for (const child of children) {
-      if (visited.has(child.sessionId)) continue;
-      visited.add(child.sessionId);
-      let childSummary: DeleteSummary;
-      try {
-        childSummary = await this.deleteExisting(
-          child,
-          true,
-          log,
-          visited,
+  }
+
+  /**
+   * The conversation asked for and its delegated descendants, parents first. Each one is closed to
+   * new children and stopped before its children are read, so the list is whole. A child comes from
+   * its row, or from the record of a delete that a stop cut after the row left.
+   */
+  private async establish(
+    id: string,
+    stopActivity: boolean,
+    releases: Array<() => void>,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<DeletingSession[]> {
+    const sessions = this.sessions();
+    const registry = this.registry();
+    const unfinished = await registry.deletingSessions(...args);
+    const root = await this.rowOf(id, ...args);
+    // Kept for the delete of a parent that comes later; a fork is of nobody but itself.
+    const parentSessionId = root
+      ? isDelegated(root) && root.parentSessionId
+      : unfinished.find((entry) => entry.sessionId === id)?.parentSessionId;
+    const tree = new Map<string, DeletingSession>([
+      [id, { sessionId: id, ...(parentSessionId ? { parentSessionId } : {}) }],
+    ]);
+    // A Map visits the entries added while it is read.
+    for (const current of tree.keys()) {
+      releases.push(await sessions.markDeleting(current));
+      if (await this.rowOf(current, ...args)) {
+        await registry.archiveSession(
+          current,
+          { stopActivity: stopActivity || current !== id },
           ...args
         );
-      } catch (error: unknown) {
-        let childExists = true;
-        try {
-          await sessions.getSession(child.sessionId, ...args);
-        } catch (readError: unknown) {
-          if (readError instanceof SessionNotFoundError) childExists = false;
-          else throw readError;
-        }
-        if (childExists) throw error;
-        if (await registry.namesSession(child.sessionId, ...args)) {
-          await this.finishFromStepSeven(child.sessionId, undefined, log, ...args);
-          delegated += 1;
-          removed.push(child.sessionId);
-        }
-        continue;
+        await this.waitForTurnToEnd(sessions, current, TURN_WAIT_MS, ...args);
       }
-      events += childSummary.events;
-      attachments += childSummary.attachments;
-      delegated += 1 + childSummary.delegated;
-      removed.push(child.sessionId, ...childSummary.removed);
+      const rows = await sessions.listSessions(...args);
+      const children = [
+        ...rows.filter(isDelegated),
+        ...unfinished.filter(
+          (entry) => !rows.some((row) => row.sessionId === entry.sessionId)
+        ),
+      ].filter((entry) => entry.parentSessionId === current);
+      for (const { sessionId } of children) {
+        if (tree.has(sessionId)) continue;
+        tree.set(sessionId, { sessionId, parentSessionId: current });
+      }
     }
+    return [...tree.values()];
+  }
 
-    const existing = new Set(all.map((row) => row.sessionId));
-    for (const namedId of await registry.namedSessionIds(...args)) {
-      if (existing.has(namedId) || visited.has(namedId)) continue;
-      visited.add(namedId);
-      await this.finishFromStepSeven(namedId, undefined, log, ...args);
-      removed.push(namedId);
+  private async rowOf(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<Session | undefined> {
+    try {
+      return await this.sessions().getSession(id, ...args);
+    } catch (error: unknown) {
+      if (error instanceof SessionNotFoundError) return undefined;
+      throw error;
     }
-
-    const owned = await this.removeOwners(session, log, ...args);
-    attachments += owned.attachments;
-
-    await this.dispatchDeletedOwners(id, log, ...args);
-
-    await this.removeSessionFolder(session, ...args);
-    const deleted = await sessions.deleteSession(id, ...args);
-    events += deleted.events;
-    await registry.forgetSession(id, ...args);
-    await this.announceDeleted(id, log, ...args);
-    log.info("Deleted conversation", {
-      sessionId: id,
-      events,
-      attachments,
-      delegated,
-    });
-    return { events, attachments, delegated, removed };
   }
 
   private async waitForTurnToEnd(
@@ -341,149 +310,95 @@ export class SessionDeletionService extends Service {
     }
   }
 
+  /** Has every owner of the core remove what it keeps; the first that fails stops the delete. */
   private async removeOwners(
-    session: Session,
-    log: { warn: (message: string, meta?: object) => void },
+    id: string,
+    log: DeletionLog,
     ...args: MaybeContextualArg<any>[]
-  ): Promise<{ attachments: number }> {
-    const id = session.sessionId;
-    let attachmentsRemoved = 0;
-    const attachments = this.readyService<AttachmentService>("harness-attachments");
-    if (attachments) {
-      await this.runCoreOwner("attachments", id, log, async () => {
-        const sessions = this.requireService<SessionLogService>("harness-sessions");
-        const events = await sessions.history(id, ...args);
-        const cited = new Set<string>();
-        for (const event of events) collectAttachmentIds(event.payload, cited);
-        if (cited.size > 0) {
-          const elsewhere = await this.citedElsewhere(sessions, id, cited, ...args);
-          for (const attachmentId of cited) {
-            if (elsewhere.has(attachmentId)) continue;
-            if (await attachments.deleteUnscoped(attachmentId, ...args)) {
-              attachmentsRemoved += 1;
-            }
-          }
-        }
-        await attachments.removeSessionView(id);
-      });
-    }
-    const core = this.coreOwners();
-    if (core.spill) {
-      await this.runCoreOwner("spill", id, log, () =>
-        core.spill!.deleteSession(id, ...args)
-      );
-    }
-    if (core.interactions) {
-      await this.runCoreOwner("interactions", id, log, () =>
-        core.interactions!.deleteSession!(id, ...args)
-      );
-    }
-    if (core.permissions) {
-      await this.runCoreOwner("permission", id, log, () =>
-        Promise.resolve(core.permissions!.forgetSession!(id, ...args))
-      );
-    }
-    if (core.deliverables) {
-      await this.runCoreOwner("deliverables", id, log, () =>
-        core.deliverables!.deleteSession!(id, ...args)
-      );
-    }
-    if (core.schedules) {
-      await this.runCoreOwner("schedules", id, log, () =>
-        core.schedules!.deleteSession!(id, ...args)
-      );
-    }
-    if (core.secrets) {
-      await this.runCoreOwner("secrets", id, log, () => {
-        core.secrets!.forget(id);
-      });
-    }
-    if (core.goals) {
-      await this.runCoreOwner("goals", id, log, () => {
-        core.goals!.forgetSession(id);
-      });
-    }
-    if (core.goalDriver) {
-      await this.runCoreOwner("goal-driver", id, log, () => {
-        core.goalDriver!.forgetSession(id);
-      });
-    }
-    if (core.turnTracking) {
-      await this.runCoreOwner("turn-tracking", id, log, () => {
-        core.turnTracking!.forgetSession(id);
-      });
-    }
-    if (core.query) {
-      await this.runCoreOwner("session-query", id, log, () => {
-        core.query!.forgetSession(id);
-      });
-    }
-    return { attachments: attachmentsRemoved };
-  }
-
-  private coreOwners(): CoreSessionOwners {
-    return {
-      interactions: this.readyService<InteractionService>("harness-interactions"),
-      permissions: this.readyService<PermissionPresetService>("harness-permissions"),
-      deliverables: this.readyService<DeliverableService>("harness-deliverables"),
-      schedules: this.scheduleService(),
-      secrets: this.service<SessionSecretService>("harness-session-secrets"),
-      goals: this.service<GoalService>("harness-goals"),
-      goalDriver: this.service<GoalRoundDriverService>("harness-goal-round-driver"),
-      turnTracking: this.service<TurnTrackingService>("harness-turn-tracking"),
-      query: this.service<SessionQueryService>("harness-session-query"),
-      spill: this.service<SpillStore>("harness-spill-store"),
+  ): Promise<number> {
+    let attachments = 0;
+    const owners: Record<string, () => unknown> = {
+      attachments: async () => {
+        attachments = await this.removeAttachments(id, ...args);
+      },
+      spill: () =>
+        this.service<SpillStore>("harness-spill-store")?.deleteSession(id, ...args),
+      interactions: () =>
+        this.readyService<InteractionService>("harness-interactions")
+          ?.deleteSession(id, ...args),
+      permission: () =>
+        this.readyService<PermissionPresetService>("harness-permissions")
+          ?.forgetSession(id, ...args),
+      deliverables: () =>
+        this.readyService<DeliverableService>("harness-deliverables")
+          ?.deleteSession(id, ...args),
+      schedules: () => this.scheduleService()?.deleteSession(id, ...args),
+      secrets: () =>
+        this.service<SessionSecretService>("harness-session-secrets")?.forget(id),
+      goals: () => this.service<GoalService>("harness-goals")?.forgetSession(id),
+      "goal-driver": () =>
+        this.service<GoalRoundDriverService>("harness-goal-round-driver")
+          ?.forgetSession(id),
+      "turn-tracking": () =>
+        this.service<TurnTrackingService>("harness-turn-tracking")
+          ?.forgetSession(id),
+      "session-query": () =>
+        this.service<SessionQueryService>("harness-session-query")
+          ?.forgetSession(id),
     };
+    for (const [name, remove] of Object.entries(owners)) {
+      try {
+        await remove();
+      } catch (error: unknown) {
+        const message = `Session deletion: owner "${name}" failed for "${id}"`;
+        log.warn(message, {
+          sessionId: id,
+          owner: name,
+          error: messageOf(error),
+        });
+        throw asHarnessError(error, message, "SessionDeletionError");
+      }
+    }
+    return attachments;
   }
 
-  private async citedElsewhere(
-    sessions: SessionLogService,
-    sessionId: string,
-    cited: Set<string>,
+  private async removeAttachments(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<number> {
+    const attachments = this.readyService<AttachmentService>("harness-attachments");
+    if (!attachments) return 0;
+    const cited = await this.citedBy(id, ...args);
+    // A row that cannot be read stops the delete: it may cite one of these.
+    const rows = cited.size > 0 ? await this.sessions().listSessions(...args) : [];
+    for (const row of rows) {
+      if (row.sessionId === id) continue;
+      for (const kept of await this.citedBy(row.sessionId, ...args)) {
+        cited.delete(kept);
+      }
+    }
+    let removed = 0;
+    for (const attachmentId of cited) {
+      if (await attachments.deleteUnscoped(attachmentId, ...args)) removed += 1;
+    }
+    await attachments.removeSessionView(id);
+    return removed;
+  }
+
+  private async citedBy(
+    id: string,
     ...args: MaybeContextualArg<any>[]
   ): Promise<Set<string>> {
-    const elsewhere = new Set<string>();
-    const rows = await sessions.listSessions(...args);
-    for (const row of rows) {
-      if (row.sessionId === sessionId) continue;
-      const history = await sessions.history(row.sessionId, ...args);
-      const ids = new Set<string>();
-      for (const event of history) {
-        if (event.type !== "user/message") continue;
-        collectAttachmentIds(event.payload, ids);
-      }
-      for (const id of ids) {
-        if (cited.has(id)) elsewhere.add(id);
-      }
+    const cited = new Set<string>();
+    for (const event of await this.sessions().history(id, ...args)) {
+      collectAttachmentIds(event.payload, cited);
     }
-    return elsewhere;
-  }
-
-  private async runCoreOwner(
-    name: string,
-    sessionId: string,
-    log: { warn: (message: string, meta?: object) => void },
-    task: () => Promise<void> | void
-  ): Promise<void> {
-    try {
-      await task();
-    } catch (error: unknown) {
-      log.warn(`Session deletion: owner "${name}" failed for "${sessionId}"`, {
-        sessionId,
-        owner: name,
-        error: messageOf(error),
-      });
-      throw asHarnessError(
-        error,
-        `Session deletion: owner "${name}" failed for "${sessionId}"`,
-        "SessionDeletionError"
-      );
-    }
+    return cited;
   }
 
   private async dispatchDeletedOwners(
     sessionId: string,
-    log: { warn: (message: string, meta?: object) => void },
+    log: DeletionLog,
     ...args: MaybeContextualArg<any>[]
   ): Promise<void> {
     const bus = this.service<EventBus>("harness-event-bus");
@@ -502,24 +417,9 @@ export class SessionDeletionService extends Service {
     }
   }
 
-  private async finishFromStepSeven(
-    sessionId: string,
-    session: Session | undefined,
-    log: { warn: (message: string, meta?: object) => void; debug: (message: string) => void },
-    ...args: MaybeContextualArg<any>[]
-  ): Promise<void> {
-    const registry = this.requireService<WorkspaceRegistry>(
-      "harness-workspace-registry"
-    );
-    await this.removeSessionFolderById(sessionId, session, ...args);
-    await registry.forgetSession(sessionId, ...args);
-    await this.announceDeleted(sessionId, log, ...args);
-    log.debug(`Finished deleting session "${sessionId}"`);
-  }
-
   private async announceDeleted(
     sessionId: string,
-    log: { warn: (message: string, meta?: object) => void },
+    log: DeletionLog,
     ...args: MaybeContextualArg<any>[]
   ): Promise<void> {
     const bus = this.service<EventBus>("harness-event-bus");
@@ -538,15 +438,13 @@ export class SessionDeletionService extends Service {
     }
   }
 
+  /** The canonical folder of the workspace of a conversation. */
   private async workspaceRootFor(
-    session: Session | undefined,
-    sessionId: string,
+    session: Session,
     ...args: MaybeContextualArg<any>[]
   ): Promise<string | undefined> {
-    const registry = this.requireService<WorkspaceRegistry>(
-      "harness-workspace-registry"
-    );
-    const workspaceId = session?.workspaceId?.trim();
+    const registry = this.registry();
+    const workspaceId = session.workspaceId?.trim();
     if (workspaceId) {
       try {
         return await registry.requireRoot(workspaceId);
@@ -554,62 +452,43 @@ export class SessionDeletionService extends Service {
         // Fall through to the registry membership record.
       }
     }
+    let root: string | undefined;
     try {
       const baseline = await registry.baseline(...args);
-      const item = baseline.items.find((row) =>
-        row.sessionIds.includes(sessionId)
-      );
-      if (item?.path) {
-        try {
-          return await registry.requireRoot(item.workspaceId);
-        } catch {
-          return item.path;
-        }
-      }
+      root = baseline.items.find((row) =>
+        row.sessionIds.includes(session.sessionId)
+      )?.path;
     } catch {
       // A registry without workspaces gives no folder.
     }
-    const tools = this.service<{
-      settings?: () => { workspaceRoot?: string };
-    }>("harness-tools");
     try {
-      const configured = tools?.settings?.().workspaceRoot;
-      if (typeof configured === "string" && configured.length > 0) {
-        return configured;
-      }
+      root ??= this.service<{
+        settings?: () => { workspaceRoot?: string };
+      }>("harness-tools")?.settings?.().workspaceRoot;
     } catch {
       // No configured tool root: nothing to remove.
     }
-    return undefined;
+    if (!root) return undefined;
+    return realpath(root).catch(() => resolve(root));
   }
 
   private async removeSessionFolder(
     session: Session,
     ...args: MaybeContextualArg<any>[]
   ): Promise<void> {
-    await this.removeSessionFolderById(session.sessionId, session, ...args);
-  }
-
-  private async removeSessionFolderById(
-    sessionId: string,
-    session: Session | undefined,
-    ...args: MaybeContextualArg<any>[]
-  ): Promise<void> {
-    const root = await this.workspaceRootFor(session, sessionId, ...args);
+    const { sessionId } = session;
+    const root = await this.workspaceRootFor(session, ...args);
     if (!root) return;
     const name = sessionFolderName(sessionId);
     if (!name || /^\.+$/.test(name)) return;
-    const resolvedRoot = resolve(root);
-    const folder = resolve(sessionWorkingDirectory(sessionId, resolvedRoot));
-    const sessions = this.requireService<SessionLogService>("harness-sessions");
-    const all = await sessions.listSessions(...args);
-    for (const row of all) {
+    // Two ids may give one folder name. None can be created while this one is marked.
+    for (const row of await this.sessions().listSessions(...args)) {
       if (row.sessionId === sessionId) continue;
       if (sessionFolderName(row.sessionId) !== name) continue;
-      const otherRoot = await this.workspaceRootFor(row, row.sessionId, ...args);
-      if (!otherRoot || resolve(otherRoot) === resolvedRoot) return;
+      const otherRoot = await this.workspaceRootFor(row, ...args);
+      if (!otherRoot || otherRoot === root) return;
     }
-    let current = resolvedRoot;
+    let current = root;
     let last: Stats | undefined;
     for (const part of [".harness", "sessions", name]) {
       current = join(current, part);
@@ -623,7 +502,7 @@ export class SessionDeletionService extends Service {
       if (last.isSymbolicLink()) return;
     }
     if (!last?.isDirectory()) return;
-    await rm(folder, { recursive: true, force: true });
+    await rm(sessionWorkingDirectory(sessionId, root), { recursive: true, force: true });
   }
 
   private async deletionAllowed(): Promise<boolean> {
@@ -635,6 +514,14 @@ export class SessionDeletionService extends Service {
     } catch {
       return false;
     }
+  }
+
+  private sessions(): SessionLogService {
+    return this.requireService<SessionLogService>("harness-sessions");
+  }
+
+  private registry(): WorkspaceRegistry {
+    return this.requireService<WorkspaceRegistry>("harness-workspace-registry");
   }
 
   private requireService<T>(key: string): T {
@@ -657,12 +544,12 @@ export class SessionDeletionService extends Service {
     }
   }
 
-  private readyService<T extends SessionOwnerService>(key: string): T | undefined {
+  /** An owner that has its storage; one that never started keeps nothing. */
+  private readyService<T extends { readonly adapterAlias?: string | undefined }>(
+    key: string
+  ): T | undefined {
     const found = this.service<T>(key);
-    if (!found) return undefined;
-    const alias = (found as unknown as { adapterAlias?: string }).adapterAlias;
-    if (alias === undefined) return undefined;
-    return found;
+    return found?.adapterAlias === undefined ? undefined : found;
   }
 
   /** The schedule service is bound to its task handler rather than a service key. */

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { expose } from "@decaf-ts/for-nest";
 import { Interaction, PermissionSelection } from "../../core/interaction/models";
 import { Schedule, ScheduleDelivery } from "../../core/schedule/models";
+import { DeletedSession } from "../../core/session/models";
 import { WorkspaceRecord, WorkspaceRegistryState } from "../../core/workspace/models";
 import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";
@@ -148,13 +149,14 @@ import { TurnTrackingService } from "../../core/session/turnTracking";
 import type { HarnessBundle, BundleContext } from "../types";
 import { resolveHarnessSourceRoot } from "./source";
 
-// These rows are written only by their services (mode, interactions, schedules, workspaces);
+// These rows are written only by their services (mode, interactions, schedules, workspaces, log);
 // no screen uses their generated CRUD routes, so those routes stay closed.
 for (const model of [
   Interaction,
   PermissionSelection,
   Schedule,
   ScheduleDelivery,
+  DeletedSession,
   WorkspaceRecord,
   WorkspaceRegistryState,
 ]) {

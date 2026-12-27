@@ -68,6 +68,7 @@ flowchart LR
 | --- | --- |
 | forks and rewinds of it | each has its own copy of the events, and is a conversation of the user. Its fork mark stays; it moves to the first level of the list |
 | the files the agent wrote, a worktree and its branch | they are the work of the user |
+| a one-way hash of its id | so that a late write for it is refused after a restart too; neither the id nor any text can be read from it |
 | cost rows and the activity trail | money already spent, and a trail that only grows; neither has the text of the conversation |
 | memories the agent kept, tasks and projects that name it | they have a life of their own; a dead link shows nothing |
 | what a CLI (Claude Code, Codex) keeps of its own session, and exported files | they are of another program, or of the user |
