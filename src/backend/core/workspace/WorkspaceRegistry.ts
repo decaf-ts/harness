@@ -1186,8 +1186,8 @@ export class WorkspaceRegistry extends Service {
 
   /**
    * @description Record the conversations of one delete before anything is removed
-   * @summary One write names them and leaves every one of them archived; none can be
-   * unarchived from then on. They stay named until {@link forgetSession}.
+   * @summary One write names them and leaves every one of them archived, with no pin or
+   * unread mark; none can be unarchived from then on. They stay named until {@link forgetSession}.
    * @param {readonly DeletingSession[]} sessions - each conversation with its parent.
    * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
    * @return {Promise<void>}
@@ -1208,6 +1208,8 @@ export class WorkspaceRegistry extends Service {
         archivedSessionIds: [
           ...new Set([...snapshot.archivedSessionIds, ...ids]),
         ],
+        pinnedSessionIds: snapshot.pinnedSessionIds.filter((id) => !ids.has(id)),
+        unreadSessionIds: snapshot.unreadSessionIds.filter((id) => !ids.has(id)),
         deletingSessions: [
           ...snapshot.deletingSessions.filter((row) => !ids.has(row.sessionId)),
           ...sessions,

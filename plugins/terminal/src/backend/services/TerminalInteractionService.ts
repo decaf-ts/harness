@@ -167,7 +167,7 @@ export class TerminalInteractionService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalInteraction>} the persisted pending row.
    * @throws {TerminalError} when the session id is missing.
-   * @throws {SessionNotFoundError} `404` when the conversation does not exist or was deleted; no row is stored.
+   * @throws {SessionNotFoundError} `404` when the conversation does not exist or was deleted; no row is left.
    */
   async create(
     input: TerminalInteractionCreateInput,
@@ -198,15 +198,21 @@ export class TerminalInteractionService extends Service {
     });
     const created = await this.repo().create(row, ...args);
     const entry = this.pendingEntry(created);
-    await this.appendEvent(
-      created.kind === "approval" ? "terminal/approval" : "terminal/question",
-      created,
-      ...args
-    );
+    try {
+      await this.appendEvent(
+        created.kind === "approval" ? "terminal/approval" : "terminal/question",
+        created,
+        ...args
+      );
+    } catch (error: unknown) {
+      // Nobody can answer what the conversation does not have, as when it is deleted meanwhile.
+      this.cleanup(entry);
+      await this.repo().delete(created.id, ...args);
+      throw error;
+    }
     log.info(`Opened terminal ${created.kind} interaction "${created.id}"`, {
       sessionId: created.sessionId,
     });
-    void entry;
     return created;
   }
 

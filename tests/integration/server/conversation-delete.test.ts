@@ -1974,6 +1974,21 @@ describe("conversation delete", () => {
       content: "leaving",
     });
     const question = { questions: [{ id: "w", question: "WINDOW_TEXT?" }] };
+    // Closed between the check and the event: the row does not stay.
+    const originalAppend = sessions.append;
+    sessions.append = async () => {
+      throw new Error("closed meanwhile");
+    };
+    try {
+      expect(
+        await statusOf(
+          terminal.create({ sessionId, kind: "question", payload: question, timeoutMs: 0 })
+        )
+      ).not.toBe("accepted");
+    } finally {
+      sessions.append = originalAppend;
+    }
+    expect(filesMentioning(dataRoot, "WINDOW_TEXT")).toEqual([]);
     const answers: Record<string, unknown> = {};
     const originalDelete = sessions.deleteSession;
     sessions.deleteSession = async (id: string, ...all: any[]) => {
@@ -2057,6 +2072,55 @@ describe("conversation delete", () => {
     const permissions = await libService<any>("harness-permissions");
     await permissions.select("not-created-yet", "ask");
     expect(await permissions.current("not-created-yet")).toBe("ask");
+  });
+
+  it("C19c lets nobody take the conversation back while its children are being stopped", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("takeback");
+    const sessions = await libService<any>("harness-sessions");
+    const registry = await libService<any>("harness-workspace-registry");
+    const agents = await libService<any>("harness-agents");
+    const parent = await createSession("Taken back", workspace.workspaceId);
+    const { sessionId: child } = await sessions.createSession({
+      title: "Child",
+      origin: "subagent",
+      parentSessionId: parent,
+      workspaceId: workspace.workspaceId,
+    });
+    const originalArchive = registry.archiveSession;
+    const originalRecord = registry.recordDeletion;
+    let turn: unknown;
+    registry.archiveSession = async (id: string, ...all: any[]) => {
+      if (id === child) {
+        // The parent is archived and waited for; it is not recorded yet.
+        await registry.unarchiveSession(parent);
+        await registry.pinSession(parent);
+        await registry.markUnread(parent);
+        turn = await statusOf(agents.runTurn(parent, "go on", {}));
+      }
+      return originalArchive.apply(registry, [id, ...all]);
+    };
+    registry.recordDeletion = async (...all: any[]) => {
+      await originalRecord.apply(registry, all);
+      throw new Error("stopped after the record");
+    };
+    try {
+      expect(
+        (await call("DELETE", `/sessions/${parent}?stopActivity=true`)).status
+      ).toBeGreaterThanOrEqual(400);
+    } finally {
+      registry.archiveSession = originalArchive;
+      registry.recordDeletion = originalRecord;
+    }
+    expect(turn).toBe(409);
+    expect(await sessions.history(parent)).toEqual([]);
+    const baseline = await registry.baseline();
+    expect(baseline.archivedSessionIds).toEqual(expect.arrayContaining([parent, child]));
+    expect(baseline.pinnedSessionIds).not.toContain(parent);
+    expect(baseline.unreadSessionIds).not.toContain(parent);
+    expect(await statusOf(registry.unarchiveSession(parent))).toBe(409);
+    expect((await call("DELETE", `/sessions/${parent}?stopActivity=true`)).status).toBe(200);
+    expect(filesMentioning(dataRoot, parent)).toEqual([]);
   });
 
   it("C20 deletes a parent and its child asked for at once, and leaves nothing", async () => {

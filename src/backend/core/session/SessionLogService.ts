@@ -391,8 +391,8 @@ export class SessionLogService extends Service {
   /**
    * @description Mark a conversation as being deleted
    * @summary Called by {@link SessionDeletionService} before it archives the
-   * conversation. From then on a new fork of it, a new conversation it would
-   * delegate to, and a new conversation with the same session folder are
+   * conversation. From then on a new turn, a new fork of it, a new conversation
+   * it would delegate to, and a new conversation with the same session folder are
    * refused; a fork that already runs is waited for, so its copy is whole.
    * @param {string} sessionId - conversation being deleted.
    * @return {Promise<function(): void>} a disposer that clears the mark when the attempt settles.
@@ -1621,13 +1621,14 @@ export class SessionLogService extends Service {
   /**
    * @description Register an in-flight turn's abort controller
    * @summary The agent loop registers every turn, whoever started it, so a stop or a
-   * rewind reaches it. The returned
+   * rewind reaches it. No turn begins on a conversation being deleted. The returned
    * disposer unregisters the controller when the turn settles; calling it more
    * than once is a no-op.
    * @param {string} sessionId - the session running the turn.
    * @param {AbortController} controller - the turn's controller.
    * @param {string} [inputId] - id of the message that opened the turn, to stop it by name.
    * @return {function(): void} an idempotent release callback.
+   * @throws {HarnessError} `409` while the conversation is being deleted, `404` after.
    * @method
    * @memberOf SessionLogService
    */
@@ -1637,6 +1638,8 @@ export class SessionLogService extends Service {
     inputId?: string
   ): () => void {
     this.assertSessionId(sessionId);
+    this.assertNotDeleted(sessionId);
+    this.assertNotDeleting(sessionId);
     let controllers = this.turnControllers.get(sessionId);
     if (!controllers) {
       controllers = new Map<AbortController, string | undefined>();
