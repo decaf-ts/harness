@@ -122,7 +122,7 @@ export const Streamed: Story = {
     await waitFor(() => {
       expect(canvasElement.querySelector('[data-testid="agentic-status"]')?.getAttribute('data-status')).toBe('done');
       expect(canvasElement.querySelectorAll('[data-testid="agentic-delegation"]')).toHaveLength(2);
-      expect(canvasElement.querySelector('[data-testid="agentic-usage"]')?.textContent).toContain('1240');
+      expect(canvasElement.querySelector('[data-testid="agentic-usage"]')?.textContent).toContain('1,240');
       expect(canvasElement.querySelector('[data-testid="agentic-budget-exceeded"]')).not.toBeNull();
       expect(canvasElement.querySelector('[data-testid="agentic-warning"]')?.textContent).toContain(
         'Budget guardrail at 80%.'

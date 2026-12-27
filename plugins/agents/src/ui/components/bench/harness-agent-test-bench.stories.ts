@@ -111,7 +111,7 @@ export const RunResult: Story = {
     await userEvent.click(canvasElement.querySelector('[data-testid="agents-bench-run"] button') as HTMLButtonElement);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="agents-bench-result"]')).not.toBeNull());
     expect(canvasElement.querySelector('[data-testid="agents-bench-output"]')?.textContent).toContain('Ticket classified as billing');
-    expect(canvasElement.querySelector('[data-testid="agents-bench-meta"]')?.textContent).toContain('openai / gpt-5-mini');
+    expect(canvasElement.querySelector('[data-testid="agents-bench-meta"]')?.textContent).toContain('gpt-5-mini, by openai');
   },
 };
 

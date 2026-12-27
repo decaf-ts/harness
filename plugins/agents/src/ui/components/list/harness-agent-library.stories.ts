@@ -140,12 +140,12 @@ export const NewProfile: Story = {
   name: 'New profile',
   decorators: [withEmpty(true)],
   play: async ({ canvasElement }) => {
-    const empty = await waitFor(() => {
-      const node = canvasElement.querySelector('[data-testid="agents-empty-new"] button') as HTMLButtonElement | null;
+    // The empty state draws no button of its own: the New agent button of the title line is the one there is.
+    await waitFor(() => {
+      const node = canvasElement.querySelector('[data-testid="agents-empty"]') as HTMLElement | null;
       expect(node).not.toBeNull();
-      return node as HTMLButtonElement;
+      expect(node!.querySelector("button")).toBeNull();
     });
-    await userEvent.click(empty);
   },
   render: (args) => ({
     props: args,
