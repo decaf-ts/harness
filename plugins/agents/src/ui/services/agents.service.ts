@@ -25,7 +25,8 @@ import type {
 import { TranslateService } from "@ngx-translate/core";
 import type { AgentApprovalHeaders, AgentToolView } from "../../shared/contracts.js";
 import { groupAgents } from "../helpers/list";
-import { reasonOf } from "../helpers/values";
+import { reasonOf, sentence } from "../helpers/values";
+import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
 
 /** Outcome of the last save of an agent. */
@@ -99,6 +100,7 @@ export class DcfHarnessAgentsService {
   /** Changes of the queue or refused since the last read: recomputes the rows on screen. */
   private readonly tick = signal(0);
   private readonly failures = new Map<string, string>();
+  private readonly refusedFields = new Map<string, string>();
   private loadTurn = 0;
   private inFlight?: Promise<void>;
   private loaded = false;
@@ -204,7 +206,7 @@ export class DcfHarnessAgentsService {
         this.selectedId.set(this.ordered()[0]?.id ?? "");
     } catch (error: unknown) {
       if (turn !== this.loadTurn) return;
-      this.loadError.set(reasonOf(error));
+      this.loadError.set(sentence(reasonOf(error, this.translate)));
     } finally {
       if (turn === this.loadTurn) this.loading.set(false);
     }
@@ -304,7 +306,7 @@ export class DcfHarnessAgentsService {
       this.refreshChatAgents();
       return true;
     } catch (error: unknown) {
-      const reason = reasonOf(error);
+      const reason = sentence(reasonOf(error, this.translate));
       const field = ["name", "role", "description"].find((name) => reason.startsWith(`${name} `)) ?? "";
       this.create.set({ ...this.create(), busy: false, field, text: reason });
       return false;
@@ -330,6 +332,11 @@ export class DcfHarnessAgentsService {
     }
     if (!Object.keys(diff).length) return;
     this.supersede(id, diff);
+    const refused = this.localRefusal(diff);
+    if (refused) {
+      this.keepRefused(id, diff, refused.field, refused.message);
+      return;
+    }
     this.setSave(id, { saving: true, error: "", field: "" });
     this.tick.update((turn) => turn + 1);
     void this.queue.push(this.queueKey(id), diff, (next) => this.update(id, next), {
@@ -368,6 +375,11 @@ export class DcfHarnessAgentsService {
   retry(id: string): void {
     const refused = this.failed()[id];
     if (!refused || !Object.keys(refused).length) return;
+    const local = this.localRefusal(refused);
+    if (local) {
+      this.keepRefused(id, refused, local.field, local.message);
+      return;
+    }
     this.failed.update((all) => {
       const rest = { ...all };
       delete rest[id];
@@ -415,9 +427,9 @@ export class DcfHarnessAgentsService {
     } catch (error: unknown) {
       const current = this.rows().find((row) => row.id === id);
       if ((error as { code?: number } | null)?.code === 422 && !(current?.persona ?? "").trim()) {
-        this.fieldRefusal.set({ agentId: id, field: "persona", message: reasonOf(error) });
+        this.fieldRefusal.set({ agentId: id, field: "persona", message: sentence(reasonOf(error, this.translate)) });
       } else {
-        this.setActionError(id, reasonOf(error));
+        this.setActionError(id, sentence(reasonOf(error, this.translate)));
       }
     } finally {
       this.setAction(id, { publishing: false });
@@ -436,7 +448,7 @@ export class DcfHarnessAgentsService {
     try {
       await withinLimit(this.transport.remove(id));
     } catch (error: unknown) {
-      this.setActionError(id, reasonOf(error));
+      this.setActionError(id, sentence(reasonOf(error, this.translate)));
       return false;
     }
     const ordered = this.ordered();
@@ -601,7 +613,7 @@ export class DcfHarnessAgentsService {
       return true;
     } catch (error: unknown) {
       await this.needsApproval(error, () => void this.restore(id, revision));
-      this.setActionError(id, reasonOf(error));
+      this.setActionError(id, sentence(reasonOf(error, this.translate)));
       return false;
     }
   }
@@ -654,6 +666,34 @@ export class DcfHarnessAgentsService {
     });
   }
 
+  /** Known limits checked before sending, with the sentence of the page. */
+  private localRefusal(change: UpdateAgentProfileRequest): { readonly field: string; readonly message: string } | null {
+    if (!Object.prototype.hasOwnProperty.call(change, "maxTokens")) return null;
+    const value = change.maxTokens;
+    if (value === null || value === undefined) return null;
+    const min = AGENT_PROFILE_LIMITS.maxTokens.min;
+    const max = AGENT_PROFILE_LIMITS.maxTokens.max;
+    if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+      return { field: "maxTokens", message: this.translate.instant("agents.field.maxTokensWhole") };
+    }
+    if (value < min) {
+      return { field: "maxTokens", message: this.translate.instant("agents.field.maxTokensMin") };
+    }
+    if (value > max) {
+      return { field: "maxTokens", message: this.translate.instant("agents.field.maxTokensMax", { max }) };
+    }
+    return null;
+  }
+
+  /** Keeps a refused change on screen with its field and sentence, without asking the server. */
+  private keepRefused(id: string, patch: UpdateAgentProfileRequest, field: string, message: string): void {
+    this.failed.update((all) => ({ ...all, [id]: { ...(all[id] ?? {}), ...patch } }));
+    this.failures.set(id, message);
+    this.refusedFields.set(id, field);
+    this.setSave(id, { saving: false, error: message, field });
+    this.tick.update((turn) => turn + 1);
+  }
+
   /** A newer value replaces what was refused for the same fields. */
   private supersede(id: string, change: UpdateAgentProfileRequest): void {
     const refused = this.failed()[id];
@@ -671,7 +711,7 @@ export class DcfHarnessAgentsService {
   /** Keeps a refused change on screen, with its reason. */
   private keepFailed(id: string, patch: UpdateAgentProfileRequest, error: unknown): void {
     this.failed.update((all) => ({ ...all, [id]: { ...(all[id] ?? {}), ...patch } }));
-    this.failures.set(id, reasonOf(error));
+    this.failures.set(id, sentence(reasonOf(error, this.translate)));
   }
 
   /** The notice once nothing waits: the refusal still there, or nothing. */
@@ -679,7 +719,11 @@ export class DcfHarnessAgentsService {
     const refused = this.failed()[id];
     const error = refused ? (this.failures.get(id) ?? "") : "";
     if (!refused) this.failures.delete(id);
-    const field = error ? (Object.keys(refused ?? {}).find((name) => error.startsWith(`${name} `)) ?? "") : "";
+    const known = this.refusedFields.get(id);
+    const field = error
+      ? (Object.keys(refused ?? {}).find((name) => error.startsWith(`${name} `)) ??
+        (known && refused && known in refused ? known : ""))
+      : "";
     this.setSave(id, { saving: false, error, field });
     this.tick.update((turn) => turn + 1);
   }
@@ -743,6 +787,7 @@ export class DcfHarnessAgentsService {
       delete next[id];
       return next;
     });
+    this.refusedFields.delete(id);
     if (this.fieldRefusal()?.agentId === id) this.fieldRefusal.set(null);
   }
 }

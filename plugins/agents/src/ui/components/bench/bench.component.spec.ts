@@ -156,6 +156,12 @@ describe("the test window", () => {
     expect(byId("agents-bench-error")!.textContent).toContain("rate limited");
     expect(byId("agents-bench-input")!.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("Try again.");
     expect(button("agents-bench-run").disabled).toBe(false);
+    // The browser text of no answer is shown as the translated sentence.
+    transport['test'].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await type(message, "No answer.");
+    button("agents-bench-run").click();
+    await until(() => expect(byId("agents-bench-error")!.textContent).toContain("The server did not answer."));
+    expect(byId("agents-bench-error")!.textContent).not.toContain("Failed to fetch");
   });
 
   it("C59 ignores the answer of a run after the window closed and keeps Run off until it settles", async () => {

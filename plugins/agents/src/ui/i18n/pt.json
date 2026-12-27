@@ -65,7 +65,10 @@
       "memory": "Notas",
       "memoryHelp": "Fatos que o agente deve lembrar. Entram depois das instruções.",
       "handoff": "Handoff",
-      "handoffHelp": "O que o agente deve devolver ao terminar. Entra depois das notas."
+      "handoffHelp": "O que o agente deve devolver ao terminar. Entra depois das notas.",
+      "maxTokensWhole": "Use um número inteiro.",
+      "maxTokensMin": "Use um número maior que zero.",
+      "maxTokensMax": "No máximo {max} tokens."
     },
     "model": {
       "provider": "Provedor",

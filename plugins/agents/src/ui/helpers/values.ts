@@ -33,25 +33,51 @@ export function initialsOf(name: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-/**
- * @description Readable reason of a refused request
- * @param {unknown} error - what the request rejected with.
- * @return {string} the text the screen shows.
- * @function reasonOf
- */
-export function reasonOf(error: unknown): string {
-  return harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "");
+/** Anything that turns a translation key into text. */
+export interface Translator {
+  instant(key: string, params?: Record<string, unknown>): string;
 }
 
 /** What the browsers and the time limit say when the server did not answer. */
 const NO_ANSWER = /failed to fetch|networkerror|load failed|fetch failed|did not answer in \d+ seconds/i;
 
 /**
- * @description Whether a reason means the server did not answer
- * @param {string} reason - readable reason of a failed request.
- * @return {boolean} true for the raw browser texts of no answer.
- * @function isNoAnswerReason
+ * @description Readable reason of a refused request, as one sentence
+ * @summary The browser text of no answer becomes the translated sentence of the settings; every
+ * other reason keeps the server text and ends with one full stop.
+ * @param {unknown} error - what the request rejected with.
+ * @param {Translator} [translate] - translator of the page, for the no-answer sentence.
+ * @return {string} the text the screen shows.
+ * @function reasonOf
  */
-export function isNoAnswerReason(reason: string): boolean {
-  return NO_ANSWER.test(reason);
+export function reasonOf(error: unknown, translate?: Translator): string {
+  const raw = harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "").trim();
+  if (!raw) return "";
+  if (NO_ANSWER.test(raw)) return translate ? translate.instant("settings.failure.offline") : raw;
+  return raw;
+}
+
+/**
+ * @description A reason as one sentence ending with one full stop
+ * @param {string} text - readable reason.
+ * @return {string} the text with one full stop at its end; empty stays empty.
+ * @function sentence
+ */
+export function sentence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/**
+ * @description Read a number of a library field event, at least a minimum, or the fallback
+ * @param {unknown} value - field event or bare value.
+ * @param {number} fallback - value when the number is absent or too small.
+ * @param {number} [min] - smallest accepted number; 1 by default.
+ * @return {number} the whole number.
+ * @function numberOf
+ */
+export function numberOf(value: unknown, fallback: number, min = 1): number {
+  const parsed = Number(textOf(value));
+  return Number.isFinite(parsed) && parsed >= min ? Math.trunc(parsed) : fallback;
 }

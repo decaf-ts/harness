@@ -51,7 +51,8 @@ import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import { initialsOf, textOf, isNoAnswerReason } from "../../helpers/values";
+import { retryAlertButtons } from "../../helpers/actions";
+import { initialsOf, textOf } from "../../helpers/values";
 import { followTheme } from "../../helpers/theme";
 import { DcfHarnessAgentsService, type AgentWindowKind } from "../../services/agents.service";
 import { DcfHarnessAgentsBenchComponent } from "../bench/bench.component";
@@ -203,6 +204,11 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     control: this.resolvedTheme().rowControl,
   }));
   /** Theme of the last row of a section: no line below. */
+  protected readonly rowFirstTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
+    root: this.resolvedTheme().rowFirst,
+    control: this.resolvedTheme().rowControl,
+  }));
+  /** Theme of the last row of a section: no bottom padding and no line below. */
   protected readonly rowLastTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
     root: this.resolvedTheme().rowLast,
     control: this.resolvedTheme().rowControl,
@@ -353,23 +359,15 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     return save.field === field ? save.error : "";
   }
 
-  /** Reason of a failed request in the language of the page: no answer is the translated sentence. */
-  protected noticeReason(message: string): string {
-    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
-  }
-
   /** Retry of a failed save, at the end of its alert line. */
   protected saveRetryButtons(agentId: string) {
-    return [
-      {
-        text: this.translate.instant("settings.retry"),
-        fill: "outline" as const,
-        handler: (): boolean => {
-          this.state.retry(agentId);
-          return false;
-        },
-      },
-    ];
+    return retryAlertButtons(this.translate, () => this.state.retry(agentId));
+  }
+
+  /** Saves the instructions: on leaving the field or with Ctrl/Cmd+S. */
+  protected savePersona(): void {
+    if (!this.agent()) return;
+    this.patchField("persona", this.personaEditor()?.value() ?? "");
   }
 
   /** Publish the draft. */

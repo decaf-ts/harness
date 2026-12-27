@@ -76,7 +76,7 @@ const settle = async (): Promise<void> => {
 };
 
 async function mount(): Promise<void> {
-  rows = [draft("Draft persona")];
+  rows = [draft("Draft persona"), { ...draft("Beta persona"), id: "b", name: "Beta" }];
   const versions = [version(1, "First persona", 1_000), version(2, "Published persona", 2_000)];
   transport = fakeAgentsTransport(rows, { versions });
   TestBed.resetTestingModule();
@@ -160,5 +160,42 @@ describe("the versions window", () => {
     expect(byId("agents-versions-diff")).not.toBeNull();
     expect(byId("agents-version-2")).not.toBeNull();
     expect(byId("agents-versions-error")).toBeNull();
+  });
+
+  it("S5 translates the browser no-answer text in the versions window", async () => {
+    await mount();
+    button("agents-menu").click();
+    await until(() => expect(byId("agents-versions")).not.toBeNull());
+    transport["versions"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    find<HTMLElement>('[data-testid="agents-versions"]')!.click();
+    await until(() => expect(byId("agents-versions-error")).not.toBeNull());
+    expect(byId("agents-versions-error")!.textContent).toContain("The server did not answer.");
+    expect(byId("agents-versions-error")!.textContent).not.toContain("Failed to fetch");
+  });
+
+  it("S4 ignores a late list of the versions of the agent that is no longer on screen", async () => {
+    let answerA!: (list: unknown[]) => void;
+    await mount();
+    transport["versions"].mockImplementationOnce(
+      () => new Promise((resolve) => (answerA = resolve as never))
+    );
+    button("agents-menu").click();
+    await until(() => expect(byId("agents-versions")).not.toBeNull());
+    find<HTMLElement>('[data-testid="agents-versions"]')!.click();
+    await settle();
+    // Another agent is chosen and its window opened while the list of the first is still on its way.
+    find<HTMLButtonElement>('[data-testid="agents-row-b"] button')!.click();
+    await settle();
+    transport["versions"].mockResolvedValueOnce([
+      { ...version(2, "Beta persona", 2_000), id: "b:v5", agentProfileId: "b", revision: 5 },
+    ]);
+    button("agents-menu").click();
+    await until(() => expect(byId("agents-versions")).not.toBeNull());
+    find<HTMLElement>('[data-testid="agents-versions"]')!.click();
+    await until(() => expect(byId("agents-versions-diff")).not.toBeNull());
+    answerA([{ ...version(1, "Alpha old", 1_000), id: "a:v9", revision: 9 }]);
+    await settle();
+    expect(all('[data-testid^="agents-version-"]').map((row) => row.getAttribute("data-testid"))).toContain("agents-version-5");
+    expect(all('[data-testid^="agents-version-"]').map((row) => row.getAttribute("data-testid"))).not.toContain("agents-version-9");
   });
 });

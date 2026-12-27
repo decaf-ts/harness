@@ -39,7 +39,6 @@ import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import {
   DcfHarnessApprovalService,
   HARNESS_PAGE_UPDATES,
-  harnessErrorMessage,
   isRefusedRead,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
@@ -53,7 +52,7 @@ import type {
 } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessApprovalQuestionComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
-import { initialsOf } from "../../helpers/values";
+import { initialsOf, reasonOf, textOf } from "../../helpers/values";
 import {
   agenticStatusKey,
   buildDelegationTree,
@@ -105,6 +104,7 @@ const ZERO_USAGE: AgenticRunUsage = { inputTokens: 0, outputTokens: 0, totalToke
 export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   /** Theme slots of the team-run screen. */
   readonly theme: IHarnessRunTheme = harnessRunTheme;
+  protected readonly textOf = textOf;
   /** The library card draws its body without an inset where the rows have their own. */
   readonly cardTheme = { bodyWrap: (): string => "", bodyContent: "" };
   private readonly translate = inject(TranslateService, { optional: true });
@@ -229,15 +229,6 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
     return `${this.uid}-${key}`;
   }
 
-  /** Value of a library field event or bare value, as text. */
-  valueOf(value: unknown): string {
-    const raw =
-      value && typeof value === "object" && "value" in (value as Record<string, unknown>)
-        ? (value as { value?: unknown }).value
-        : value;
-    return raw === null || raw === undefined ? "" : String(raw);
-  }
-
   /** Select options of the orchestrator: every agent profile. */
   agentOptions(): Array<{ value: string; text: string }> {
     return this.agents().map((agent) => ({ value: agent.id, text: agent.name }));
@@ -313,7 +304,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
         this.starting.set(false);
         if (await this.approval.request(failure, () => this.transport.approvalAccess(), () => this.start())) return;
         this.streamState.set("error");
-        this.error.set(this.reasonOf(failure));
+        this.error.set(reasonOf(failure, this.translate ?? undefined));
       });
   }
 
@@ -330,7 +321,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
       })
       .catch((failure: unknown) => {
         this.canceling.set(false);
-        this.error.set(this.reasonOf(failure));
+        this.error.set(reasonOf(failure, this.translate ?? undefined));
       });
   }
 
@@ -353,9 +344,6 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
       .catch(() => undefined);
   }
 
-  private reasonOf(error: unknown): string {
-    return harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "");
-  }
 
   private async loadTeam(teamId: string): Promise<void> {
     try {
@@ -365,7 +353,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
     } catch (error: unknown) {
       this.teamName.set(undefined);
       if (this.teamId() === teamId) this.teamId.set(undefined);
-      this.error.set(this.reasonOf(error));
+      this.error.set(reasonOf(error, this.translate ?? undefined));
     }
   }
 
@@ -376,7 +364,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
       this.agents.set(agents);
       if (!this.orchestratorId() && agents.length) this.orchestratorId.set(agents[0].id);
     } catch (error: unknown) {
-      this.error.set(this.reasonOf(error));
+      this.error.set(reasonOf(error, this.translate ?? undefined));
     } finally {
       this.loadingAgents.set(false);
     }
@@ -513,7 +501,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
           if (closed) return;
           this.loadingConversation.set(false);
           this.streamState.set("error");
-          this.error.set(this.reasonOf(error));
+          this.error.set(reasonOf(error, this.translate ?? undefined));
           if (isRefusedRead(error)) {
             this.approvals.set([]);
             reading = false;

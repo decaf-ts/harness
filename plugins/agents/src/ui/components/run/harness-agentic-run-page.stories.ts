@@ -80,8 +80,7 @@ function streamProviders(frames: AgenticRunEventFrame[], overrides: Record<strin
   ];
 }
 
-// `valueOf` is a method of the component and would clash with `Object.valueOf` in the typed args.
-type Args = Omit<DcfHarnessAgentsRunComponent, 'valueOf'>;
+type Args = DcfHarnessAgentsRunComponent;
 
 const meta: Meta<Args> = {
   title: 'Libraries/Harness/Agentic Run',

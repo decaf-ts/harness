@@ -65,7 +65,10 @@
       "memory": "Notes",
       "memoryHelp": "Facts the agent must remember. They go after the instructions.",
       "handoff": "Handoff",
-      "handoffHelp": "What the agent must give back at the end. It goes after the notes."
+      "handoffHelp": "What the agent must give back at the end. It goes after the notes.",
+      "maxTokensWhole": "Use a whole number.",
+      "maxTokensMin": "Use a number greater than zero.",
+      "maxTokensMax": "At most {max} tokens."
     },
     "model": {
       "provider": "Provider",
