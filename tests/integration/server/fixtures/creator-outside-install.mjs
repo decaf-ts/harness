@@ -5,7 +5,6 @@
  * then fails a `harness_plugins` update; `restarted`, a second process on the same folder, calls the plugin. Each
  * prints one JSON line.
  */
-/* global process */
 const [home, scenario = "console"] = process.argv.slice(2);
 const token = "scaffold-approval-token-000000";
 Object.assign(process.env, { HARNESS__HOME: home, HARNESS__LLM__PROVIDER: "mock", HARNESS__APPROVAL__TOKEN: token });
