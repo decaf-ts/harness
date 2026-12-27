@@ -124,7 +124,7 @@ The desktop app for Linux opens Decaf Harness in its own window, with no reposit
 ```bash
 npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
 node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
-npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb
+node desktop/scripts/build-deb.mjs   # builds decaf-harness_<version>_amd64.deb
 sudo apt install ./decaf-harness_<version>_amd64.deb
 ```
 
