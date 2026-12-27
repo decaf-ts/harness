@@ -26,6 +26,14 @@ const EXTRACTED_FOLDERS: Record<string, string[]> = {
   "src/ui/harness/workspaces/harness-workspaces-page": [
     "src/ui/harness/workspaces/harness-new-workspace-dialog",
   ],
+  "plugins/workspaces/src/ui/components/list": [
+    "plugins/workspaces/src/ui/components/row",
+    "plugins/workspaces/src/ui/components/filter",
+    "plugins/workspaces/src/ui/components/folder",
+    "plugins/workspaces/src/ui/components/pinned",
+    "plugins/workspaces/src/ui/components/conversations",
+    "plugins/workspaces/src/ui/components/archive-dialog",
+  ],
 };
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
