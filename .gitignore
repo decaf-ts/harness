@@ -38,6 +38,12 @@
 .*.harness-*.mjs
 # the built client page served by remote control (`npm run build:client`)
 /build/
+# desktop app: packed server, downloads of the checks, splash build and Rust output
+/desktop/pack
+/desktop/.cache
+/desktop/splash/dist
+/desktop/src-tauri/target
+/desktop/**/node_modules
 # built plugin artifacts are produced by `npm run build:plugins`
 /plugins/*/lib
 /plugins/*/dist

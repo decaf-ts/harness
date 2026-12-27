@@ -4,10 +4,11 @@
  * server build, opens the local page on the first free port of 17480 to 17489
  * and prints one `ready` line with the port it really bound.
  *
- * Standard output carries only the JSON lines the shell reads (`ready`); log
- * output goes to standard error. The end of standard input means close: the
- * process sends itself `SIGTERM`, which `closeOnSignal` turns into an orderly
- * shutdown of turns, commands and the server, and ends with code 0.
+ * Standard output carries only the JSON lines the shell reads (`ready` and
+ * `settings`); log output goes to standard error. The end of standard input
+ * means close: the process sends itself `SIGTERM`, which `closeOnSignal` turns
+ * into an orderly shutdown of turns, commands and the server, and ends with
+ * code 0.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -92,4 +93,10 @@ process.stdin.on("close", () => {
   process.kill(process.pid, "SIGTERM");
 });
 process.stdout.write(`${JSON.stringify({ event: "ready", port: server.port })}\n`);
+// The desktop choices go to the shell as a `settings` line now and after every save.
+const { Service } = await import("@decaf-ts/core");
+const generalSettings = Service.get("harness-general-settings");
+await generalSettings.attachDesktopSettings(({ closeToTray, startWithComputer }) => {
+  process.stdout.write(`${JSON.stringify({ event: "settings", closeToTray, startWithComputer })}\n`);
+});
 await closing;
