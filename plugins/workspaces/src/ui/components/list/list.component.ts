@@ -244,7 +244,6 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   handleToggleSearch(): void {
     if (this.store.searchExpanded()) {
       this.store.closeSearch();
-      this.store.searchExpanded.set(false);
       return;
     }
     this.store.searchExpanded.set(true);

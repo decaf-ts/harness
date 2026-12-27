@@ -37,7 +37,7 @@
           </ngx-decaf-button>
         }
         <div [class]="theme.headerActions">
-          <ngx-decaf-harness-workspaces-filter [showSearch]="headerActions()" />
+          <ngx-decaf-harness-workspaces-filter [showSearch]="headerActions()" (toggleSearch)="handleToggleSearch()" />
           @if (headerActions()) {
             <ngx-decaf-button
               type="button"
@@ -106,7 +106,7 @@
                 }
                 <div [class]="theme.groupActions">
                   @if (first) {
-                    <ngx-decaf-harness-workspaces-filter />
+                    <ngx-decaf-harness-workspaces-filter (toggleSearch)="handleToggleSearch()" />
                     <ngx-decaf-button
                       type="button"
                       [unstyled]="true"

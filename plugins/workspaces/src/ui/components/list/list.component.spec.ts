@@ -19,7 +19,7 @@ import type { Mock } from 'vitest';
 import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
 import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
-import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessPreferencesService, HarnessUiApi } from '@harness/ui';
 import { DcfHarnessWorkspacesListComponent } from './list.component';
 import type { SessionSummary, WorkspaceView } from '@harness/ui';
 import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
@@ -676,6 +676,53 @@ describe('HarnessWorkspaceSessionsList', () => {
       fixture.componentInstance.focusSearch();
       fixture.detectChanges();
       expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
+    });
+
+    it('keeps the focus outside when the search box comes back after a failed read', () => {
+      const connected = new Set<() => void>();
+      const notices = {
+        onNotice: () => () => undefined,
+        onConnected: (listener: () => void) => {
+          connected.add(listener);
+          return () => void connected.delete(listener);
+        },
+        connect: () => {
+          for (const listener of [...connected]) listener();
+        },
+      };
+      api = createFakeHarnessApi({
+        workspaces: vi.fn(() => of(WORKSPACES)),
+        sessions: vi.fn(() => of(SESSIONS)),
+      });
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [DcfHarnessWorkspacesListComponent],
+        providers: [...testProviders(api), mediaProvider(), { provide: HARNESS_WORKSPACE_NOTICES, useValue: notices }],
+      });
+      const fixture = mount({ workspaceId: 'ws-1' });
+      clickTestId(fixture, 'sessions-list-search');
+      expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
+
+      api.workspaces.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
+      fixture.componentInstance.refresh();
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-error')).not.toBeNull();
+      expect(byTestId(fixture, 'sessions-list-search-input')).toBeNull();
+
+      const outside = document.createElement('textarea');
+      document.body.appendChild(outside);
+      try {
+        outside.focus();
+        expect(document.activeElement).toBe(outside);
+        api.workspaces.mockReturnValue(of(WORKSPACES));
+        notices.connect();
+        fixture.detectChanges();
+        expect(byTestId(fixture, 'sessions-list-error')).toBeNull();
+        expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
+        expect(document.activeElement).toBe(outside);
+      } finally {
+        outside.remove();
+      }
     });
   });
 

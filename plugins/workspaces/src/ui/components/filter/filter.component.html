@@ -34,7 +34,7 @@
       [ariaExpanded]="store.searchExpanded()"
       [disabled]="store.searchDisabled()"
       data-testid="sessions-list-search"
-      (clickEvent)="handleToggleSearch()"
+      (clickEvent)="toggleSearch.emit()"
     >
       <ngx-decaf-icon name="search" [size]="14" aria-hidden="true" />
     </ngx-decaf-button>

@@ -3,17 +3,19 @@
  * @description Filtering controls of the side menu of the Workspace.
  * @summary Two parts of the same controls, by `part`: `actions` draws the view options button and
  * menu (which archived rows the list shows) and the search toggle when `showSearch` is set; `box`
- * draws the search box (label, input and clear button) and focuses its input when it opens. State
- * and actions belong to {@link DcfHarnessWorkspacesListStore}. The host element is `contents`, so
- * the header and the box keep the layout they had inside the list.
+ * draws the search box (label, input and clear button) and refocuses its input when the clear
+ * button is used. The search toggle asks the host (`toggleSearch`) to expand the box and focus it:
+ * the focus follows the gesture, never the creation of the box. State and actions belong to
+ * {@link DcfHarnessWorkspacesListStore}. The host element is `contents`, so the header and the box
+ * keep the layout they had inside the list.
  */
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  afterNextRender,
   inject,
   input,
+  output,
 } from "@angular/core";
 import {
   DcfButtonComponent,
@@ -61,28 +63,11 @@ export class DcfHarnessWorkspacesFilterComponent {
   readonly part = input<WorkspacesFilterPart>("actions");
   /** Whether the search toggle is drawn with the actions. */
   readonly showSearch = input(true);
+  /** Asked when the search toggle is used: the host opens the box and gives it the focus. */
+  readonly toggleSearch = output<void>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** State and actions of the list the controls belong to. */
   protected readonly store = inject(DcfHarnessWorkspacesListStore);
-
-  constructor() {
-    afterNextRender(() => {
-      if (this.part() === "box") this.focusInput();
-    });
-  }
-
-  /**
-   * @description Toggle the inline search box; collapsing clears the query.
-   * @return {void}
-   */
-  protected handleToggleSearch(): void {
-    if (this.store.searchExpanded()) {
-      this.store.closeSearch();
-      this.store.searchExpanded.set(false);
-      return;
-    }
-    this.store.searchExpanded.set(true);
-  }
 
   /**
    * @description Clear the search query and refocus the input.

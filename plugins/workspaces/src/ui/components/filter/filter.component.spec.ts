@@ -50,7 +50,7 @@ const SESSIONS = [
 @Component({
   imports: [DcfHarnessWorkspacesFilterComponent],
   template: `
-    <ngx-decaf-harness-workspaces-filter [showSearch]="showSearch()" />
+    <ngx-decaf-harness-workspaces-filter [showSearch]="showSearch()" (toggleSearch)="toggle()" />
     @if (store.searchExpanded()) {
       <ngx-decaf-harness-workspaces-filter part="box" />
     }
@@ -66,6 +66,12 @@ class FilterHostComponent {
   readonly sessionArchived = output<{ sessionId: string }>();
   readonly sessionUnarchived = output<{ sessionId: string }>();
   readonly store = inject(DcfHarnessWorkspacesListStore);
+
+  /** The host opens or collapses the box, as the list does. */
+  toggle(): void {
+    if (this.store.searchExpanded()) this.store.closeSearch();
+    else this.store.searchExpanded.set(true);
+  }
 
   constructor() {
     this.store.connect(

@@ -30,7 +30,9 @@ in all of them.
 - `ngx-decaf-harness-workspaces-folder`: the folder selector, or the folder name with one choice, and the group
   fold button of all-workspaces mode.
 - `ngx-decaf-harness-workspaces-filter`: the view options button and menu of archived rows, the search toggle and
-  the search box (`part="box"`).
+  the search box (`part="box"`). The search toggle emits `toggleSearch`; this component answers with
+  `handleToggleSearch()`, which opens the box and asks for the focus on that gesture (the box never takes the focus
+  when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
 - `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace, or the rows of one group.
 - `ngx-decaf-harness-workspaces-row`: one conversation (state, fork mark, title, time, menu) and its search
