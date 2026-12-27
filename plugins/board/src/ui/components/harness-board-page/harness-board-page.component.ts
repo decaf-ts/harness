@@ -127,7 +127,7 @@ export class HarnessBoardPage implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   /** The shared approval question flow for a wide route. */
-  protected readonly approval = inject(DcfHarnessApprovalService);
+  protected readonly approval = inject(DcfHarnessApprovalService).owner();
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
@@ -241,6 +241,7 @@ export class HarnessBoardPage implements IDecafComponent {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.approval.release());
     this.route?.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {

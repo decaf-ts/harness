@@ -175,23 +175,61 @@ export class DcfHarnessAgentsTreeGraphComponent {
     );
   }
 
-  /** Moves the graph selection with the arrow keys, Home and End. */
-  handleKey(item: AgentHierarchyEditGraphNode, event: KeyboardEvent): void {
+  /** Visible places in tree order: pre-order from each root, siblings by order then id. */
+  private treeOrder(): AgentHierarchyEditGraphNode[] {
+    const nodes = this.editGraph().nodes;
+    const byId = new Map(nodes.map((entry) => [entry.node.id, entry]));
+    const children = new Map<string | undefined, AgentHierarchyEditGraphNode[]>();
+    for (const entry of nodes) {
+      const parentId =
+        entry.node.parentNodeId && byId.has(entry.node.parentNodeId) ? entry.node.parentNodeId : undefined;
+      const list = children.get(parentId) ?? [];
+      list.push(entry);
+      children.set(parentId, list);
+    }
+    for (const list of children.values()) {
+      list.sort((left, right) => left.node.order - right.node.order || left.node.id.localeCompare(right.node.id));
+    }
+    const ordered: AgentHierarchyEditGraphNode[] = [];
+    const seen = new Set<string>();
+    const visit = (entry: AgentHierarchyEditGraphNode): void => {
+      if (seen.has(entry.node.id)) return;
+      seen.add(entry.node.id);
+      ordered.push(entry);
+      for (const child of children.get(entry.node.id) ?? []) visit(child);
+    };
+    for (const root of children.get(undefined) ?? []) visit(root);
+    for (const entry of nodes) if (!seen.has(entry.node.id)) visit(entry);
+    return ordered;
+  }
+
+  /** Moves the graph selection with the arrow keys, Home and End, and puts the focus on the new place. */
+  async handleKey(item: AgentHierarchyEditGraphNode, event: KeyboardEvent): Promise<void> {
     const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
-    const nodes = this.editGraph().nodes;
-    const index = nodes.findIndex((entry) => entry.node.id === item.node.id);
+    const from = event.currentTarget as HTMLElement | null;
+    const nodes = this.treeOrder();
+    const current = item.node;
+    const index = nodes.findIndex((entry) => entry.node.id === current.id);
     if (index === -1) return;
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? nodes.length - 1
-          : event.key === "ArrowRight" || event.key === "ArrowDown"
-            ? Math.min(nodes.length - 1, index + 1)
-            : Math.max(0, index - 1);
-    void this.select(nodes[next].node);
+    let next: AgentHierarchyEditGraphNode | undefined;
+    if (event.key === "Home") next = nodes[0];
+    else if (event.key === "End") next = nodes[nodes.length - 1];
+    else if (event.key === "ArrowRight") next = nodes.find((entry) => entry.node.parentNodeId === current.id);
+    else if (event.key === "ArrowLeft")
+      next = current.parentNodeId ? nodes.find((entry) => entry.node.id === current.parentNodeId) : undefined;
+    else if (event.key === "ArrowDown") next = nodes[index + 1];
+    else next = nodes[index - 1];
+    if (!next) return;
+    const nextId = next.node.id;
+    await this.select(next.node);
+    if (this.selectedNodeId() !== nextId) return;
+    const tree = from?.closest('[role="tree"]');
+    const target = Array.from(tree?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? []).find(
+      (entry) => entry.getAttribute("data-node-id") === nextId
+    );
+    target?.focus();
   }
 
   /** Stable id of a node editor field. */

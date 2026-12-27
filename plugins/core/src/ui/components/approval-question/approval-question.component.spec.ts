@@ -65,27 +65,75 @@ describe("the shared approval question", () => {
 });
 
 describe("the shared approval flow", () => {
-  it("asks only on a 401 that names a secret; the PIN goes once, the credential for the page", async () => {
+  it("asks only on a 401 that names a secret; the PIN goes once, the credential for the screen", async () => {
     const service = new DcfHarnessApprovalService();
+    const owner = service.owner();
     const retry = vi.fn();
     const pin = { secret: "pin" as const, pinLength: 4 };
 
-    expect(await service.request({ status: 403 }, async () => pin, retry)).toBe(false);
-    expect(await service.request({ status: 401 }, async () => ({ secret: null }), retry)).toBe(false);
-    expect(service.prompt()).toBeNull();
+    expect(await owner.request({ status: 403 }, async () => pin, retry)).toBe(false);
+    expect(await owner.request({ status: 401 }, async () => ({ secret: null }), retry)).toBe(false);
+    expect(owner.prompt()).toBeNull();
 
-    expect(await service.request({ status: 401 }, async () => pin, retry)).toBe(true);
-    expect(service.prompt()).toEqual({ secret: "pin", pinLength: 4 });
-    expect(service.headers()).toEqual({});
-    service.submit(" 1234 ");
+    expect(await owner.request({ status: 401 }, async () => pin, retry)).toBe(true);
+    expect(owner.prompt()).toEqual({ secret: "pin", pinLength: 4 });
+    expect(owner.headers()).toEqual({});
+    owner.submit(" 1234 ");
     expect(retry).toHaveBeenCalledTimes(1);
-    expect(service.headers()).toEqual({ pin: "1234" });
-    expect(service.headers()).toEqual({});
+    expect(owner.headers()).toEqual({ pin: "1234" });
+    expect(owner.headers()).toEqual({});
 
-    expect(await service.request({ code: 401 }, async () => ({ secret: "token" }), retry)).toBe(true);
-    service.submit("the-token");
+    expect(await owner.request({ code: 401 }, async () => ({ secret: "token" }), retry)).toBe(true);
+    owner.submit("the-token");
     expect(retry).toHaveBeenCalledTimes(2);
-    expect(service.headers()).toEqual({ token: "the-token" });
-    expect(service.headers()).toEqual({ token: "the-token" });
+    expect(owner.headers()).toEqual({ token: "the-token" });
+    expect(owner.headers()).toEqual({ token: "the-token" });
+  });
+
+  it("keeps each screen's question and credential to that screen and drops them on release", async () => {
+    const service = new DcfHarnessApprovalService();
+    const workflow = service.owner();
+    const run = service.owner();
+    const workflowRetry = vi.fn();
+    const runRetry = vi.fn();
+
+    expect(await workflow.request({ status: 401 }, async () => ({ secret: "token" }), workflowRetry)).toBe(true);
+    expect(workflow.prompt()).not.toBeNull();
+    expect(run.prompt()).toBeNull();
+    workflow.submit("workflow-token");
+    expect(workflow.headers()).toEqual({ token: "workflow-token" });
+    expect(run.headers()).toEqual({});
+    expect((await run.request({ status: 401 }, async () => ({ secret: "token" }), runRetry))).toBe(true);
+    expect(run.prompt()).not.toBeNull();
+
+    workflow.release();
+    expect(workflow.prompt()).toBeNull();
+    expect(workflow.headers()).toEqual({});
+    expect(run.prompt()).not.toBeNull();
+    expect(run.headers()).toEqual({});
+
+    workflow.submit("late");
+    expect(workflowRetry).toHaveBeenCalledTimes(1);
+    run.cancel();
+    run.release();
+    expect(run.prompt()).toBeNull();
+  });
+
+  it("ignores an access read that answers after the screen was released", async () => {
+    const service = new DcfHarnessApprovalService();
+    const owner = service.owner();
+    let resolveAccess!: (value: { secret: "token" }) => void;
+    const pending = new Promise<{ secret: "token" }>((resolve) => {
+      resolveAccess = resolve;
+    });
+    const retry = vi.fn();
+
+    const asked = owner.request({ status: 401 }, () => pending, retry);
+    owner.release();
+    resolveAccess({ secret: "token" });
+    expect(await asked).toBe(false);
+    expect(owner.prompt()).toBeNull();
+    owner.submit("typed");
+    expect(retry).not.toHaveBeenCalled();
   });
 });

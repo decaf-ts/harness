@@ -16,7 +16,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfInputFieldComponent,
@@ -90,6 +90,7 @@ function validationIssues(error: unknown): AgentHierarchyValidationIssue[] {
     DcfTextAreaComponent,
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: "./tree.component.html",

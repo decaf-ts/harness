@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -28,6 +29,12 @@ const appEn = en as any;
 const appPt = pt as any;
 const EN = { ...appEn, agents: pluginEn.agents };
 const PT = { ...appPt, agents: pluginPt.agents };
+
+const RouteStub = Component({
+  selector: 'ngx-test-route',
+  standalone: true,
+  template: '',
+})(class {});
 
 function valueOf(catalog: unknown, path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], catalog) as string;
@@ -103,7 +110,12 @@ describe('DcfHarnessAgentsRunComponent', () => {
         },
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
         provideTranslateService(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'settings/agents', component: RouteStub },
+          { path: 'studio/team-run', component: RouteStub },
+          { path: 'studio/team-run/:runId', component: RouteStub },
+          { path: 'workspace/:workspaceId', component: RouteStub },
+        ]),
       ],
     });
 
@@ -474,9 +486,19 @@ describe('DcfHarnessAgentsRunComponent', () => {
     expect(waiting).not.toBeNull();
     expect(normalizeText(waiting!.textContent)).toContain('shell');
     expect(normalizeText(waiting!.textContent)).toContain('Runs a command');
-    const link = byTestId(fixture, 'agentic-approval-link')!.querySelector('a');
-    expect(link?.getAttribute('href')).toContain('/workspace/ws-1');
-    expect(link?.getAttribute('href')).toContain('sessionId=s-child-a');
+    const link = byTestId(fixture, 'agentic-approval-link')!.querySelector('button') as HTMLButtonElement | null;
+    expect(link).not.toBeNull();
+    link!.click();
+    await settle(fixture);
+    expect(TestBed.inject(Router).url).toBe('/workspace/ws-1?sessionId=s-child-a');
+  });
+
+  it('navigates back to the agents settings through the router', async () => {
+    const fixture = mount();
+    await settle(fixture);
+    button(fixture, 'agentic-back-to-agents').click();
+    await settle(fixture);
+    expect(TestBed.inject(Router).url).toBe('/settings/agents');
   });
 
   it('refreshes the waiting approvals when frames arrive and clears them when the run is gone', async () => {

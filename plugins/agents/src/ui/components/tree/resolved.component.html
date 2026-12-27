@@ -18,7 +18,8 @@
               type="button"
               color="primary"
               size="small"
-              [href]="runHref()"
+              [routerLink]="['/studio/team-run']"
+              [queryParams]="runQuery()"
               data-testid="hierarchy-run"
             >
               {{ "agents.tree.resolved.run" | translate }}

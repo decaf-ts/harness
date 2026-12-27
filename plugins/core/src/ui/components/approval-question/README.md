@@ -14,6 +14,8 @@ canvas and the board with `DcfHarnessApprovalService` (`@decaf-ts/harness-core/u
 `ngx-decaf-harness-pin` with `label="harness.approval.pin"`; the credential uses `ngx-decaf-label` and
 `ngx-decaf-input` (password) with `harness.approval.token`.
 
-Flow (`DcfHarnessApprovalService`): `request(error, access, retry)` shows the question on a `401` when
-`GET /approvals/access` names a secret; `headers()` sends the PIN once and the configured credential for the
-page; `submit(typed)` repeats the refused action; `cancel()` closes without retrying.
+Flow (`DcfHarnessApprovalService`): each screen takes its own owner with `owner()`; the question, its retry
+and any credential typed belong to that owner and die with it. `request(error, access, retry)` shows the
+question on a `401` when `GET /approvals/access` names a secret; `headers()` sends the PIN once and the configured
+credential for the screen; `submit(typed)` repeats the refused action; `cancel()` closes without retrying;
+`release()` closes the question and drops the retry and credential when the screen is destroyed.

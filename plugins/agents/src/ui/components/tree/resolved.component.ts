@@ -6,6 +6,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from "@angular/core";
 import { NgStyle } from "@angular/common";
+import { RouterLink } from "@angular/router";
 import { DcfButtonComponent, DcfTranslatePipe, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
 import type { ResolvedAgentHierarchy, ResolvedAgentHierarchyNode } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
@@ -25,7 +26,7 @@ import { harnessTreeTheme, type IHarnessTreeTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-agents-tree-resolved",
   standalone: true,
-  imports: [NgStyle, DcfButtonComponent, DcfTranslatePipe],
+  imports: [NgStyle, DcfButtonComponent, DcfTranslatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: "./resolved.component.html",
   styleUrl: "./resolved.component.scss",
@@ -50,8 +51,8 @@ export class DcfHarnessAgentsTreeResolvedComponent {
 
   /** The person asked to resolve the team again. */
   readonly refresh = output<void>();
-  /** Address of the team-run screen with this team. */
-  readonly runHref = computed(() => `/studio/team-run?team=${encodeURIComponent(this.teamId())}`);
+  /** Query of the team-run screen with this team. */
+  readonly runQuery = computed(() => ({ team: this.teamId() }));
 
   /** Laid-out resolved graph; empty until a team resolves. */
   readonly resolvedGraph = computed<AgentHierarchyGraphLayout>(() => {
@@ -110,23 +111,50 @@ export class DcfHarnessAgentsTreeResolvedComponent {
     this.selectedNodeId.set(item.node.nodeId);
   }
 
-  /** Moves the resolved graph selection with the arrow keys, Home and End. */
+  /** Visible places in tree order: pre-order from the resolved root, children as resolved. */
+  private treeOrder(): AgentHierarchyGraphNode[] {
+    const nodes = this.resolvedGraph().nodes;
+    const byId = new Map(nodes.map((entry) => [entry.node.nodeId, entry]));
+    const ordered: AgentHierarchyGraphNode[] = [];
+    const seen = new Set<string>();
+    const visit = (node: ResolvedAgentHierarchyNode | undefined): void => {
+      if (!node || seen.has(node.nodeId)) return;
+      const entry = byId.get(node.nodeId);
+      if (!entry) return;
+      seen.add(node.nodeId);
+      ordered.push(entry);
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(this.resolved()?.root);
+    for (const entry of nodes) visit(entry.node);
+    return ordered;
+  }
+
+  /** Moves the resolved graph selection with the arrow keys, Home and End, and puts the focus on the new place. */
   handleKey(item: AgentHierarchyGraphNode, event: KeyboardEvent): void {
     const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
-    const nodes = this.resolvedGraph().nodes;
-    const index = nodes.findIndex((entry) => entry.node.nodeId === item.node.nodeId);
+    const from = event.currentTarget as HTMLElement | null;
+    const nodes = this.treeOrder();
+    const current = item.node;
+    const index = nodes.findIndex((entry) => entry.node.nodeId === current.nodeId);
     if (index === -1) return;
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? nodes.length - 1
-          : event.key === "ArrowRight" || event.key === "ArrowDown"
-            ? Math.min(nodes.length - 1, index + 1)
-            : Math.max(0, index - 1);
-    this.select(nodes[next]);
+    let next: AgentHierarchyGraphNode | undefined;
+    if (event.key === "Home") next = nodes[0];
+    else if (event.key === "End") next = nodes[nodes.length - 1];
+    else if (event.key === "ArrowRight") next = current.children?.[0] ? nodes.find((entry) => entry.node.nodeId === current.children[0].nodeId) : undefined;
+    else if (event.key === "ArrowLeft")
+      next = nodes.find((entry) => (entry.node.children ?? []).some((child) => child.nodeId === current.nodeId));
+    else if (event.key === "ArrowDown") next = nodes[index + 1];
+    else next = nodes[index - 1];
+    if (!next) return;
+    this.select(next);
+    const tree = from?.closest('[role="tree"]');
+    const target = Array.from(tree?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? []).find(
+      (entry) => entry.getAttribute("data-node-id") === next!.node.nodeId
+    );
+    target?.focus();
   }
 
   /** Asks the parent to resolve the team again. */

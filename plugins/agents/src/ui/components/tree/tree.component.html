@@ -21,7 +21,7 @@
         type="button"
         fill="outline"
         size="small"
-        [href]="backHref"
+        [routerLink]="backHref"
         data-testid="hierarchy-back-to-agents"
       >
         {{ "agents.tree.agents" | translate }}
@@ -30,7 +30,7 @@
         type="button"
         fill="outline"
         size="small"
-        [href]="teamRunHref"
+        [routerLink]="teamRunHref"
         data-testid="hierarchy-team-run-link"
       >
         {{ "agents.tree.teamRun" | translate }}
@@ -425,6 +425,7 @@
         </div>
 
         <ngx-decaf-harness-agents-tree-graph
+          #graph
           [hierarchy]="hierarchy"
           [agents]="agents()"
           [busy]="busy()"

@@ -22,7 +22,7 @@
       type="button"
       fill="clear"
       size="small"
-      [href]="backHref"
+      [routerLink]="backHref"
       data-testid="agentic-back-to-agents"
     >
       {{ 'agents.run.back' | translate }}
@@ -158,12 +158,13 @@
         @if (approval.reason) {
         <span [class]="theme.nodeMeta"> — {{ approval.reason }}</span>
         }
-        @if (approvalHref(approval); as href) {
+        @if (approvalLink(approval); as link) {
         <ngx-decaf-button
           type="button"
           fill="clear"
           size="small"
-          [href]="href"
+          [routerLink]="link.commands"
+          [queryParams]="link.queryParams"
           data-testid="agentic-approval-link"
         >
           {{ 'agents.run.approvals.open' | translate }}

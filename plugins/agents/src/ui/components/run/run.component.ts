@@ -20,7 +20,7 @@ import {
 } from "@angular/core";
 import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfLabelComponent,
@@ -85,6 +85,7 @@ const ZERO_USAGE: AgenticRunUsage = { inputTokens: 0, outputTokens: 0, totalToke
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: "./run.component.html",
@@ -99,7 +100,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   /** The shared approval question flow: the PIN once, the credential for the page. */
-  protected readonly approval = inject(DcfHarnessApprovalService);
+  protected readonly approval = inject(DcfHarnessApprovalService).owner();
   /** Stable id prefix of this component. */
   readonly uid = `harness-agents-run-${generateRandomValue()}`;
   private stopLive: (() => void) | undefined;
@@ -205,6 +206,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopStream();
+    this.approval.release();
   }
 
   /** Stable id of a control of this screen. */
@@ -402,11 +404,13 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   }
 
   /** The address of the conversation where a waiting approval is answered. */
-  protected approvalHref(approval: WorkspaceApprovalRequest): string | null {
+  protected approvalLink(
+    approval: WorkspaceApprovalRequest
+  ): { commands: string[]; queryParams: Record<string, string> } | null {
     const workspaceId = this.workspaceId();
     const sessionId = approval.sessionId || this.run()?.rootSessionId;
     if (!workspaceId || !sessionId) return null;
-    return `/workspace/${encodeURIComponent(workspaceId)}?sessionId=${encodeURIComponent(sessionId)}`;
+    return { commands: ["/workspace", workspaceId], queryParams: { sessionId } };
   }
 
   /**

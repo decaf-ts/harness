@@ -11,6 +11,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  OnDestroy,
+  OnInit,
   afterRenderEffect,
   computed,
   effect,
@@ -117,7 +119,7 @@ type PaneField =
   styleUrl: "./pane.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
+export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, OnDestroy {
   /** Which part to draw: header, body or status. */
   readonly part = input<"header" | "body" | "status">("header");
   /** Theme override, merged one level over the default slots. */
@@ -286,6 +288,14 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-label", label ?? "");
     });
+  }
+
+  ngOnInit(): void {
+    if (this.part() === "header") this.state.activateApproval();
+  }
+
+  ngOnDestroy(): void {
+    if (this.part() === "header") this.state.releaseApproval();
   }
 
   /** The saved text of a field of an agent, empty when absent. */

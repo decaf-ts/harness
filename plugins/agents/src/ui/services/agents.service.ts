@@ -11,6 +11,7 @@ import { Injectable, computed, inject, signal } from "@angular/core";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import { HARNESS_CHAT_AGENTS } from "@decaf-ts/harness-chat/ui/shell";
 import { DcfHarnessApprovalService, HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessApprovalOwner, HarnessApprovalPrompt } from "@decaf-ts/harness-core/ui/common";
 import type {
   AgentProfileState,
   AgentProfileVersionView,
@@ -88,7 +89,9 @@ export class DcfHarnessAgentsService {
   private readonly translate = inject(TranslateService);
   private readonly providerApi = inject(HARNESS_PROVIDERS_API, { optional: true });
   private readonly chatAgents = inject(HARNESS_CHAT_AGENTS, { optional: true });
-  private readonly approval = inject(DcfHarnessApprovalService);
+  private readonly approvalService = inject(DcfHarnessApprovalService);
+  /** The approval flow of the mounted agents screen; none when the screen is gone. */
+  private readonly approval = signal<HarnessApprovalOwner | undefined>(undefined);
 
   private readonly rows = signal<readonly AgentProfileView[]>([]);
   /** Changes the server refused: kept on screen, sent again on Retry. */
@@ -122,7 +125,7 @@ export class DcfHarnessAgentsService {
   /** Refusal of a publish that belongs to a field, as an empty persona. */
   readonly fieldRefusal = signal<{ readonly agentId: string; readonly field: string; readonly message: string } | null>(null);
   /** What the page must type to approve a wide approval mode; none when nothing waits. */
-  readonly approvalPrompt = this.approval.prompt;
+  readonly approvalPrompt = computed<HarnessApprovalPrompt | null>(() => this.approval()?.prompt() ?? null);
   /** Focus asked by an action; the pane takes it once the window is closed. */
   readonly focus = signal<AgentFocusRequest | null>(null);
   /** The window open over the pane, if any. */
@@ -481,12 +484,23 @@ export class DcfHarnessAgentsService {
    * @method
    */
   async submitApproval(typed: string): Promise<void> {
-    this.approval.submit(typed);
+    this.approval()?.submit(typed);
   }
 
   /** Closes the approval question without sending the change again. */
   cancelApproval(): void {
-    this.approval.cancel();
+    this.approval()?.cancel();
+  }
+
+  /** Opens the approval flow for the mounted agents screen: its question and credential belong to that screen. */
+  activateApproval(): void {
+    if (!this.approval()) this.approval.set(this.approvalService.owner());
+  }
+
+  /** Closes the approval flow and drops its question, retry and credential when the agents screen is gone. */
+  releaseApproval(): void {
+    this.approval()?.release();
+    this.approval.set(undefined);
   }
 
   /**
@@ -620,7 +634,7 @@ export class DcfHarnessAgentsService {
   }
 
   private headers(): AgentApprovalHeaders {
-    return this.approval.headers();
+    return this.approval()?.headers() ?? {};
   }
 
   private setSave(id: string, state: AgentSaveState): void {
@@ -690,7 +704,9 @@ export class DcfHarnessAgentsService {
 
   /** A `401` that asks for the approval secret opens the shared question; any other failure does not. */
   private needsApproval(error: unknown, retry: () => void): Promise<boolean> {
-    return this.approval.request(error, () => this.transport.approvalAccess(), retry);
+    const owner = this.approval();
+    if (!owner) return Promise.resolve(false);
+    return owner.request(error, () => this.transport.approvalAccess(), retry);
   }
 
   /** The server took a write: its row is the newest one, and a name or description change refreshes the chat. */

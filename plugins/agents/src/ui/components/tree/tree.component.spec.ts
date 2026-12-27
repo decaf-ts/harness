@@ -1,5 +1,6 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import axe from 'axe-core';
@@ -26,6 +27,12 @@ import {
 
 const appEn = en as any;
 const EN = { ...appEn, agents: pluginEn.agents };
+
+const RouteStub = Component({
+  selector: 'ngx-test-route',
+  standalone: true,
+  template: '',
+})(class {});
 
 /** Waits for the promise chain of the transport (read, then resolve), then checks the view. */
 async function settleAll(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -151,7 +158,10 @@ describe('DcfHarnessAgentsTreeComponent', () => {
         { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
         { provide: DcfHarnessConfirmService, useValue: { discard: confirmDiscard } },
         provideTranslateService(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'studio/team-run', component: RouteStub },
+          { path: 'settings/agents', component: RouteStub },
+        ]),
       ],
     });
 
@@ -560,6 +570,98 @@ describe('DcfHarnessAgentsTreeComponent', () => {
     expect(keptInstructions?.value).toBe('Only team one');
   });
 
+  it('closes the place editor when the save was stored', async () => {
+    const view = twoLevelHierarchy();
+    installHierarchy(view);
+    api.updateHierarchyNode.mockReturnValue(
+      of(
+        agentHierarchyView({
+          ...view,
+          nodes: view.nodes.map((entry) =>
+            entry.id === 'n-beta' ? { ...entry, label: 'Beta place', instructions: 'Write short.' } : entry
+          ),
+        })
+      )
+    );
+
+    const fixture = mount();
+    await settleAll(fixture);
+    await selectEditNode(fixture, 'n-beta');
+    nodeButton(fixture, 'instructions', 'n-beta').click();
+    await settleAll(fixture);
+    const label = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input'
+    ) as HTMLInputElement;
+    label.value = 'Beta place';
+    label.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    nodeButton(fixture, 'save', 'n-beta').click();
+    await settleAll(fixture);
+
+    expect(api.updateHierarchyNode).toHaveBeenCalledTimes(1);
+    expect(
+      harnessRoot(fixture).querySelector('[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"]')
+    ).toBeNull();
+    expect(normalizeText(byTestId(fixture, 'hierarchy-status')?.textContent)).toBe(t('agents.tree.status.nodeSaved'));
+  });
+
+  it('navigates the header links through the router', async () => {
+    installHierarchy(twoLevelHierarchy());
+    const fixture = mount();
+    await settleAll(fixture);
+    const router = TestBed.inject(Router);
+
+    button(fixture, 'hierarchy-back-to-agents').click();
+    await settleAll(fixture);
+    expect(router.url).toBe('/settings/agents');
+
+    button(fixture, 'hierarchy-team-run-link').click();
+    await settleAll(fixture);
+    expect(router.url).toBe('/studio/team-run');
+  });
+
+  it('moves the graph selection and focus with the tree arrow keys', async () => {
+    const view = twoLevelHierarchy();
+    installHierarchy(view);
+    const fixture = mount();
+    await settleAll(fixture);
+    document.body.appendChild(harnessRoot(fixture));
+    try {
+      const root = editNode(fixture, 'n-root');
+      const alpha = editNode(fixture, 'n-alpha');
+      const beta = editNode(fixture, 'n-beta');
+      root.focus();
+      expect(document.activeElement).toBe(root);
+
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await settleAll(fixture);
+      expect(alpha.getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(alpha);
+
+      alpha.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await settleAll(fixture);
+      expect(beta.getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(beta);
+
+      beta.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await settleAll(fixture);
+      expect(root.getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(root);
+
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      await settleAll(fixture);
+      expect(beta.getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(beta);
+
+      beta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      await settleAll(fixture);
+      expect(root.getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(root);
+    } finally {
+      harnessRoot(fixture).remove();
+    }
+  });
+
   it('requires confirmation before deleting a hierarchy', async () => {
     const view = twoLevelHierarchy();
     installHierarchy(view);
@@ -786,8 +888,11 @@ describe('DcfHarnessAgentsTreeComponent', () => {
     expect(normalizeText(rows[0].textContent)).toContain('Orchestrator');
     expect(normalizeText(rows[3].textContent)).toContain('Reviewer');
 
-    const run = byTestId(fixture, 'hierarchy-run')!.querySelector('a') as HTMLAnchorElement;
-    expect(run.getAttribute('href')).toBe(`/studio/team-run?team=${view.id}`);
+    const run = byTestId(fixture, 'hierarchy-run')!.querySelector('button') as HTMLButtonElement;
+    expect(run).not.toBeNull();
+    run.click();
+    await settleAll(fixture);
+    expect(TestBed.inject(Router).url).toBe(`/studio/team-run?team=${view.id}`);
   });
 
   it('renders the resolved hierarchy as a node/edge graph with selectable cards and a detail panel (SAA-4568)', async () => {
@@ -935,7 +1040,7 @@ describe('DcfHarnessAgentsTreeComponent', () => {
         expect(control.classList.contains('bg-primary-500')).toBe(true);
         expect(control.classList.contains('text-white')).toBe(true);
       }
-      const run = byTestId(fixture, 'hierarchy-run')!.querySelector('a') as HTMLElement;
+      const run = byTestId(fixture, 'hierarchy-run')!.querySelector('button') as HTMLElement;
       expect(run).not.toBeNull();
       expect(run.classList.contains('bg-primary-500')).toBe(true);
       expect(run.classList.contains('text-white')).toBe(true);

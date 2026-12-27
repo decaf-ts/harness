@@ -97,8 +97,9 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   siblings, label and instructions, remove a subtree after a question) and the resolved preview
   with "Run this team", which opens `/studio/team-run?team=<id>`. Refusals of the server (a circle,
   the depth, the number of places) show their issues and store nothing; a refused place save keeps
-  the editor and what was typed; switching or closing a dirty team asks first (the core discard
-  question), and deleting a team or a place uses the core delete dialog.
+  the editor and what was typed, and closes it when the save is stored; the graph arrow keys follow tree
+  order and move the focus; switching or closing a dirty team asks first (the core discard question), and
+  deleting a team or a place uses the core delete dialog.
 - **Limits**: `AgentsSettings` in two cards, "Team run" and "Test", each read and saved through a
   settings handler; a value over the bounds or over the operator ceiling shows the refusal in its
   field.
@@ -111,5 +112,5 @@ asked for and sent when workspaces exist. Run and Stop control the run; the scre
 `HARNESS_PAGE_UPDATES` and shows state, tokens, the delegation tree, each conversation (messages by
 role, tool calls and results, delegation and status markers) and the tool calls waiting for a
 human with a link to their conversation. A start wider than the default answers `401`: the screen
-asks for the approval PIN (one call) or the configured credential (kept for the page) and starts
-again. The answer of a run names the team it used (`hierarchyName`).
+asks for the approval PIN (one call) or the configured credential (kept for that screen only and released
+when the screen is destroyed) and starts again. The answer of a run names the team it used (`hierarchyName`).

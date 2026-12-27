@@ -163,7 +163,7 @@ export class HarnessWorkflowCanvas
 
   private readonly api = inject(HarnessUiApi);
   /** The shared approval question flow for a wide workflow run. */
-  protected readonly approval = inject(DcfHarnessApprovalService);
+  protected readonly approval = inject(DcfHarnessApprovalService).owner();
   private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -363,6 +363,7 @@ export class HarnessWorkflowCanvas
    */
   ngOnDestroy(): void {
     this.stopStream();
+    this.approval.release();
   }
 
   /**
