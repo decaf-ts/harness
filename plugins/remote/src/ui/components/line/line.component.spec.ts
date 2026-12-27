@@ -1,11 +1,9 @@
 /**
  * @module harness-remote/ui/components/line.spec
- * @summary The remote line of the session info box: each state, the public notice, 401/403, a device turn-off and updates.
+ * @summary The remote line of the session info box: each state, the public notice, 401/403, a device turn-off, updates and the switch after an attempt.
  */
 import { TestBed } from "@angular/core/testing";
-import { By } from "@angular/platform-browser";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
-import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
@@ -94,9 +92,11 @@ function setup(initial: Partial<RemoteState> | { error: unknown }) {
       fixture.detectChanges();
       check();
     }, 4000);
-  const toggle = (next: boolean): void => {
-    const checkbox = fixture.debugElement.query(By.directive(DcfCheckboxComponent));
-    checkbox?.triggerEventHandler("changeEvent", { value: next });
+  const control = (): HTMLInputElement =>
+    root.querySelector<HTMLInputElement>('[data-testid="remote-info-switch"] input')!;
+  /** A click of a person on the drawn switch. */
+  const toggle = (): void => {
+    control().click();
     fixture.detectChanges();
   };
   const text = (): string => root.textContent?.replace(/\s+/g, " ").trim() ?? "";
@@ -112,6 +112,7 @@ function setup(initial: Partial<RemoteState> | { error: unknown }) {
     updates,
     until,
     toggle,
+    control,
     text,
     set(next: Partial<RemoteState> | { error: unknown }) {
       answer = "error" in next ? next : { ...BASE, ...next };
@@ -174,7 +175,7 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
   it("turns on by Tailscale with no question", async () => {
     const view = setup({ status: "off", way: "tailscale" });
     await view.until(() => expect(view.root.querySelector('[data-testid="remote-info-line"]')).not.toBeNull());
-    view.toggle(true);
+    view.toggle();
     await view.until(() => expect(view.start).toHaveBeenCalledWith(undefined, undefined));
     expect(view.confirm).not.toHaveBeenCalled();
     await view.until(() => expect(view.text()).toContain("On at https://box.tail1234.ts.net"));
@@ -185,7 +186,7 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
     await view.until(() => expect(view.root.querySelector('[data-testid="remote-info-line"]')).not.toBeNull());
     let decide: ((value: boolean) => void) | undefined;
     view.confirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => (decide = resolve)));
-    view.toggle(true);
+    view.toggle();
     await vi.waitFor(() => expect(view.confirm).toHaveBeenCalled());
     expect(view.confirm.mock.calls[0][0]).toBe("Open a public address?");
     expect(view.confirm.mock.calls[0][1]).toContain("public");
@@ -195,7 +196,7 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
     expect(view.start).not.toHaveBeenCalled();
 
     view.confirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => (decide = resolve)));
-    view.toggle(true);
+    view.toggle();
     await vi.waitFor(() => expect(view.confirm).toHaveBeenCalledTimes(2));
     const first = view.fixture;
     first.destroy();
@@ -214,7 +215,7 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
     const view = setup({ status: "off", way: "tailscale" });
     view.start.mockRejectedValueOnce({ status: 401, message: "PIN required" });
     await view.until(() => expect(view.root.querySelector('[data-testid="remote-info-line"]')).not.toBeNull());
-    view.toggle(true);
+    view.toggle();
     await view.until(() => expect(view.text()).toContain("Confirmation PIN is on: open the settings"));
     const link = view.root.querySelector<HTMLAnchorElement>('[data-testid="remote-info-state"]')!;
     expect(link.getAttribute("href")).toBe("/settings/remote");
@@ -234,22 +235,63 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
     const device = setup({ status: "on", address: "https://box.tail1234.ts.net", device: true });
     await device.until(() => expect(device.text()).toContain("On at"));
     device.confirm.mockResolvedValueOnce(false);
-    device.toggle(false);
+    device.toggle();
     await vi.waitFor(() => expect(device.confirm).toHaveBeenCalled());
     expect(device.confirm.mock.calls[0][0]).toBe("Turn remote control off?");
     expect(device.confirm.mock.calls[0][1]).toContain("loses its connection at once");
     expect(device.stop).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(device.service.busy()).toBe(false));
-    device.toggle(false);
+    device.toggle();
     await device.until(() => expect(device.stop).toHaveBeenCalled());
     await device.until(() => expect(device.text()).toContain("Off"));
     device.fixture.destroy();
 
     const computer = setup({ status: "on", address: "https://box.tail1234.ts.net", device: false });
     await computer.until(() => expect(computer.text()).toContain("On at"));
-    computer.toggle(false);
+    computer.toggle();
     await computer.until(() => expect(computer.stop).toHaveBeenCalled());
     expect(computer.confirm).not.toHaveBeenCalled();
+  });
+
+  it("puts the switch back to the state after an attempt that changed nothing", async () => {
+    const view = setup({ status: "off", way: "cloudflare", tunnel: "named" });
+    await view.until(() => expect(view.control()).not.toBeNull());
+    let decide!: (value: boolean) => void;
+    view.confirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => (decide = resolve)));
+    view.toggle();
+    decide(false);
+    await view.until(() => expect(view.service.busy()).toBe(false));
+    await view.until(() => expect(view.control().checked).toBe(false));
+    expect(view.start).not.toHaveBeenCalled();
+
+    let answer!: (state: RemoteState) => void;
+    view.start.mockImplementationOnce(() => new Promise<RemoteState>((resolve) => (answer = resolve)));
+    view.toggle();
+    await vi.waitFor(() => expect(view.start).toHaveBeenCalled());
+    answer({ ...BASE, status: "missing" });
+    await view.until(() => expect(view.text()).toContain("Something is missing"));
+    await view.until(() => expect(view.control().checked).toBe(false));
+
+    const device = setup({ status: "on", address: "https://box.tail1234.ts.net", device: true });
+    await device.until(() => expect(device.control().checked).toBe(true));
+    let keep!: (value: boolean) => void;
+    device.confirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => (keep = resolve)));
+    device.toggle();
+    keep(false);
+    await device.until(() => expect(device.service.busy()).toBe(false));
+    await device.until(() => expect(device.control().checked).toBe(true));
+  });
+
+  it("drops the PIN line once a later read succeeds", async () => {
+    const view = setup({ status: "off", way: "tailscale" });
+    view.start.mockRejectedValueOnce({ status: 401, message: "PIN required" });
+    await view.until(() => expect(view.control()).not.toBeNull());
+    view.toggle();
+    await view.until(() => expect(view.text()).toContain("Confirmation PIN is on"));
+    view.set({ status: "on", address: "https://box.tail1234.ts.net" });
+    view.change();
+    await view.until(() => expect(view.text()).toContain("On at https://box.tail1234.ts.net"));
+    expect(view.control().checked).toBe(true);
   });
 
   it("follows a change that arrives by itself", async () => {

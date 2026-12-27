@@ -60,7 +60,7 @@ export class DcfHarnessRemoteInfoService {
     void this.reload();
   }
 
-  /** Reads the state again; a late answer for an older read is dropped. */
+  /** Reads the state again; a late answer for an older read is dropped. A success drops the PIN line. */
   async reload(): Promise<void> {
     const reading = ++this.reading;
     try {
@@ -69,6 +69,7 @@ export class DcfHarnessRemoteInfoService {
       this.current.set(next);
       this.hiddenState.set(false);
       this.failedState.set(false);
+      this.pinState.set(false);
     } catch (error: unknown) {
       if (reading !== this.reading) return;
       const status = (error as { status?: number })?.status;

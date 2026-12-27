@@ -2,7 +2,7 @@
  * @module harness-remote/ui/components/line
  * @description The remote control line of the Environment group in the session info box.
  */
-import { ChangeDetectionStrategy, Component, computed, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, linkedSignal } from "@angular/core";
 import { DcfCheckboxComponent, Dynamic } from "@decaf-ts/for-angular";
 import { harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -21,7 +21,11 @@ export class DcfHarnessRemoteInfoLineComponent {
   protected readonly info = inject(DcfHarnessRemoteInfoService);
   protected readonly rows = harnessInfoRowTheme;
   protected readonly settingsHref = "/settings/remote";
-  protected readonly on = computed(() => this.info.state()?.status === "on");
+  /** Position of the switch: the clicked one while the attempt runs, then what the state says. */
+  protected readonly shown = linkedSignal<{ on: boolean; busy: boolean }, boolean>({
+    source: () => ({ on: this.info.state()?.status === "on", busy: this.info.busy() }),
+    computation: ({ on, busy }, previous) => (busy && previous ? previous.value : on),
+  });
 
   protected handleToggle(event: unknown): void {
     const value = (event as { value?: unknown } | null)?.value;

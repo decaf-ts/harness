@@ -29,7 +29,7 @@
         <ngx-decaf-checkbox
           name="remote-info-switch"
           [switcher]="true"
-          [checked]="on()"
+          [(checked)]="shown"
           [disabled]="info.busy()"
           [ariaLabel]="'remote.info.switch' | translate"
           data-testid="remote-info-switch"
