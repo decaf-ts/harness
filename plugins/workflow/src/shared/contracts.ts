@@ -132,6 +132,7 @@ export interface WorkflowSessionLog {
       sessionId?: string;
       title?: string;
       model?: string;
+      provider?: string;
       status?: string;
       parentSessionId?: string;
       origin?: string;

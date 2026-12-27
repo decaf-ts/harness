@@ -244,6 +244,7 @@ export class WorkflowSubagentService extends Service {
           origin: "workflow",
           title: parsed.description,
           model: route.model,
+          provider: route.provider,
           status: "active",
         },
         ...context

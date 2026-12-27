@@ -948,23 +948,24 @@ export class AgentLoopService extends Service {
       | string
       | AgentModelSelection
       | undefined => {
-      if (!agentRuntime) return options.model ?? stored ?? session.model;
+      if (!agentRuntime) {
+        // A conversation that stores no provider stays on the one it used.
+        return (
+          options.model ??
+          stored ??
+          this.agents.get(sessionId)?.model ??
+          session.model
+        );
+      }
+      // Provider and model go in pairs: a model alone is not one of the agent's
+      // provider, so the pair of the agent stands.
+      if (typeof options.model === "object" && options.model.provider) {
+        return options.model;
+      }
       const route = agentRuntime.route;
-      if (options.model === undefined) {
-        return route.model
-          ? { provider: route.provider || undefined, model: route.model }
-          : undefined;
-      }
-      if (typeof options.model === "string") {
-        return {
-          provider: route.provider || undefined,
-          model: options.model,
-        };
-      }
-      return {
-        ...options.model,
-        provider: options.model.provider ?? (route.provider || undefined),
-      };
+      return route.model
+        ? { provider: route.provider || undefined, model: route.model }
+        : undefined;
     })();
     const llm = await this.resolveLlm(options, ...args);
     const model = this.normalizeModel(

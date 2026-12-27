@@ -1281,6 +1281,41 @@ describe("agents plugin slice 1c: the callers", () => {
     );
   });
 
+  it("a conversation with a model and no provider keeps its provider", async () => {
+    const child = await ctx.sessions.createSession({
+      title: "model only",
+      model: "pbravo-other",
+    });
+    script("pbravo", { text: "first", finishReason: "stop" });
+    await ctx.loop.runTurn(child.sessionId, "one", {
+      model: { provider: "pbravo", model: "pbravo-other" },
+    });
+    script("pbravo", { text: "second", finishReason: "stop" });
+    await ctx.loop.runTurn(child.sessionId, "two");
+    expect(calls.map((call) => `${call.provider}/${call.model}`)).toEqual([
+      "pbravo/pbravo-other",
+      "pbravo/pbravo-other",
+    ]);
+  });
+
+  it("a caller that names only a model keeps the pair of the agent", async () => {
+    const agent = await createAgent({
+      name: "C23 pair",
+      persona: "pair",
+      provider: "pbravo",
+      model: "pbravo-model",
+    });
+    const sessionId = await agentSession(agent.id);
+    await ctx.loop.runTurn(sessionId, "one", { model: "palpha-other" });
+    await ctx.loop.runTurn(sessionId, "two", {
+      model: { provider: "pcharlie", model: "pcharlie-other" },
+    });
+    expect(calls.map((call) => `${call.provider}/${call.model}`)).toEqual([
+      "pbravo/pbravo-model",
+      "pcharlie/pcharlie-other",
+    ]);
+  });
+
   it("a skill named at the start of a message is loaded only when the agent has it", async () => {
     const names = ["skill-keep", "skill-other"];
     const invocation = { modelInvocable: true, userInvocable: true };
