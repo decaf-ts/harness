@@ -7,7 +7,7 @@
  */
 import "reflect-metadata";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer as createTcpServer, connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -317,6 +317,53 @@ describe("local page", () => {
     expect(origin).toBe(`http://127.0.0.1:${server.port}`);
 
     await server.stop();
+  });
+
+  it("C09b forbids another site framing the page and the API and keeps a preview sandbox", async () => {
+    const root = workFolder();
+    const previewFiles = join(root, "preview-files");
+    mkdirSync(previewFiles, { recursive: true });
+    writeFileSync(join(previewFiles, "index.html"), "<h1>hello</h1>");
+    const server = await startLocal({}, root);
+    try {
+      const page = await call(server.port, "/");
+      expect(page.status).toBe(200);
+      expect(page.headers["x-frame-options"]).toBe("SAMEORIGIN");
+      expect(String(page.headers["content-security-policy"])).toContain("frame-ancestors 'self'");
+
+      const api = await call(server.port, "/api/plugins");
+      expect(api.status).toBe(200);
+      expect(api.headers["x-frame-options"]).toBe("SAMEORIGIN");
+      expect(String(api.headers["content-security-policy"])).toContain("frame-ancestors 'self'");
+
+      const workspace = await call(server.port, "/api/workspaces", {
+        method: "POST",
+        body: { path: previewFiles, title: "Preview" },
+      });
+      expect(workspace.status).toBeLessThan(300);
+      const workspaceId =
+        workspace.body?.workspace?.workspaceId ??
+        workspace.body?.workspace?.id ??
+        workspace.body?.workspaceId ??
+        workspace.body?.id;
+      expect(typeof workspaceId).toBe("string");
+      const preview = await call(server.port, `/api/workspaces/${workspaceId}/files/preview`, {
+        method: "POST",
+        body: { path: "index.html" },
+      });
+      expect(preview.status).toBeLessThan(300);
+      const url = String(preview.body?.url ?? "");
+      expect(url.length).toBeGreaterThan(0);
+      const framed = await call(server.port, url.startsWith("/api/") || url === "/api" ? url : `/api${url}`);
+      expect(framed.status).toBe(200);
+      expect(framed.text).toContain("hello");
+      expect(framed.headers["x-frame-options"]).toBe("SAMEORIGIN");
+      expect(framed.headers["content-security-policy"]).toBe(
+        "sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'; frame-ancestors 'self'"
+      );
+    } finally {
+      await server.stop();
+    }
   });
 
   it("C10 refuses another Host and another Origin, accepts a write with no Origin", async () => {

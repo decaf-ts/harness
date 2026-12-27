@@ -10,6 +10,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { HarnessError } from "../../../shared/errors";
 import { withHarnessContext } from "../../core/context";
 import {
+  installFrameHeaders,
   isApiPath,
   resolveRemoteClientRoot,
   serveClientPage,
@@ -198,9 +199,11 @@ function listenOn(server: Server, port: number): Promise<number> {
  * with the `/api` prefix taken out, as a request of this computer. The
  * `Host` must be a loopback name with the port the socket bound; a write or
  * an upgrade whose `Origin` is another site is `403`; no `Origin` is
- * accepted. It hands the request straight to the application, so the host
- * guard compares the `Host` port with the socket port and sees the one it
- * bound.
+ * accepted. Every answer leaves with the anti-framing headers of
+ * `installFrameHeaders` (`frame-ancestors 'self'` and `X-Frame-Options:
+ * SAMEORIGIN`), so another site cannot frame the page or the API. It hands the
+ * request straight to the application, so the host guard compares the `Host`
+ * port with the socket port and sees the one it bound.
  * @class LocalPage
  * @category Server
  */
@@ -302,6 +305,7 @@ export class LocalPage extends Service {
     };
 
     const server = createServer((request, response) => {
+      installFrameHeaders(response);
       void handler(request, response).catch((error: unknown) => {
         pageLog?.error(`Local page request failed: ${(error as Error)?.message ?? String(error)}`);
         sendJson(response, 500, "The local page failed", "Internal Server Error");

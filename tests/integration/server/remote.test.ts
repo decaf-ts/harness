@@ -469,6 +469,47 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(refused).toBe("refused");
   });
 
+  it("C13b framing headers on the entry answers, a preview keeps its sandbox and a page escape answers 403", async () => {
+    await close();
+    await boot();
+    entryPort = await startDeviceBoot();
+    const { cookie } = await addDevice(entryPort, "Framing", "100.64.0.9");
+
+    const page = await entryCall(entryPort, "GET", "/", { cookie });
+    expect(page.status).toBe(200);
+    expect(page.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(String(page.headers["content-security-policy"])).toContain("frame-ancestors 'self'");
+
+    const api = await entryCall(entryPort, "GET", "/api/plugins", { cookie });
+    expect(api.status).toBe(200);
+    expect(api.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(String(api.headers["content-security-policy"])).toContain("frame-ancestors 'self'");
+
+    const escape = await entryCall(entryPort, "GET", "/..%2F..%2Fpackage.json", { cookie });
+    expect(escape.status).toBe(403);
+
+    const files = join(workRoot, "framing-preview");
+    mkdirSync(files, { recursive: true });
+    writeFileSync(join(files, "index.html"), "<h1>hello</h1>");
+    const workspace = await mainJson("POST", "/workspaces", { path: files, title: "Preview" });
+    const workspaceId =
+      workspace.body?.workspace?.workspaceId ??
+      workspace.body?.workspace?.id ??
+      workspace.body?.workspaceId ??
+      workspace.body?.id;
+    const preview = await mainJson("POST", `/workspaces/${workspaceId}/files/preview`, {
+      path: "index.html",
+    });
+    expect(preview.status).toBeLessThan(300);
+    const previewAnswer = await entryCall(entryPort, "GET", `/api${preview.body.url}`, { cookie });
+    expect(previewAnswer.status).toBe(200);
+    expect(previewAnswer.text).toContain("hello");
+    expect(previewAnswer.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(previewAnswer.headers["content-security-policy"]).toBe(
+      "sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'; frame-ancestors 'self'"
+    );
+  });
+
   it("C07 with a device every guard accepts it without the API token, with a token configured and without", async () => {
     await runGuardsWithoutToken();
     await close();

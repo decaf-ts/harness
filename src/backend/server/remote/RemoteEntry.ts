@@ -24,6 +24,7 @@ import {
 } from "../../plugins/PluginHttpRegistry";
 import {
   isApiPath,
+  installFrameHeaders,
   resolveRemoteClientRoot,
   serveClientPage,
   stripApiPrefix,
@@ -233,25 +234,11 @@ function privateCacheValue(value: unknown): string {
 }
 
 /**
- * The Content-Security-Policy an answer of the entry leaves with: it keeps
- * what the application set and always forbids another site framing it; own
- * same-origin previews stay allowed (`frame-ancestors 'self'`).
- */
-function frameAncestorsSelf(value: unknown): string {
-  const raw = (Array.isArray(value) ? value.join("; ") : String(value ?? "")).trim();
-  const parts = raw
-    .split(";")
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0 && !/^frame-ancestors(\s|$)/i.test(part));
-  parts.push("frame-ancestors 'self'");
-  return parts.join("; ");
-}
-
-/**
  * One place, where the headers of an entry answer leave: no answer may be
  * cached by a public proxy outside this computer, and no answer may be shown
- * in a frame of another site (`frame-ancestors 'self'` and `X-Frame-Options:
- * SAMEORIGIN`; the application's own previews use iframes of the same origin).
+ * in a frame of another site (the framing part is `installFrameHeaders` of
+ * `client.ts`, shared with the local page; the application's own previews use
+ * iframes of the same origin).
  */
 function forwardedScheme(request: IncomingMessage): "http" | "https" | undefined {
   const visitor = request.headers["cf-visitor"];
@@ -270,6 +257,7 @@ function forwardedScheme(request: IncomingMessage): "http" | "https" | undefined
 }
 
 function installEntryHeaders(response: ServerResponse, request?: IncomingMessage): void {
+  installFrameHeaders(response);
   const original = response.writeHead.bind(response);
   response.writeHead = ((...args: any[]): any => {
     let headersIndex = -1;
@@ -291,8 +279,6 @@ function installEntryHeaders(response: ServerResponse, request?: IncomingMessage
         ? headers![Object.keys(headers!).find((entry) => entry.toLowerCase() === name)!]
         : response.getHeader(name);
     set("cache-control", privateCacheValue(current("cache-control")));
-    set("content-security-policy", frameAncestorsSelf(current("content-security-policy")));
-    set("x-frame-options", "SAMEORIGIN");
     if (!request || forwardedScheme(request) !== "http") {
       set("strict-transport-security", "max-age=31536000");
     }

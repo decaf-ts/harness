@@ -133,6 +133,66 @@ export interface ClientPageOptions {
   readonly compressedPage?: Map<string, Buffer>;
 }
 
+/**
+ * @description The Content-Security-Policy an answer leaves with when no other
+ * site may frame it
+ * @summary Keeps every directive the answer already carries and replaces any
+ * `frame-ancestors` with `frame-ancestors 'self'`, so own same-origin previews
+ * stay allowed and a `sandbox` policy is untouched.
+ * @param {unknown} value current `content-security-policy` header value.
+ * @return {string} the policy with `frame-ancestors 'self'`.
+ * @function frameAncestorsSelf
+ * @category Server
+ */
+export function frameAncestorsSelf(value: unknown): string {
+  const raw = (Array.isArray(value) ? value.join("; ") : String(value ?? "")).trim();
+  const parts = raw
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !/^frame-ancestors(\s|$)/i.test(part));
+  parts.push("frame-ancestors 'self'");
+  return parts.join("; ");
+}
+
+/**
+ * @description Forbid another site from framing any answer of an entry
+ * @summary The one owner of the anti-framing headers, called by the remote
+ * entry and by the local page before any request is handled: every answer
+ * leaves with `frame-ancestors 'self'` in its `Content-Security-Policy` and
+ * `X-Frame-Options: SAMEORIGIN`. Other directives and headers stay untouched.
+ * @param {ServerResponse} response the response to guard.
+ * @return {void}
+ * @function installFrameHeaders
+ * @category Server
+ */
+export function installFrameHeaders(response: ServerResponse): void {
+  const original = response.writeHead.bind(response);
+  response.writeHead = ((...args: any[]): any => {
+    let headersIndex = -1;
+    if (args[1] && typeof args[1] === "object") headersIndex = 1;
+    else if (args[2] && typeof args[2] === "object") headersIndex = 2;
+    const headers =
+      headersIndex >= 0 ? { ...(args[headersIndex] as Record<string, unknown>) } : undefined;
+    const set = (name: string, value: string): void => {
+      if (!headers) {
+        response.setHeader(name, value);
+        return;
+      }
+      const key = Object.keys(headers).find((entry) => entry.toLowerCase() === name);
+      if (key) headers[key] = value;
+      else headers[name] = value;
+    };
+    const current = (name: string): unknown =>
+      Object.keys(headers ?? {}).find((entry) => entry.toLowerCase() === name) !== undefined
+        ? headers![Object.keys(headers!).find((entry) => entry.toLowerCase() === name)!]
+        : response.getHeader(name);
+    set("content-security-policy", frameAncestorsSelf(current("content-security-policy")));
+    set("x-frame-options", "SAMEORIGIN");
+    if (headers && headersIndex >= 0) args[headersIndex] = headers;
+    return (original as (...call: any[]) => any)(...args);
+  }) as typeof response.writeHead;
+}
+
 function sendClientError(
   response: ServerResponse,
   status: number,
