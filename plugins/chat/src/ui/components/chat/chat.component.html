@@ -489,7 +489,7 @@
   @if (canResizeWidth()) {
     <div [class]="theme.widthHandles" [style.width.px]="handleWidth() + 30" data-testid="workspace-width-handles">
       @for (edge of widthEdges; track edge) {
-        <app-shell-resize-handle
+        <ngx-decaf-harness-resize-handle
           class="pointer-events-auto"
           [edge]="edge"
           [glow]="true"

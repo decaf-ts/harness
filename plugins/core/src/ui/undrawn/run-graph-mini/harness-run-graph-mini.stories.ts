@@ -9,7 +9,7 @@ import { createHarnessStoryApi, harnessStoryProviders, harnessStoryValue } from 
 
 /**
  * @module stories/harness-run-graph-mini
- * @description Storybook stories for `RunGraphMini` (`ngx-decaf-run-graph-mini`).
+ * @description Storybook stories for `RunGraphMini` (`ngx-decaf-harness-run-graph-mini`).
  * @summary Covers the API-loaded compact summary, the supplied `graph` input, `projectId` scoping,
  * the `rootTaskId` subtree, the `label` input, loading/error/empty states and the closing
  * `Dark mode` story. The mini graph exposes no outputs.
@@ -101,12 +101,12 @@ export const DarkMode: Story = {
   render: (args) => ({
     props: args,
     template: darkModeTemplate(
-      `<ngx-decaf-run-graph-mini
+      `<ngx-decaf-harness-run-graph-mini
         [graph]="graph"
         [projectId]="projectId"
         [rootTaskId]="rootTaskId"
         [label]="label"
-      ></ngx-decaf-run-graph-mini>`,
+      ></ngx-decaf-harness-run-graph-mini>`,
       'Run Graph Mini Theme Colors'
     ).template,
   }),

@@ -1,5 +1,5 @@
 /**
- * @module harness-core/ui/components/settings/empty
+ * @module harness-core/ui/components/empty
  * @description Empty state for the inside of a card.
  * @summary The library empty state draws a card of its own, which inside a card makes a second border. This one
  * draws the same content without that surface; the card or the framed section around it is the only border.

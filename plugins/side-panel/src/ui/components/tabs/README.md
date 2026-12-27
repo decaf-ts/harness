@@ -90,7 +90,7 @@ workspaces used last are kept.
 ## Split panes
 
 Drag a tab to a pane edge to split, to its centre or strip to join; an empty pane goes away;
-dividers resize with `app-shell-resize-handle`. Panels stay mounted while they move.
+dividers resize with `ngx-decaf-harness-resize-handle`. Panels stay mounted while they move.
 
 - `requestRightPanelEntry(id, data, { key, title, side })`: `side: "right"` opens beside the
   focused pane, `"down"` in the lower pane (split once, joined afterwards).

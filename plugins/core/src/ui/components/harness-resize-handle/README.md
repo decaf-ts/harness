@@ -1,12 +1,12 @@
 # ShellResizeHandleComponent
 
-`app-shell-resize-handle`: the bar between two regions that changes the size of one of them, by drag or by keyboard. Used by the shell's
+`ngx-decaf-harness-resize-handle`: the bar between two regions that changes the size of one of them, by drag or by keyboard. Used by the shell's
 right and footer regions, the panes of the right panel and the lower pane of the git diff preview.
 
 Put it inside a `relative` region, on the edge it moves:
 
 ```html
-<app-shell-resize-handle edge="end" [min]="200" [max]="600" [(value)]="width" (commitEvent)="save($event)" />
+<ngx-decaf-harness-resize-handle edge="end" [min]="200" [max]="600" [(value)]="width" (commitEvent)="save($event)" />
 ```
 
 | Binding | Kind | Meaning |

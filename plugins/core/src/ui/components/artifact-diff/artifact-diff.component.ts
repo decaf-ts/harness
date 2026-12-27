@@ -25,7 +25,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfHarnessSettingsEmptyComponent } from "../settings/empty/empty.component";
+import { DcfHarnessSettingsEmptyComponent } from "../empty/empty.component";
 import { artifactDiffTheme, type IArtifactDiffTheme } from "./theme";
 
 /** One numbered line on a side of a text diff. */

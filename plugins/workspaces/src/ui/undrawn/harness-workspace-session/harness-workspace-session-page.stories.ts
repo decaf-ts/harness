@@ -104,7 +104,7 @@ export const GraphTab: Story = {
   name: 'Run graph tab',
   play: async ({ canvasElement }) => {
     await waitFor(() =>
-      expect(canvasElement.querySelector('ngx-decaf-run-graph-mini')).not.toBeNull()
+      expect(canvasElement.querySelector('ngx-decaf-harness-run-graph-mini')).not.toBeNull()
     );
     expect(
       canvasElement.querySelector('[data-testid="workspace-session-tab-graph"] button')?.getAttribute('aria-selected')

@@ -253,7 +253,7 @@ describe('HarnessWorkspaceSessionPage', () => {
 
     (byTestId(fixture, 'workspace-session-tab-graph') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(harnessRoot(fixture).querySelector('ngx-decaf-run-graph-mini')).not.toBeNull();
+    expect(harnessRoot(fixture).querySelector('ngx-decaf-harness-run-graph-mini')).not.toBeNull();
   });
 
   it('shows an unknown price instead of a zero session total', () => {

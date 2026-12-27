@@ -226,7 +226,7 @@
     }
     @for (divider of view().dividers; track divider.split.id) {
       <div [class]="theme.divider" [ngStyle]="dividerStyle(divider.split, divider.rect)">
-        <app-shell-resize-handle
+        <ngx-decaf-harness-resize-handle
           [edge]="divider.split.dir === 'row' ? 'end' : 'bottom'"
           [value]="splitLength(divider.split, divider.rect) * divider.split.ratio"
           [min]="splitLength(divider.split, divider.rect) * minRatio"

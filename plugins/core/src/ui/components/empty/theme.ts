@@ -1,5 +1,5 @@
 /**
- * @module harness-core/ui/components/settings/empty/theme
+ * @module harness-core/ui/components/empty/theme
  * @description Theme of the empty state of a settings card.
  */
 
@@ -7,7 +7,7 @@
  * @description Class slots of the settings empty state
  * @interface IHarnessSettingsEmptyTheme
  * @property {string} card - Card of the library empty state, without border, fill or shadow.
- * @memberOf module:harness-core/ui/components/settings/empty/theme
+ * @memberOf module:harness-core/ui/components/empty/theme
  */
 export interface IHarnessSettingsEmptyTheme {
   readonly card: string;
@@ -19,7 +19,7 @@ export interface IHarnessSettingsEmptyTheme {
  * the fill utilities of the library card.
  * @const harnessSettingsEmptyTheme
  * @type {IHarnessSettingsEmptyTheme}
- * @memberOf module:harness-core/ui/components/settings/empty/theme
+ * @memberOf module:harness-core/ui/components/empty/theme
  */
 export const harnessSettingsEmptyTheme = {
   card: "border-0! bg-transparent bg-transparent! shadow-none!",

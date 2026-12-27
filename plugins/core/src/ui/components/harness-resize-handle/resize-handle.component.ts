@@ -1,5 +1,5 @@
 /**
- * @module components/root-shell/resize-handle
+ * @module harness-core/ui/components/harness-resize-handle
  * @description Drag and keyboard resize handle shared by the resizable shell regions.
  */
 import {
@@ -10,6 +10,7 @@ import {
   model,
   output,
 } from "@angular/core";
+import { Dynamic } from "@decaf-ts/for-angular";
 import type { ShellResizeEdge } from "./theme";
 import type { IShellResizeHandleTheme } from "./theme";
 import { shellResizeHandleTheme } from "./theme";
@@ -32,13 +33,14 @@ function clampNumber(value: number, min: number, max: number): number {
  *
  * @example
  * ```html
- * <app-shell-resize-handle edge="end" [min]="200" [max]="600" [(value)]="width" />
+ * <ngx-decaf-harness-resize-handle edge="end" [min]="200" [max]="600" [(value)]="width" />
  * ```
  *
  * @class ShellResizeHandleComponent
  */
+@Dynamic()
 @Component({
-  selector: "app-shell-resize-handle",
+  selector: "ngx-decaf-harness-resize-handle",
   standalone: true,
   templateUrl: "./resize-handle.component.html",
   styleUrl: "./resize-handle.component.scss",

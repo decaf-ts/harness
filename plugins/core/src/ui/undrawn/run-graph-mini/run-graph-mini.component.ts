@@ -36,7 +36,7 @@ import type { IHarnessRunGraphMiniTheme } from './theme';
 import { harnessRunGraphMiniTheme } from './theme';
 
 /**
- * @description Compact task-graph summary (`ngx-decaf-run-graph-mini`).
+ * @description Compact task-graph summary (`ngx-decaf-harness-run-graph-mini`).
  * @summary Read-only miniature of the task graph used inside run and project
  * cards. Renders the layout from a supplied `graph` input or loads one for a
  * `projectId`, and shows a translated node/edge summary line. Every visual class
@@ -52,7 +52,7 @@ import { harnessRunGraphMiniTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-run-graph-mini',
+  selector: 'ngx-decaf-harness-run-graph-mini',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfTranslatePipe],

@@ -46,6 +46,11 @@ const chatBeyondShared = "^@decaf-ts/harness-chat(?!/shared$)(?:/|$)|(?:^|/)plug
 const chatBeyondSharedMessage = "src/ui may import only @decaf-ts/harness-chat/shared";
 // `src/ui` is browser code: never a back-end folder, by relative path or package entry.
 // The story mock app and its test catalog helpers mirror the frontend shell on purpose.
+// It reads the chat engine token from the light entry of the chat plugin, as the application does.
+const chatStories =
+  "^@decaf-ts/harness-chat(?!/shared$)(?!/ui/shell$)(?:/|$)|(?:^|/)plugins/chat/src/(?:ui|backend)(?:/|$)";
+const chatStoriesMessage =
+  "the story mock app and its test support may import only @decaf-ts/harness-chat/shared and @decaf-ts/harness-chat/ui/shell";
 const uiBackendBoundary = [
   { regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)" },
   { group: ["@decaf-ts/harness-*/backend"] },
@@ -59,9 +64,11 @@ const uiBoundaryMessage =
  *
  * @param {Array} patterns - boundary patterns for this folder kind.
  * @param {boolean} includeChat - whether the chat contracts rule is added.
+ * @param {string} chatRegex - the chat imports this block refuses.
+ * @param {string} chatMessage - the explanation shown for those imports.
  * @returns {Array} the `no-restricted-imports` rule entry.
  */
-function uiBoundaryRule(patterns, includeChat = true) {
+function uiBoundaryRule(patterns, includeChat = true, chatRegex = chatBeyondShared, chatMessage = chatBeyondSharedMessage) {
   return [
     "error",
     {
@@ -74,9 +81,9 @@ function uiBoundaryRule(patterns, includeChat = true) {
         ...(includeChat
           ? [
               {
-                regex: chatBeyondShared,
+                regex: chatRegex,
                 caseSensitive: true,
-                message: chatBeyondSharedMessage,
+                message: chatMessage,
               },
             ]
           : []),
@@ -267,8 +274,8 @@ export default [
   {
     files: ["src/ui/stories/**/*.ts", "src/ui/testing/**/*.ts"],
     rules: {
-      "no-restricted-imports": uiBoundaryRule(uiBackendBoundary),
-      "no-restricted-syntax": dynamicImportRule(chatBeyondShared, chatBeyondSharedMessage),
+      "no-restricted-imports": uiBoundaryRule(uiBackendBoundary, true, chatStories, chatStoriesMessage),
+      "no-restricted-syntax": dynamicImportRule(chatStories, chatStoriesMessage),
     },
   },
 ];

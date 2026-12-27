@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it, expect } from "vitest";
 import { uiFolders } from "../../../support/ui-folders";
+import { baselineOf } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const TOKENS_REL = "plugins/core/src/ui/styles/tokens.css";
@@ -542,7 +543,7 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
       config.projects["harness-client"].architect.build.options.styles;
     expect(styles).toEqual([
       "src/tailwind.css",
-      "../ui/harness/styles/variables.css",
+      "../../plugins/core/src/ui/styles/variables.css",
       "src/global.scss",
       "src/theme/variables.scss",
       // The only for-angular entry: the ApexCharts component override the
@@ -762,7 +763,7 @@ describe("[C11] default dynamic font mapping", () => {
     const config = JSON.parse(read(ANGULAR_REL));
     const styles: string[] =
       config.projects["harness-client"].architect.build.options.styles;
-    expect(styles.indexOf("../ui/harness/styles/variables.css")).toBeLessThan(
+    expect(styles.indexOf("../../plugins/core/src/ui/styles/variables.css")).toBeLessThan(
       styles.indexOf("src/theme/variables.scss")
     );
   });
@@ -1015,7 +1016,8 @@ describe("[C32] no class string reads an undeclared harness token", () => {
 describe("[C30] Table C unchanged and Table A overrides only reference harness tokens", () => {
   it("leaves Table C declarations identical to base 11ac144 without harness overrides", () => {
     expect(tableCNames).toHaveLength(11);
-    const baseCss = git(["show", `${BASE_COMMIT}:${VARS_REL}`]);
+    const baseVars = `${baselineOf(VARS_REL.replace(/\/[^/]+$/, ""))}/${VARS_REL.split("/").pop()}`;
+    const baseCss = git(["show", `${BASE_COMMIT}:${baseVars}`]);
     const currentByName = new Map<string, string[]>();
     for (const decl of varDecls) {
       const list = currentByName.get(decl.name) ?? [];

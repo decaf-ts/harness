@@ -21,7 +21,7 @@
   }
   <ng-content></ng-content>
   @if (shown() && resizable()) {
-    <app-shell-resize-handle
+    <ngx-decaf-harness-resize-handle
       edge="top"
       [min]="minHeight()"
       [max]="maxHeight()"

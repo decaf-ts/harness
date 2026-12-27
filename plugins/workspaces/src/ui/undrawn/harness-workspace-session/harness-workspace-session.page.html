@@ -245,7 +245,7 @@
           @switch (tab()) {
             @case ('graph') {
               @if (projectId()) {
-                <ngx-decaf-run-graph-mini [projectId]="projectId()"></ngx-decaf-run-graph-mini>
+                <ngx-decaf-harness-run-graph-mini [projectId]="projectId()"></ngx-decaf-harness-run-graph-mini>
               } @else {
                 <p [class]="theme.empty" role="status" aria-live="polite">
                   {{ 'harness.graph.empty' | translate }}

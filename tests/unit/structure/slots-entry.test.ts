@@ -76,6 +76,23 @@ describe("the slots are part of the core plugin", () => {
     expect(files.filter((file) => file.includes("/components/settings/"))).toEqual([]);
   });
 
+  it("keeps the light entries of the core light: common takes no settings component and the small entries import nothing of the core", () => {
+    const entries = {
+      common: "plugins/core/src/ui/common.ts",
+      slots: `${PATH}/public-api.ts`,
+      menu: "plugins/core/src/ui/components/menu/public-api.ts",
+      markdown: "plugins/core/src/ui/components/markdown/public-api.ts",
+    };
+    for (const [name, entry] of Object.entries(entries)) {
+      const files = [...reached(entry)].filter((file) => !/\.(spec|stories)\.ts$/.test(file));
+      expect({ name, files: files.length > 1 }).toEqual({ name, files: true });
+      expect({ name, core: files.filter((file) => /(?:from|import\()\s*["']@decaf-ts\/harness-core/.test(read(file))) }).toEqual({ name, core: [] });
+      if (name === "common") {
+        expect(files.filter((file) => file.includes("/components/settings/"))).toEqual([]);
+      }
+    }
+  });
+
   it.each([
     "AGENTS.md",
     "src/frontend/AGENTS.md",

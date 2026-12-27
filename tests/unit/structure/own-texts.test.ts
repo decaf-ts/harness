@@ -80,10 +80,10 @@ function declared(file: string, from: RegExp, member = /["']([\w-]+)["']/g): str
 }
 
 const UI = "src/ui/harness";
-const TYPES = `${UI}/api/types.ts`;
+const TYPES = "plugins/core/src/ui/api/types.ts";
 const CHAT = "plugins/chat/src";
 const taskStatuses = declared(TYPES, /const TASK_STATUSES/);
-const approvalModes = declared(`${UI}/workspaces/workspace-composer.ts`, /const WORKSPACE_APPROVAL_MODES/);
+const approvalModes = declared("plugins/chat/src/ui/services/workspace-composer.ts", /const WORKSPACE_APPROVAL_MODES/);
 const evalTabs = declared(`${UI}/evals/harness-evals.page.ts`, /type EvalTab/);
 const commandHarnesses = declared("plugins/commands/src/shared/types.ts", /type CustomCommandHarness/);
 
@@ -112,8 +112,8 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "harness.studio.agentic.stream": declared(`${UI}/studio/harness-agentic-run.page.ts`, /type StreamState/),
   "harness.studio.agentic.role": declared(`${UI}/studio/harness-agentic-model.ts`, /role\?: 'user'/),
   "harness.workspaces.session.tool": declared("plugins/workspaces/src/ui/helpers/workspace-session-model.ts", /state: 'pending' \| 'done'/),
-  "harness.ai.runners.healthState": declared(`${UI}/ai/types.ts`, /type HarnessRunnerHealthState/),
-  "harness.ai.runners.authState": declared(`${UI}/ai/types.ts`, /type HarnessRunnerAuthState/).map((state) =>
+  "harness.ai.runners.healthState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerHealthState/),
+  "harness.ai.runners.authState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerAuthState/).map((state) =>
     state === "not-required" ? "notRequired" : state,
   ),
   "harness.ai.runners.test.state": declared(`${UI}/runners/harness-runners.page.ts`, /type HarnessRunnerReadinessState/),
@@ -128,7 +128,7 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "harness.workspace.info.state": declared("src/shared/session/models.ts", /const SESSION_STATUSES/),
   "harness.workspace.info.connectors.state": declared("src/shared/session/info.ts", /type SessionConnectorState/),
   "harness.workspace.info.connectors.reason": declared("src/shared/session/info.ts", /type SessionConnectorReason/),
-  "harness.workspace.info.budgetState": declared(`${UI}/workspaces/workspace-api.ts`, /type HarnessBudgetState/),
+  "harness.workspace.info.budgetState": declared("plugins/core/src/ui/workspace/workspace-api.ts", /type HarnessBudgetState/),
   "harness.chat.plan.state": declared(`${CHAT}/ui/components/plan-table/plan-table.model.ts`, /type ChatPlanStepStatus/),
   "component.agent.chat_tool.state": declared(`${CHAT}/shared/types.ts`, /'input-streaming' \|/),
   "settings.commands.harness": commandHarnesses,
@@ -153,7 +153,7 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "harness.ai.runners.spec": ["yes", "no", "modeCli", "modeNative"],
   "harness.workspaces.session.tab": declared("plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session.page.ts", /readonly tabs:/, /id: "([\w-]+)"/g),
   "harness.memory.skills.blocker": [
-    ...readFileSync(`${UI}/memory/harness-memory.types.ts`, "utf8").matchAll(/(?:blockedReasons|blockers)\.push\('([\w-]+)'\)/g),
+    ...readFileSync("plugins/core/src/ui/api/harness-memory.types.ts", "utf8").matchAll(/(?:blockedReasons|blockers)\.push\('([\w-]+)'\)/g),
   ].map(([, blocker]) => blocker),
 };
 

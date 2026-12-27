@@ -33,7 +33,7 @@ const base =
  * @memberOf module:components/root-shell/resize-handle/theme
  */
 export const shellResizeBorder =
-  'has-[>app-shell-resize-handle>[data-edge=start]:is(:hover,:focus-visible,:active)]:border-l-primary-500 has-[>app-shell-resize-handle>[data-edge=end]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>app-shell-resize-handle>[data-edge=top]:is(:hover,:focus-visible,:active)]:border-t-primary-500 has-[>app-shell-resize-handle>[data-edge=bottom]:is(:hover,:focus-visible,:active)]:border-b-primary-500 has-[>app-shell-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>app-shell-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-b-primary-500';
+  'has-[>ngx-decaf-harness-resize-handle>[data-edge=start]:is(:hover,:focus-visible,:active)]:border-l-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=end]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=top]:is(:hover,:focus-visible,:active)]:border-t-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=bottom]:is(:hover,:focus-visible,:active)]:border-b-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-b-primary-500';
 
 /**
  * @description Theme of the shell resize handle.

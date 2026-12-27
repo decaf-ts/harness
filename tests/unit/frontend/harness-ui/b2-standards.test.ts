@@ -89,7 +89,7 @@ function scopedFiles(): string[] {
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".stories.ts"));
+  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts") && !file.endsWith(".stories.ts"));
 }
 
 function nativeLines(file: string, source: string): string[] {

@@ -2,6 +2,7 @@
  * @module harness-core/ui
  * @description Client entry of the core plugin (`@decaf-ts/harness-core/ui`).
  */
+export * from "./common";
 export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
@@ -42,8 +43,8 @@ export { harnessSettingsCardSurfaceClass } from "./components/settings/card/them
 export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";
 export { DcfHarnessSettingsDeleteDialogComponent } from "./components/settings/delete-dialog/delete-dialog.component";
 export type { IHarnessSettingsDeleteDialogTheme } from "./components/settings/delete-dialog/theme";
-export { DcfHarnessSettingsEmptyComponent } from "./components/settings/empty/empty.component";
-export type { IHarnessSettingsEmptyTheme } from "./components/settings/empty/theme";
+export { DcfHarnessSettingsEmptyComponent } from "./components/empty/empty.component";
+export type { IHarnessSettingsEmptyTheme } from "./components/empty/theme";
 export { DcfHarnessSettingsFailureComponent } from "./components/settings/failure/failure.component";
 export type { IHarnessSettingsFailureTheme } from "./components/settings/failure/theme";
 export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";

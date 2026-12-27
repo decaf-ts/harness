@@ -620,7 +620,7 @@ describe('DcfHarnessChatComposerComponent', () => {
       );
 
       expect(source).not.toMatch(/from\s+['"]@harness\/files['"]/);
-      expect(source).toMatch(/from\s+['"][^'"]*src\/ui\/files\/utils['"]/);
+      expect(source).toMatch(/from\s+['"]@decaf-ts\/harness-core\/ui\/common['"]/);
     });
 
     it('does not emit @ queries unless the host enables the picker', () => {

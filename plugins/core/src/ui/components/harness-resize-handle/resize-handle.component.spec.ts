@@ -1,8 +1,15 @@
+/**
+ * @module harness-core/ui/components/harness-resize-handle/resize-handle.component.spec
+ * @description Coverage for {@link ShellResizeHandleComponent}: separator semantics and names, keyboard
+ * steps and bounds, pointer drag by edge and scale, the glow and the corner's two axes.
+ */
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
-import { shellResizeHandleTheme } from '@decaf-ts/harness-core/ui/common';
-import { classSet } from '../shell-spec-helpers';
+import { ShellResizeHandleComponent } from './resize-handle.component';
+import { shellResizeHandleTheme } from './theme';
+
+const classSet = (value: string | null | undefined): string[] =>
+  (value ?? '').split(/\s+/).filter(Boolean).sort();
 
 function create(edge: 'start' | 'end' | 'top' | 'bottom' | 'corner', value = 300) {
   const fixture = TestBed.createComponent(ShellResizeHandleComponent);
@@ -28,6 +35,14 @@ describe('ShellResizeHandleComponent', () => {
       expect(sep.getAttribute('aria-valuemax')).toBe('400');
       expect(sep.tabIndex).toBe(0);
     }
+  });
+
+  it('names the separator with its label: Resize by default, the caller text when given', () => {
+    const { fixture, sep } = create('end');
+    expect(sep.getAttribute('aria-label')).toBe('Resize');
+    fixture.componentRef.setInput('label', 'Poignée de la barre latérale');
+    fixture.detectChanges();
+    expect(sep.getAttribute('aria-label')).toBe('Poignée de la barre latérale');
   });
 
   it('grows toward the center for each edge and emits one commit per key', () => {

@@ -55,15 +55,15 @@
   <div [class]="theme.body"><ng-content></ng-content></div>
   @if (resizeEdge(); as edge) {
     @if (edge === 'start' || edge === 'end') {
-      <app-shell-resize-handle [edge]="edge" [min]="minWidth()" [max]="maxWidth()" [label]="resizeLabel()" [(value)]="width" />
+      <ngx-decaf-harness-resize-handle [edge]="edge" [min]="minWidth()" [max]="maxWidth()" [label]="resizeLabel()" [(value)]="width" />
     } @else {
-      <app-shell-resize-handle [edge]="edge" [min]="minHeight()" [max]="maxHeight()" [label]="resizeLabel()" [(value)]="height" />
+      <ngx-decaf-harness-resize-handle [edge]="edge" [min]="minHeight()" [max]="maxHeight()" [label]="resizeLabel()" [(value)]="height" />
     }
   }
   @if (floatingResizable()) {
-    <app-shell-resize-handle edge="end" [min]="minWidth()" [max]="floatingMaxWidth()" [label]="resizeLabel()" [(value)]="floatingWidth" />
-    <app-shell-resize-handle edge="bottom" [min]="minHeight()" [max]="floatingMaxHeight()" [label]="resizeLabel()" [(value)]="floatingHeight" />
-    <app-shell-resize-handle
+    <ngx-decaf-harness-resize-handle edge="end" [min]="minWidth()" [max]="floatingMaxWidth()" [label]="resizeLabel()" [(value)]="floatingWidth" />
+    <ngx-decaf-harness-resize-handle edge="bottom" [min]="minHeight()" [max]="floatingMaxHeight()" [label]="resizeLabel()" [(value)]="floatingHeight" />
+    <ngx-decaf-harness-resize-handle
       edge="corner"
       [min]="minWidth()"
       [max]="floatingMaxWidth()"

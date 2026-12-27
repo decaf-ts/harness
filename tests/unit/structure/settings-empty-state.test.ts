@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { uiFolders } from "../../support/ui-folders";
 import { describe, it, expect } from "vitest";
 
-const own = "plugins/core/src/ui/components/settings/empty";
+const own = "plugins/core/src/ui/components/empty";
 /** Menus and lists of the chat, not settings cards: they moved here as they were. */
 const chat = ["model-selector", "slash-commands", "telemetry"].map((name) => `plugins/chat/src/ui/components/${name}/${name}.component.html`);
 /** The launcher of the side panel, not a settings card: it moved as it was. */

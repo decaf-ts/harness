@@ -1,4 +1,4 @@
-# RunGraphMini (`ngx-decaf-run-graph-mini`)
+# RunGraphMini (`ngx-decaf-harness-run-graph-mini`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or
 touching the component internals.
@@ -17,14 +17,14 @@ palette.
 ## Consumer API
 
 ```html
-<ngx-decaf-run-graph-mini
+<ngx-decaf-harness-run-graph-mini
   [graph]="graph"             <!-- TaskGraphView | null; default null -->
   [projectId]="projectId"     <!-- project whose graph loads when no graph is supplied; default null -->
   [rootTaskId]="rootTaskId"   <!-- optional subtree root; default null -->
   [label]="label"             <!-- visible title override; default '' -->
   [className]="extra"         <!-- appended to the root slot -->
   [enableDarkMode]="true"     <!-- follows NgxMediaService.isDarkModeSignal() when true -->
-></ngx-decaf-run-graph-mini>
+></ngx-decaf-harness-run-graph-mini>
 ```
 
 | Member | Default | Contract |
