@@ -10,7 +10,6 @@ import { describe, it, expect } from "vitest";
 const ROOT = path.resolve(__dirname, "../../../..");
 const PREVIEW_DIR = "plugins/core/src/ui/components/harness-file-preview";
 const READER_DIR = "plugins/core/src/ui/components/markdown";
-const ENTRY = "@decaf-ts/harness-core/ui/markdown";
 const SHELL_ENTRY = "@decaf-ts/harness-core/ui/shell";
 const UI_ENTRY = "@decaf-ts/harness-core/ui";
 const COMMON_ENTRY = "@decaf-ts/harness-core/ui/common";
