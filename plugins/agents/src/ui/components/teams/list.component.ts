@@ -79,7 +79,7 @@ export class DcfHarnessAgentsTeamListComponent implements IDecafComponent, OnIni
 
   /** Retry at the end of the alert line (below the text when the line has no room). */
   protected readonly retryButtons = computed(() =>
-    retryAlertButtons(this.translate, () => void this.state.reload())
+    retryAlertButtons(this.translate, () => void this.state.retryRead())
   );
 
   /** Updates the search with what is typed. */

@@ -46,6 +46,14 @@ let discard: ReturnType<typeof vi.fn>;
 
 async function mount(teams: AgentHierarchyView[] = [sampleTeam(), secondTeam()], agents = [teamAgent("a1", "Arquiteto"), teamAgent("a2", "Redator"), teamAgent("a3", "Revisor")]) {
   const fake = fakeTeamsTransport(teams, agents);
+  (fake.transport as unknown as Record<string, ReturnType<typeof vi.fn>>)["update"] = vi.fn(
+    async (id: string, patch: Record<string, unknown>) => {
+      const index = agents.findIndex((agent) => agent.id === id);
+      const updated = { ...agents[index], ...patch };
+      agents[index] = updated;
+      return updated;
+    }
+  );
   discard = vi.fn(async () => true);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -126,7 +134,8 @@ describe("DcfHarnessAgentsTeamsService", () => {
     discard.mockResolvedValueOnce(true);
     await state.requestChooseNode("n-root");
     expect(state.selectedNodeId()).toBe("n-root");
-    expect(state.labelDraft()).toBe("Arquiteto");
+    expect(state.labelDraft()).toBe("");
+    expect(state.nodeDirty()).toBe(false);
 
     state.labelDraft.set("Outro nome");
     discard.mockResolvedValueOnce(false);
@@ -194,5 +203,64 @@ describe("DcfHarnessAgentsTeamsService", () => {
     await state.saveNode("n-child", { label: "Redator chefe", instructions: "Escreva a nota." });
     expect(state.nodeDirty()).toBe(false);
     expect(state.labelDraft()).toBe("Redator chefe");
+  });
+
+  it("R1 sends a failed read of a team to the list, with a Retry of that team", async () => {
+    const { state, transport } = await mount();
+    transport["hierarchy"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await state.ensureLoaded();
+    expect(state.loadError()).toBe("The server did not answer.");
+    expect(state.error()).toBeUndefined();
+    expect(state.selected()).toBeUndefined();
+    expect(state.hierarchies()).toHaveLength(2);
+    transport["hierarchy"].mockResolvedValueOnce(sampleTeam());
+    await state.retryRead();
+    expect(state.loadError()).toBeUndefined();
+    expect(state.selected()?.id).toBe("t1");
+    expect(transport["hierarchy"]).toHaveBeenCalledTimes(2);
+  });
+
+  it("R2 passes on the agents read failure and Retry reads the agents again", async () => {
+    const { state, transport } = await mount();
+    transport["list"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await state.ensureLoaded();
+    expect(state.loadError()).toBe("The server did not answer.");
+    expect(state.agentsError()).toBe("The server did not answer.");
+    expect(state.agents()).toEqual([]);
+    transport["list"].mockResolvedValueOnce([teamAgent("a1", "Arquiteto"), teamAgent("a2", "Redator")]);
+    await state.retryRead();
+    expect(state.loadError()).toBeUndefined();
+    expect(state.agents().map((agent) => agent.name)).toEqual(["Arquiteto", "Redator"]);
+  });
+
+  it("R3 keeps the team Save and notice on the team data alone", async () => {
+    const { state, transport } = await mount([sampleTeam()]);
+    await state.ensureLoaded();
+    await vi.waitFor(() => expect(state.busy()).toBe(false));
+    state.chooseNode("n-child");
+    state.labelDraft.set("Outro nome");
+    expect(state.nodeDirty()).toBe(true);
+    expect(state.teamDirty()).toBe(false);
+    expect(state.dirty()).toBe(true);
+    await state.saveMetadata();
+    expect(transport["updateHierarchy"]).not.toHaveBeenCalled();
+    state.name.set("Time novo");
+    expect(state.teamDirty()).toBe(true);
+    await state.saveMetadata();
+    expect(transport["updateHierarchy"]).toHaveBeenCalledTimes(1);
+  });
+
+  it("R4 renaming the agent keeps the place unchanged and shows the new name in use", async () => {
+    const { state, agentsService } = await mount([sampleTeam()]);
+    await state.ensureLoaded();
+    await vi.waitFor(() => expect(state.busy()).toBe(false));
+    state.chooseNode("n-child");
+    expect(state.labelDraft()).toBe("");
+    expect(state.nodeLabel(state.selectedNode()!)).toBe("Redator");
+    expect(state.nodeDirty()).toBe(false);
+    await agentsService.save("a2", { name: "Redator novo" });
+    expect(state.nodeLabel(state.selectedNode()!)).toBe("Redator novo");
+    expect(state.labelDraft()).toBe("");
+    expect(state.nodeDirty()).toBe(false);
   });
 });

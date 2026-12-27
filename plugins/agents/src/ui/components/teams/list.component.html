@@ -6,7 +6,7 @@
       [closable]="false"
       [animated]="false"
       [translatable]="false"
-      [message]="'agents.tree.loadError' | translate: { reason: message }"
+      [message]="state.loadErrorKey() | translate: { reason: message }"
       [buttons]="retryButtons()"
       [className]="'flex-wrap [&>.alert-content]:min-w-[min(100%,14rem)]'"
     ></ngx-decaf-alert>

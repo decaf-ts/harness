@@ -41,7 +41,17 @@
     </div>
     <div class="flex flex-col gap-1.5">
       <ngx-decaf-label [for]="uid() + '-root'" label="agents.tree.field.root" [required]="true"></ngx-decaf-label>
-      @if (hasAgents()) {
+      @if (state.agentsError(); as message) {
+        <ngx-decaf-alert
+          data-testid="hierarchy-new-agents-error"
+          color="danger"
+          [closable]="false"
+          [animated]="false"
+          [translatable]="false"
+          [message]="'agents.loadError' | translate: { reason: message }"
+          [buttons]="agentsRetryButtons()"
+        ></ngx-decaf-alert>
+      } @else if (hasAgents()) {
         <ngx-decaf-select
           [for]="uid() + '-root'"
           [name]="'root'"

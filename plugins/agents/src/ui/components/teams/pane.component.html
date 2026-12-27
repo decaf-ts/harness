@@ -121,6 +121,7 @@
           data-testid="hierarchy-add-parent"
           [options]="parentOptions()"
           [value]="addParentId()"
+          [controlled]="true"
           [translatable]="false"
           [placeholder]="'agents.tree.add.parent' | translate"
           [disableClear]="true"
@@ -213,6 +214,7 @@
               data-testid="hierarchy-node-label-input"
               [attr.data-node-id]="chosen.id"
               [value]="state.labelDraft()"
+              [placeholder]="state.agentName(chosen.agentProfileId)"
               (inputEvent)="state.labelDraft.set(textOf($event))"
             ></ngx-decaf-input>
           </div>
@@ -223,6 +225,7 @@
             label="agents.tree.field.instructions"
             language="markdown"
             height="xs"
+            [documentId]="(state.selected()?.id ?? '') + ':' + chosen.id"
             [value]="state.instructionsDraft()"
             [help]="'agents.tree.field.instructionsHelp' | translate"
             (valueChange)="state.instructionsDraft.set($event)"
@@ -317,7 +320,7 @@
         </div>
       </div>
       <div [class]="theme.saveRow">
-        @if (state.dirty()) {
+        @if (state.teamDirty()) {
           <span [class]="theme.dirty" data-testid="hierarchy-dirty" role="status" aria-live="polite">
             {{ "agents.tree.metadata.unsaved" | translate }}
           </span>
@@ -327,7 +330,7 @@
           color="primary"
           size="small"
           data-testid="hierarchy-save"
-          [disabled]="!state.dirty() || state.busy()"
+          [disabled]="!state.teamDirty() || state.busy()"
           (clickEvent)="state.saveMetadata()"
         >
           {{ "agents.tree.action.save" | translate }}

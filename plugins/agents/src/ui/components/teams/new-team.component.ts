@@ -34,6 +34,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
+import { retryAlertButtons } from "../../helpers/actions";
 import { confirmDiscard } from "../../helpers/confirm";
 import { numberOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
@@ -106,6 +107,10 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
   );
   /** Whether there is an agent to be the main one. */
   protected readonly hasAgents = computed(() => this.state.agents().length > 0);
+  /** Retry of a failed read of the agents, at the end of its alert line. */
+  protected readonly agentsRetryButtons = computed(() =>
+    retryAlertButtons(this.translate, () => void this.state.retryRead())
+  );
   /** Whether the team may be created. */
   protected readonly canCreate = computed(
     () => this.name().trim().length > 0 && this.rootAgentId().length > 0 && !this.state.saving()

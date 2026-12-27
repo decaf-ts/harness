@@ -15,8 +15,12 @@ import { DcfHarnessAgentsTeamNewComponent } from "./new-team.component";
 let fixture: ComponentFixture<DcfHarnessAgentsTeamNewComponent>;
 const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
 
-async function mount(agents = true): Promise<ReturnType<typeof fakeTeamsTransport>["transport"]> {
+async function mount(
+  agents = true,
+  failAgents = false
+): Promise<ReturnType<typeof fakeTeamsTransport>["transport"]> {
   const { transport } = fakeTeamsTransport([], agents ? undefined : []);
+  if (failAgents) transport.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessAgentsTeamNewComponent],
@@ -26,7 +30,10 @@ async function mount(agents = true): Promise<ReturnType<typeof fakeTeamsTranspor
     ],
   });
   const translate = TestBed.inject(TranslateService);
-  translate.setTranslation("en", { agents: pluginEn.agents });
+  translate.setTranslation("en", {
+    agents: pluginEn.agents,
+    settings: { retry: "Try again", failure: { offline: "The server did not answer." } },
+  });
   translate.use("en");
   const state = TestBed.inject(DcfHarnessAgentsTeamsService);
   await state.ensureLoaded();
@@ -120,4 +127,19 @@ describe("DcfHarnessAgentsTeamNewComponent", () => {
     expect(byId("hierarchy-new-modal")!.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
+
+  it("R2 says the agents could not be read instead of saying to create one first, and Retry reads again", async () => {
+    const transport = await mount(true, true);
+    expect(byId("hierarchy-new-agents-error")).not.toBeNull();
+    expect(byId("hierarchy-new-agents-error")!.textContent).toContain("The server did not answer.");
+    expect(byId("hierarchy-new-no-agents")).toBeNull();
+    transport.list.mockResolvedValueOnce([] as never);
+    byId("hierarchy-new-agents-error")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-agents-error")).toBeNull();
+    });
+    expect(transport.list).toHaveBeenCalledTimes(2);
+    expect(byId("hierarchy-new-no-agents")).not.toBeNull();
+  });
 });
