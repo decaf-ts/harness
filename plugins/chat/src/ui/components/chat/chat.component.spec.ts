@@ -1086,6 +1086,26 @@ describe('DcfHarnessChatComponent with any host', () => {
     localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
   });
 
+  it('C29 the column fits a narrow chat and keeps the saved width', () => {
+    localStorage.setItem(CHAT_WIDTH_STORAGE_KEY, '900');
+    const component = chat.fixture.componentInstance as unknown as { regionWidth: { set(width: number): void } };
+    const chatRoot = () => root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
+    const handles = () => [...root().querySelectorAll<HTMLElement>('[data-testid="shell-resize-handle"]')];
+    const variable = () => chatRoot().style.getPropertyValue('--dcf-chat-width');
+    const region = (width: number) => {
+      component.regionWidth.set(width);
+      chat.fixture.detectChanges();
+    };
+    region(600);
+    expect(handles()).toEqual([]);
+    expect(chatRoot().className).toContain('max-w-[var(--dcf-chat-width');
+    region(1000);
+    expect(handles().length).toBeGreaterThan(0);
+    expect(variable()).toBe('900px');
+    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('900');
+    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
+  });
+
   it('centres the greeting and the composer on an empty conversation, and moves the composer on the first message', async () => {
     const chatRoot = () => root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
     expect(chatRoot().getAttribute('data-empty')).toBe('true');

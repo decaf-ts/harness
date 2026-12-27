@@ -136,6 +136,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly router = inject(Router);
   /** Lists, catalogue and route of the Workspace page. */
   protected readonly page = inject(WorkspaceService);
+  private readonly panes = inject(DcfHarnessPanesService);
   /** This chat's conversation. */
   protected readonly conversation = inject(DcfHarnessConversationService);
   private readonly preferences = inject(HarnessPreferencesService);
@@ -188,8 +189,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   readonly chatHost: HarnessChatHost = {
     sessionId: computed(() => this.conversation.activeSessionId()),
     transcriptLoading: computed(() => this.conversation.transcriptLoading()),
-    composerBusy: computed(() => this.conversation.newSessionIsolating() || !this.isOpenPage()),
-    isOpen: () => this.isOpenPage(),
+    composerBusy: computed(() => this.conversation.newSessionIsolating() || !this.isOnScreenPage()),
+    isOpen: () => this.hasFocus(),
     composerEndExpanded: computed(() => this.micExpanded()),
     catalogScope: computed(() => this.conversation.activeWorkspaceId() ?? null),
     models: computed(() => this.page.models()),
@@ -273,7 +274,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   });
   /** Whether the microphone seat of the chat with the focus has the whole row: the other controls are hidden. */
   protected readonly micExpanded = computed(
-    () => this.micSeat() !== null && workspaceComposerMicExpanded() && this.isOpenPage()
+    () => this.micSeat() !== null && workspaceComposerMicExpanded() && this.hasFocus()
   );
   /** Host inputs forwarded to the microphone-seat component. */
   protected readonly micSeatInputs = computed<Record<string, unknown>>(() =>
@@ -308,7 +309,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       sessionId: this.conversation.activeSessionId() ?? this.chat.sessionId ?? undefined,
       apiBaseUrl: this.apiBaseUrl,
       apiToken: this.apiToken?.(),
-      focused: this.isOpenPage(),
+      focused: this.hasFocus(),
     };
     for (const name of entry.hostInputs) {
       if (name in context) inputs[name] = context[name];
@@ -333,12 +334,13 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       built = true;
       if (!this.focusAfterIsolation) return;
       this.focusAfterIsolation = false;
+      if (!this.hasFocus()) return;
       untracked(() => this.focusComposerWhenReady());
     });
     // A worktree move rebuilds the page; the composer asks for focus once the new one exists.
     effect(() => {
       const request = this.composerInsert.focusRequest();
-      if (!request || !this.isOpenPage()) return;
+      if (!request || !this.hasFocus()) return;
       untracked(() => this.focusComposerWhenReady(0, () => this.composerInsert.focusRequest.set(0)));
     });
     this.followConversation();
@@ -391,7 +393,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     effect((onCleanup) => {
       const chat = this.chatView();
       const conversation = this.conversation.conversationId() ?? null;
-      const open = this.isOpenPage();
+      const open = this.isOnScreenPage();
       const isolating = this.conversation.newSessionIsolating();
       if (!chat) return;
       if (!open) {
@@ -416,10 +418,15 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     });
   }
 
-  /** Whether the workspace of this page is the open one. */
-  private isOpenPage(): boolean {
+  /** Whether the workspace of this page is the open one: the chat is on screen. */
+  private isOnScreenPage(): boolean {
     const open = this.conversation.activeWorkspaceId() ?? null;
     return this.pageWorkspaceId === null || open === null || open === this.pageWorkspaceId;
+  }
+
+  /** Whether this chat is on screen and its pane has the focus: it alone takes outside input and the keyboard. */
+  private hasFocus(): boolean {
+    return this.isOnScreenPage() && this.panes.isFocused(this.conversation);
   }
 
   /** Opens the providers settings page; the model panel closes before navigating. */

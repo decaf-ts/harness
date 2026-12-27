@@ -74,6 +74,17 @@
           "refused": "Não foi possível parar. Tente novamente.",
           "ended": "{count} encerradas"
         }
+      },
+      "split": {
+        "close": "Fechar painel",
+        "closeHint": "Fechar painel (Ctrl+Alt+W)",
+        "showOther": "Mostrar o outro painel",
+        "resize": "Redimensionar painéis"
+      },
+      "sessionsList": {
+        "session": {
+          "splitView": "Visualização dividida"
+        }
       }
     },
     "sessionsList": {

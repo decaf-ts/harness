@@ -10,7 +10,7 @@
  * The `top` slot mounts `HarnessWorkspaceTopbarHostComponent`, which projects the registered topbar
  * actions (`workspace.topbar.action`) after the new-session button. The `actions` region, between the two
  * buttons at the end of the top bar, holds the session info icon. The `footer` slot is the bottom part, hidden until
- * its button in the top bar shows it; the terminal plugin fills it (slot `workspace.dock.bottom`). The parts share state
+ * its button in the top bar shows it; the terminal plugin fills it (slot `workspace.dock.bottom`). The main slot mounts the panes component, which draws one or two chats side by side. The parts share state
  * through `WorkspaceService` (lists, route and the focused pane) and the conversation of
  * each chat.
  */
@@ -19,14 +19,14 @@ import { uilayout } from "@decaf-ts/ui-decorators";
 import "../../plugins/panel-stubs.registration";
 import { DcfHarnessWorkspacesBottomComponent, HarnessWorkspaceTopbarHostComponent } from "@decaf-ts/harness-workspaces/ui";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
-import { DcfHarnessWorkspacesChatComponent, DcfHarnessWorkspacesInfoComponent } from "@decaf-ts/harness-workspaces/ui";
+import { DcfHarnessWorkspacesChatComponent, DcfHarnessWorkspacesInfoComponent, DcfHarnessWorkspacesPanesComponent } from "@decaf-ts/harness-workspaces/ui";
 import { DcfHarnessWorkspacesSidebarComponent } from "@decaf-ts/harness-workspaces/ui";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
 export class WorkspacePageModel extends HarnessPageModel {
-  static ngxProviders = [DcfHarnessWorkspacesChatComponent];
+  static ngxProviders = [DcfHarnessWorkspacesPanesComponent, DcfHarnessWorkspacesChatComponent];
 
   constructor(args: ModelArg<WorkspacePageModel> = {}) {
     super(args);
@@ -41,7 +41,7 @@ export class WorkspacePageModel extends HarnessPageModel {
   @uislot(DcfHarnessWorkspacesInfoComponent)
   override actions!: string;
 
-  @uislot(DcfHarnessWorkspacesChatComponent)
+  @uislot(DcfHarnessWorkspacesPanesComponent)
   override main!: string;
 
   @uislot(DcfHarnessWorkspacesBottomComponent)

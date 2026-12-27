@@ -31,7 +31,9 @@ describe("the split of the chat", () => {
 
   it("C34 the page mounts the workspace binding", () => {
     const page = read("src/frontend/src/app/pages/workspace/WorkspacePageModel.ts");
-    expect(page).toMatch(/@uislot\(DcfHarnessWorkspacesChatComponent\)\s+override main!: string;/);
+    expect(page).toMatch(/@uislot\(DcfHarnessWorkspacesPanesComponent\)\s+override main!: string;/);
+    const panes = read("plugins/workspaces/src/ui/components/panes/panes.component.ts");
+    expect(panes).toMatch(/DcfHarnessWorkspacesChatComponent/);
     const sources = ["src/frontend/src", "src/ui", "plugins/chat/src", "plugins/workspaces/src"].flatMap(filesUnder);
     // written in two parts: C11 forbids this file to name the old class
     const old = new RegExp(`\\bHarnessWorkspace${"ChatComponent"}\\b`);
