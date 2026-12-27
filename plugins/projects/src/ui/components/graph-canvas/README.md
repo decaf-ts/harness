@@ -1,4 +1,4 @@
-# GraphCanvas (`ngx-decaf-graph-canvas`)
+# GraphCanvas (`ngx-decaf-harness-graph-canvas`)
 
 ## What it is
 

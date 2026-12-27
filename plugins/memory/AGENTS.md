@@ -28,7 +28,8 @@ allowlist.
   model by manifest id. `src/ui/plugin.ts` is the `HarnessPlugin` (settings form
   and texts) and `src/ui/panels.ts` gives the session info box one line in
   `workspace.info.environment` (`settingsKey: "memory"`, no component): the box
-  says whether memory is on and links to its settings.
+  says whether memory is on and links to its settings. `src/ui/components/harness-memory-skills/`
+  holds the memory skills screen; no route or slot draws it today.
 - Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `defaults.ts`,
   `errors.ts`, `models/`, `providers/`, `services/`, `skill/`, `strategies/`,
   and `tools/` are thin re-export shims kept for existing deep-import
@@ -39,11 +40,8 @@ allowlist.
 - Owns the memory plugin's services, persisted `MemoryEntry` model, provider
   registry, default-three-tier strategy, snapshot and View rendering, tools,
   memory-backed skill provider, config, and errors.
-- Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
-  `SystemPromptService`, `ToolRegistry`, `SkillRegistryService`,
-  `agent/pre-step`, the tool guard). The Angular surface is limited to the
-  plugin shell (settings form, texts) and the session info line; it draws no
-  memory screen of its own.
+- The Angular surface is the plugin shell (settings form, texts), the session info
+  line and the memory skills screen under `src/ui/components/harness-memory-skills`.
 - `harness/upstream/plugins/memory/**` is reference-only. Never modify it,
   never import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when

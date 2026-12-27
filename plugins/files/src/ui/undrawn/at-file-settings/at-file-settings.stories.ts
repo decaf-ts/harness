@@ -10,7 +10,7 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 
 /**
  * @module stories/files/at-file-settings
- * @description Storybook stories for `AtFileSettingsComponent` (`ngx-decaf-at-file-settings`).
+ * @description Storybook stories for `AtFileSettingsComponent` (`ngx-decaf-harness-at-file-settings`).
  * @summary Covers the panel loaded from a stubbed `AtFileService` with the global rules
  * (`Default`), the workspace scope with its own entry (`Workspace`), and the closing `Dark mode`
  * story — it enters in dark and carries the in-canvas theme toggle. The error, saving and empty
@@ -73,7 +73,7 @@ export const DarkMode: Story = {
   decorators: [enterDarkMode()],
   render: () => ({
     ...darkModeTemplate(
-      '<ngx-decaf-at-file-settings></ngx-decaf-at-file-settings>',
+      '<ngx-decaf-harness-at-file-settings></ngx-decaf-harness-at-file-settings>',
       'At File Settings Theme Colors'
     ),
   }),

@@ -1,4 +1,4 @@
-# AtFileSettingsComponent (`ngx-decaf-at-file-settings`)
+# AtFileSettingsComponent (`ngx-decaf-harness-at-file-settings`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or touching the
 component internals.
@@ -22,7 +22,7 @@ import { AtFileSettingsComponent } from '@harness/files';
 ```
 
 ```html
-<ngx-decaf-at-file-settings
+<ngx-decaf-harness-at-file-settings
   [workspace]="workspaceRoot" <!-- workspace root whose scoped rules can be edited; default '' -->
 />
 ```

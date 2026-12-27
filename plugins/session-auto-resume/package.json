@@ -18,16 +18,27 @@
       "default": "./lib/esm/index.js"
     },
     "./package.json": "./package.json",
-    "./ui": {
+    "./shared": {
       "import": {
-        "types": "./lib/types/index.d.mts",
-        "default": "./lib/esm/index.js"
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
       },
       "require": {
-        "types": "./lib/types/index.d.cts",
-        "default": "./lib/cjs/index.cjs"
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
       },
-      "default": "./lib/esm/index.js"
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./ui": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
     }
   },
   "files": [

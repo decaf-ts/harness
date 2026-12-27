@@ -40,18 +40,18 @@ let pickerSequence = 0;
  * @category Files UI
  * @example
  * ```html
- * <ngx-decaf-at-file-picker
+ * <ngx-decaf-harness-at-file-picker
  *   [files]="entries"
  *   [query]="query"
  *   [loading]="loading"
  *   [truncated]="truncated"
  *   (pickEvent)="onPicked($event)">
- * </ngx-decaf-at-file-picker>
+ * </ngx-decaf-harness-at-file-picker>
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-at-file-picker',
+  selector: 'ngx-decaf-harness-at-file-picker',
   templateUrl: './at-file-picker.component.html',
   styleUrl: './at-file-picker.component.scss',
   imports: [AgentTranslateFallbackPipe],

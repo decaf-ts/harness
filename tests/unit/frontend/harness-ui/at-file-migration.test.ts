@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
-const FILES_DIR = "src/ui/files";
+const FILES_DIR = "plugins/files/src/ui/undrawn";
 const COMPONENTS = ["at-file-composer", "at-file-dock", "at-file-picker", "at-file-settings"] as const;
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
@@ -24,7 +24,7 @@ function walk(rel: string, out: string[] = []): string[] {
 describe("moved at-file components", () => {
   it("C5 at-file components take the fallback pipe from the library and none use the library agent entry", () => {
     for (const name of COMPONENTS) {
-      const source = read(`${FILES_DIR}/components/${name}/${name}.component.ts`);
+      const source = read(`${FILES_DIR}/${name}/${name}.component.ts`);
       expect({
         name,
         importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@decaf-ts\/for-angular['"]/s.test(
@@ -34,7 +34,7 @@ describe("moved at-file components", () => {
       }).toEqual({ name, importsPipe: true, libraryAgent: false });
     }
     const composer = read(
-      `${FILES_DIR}/components/at-file-composer/at-file-composer.component.ts`
+      `${FILES_DIR}/at-file-composer/at-file-composer.component.ts`
     );
     expect(
       /import\s*\{[^}]*\bDcfHarnessChatComposerComponent\b[^}]*\}\s*from\s*['"]@decaf-ts\/harness-chat\/ui['"]/s.test(
@@ -53,15 +53,16 @@ describe("moved at-file components", () => {
   });
 
   it("keeps the composer out of the entry the chat plugin imports, which would close an import cycle", () => {
-    expect(read(`${FILES_DIR}/index.ts`)).not.toMatch(/^export .*at-file-composer/m);
+    const chat = walk("plugins/chat/src/ui").filter((file) => /\.ts$/.test(file));
+    expect(chat.filter((file) => /@decaf-ts\/harness-files\/ui/.test(read(file)))).toEqual([]);
   });
 
   it("C6 at-file composer binds the chat plugin composer outputs and keeps its public outputs", () => {
     const template = read(
-      `${FILES_DIR}/components/at-file-composer/at-file-composer.component.html`
+      `${FILES_DIR}/at-file-composer/at-file-composer.component.html`
     );
     const component = read(
-      `${FILES_DIR}/components/at-file-composer/at-file-composer.component.ts`
+      `${FILES_DIR}/at-file-composer/at-file-composer.component.ts`
     );
 
     for (const binding of [
@@ -134,8 +135,8 @@ describe("moved at-file components", () => {
 
   it("C7 at-file component specs keep the moved component paths", () => {
     for (const name of COMPONENTS) {
-      const componentPath = `${FILES_DIR}/components/${name}/${name}.component.ts`;
-      const specPath = `${FILES_DIR}/components/${name}/${name}.component.spec.ts`;
+      const componentPath = `${FILES_DIR}/${name}/${name}.component.ts`;
+      const specPath = `${FILES_DIR}/${name}/${name}.component.spec.ts`;
       expect({ name, component: existsSync(path.join(ROOT, componentPath)) }).toEqual({
         name,
         component: true,

@@ -42,7 +42,7 @@ import { atFileComposerTheme } from './theme.js';
  * @category Files UI
  * @example
  * ```html
- * <ngx-decaf-at-file-composer
+ * <ngx-decaf-harness-at-file-composer
  *   [value]="draft"
  *   [sessionId]="sessionId"
  *   [running]="running"
@@ -51,12 +51,12 @@ import { atFileComposerTheme } from './theme.js';
  *   (sendEvent)="send($event)"
  *   (stopEvent)="stop()"
  *   (openPathEvent)="open($event)">
- * </ngx-decaf-at-file-composer>
+ * </ngx-decaf-harness-at-file-composer>
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-at-file-composer',
+  selector: 'ngx-decaf-harness-at-file-composer',
   templateUrl: './at-file-composer.component.html',
   styleUrl: './at-file-composer.component.scss',
   imports: [AgentTranslateFallbackPipe, DcfHarnessChatComposerComponent, AtFilePickerComponent, AtFileDockComponent],

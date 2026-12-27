@@ -1,4 +1,4 @@
-# AtFilePickerComponent (`ngx-decaf-at-file-picker`)
+# AtFilePickerComponent (`ngx-decaf-harness-at-file-picker`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or touching the
 component internals.
@@ -23,7 +23,7 @@ import { AtFilePickerComponent } from '@harness/files';
 ```
 
 ```html
-<ngx-decaf-at-file-picker
+<ngx-decaf-harness-at-file-picker
   [files]="entries"          <!-- entries to rank; default [] -->
   [query]="query"            <!-- query typed after @; default '' browses the tree -->
   [loading]="loading"        <!-- shows the indexing status line; default false -->

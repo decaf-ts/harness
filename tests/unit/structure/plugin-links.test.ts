@@ -14,6 +14,7 @@ const ROOT = resolve(__dirname, "../../..");
 const ALLOWED = new Set([
   "browser -> side-panel",
   "chat -> gen-ui",
+  "files -> chat", // only in undrawn/at-file-composer: the wrapper of the chat composer
   "files -> gen-ui",
   "files -> git",
   "files -> open-in-app",

@@ -8,7 +8,7 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 
 /**
  * @module stories/files/at-file-picker
- * @description Storybook stories for `AtFilePickerComponent` (`ngx-decaf-at-file-picker`).
+ * @description Storybook stories for `AtFilePickerComponent` (`ngx-decaf-harness-at-file-picker`).
  * @summary Covers the ranked workspace entry list (`files`), the active `query` filter, the
  * `loading` status, the `truncated` index note, the `disabled` selection guard, the empty state,
  * the `pickEvent` output wired with `fn()` and driven by `play`, and the closing `Dark mode` story — it
@@ -87,7 +87,7 @@ export const DarkMode: Story = {
   decorators: [enterDarkMode()],
   render: (args) => ({
     ...darkModeTemplate(
-      '<ngx-decaf-at-file-picker [files]="files" [query]="query" [loading]="loading" [truncated]="truncated" [disabled]="disabled"></ngx-decaf-at-file-picker>',
+      '<ngx-decaf-harness-at-file-picker [files]="files" [query]="query" [loading]="loading" [truncated]="truncated" [disabled]="disabled"></ngx-decaf-harness-at-file-picker>',
       'At File Picker Theme Colors'
     ),
     props: { ...args },

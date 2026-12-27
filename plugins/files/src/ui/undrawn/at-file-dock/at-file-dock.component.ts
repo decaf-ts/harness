@@ -24,18 +24,18 @@ import { atFileDockTheme } from './theme.js';
  * @category Files UI
  * @example
  * ```html
- * <ngx-decaf-at-file-dock
+ * <ngx-decaf-harness-at-file-dock
  *   [draft]="draft"
  *   [indexed]="indexed"
  *   [enabled]="enabled"
  *   (removeEvent)="onRemove($event)"
  *   (openEvent)="onOpen($event)">
- * </ngx-decaf-at-file-dock>
+ * </ngx-decaf-harness-at-file-dock>
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-at-file-dock',
+  selector: 'ngx-decaf-harness-at-file-dock',
   templateUrl: './at-file-dock.component.html',
   styleUrl: './at-file-dock.component.scss',
   imports: [AgentTranslateFallbackPipe],

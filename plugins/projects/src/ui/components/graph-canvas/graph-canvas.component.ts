@@ -1,6 +1,6 @@
 /**
  * @module harness-ui/graph/graph-canvas/graph-canvas.component
- * @description Task-graph canvas (`ngx-decaf-graph-canvas`).
+ * @description Task-graph canvas (`ngx-decaf-harness-graph-canvas`).
  * @summary Renders the task DAG produced by {@link layoutGraph} as directed,
  * layered nodes and arrowed edges and drives its keyboard navigation. Renders
  * through the external template and the `harnessGraphCanvasTheme` slots of
@@ -49,7 +49,7 @@ const MAX_AUTO_SCALE = 1.5;
 const MAX_SCALE = 3;
 
 /**
- * @description Task-graph canvas (`ngx-decaf-graph-canvas`).
+ * @description Task-graph canvas (`ngx-decaf-harness-graph-canvas`).
  * @summary Renders the task DAG produced by {@link layoutGraph} as directed,
  * layered nodes and arrowed edges, validates it for cycles through
  * {@link HarnessUiApi}, and exposes keyboard navigation: arrow keys move focus
@@ -71,7 +71,7 @@ const MAX_SCALE = 3;
  */
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-graph-canvas",
+  selector: "ngx-decaf-harness-graph-canvas",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, NgStyle],

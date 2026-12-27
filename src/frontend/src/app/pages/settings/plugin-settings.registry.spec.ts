@@ -9,6 +9,7 @@ import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-s
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import { getEditorOptions, setEditorOptions } from '../../../../../../plugins/workspaces/src/shared/models/WorkspaceSettings';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
+import { HARNESS_PLUGINS } from '../../plugins/plugins.generated';
 
 /** What the server publishes for the terminal plugin, with texts that are not those of the compiled model. */
 const TERMINAL: HarnessSettingsSection = {
@@ -208,6 +209,19 @@ describe('settings menu', () => {
     // Unknown to the application, drawn as a layout, or still written by hand: no second or broken entry.
     const others = ['unknown', 'providers', 'hooks'].map((pluginId) => ({ ...TERMINAL, pluginId }));
     expect(settingsEntries(others)).toEqual(PLUGIN_SETTINGS);
+  });
+
+  it('adds no section for the plugins that only brought screens in', () => {
+    const screenOnly = ['agents', 'board', 'evals', 'projects', 'runners', 'session-auto-resume', 'studio.workflows'];
+    const plugins = HARNESS_PLUGINS.filter(({ id }) => screenOnly.includes(id));
+    expect(plugins.map(({ id }) => id)).toEqual(screenOnly);
+    expect(plugins.filter(({ settings, layout, panels, providers }) =>
+      Boolean(settings) || Boolean(layout) || panels.length > 0 || providers.length > 0)).toEqual([]);
+    const entries = settingsEntries([]);
+    expect(entries.map(({ key }) => key).filter((key) => screenOnly.includes(key))).toEqual([]);
+    // A plugin with no settings model or layout shows no section, even if the catalogue names it.
+    const listed = screenOnly.map((pluginId) => ({ ...TERMINAL, pluginId, id: `${pluginId}.settings`, title: pluginId }));
+    expect(settingsEntries(listed)).toEqual(entries);
   });
 
   it('keeps each plugin section in its place', () => {

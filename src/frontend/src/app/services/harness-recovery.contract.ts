@@ -12,7 +12,11 @@
  * `plugins/session-auto-resume/src/contracts.ts`); keep every field identical.
  */
 
-import type { HarnessRecoveryDescriptor } from "@decaf-ts/harness-session-auto-resume/ui";
+import type {
+  HarnessRecoveryDescriptor,
+  SessionAutoResumeItem,
+  SessionAutoResumeView,
+} from "@decaf-ts/harness-session-auto-resume/ui";
 
 /**
  * @description Browser-safe recovery descriptor mirror
@@ -61,3 +65,30 @@ export const HARNESS_RECOVERY_PLUGIN_ID: string =
  * @type {string}
  */
 export const RECOVERY_UPDATES = "Recovery";
+
+/**
+ * @description Undecided recovery items mirror
+ * @summary Same filter as `recoveryUndecidedItems` of the session-auto-resume plugin: only items
+ * marked `awaiting-decision` need a user decision.
+ * @param {SessionAutoResumeView | null | undefined} view - the recovery view.
+ * @returns {SessionAutoResumeItem[]} undecided items in discovery order.
+ * @function recoveryUndecidedItems
+ */
+export function recoveryUndecidedItems(
+  view: SessionAutoResumeView | null | undefined
+): SessionAutoResumeItem[] {
+  return (view?.items ?? []).filter((item) => item.status === "awaiting-decision");
+}
+
+/**
+ * @description Whether the recovery view has work to show, mirroring `recoveryHasWork` of the plugin
+ * @param {SessionAutoResumeView | null | undefined} view - the recovery view.
+ * @returns {boolean} true when there is a candidate or an earlier report.
+ * @function recoveryHasWork
+ */
+export function recoveryHasWork(
+  view: SessionAutoResumeView | null | undefined
+): boolean {
+  if (!view) return false;
+  return view.items.length > 0 || view.earlierRuns.length > 0;
+}

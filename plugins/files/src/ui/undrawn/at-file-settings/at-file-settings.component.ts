@@ -31,12 +31,12 @@ const DEFAULT_IGNORE_FILES: readonly AtFileIgnoreRuleInput[] = ['desktop.ini', '
  * @category Files UI
  * @example
  * ```html
- * <ngx-decaf-at-file-settings [workspace]="workspaceRoot"></ngx-decaf-at-file-settings>
+ * <ngx-decaf-harness-at-file-settings [workspace]="workspaceRoot"></ngx-decaf-harness-at-file-settings>
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-at-file-settings',
+  selector: 'ngx-decaf-harness-at-file-settings',
   templateUrl: './at-file-settings.component.html',
   styleUrl: './at-file-settings.component.scss',
   imports: [AgentTranslateFallbackPipe],

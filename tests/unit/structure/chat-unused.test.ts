@@ -40,7 +40,7 @@ describe("what is left of the agent folder", () => {
 
     const list = read(`${AGENT}/UNUSED.md`);
     const left = [...new Set(filesUnder(AGENT).map(unitOf)), COMPOSER, DECISIONS, REWIND_CONFIRM];
-    const entries = [...list.matchAll(/^- `((?:src|tests)\/[^`]+)`$/gm)].map((match) => match[1]);
+    const entries = [...list.matchAll(/^- `((?:src|tests|plugins)\/[^`]+)`$/gm)].map((match) => match[1]);
     expect([...entries].sort()).toEqual([...left].sort());
 
     const named = [...list.matchAll(/`((?:src|tests|plugins|workdocs)\/[^`*<]+)`/g)].map((match) => match[1]);

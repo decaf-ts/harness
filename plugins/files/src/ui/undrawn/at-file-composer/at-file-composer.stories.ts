@@ -68,7 +68,7 @@ export const BackendUnavailable: Story = {};
 export const Settings: Story = {
   name: 'Settings panel',
   render: () => ({
-    template: '<ngx-decaf-at-file-settings [workspace]="workspace" />',
+    template: '<ngx-decaf-harness-at-file-settings [workspace]="workspace" />',
     props: { workspace: '/work/app' },
   }),
 };
@@ -79,7 +79,7 @@ export const DarkMode: Story = {
   decorators: [enterDarkMode()],
   render: (args) => ({
     ...darkModeTemplate(
-      '<ngx-decaf-at-file-composer [value]="value" [running]="running" [disabled]="disabled" [placeholder]="placeholder"></ngx-decaf-at-file-composer>',
+      '<ngx-decaf-harness-at-file-composer [value]="value" [running]="running" [disabled]="disabled" [placeholder]="placeholder"></ngx-decaf-harness-at-file-composer>',
       'At File Composer Theme Colors',
       { frame: false }
     ),

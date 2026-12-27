@@ -10,7 +10,7 @@ import { createHarnessStoryApi, harnessStoryProviders, harnessStoryValue } from 
 
 /**
  * @module stories/harness-graph-canvas
- * @description Storybook stories for `GraphCanvas` (`ngx-decaf-graph-canvas`).
+ * @description Storybook stories for `GraphCanvas` (`ngx-decaf-harness-graph-canvas`).
  * @summary Covers the API-loaded task graph, the supplied `graph` input, the `rootTaskId`
  * subtree, `height` and `autoSelect` inputs, node selection opening the inspector, keyboard
  * pick/move/drop, the keyboard help toggle, the cycle banner, loading/error/empty states and the
@@ -159,13 +159,13 @@ export const DarkMode: Story = {
   render: (args) => ({
     props: args,
     template: darkModeTemplate(
-      `<ngx-decaf-graph-canvas
+      `<ngx-decaf-harness-graph-canvas
         [projectId]="projectId"
         [rootTaskId]="rootTaskId"
         [graph]="graph"
         [height]="height"
         [autoSelect]="autoSelect"
-      ></ngx-decaf-graph-canvas>`,
+      ></ngx-decaf-harness-graph-canvas>`,
       'Graph Canvas Theme Colors'
     ).template,
   }),

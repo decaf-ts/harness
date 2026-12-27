@@ -34,9 +34,17 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   (`assertAgentsComputerOnly`); the rest keeps the one device list.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`. Services take
   trailing contextual arguments and `logCtx`.
-- `plugins/agents/src/ui` comes with the screen slices; when it lands, write this plugin's
-  `src/ui/shell.ts`, `src/ui/plugin.ts` (`AgentsPlugin`) and `src/ui/public-api.ts` as
-  `harness-plugin` describes.
+- `src/ui/`: the agent screens, compiled from source and left out of the `tsc` build. `plugin.ts`
+  (`AgentsPlugin`), `shell.ts` (the light entry `@decaf-ts/harness-agents/ui/shell`) and
+  `public-api.ts` (`@decaf-ts/harness-agents/ui`).
+  `src/ui/components/` holds the agent library, editor, test bench and the hierarchy and run
+  pages; no route or slot draws these screens today.
+- `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses
+  `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`,
+  `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
+- A component follows `harness-ui-components`: template beside it, `theme.ts`, spec, README,
+  `@Dynamic()` and an `ngx-decaf-harness-*` selector; its folder name never repeats the plugin
+  name.
 
 ## Tests
 

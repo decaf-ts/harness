@@ -7,7 +7,7 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 
 /**
  * @module stories/files/at-file-dock
- * @description Storybook stories for `AtFileDockComponent` (`ngx-decaf-at-file-dock`).
+ * @description Storybook stories for `AtFileDockComponent` (`ngx-decaf-harness-at-file-dock`).
  * @summary Covers the reference dock with indexed `@path` draft tokens, the `removeEvent` and `openEvent`
  * outputs wired with `fn()` and driven by `play`, the disabled state (`enabled: false`), the
  * no-mention state that hides the dock, and the closing `Dark mode` story — it enters in dark and
@@ -68,7 +68,7 @@ export const DarkMode: Story = {
   decorators: [enterDarkMode()],
   render: (args) => ({
     ...darkModeTemplate(
-      '<ngx-decaf-at-file-dock [draft]="draft" [indexed]="indexed" [enabled]="enabled"></ngx-decaf-at-file-dock>',
+      '<ngx-decaf-harness-at-file-dock [draft]="draft" [indexed]="indexed" [enabled]="enabled"></ngx-decaf-harness-at-file-dock>',
       'At File Dock Theme Colors'
     ),
     props: { ...args },

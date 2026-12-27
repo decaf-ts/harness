@@ -1,4 +1,4 @@
-# AtFileDockComponent (`ngx-decaf-at-file-dock`)
+# AtFileDockComponent (`ngx-decaf-harness-at-file-dock`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or touching the
 component internals.
@@ -22,7 +22,7 @@ import { AtFileDockComponent } from '@harness/files';
 ```
 
 ```html
-<ngx-decaf-at-file-dock
+<ngx-decaf-harness-at-file-dock
   [draft]="draft"          <!-- current draft text; default '' -->
   [indexed]="indexed"      <!-- workspace-relative paths present in the index; default [] -->
   [enabled]="enabled"      <!-- feature gate; false renders nothing; default true -->

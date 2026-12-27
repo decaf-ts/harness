@@ -1,4 +1,4 @@
-# AtFileComposerComponent (`ngx-decaf-at-file-composer`)
+# AtFileComposerComponent (`ngx-decaf-harness-at-file-composer`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or touching the
 component internals.
@@ -8,7 +8,7 @@ component internals.
 Codex-style composer that wraps `DcfHarnessChatComposerComponent` (`ngx-decaf-harness-chat-composer`) imported
 from `@harness/agent` (never `@decaf-ts/for-angular/agent`) with the files plugin: it loads the
 files settings and the workspace index on init, opens the `@path` picker for the active `@` query,
-inserts the chosen reference into the draft, lists referenced paths in `ngx-decaf-at-file-dock`,
+inserts the chosen reference into the draft, lists referenced paths in `ngx-decaf-harness-at-file-dock`,
 and protects `@` tokens in pasted text. Every visual class comes from
 [`theme.ts`](./theme.ts) (`atFileComposerTheme`) and the host palette follows `NgxMediaService`
 (`dcf-palette-dark`).
@@ -23,7 +23,7 @@ import { AtFileComposerComponent } from 'plugins/files/src/ui/undrawn/at-file-co
 ```
 
 ```html
-<ngx-decaf-at-file-composer
+<ngx-decaf-harness-at-file-composer
   [value]="draft"          <!-- controlled draft; local edits re-emit; default '' -->
   [sessionId]="sessionId"  <!-- index key; null uses the global index; default null -->
   [disabled]="disabled"    <!-- disables the composer and the @ helpers; default false -->
@@ -60,7 +60,7 @@ the decaf dynamic registry comes from `@Dynamic()`.
 ## DOM and selector contract
 
 - Root: `.at-file-composer` (from the theme `root` slot) with the paste handler; children are
-  `ngx-decaf-at-file-dock`, `ngx-decaf-at-file-picker` (inside the gated picker wrapper) and
+  `ngx-decaf-harness-at-file-dock`, `ngx-decaf-harness-at-file-picker` (inside the gated picker wrapper) and
   `ngx-decaf-harness-chat-composer`.
 - Hook classes kept for existing selectors: `at-file-composer`, `at-file-composer__surface`,
   `at-file-composer__picker`, `at-file-composer__error`. New code selects children by tag.

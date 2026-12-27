@@ -27,8 +27,8 @@ export const MOVED_FROM: Readonly<Record<string, string>> = Object.fromEntries([
       "telemetry thinking-message tool"
   ),
   ...fromAgent("harness-", "command-claim-chip command-popup-select feedback-dialog skill-source-preview"),
-  [`${CHAT}/skill-row`, "plugins/core/src/ui/undrawn/skill-row"],
-  [`${CHAT}/at-file-picker`, "plugins/core/src/ui/undrawn/harness-at-file-picker"],
+  [`${CHAT}/skill-row`, "src/ui/harness/chat/skill-row"],
+  [`${CHAT}/at-file-picker`, "src/ui/harness/chat/harness-at-file-picker"],
   [`${CHAT}/reference-chip`, "src/ui/harness/workspaces/harness-composer-reference-chip"],
   ["plugins/workspaces/src/ui/components/chat", "src/ui/harness/workspaces/harness-workspace-chat"],
 ]);

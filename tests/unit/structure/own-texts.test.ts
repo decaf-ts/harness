@@ -84,7 +84,7 @@ const TYPES = "plugins/core/src/ui/api/types.ts";
 const CHAT = "plugins/chat/src";
 const taskStatuses = declared(TYPES, /const TASK_STATUSES/);
 const approvalModes = declared("plugins/chat/src/ui/services/workspace-composer.ts", /const WORKSPACE_APPROVAL_MODES/);
-const evalTabs = declared(`${UI}/evals/harness-evals.page.ts`, /type EvalTab/);
+const evalTabs = declared("plugins/evals/src/ui/components/harness-evals/harness-evals.page.ts", /type EvalTab/);
 const commandHarnesses = declared("plugins/commands/src/shared/types.ts", /type CustomCommandHarness/);
 
 /**
@@ -109,18 +109,18 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
     ...declared(TYPES, /type AgenticRunStatus/).map((status) => (status === "cancelled" ? "stopped" : status)),
     "idle",
   ],
-  "harness.studio.agentic.stream": declared(`${UI}/studio/harness-agentic-run.page.ts`, /type StreamState/),
-  "harness.studio.agentic.role": declared(`${UI}/studio/harness-agentic-model.ts`, /role\?: 'user'/),
+  "harness.studio.agentic.stream": declared("plugins/agents/src/ui/components/harness-agentic-run.page.ts", /type StreamState/),
+  "harness.studio.agentic.role": declared("plugins/agents/src/ui/components/harness-agentic-model.ts", /role\?: 'user'/),
   "harness.workspaces.session.tool": declared("plugins/workspaces/src/ui/helpers/workspace-session-model.ts", /state: 'pending' \| 'done'/),
   "harness.ai.runners.healthState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerHealthState/),
   "harness.ai.runners.authState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerAuthState/).map((state) =>
     state === "not-required" ? "notRequired" : state,
   ),
-  "harness.ai.runners.test.state": declared(`${UI}/runners/harness-runners.page.ts`, /type HarnessRunnerReadinessState/),
+  "harness.ai.runners.test.state": declared("plugins/runners/src/ui/components/harness-runners/harness-runners.page.ts", /type HarnessRunnerReadinessState/),
   "harness.evals.tab": evalTabs,
   "harness.evals.tabHint": evalTabs.filter((tab) => tab !== "overview"),
-  "resume.policy.value": declared(`${UI}/recovery/harness-recovery.types.ts`, /type SessionAutoResumePolicy/),
-  "resume.row.status": declared(`${UI}/recovery/harness-recovery.types.ts`, /type SessionAutoResumeStatus/),
+  "resume.policy.value": declared("plugins/session-auto-resume/src/ui/components/harness-recovery.types.ts", /type SessionAutoResumePolicy/),
+  "resume.row.status": declared("plugins/session-auto-resume/src/ui/components/harness-recovery.types.ts", /type SessionAutoResumeStatus/),
   "harness.workspace.approval.mode": approvalModes,
   "harness.workspace.approval.description": approvalModes,
   "harness.sessionsList.time": declared("plugins/workspaces/src/ui/components/list/harness-session-list.model.ts", /type RelativeTimeBucket/),
