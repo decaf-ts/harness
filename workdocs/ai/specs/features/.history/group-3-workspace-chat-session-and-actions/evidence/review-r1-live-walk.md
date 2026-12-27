@@ -3,7 +3,7 @@
 Re-reviewer run, 2026-12-21, worktree `.claude/worktrees/genui`, head `6e7c430`, base
 `f5f6a9e`. API `http://127.0.0.1:3987`, web `http://127.0.0.1:4210` (Angular dev server),
 isolated `HARNESS__HOME`/`PERSISTENCE__ROOT`/`HARNESS__TOOLS__WORKSPACE_ROOT` under
-`/home/demerson/.claude/jobs/5258da63/tmp/verify-r1`, workspace `Review Fix1 Walk`
+`<temporary folder>/verify-r1`, workspace `Review Fix1 Walk`
 (`workspace-d0257cf3-9f2f-40b9-bee1-7db6c41b9465`). Real `custom`/`pdm` env loaded into API
 via `node --env-file=/home/demerson/development/pdm/harness/.env.local` (key never printed);
 page received `HARNESS_API_BASE_URL=http://127.0.0.1:3987` via Playwright init script.
