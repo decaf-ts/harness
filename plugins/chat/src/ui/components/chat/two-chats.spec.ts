@@ -197,11 +197,7 @@ describe('two chats in one page', () => {
     const b = await mount('s-b');
     b.host.isOpen.set(false);
     await flush();
-    // Seen: the input itself is in a hidden wrapper, and the sign is not.
-    const overlay = (pane: Pane) =>
-      [...pane.element.querySelectorAll('[data-role="drop-overlay"]')].some((sign) => !sign.closest('.hidden'));
-    const attach = a.element.querySelector('[data-action="attach"]')!;
-    expect(attach.closest('.hidden')?.getAttribute('aria-hidden')).toBe('true');
+    const overlay = (pane: Pane) => !!pane.element.querySelector('[data-role="drop-overlay"]');
 
     await send(textareaOf(b), 'dragenter', 'sign.txt');
     expect([overlay(a), overlay(b)]).toEqual([false, true]);
@@ -217,6 +213,14 @@ describe('two chats in one page', () => {
     close(b);
     await send(document.body, 'drop', 'alone.txt');
     expect(attached(a, 'alone.txt')).toBe(true);
+  });
+
+  it('shows the sign of a dragged file, and never the button of the hidden input', async () => {
+    const a = await mount('s-a');
+    await send(document.body, 'dragover', 'sign.txt');
+    const signs = [...a.element.querySelectorAll('[data-role="drop-overlay"]')];
+    expect(signs.filter((sign) => !sign.closest('.hidden'))).toHaveLength(1);
+    expect(a.element.querySelector('[data-action="attach"]')!.closest('.hidden')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('/context goes to its own meter, also after the other chat is gone', async () => {
