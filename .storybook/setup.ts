@@ -25,6 +25,12 @@ import { ThemePaletteService } from '../plugins/core/src/ui/theme/theme-palette.
 import { COMPONENT_SHELL } from '@harness/stories/contants';
 import { Environment } from '../src/frontend/src/environments/environment';
 
+// jsdom has no layout: CodeMirror measures text ranges when a story mounts a text editor.
+if (typeof Range !== "undefined") {
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
+
 // The app serves ionicons SVGs from /svg; Storybook does not, so the icons named directly are registered here.
 addIcons({ checkmark, close, createOutline });
 
