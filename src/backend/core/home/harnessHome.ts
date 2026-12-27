@@ -48,6 +48,7 @@ import {
   isSameOrInside,
 } from "../workspace/paths";
 import { HarnessHomeError } from "./errors";
+import type { HarnessHomeSource, HarnessHomeState } from "../../../shared/home";
 
 /** Version written in the config file. */
 export const HARNESS_HOME_CONFIG_VERSION = 1;
@@ -69,25 +70,7 @@ export interface HarnessHomeConfig {
   readonly lastError?: HarnessHomeLastError;
 }
 
-/** Where the folder in use comes from. */
-export type HarnessHomeSource = "env" | "choice" | "default";
-
-/**
- * @description State of the global folder answered by `GET /harness-home`
- * @summary `home` is the folder in use, `pending` the folder chosen for the
- * next start when it differs, `error` the reason of a failed copy.
- * @interface HarnessHomeState
- * @category Home
- */
-export interface HarnessHomeState {
-  readonly home: string;
-  readonly source: HarnessHomeSource;
-  readonly readOnly: boolean;
-  readonly pending: string | null;
-  readonly restartRequired: boolean;
-  readonly error: string | null;
-  readonly defaultHome: string;
-}
+export type { HarnessHomeSource, HarnessHomeState };
 
 /** Test seams and environment overrides of the owner. */
 export interface HarnessHomeOptions {

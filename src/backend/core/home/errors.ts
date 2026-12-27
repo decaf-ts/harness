@@ -1,4 +1,5 @@
 import { HarnessError } from "../../../shared/errors";
+import type { HarnessHomeReason } from "../../../shared/home";
 
 /**
  * @description Reason codes carried by {@link HarnessHomeError}
@@ -7,16 +8,7 @@ import { HarnessError } from "../../../shared/errors";
  * @typedef {string} HarnessHomeErrorReason
  * @category Home
  */
-export type HarnessHomeErrorReason =
-  | "HARNESS_HOME_EMPTY"
-  | "HARNESS_HOME_RELATIVE"
-  | "HARNESS_HOME_NOT_EMPTY"
-  | "HARNESS_HOME_INSIDE_WORKSPACE"
-  | "HARNESS_HOME_NESTED"
-  | "HARNESS_HOME_FORBIDDEN"
-  | "HARNESS_HOME_NOT_ALLOWED"
-  | "HARNESS_HOME_ENV_READ_ONLY"
-  | "HARNESS_HOME_COPY_FAILED";
+export type HarnessHomeErrorReason = HarnessHomeReason;
 
 const STATUS: Record<HarnessHomeErrorReason, number> = {
   HARNESS_HOME_EMPTY: 400,
