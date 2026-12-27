@@ -6,6 +6,7 @@ import { Component, EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
@@ -15,6 +16,7 @@ import pluginEn from "../../i18n/en.json";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
+import { fakeAgentsTransport } from "../../testing/fake-transport";
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -88,36 +90,9 @@ async function pick(testId: string, text: string): Promise<void> {
 
 async function mount(initial: AgentProfileView[] = [agent("a", "Alpha"), agent("b", "Beta")]): Promise<void> {
   rows = initial.map((entry) => ({ ...entry }));
-  let teams: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[] = [];
-  transport = {
-    list: vi.fn(async () => rows.map((entry) => ({ ...entry }))),
-    update: vi.fn(async (id: string, body: Partial<AgentProfileView>) => {
-      rows = rows.map((entry) => (entry.id === id ? { ...entry, ...body } : entry));
-      return { ...rows.find((entry) => entry.id === id)! };
-    }),
-    create: vi.fn(),
-    remove: vi.fn(async (id: string) => {
-      rows = rows.filter((entry) => entry.id !== id);
-      return { id, removed: true };
-    }),
-    publish: vi.fn(async (id: string) => {
-      const current = rows.find((entry) => entry.id === id)!;
-      const revision = Math.max(current.revision ?? 0, current.publishedRevision ?? 0) + 1;
-      rows = rows.map((entry) =>
-        entry.id === id ? { ...entry, revision, publishedRevision: revision, state: "published" } : entry
-      );
-      return { id: `v${revision}`, agentProfileId: id, revision, contentHash: "h", snapshot: { name: current.name, persona: current.persona, model: current.model, tools: [] }, createdAt: 1 };
-    }),
-    versions: vi.fn(async () => []),
-    restore: vi.fn(),
-    test: vi.fn(),
-    tools: vi.fn(async () => []),
-    teams: vi.fn(async () => teams),
-    settings: vi.fn(),
-    saveSettings: vi.fn(),
-    approvalAccess: vi.fn(async () => ({ secret: null })),
-  };
-  listTeams = (next) => (teams = next);
+  const teams: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[] = [];
+  transport = fakeAgentsTransport(rows, { teams });
+  listTeams = (next) => teams.splice(0, teams.length, ...next);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -125,6 +100,17 @@ async function mount(initial: AgentProfileView[] = [agent("a", "Alpha"), agent("
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
       { provide: AGENTS_TRANSPORT, useValue: transport },
+      {
+        provide: HARNESS_PROVIDERS_API,
+        useValue: {
+          aiProviders: async () => [
+            { id: "openai", label: "OpenAI", models: ["gpt-5", "gpt-5-mini"], active: true, defaultModel: "gpt-5" },
+            { id: "anthropic", label: "Anthropic", models: ["claude-sonnet"] },
+          ],
+          providerDefault: async () => null,
+          setProviderDefault: async () => ({ provider: "", model: "" }),
+        },
+      },
     ],
   });
   const translate = TestBed.inject(TranslateService);
@@ -262,5 +248,57 @@ describe("the agent pane", () => {
     expect(byId("agents-action-error")!.textContent).toContain("Core team");
     expect(byId("settings-delete-dialog")!.querySelector('[role="dialog"]')).toBeNull();
     expect(transport['remove']).toHaveBeenCalledTimes(1);
+  });
+
+  it("C48 saves a whole provider and model pair in one change, from empty and from a stored pair", async () => {
+    await mount([agent("a", "Alpha", { provider: "", model: "" })]);
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(byId("agents-main-provider")).not.toBeNull());
+    await until(() => expect(state.providers()?.length).toBe(2));
+
+    // From the empty pair: the two choices go in one patch, so the server accepts the pair.
+    await pick("agents-main-provider", "OpenAI");
+    await pick("agents-main-model", "gpt-5");
+    await until(() => expect(transport['update']).toHaveBeenCalledTimes(1));
+    expect(transport['update']).toHaveBeenCalledWith("a", { provider: "openai", model: "gpt-5" }, {});
+    await until(() => expect(state.current()!.provider).toBe("openai"));
+    expect(state.current()!.model).toBe("gpt-5");
+    expect(byId("agents-save-error")).toBeNull();
+
+    // From a stored pair to another: still one patch with both fields.
+    await pick("agents-main-provider", "Anthropic");
+    await pick("agents-main-model", "claude-sonnet");
+    await until(() => expect(transport['update']).toHaveBeenCalledTimes(2));
+    expect(transport['update']).toHaveBeenLastCalledWith("a", { provider: "anthropic", model: "claude-sonnet" }, {});
+    await until(() => expect(state.current()!.provider).toBe("anthropic"));
+    expect(state.current()!.model).toBe("claude-sonnet");
+
+    // Back to the default of the application: one change with both fields empty.
+    await pick("agents-main-provider", "Default of the application (gpt-5)");
+    await until(() => expect(transport['update']).toHaveBeenCalledTimes(3));
+    expect(transport['update']).toHaveBeenLastCalledWith("a", { provider: "", model: "" }, {});
+    await until(() => expect(state.current()!.provider).toBe(""));
+    expect(state.current()!.model).toBe("");
+    expect(byId("agents-save-error")).toBeNull();
+  });
+
+  it("C48 keeps a change the server refused with its error and Retry when the approval question is cancelled", async () => {
+    await mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    transport['approvalAccess'].mockResolvedValue({ secret: "pin", pinLength: 6 });
+    transport['update'].mockRejectedValueOnce(
+      new HarnessError("approval is required for full access", "ApprovalRequiredError", 401)
+    );
+    await pick("agents-approval-select", "Full access");
+    await until(() => expect(byId("agents-approval")).not.toBeNull());
+    click("agents-approval-cancel");
+    await settle();
+    // Cancelling never shows the refused change as saved: the error and Retry stay.
+    expect(byId("agents-approval")).toBeNull();
+    await until(() => expect(byId("agents-save-error")).not.toBeNull());
+    expect(byId("agents-save-error")!.textContent).toContain("approval is required for full access");
+    expect(byId("agents-save-retry")).not.toBeNull();
+    expect(state.saveOf("a").saving).toBe(false);
   });
 });

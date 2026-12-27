@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { fakeAgentsTransport } from "../../testing/fake-transport";
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -76,25 +77,7 @@ async function pick(testId: string, text: string): Promise<void> {
 
 async function mount(): Promise<void> {
   rows = [{ ...AGENT }];
-  transport = {
-    list: vi.fn(async () => rows.map((row) => ({ ...row }))),
-    update: vi.fn(async (id: string, body: Partial<AgentProfileView>) => {
-      rows = rows.map((row) => (row.id === id ? { ...row, ...body } : row));
-      return { ...rows[0] };
-    }),
-    create: vi.fn(),
-    remove: vi.fn(),
-    publish: vi.fn(async () => ({ revision: 2 })),
-    versions: vi.fn(async () => []),
-    restore: vi.fn(),
-    test: vi.fn(),
-    tools: vi.fn(async () => []),
-    skills: vi.fn(async () => []),
-    teams: vi.fn(async () => []),
-    settings: vi.fn(),
-    saveSettings: vi.fn(),
-    approvalAccess: vi.fn(async () => ({ secret: null })),
-  };
+  transport = fakeAgentsTransport(rows);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [HostComponent],

@@ -10,6 +10,7 @@ import { TranslateService, provideTranslateParser, provideTranslateService } fro
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { fakeAgentsTransport } from "../../testing/fake-transport";
 
 const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
 vi.mock("@decaf-ts/for-angular", async () => {
@@ -68,32 +69,17 @@ const settle = async (): Promise<void> => {
 
 async function mount(): Promise<void> {
   rows = [{ ...AGENT, tools: [...AGENT.tools], skills: [...(AGENT.skills ?? [])] }];
-  transport = {
-    list: vi.fn(async () => rows.map((row) => ({ ...row }))),
-    update: vi.fn(async (id: string, body: Partial<AgentProfileView>) => {
-      rows = rows.map((row) => (row.id === id ? { ...row, ...body } : row));
-      return { ...rows[0] };
-    }),
-    create: vi.fn(),
-    remove: vi.fn(),
-    publish: vi.fn(async () => ({ revision: 2 })),
-    versions: vi.fn(async () => []),
-    restore: vi.fn(),
-    test: vi.fn(),
-    tools: vi.fn(async () => [
+  transport = fakeAgentsTransport(rows, {
+    tools: [
       { name: "fs_read", description: "Reads a file" },
       { name: "fs_write", description: "Writes a file" },
       { name: "shell", description: "Runs commands" },
-    ]),
-    skills: vi.fn(async () => [
+    ],
+    skills: [
       { name: "review", description: "Reviews code", source: "builtin", invocation: { modelInvocable: true, userInvocable: true } },
       { name: "deploy", description: "Deploys the release", source: "builtin", invocation: { modelInvocable: true, userInvocable: true } },
-    ]),
-    teams: vi.fn(async () => []),
-    settings: vi.fn(),
-    saveSettings: vi.fn(),
-    approvalAccess: vi.fn(async () => ({ secret: null })),
-  };
+    ],
+  } as never);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfRendererComponent],

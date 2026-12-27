@@ -6,15 +6,21 @@ import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { I18nParser } from "@decaf-ts/for-angular";
-import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { fakeAgentsTransport } from "../../testing/fake-transport";
 import { DcfHarnessAgentsPaneComponent } from "../pane/pane.component";
 import { DcfHarnessAgentsCreateComponent } from "./create.component";
+
+const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
+vi.mock("@decaf-ts/for-angular", async () => {
+  const actual = await vi.importActual<Record<string, unknown>>("@decaf-ts/for-angular");
+  return { ...actual, presentModalConfirm };
+});
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -29,19 +35,6 @@ const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents
   `,
 })
 class HostComponent {}
-
-const CREATED: AgentProfileView = {
-  id: "new-agent",
-  name: "Reviewer",
-  persona: "",
-  model: "",
-  toolsMode: "all",
-  tools: [],
-  revision: 1,
-  state: "draft",
-  createdAt: 1,
-  updatedAt: 1,
-};
 
 let fixture: ComponentFixture<HostComponent>;
 let transport: Record<string, ReturnType<typeof vi.fn>>;
@@ -70,10 +63,7 @@ const type = async (target: HTMLInputElement, value: string): Promise<void> => {
 
 function mount(): void {
   TestBed.resetTestingModule();
-  transport = {
-    list: vi.fn(async () => []),
-    create: vi.fn(async (body: object) => ({ ...CREATED, ...body })),
-  };
+  transport = fakeAgentsTransport([]);
   TestBed.configureTestingModule({
     imports: [HostComponent],
     providers: [
@@ -92,6 +82,7 @@ function mount(): void {
 
 beforeEach(() => {
   document.body.replaceChildren();
+  presentModalConfirm.mockReset();
 });
 
 afterEach(() => {
@@ -128,5 +119,35 @@ describe("DcfHarnessAgentsCreateComponent", () => {
     const created = state.current()!;
     expect(created.toolsMode).toBe("all");
     expect(created.model).toBe("");
+  });
+
+  it("C46 asks before it closes a window with a change", async () => {
+    mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.loading()).toBe(false));
+    state.openCreate();
+    await until(() => expect(byId("agents-create-name")).not.toBeNull());
+    await type(input("agents-create-name"), "Reviewer");
+    const answer = (role: string) =>
+      presentModalConfirm.mockResolvedValueOnce({
+        present: vi.fn(async () => undefined),
+        onDidDismiss: async () => ({ role }),
+      } as never);
+
+    // The close button asks and an answer that stays keeps the window and what was typed.
+    answer("cancel");
+    click("modal-close");
+    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(byId("agents-create-name")).not.toBeNull();
+    expect(input("agents-create-name").value).toBe("Reviewer");
+    expect(state.create().open).toBe(true);
+
+    // Escape asks too; accepted, the window closes and the fields are gone.
+    answer("confirm");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
+    await until(() => expect(byId("agents-create-name")).toBeNull());
+    expect(state.create().open).toBe(false);
   });
 });

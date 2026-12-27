@@ -6,6 +6,7 @@ import { Component, EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import type { AgentProfileVersionView, AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
@@ -13,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { fakeAgentsTransport } from "../../testing/fake-transport";
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -73,29 +75,7 @@ const settle = async (): Promise<void> => {
 async function mount(): Promise<void> {
   rows = [draft("Draft persona")];
   const versions = [version(1, "First persona", 1_000), version(2, "Published persona", 2_000)];
-  transport = {
-    list: vi.fn(async () => rows.map((row) => ({ ...row }))),
-    update: vi.fn(async (id: string, body: Partial<AgentProfileView>) => {
-      rows = rows.map((row) => (row.id === id ? { ...row, ...body } : row));
-      return { ...rows[0] };
-    }),
-    create: vi.fn(),
-    remove: vi.fn(),
-    publish: vi.fn(async () => ({ revision: 4 })),
-    versions: vi.fn(async () => versions),
-    restore: vi.fn(async (id: string, revision: number) => {
-      const chosen = versions.find((entry) => entry.revision === revision)!;
-      rows = rows.map((row) => (row.id === id ? { ...row, ...chosen.snapshot, revision: 3, publishedRevision: 2, state: "changed" } : row));
-      return { ...rows[0] };
-    }),
-    test: vi.fn(),
-    tools: vi.fn(async () => []),
-    skills: vi.fn(async () => []),
-    teams: vi.fn(async () => []),
-    settings: vi.fn(),
-    saveSettings: vi.fn(),
-    approvalAccess: vi.fn(async () => ({ secret: null })),
-  };
+  transport = fakeAgentsTransport(rows, { versions });
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -161,5 +141,22 @@ describe("the versions window", () => {
     await until(() => expect(persona.value).toBe("First persona"));
     expect(byId("agents-state")!.textContent).toContain("runs still use version 2");
     expect(transport['publish']).not.toHaveBeenCalled();
+  });
+
+  it("C58 keeps the list and the difference when Restore is refused", async () => {
+    await mount();
+    button("agents-menu").click();
+    await until(() => expect(byId("agents-versions")).not.toBeNull());
+    find<HTMLElement>('[data-testid="agents-versions"]')!.click();
+    await until(() => expect(byId("agents-versions-diff")).not.toBeNull());
+    transport['restore'].mockRejectedValueOnce(
+      new HarnessError("cannot restore this version", "AgentProfileValidationError", 422)
+    );
+    button("agents-versions-restore").click();
+    await until(() => expect(byId("agents-versions-restore-error")).not.toBeNull());
+    expect(byId("agents-versions-restore-error")!.textContent).toContain("cannot restore this version");
+    expect(byId("agents-versions-diff")).not.toBeNull();
+    expect(byId("agents-version-2")).not.toBeNull();
+    expect(byId("agents-versions-error")).toBeNull();
   });
 });

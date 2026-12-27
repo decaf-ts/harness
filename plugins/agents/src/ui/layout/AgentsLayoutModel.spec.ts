@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../i18n/en.json";
 import { DcfHarnessAgentsService } from "../services/agents.service";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
+import { fakeAgentsTransport } from "../testing/fake-transport";
 import { AgentsTabsLayoutModel } from "./AgentsTabsLayoutModel";
 
 const app = appEn as any;
@@ -62,25 +63,7 @@ const settle = async (): Promise<void> => {
 };
 
 async function open(providers: readonly LlmProviderDescriptor[] = []): Promise<Record<string, ReturnType<typeof vi.fn>>> {
-  let settings = { ...SETTINGS };
-  const transport = {
-    list: vi.fn(async () => [{ ...AGENT }]),
-    update: vi.fn(async (id: string, body: object) => ({ ...AGENT, ...body, id })),
-    create: vi.fn(),
-    remove: vi.fn(),
-    publish: vi.fn(),
-    versions: vi.fn(async () => []),
-    restore: vi.fn(),
-    test: vi.fn(),
-    tools: vi.fn(async () => []),
-    teams: vi.fn(async () => []),
-    settings: vi.fn(async () => ({ ...settings })),
-    saveSettings: vi.fn(async (patch: Partial<AgentsSettingsValues>) => {
-      settings = { ...settings, ...patch };
-      return { ...settings };
-    }),
-    approvalAccess: vi.fn(async () => ({ secret: null })),
-  };
+  const transport = fakeAgentsTransport([{ ...AGENT }], { settings: SETTINGS });
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -122,7 +105,7 @@ describe("the agents section", () => {
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
         (tab) => !tab.closest("ngx-decaf-harness-agents-list")
       );
-    expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(["Agents", "Limits"]);
+    expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(["Agents", "Team", "Limits"]);
     tabs().find((tab) => tab.textContent!.trim() === "Limits")!.click();
     await until(() => expect(find('input[name="maxChildren"]')).not.toBeNull());
     await until(() => expect(find('input[name="testCalls"]')).not.toBeNull());

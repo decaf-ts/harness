@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { fakeAgentsTransport } from "../../testing/fake-transport";
 
 const app = appEn as any;
 const en = { ...app, settings: { ...app.settings, ...pluginEn.settings }, agents: pluginEn.agents };
@@ -68,34 +69,7 @@ async function mount(): Promise<void> {
       updatedAt: 0,
     },
   ];
-  transport = {
-    list: vi.fn(async () => rows.map((row) => ({ ...row }))),
-    update: vi.fn(async (id: string, body: Partial<AgentProfileView>) => {
-      rows = rows.map((row) => (row.id === id ? { ...row, ...body } : row));
-      return { ...rows[0] };
-    }),
-    create: vi.fn(),
-    remove: vi.fn(),
-    publish: vi.fn(async () => ({ revision: 2 })),
-    versions: vi.fn(async () => []),
-    restore: vi.fn(),
-    test: vi.fn(async (id: string) => ({
-      agentProfileId: id,
-      provider: "anthropic",
-      model: "claude-sonnet",
-      output: "Ticket classified as billing.",
-      inputTokens: 10,
-      outputTokens: 5,
-      totalCost: 0.001,
-      currency: "USD",
-    })),
-    tools: vi.fn(async () => []),
-    skills: vi.fn(async () => []),
-    teams: vi.fn(async () => []),
-    settings: vi.fn(),
-    saveSettings: vi.fn(),
-    approvalAccess: vi.fn(async () => ({ secret: null })),
-  };
+  transport = fakeAgentsTransport(rows);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -179,5 +153,50 @@ describe("the test window", () => {
     expect(byId("agents-bench-error")!.textContent).toContain("rate limited");
     expect(byId("agents-bench-input")!.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("Try again.");
     expect(button("agents-bench-run").disabled).toBe(false);
+  });
+
+  it("C59 ignores the answer of a run after the window closed and keeps Run off until it settles", async () => {
+    await mount();
+    button("agents-test").click();
+    await until(() => expect(byId("agents-bench-input")).not.toBeNull());
+    const message = byId("agents-bench-input")!.querySelector<HTMLTextAreaElement>("textarea")!;
+    await type(message, "Classify this ticket.");
+    let answer!: (result: object) => void;
+    transport['test'].mockImplementationOnce(() => new Promise((resolve) => (answer = resolve as never)));
+    button("agents-bench-run").click();
+    await settle();
+    expect(transport['test']).toHaveBeenCalledTimes(1);
+    expect(button("agents-bench-run").disabled).toBe(true);
+
+    // Close while the call runs and reopen: the window stays busy until the first call settles.
+    button("agents-bench-close").click();
+    await until(() => expect(byId("agents-bench-input")).toBeNull());
+    button("agents-test").click();
+    await until(() => expect(byId("agents-bench-input")).not.toBeNull());
+    expect(byId("agents-bench-input")!.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("");
+    expect(button("agents-bench-run").disabled).toBe(true);
+    answer({
+      agentProfileId: "a",
+      provider: "openai",
+      model: "gpt-5",
+      output: "ANSWER FROM THE FIRST RUN",
+      inputTokens: 10,
+      outputTokens: 5,
+      totalCost: 0.001,
+      currency: "USD",
+    });
+    await settle();
+    // The late answer of the closed run never shows in the reopened window.
+    expect(byId("agents-bench-result")).toBeNull();
+    expect(byId("agents-bench-output")).toBeNull();
+    expect(byId("agents-bench-error")).toBeNull();
+
+    // The window is free again and a new run answers for itself.
+    const again = byId("agents-bench-input")!.querySelector<HTMLTextAreaElement>("textarea")!;
+    await type(again, "Second message.");
+    expect(button("agents-bench-run").disabled).toBe(false);
+    button("agents-bench-run").click();
+    await until(() => expect(byId("agents-bench-result")).not.toBeNull());
+    expect(byId("agents-bench-output")!.textContent).toBe("ok");
   });
 });
