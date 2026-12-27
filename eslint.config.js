@@ -122,7 +122,7 @@ export default [
     ],
   },
   { languageOptions: { globals: globals.browser, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
-  { files: ["bench/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
+  { files: ["bench/**/*.mjs", "tests/integration/server/fixtures/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   {
     // Node-executed CommonJS fixtures and bins: `require`, `process`,
     // `__dirname`, `Buffer`, etc. are language-level globals here.

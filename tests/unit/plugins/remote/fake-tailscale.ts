@@ -90,7 +90,7 @@ export function makeFakeTailscale(root: string): { dir: string; binary: string; 
 export function stopFakeChildren(...logs: Array<string | undefined>): void {
   for (const log of logs) {
     if (!log) continue;
-    let text = "";
+    let text: string;
     try {
       text = readFileSync(log, "utf8");
     } catch {
