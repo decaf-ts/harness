@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -255,5 +257,95 @@ describe("harness server integration: onboarding default provider", () => {
     for (const answer of answers) expect(answer).not.toContain(KEY);
     expect(everything(dataRoot)).not.toContain(KEY);
     expect(logs).not.toContain(KEY);
+  });
+});
+
+describe("harness server integration: the onboarding path across a restart", () => {
+  const KEY = "sk-onboarding-path-secret-57";
+  const workRoot = mkdtempSync(join(tmpdir(), "harness-onboarding-path-"));
+  const workspaceFolder = join(workRoot, "projects", "demo");
+  let provider: { url: string; close(): void };
+
+  async function life(phase: string, root: string): Promise<Record<string, any>> {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [join(__dirname, "onboarding", "path-driver.mjs"), phase, root, workspaceFolder, provider.url, KEY],
+      {
+        cwd: process.cwd(),
+        env: { PATH: process.env.PATH, HOME: join(root, "home") },
+        encoding: "utf8",
+        timeout: 120_000,
+      }
+    );
+    const line = stdout.split("\n").filter((entry) => entry.startsWith("RESULT ")).pop() ?? "";
+    return JSON.parse(line.slice(7));
+  }
+
+  beforeAll(async () => {
+    provider = await startProvider();
+  });
+
+  afterAll(async () => {
+    provider?.close();
+    await removeDir(workRoot);
+  });
+
+  it("C57 what the three steps store survives a restart", async () => {
+    vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
+    const firstRoot = join(workRoot, "first");
+    const path = await life("path", firstRoot);
+    expect(path.error).toBeUndefined();
+    expect(path.initial).toBe("");
+    expect(path.opening).toEqual({ status: 200, value: "providers.onboarding" });
+    expect(path.listing).toMatchObject({ status: 200, models: ["good-model", "bad-model"] });
+    expect(path.created).toEqual({ status: 201, enabled: false });
+    expect(path.asked).toEqual({ status: 200, ok: true });
+    expect(path.enabled).toBe(200);
+    expect(path.chosen).toEqual({ status: 200, provider: path.providerId, model: "good-model" });
+    expect(path.toPlugins).toBe("core.onboarding");
+    expect(path.statuses).toBe(200);
+    expect(path.ticked.length).toBeGreaterThan(0);
+    expect(path.toWorkspace).toBe("workspaces.onboarding");
+    expect(path.mode).toBe(200);
+    expect(path.workspaceStatus).toBeLessThan(300);
+    expect(path.workspaceId.length).toBeGreaterThan(0);
+    expect(path.done).toEqual({ status: 200, value: "done" });
+    // The order of the routes is the one of the window: progress first, then the provider, the plugins,
+    // the workspace and the end.
+    expect(path.calls.slice(0, 8)).toEqual([
+      "GET /general-settings",
+      "PUT /general-settings onboarding",
+      "POST /providers/models",
+      "POST /providers",
+      `POST /providers/${path.providerId}/test-model`,
+      "PUT /providers/:id {enabled}",
+      "PUT /providers/default provider,model",
+      "PUT /general-settings onboarding",
+    ]);
+    expect(path.calls.slice(-4)).toEqual([
+      "PUT /general-settings onboarding",
+      "PUT /general-settings sessionPermission",
+      "POST /workspaces",
+      "PUT /general-settings onboarding",
+    ]);
+
+    // After the restart Home opens: the end is stored, the provider is the default and listed, the workspace exists.
+    const home = await life("home", firstRoot);
+    expect(home.error).toBeUndefined();
+    expect(home.onboarding).toBe("done");
+    expect(home.default).toMatchObject({ provider: path.providerId, model: "good-model" });
+    expect(home.providers).toContain(path.providerId);
+    expect(home.workspaces).toContain(path.workspaceId);
+
+    // Closed at step 2: a fresh data folder continues at the stored step after a restart.
+    const secondRoot = join(workRoot, "second");
+    const step2 = await life("step2", secondRoot);
+    expect(step2.error).toBeUndefined();
+    expect(step2.initial).toBe("");
+    expect(step2.first).toBe(200);
+    expect(step2.second).toBe(200);
+    const after = await life("step2-after", secondRoot);
+    expect(after.error).toBeUndefined();
+    expect(after.onboarding).toBe("core.onboarding");
   });
 });
