@@ -19,6 +19,17 @@ import type {
 export const TOOL_PRE_EXECUTE_EVENT = "tools/pre-execute";
 
 /**
+ * @description Bail channel that may say why a call was not offered to its turn
+ * @summary Dispatched with a {@link ToolPipelineContext} for a call outside the
+ * list of the turn, which is refused whatever a listener answers: a `deny`
+ * decision only replaces the reason the model reads. No guard, approval or hook
+ * runs for such a call.
+ * @const TOOL_NOT_OFFERED_EVENT
+ * @category Tools
+ */
+export const TOOL_NOT_OFFERED_EVENT = "tools/not-offered";
+
+/**
  * @description Serial-channel event dispatched after a tool call resolves
  * @summary Runs for allowed, denied, and failed calls alike. A listener may
  * replace the result by returning a payload with `result`; the registry persists

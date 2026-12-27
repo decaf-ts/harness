@@ -10,6 +10,7 @@ import { SessionLogService } from "../session/SessionLogService";
 import { sessionWorkingDirectory as sessionWorkingDirectoryPath } from "../session/working-directory";
 import {
   deniedToolResult,
+  TOOL_NOT_OFFERED_EVENT,
   createGuardListener,
   resolvePendingAsk,
   isToolGuardMode,
@@ -565,15 +566,25 @@ export class ToolRegistry extends Service {
     const allowed = allowedToolNames ? new Set(allowedToolNames) : undefined;
 
     if (allowed && !allowed.has(call.name)) {
-      result = this.errorResult(
-        call,
-        new HarnessError(
-          `Tool "${call.name}" is not offered to this turn`,
-          "ToolNotAllowedError",
-          403
-        ),
-        started
-      );
+      const why = await this.bus
+        .dispatch<ToolPipelineContext>(
+          TOOL_NOT_OFFERED_EVENT,
+          { call, tool: definition, sessionId },
+          ...args
+        )
+        .catch(() => undefined);
+      result =
+        why?.decision?.kind === "deny"
+          ? deniedToolResult(call, why.decision)
+          : this.errorResult(
+              call,
+              new HarnessError(
+                `Tool "${call.name}" is not offered to this turn`,
+                "ToolNotAllowedError",
+                403
+              ),
+              started
+            );
     } else if (batchSignal?.aborted) {
       result = this.errorResult(call, this.cancelledCall(), started);
     } else if (!tool) {
