@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
   bootHarnessFromLib,
   libService,
@@ -27,7 +27,7 @@ import {
   serverUrl,
   type JsonResponse,
 } from "./server-support";
-import { removeDir, waitFor } from "../../unit/core/tools/support";
+import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { assertDeviceRoute } from "../../../src/shared/remote/device-routes";
 
@@ -44,6 +44,7 @@ const DELETED_PLUGINS = [
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-providers",
   "@decaf-ts/harness-session-auto-resume",
+  "@decaf-ts/harness-workflow",
 ];
 
 mkdirSync(workspaceRoot, { recursive: true });
@@ -91,6 +92,14 @@ async function boot(nextDataRoot = dataRoot): Promise<void> {
     enabledPlugins: DELETED_PLUGINS,
   });
   baseUrl = serverUrl(server);
+}
+
+async function restartServer(): Promise<void> {
+  const updateSources = await libService<any>("harness-update-sources");
+  await server.close();
+  updateSources.sources?.clear();
+  resetHarnessProcessState();
+  await boot();
 }
 
 async function setDeletion(allowed: boolean): Promise<void> {
@@ -249,7 +258,7 @@ describe("conversation delete", () => {
     expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(200);
   });
 
-  it("C9 refuses with the activity, then stops and deletes with stopActivity", async () => {
+  it("C9 refuses with the activity, then stops, waits for the turn and deletes", async () => {
     await setDeletion(true);
     const workspace = await createWorkspace("running");
     const sessionId = await createSession("Running", workspace.workspaceId);
@@ -257,16 +266,21 @@ describe("conversation delete", () => {
     const llm = await libService<any>("harness-llm");
     const agents = await libService<any>("harness-agents");
     const held = new Set<string>();
+    const aborted = new Set<string>();
+    let releaseStopped!: () => void;
+    const stopGate = new Promise<void>((resolve) => {
+      releaseStopped = resolve;
+    });
     const releaseTool = tools.register({
       name: "hold_delete_probe",
-      description: "Holds until stopped",
+      description: "Holds until stopped and released",
       parameters: { type: "object", properties: {} },
       aliases: [],
       requiresApproval: false,
       definition() {
         return {
           name: "hold_delete_probe",
-          description: "Holds until stopped",
+          description: "Holds until stopped and released",
           parameters: { type: "object", properties: {} },
           requiresApproval: false,
         };
@@ -274,12 +288,17 @@ describe("conversation delete", () => {
       async execute(_args: Record<string, any>, context: { sessionId: string; signal?: AbortSignal }) {
         held.add(context.sessionId);
         await new Promise<void>((resolve) => {
-          if (context.signal?.aborted) return resolve();
-          context.signal?.addEventListener("abort", () => resolve(), { once: true });
+          const onStop = () => {
+            aborted.add(context.sessionId);
+            void stopGate.then(() => resolve());
+          };
+          if (context.signal?.aborted) return onStop();
+          context.signal?.addEventListener("abort", onStop, { once: true });
         });
         throw new Error("stopped");
       },
     });
+    let settlement = false;
     try {
       llm.providerService.enqueue({
         toolCalls: [
@@ -295,15 +314,31 @@ describe("conversation delete", () => {
       expect(Array.isArray(refused.body.activity)).toBe(true);
       expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(200);
 
-      const stopped = await call(
+      const pendingDelete = call(
         "DELETE",
         `/sessions/${sessionId}?stopActivity=true`
       );
+      void pendingDelete.then(
+        () => {
+          settlement = true;
+        },
+        () => {
+          settlement = true;
+        }
+      );
+      await waitFor(async () => aborted.has(sessionId), (yes) => yes, 10_000, 25);
+      await sleep(200);
+      // The delete waits for the stopped turn to finish its final writes.
+      expect(settlement).toBe(false);
+      releaseStopped();
+
+      const stopped = await pendingDelete;
       expect(stopped.status).toBe(200);
       expect(stopped.body).toMatchObject({ sessionId, removed: [sessionId] });
       await turn;
       expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(404);
     } finally {
+      releaseStopped();
       releaseTool();
     }
   });
@@ -344,6 +379,22 @@ describe("conversation delete", () => {
     const attachmentId = upload.body.id;
     const viewPath = await attachments.readablePath(sessionId, attachmentId, owner);
     expect(viewPath).toBeTruthy();
+    const spill = await libService<any>("harness-spill-store");
+    const spilled = await spill.save({
+      owner: { sessionId },
+      suggestedName: "big.txt",
+      content: "SPILLMARK only the deleted conversation has this text",
+    });
+    const keptSpill = await spill.save({
+      owner: { sessionId: keptSessionId },
+      suggestedName: "keep.txt",
+      content: "KEEP_SPILL other conversation",
+    });
+    expect(existsSync(spilled.locator)).toBe(true);
+    const poteto = await call("POST", `/workflow/sessions/${sessionId}/poteto`, {
+      enabled: true,
+    });
+    expect(poteto.status).toBe(201);
 
     await sessions.append(sessionId, "user/message", {
       id: "user-attach",
@@ -432,7 +483,7 @@ describe("conversation delete", () => {
     await sessions.append(sessionId, "interaction/question", {
       interaction: { id: "inbox-q1", payload: { questions: [{ question: "Inbox?" }] } },
     });
-    const { AutoResumeMarker } = await import(
+    const { AutoResumeMarker, AutoResumeRun } = await import(
       "../../../plugins/session-auto-resume/lib/esm/models/auto-resume.models"
     );
     const markerRepo = core.ModelService.forModel(AutoResumeMarker);
@@ -441,6 +492,17 @@ describe("conversation delete", () => {
         sessionId,
         awaitingDecision: false,
         updatedAt: Date.now(),
+      })
+    );
+    const runRepo = core.ModelService.forModel(AutoResumeRun);
+    await runRepo.create(
+      new AutoResumeRun({
+        runId: "run-delete",
+        startedAt: Date.now(),
+        items: [
+          { sessionId, title: "SECRET_RUN_TITLE", status: "resumed" },
+          { sessionId: keptSessionId, title: "Kept run title", status: "resumed" },
+        ],
       })
     );
     const markerFile = join(
@@ -486,6 +548,16 @@ describe("conversation delete", () => {
     expect(filesMentioning(join(dataRoot, "fs", "harness_cli_sessions"), sessionId)).toEqual([]);
     expect(filesMentioning(join(dataRoot, "fs", "harness_inbox_items"), sessionId)).toEqual([]);
     expect(existsSync(markerFile)).toBe(false);
+    expect(filesMentioning(join(dataRoot, "fs", "harness_workflow_poteto_modes"), sessionId)).toEqual([]);
+    expect(filesMentioning(join(dataRoot, "fs", "harness_session_auto_resume_runs"), sessionId)).toEqual([]);
+    expect(filesMentioning(join(dataRoot, "fs", "harness_session_auto_resume_runs"), "SECRET_RUN_TITLE")).toEqual([]);
+    const keptRun = await runRepo.read("run-delete");
+    expect(keptRun.items.some((item: any) => item.sessionId === sessionId)).toBe(false);
+    expect(keptRun.items.some((item: any) => item.sessionId === keptSessionId)).toBe(true);
+    expect(existsSync(spilled.locator)).toBe(false);
+    expect(existsSync(dirname(spilled.locator))).toBe(false);
+    expect(existsSync(keptSpill.locator)).toBe(true);
+    expect(filesMentioning(join(workspaceRoot, ".harness", "spill"), "SPILLMARK")).toEqual([]);
     expect((await call("GET", `/files/sessions/${keptSessionId}/quotes`)).status).toBe(200);
   });
 
@@ -577,6 +649,144 @@ describe("conversation delete", () => {
     expect(tableFiles("harness_attachments")).toHaveLength(1);
   });
 
+  it("C11b stops the delete on a doubt about who else cites an attachment", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("doubt");
+    const sessionId = await createSession("Doubt source", workspace.workspaceId);
+    const sessions = await libService<any>("harness-sessions");
+    const upload = await request<{ id: string; sha256: string }>(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: { ...jsonHeaders, "x-harness-owner": "alice" },
+      body: JSON.stringify({
+        filename: "doubt.txt",
+        contentType: "text/plain",
+        data: Buffer.from("doubt attachment bytes", "utf8").toString("base64"),
+      }),
+    });
+    expect(upload.status).toBe(201);
+    const shared = upload.body;
+    await sessions.append(sessionId, "turn/start", { turnId: "d1" });
+    const message = await sessions.append(sessionId, "user/message", {
+      id: "user-doubt",
+      role: "user",
+      content: "fork with attachment",
+      attachments: [shared],
+    });
+    await sessions.append(sessionId, "assistant/message", {
+      message: { id: "d-answer", role: "assistant", content: "ok" },
+    });
+    await sessions.append(sessionId, "turn/end", { turnId: "d1", status: "completed" });
+    const forked = await call<{ sessionId: string }>("POST", `/sessions/${sessionId}/fork`, {
+      messageId: message.id,
+    });
+    expect(forked.status).toBe(200);
+    const forkId = forked.body.sessionId;
+    const attachments = await libService<any>("harness-attachments");
+    const owner = { headers: { "x-harness-owner": "alice" } };
+    const attachmentStillThere = async (): Promise<void> => {
+      expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(200);
+      expect((await call("GET", `/sessions/${forkId}`)).status).toBe(200);
+      const attachment = await attachments.get(shared.id, owner);
+      expect(attachment).toBeTruthy();
+      const content = await attachments.content(shared.id, owner);
+      expect(Buffer.from(content.data).toString("utf8")).toBe("doubt attachment bytes");
+    };
+
+    const originalHistory = sessions.history;
+    let failHistory = true;
+    sessions.history = async (id: string, ...all: any[]) => {
+      if (id === forkId && failHistory) {
+        failHistory = false;
+        throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
+      }
+      return originalHistory.apply(sessions, [id, ...all]);
+    };
+    let failed: JsonResponse;
+    try {
+      failed = await call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+    } finally {
+      sessions.history = originalHistory;
+    }
+    expect(failed.status).toBe(500);
+    await attachmentStillThere();
+
+    const originalList = sessions.listSessions;
+    let listCalls = 0;
+    sessions.listSessions = async (...all: any[]) => {
+      listCalls += 1;
+      if (listCalls === 2) throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
+      return originalList.apply(sessions, all);
+    };
+    let listFailed: JsonResponse;
+    try {
+      listFailed = await call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+    } finally {
+      sessions.listSessions = originalList;
+    }
+    expect(listFailed.status).toBe(500);
+    await attachmentStillThere();
+
+    const deleted = await call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+    expect(deleted.status).toBe(200);
+    expect((await call("GET", `/sessions/${forkId}`)).status).toBe(200);
+    expect(await attachments.get(shared.id, owner)).toBeTruthy();
+  });
+
+  it("C11c removes attachment bytes before the record and finishes after a failure", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("bytes");
+    const sessionId = await createSession("Bytes source", workspace.workspaceId);
+    const sessions = await libService<any>("harness-sessions");
+    const upload = await request<{ id: string; sha256: string }>(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: { ...jsonHeaders, "x-harness-owner": "alice" },
+      body: JSON.stringify({
+        filename: "unique.txt",
+        contentType: "text/plain",
+        data: Buffer.from("unique attachment bytes for the bytes-first check", "utf8").toString("base64"),
+      }),
+    });
+    expect(upload.status).toBe(201);
+    const attachment = upload.body;
+    await sessions.append(sessionId, "user/message", {
+      id: "user-bytes",
+      role: "user",
+      content: "only here",
+      attachments: [attachment],
+    });
+    const attachments = await libService<any>("harness-attachments");
+    const owner = { headers: { "x-harness-owner": "alice" } };
+    const blobRoot = String((attachments as any).localBlobRoot);
+    expect(walk(blobRoot).filter((file) => file.includes(attachment.sha256)).length).toBeGreaterThan(0);
+
+    const store = (attachments as any).store;
+    const originalStoreDelete = store.delete;
+    let failBytes = true;
+    store.delete = async (...all: any[]) => {
+      if (failBytes) {
+        failBytes = false;
+        throw Object.assign(new Error("EIO"), { code: "EIO" });
+      }
+      return originalStoreDelete.apply(store, all);
+    };
+    let first: JsonResponse;
+    try {
+      first = await call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+    } finally {
+      store.delete = originalStoreDelete;
+    }
+    expect(first.status).toBe(500);
+    expect(await attachments.get(attachment.id, owner)).toBeTruthy();
+    expect(walk(blobRoot).filter((file) => file.includes(attachment.sha256)).length).toBeGreaterThan(0);
+
+    const second = await call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+    expect(second.status).toBe(200);
+    expect(
+      await attachments.get(attachment.id, owner).catch(() => undefined)
+    ).toBeUndefined();
+    expect(walk(blobRoot).filter((file) => file.includes(attachment.sha256))).toEqual([]);
+  });
+
   it("C12 removes delegated conversations at two levels", async () => {
     await setDeletion(true);
     const workspace = await createWorkspace("delegated");
@@ -631,9 +841,115 @@ describe("conversation delete", () => {
     expect(existsSync(outsideFile)).toBe(true);
     expect(readFileSync(outsideFile, "utf8")).toBe("do not touch");
     expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(404);
+
+    // A link in the place of the sessions parent folder is not followed either.
+    const parentWorkspace = await createWorkspace("parentlink");
+    const parentSession = await createSession("Parent link", parentWorkspace.workspaceId);
+    const outsideSessions = join(workRoot, "outside-sessions");
+    const outsideChild = join(outsideSessions, folderName(parentSession));
+    mkdirSync(outsideChild, { recursive: true });
+    const parentPrecious = join(outsideChild, "precious.txt");
+    writeFileSync(parentPrecious, "do not touch parent", "utf8");
+    mkdirSync(join(parentWorkspace.path, ".harness"), { recursive: true });
+    symlinkSync(outsideSessions, join(parentWorkspace.path, ".harness", "sessions"));
+    expect((await call("DELETE", `/sessions/${parentSession}?stopActivity=true`)).status).toBe(200);
+    expect(existsSync(parentPrecious)).toBe(true);
+    expect(readFileSync(parentPrecious, "utf8")).toBe("do not touch parent");
+    expect((await call("GET", `/sessions/${parentSession}`)).status).toBe(404);
+
+    // A link in the place of `.harness` is not followed either.
+    const harnessWorkspace = await createWorkspace("harnesslink");
+    const harnessSession = await createSession("Harness link", harnessWorkspace.workspaceId);
+    const outsideHarness = join(workRoot, "outside-harness");
+    const harnessPrecious = join(outsideHarness, "sessions", folderName(harnessSession), "precious.txt");
+    mkdirSync(dirname(harnessPrecious), { recursive: true });
+    writeFileSync(harnessPrecious, "do not touch harness", "utf8");
+    symlinkSync(outsideHarness, join(harnessWorkspace.path, ".harness"));
+    expect((await call("DELETE", `/sessions/${harnessSession}?stopActivity=true`)).status).toBe(200);
+    expect(existsSync(harnessPrecious)).toBe(true);
+    expect(readFileSync(harnessPrecious, "utf8")).toBe("do not touch harness");
+    expect((await call("GET", `/sessions/${harnessSession}`)).status).toBe(404);
   });
 
-  it("C14 a late event or message is 404 and the conversation does not come back", async () => {
+  it("C13b refuses a fork from the first step of a delete", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("forkbusy");
+    const sessionId = await createSession("Fork busy", workspace.workspaceId);
+    const sessions = await libService<any>("harness-sessions");
+    const agents = await libService<any>("harness-agents");
+    const llm = await libService<any>("harness-llm");
+    llm.providerService.enqueue({ text: "done", finishReason: "stop" });
+    await agents.runTurn(sessionId, "one", {});
+    const events = await sessions.history(sessionId);
+    const message = events.find((event: any) => event.type === "assistant/message");
+    expect(message).toBeTruthy();
+
+    const registry = await libService<any>("harness-workspace-registry");
+    const originalArchive = registry.archiveSession;
+    let entered!: () => void;
+    const reached = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let releaseArchive!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseArchive = resolve;
+    });
+    registry.archiveSession = async (...all: any[]) => {
+      entered();
+      await gate;
+      return originalArchive.apply(registry, all);
+    };
+    let deleting: Promise<JsonResponse> | undefined;
+    try {
+      deleting = call("DELETE", `/sessions/${sessionId}?stopActivity=true`);
+      await reached;
+      const fork = await call("POST", `/sessions/${sessionId}/fork`, {
+        messageId: message.id,
+      });
+      expect([404, 409]).toContain(fork.status);
+    } finally {
+      releaseArchive();
+      registry.archiveSession = originalArchive;
+    }
+    const deleted = await deleting!;
+    expect(deleted.status).toBe(200);
+    expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(404);
+  });
+
+  it("C13c two conversations that share a folder never delete each other's folder", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("sharedfolder");
+    const sessions = await libService<any>("harness-sessions");
+    const first = await sessions.createSession({
+      sessionId: "team:1",
+      title: "Team colon",
+      workspaceId: workspace.workspaceId,
+    });
+    const second = await sessions.createSession({
+      sessionId: "team_1",
+      title: "Team underscore",
+      workspaceId: workspace.workspaceId,
+    });
+    expect(first.sessionId).toBe("team:1");
+    expect(second.sessionId).toBe("team_1");
+    const folder = writeSessionFolder(workspace.path, "team:1");
+    const sentinel = join(folder, "note.txt");
+    expect(existsSync(sentinel)).toBe(true);
+
+    const removedFirst = await call(
+      "DELETE",
+      `/sessions/${encodeURIComponent("team:1")}?stopActivity=true`
+    );
+    expect(removedFirst.status).toBe(200);
+    expect(existsSync(sentinel)).toBe(true);
+    expect((await call("GET", `/sessions/team_1`)).status).toBe(200);
+
+    const removedSecond = await call("DELETE", `/sessions/team_1?stopActivity=true`);
+    expect(removedSecond.status).toBe(200);
+    expect(existsSync(folder)).toBe(false);
+  });
+
+  it("C14 a late event, message, schedule or workflow is 404 after a restart", async () => {
     await setDeletion(true);
     const workspace = await createWorkspace("late");
     const sessionId = await createSession("Late", workspace.workspaceId);
@@ -651,7 +967,8 @@ describe("conversation delete", () => {
     } catch (error: unknown) {
       appendError = error;
     }
-    expect(appendError?.code ?? appendError?.status ?? 404).toBe(404);
+    expect(appendError).toBeDefined();
+    expect(appendError?.code).toBe(404);
     expect((await call("POST", `/sessions/${sessionId}/messages`, { content: "late" })).status).toBe(404);
     expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(404);
     expect((await call("GET", `/sessions/${sessionId}/events`)).status).toBe(404);
@@ -661,19 +978,91 @@ describe("conversation delete", () => {
     const { ScheduleService } = await import(
       "../../../lib/esm/backend/core/schedule/ScheduleService"
     );
+    const { Schedule } = await import("../../../lib/esm/backend/core/schedule/models");
     const schedules = ScheduleService.current();
-    const late = await schedules.create({
-      title: "Late schedule",
-      prompt: "Ping a deleted conversation",
-      timing: { kind: "at", at: Date.now() - 1_000 },
-      target: { kind: "session", sessionId },
-    });
-    const tick = await schedules.deliverDue(Date.now(), { await: true });
+    let scheduleError: any;
+    try {
+      await schedules.create({
+        title: "Late schedule",
+        prompt: "Ping a deleted conversation",
+        timing: { kind: "at", at: Date.now() - 1_000 },
+        target: { kind: "session", sessionId },
+      });
+    } catch (error: unknown) {
+      scheduleError = error;
+    }
+    expect(scheduleError).toBeDefined();
+    expect(scheduleError?.code).toBe(404);
+
+    // A schedule row left by an older version is still refused by the
+    // restarted scheduler and does not bring the conversation back.
+    await schedules.list();
+    const now = Date.now() - 1_000;
+    await (schedules as any).schedules.create(
+      new Schedule({
+        id: "late-rogue",
+        revision: 1,
+        title: "Late rogue",
+        prompt: "Ping a deleted conversation after restart",
+        kind: "at",
+        status: "active",
+        targetKind: "session",
+        targetSessionId: sessionId,
+        at: now,
+        scheduledAt: now,
+        weekdays: [],
+        deliveredCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
+
+    await restartServer();
+
+    const sessionsAfter = await libService<any>("harness-sessions");
+    let afterAppendError: any;
+    try {
+      await sessionsAfter.append(sessionId, "user/message", {
+        id: "late-after-restart",
+        role: "user",
+        content: "still late",
+      });
+    } catch (error: unknown) {
+      afterAppendError = error;
+    }
+    expect(afterAppendError).toBeDefined();
+    expect(afterAppendError?.code).toBe(404);
+
+    const agents = await libService<any>("harness-agents");
+    let runError: any;
+    try {
+      await agents.runTurn(sessionId, "late turn", {});
+    } catch (error: unknown) {
+      runError = error;
+    }
+    if (runError !== undefined) {
+      expect(runError?.code).toBe(404);
+    }
+
+    const { ScheduleService: RestartedScheduleService } = await import(
+      "../../../lib/esm/backend/core/schedule/ScheduleService"
+    );
+    const restartedSchedules = RestartedScheduleService.current();
+    const tick = await restartedSchedules.deliverDue(Date.now(), { await: true });
     expect(tick.failed).toBeGreaterThan(0);
-    expect(tick.failures.some((failure: any) => failure.scheduleId === late.id)).toBe(true);
+    expect(tick.failures.some((failure: any) => failure.scheduleId === "late-rogue")).toBe(true);
+
+    const poteto = await call("POST", `/workflow/sessions/${sessionId}/poteto`, {
+      enabled: true,
+    });
+    expect(poteto.status).toBe(404);
+    expect((await call("POST", `/sessions/${sessionId}/messages`, { content: "late" })).status).toBe(404);
     expect((await call("GET", `/sessions/${sessionId}`)).status).toBe(404);
     expect((await call("GET", `/sessions/${sessionId}/events`)).status).toBe(404);
-    await schedules.delete(late.id).catch(() => undefined);
+    const listAfter = await call<Array<{ sessionId: string }>>("GET", "/sessions");
+    expect(listAfter.body.some((row) => row.sessionId === sessionId)).toBe(false);
+    expect(filesMentioning(join(dataRoot, "fs", "harness_workflow_poteto_modes"), sessionId)).toEqual([]);
+    await restartedSchedules.delete("late-rogue").catch(() => undefined);
   });
 
   it("C15 a failure leaves it archived and a second delete finishes, also after a restart", async () => {
@@ -776,23 +1165,108 @@ describe("conversation delete", () => {
     try {
       const failed = await call("DELETE", `/sessions/${marksSession}?stopActivity=true`);
       expect(failed.status).toBeGreaterThanOrEqual(400);
-      expect((await call("GET", `/sessions/${marksSession}`)).status).toBe(404);
+      expect((await call("GET", `/sessions/${marksSession}`)).status).toBe(200);
       expect((await registry.baseline()).archivedSessionIds).toContain(marksSession);
     } finally {
       registry.forgetSession = originalForget;
     }
 
-    const updateSources = await libService<any>("harness-update-sources");
-    await server.close();
-    updateSources.sources?.clear();
-    resetHarnessProcessState();
-    await boot();
+    await restartServer();
     const afterRestart = await call("DELETE", `/sessions/${marksSession}?stopActivity=true`);
     expect(afterRestart.status).toBe(200);
+    expect((await call("GET", `/sessions/${marksSession}`)).status).toBe(404);
     const baseline = await (
       await libService<any>("harness-workspace-registry")
     ).baseline();
     expect(baseline.archivedSessionIds).not.toContain(marksSession);
     expect(existsSync(join(workspace.path, ".harness", "sessions", folderName(marksSession)))).toBe(false);
+  });
+
+  it("C15b finishes a delegated child after a failed folder or mark step", async () => {
+    await setDeletion(true);
+    const workspace = await createWorkspace("child-retry");
+    const sessions = await libService<any>("harness-sessions");
+    const registry = await libService<any>("harness-workspace-registry");
+    const deletion = await libService<any>("harness-session-deletion");
+
+    const makeChild = async (label: string) => {
+      const parent = await createSession(`Parent ${label}`, workspace.workspaceId);
+      const child = await sessions.createSession({
+        title: `Child ${label}`,
+        origin: "subagent",
+        parentSessionId: parent,
+        workspaceId: workspace.workspaceId,
+      });
+      const parentFolder = writeSessionFolder(workspace.path, parent);
+      const childFolder = writeSessionFolder(workspace.path, child.sessionId);
+      return { parent, childId: child.sessionId as string, parentFolder, childFolder };
+    };
+
+    // The folder removal of the child fails once: the child row stays, so the
+    // next delete of the parent finds it and finishes the child.
+    const one = await makeChild("folder");
+    const originalRemove = deletion.removeSessionFolder;
+    let removedOnce = false;
+    deletion.removeSessionFolder = async (session: any, ...all: any[]) => {
+      const id = typeof session === "string" ? session : session?.sessionId;
+      if (id === one.childId && !removedOnce) {
+        removedOnce = true;
+        throw new Error("folder failure");
+      }
+      return originalRemove.call(deletion, session, ...all);
+    };
+    try {
+      const failed = await call("DELETE", `/sessions/${one.parent}?stopActivity=true`);
+      expect(failed.status).toBeGreaterThanOrEqual(400);
+      expect((await call("GET", `/sessions/${one.parent}`)).status).toBe(200);
+      expect((await call("GET", `/sessions/${one.childId}`)).status).toBe(200);
+      expect((await registry.baseline()).archivedSessionIds).toContain(one.childId);
+      expect(existsSync(one.childFolder)).toBe(true);
+    } finally {
+      deletion.removeSessionFolder = originalRemove;
+    }
+    const retried = await call<{ removed: string[] }>(
+      "DELETE",
+      `/sessions/${one.parent}?stopActivity=true`
+    );
+    expect(retried.status).toBe(200);
+    expect(retried.body.removed).toEqual(expect.arrayContaining([one.parent, one.childId]));
+    expect((await call("GET", `/sessions/${one.parent}`)).status).toBe(404);
+    expect((await call("GET", `/sessions/${one.childId}`)).status).toBe(404);
+    expect(existsSync(one.parentFolder)).toBe(false);
+    expect(existsSync(one.childFolder)).toBe(false);
+    expect((await registry.baseline()).archivedSessionIds).not.toContain(one.childId);
+
+    // The mark removal of the child fails once: its row and archived mark stay
+    // and the next delete of the parent finishes it.
+    const two = await makeChild("marks");
+    const originalForget = registry.forgetSession;
+    let forgotOnce = false;
+    registry.forgetSession = async (id: string, ...all: any[]) => {
+      if (id === two.childId && !forgotOnce) {
+        forgotOnce = true;
+        throw new Error("marks failure");
+      }
+      return originalForget.apply(registry, [id, ...all]);
+    };
+    try {
+      const failed = await call("DELETE", `/sessions/${two.parent}?stopActivity=true`);
+      expect(failed.status).toBeGreaterThanOrEqual(400);
+      expect((await call("GET", `/sessions/${two.parent}`)).status).toBe(200);
+      expect((await call("GET", `/sessions/${two.childId}`)).status).toBe(200);
+      expect((await registry.baseline()).archivedSessionIds).toContain(two.childId);
+    } finally {
+      registry.forgetSession = originalForget;
+    }
+    const retriedMarks = await call<{ removed: string[] }>(
+      "DELETE",
+      `/sessions/${two.parent}?stopActivity=true`
+    );
+    expect(retriedMarks.status).toBe(200);
+    expect(retriedMarks.body.removed).toEqual(expect.arrayContaining([two.parent, two.childId]));
+    expect((await call("GET", `/sessions/${two.parent}`)).status).toBe(404);
+    expect((await call("GET", `/sessions/${two.childId}`)).status).toBe(404);
+    expect(existsSync(two.childFolder)).toBe(false);
+    expect((await registry.baseline()).archivedSessionIds).not.toContain(two.childId);
   });
 });

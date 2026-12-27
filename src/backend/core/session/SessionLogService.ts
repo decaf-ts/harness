@@ -263,6 +263,8 @@ export class SessionLogService extends Service {
   >();
   /** Conversations deleted for good; every write for one of them is refused. */
   private readonly deletedSessions = new Set<string>();
+  /** Conversations whose deletion started, used to refuse a concurrent fork. */
+  private readonly deletingSessions = new Set<string>();
   private readonly deletedSessionListeners = new Set<(sessionId: string) => void>();
   private dataService?: SessionDataService;
   private closing = false;
@@ -375,6 +377,38 @@ export class SessionLogService extends Service {
     return () => {
       this.deletedSessionListeners.delete(listener);
     };
+  }
+
+  /**
+   * @description Mark a conversation as being deleted
+   * @summary Called by {@link SessionDeletionService} from its first step, before
+   * archiving, so a fork asked while the deletion runs is refused. The returned
+   * disposer clears the mark when the attempt settles; a successful deletion
+   * also leaves the id closed through {@link deleteSession}.
+   * @param {string} sessionId - conversation being deleted.
+   * @return {function(): void} an idempotent disposer that clears the mark.
+   * @method
+   * @memberOf SessionLogService
+   */
+  markDeleting(sessionId: string): () => void {
+    this.assertSessionId(sessionId);
+    this.deletingSessions.add(sessionId);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.deletingSessions.delete(sessionId);
+    };
+  }
+
+  private assertNotDeletingForFork(sessionId: string): void {
+    if (this.deletingSessions.has(sessionId)) {
+      throw new HarnessError(
+        `Session "${sessionId}" is being deleted`,
+        "SessionForkError",
+        409
+      );
+    }
   }
 
   /**
@@ -637,8 +671,9 @@ export class SessionLogService extends Service {
 
   /**
    * @description Append one durable event to a session log
-   * @summary Opens the session on first use, assigns the next monotonic
-   * sequence, persists the event as `${sessionId}:${seq}`, and publishes it live
+   * @summary Requires an existing conversation (a missing or deleted id throws
+   * `SessionNotFoundError` 404; an append never opens one), assigns the next
+   * monotonic sequence, persists the event as `${sessionId}:${seq}`, and publishes it live
    * on the `session/event` channel. Appends are serialized per session; a
    * sequence already taken by another writer is read again and skipped. After a
    * successful persist the in-memory {@link lastSeq} cache is advanced so later
@@ -689,6 +724,8 @@ export class SessionLogService extends Service {
    * @param {function(SessionQueueAppend): Promise<T>} task - queued work; call its `append` to store events.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<T>} the value returned by `task`.
+   * @throws {SessionNotFoundError} `404` when the conversation does not exist or
+   * was deleted.
    * @method
    * @memberOf SessionLogService
    */
@@ -1208,7 +1245,7 @@ export class SessionLogService extends Service {
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<ForkSessionResult>} the child session plus fork diagnostics.
    * @throws {HarnessError} `400` for an invalid source id or boundary, `409`
-   * when the boundary seq does not exist.
+   * when the boundary seq does not exist or the source is being deleted.
    * @method
    * @memberOf SessionLogService
    */
@@ -1221,6 +1258,7 @@ export class SessionLogService extends Service {
     );
     const sourceSessionId = input?.sourceSessionId;
     this.assertSessionId(sourceSessionId);
+    this.assertNotDeletingForFork(sourceSessionId);
     if (
       !Number.isInteger(input?.boundarySeq) ||
       input.boundarySeq < 0
@@ -1232,8 +1270,10 @@ export class SessionLogService extends Service {
       );
     }
     await this.ensureReady();
+    this.assertNotDeletingForFork(sourceSessionId);
     const source = await this.requireSession(sourceSessionId, ...args);
     const events = await this.storedEvents(sourceSessionId, ...args);
+    this.assertNotDeletingForFork(sourceSessionId);
     const boundaryEvent = events.find(
       (event) => event.seq === input.boundarySeq
     );
@@ -1846,6 +1886,7 @@ export class SessionLogService extends Service {
     this.eventCache.clear();
     this.turnControllers.clear();
     this.deletedSessions.clear();
+    this.deletingSessions.clear();
     this.deletedSessionListeners.clear();
     this.dataService?.invalidate();
   }
@@ -2048,11 +2089,11 @@ export class SessionLogService extends Service {
         );
       }
       log.verbose(
-        `Session "${sessionId}" not found; opening it on first append`
+        `Session "${sessionId}" not found; an append never opens a missing conversation`
       );
-      const created = await this.persistSession({ sessionId }, ...args);
-      this.notifySessionChange(this.changeOf(created, { type: "created" }));
-      return created;
+      throw new SessionNotFoundError(
+        `Session "${sessionId}" was not found`
+      );
     }
   }
 

@@ -7,7 +7,7 @@ import {
 import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import type { InteractionQuestion } from "../../../../src/backend/core/interaction/types";
 import { captureRejection } from "../helpers";
-import { bootInteractionUnit } from "./support";
+import { bootInteractionUnit, type InteractionUnitContext } from "./support";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const QUESTIONS: InteractionQuestion[] = [
@@ -27,10 +27,12 @@ const QUESTIONS: InteractionQuestion[] = [
 describe("InteractionService structured question validation", () => {
   let interactions: InteractionService;
   let sessionId: string;
+  let context: InteractionUnitContext;
 
   beforeEach(async () => {
-    await bootInteractionUnit("interaction-validation");
+    context = await bootInteractionUnit("interaction-validation");
     sessionId = `session-${randomUUID()}`;
+    await context.sessions.createSession({ sessionId });
     interactions = new InteractionService();
     await interactions.initialize({
       adapter: "ram",

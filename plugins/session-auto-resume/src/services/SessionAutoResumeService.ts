@@ -336,8 +336,54 @@ export class SessionAutoResumeService extends Service {
     this.continued.delete(sessionId);
     this.startedByService.delete(sessionId);
     await this.deleteMarker(sessionId);
+    await this.forgetReports(sessionId, ...args);
     this.publish();
     void args;
+  }
+
+  /** Removes the deleted conversation from durable run reports and the live report cache. */
+  private async forgetReports(sessionId: string, ...args: any[]): Promise<void> {
+    const changed = new Map<string, SessionAutoResumeEarlierRun>();
+    for (const [runId, report] of this.reports) {
+      const items = report.items.filter((item) => item.sessionId !== sessionId);
+      if (items.length !== report.items.length) {
+        changed.set(runId, { ...report, items });
+      }
+    }
+    const repo = this.reportRepo();
+    const rows = (await repo.select().execute(...args)) as AutoResumeRun[];
+    for (const row of rows) {
+      const items = Array.isArray(row.items)
+        ? row.items.filter((item) => item.sessionId !== sessionId)
+        : [];
+      if (items.length === (row.items?.length ?? 0)) continue;
+      if (items.length === 0) {
+        try {
+          await repo.delete(row.runId, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof NotFoundError)) throw error;
+        }
+        this.reports.delete(row.runId);
+      } else {
+        this.reports.set(row.runId, {
+          runId: row.runId,
+          startedAt: row.startedAt,
+          items,
+        });
+        await repo.update(
+          new AutoResumeRun({
+            runId: row.runId,
+            startedAt: row.startedAt,
+            items,
+          }),
+          ...args
+        );
+      }
+    }
+    for (const [runId, report] of changed) {
+      if (report.items.length === 0) this.reports.delete(runId);
+      else this.reports.set(runId, report);
+    }
   }
 
   /**

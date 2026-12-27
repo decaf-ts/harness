@@ -72,6 +72,10 @@ only when the package name is in the plugin allowlist.
   `ctx.registerModel` by the bundle.
 - Read-only enforcement is a real guard, not prompt text: the plugin installs a
   `tools/pre-execute` bail handler and narrows the child tool schema.
+- `WorkflowPotetoService.setEnabled` refuses an unknown conversation (`404`
+  through `sessions.getSession`) before writing the override or row; the bundle
+  removes the durable `WorkflowPotetoMode` row (and the live checkpoint/read-only
+  entries) on `workspace/session-deleted`.
 - The provider must name the active harness provider; the harness LLM seam
   selects one provider at boot.
 

@@ -17,7 +17,6 @@ import {
 import {
   HarnessError,
   LlmServiceError,
-  SessionNotFoundError,
 } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
@@ -738,6 +737,7 @@ export class AgentLoopService extends Service {
  * @param {...MaybeContextualArg} args - optional decaf context arguments.
  * @return {Promise<AgentTurnResult>} the turn outcome with events, usage, and response.
  * @throws {HarnessError} when the session id is empty or no model can be resolved.
+ * @throws {SessionNotFoundError} `404` when the conversation does not exist or was deleted; a turn never creates one.
  * @method
  */
   async runTurn(
@@ -899,7 +899,7 @@ export class AgentLoopService extends Service {
     const { log } = (await this.logCtx(args, "runTurn", true)).for(
       this.runTurn
     );
-    const session = await this.ensureSession(sessionId, options, ...args);
+    const session = await this.sessions.getSession(sessionId, ...args);
     // Without an override the turn runs where the session does: a resumed or
     // delegated turn must not move to the booted provider.
     const selector0 = this.llm instanceof LlmSelector ? this.llm : undefined;
@@ -1933,28 +1933,6 @@ export class AgentLoopService extends Service {
               Promise.reject(new Error("attachment storage is unavailable")),
           });
     return { ...request, messages: resolved };
-  }
-
-  private async ensureSession(
-    sessionId: string,
-    options: AgentTurnOptions,
-    ...args: MaybeContextualArg<any>
-  ) {
-    try {
-      return await this.sessions.getSession(sessionId, ...args);
-    } catch (error) {
-      if (!(error instanceof SessionNotFoundError)) throw error;
-      return this.sessions.createSession(
-        {
-          sessionId,
-          model:
-            typeof options.model === "string"
-              ? options.model
-              : options.model?.model,
-        },
-        ...args
-      );
-    }
   }
 
   private toToolCall(call: LlmToolCall): ToolCall {

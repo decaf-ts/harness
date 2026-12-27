@@ -7,6 +7,7 @@ import {
   readdir,
   readFile,
   realpath,
+  rm,
   rmdir,
   unlink,
 } from "node:fs/promises";
@@ -701,6 +702,45 @@ export class SpillStore extends Service {
       preview,
       ...(mimeType ? { mimeType } : {}),
     };
+  }
+
+  /**
+   * @description Remove every spill artifact of one conversation
+   * @summary Called when a conversation is deleted for good. Removes the
+   * session directory below the configured root; the root and the session
+   * directory must be real directories, never links, so nothing outside the
+   * spill root is touched. A missing directory is a no-op.
+   * @param {string} sessionId - conversation whose artifacts leave.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<void>}
+   * @method
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "deleteSession", true)).for(
+      this.deleteSession
+    );
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    const root = resolve(this.configValue.root);
+    const directory = join(root, spillSessionDirName(sessionId));
+    try {
+      const rootInfo = await lstat(root);
+      if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) return;
+    } catch (error: unknown) {
+      if (isErrno(error, "ENOENT")) return;
+      throw error;
+    }
+    try {
+      const info = await lstat(directory);
+      if (info.isSymbolicLink() || !info.isDirectory()) return;
+    } catch (error: unknown) {
+      if (isErrno(error, "ENOENT")) return;
+      throw error;
+    }
+    await rm(directory, { recursive: true, force: true });
+    log.info("Removed spill artifacts of a deleted session", { sessionId });
   }
 
   /**

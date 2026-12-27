@@ -462,24 +462,22 @@ export class CliConversations {
         "the conversation was archived"
       );
     });
-    const offDeleted = bus.register(DELETED_CHANNEL, "parallel", (payload) => {
+    const offDeleted = bus.register(DELETED_CHANNEL, "parallel", async (payload) => {
       const sessionId =
         typeof payload?.sessionId === "string" ? payload.sessionId : "";
       if (!sessionId) return;
-      void (async () => {
-        try {
-          await this.closeWhere(
-            (live) => live.sessionId === sessionId,
-            "the conversation was deleted"
-          );
-          await this.forgetConversation(sessionId);
-        } catch (error: unknown) {
-          this.host.journal.warn("providers: could not forget a deleted conversation", {
-            sessionId,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      })();
+      try {
+        await this.closeWhere(
+          (live) => live.sessionId === sessionId,
+          "the conversation was deleted"
+        );
+        await this.forgetConversation(sessionId);
+      } catch (error: unknown) {
+        this.host.journal.warn("providers: could not forget a deleted conversation", {
+          sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     });
     this.unwatch = () => {
       offArchive();

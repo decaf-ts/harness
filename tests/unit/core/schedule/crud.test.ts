@@ -46,6 +46,7 @@ describe("schedule service CRUD (unit)", () => {
     sessionAlias = trackAlias("harness-schedule-crud-sessions");
     sessions = new SessionLogService();
     await sessions.initialize({ adapter: "ram", alias: sessionAlias });
+    await sessions.createSession({ sessionId: "session-a", title: "Session A" });
 
     schedules = new ScheduleService();
     schedules.initialize(

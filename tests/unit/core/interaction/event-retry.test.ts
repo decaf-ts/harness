@@ -406,8 +406,7 @@ describe("InteractionService event store retry", () => {
     expect(await typesOf()).toEqual(["interaction/cancelled"]);
   });
 
-  it("appends again when the log says that the event is not there, also for a session without a row", async () => {
-    sessionId = `never-created-${randomUUID()}`;
+  it("appends again when the log says that the event is not there", async () => {
     const original = context.sessions.append.bind(context.sessions);
     let attempts = 0;
     vi.spyOn(context.sessions, "append").mockImplementation(async (...args: any[]) => {

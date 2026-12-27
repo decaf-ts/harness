@@ -41,6 +41,10 @@ describe("schedules across a restart", () => {
 
   test("lists a schedule saved before the restart, under the persistence root", async () => {
     const first = await boot();
+    await first.sessions.createSession({
+      sessionId: "session-schedule-restart",
+      title: "Schedule target",
+    });
     await tool("schedule_create").execute(
       {
         title: "Survives a restart",

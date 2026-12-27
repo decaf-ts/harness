@@ -4,16 +4,17 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
-import { bootInteractionUnit } from "./support";
+import { bootInteractionUnit, type InteractionUnitContext } from "./support";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("InteractionService durable approvals (filesystem reload)", () => {
   let root = "";
   let alias = "";
   let interactions: InteractionService;
+  let context: InteractionUnitContext;
 
   beforeEach(async () => {
-    await bootInteractionUnit("interaction-durable");
+    context = await bootInteractionUnit("interaction-durable");
     root = await mkdtemp(join(tmpdir(), "harness-interaction-durable-"));
     alias = `harness-interaction-durable-${randomUUID()}`;
     interactions = new InteractionService();
@@ -27,6 +28,7 @@ describe("InteractionService durable approvals (filesystem reload)", () => {
 
   it("reloads a rejected approval decision after dispose + initialize", async () => {
     const sessionId = `session-${randomUUID()}`;
+    await context.sessions.createSession({ sessionId });
     const created = await interactions.create({
       sessionId,
       kind: "approval",
@@ -61,6 +63,7 @@ describe("InteractionService durable approvals (filesystem reload)", () => {
 
   it("reloads an approved decision and leaves nothing pending", async () => {
     const sessionId = `session-${randomUUID()}`;
+    await context.sessions.createSession({ sessionId });
     const created = await interactions.create({
       sessionId,
       kind: "approval",

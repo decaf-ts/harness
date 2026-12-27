@@ -667,17 +667,18 @@ export class WorkspaceRegistry extends Service {
 
   /**
    * @description Archive one session in the registry
-   * @summary An already-archived session is a no-op that returns the current
-   * archive set. Otherwise the session must be known
-   * (`WORKSPACE_SESSION_UNKNOWN`, 404). Without
-   * {@link WorkspaceArchiveOptions.stopActivity}, every composed
+   * @summary The session must be known (`WORKSPACE_SESSION_UNKNOWN`, 404).
+   * Without {@link WorkspaceArchiveOptions.stopActivity}, every composed
    * `workspace/session-activity` provider (plus the built-in `turn` family) is
    * asked what still runs; a non-empty answer throws `WORKSPACE_SESSION_ACTIVE`
    * (409) and writes nothing. The archive is persisted before any stop is
    * requested: `stopActivity` cancels the session's turns, dispatches
    * `workspace/session-stop`, and logs (without undoing the archive) any stop
-   * failure. Archive follow-up is then admitted on
-   * `workspace/session-archived`.
+   * failure; an already-archived session is asked again the same way (it
+   * returns `409` when active without `stopActivity`, or stops and returns the
+   * current archive set when `stopActivity` is true). Otherwise an
+   * already-archived session is a no-op that returns the current archive set.
+   * Archive follow-up is then admitted on `workspace/session-archived`.
    * @param {string} sessionId - the session to archive.
    * @param {WorkspaceArchiveOptions | MaybeContextualArg} [optionsOrArg] -
    * archive choices; when omitted, a contextual argument may take its place.

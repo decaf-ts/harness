@@ -322,27 +322,23 @@ describe("SessionLogService (RAM adapter)", () => {
     expect((readError as SessionNotFoundError).code).toBe(404);
   });
 
-  it("append auto-opens an unknown session and makes it readable", async () => {
+  it("append refuses an unknown session and does not open it", async () => {
     const sessionId = `auto-${randomUUID()}`;
 
-    const event = await service.append(sessionId, "user/message", {
-      id: "auto-message",
-      role: "user",
-      content: "auto opened",
-    });
+    const appendError = await captureRejection(
+      service.append(sessionId, "user/message", {
+        id: "auto-message",
+        role: "user",
+        content: "must not open",
+      })
+    );
+    expect(appendError).toBeInstanceOf(SessionNotFoundError);
+    expect((appendError as SessionNotFoundError).code).toBe(404);
 
-    expect(event.seq).toBe(0);
-    expect(event.id).toBe(`${sessionId}:0`);
-
-    const session = await service.getSession(sessionId);
-    expect(session.sessionId).toBe(sessionId);
-    expect(session.status).toBe("active");
-
-    const history = await service.history(sessionId);
-    expect(history.map((entry) => entry.id)).toEqual([`${sessionId}:0`]);
-
-    const messages = await service.deriveMessages(sessionId);
-    expect(messages.map((message) => message.id)).toEqual(["auto-message"]);
+    const readError = await captureRejection(service.getSession(sessionId));
+    expect(readError).toBeInstanceOf(SessionNotFoundError);
+    const sessions = await service.listSessions();
+    expect(sessions.some((entry) => entry.sessionId === sessionId)).toBe(false);
   });
 
   it("dispatches every appended event on the session/event channel", async () => {

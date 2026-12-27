@@ -257,8 +257,9 @@ export class AttachmentService extends Service {
    * @description Remove one attachment without checking the request owner
    * @summary For {@link SessionDeletionService} alone: the owner of the
    * attachment is the one who uploaded it, not necessarily the deleted
-   * conversation. Missing rows are a no-op; the stored bytes leave only when no
-   * other attachment record still has the same content.
+   * conversation. Missing rows are a no-op; when no other attachment record
+   * still has the same content the bytes leave before the record, so a failure
+   * between the two can be finished by a retry.
    * @param {string} id - attachment id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<boolean>} `true` when an attachment record was removed.
@@ -290,11 +291,14 @@ export class AttachmentService extends Service {
     log: { info: (message: string) => void },
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    await this.records!.delete(record.id, ...args);
-    const remaining = (await this.records!.select().execute()) as Attachment[];
-    if (!remaining.some((entry) => entry.sha256 === record.sha256)) {
+    const records = (await this.records!.select().execute()) as Attachment[];
+    const shared = records.some(
+      (entry) => entry.id !== record.id && entry.sha256 === record.sha256
+    );
+    if (!shared) {
       await this.store!.delete(record.storageKey);
     }
+    await this.records!.delete(record.id, ...args);
     void log;
   }
 

@@ -17,7 +17,7 @@ import {
 import type { Constructor } from "@decaf-ts/decoration";
 import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../../../shared/errors";
+import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { ScheduleError } from "./errors";
 import { ScheduleDeliveryHandler, setScheduleDeliveryRunner } from "./handler";
 import {
@@ -366,6 +366,9 @@ export class ScheduleService extends Service {
     await this.assertNotArchived(
       row.targetKind === "session" ? row.targetSessionId : undefined
     );
+    if (row.targetKind === "session") {
+      await this.assertTargetKnown(row.targetSessionId, ...args);
+    }
     try {
       const created = await this.schedules!.create(row, ...args);
       return this.view(created);
@@ -467,6 +470,9 @@ export class ScheduleService extends Service {
           ? row.targetSessionId
           : undefined
       );
+      if (row.targetKind === "session") {
+        await this.assertTargetKnown(row.targetSessionId, ...args);
+      }
       row.revision += 1;
       row.updatedAt = now;
       const updated = await this.schedules!.update(row, ...args);
@@ -526,6 +532,9 @@ export class ScheduleService extends Service {
           ? row.targetSessionId
           : undefined
       );
+      if (row.targetKind === "session") {
+        await this.assertTargetKnown(row.targetSessionId, ...args);
+      }
       row.revision += 1;
       row.updatedAt = now;
       const updated = await this.schedules!.update(row, ...args);
@@ -750,6 +759,9 @@ export class ScheduleService extends Service {
         ...args
       );
       await this.assertNotArchived(sessionId);
+      if (target.kind === "session") {
+        await this.assertTargetKnown(sessionId, ...args);
+      }
       // Modes change after a schedule is written, so delivery checks again.
       await this.assertNotWider(row.createdBySessionId, sessionId);
       const messageId = `schedule-message-${scheduleId}-${occurrenceAt}`;
@@ -996,6 +1008,9 @@ export class ScheduleService extends Service {
       return false;
     }
     await this.assertNotArchived(sessionId);
+    if (fresh.targetKind === "session") {
+      await this.assertTargetKnown(sessionId, ...args);
+    }
     await this.assertNotWider(fresh.createdBySessionId, sessionId);
     return true;
   }
@@ -1150,6 +1165,33 @@ export class ScheduleService extends Service {
         `conversation "${sessionId}" is archived`,
         "SCHEDULE_TARGET_ARCHIVED"
       );
+    }
+  }
+
+  /**
+   * @description Refuse a schedule whose target conversation does not exist
+   * @summary `create`, `edit`, `resume` and delivery call this for a `session`
+   * target, so a schedule never reaches a missing or deleted conversation and
+   * no delivery can open one.
+   * @param {string} [sessionId] - conversation the instruction would reach.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   * @throws {SessionNotFoundError} `404` when the session row is missing.
+   */
+  private async assertTargetKnown(
+    sessionId: string | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    if (!sessionId) return;
+    const getSession = this.deps.sessions?.getSession;
+    if (typeof getSession !== "function") return;
+    try {
+      await getSession.call(this.deps.sessions, sessionId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        throw new SessionNotFoundError(`Session "${sessionId}" was not found`);
+      }
+      throw error;
     }
   }
 

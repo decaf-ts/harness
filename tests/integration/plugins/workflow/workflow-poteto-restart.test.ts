@@ -32,6 +32,9 @@ describe("workflow poteto per-session selection survives service restart (fs ada
     },
   };
   const sessions = {
+    async getSession(sessionId: string): Promise<{ sessionId: string }> {
+      return { sessionId };
+    },
     async append(
       sessionId: string,
       type: string,
