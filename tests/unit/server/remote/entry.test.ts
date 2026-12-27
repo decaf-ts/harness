@@ -129,7 +129,9 @@ describe("RemoteEntry", () => {
       streams[0]?.();
       await new Promise((resolve) => setTimeout(resolve, 120));
       const afterHalf = response.chunks.join("").slice(before);
-      expect(afterHalf).not.toContain(": keep-alive");
+      // A comment written just before the half event may still arrive here; none may follow it.
+      expect(afterHalf).toContain("data: later");
+      expect(afterHalf.slice(afterHalf.indexOf("data: later"))).not.toContain(": keep-alive");
       response.res.destroy();
     } finally {
       await handle.close();
