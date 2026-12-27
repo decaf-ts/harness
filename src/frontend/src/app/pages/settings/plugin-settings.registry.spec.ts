@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsLayoutModel } from '@decaf-ts/harness-commands/ui';
 import { ProvidersTabsLayoutModel } from '@decaf-ts/harness-providers/ui';
+import { AgentsTabsLayoutModel } from '@decaf-ts/harness-agents/ui';
 import { GitSettings } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
@@ -172,6 +173,17 @@ describe('providers settings section', () => {
   });
 });
 
+describe('agents settings section', () => {
+  it('is the layout of its plugin, which reads no settings route and saves nothing', async () => {
+    const entry = findPluginSettings('agents')!;
+    expect(entry).toMatchObject({ plugin: 'agents', label: 'settings.menu.agents' });
+    expect(entry.model).toBeUndefined();
+    expect(entry.save).toBeUndefined();
+    const values = await entry.load!({} as never);
+    expect(values['model']).toBeInstanceOf(AgentsTabsLayoutModel);
+  });
+});
+
 describe('commands settings section', () => {
   it('is registered once, by its plugin, at the address it had', async () => {
     const entries = settingsEntries([]).filter(({ key }) => key === 'commands');
@@ -212,7 +224,7 @@ describe('settings menu', () => {
   });
 
   it('adds no section for the plugins that only brought screens in', () => {
-    const screenOnly = ['agents', 'board', 'evals', 'projects', 'runners', 'session-auto-resume', 'studio.workflows'];
+    const screenOnly = ['board', 'evals', 'projects', 'runners', 'session-auto-resume', 'studio.workflows'];
     const plugins = HARNESS_PLUGINS.filter(({ id }) => screenOnly.includes(id));
     expect(plugins.map(({ id }) => id)).toEqual(screenOnly);
     expect(plugins.filter(({ settings, layout, panels, providers }) =>
@@ -234,7 +246,7 @@ describe('settings menu', () => {
     const entries = settingsEntries([browser, genui, memory, modlens, git, TERMINAL, workflow]);
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
     expect(entries.map(({ key }) => key)).toEqual([
-      'general', 'hooks', 'skills', 'commands', 'providers', 'voice', 'remote', 'browser', 'genui',
+      'general', 'hooks', 'skills', 'commands', 'providers', 'agents', 'voice', 'remote', 'browser', 'genui',
       'memory', 'modlens', 'git', 'terminal', 'workflow',
     ]);
   });

@@ -51,6 +51,9 @@
           }
         </div>
       }
+      @if (restoreError(); as message) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-versions-restore-error">{{ message }}</p>
+      }
     </div>
   }
   <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">

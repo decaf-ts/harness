@@ -1,7 +1,7 @@
 <ngx-decaf-harness-modal
-  [open]="state.create().open"
-  (openChange)="onOpenChange($event)"
+  [(open)]="shown"
   [title]="'agents.create.title' | translate"
+  (closeEvent)="requestClose()"
   data-testid="agents-create-modal"
 >
   <div [class]="resolvedTheme().form + ' ' + className()" data-testid="agents-create-form">
@@ -72,7 +72,7 @@
       size="small"
       data-testid="agents-create-cancel"
       [disabled]="state.create().busy"
-      (clickEvent)="state.closeCreate()"
+      (clickEvent)="close()"
     >
       {{ "agents.action.cancel" | translate }}
     </ngx-decaf-button>

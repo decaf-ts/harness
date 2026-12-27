@@ -6,7 +6,19 @@
  * a name the server creates the agent with every tool and the default model, it becomes the
  * selected agent and the focus goes to its persona.
  */
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal, untracked } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EnvironmentInjector,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  signal,
+  untracked,
+} from "@angular/core";
 import {
   DcfButtonComponent,
   DcfInputFieldComponent,
@@ -18,6 +30,8 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { TranslateService } from "@ngx-translate/core";
+import { confirmDiscard } from "../../helpers/confirm";
 import { textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsCreateTheme, type IHarnessAgentsCreateTheme } from "./theme";
@@ -62,7 +76,11 @@ export class DcfHarnessAgentsCreateComponent implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly translate = inject(TranslateService);
+  private readonly injector = inject(EnvironmentInjector);
   protected readonly textOf = textOf;
+  /** The window on screen; the modal writes it false on a user close, which asks when there are changes. */
+  protected readonly shown = linkedSignal(() => this.state.create().open);
   protected readonly name = signal("");
   protected readonly role = signal("");
   protected readonly description = signal("");
@@ -87,9 +105,27 @@ export class DcfHarnessAgentsCreateComponent implements IDecafComponent {
     });
   }
 
-  /** Opens only while no creation runs. */
-  protected onOpenChange(open: boolean): void {
-    if (!open) this.state.closeCreate();
+  /** Whether a field holds something the window would lose. */
+  protected readonly dirty = computed(
+    () => `${this.name()}${this.role()}${this.description()}`.trim() !== ""
+  );
+
+  /** Escape, the mask or the close button: asks when a field is not empty. */
+  protected async requestClose(): Promise<void> {
+    if (this.state.create().busy) {
+      this.shown.set(true);
+      return;
+    }
+    if (!this.dirty()) return this.close();
+    const accepted = await confirmDiscard(this.translate, this.injector);
+    if (accepted) this.close();
+    else this.shown.set(true);
+  }
+
+  /** Cancel: closes without saving and without a question. */
+  protected close(): void {
+    this.state.closeCreate();
+    this.shown.set(false);
   }
 
   protected submit(): void {

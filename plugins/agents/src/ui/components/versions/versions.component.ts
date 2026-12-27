@@ -72,6 +72,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
   protected readonly versions = signal<readonly AgentProfileVersionView[]>([]);
   protected readonly loading = signal(false);
   protected readonly error = signal("");
+  protected readonly restoreError = signal("");
   protected readonly selected = signal<number | null>(null);
   protected readonly restoring = signal(false);
 
@@ -109,6 +110,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
     if (!agent) return;
     this.loading.set(true);
     this.error.set("");
+    this.restoreError.set("");
     this.versions.set([]);
     this.selected.set(null);
     try {
@@ -131,6 +133,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
   /** Chooses the version shown in the difference. */
   protected select(revision: number): void {
     this.selected.set(revision);
+    this.restoreError.set("");
   }
 
   /** Copies the chosen version onto the draft. */
@@ -139,7 +142,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
     const revision = this.selected();
     if (!agent || revision === null || this.restoring()) return;
     this.restoring.set(true);
-    this.error.set("");
+    this.restoreError.set("");
     const restored = await this.state.restore(agent.id, revision);
     this.restoring.set(false);
     if (restored || this.state.approvalPrompt()) {
@@ -147,7 +150,8 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
       this.close();
       return;
     }
-    this.error.set(this.state.actionErrorOf(agent.id));
+    // A refusal of Restore keeps the list and the difference on screen.
+    this.restoreError.set(this.state.actionErrorOf(agent.id));
   }
 
   /** Close: leaves without a question. */
