@@ -45,6 +45,7 @@ import {
 import { DcfHarnessWorkspacesArchiveDialogComponent } from "../archive-dialog/archive-dialog.component";
 import { DcfHarnessWorkspacesFilterComponent } from "../filter/filter.component";
 import { DcfHarnessWorkspacesFolderComponent } from "../folder/folder.component";
+import { DcfHarnessWorkspacesPinnedComponent } from "../pinned/pinned.component";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
@@ -79,6 +80,7 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
     DcfHarnessWorkspacesArchiveDialogComponent,
     DcfHarnessWorkspacesFilterComponent,
     DcfHarnessWorkspacesFolderComponent,
+    DcfHarnessWorkspacesPinnedComponent,
     DcfHarnessWorkspacesRowComponent,
   ],
   templateUrl: "./harness-workspace-sessions-list.component.html",

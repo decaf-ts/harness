@@ -73,41 +73,7 @@
         } @else if (store.archivedFilter() === 'only' && !group.rows.length) {
           <ng-container [ngTemplateOutlet]="archivedEmpty" />
         } @else {
-          @if (store.archivedFilter() !== 'only') {
-            <div [class]="theme.sectionHeader">
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [class]="theme.hostFull"
-                [className]="theme.sectionHeaderButton"
-                [ariaExpanded]="!store.foldedPinned()"
-                data-testid="sessions-list-pinned-toggle"
-                (clickEvent)="store.handleTogglePinned()"
-              >
-                <span [class]="theme.sectionChevron" aria-hidden="true">
-                  <ngx-decaf-icon [name]="store.foldedPinned() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
-                </span>
-                <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.pinned' | translate }}</span>
-              </ngx-decaf-button>
-            </div>
-            @if (!store.foldedPinned()) {
-              @if (!group.pinnedRows.length) {
-                <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-pinned-empty">
-                  {{ 'harness.sessionsList.pinned.empty' | translate }}
-                </p>
-              } @else {
-                <div
-                  role="list"
-                  [attr.aria-label]="'harness.sessionsList.section.pinned' | translate"
-                  data-testid="sessions-list-pinned-list"
-                >
-                  @for (row of group.pinnedRows; track row.sessionId) {
-                    <ngx-decaf-harness-workspaces-row [row]="row" />
-                  }
-                </div>
-              }
-            }
-          }
+          <ngx-decaf-harness-workspaces-pinned [group]="group" />
 
           <div [class]="theme.sectionHeader">
             <ngx-decaf-button

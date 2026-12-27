@@ -7,6 +7,7 @@
  * header, 32 px session rows, 28 px section headers, 20×20 search control, 28 px circle icon
  * buttons, 28 px search input, 48 px search result rows and the 5-row collapse overflow control.
  */
+import { sessionListSectionTheme } from "../../helpers/session-list-theme";
 
 /**
  * @description Tailwind class slots rendered by the harness workspace sessions list.
@@ -116,7 +117,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
  */
 export const harnessWorkspaceSessionsListTheme = {
   root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-[var(--dcf-harness-fg)]',
-  hostFull: 'flex w-full min-w-0 [&>div]:flex [&>div]:w-full [&>div]:min-w-0',
+  hostFull: sessionListSectionTheme.hostFull,
   header: 'flex h-[34px] items-center gap-[6px] rounded-lg px-2 text-[var(--dcf-harness-fg)] select-none',
   headerFixed: 'cursor-default',
   headerActions: 'relative flex shrink-0 items-center gap-1',
@@ -126,12 +127,11 @@ export const harnessWorkspaceSessionsListTheme = {
     'inline-flex size-7 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   iconButtonCompact:
     'inline-flex size-6 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
-  sectionHeader: 'mt-2',
-  sectionHeaderButton:
-    'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] font-medium text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  sectionChevron: 'flex size-[14px] shrink-0 items-center justify-center',
-  sectionTitle: 'min-w-0 flex-1 truncate',
-  emptySection: 'm-0 py-1.5 pr-3 pl-7 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
+  sectionHeader: sessionListSectionTheme.sectionHeader,
+  sectionHeaderButton: sessionListSectionTheme.sectionHeaderButton,
+  sectionChevron: sessionListSectionTheme.sectionChevron,
+  sectionTitle: sessionListSectionTheme.sectionTitle,
+  emptySection: sessionListSectionTheme.emptySection,
   empty: 'm-0 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   list: 'flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto pb-4 [scrollbar-gutter:stable]',
   group: 'flex flex-col gap-[2px] pb-1',
