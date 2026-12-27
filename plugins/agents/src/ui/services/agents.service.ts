@@ -11,13 +11,16 @@ import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harne
 import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import type {
   AgentProfileState,
+  AgentProfileVersionView,
   AgentProfileView,
+  AgentTestBenchResult,
   CreateAgentProfileRequest,
   LlmProviderDescriptor,
+  SkillCatalogEntry,
   UpdateAgentProfileRequest,
 } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentApprovalHeaders } from "../../shared/index.js";
+import type { AgentApprovalHeaders, AgentToolView } from "../../shared/contracts.js";
 import { groupAgents } from "../helpers/list";
 import { reasonOf } from "../helpers/values";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
@@ -52,6 +55,15 @@ export interface AgentFocusRequest {
   readonly turn: number;
 }
 
+/** The windows of the body of an agent. */
+export type AgentWindowKind = "reserves" | "notes" | "picker" | "versions" | "bench";
+
+/** The window open in the body: which one, and for the picker whether tools or skills. */
+export interface AgentWindow {
+  readonly kind: AgentWindowKind;
+  readonly mode?: "tools" | "skills";
+}
+
 const IDLE: AgentSaveState = { saving: false, error: "", field: "" };
 const IDLE_ACTION: AgentActionState = { publishing: false };
 
@@ -84,9 +96,11 @@ export class DcfHarnessAgentsService {
   private inFlight?: Promise<void>;
   private loaded = false;
   private loadingModels = false;
+  private loadingTools = false;
+  private loadingSkills = false;
   private approvalToken?: string;
   private pin?: string;
-  private awaitingApproval?: string;
+  private approvalRetry?: () => void;
   private focusTurn = 0;
 
   /** Id of the right position of the section, which the list controls. */
@@ -110,10 +124,16 @@ export class DcfHarnessAgentsService {
   readonly approvalPrompt = signal<{ readonly secret: "pin" | "token"; readonly pinLength: number } | null>(null);
   /** Focus asked by an action; the pane takes it once the window is closed. */
   readonly focus = signal<AgentFocusRequest | null>(null);
+  /** The window open over the pane, if any. */
+  readonly window = signal<AgentWindow | null>(null);
   /** The provider catalogue; `null` until it is read. */
   readonly providers = signal<readonly LlmProviderDescriptor[] | null>(null);
   /** Model used by an agent with no pair: the default of the application. */
   readonly defaultModel = signal("");
+  /** The tool roster; `null` until it is read. */
+  readonly tools = signal<readonly AgentToolView[] | null>(null);
+  /** The skill catalogue; `null` until it is read. */
+  readonly skills = signal<readonly SkillCatalogEntry[] | null>(null);
 
   /** The agents as the screen shows them: the server rows with the changes on the way or refused. */
   readonly agents = computed<readonly AgentProfileView[]>(() => {
@@ -218,6 +238,17 @@ export class DcfHarnessAgentsService {
     if (id === this.selectedId()) return;
     this.selectedId.set(id);
     this.fieldRefusal.set(null);
+    this.window.set(null);
+  }
+
+  /** Opens a window over the pane. */
+  showWindow(kind: AgentWindowKind, mode?: "tools" | "skills"): void {
+    this.window.set(mode ? { kind, mode } : { kind });
+  }
+
+  /** Closes the window of the pane. */
+  closeWindow(): void {
+    this.window.set(null);
   }
 
   /** Opens the window that creates an agent. */
@@ -453,15 +484,116 @@ export class DcfHarnessAgentsService {
     this.approvalPrompt.set(null);
     if (prompt.secret === "pin") this.pin = value;
     else this.approvalToken = value;
-    const id = this.awaitingApproval;
-    this.awaitingApproval = undefined;
-    if (id) this.retry(id);
+    const retry = this.approvalRetry;
+    this.approvalRetry = undefined;
+    retry?.();
   }
 
   /** Closes the approval question without sending the change again. */
   cancelApproval(): void {
     this.approvalPrompt.set(null);
-    this.awaitingApproval = undefined;
+    this.approvalRetry = undefined;
+  }
+
+  /**
+   * @description Read the tool roster once
+   * @summary Read from `GET /agents/tools`; a failure leaves an empty list.
+   * @return {Promise<void>} resolves once they are read.
+   * @method
+   */
+  async loadTools(): Promise<void> {
+    if (this.tools() !== null || this.loadingTools) return;
+    this.loadingTools = true;
+    try {
+      this.tools.set(await withinLimit(this.transport.tools()));
+    } catch {
+      this.tools.set([]);
+    } finally {
+      this.loadingTools = false;
+    }
+  }
+
+  /**
+   * @description Read the skill catalogue once
+   * @summary Read from `GET /skills`; a failure leaves an empty list.
+   * @return {Promise<void>} resolves once it is read.
+   * @method
+   */
+  async loadSkills(): Promise<void> {
+    if (this.skills() !== null || this.loadingSkills) return;
+    this.loadingSkills = true;
+    try {
+      this.skills.set(await withinLimit(this.transport.skills()));
+    } catch {
+      this.skills.set([]);
+    } finally {
+      this.loadingSkills = false;
+    }
+  }
+
+  /**
+   * @description Save the whole of a window in one patch and wait for the answer
+   * @param {string} id - the agent.
+   * @param {UpdateAgentProfileRequest} change - the fields of the window.
+   * @return {Promise<void>} resolves once the save was answered or refused.
+   * @method
+   */
+  async save(id: string, change: UpdateAgentProfileRequest): Promise<void> {
+    const row = this.agents().find((agent) => agent.id === id);
+    if (!row) return;
+    this.supersede(id, change);
+    this.setSave(id, { saving: true, error: "", field: "" });
+    this.tick.update((turn) => turn + 1);
+    void this.queue.push(this.queueKey(id), change, (next) => this.update(id, next), {
+      merge: (waiting, next) => ({ ...waiting, ...next }),
+    });
+    this.tick.update((turn) => turn + 1);
+    await this.settled(id);
+  }
+
+  /**
+   * @description Published versions of an agent, newest first
+   * @param {string} id - the agent.
+   * @return {Promise<AgentProfileVersionView[]>} the versions.
+   * @method
+   */
+  async versions(id: string): Promise<AgentProfileVersionView[]> {
+    const list = await withinLimit(this.transport.versions(id));
+    return [...list].sort((left, right) => right.revision - left.revision);
+  }
+
+  /**
+   * @description Test the draft: waits for a save on its way, then sends one message to the model
+   * @param {string} id - the agent.
+   * @param {string} input - the message.
+   * @return {Promise<AgentTestBenchResult>} the answer with provider, model, tokens and cost.
+   * @method
+   */
+  async testDraft(id: string, input: string): Promise<AgentTestBenchResult> {
+    await this.settled(id);
+    return withinLimit(this.transport.test(id, input));
+  }
+
+  /**
+   * @description Copy a published version onto the draft
+   * @summary A wide mode of the version asks for the approval secret first; the version in use stays
+   * until Publish.
+   * @param {string} id - the agent.
+   * @param {number} revision - the version to copy.
+   * @return {Promise<boolean>} whether the draft received it.
+   * @method
+   */
+  async restore(id: string, revision: number): Promise<boolean> {
+    try {
+      const saved = await withinLimit(this.transport.restore(id, revision, this.headers()));
+      this.wrote(saved);
+      this.tick.update((turn) => turn + 1);
+      return true;
+    } catch (error: unknown) {
+      if (await this.needsApproval(error, () => void this.restore(id, revision))) return false;
+      this.setActionError(id, reasonOf(error));
+      return false;
+    }
   }
 
   /** Whether the agent may be published now: something changed, or it was never published. */
@@ -556,7 +688,7 @@ export class DcfHarnessAgentsService {
     } catch (error: unknown) {
       if (!this.rows().some((row) => row.id === id)) return;
       this.keepFailed(id, patch, error);
-      if (await this.needsApproval(error, id)) {
+      if (await this.needsApproval(error, () => this.retry(id))) {
         this.failures.delete(id);
         this.setSave(id, { saving: false, error: "", field: "" });
       } else if (!this.queue.waiting<UpdateAgentProfileRequest>(this.queueKey(id))) {
@@ -568,11 +700,11 @@ export class DcfHarnessAgentsService {
   }
 
   /** A `401` that asks for the approval secret opens the question; any other failure does not. */
-  private async needsApproval(error: unknown, agentId: string): Promise<boolean> {
+  private async needsApproval(error: unknown, retry: () => void): Promise<boolean> {
     if ((error as { code?: number } | null)?.code !== 401) return false;
     const access = await this.transport.approvalAccess().catch(() => null);
     if (!access?.secret) return false;
-    this.awaitingApproval = agentId;
+    this.approvalRetry = retry;
     this.approvalPrompt.set({ secret: access.secret, pinLength: access.pinLength ?? 0 });
     return true;
   }
@@ -595,7 +727,6 @@ export class DcfHarnessAgentsService {
       delete next[id];
       return next;
     });
-    if (this.approvalPrompt() && this.awaitingApproval === id) this.cancelApproval();
     if (this.fieldRefusal()?.agentId === id) this.fieldRefusal.set(null);
   }
 }

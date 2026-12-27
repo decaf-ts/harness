@@ -2,9 +2,9 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
-import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { AGENTS_SETTINGS_TABLE } from "../constants/tables.js";
-import { DEFAULT_AGENTS_SETTINGS } from "../settings.js";
+import { DEFAULT_AGENTS_SETTINGS } from "@decaf-ts/harness-plugin-sdk/shared/agents";
 
 /**
  * @description The stored row of the agents plugin settings
@@ -29,7 +29,6 @@ export class AgentsSettings extends Model {
 
   /** Fixed id of the only row; always `agents`. */
   @pk()
-  @hidden()
   id!: string;
 
   /** How many levels a team run may delegate below its root. */

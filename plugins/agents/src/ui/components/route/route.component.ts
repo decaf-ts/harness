@@ -98,6 +98,9 @@ export class DcfHarnessAgentsRouteComponent implements IDecafComponent {
           ? this.translate.instant("agents.model.default", { model: fallback })
           : this.translate.instant("agents.model.defaultNone"),
       });
+    } else {
+      // A reserve may be none: the empty pair.
+      options.push({ value: "", text: this.translate.instant("agents.model.none") });
     }
     for (const provider of list) options.push({ value: provider.id, text: provider.label ?? provider.id });
     const shown = this.shownProvider();

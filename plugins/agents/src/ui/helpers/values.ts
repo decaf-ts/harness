@@ -40,5 +40,5 @@ export function initialsOf(name: string): string {
  * @function reasonOf
  */
 export function reasonOf(error: unknown): string {
-  return harnessErrorMessage(error);
+  return harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "");
 }

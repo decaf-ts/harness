@@ -31,12 +31,12 @@
     "listState": {
       "draft": "Draft",
       "changed": "Changes to publish",
-      "published": "Version {{n}}"
+      "published": "Version {n}"
     },
     "state": {
       "draft": "Not published: runs use what is on the screen",
-      "changed": "Changes to publish: runs still use version {{n}}",
-      "published": "Version {{n}} is in use"
+      "changed": "Changes to publish: runs still use version {n}",
+      "published": "Version {n} is in use"
     },
     "group": {
       "identity": "Identity",
@@ -59,22 +59,27 @@
       "projectInstructions": "Project instructions",
       "projectInstructionsHelp": "Adds the instruction files of the folder of the conversation to the text.",
       "replyStyle": "Reply style",
-      "replyStyleHelp": "Conversational keeps answers short, in plain text, unless more is asked."
+      "replyStyleHelp": "Conversational keeps answers short, in plain text, unless more is asked.",
+      "memory": "Notes",
+      "memoryHelp": "Text added to the system text under Memory:, after the persona.",
+      "handoff": "Handoff",
+      "handoffHelp": "Text added to the system text under Handoff:, after the notes: what the agent must give back."
     },
     "model": {
       "provider": "Provider",
       "model": "Model",
       "choose": "Choose a model",
       "providerFirst": "Choose a provider first",
-      "default": "Default of the application ({{model}})",
+      "default": "Default of the application ({model})",
       "defaultNone": "Default of the application",
-      "missingOption": "{{name}} (no longer available)",
+      "missingOption": "{name} (no longer available)",
       "noProvider": "No provider is configured, so this agent runs nowhere.",
       "configure": "Open Settings > AI providers",
       "effort": "Reasoning effort",
       "effortAuto": "Automatic",
       "maxTokens": "Output limit (tokens)",
-      "maxTokensHelp": "Most tokens one answer may have. Empty uses the limit of the server."
+      "maxTokensHelp": "Most tokens one answer may have. Empty uses the limit of the server.",
+      "none": "None"
     },
     "approvalMode": {
       "default": "Server default",
@@ -90,17 +95,23 @@
     "action": {
       "publish": "Publish",
       "cancel": "Cancel",
-      "create": "Create"
+      "create": "Create",
+      "test": "Test",
+      "choose": "Choose",
+      "edit": "Edit",
+      "close": "Close",
+      "save": "Save",
+      "restore": "Restore"
     },
     "actions": {
-      "menuNamed": "More actions for {{name}}"
+      "menuNamed": "More actions for {name}"
     },
     "delete": {
       "action": "Delete",
       "title": "Delete agent",
       "text": "This deletes the agent and all of its versions. This cannot be undone.",
       "confirm": "Delete",
-      "inTeam": "This agent is in {{teams}}. Remove it from the teams before deleting it."
+      "inTeam": "This agent is in {teams}. Remove it from the teams before deleting it."
     },
     "create": {
       "title": "New agent",
@@ -144,6 +155,76 @@
         "label": "Cost each minute",
         "help": "Cost of the tests of one agent each minute."
       }
+    },
+    "use": {
+      "reserves": "If the model fails",
+      "reservesNone": "None",
+      "notes": "Notes and handoff",
+      "notesNone": "None",
+      "notesCount": "{n} of 2 texts",
+      "tools": "Tools",
+      "toolsExceptCount": "Every tool, except {n}",
+      "toolsCount": "{n} chosen",
+      "toolsNone": "No tools",
+      "skills": "Skills",
+      "skillsEvery": "Every skill",
+      "skillsCount": "{n} chosen"
+    },
+    "reserves": {
+      "title": "If the model fails",
+      "hint": "Tried in this order when the main model fails. Both empty is None: who makes the agent decides.",
+      "first": "First reserve",
+      "second": "Second reserve",
+      "main": "The same as the main model.",
+      "duplicate": "The same as the other reserve.",
+      "cheapProvider": "First reserve provider",
+      "cheapModel": "First reserve model",
+      "fallbackProvider": "Second reserve provider",
+      "fallbackModel": "Second reserve model"
+    },
+    "window": {
+      "discardTitle": "Discard changes",
+      "discard": "What you changed in this window is not saved. Close anyway?"
+    },
+    "notes": {
+      "title": "Notes and handoff"
+    },
+    "tools": {
+      "title": "Tools",
+      "all": "Every tool",
+      "except": "Every tool, except",
+      "only": "Only these"
+    },
+    "skills": {
+      "title": "Skills"
+    },
+    "picker": {
+      "mode": "Way of the list",
+      "search": "Search",
+      "empty": "No results.",
+      "missingDescription": "No longer available",
+      "skillsHint": "None chosen means every skill."
+    },
+    "versions": {
+      "title": "Versions",
+      "action": "Versions",
+      "inUse": "In use",
+      "restore": "Restore",
+      "loading": "Loading versions…",
+      "empty": "No version was published yet."
+    },
+    "bench": {
+      "title": "Test",
+      "cost": "This test calls the model and costs money. It uses no tools.",
+      "prompt": "Message",
+      "placeholder": "Send a message to the agent",
+      "run": "Run test",
+      "meta": "{provider} / {model} · {tokens} tokens · {cost} {currency}",
+      "reserve": "A reserve answered: {provider} / {model}"
+    },
+    "value": {
+      "yes": "Yes",
+      "no": "No"
     }
   }
 }

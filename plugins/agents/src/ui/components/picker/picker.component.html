@@ -1,0 +1,67 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="(mode() === 'tools' ? 'agents.tools.title' : 'agents.skills.title') | translate"
+  size="large"
+  (closeEvent)="requestClose()"
+  data-testid="agents-picker-modal"
+>
+  @if (shown()) {
+    <div [class]="resolvedTheme().root + ' ' + className()">
+      <div [class]="resolvedTheme().filters">
+        @if (mode() === "tools") {
+          <ngx-decaf-select
+            [for]="uid() + '-mode'"
+            [name]="'toolsMode'"
+            [className]="resolvedTheme().mode"
+            data-testid="agents-picker-mode"
+            [options]="modeOptions()"
+            [value]="toolsMode()"
+            [translatable]="false"
+            (changeEvent)="setMode($event)"
+          ></ngx-decaf-select>
+        } @else {
+          <p [class]="resolvedTheme().hint">{{ "agents.picker.skillsHint" | translate }}</p>
+        }
+        <ngx-decaf-input
+          type="search"
+          [name]="uid() + '-search'"
+          [className]="resolvedTheme().search"
+          [ariaLabel]="'agents.picker.search' | translate"
+          [placeholder]="'agents.picker.search' | translate"
+          data-testid="agents-picker-search"
+          [value]="search()"
+          (inputEvent)="search.set(textOf($event))"
+        ></ngx-decaf-input>
+      </div>
+
+      @if (loading()) {
+        <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-picker-loading" [label]="'main.loading' | translate" />
+      } @else if (!visible().length) {
+        <p [class]="resolvedTheme().empty" role="status" data-testid="agents-picker-empty">{{ "agents.picker.empty" | translate }}</p>
+      } @else {
+        <ngx-decaf-harness-settings-rows #list [rows]="visible()" data-testid="agents-picker-list">
+          @for (row of visible() | slice: 0 : list.count(); track row.name) {
+            <div role="listitem" [attr.data-testid]="'agents-picker-row-' + row.name" [attr.data-missing]="row.missing ? 'true' : null">
+              <ngx-decaf-harness-settings-item [literal]="true" [label]="row.name" [helperText]="row.description">
+                <ngx-decaf-checkbox
+                  [name]="uid() + '-' + row.name"
+                  [checked]="isTicked(row.name)"
+                  data-testid="agents-picker-tick"
+                  (changeEvent)="toggle(row.name, $event)"
+                ></ngx-decaf-checkbox>
+              </ngx-decaf-harness-settings-item>
+            </div>
+          }
+        </ngx-decaf-harness-settings-rows>
+      }
+    </div>
+  }
+  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-picker-cancel" [disabled]="saving()" (clickEvent)="cancel()">
+      {{ "agents.action.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-picker-save" [disabled]="saving()" (clickEvent)="save()">
+      {{ "agents.action.save" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

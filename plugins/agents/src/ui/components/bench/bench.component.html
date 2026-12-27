@@ -1,0 +1,70 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="'agents.bench.title' | translate"
+  size="large"
+  (closeEvent)="close()"
+  data-testid="agents-bench-modal"
+>
+  @if (shown()) {
+    <div [class]="resolvedTheme().root + ' ' + className()">
+      <p [class]="resolvedTheme().cost" data-testid="agents-bench-cost">{{ "agents.bench.cost" | translate }}</p>
+      <div [class]="resolvedTheme().field">
+        <label [for]="promptId()" [class]="resolvedTheme().label">{{ "agents.bench.prompt" | translate }}</label>
+        <ngx-decaf-text-area
+          [rows]="3"
+          [for]="promptId()"
+          [name]="'test-input'"
+          [className]="resolvedTheme().input"
+          data-testid="agents-bench-input"
+          [placeholder]="'agents.bench.placeholder' | translate"
+          [value]="prompt()"
+          (inputEvent)="prompt.set(textOf($event))"
+        ></ngx-decaf-text-area>
+      </div>
+      @if (error(); as message) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-bench-error">{{ message }}</p>
+      }
+      @if (result(); as answer) {
+        <div [class]="resolvedTheme().result" data-testid="agents-bench-result">
+          <p [class]="resolvedTheme().output" data-testid="agents-bench-output">{{ answer.output }}</p>
+          <p [class]="resolvedTheme().meta" data-testid="agents-bench-meta">
+            {{
+              "agents.bench.meta"
+                | translate
+                  : {
+                    provider: answer.provider,
+                    model: answer.model,
+                    tokens: answer.inputTokens + answer.outputTokens,
+                    cost: answer.totalCost,
+                    currency: answer.currency
+                  }
+            }}
+          </p>
+          @if (reserve(); as from) {
+            <p [class]="resolvedTheme().reserve" role="status" data-testid="agents-bench-reserve">
+              {{ "agents.bench.reserve" | translate: { provider: from.provider, model: from.model } }}
+            </p>
+          }
+        </div>
+      }
+    </div>
+  }
+  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="agents-bench-run"
+      [disabled]="busy() || !prompt().trim()"
+      (clickEvent)="run()"
+    >
+      @if (busy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ "agents.bench.run" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-bench-close" (clickEvent)="close()">
+      {{ "agents.action.close" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

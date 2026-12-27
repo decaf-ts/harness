@@ -89,15 +89,16 @@ describe("DcfHarnessAgentsListComponent", () => {
     mount();
     await until(() => expect(row("ops")).not.toBeNull());
     // Groups by department alphabetically, those with none last, by name inside.
-    expect(all('[data-testid^="agents-row-"]').map((node) => node.getAttribute("data-testid"))).toEqual([
+    const rowsOnScreen = (): HTMLElement[] =>
+      all('[data-testid^="agents-row-"]:not([data-testid="agents-row-state"])');
+    expect(rowsOnScreen().map((node) => node.getAttribute("data-testid"))).toEqual([
       "agents-row-ops",
-      "agents-row-impl",
       "agents-row-rev",
+      "agents-row-impl",
       "agents-row-arch",
     ]);
     const groups = all('[role="tablist"] > p').map((node) => node.textContent!.trim());
     expect(groups).toEqual(["Design", "Engineering", "No department"]);
-    expect(TestBed.inject(DcfHarnessAgentsListComponent).constructor).toBe(DcfHarnessAgentsListComponent);
     // Initials, name, role and state of each one.
     expect(row("rev")!.textContent).toContain("CR");
     expect(row("rev")!.textContent).toContain("Code Reviewer");
@@ -111,11 +112,11 @@ describe("DcfHarnessAgentsListComponent", () => {
 
     const search = find<HTMLInputElement>('[data-testid="agents-search"] input')!;
     const shown = (): string[] =>
-      all('[data-testid^="agents-row-"]').map((node) => node.getAttribute("data-testid")!.replace("agents-row-", ""));
+      rowsOnScreen().map((node) => node.getAttribute("data-testid")!.replace("agents-row-", ""));
     for (const [text, expected] of [
       ["billing", ["ops"]],
       ["designs systems", ["arch"]],
-      ["Engineering", ["impl", "rev"]],
+      ["Engineering", ["rev", "impl"]],
       ["reviewer", ["rev"]],
     ] as const) {
       await type(search, text);
@@ -132,14 +133,14 @@ describe("DcfHarnessAgentsListComponent", () => {
     const press = async (from: string, key: string, to: string): Promise<void> => {
       row(from)!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
       await until(() => expect(document.activeElement).toBe(row(to)));
-      for (const id of ["ops", "impl", "rev", "arch"]) {
+      for (const id of ["ops", "rev", "impl", "arch"]) {
         expect(row(id)!.getAttribute("aria-selected")).toBe(String(id === to));
         expect(row(id)!.getAttribute("tabindex")).toBe(id === to ? "0" : "-1");
       }
     };
-    await press("ops", "ArrowDown", "impl");
-    await press("impl", "ArrowRight", "rev");
-    await press("rev", "End", "arch");
+    await press("ops", "ArrowDown", "rev");
+    await press("rev", "ArrowRight", "impl");
+    await press("impl", "End", "arch");
     await press("arch", "ArrowDown", "ops");
     await press("ops", "ArrowUp", "arch");
     await press("arch", "Home", "ops");

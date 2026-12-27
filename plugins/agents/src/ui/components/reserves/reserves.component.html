@@ -1,0 +1,50 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="'agents.reserves.title' | translate"
+  (closeEvent)="requestClose()"
+  data-testid="agents-reserves-modal"
+>
+  @if (shown()) {
+    <p [class]="resolvedTheme().hint">{{ "agents.reserves.hint" | translate }}</p>
+    <div [class]="resolvedTheme().body + ' ' + className()">
+      <section [class]="resolvedTheme().reserve" data-testid="agents-reserve-first">
+        <h3 [class]="resolvedTheme().heading">{{ "agents.reserves.first" | translate }}</h3>
+        <ngx-decaf-harness-agents-route
+          prefix="agents-cheap"
+          [provider]="firstProvider()"
+          [model]="firstModel()"
+          [providers]="state.providers()"
+          [defaultModel]="state.defaultModel()"
+          [allowDefault]="false"
+          (pairChange)="setFirst($event)"
+        ></ngx-decaf-harness-agents-route>
+        @if (firstError(); as message) {
+          <p [class]="resolvedTheme().error" role="alert" data-testid="agents-reserve-first-error">{{ message }}</p>
+        }
+      </section>
+      <section [class]="resolvedTheme().reserve" data-testid="agents-reserve-second">
+        <h3 [class]="resolvedTheme().heading">{{ "agents.reserves.second" | translate }}</h3>
+        <ngx-decaf-harness-agents-route
+          prefix="agents-fallback"
+          [provider]="secondProvider()"
+          [model]="secondModel()"
+          [providers]="state.providers()"
+          [defaultModel]="state.defaultModel()"
+          [allowDefault]="false"
+          (pairChange)="setSecond($event)"
+        ></ngx-decaf-harness-agents-route>
+        @if (secondError(); as message) {
+          <p [class]="resolvedTheme().error" role="alert" data-testid="agents-reserve-second-error">{{ message }}</p>
+        }
+      </section>
+    </div>
+  }
+  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-reserves-cancel" [disabled]="saving()" (clickEvent)="cancel()">
+      {{ "agents.action.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-reserves-save" [disabled]="saving()" (clickEvent)="save()">
+      {{ "agents.action.save" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

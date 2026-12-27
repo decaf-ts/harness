@@ -32,6 +32,16 @@
         }
         {{ "agents.action.publish" | translate }}
       </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="agents-test"
+        [ariaLabel]="('agents.action.test' | translate) + ' · ' + agent.name"
+        (clickEvent)="openWindow('bench')"
+      >
+        {{ "agents.action.test" | translate }}
+      </ngx-decaf-button>
       <div #menuAnchor>
         <ngx-decaf-button
           type="button"
@@ -118,7 +128,7 @@
             autocomplete="off"
             [value]="text(agent, 'name')"
             (changeEvent)="commitField('name', $event)"
-            (keydown.enter)="commitField('name', $event)"
+            (keydown.enter)="commitEnter('name', $event)"
           ></ngx-decaf-input>
           @if (fieldError("name"); as message) {
             <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-name">{{ message }}</p>
@@ -134,7 +144,7 @@
             autocomplete="off"
             [value]="text(agent, 'role')"
             (changeEvent)="commitField('role', $event)"
-            (keydown.enter)="commitField('role', $event)"
+            (keydown.enter)="commitEnter('role', $event)"
           ></ngx-decaf-input>
           @if (fieldError("role"); as message) {
             <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-role">{{ message }}</p>
@@ -150,7 +160,7 @@
             autocomplete="off"
             [value]="text(agent, 'department')"
             (changeEvent)="commitField('department', $event)"
-            (keydown.enter)="commitField('department', $event)"
+            (keydown.enter)="commitEnter('department', $event)"
           ></ngx-decaf-input>
           @if (fieldError("department"); as message) {
             <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-department">{{ message }}</p>
@@ -166,7 +176,7 @@
             autocomplete="off"
             [value]="text(agent, 'description')"
             (changeEvent)="commitField('description', $event)"
-            (keydown.enter)="commitField('description', $event)"
+            (keydown.enter)="commitEnter('description', $event)"
           ></ngx-decaf-input>
           @if (fieldError("description"); as message) {
             <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-description">{{ message }}</p>
@@ -221,11 +231,17 @@
             max="4096"
             [value]="numberText(agent, 'maxTokens')"
             (changeEvent)="commitMaxTokens($event)"
-            (keydown.enter)="commitMaxTokens($event)"
+            (keydown.enter)="commitMaxTokensEnter($event)"
           ></ngx-decaf-input>
           @if (fieldError("maxTokens"); as message) {
             <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-maxTokens">{{ message }}</p>
           }
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.use.reserves">
+          <p itemText [class]="resolvedTheme().value" data-testid="agents-reserves-value">{{ reservesSummary() }}</p>
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-open-reserves" (clickEvent)="openWindow('reserves')">
+            {{ "agents.action.choose" | translate }}
+          </ngx-decaf-button>
         </ngx-decaf-harness-settings-item>
       </ngx-decaf-harness-settings-card>
 
@@ -244,9 +260,27 @@
             <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-persona">{{ message }}</p>
           }
         </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.use.notes">
+          <p itemText [class]="resolvedTheme().value" data-testid="agents-notes-value">{{ notesSummary() }}</p>
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-open-notes" (clickEvent)="openWindow('notes')">
+            {{ "agents.action.edit" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-harness-settings-item>
       </ngx-decaf-harness-settings-card>
 
       <ngx-decaf-harness-settings-card title="agents.group.use">
+        <ngx-decaf-harness-settings-item label="agents.use.tools">
+          <p itemText [class]="resolvedTheme().value" data-testid="agents-tools-value">{{ toolsSummary() }}</p>
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-open-tools" (clickEvent)="openWindow('picker', 'tools')">
+            {{ "agents.action.choose" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.use.skills">
+          <p itemText [class]="resolvedTheme().value" data-testid="agents-skills-value">{{ skillsSummary() }}</p>
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-open-skills" (clickEvent)="openWindow('picker', 'skills')">
+            {{ "agents.action.choose" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-harness-settings-item>
         <ngx-decaf-harness-settings-item label="agents.field.approvalMode">
           <ngx-decaf-select
             [for]="uid() + '-approval-mode'"
@@ -298,6 +332,16 @@
           ></ngx-decaf-select>
         </ngx-decaf-harness-settings-item>
       </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-agents-reserves [open]="window()?.kind === 'reserves'" (closed)="windowDone('reserves')"></ngx-decaf-harness-agents-reserves>
+      <ngx-decaf-harness-agents-notes [open]="window()?.kind === 'notes'" (closed)="windowDone('notes')"></ngx-decaf-harness-agents-notes>
+      <ngx-decaf-harness-agents-picker
+        [open]="window()?.kind === 'picker'"
+        [mode]="window()?.mode === 'skills' ? 'skills' : 'tools'"
+        (closed)="windowDone('picker', window()?.mode)"
+      ></ngx-decaf-harness-agents-picker>
+      <ngx-decaf-harness-agents-versions [open]="window()?.kind === 'versions'" (closed)="windowDone('versions')"></ngx-decaf-harness-agents-versions>
+      <ngx-decaf-harness-agents-bench [open]="window()?.kind === 'bench'" (closed)="windowDone('bench')"></ngx-decaf-harness-agents-bench>
     </div>
   }
 }

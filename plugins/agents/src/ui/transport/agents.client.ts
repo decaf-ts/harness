@@ -11,6 +11,7 @@ import type {
   AgentTestBenchResult,
   AgentsSettingsValues,
   CreateAgentProfileRequest,
+  SkillCatalogEntry,
   UpdateAgentProfileRequest,
 } from "@decaf-ts/harness/shared";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
@@ -19,7 +20,7 @@ import type {
   AgentApprovalHeaders,
   AgentTeamView,
   AgentToolView,
-} from "../../shared/index.js";
+} from "../../shared/contracts.js";
 import type { AgentsTransport } from "./agents.transport";
 
 /** Header that carries the confirmation PIN of one approval. */
@@ -105,6 +106,10 @@ export class AgentsClient implements AgentsTransport {
 
   tools(): Promise<AgentToolView[]> {
     return this.request("GET", "/agents/tools");
+  }
+
+  skills(): Promise<SkillCatalogEntry[]> {
+    return this.request("GET", "/skills");
   }
 
   teams(): Promise<AgentTeamView[]> {

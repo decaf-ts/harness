@@ -1,0 +1,64 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="'agents.versions.title' | translate"
+  size="large"
+  (closeEvent)="close()"
+  data-testid="agents-versions-modal"
+>
+  @if (shown()) {
+    <div [class]="resolvedTheme().root + ' ' + className()">
+      @if (loading()) {
+        <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-versions-loading" [label]="'agents.versions.loading' | translate" />
+      } @else if (error(); as message) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-versions-error">{{ message }}</p>
+        <div>
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-versions-retry" (clickEvent)="load()">
+            {{ "settings.retry" | translate }}
+          </ngx-decaf-button>
+        </div>
+      } @else if (!versions().length) {
+        <p [class]="resolvedTheme().empty" role="status" data-testid="agents-versions-empty">{{ "agents.versions.empty" | translate }}</p>
+      } @else {
+        <div [class]="resolvedTheme().body">
+          <div [class]="resolvedTheme().list" role="list" [attr.aria-label]="'agents.versions.title' | translate">
+            @for (version of versions(); track version.revision) {
+              <div role="listitem" [attr.data-testid]="'agents-version-' + version.revision">
+                <ngx-decaf-button
+                  type="button"
+                  fill="clear"
+                  size="small"
+                  [className]="version.revision === selected() ? resolvedTheme().row + ' ' + resolvedTheme().rowActive : resolvedTheme().row"
+                  [ariaPressed]="version.revision === selected()"
+                  (clickEvent)="select(version.revision)"
+                >
+                  <span>{{ "agents.listState.published" | translate: { n: version.revision } }}</span>
+                  <span [class]="resolvedTheme().date">{{ dateOf(version) }}</span>
+                  @if (version.revision === inUse()) {
+                    <span [class]="resolvedTheme().badge" data-testid="agents-version-in-use">{{ "agents.versions.inUse" | translate }}</span>
+                  }
+                </ngx-decaf-button>
+              </div>
+            }
+          </div>
+          @if (chosen()) {
+            <div [class]="resolvedTheme().diff" data-testid="agents-versions-diff">
+              <ngx-decaf-harness-git-artifact-diff
+                [previous]="previous()"
+                [current]="current()"
+                [showHeader]="true"
+              ></ngx-decaf-harness-git-artifact-diff>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-versions-restore" [disabled]="selected() === null || restoring()" (clickEvent)="restore()">
+      {{ "agents.versions.restore" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-versions-close" (clickEvent)="close()">
+      {{ "agents.action.close" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

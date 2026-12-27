@@ -49,8 +49,13 @@ import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { initialsOf, textOf } from "../../helpers/values";
 import { followTheme } from "../../helpers/theme";
-import { DcfHarnessAgentsService } from "../../services/agents.service";
+import { DcfHarnessAgentsService, type AgentWindowKind } from "../../services/agents.service";
+import { DcfHarnessAgentsBenchComponent } from "../bench/bench.component";
+import { DcfHarnessAgentsNotesComponent } from "../notes/notes.component";
+import { DcfHarnessAgentsPickerComponent } from "../picker/picker.component";
+import { DcfHarnessAgentsReservesComponent } from "../reserves/reserves.component";
 import { DcfHarnessAgentsRouteComponent, type AgentPair } from "../route/route.component";
+import { DcfHarnessAgentsVersionsComponent } from "../versions/versions.component";
 import { harnessAgentsPaneTheme, type IHarnessAgentsPaneTheme } from "./theme";
 
 /** A row of the agent menu, with what it does. */
@@ -89,7 +94,12 @@ type PaneField =
     DcfAlertComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
+    DcfHarnessAgentsBenchComponent,
+    DcfHarnessAgentsNotesComponent,
+    DcfHarnessAgentsPickerComponent,
+    DcfHarnessAgentsReservesComponent,
     DcfHarnessAgentsRouteComponent,
+    DcfHarnessAgentsVersionsComponent,
     DcfHarnessMenuComponent,
     DcfHarnessPinComponent,
     DcfHarnessSettingsCardComponent,
@@ -132,6 +142,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly agent = this.state.current;
+  protected readonly window = this.state.window;
   protected readonly initials = initialsOf;
   protected readonly textOf = textOf;
   protected readonly menuOpen = signal(false);
@@ -147,20 +158,75 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
   }));
   /** Name of the agent on screen, for the delete question. */
   protected readonly agentName = computed(() => this.agent()?.name ?? "");
-  /** Rows of the agent menu. */
+  /** Rows of the agent menu: Versions first, and Delete last and apart. */
   protected readonly menuItems = computed<readonly MenuItem[]>(() =>
     this.agent()
       ? [
+          {
+            id: "versions",
+            icon: "history",
+            label: "agents.versions.action",
+            run: () => this.openWindow("versions"),
+          },
           {
             id: "delete",
             icon: "trash",
             label: "agents.delete.action",
             danger: true,
+            separatorBefore: true,
             run: () => void this.askDelete(),
           },
         ]
       : []
   );
+
+  /** What is chosen now as the reserves: the pairs in order, or None. */
+  protected readonly reservesSummary = computed(() => {
+    const agent = this.agent();
+    if (!agent) return "";
+    const pair = (provider?: string, model?: string): string =>
+      model ? `${provider ? `${provider} / ` : ""}${model}` : "";
+    const first = pair(agent.cheapProvider, agent.cheapModel);
+    const second = pair(agent.fallbackProvider, agent.fallbackModel);
+    return [first, second].filter(Boolean).join(" → ") || this.translate.instant("agents.use.reservesNone");
+  });
+
+  /** What is chosen now as notes and handoff. */
+  protected readonly notesSummary = computed(() => {
+    const agent = this.agent();
+    if (!agent) return "";
+    const count = [agent.memory, agent.handoff].filter((text) => typeof text === "string" && text.trim() !== "").length;
+    return count === 0
+      ? this.translate.instant("agents.use.notesNone")
+      : this.translate.instant("agents.use.notesCount", { n: count });
+  });
+
+  /** What is chosen now as tools. */
+  protected readonly toolsSummary = computed(() => {
+    const agent = this.agent();
+    if (!agent) return "";
+    const mode = agent.toolsMode ?? "all";
+    const count = (agent.tools ?? []).length;
+    if (mode === "except")
+      return count === 0
+        ? this.translate.instant("agents.tools.all")
+        : this.translate.instant("agents.use.toolsExceptCount", { n: count });
+    if (mode === "only")
+      return count === 0
+        ? this.translate.instant("agents.use.toolsNone")
+        : this.translate.instant("agents.use.toolsCount", { n: count });
+    return this.translate.instant("agents.tools.all");
+  });
+
+  /** What is chosen now as skills. */
+  protected readonly skillsSummary = computed(() => {
+    const agent = this.agent();
+    if (!agent) return "";
+    const count = (agent.skills ?? []).length;
+    return count === 0
+      ? this.translate.instant("agents.use.skillsEvery")
+      : this.translate.instant("agents.use.skillsCount", { n: count });
+  });
 
   /** Options of the effort select: automatic, then those the chosen model accepts. */
   protected readonly effortOptions = computed<PaneOption[]>(() => {
@@ -283,9 +349,25 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
     this.patchField(field, textOf(event));
   }
 
+  /** Saves a text field on Enter: the event is the key, the value is what the field holds. */
+  protected commitEnter(field: PaneField, event: unknown): void {
+    const target = (event as { target?: unknown } | null)?.target as { value?: unknown } | null | undefined;
+    this.patchField(field, target?.value === null || target?.value === undefined ? "" : String(target.value));
+  }
+
   /** Saves the output limit; a blank one goes back to the limit of the server. */
   protected commitMaxTokens(event: unknown): void {
-    const raw = textOf(event).trim();
+    this.saveMaxTokens(textOf(event));
+  }
+
+  /** Saves the output limit on Enter, from what the field holds. */
+  protected commitMaxTokensEnter(event: unknown): void {
+    const target = (event as { target?: unknown } | null)?.target as { value?: unknown } | null | undefined;
+    this.saveMaxTokens(target?.value === null || target?.value === undefined ? "" : String(target.value));
+  }
+
+  private saveMaxTokens(value: string): void {
+    const raw = value.trim();
     this.patchField("maxTokens", (raw === "" ? null : Number(raw)) as unknown as number);
   }
 
@@ -305,6 +387,19 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
     const agent = this.agent();
     if (!agent) return;
     this.state.patch(agent.id, { [field]: value } as UpdateAgentProfileRequest);
+  }
+
+  /** Opens a window over the pane. */
+  protected openWindow(kind: AgentWindowKind, mode?: "tools" | "skills"): void {
+    this.state.showWindow(kind, mode);
+  }
+
+  /** A window closed: the pane forgets it and the focus goes back to the button that opened it. */
+  protected windowDone(kind: AgentWindowKind, mode?: "tools" | "skills"): void {
+    const current = this.window();
+    if (current?.kind !== kind) return;
+    this.state.closeWindow();
+    this.focusOpener(kind, mode ?? current.mode);
   }
 
   /** Asks before deleting, unless a team still uses the agent. */
@@ -344,6 +439,24 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
     const descriptor = (this.state.providers() ?? []).find((entry) => entry.id === provider);
     if (!descriptor) return [];
     return descriptor.modelCapabilities?.[model]?.efforts ?? descriptor.efforts ?? [];
+  }
+
+  /** Puts the focus back on the button that opened a window. */
+  private focusOpener(kind: AgentWindowKind, mode?: "tools" | "skills"): void {
+    const id =
+      kind === "versions"
+        ? "agents-menu"
+        : kind === "bench"
+          ? "agents-test"
+          : kind === "reserves"
+            ? "agents-open-reserves"
+            : kind === "notes"
+              ? "agents-open-notes"
+              : mode === "skills"
+                ? "agents-open-skills"
+                : "agents-open-tools";
+    const page: ParentNode = this.host.nativeElement.closest(".ion-page") ?? this.host.nativeElement.ownerDocument;
+    setTimeout(() => page.querySelector<HTMLElement>(`[data-testid="${id}"] button`)?.focus());
   }
 
   /** Focuses the field an action asked for, in the instance that draws it. */

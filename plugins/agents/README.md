@@ -75,10 +75,24 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   description and creates the agent with every tool and the default model, putting the focus in
   its persona. A provider and model pair is saved only when it is whole; a provider not configured
   says so and links to Settings > AI providers.
+  Rows in the pane open the windows, each a modal that stores its whole content in one `PATCH`:
+  - **If the model fails**: two provider/model reserves, tried in order, refused when equal to the
+    main model or to each other; both empty saves None.
+  - **Notes**: memory and handoff instructions.
+  - **Tools** and **Skills**: the catalogue in a searchable list with ticks; tools also choose
+    every tool, every tool except the ticked, or only the ticked; a stored name no longer in the
+    catalogue stays marked and can be unticked; no skill chosen reads "Every skill".
+  - **Versions**: published versions, newest first, the one in use marked, and the difference
+    from the chosen version to the draft; restore copies it onto the draft only (a wide mode asks
+    for the approval secret first; the version in use stays until Publish).
+  - **Test**: runs the draft with one message, shows the cost warning before, and the answer with
+    provider, model, tokens and cost; a note says when a reserve answered.
+
+  A window closes on Cancel without a question; Escape, the mask and the close button ask when
+  something changed; the focus goes back to the button that opened it.
 - **Limits**: `AgentsSettings` in two cards, "Team run" and "Test", each read and saved through a
   settings handler; a value over the bounds or over the operator ceiling shows the refusal in its
   field.
 
-The tab Team, the windows (reserves, notes, tools, skills, versions, test) and the team run screen
-come with the following slices. The old hierarchy and run pages stay in `src/ui/components`
-without an address until then.
+The tab Team and the team run screen come with slice 5. The old hierarchy and run pages stay in
+`src/ui/components` without an address until then.

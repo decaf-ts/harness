@@ -48,6 +48,7 @@ function transport(): AgentsTransport {
     restore: async () => row,
     test: async () => ({ agentProfileId: row.id, provider: 'openai', model: 'gpt-5', output: '', inputTokens: 0, outputTokens: 0, totalCost: 0, currency: 'USD' }),
     tools: async () => [],
+  skills: async () => [],
     teams: async () => [],
     settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
     saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),

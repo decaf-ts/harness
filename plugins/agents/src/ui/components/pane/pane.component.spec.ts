@@ -243,7 +243,7 @@ describe("the agent pane", () => {
     await until(() => expect(byId("agents-delete")).not.toBeNull());
     find<HTMLElement>('[data-testid="agents-delete"]')!.click();
     await settle();
-    await until(() => expect(byId("settings-delete-dialog")).not.toBeNull());
+    await until(() => expect(byId("settings-delete-dialog")!.querySelector('[role="dialog"]')).not.toBeNull());
     const dialog = byId("settings-delete-dialog")!;
     expect(dialog.textContent).toContain("Alpha");
     expect(dialog.textContent).toContain("versions");
@@ -260,7 +260,7 @@ describe("the agent pane", () => {
     await settle();
     await until(() => expect(byId("agents-action-error")).not.toBeNull());
     expect(byId("agents-action-error")!.textContent).toContain("Core team");
-    expect(byId("settings-delete-dialog")).toBeNull();
+    expect(byId("settings-delete-dialog")!.querySelector('[role="dialog"]')).toBeNull();
     expect(transport['remove']).toHaveBeenCalledTimes(1);
   });
 });

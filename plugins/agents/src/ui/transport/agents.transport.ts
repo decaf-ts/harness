@@ -10,6 +10,7 @@ import type {
   AgentTestBenchResult,
   AgentsSettingsValues,
   CreateAgentProfileRequest,
+  SkillCatalogEntry,
   UpdateAgentProfileRequest,
 } from "@decaf-ts/harness/shared";
 import type {
@@ -17,7 +18,7 @@ import type {
   AgentApprovalHeaders,
   AgentTeamView,
   AgentToolView,
-} from "../../shared/index.js";
+} from "../../shared/contracts.js";
 import { AgentsClient } from "./agents.client";
 
 /**
@@ -44,6 +45,8 @@ export interface AgentsTransport {
   test(id: string, input: string): Promise<AgentTestBenchResult>;
   /** The tools an agent may be given, without the ones of delegation. */
   tools(): Promise<AgentToolView[]>;
+  /** The catalogue of skills (`GET /skills`). */
+  skills(): Promise<SkillCatalogEntry[]>;
   /** The teams, to know where an agent stands. */
   teams(): Promise<AgentTeamView[]>;
   /** The limits of team runs and of the test bench. */

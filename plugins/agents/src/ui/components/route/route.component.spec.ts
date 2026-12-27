@@ -110,22 +110,22 @@ describe("DcfHarnessAgentsRouteComponent", () => {
     await pick("provider", "Anthropic");
     expect(host.pairs).toEqual([]);
     expect(select("model").textContent).toContain("Choose a model");
-    const models = await vi.waitFor(() => {
+    const options = await vi.waitFor(() => {
       select("model").querySelector<HTMLElement>('[role="combobox"]')!.click();
-      const entries = all('[role="option"]').map((entry) => entry.textContent!.trim());
+      const open = all('[role="option"]');
+      const entries = open.map((entry) => entry.textContent!.trim());
       expect(entries).toContain("claude-sonnet");
       expect(entries.some((entry) => entry.includes("gpt-5"))).toBe(false);
-      return entries;
+      return open;
     });
-    select("model").querySelector<HTMLElement>('[role="combobox"]')!.click();
+    options.find((entry) => entry.textContent!.trim() === "claude-sonnet")!.click();
     await settle();
-    await pick("model", "claude-sonnet");
     expect(host.pairs).toEqual([{ provider: "anthropic", model: "claude-sonnet" }]);
 
     // Going back to the default of the application is a whole empty pair.
     await pick("provider", "Default of the application (gpt-5)");
     expect(host.pairs.at(-1)).toEqual({ provider: "", model: "" });
-    expect(models.length).toBeGreaterThan(0);
+    expect(options.length).toBeGreaterThan(0);
   });
 
   it("keeps a gone model selected and marked, and waits without a provider", async () => {

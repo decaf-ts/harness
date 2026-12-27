@@ -31,12 +31,12 @@
     "listState": {
       "draft": "Rascunho",
       "changed": "Mudanças a publicar",
-      "published": "Versão {{n}}"
+      "published": "Versão {n}"
     },
     "state": {
       "draft": "Não publicado: as execuções usam o que está na tela",
-      "changed": "Mudanças a publicar: as execuções ainda usam a versão {{n}}",
-      "published": "A versão {{n}} está em uso"
+      "changed": "Mudanças a publicar: as execuções ainda usam a versão {n}",
+      "published": "A versão {n} está em uso"
     },
     "group": {
       "identity": "Identidade",
@@ -59,22 +59,27 @@
       "projectInstructions": "Instruções do projeto",
       "projectInstructionsHelp": "Acrescenta ao texto os arquivos de instrução da pasta da conversa.",
       "replyStyle": "Estilo de resposta",
-      "replyStyleHelp": "Conversacional mantém as respostas curtas, em texto simples, a menos que se peça mais."
+      "replyStyleHelp": "Conversacional mantém as respostas curtas, em texto simples, a menos que se peça mais.",
+      "memory": "Notas",
+      "memoryHelp": "Texto acrescentado ao texto do sistema sob Memory:, depois da persona.",
+      "handoff": "Handoff",
+      "handoffHelp": "Texto acrescentado ao texto do sistema sob Handoff:, depois das notas: o que o agente deve devolver."
     },
     "model": {
       "provider": "Provedor",
       "model": "Modelo",
       "choose": "Escolha um modelo",
       "providerFirst": "Escolha um provedor primeiro",
-      "default": "Padrão da aplicação ({{model}})",
+      "default": "Padrão da aplicação ({model})",
       "defaultNone": "Padrão da aplicação",
-      "missingOption": "{{name}} (não existe mais)",
+      "missingOption": "{name} (não existe mais)",
       "noProvider": "Nenhum provedor está configurado, então este agente não roda em lugar nenhum.",
       "configure": "Abrir Configurações > Provedores de IA",
       "effort": "Esforço de raciocínio",
       "effortAuto": "Automático",
       "maxTokens": "Limite de saída (tokens)",
-      "maxTokensHelp": "Máximo de tokens numa resposta. Vazio usa o limite do servidor."
+      "maxTokensHelp": "Máximo de tokens numa resposta. Vazio usa o limite do servidor.",
+      "none": "Nenhum"
     },
     "approvalMode": {
       "default": "Padrão do servidor",
@@ -90,17 +95,23 @@
     "action": {
       "publish": "Publicar",
       "cancel": "Cancelar",
-      "create": "Criar"
+      "create": "Criar",
+      "test": "Testar",
+      "choose": "Escolher",
+      "edit": "Editar",
+      "close": "Fechar",
+      "save": "Salvar",
+      "restore": "Restaurar"
     },
     "actions": {
-      "menuNamed": "Mais ações para {{name}}"
+      "menuNamed": "Mais ações para {name}"
     },
     "delete": {
       "action": "Excluir",
       "title": "Excluir agente",
       "text": "Isto exclui o agente e todas as suas versões. Não dá para desfazer.",
       "confirm": "Excluir",
-      "inTeam": "Este agente está em {{teams}}. Remova-o dos times antes de excluí-lo."
+      "inTeam": "Este agente está em {teams}. Remova-o dos times antes de excluí-lo."
     },
     "create": {
       "title": "Novo agente",
@@ -144,6 +155,76 @@
         "label": "Custo por minuto",
         "help": "Custo dos testes de um agente a cada minuto."
       }
+    },
+    "use": {
+      "reserves": "Se o modelo falhar",
+      "reservesNone": "Nenhum",
+      "notes": "Notas e handoff",
+      "notesNone": "Nenhum",
+      "notesCount": "{n} de 2 textos",
+      "tools": "Ferramentas",
+      "toolsExceptCount": "Todas as ferramentas, exceto {n}",
+      "toolsCount": "{n} escolhidas",
+      "toolsNone": "Nenhuma ferramenta",
+      "skills": "Habilidades",
+      "skillsEvery": "Todas as habilidades",
+      "skillsCount": "{n} escolhidas"
+    },
+    "reserves": {
+      "title": "Se o modelo falhar",
+      "hint": "Tentados nesta ordem quando o modelo principal falha. Ambos vazios é Nenhum: quem faz o agente decide.",
+      "first": "Primeira reserva",
+      "second": "Segunda reserva",
+      "main": "Igual ao modelo principal.",
+      "duplicate": "Igual à outra reserva.",
+      "cheapProvider": "Provedor da primeira reserva",
+      "cheapModel": "Modelo da primeira reserva",
+      "fallbackProvider": "Provedor da segunda reserva",
+      "fallbackModel": "Modelo da segunda reserva"
+    },
+    "window": {
+      "discardTitle": "Descartar mudanças",
+      "discard": "O que você mudou nesta janela não foi salvo. Fechar mesmo assim?"
+    },
+    "notes": {
+      "title": "Notas e handoff"
+    },
+    "tools": {
+      "title": "Ferramentas",
+      "all": "Todas as ferramentas",
+      "except": "Todas as ferramentas, exceto",
+      "only": "Somente estas"
+    },
+    "skills": {
+      "title": "Habilidades"
+    },
+    "picker": {
+      "mode": "Modo da lista",
+      "search": "Buscar",
+      "empty": "Nenhum resultado.",
+      "missingDescription": "Não existe mais",
+      "skillsHint": "Nenhuma escolhida significa todas as habilidades."
+    },
+    "versions": {
+      "title": "Versões",
+      "action": "Versões",
+      "inUse": "Em uso",
+      "restore": "Restaurar",
+      "loading": "Carregando versões…",
+      "empty": "Nenhuma versão foi publicada ainda."
+    },
+    "bench": {
+      "title": "Teste",
+      "cost": "Este teste chama o modelo e tem custo. Não usa ferramentas.",
+      "prompt": "Mensagem",
+      "placeholder": "Envie uma mensagem ao agente",
+      "run": "Rodar teste",
+      "meta": "{provider} / {model} · {tokens} tokens · {cost} {currency}",
+      "reserve": "Uma reserva respondeu: {provider} / {model}"
+    },
+    "value": {
+      "yes": "Sim",
+      "no": "Não"
     }
   }
 }

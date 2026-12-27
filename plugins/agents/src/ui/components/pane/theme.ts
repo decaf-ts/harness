@@ -14,6 +14,7 @@
  * @property {string} body - the groups of fields, one over the other.
  * @property {string} control - a control of a row.
  * @property {string} inset - padding of a group inside a card.
+ * @property {string} value - what is chosen now in a row that opens a window.
  * @property {string} notice - what the model group says with no provider configured.
  * @property {string} muted - a neutral text.
  * @property {string} link - the link to Settings > AI providers.
@@ -32,6 +33,7 @@ export interface IHarnessAgentsPaneTheme {
   readonly body: string;
   readonly control: string;
   readonly inset: string;
+  readonly value: string;
   readonly notice: string;
   readonly muted: string;
   readonly link: string;
@@ -52,6 +54,7 @@ export const harnessAgentsPaneTheme = {
   body: "flex min-w-0 flex-col gap-6 text-sm text-[var(--dcf-harness-fg)]",
   control: "w-full",
   inset: "px-6 py-3",
+  value: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   notice: "flex flex-col gap-1 px-6 py-4",
   muted: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   link:

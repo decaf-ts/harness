@@ -4,7 +4,7 @@
  */
 import { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { AgentsSettings } from "../shared/index.js";
+import { AgentsSettings } from "../shared/models/AgentsSettings.js";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 

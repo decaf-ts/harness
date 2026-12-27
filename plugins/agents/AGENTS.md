@@ -45,18 +45,35 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`) and `AgentsTabsLayoutModel`.
 - `src/ui/components/`: `list` (agents grouped by department, search, keyboard tabs, states),
   `pane` (header, form and save notice of the selected agent; header and status are parts of the
-  same component), `route` (provider and model pair, used by the page and by the reserves),
-  `create` (the New agent window) and `harness-agent-test-bench` (the old bench until slice 4
-  replaces it with `bench`), the hierarchy and run pages (slice 5 replaces them with `tree` and
-  `run`). No route draws the hierarchy or run pages today.
+  same component; it opens the windows and returns the focus to the row button that opened one),
+  `route` (provider and model pair, used by the page and by the reserves), `create` (the New agent
+  window), `reserves` ("If the model fails": two `route` pairs, refused when equal to the main
+  model or to each other, both empty saved as none), `notes` (memory and instructions for the
+  handoff), `picker` (tools and skills in `ngx-decaf-harness-settings-rows` with search and ticks;
+  a stored name that no longer exists stays marked and can be unticked; tools also choose the way
+  of the list), `versions` (published versions, newest first, the one in use marked; the inline text
+  diff of the core from the chosen version to the draft; restore copies the version onto the draft
+  only and a wide mode asks for the approval secret first) and `bench` (the draft on screen, cost
+  warning before, provider, model, tokens and cost of the answer, and a note when a reserve
+  answered), the hierarchy and run pages (slice 5 replaces them with `tree` and `run`). No route
+  draws the hierarchy or run pages today. Every window stores its whole content in one `PATCH`
+  through `state.save()`, closes on Cancel without a question, and asks (`helpers/confirm.ts`,
+  `presentModalConfirm`) on Escape, the mask or the close button when something changed.
 - `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
-  selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`) and the saves
-  through `DcfHarnessSettingsSaveQueueService`, one key for each agent (`agent:<id>`), so a save
-  made for one agent lands in it. A refused change stays on screen until Retry; a `401` that asks
-  for an approval secret opens the approval question and sends the change again (the PIN goes
-  with one call, the configured credential stays for the page).
+  selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`), the tool roster
+  and skill catalogue of the windows and the saves through `DcfHarnessSettingsSaveQueueService`,
+  one key for each agent (`agent:<id>`), so a save made for one agent lands in it. A refused
+  change stays on screen until Retry; a `401` that asks for an approval secret opens the approval
+  question and sends the change again (the PIN goes with one call, the configured credential
+  stays for the page). It also owns the open window (`window`, `showWindow`, `closeWindow`), the
+  published versions, the draft test (waits for a save on its way first) and restore.
+- `src/ui/helpers/`: `values.ts` (`textOf`, `initialsOf`, `reasonOf`), `theme.ts`, `list.ts`
+  (search and grouping), `confirm.ts` (the discard question), `versions.ts` (the text of a version
+  for the diff).
 - `src/ui/transport/`: `AGENTS_TRANSPORT` (`AgentsTransport`), the one place the screens reach the
-  server; the types are those of `@decaf-ts/harness/shared` and `src/shared/contracts.ts`.
+  server; the types are those of `@decaf-ts/harness/shared` and `src/shared/contracts.ts` (the
+  roster, versions, restore, test, tools, skills, teams, settings and approval access).
+- Texts in `i18n/{en,pt}.json` use single braces `{name}` for interpolation.
 - `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button) and `AgentsSettingsHandler`
   (`HarnessSettingsHandler` for the Limits cards: numbers converted, blank ones left out).
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses

@@ -18,6 +18,7 @@ import {
 import {
   DcfAlertComponent,
   DcfButtonComponent,
+  DcfInputFieldComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -48,6 +49,7 @@ import { harnessAgentsListTheme, type IHarnessAgentsListTheme } from "./theme";
     DcfAlertComponent,
     DcfButtonComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfInputFieldComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
     HarnessInnerAriaDirective,

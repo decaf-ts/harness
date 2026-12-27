@@ -53,11 +53,18 @@ const AGENTS: readonly AgentProfileView[] = [
   }),
 ];
 
+let empty = false;
+const withEmpty = (value: boolean) =>
+  ((Story: () => unknown) => {
+    empty = value;
+    return Story();
+  }) as never;
+
 function transport(
   rows: readonly AgentProfileView[] | Promise<never> = AGENTS
 ): AgentsTransport {
   return {
-    list: async () => rows as AgentProfileView[],
+    list: async () => (empty ? [] : rows) as AgentProfileView[],
     create: async () => AGENTS[0],
     update: async (id, body) => ({ ...(AGENTS.find((entry) => entry.id === id) ?? AGENTS[0]), ...body }),
     remove: async (id) => ({ id, removed: true }),
@@ -66,6 +73,7 @@ function transport(
     restore: async () => AGENTS[0],
     test: async () => ({ agentProfileId: AGENTS[0].id, provider: '', model: '', output: '', inputTokens: 0, outputTokens: 0, totalCost: 0, currency: '' }),
     tools: async () => [],
+    skills: async () => [],
     teams: async () => [],
     settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
     saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
@@ -97,6 +105,7 @@ export const Default: Story = {};
 
 export const Selection: Story = {
   name: 'Selection',
+  decorators: [withEmpty(false)],
   play: async ({ canvasElement }) => {
     const row = await waitFor(() => {
       const button = canvasElement.querySelector('[data-testid="agents-row-ops-triage"] button') as HTMLButtonElement | null;
@@ -110,6 +119,7 @@ export const Selection: Story = {
 
 export const Filter: Story = {
   name: 'Filter agents',
+  decorators: [withEmpty(false)],
   play: async ({ canvasElement }) => {
     const search = await waitFor(() => {
       const input = canvasElement.querySelector('[data-testid="agents-search"] input') as HTMLInputElement | null;
@@ -126,6 +136,7 @@ export const Filter: Story = {
 
 export const NewProfile: Story = {
   name: 'New profile',
+  decorators: [withEmpty(true)],
   play: async ({ canvasElement }) => {
     const empty = await waitFor(() => {
       const node = canvasElement.querySelector('[data-testid="agents-empty-new"] button') as HTMLButtonElement | null;
@@ -134,12 +145,6 @@ export const NewProfile: Story = {
     });
     await userEvent.click(empty);
   },
-  decorators: [
-    (Story) => {
-      // The list with no agents offers the New agent button.
-      return Story();
-    },
-  ],
   render: (args) => ({
     props: args,
     template: '<ngx-decaf-harness-agents-list data-testid-story="empty"></ngx-decaf-harness-agents-list>',
@@ -148,6 +153,7 @@ export const NewProfile: Story = {
 
 export const Save: Story = {
   name: 'Save',
+  decorators: [withEmpty(false)],
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="agents-list"]')).not.toBeNull());
   },
@@ -155,6 +161,7 @@ export const Save: Story = {
 
 export const Publish: Story = {
   name: 'Publish',
+  decorators: [withEmpty(false)],
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="agents-row-state"]')).not.toBeNull());
   },
