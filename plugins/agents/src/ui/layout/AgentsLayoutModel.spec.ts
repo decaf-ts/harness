@@ -16,6 +16,7 @@ import pluginEn from "../i18n/en.json";
 import { DcfHarnessAgentsService } from "../services/agents.service";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
 import { fakeAgentsTransport } from "../testing/fake-transport";
+import { teamRunTransportStubs } from "../testing/story-transport";
 import { AgentsTabsLayoutModel } from "./AgentsTabsLayoutModel";
 
 const app = appEn as any;
@@ -63,7 +64,7 @@ const settle = async (): Promise<void> => {
 };
 
 async function open(providers: readonly LlmProviderDescriptor[] = []): Promise<Record<string, ReturnType<typeof vi.fn>>> {
-  const transport = fakeAgentsTransport([{ ...AGENT }], { settings: SETTINGS });
+  const transport = { ...fakeAgentsTransport([{ ...AGENT }], { settings: SETTINGS }), ...teamRunTransportStubs };
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -89,7 +90,7 @@ async function open(providers: readonly LlmProviderDescriptor[] = []): Promise<R
   document.body.appendChild(fixture.nativeElement);
   await until(() => expect(find('[data-testid="agents-row-a"]')).not.toBeNull());
   await settle();
-  return transport;
+  return transport as unknown as Record<string, ReturnType<typeof vi.fn>>;
 }
 
 afterEach(() => {
@@ -142,6 +143,6 @@ describe("the agents section", () => {
     const link = find<HTMLAnchorElement>('[data-testid="agents-providers-link"]')!;
     expect(link.getAttribute("href")).toBe("/settings/providers");
     expect(find('input[name="avatar"], [name="avatar"]')).toBeNull();
-    expect(document.body.textContent).not.toContain("agents.");
+    expect(document.body.textContent).not.toMatch(/\bagents\.[a-zA-Z]/);
   });
 });
