@@ -32,7 +32,9 @@ allowlist.
   the shared model re-export for the contribution plane,
   `HarnessWorkspaceFilesTab` (`components/tab/`, which
   keeps the tree, view and upload inside it), `DcfHarnessFileEditorComponent`
-  (`components/editor/`), `DcfHarnessFileFrameComponent`
+  (`components/editor/`, drawn over the shared `ngx-decaf-harness-text-editor` of the core plugin;
+  it keeps the draft, save, quotes, revealed lines and scroll memory, and `provideHarnessFiles()`
+  answers `HARNESS_EDITOR_LANGUAGES` with the `languages` extra), `DcfHarnessFileFrameComponent`
   (`components/frame/`, `sandbox="allow-scripts"` document frame
   for Word, PowerPoint, spreadsheets and rich PDF), `DcfHarnessFilesExtrasComponent`
   (`components/extras/`, the extras list shown under the Files

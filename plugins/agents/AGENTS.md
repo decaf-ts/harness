@@ -50,37 +50,52 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   successful create, name/description edit or restore, and remove. `@decaf-ts/harness-chat` is an
   optional peer for this UI binding.
 - `src/ui/layout/`: `AgentsLayoutModel` (tab Agents: heading, list on the left, pane on the right,
-  create window), `AgentsTeamLayoutModel` (tab Team: `DcfHarnessAgentsTreeComponent`),
+  create window; the grid collapses to its first child while the list shows its empty, loading or
+  failed state), `AgentsTeamLayoutModel` (tab Teams, same skeleton: heading with "Run without a
+  team" and "New team", the list on the left, the team on the right, the New team window),
   `AgentsLimitsModel` (tab Limits: the cards "Team run" and "Test" through
-  `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`) and `AgentsTabsLayoutModel`.
-- `src/ui/components/`: `list` (agents grouped by department, search, keyboard tabs, states),
-  `pane` (header, form and save notice of the selected agent; header and status are parts of the
-  same component; it opens the windows and returns the focus to the row button that opened one),
-  `route` (provider and model pair, used by the page and by the reserves), `create` (the New agent
-  window), `reserves` ("If the model fails": two `route` pairs, refused when equal to the main
-  model or to each other, both empty saved as none), `notes` (memory and instructions for the
-  handoff), `picker` (tools and skills in `ngx-decaf-harness-settings-rows` with search and ticks;
-  a stored name that no longer exists stays marked and can be unticked; tools also choose the way
-  of the list), `versions` (published versions, newest first, the one in use marked; the inline text
-  diff of the core from the chosen version to the draft; restore copies the version onto the draft
-  only and a wide mode asks for the approval secret first) and `bench` (the draft on screen, cost
-  warning before, provider, model, tokens and cost of the answer, and a note when a reserve
-  answered), `tree` (Team tab: `tree.component` owns the list, create/metadata/delete and discards;
-  `graph.component` draws the editable places graph from `helpers/tree.ts` and emits reorder/save/
-  remove, keeping the editor and its drafts when a save is refused and closing it when the save is stored;
-  the tree arrow keys follow tree order and put the focus on the new place; `resolved.component` draws the
-  resolved preview with "Run this team" to `/studio/team-run?team=<id>`; deletion uses
-  `ngx-decaf-harness-settings-delete-dialog`, discarding uses `DcfHarnessConfirmService`, and the
-  buttons and fields are the library variants), and `run` (team-run screen: `run.component`
-  chooses the team of the address, its root as orchestrator, asks and sends the workspace,
-  starts/stops, puts the run id in the address (`/studio/team-run/<runId>`) and follows it after a
-  reload through `HARNESS_PAGE_UPDATES`, refreshes waiting approvals on frames and when the run
-  ends, links an approval to `/workspace/<id>?sessionId=<id>` (Angular router navigation), and asks the shared
-  approval question on a `401`, released when the screen is destroyed; `conversation.component` draws the
-  transcript). Every window stores its whole content in one `PATCH` through `state.save()`, closes
-  on Cancel without a question, and asks (`helpers/confirm.ts`, `presentModalConfirm`) on Escape,
-  the mask or the close button when something changed.
-- `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
+  `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`; no required mark on the fields)
+  and `AgentsTabsLayoutModel`.
+- `src/ui/components/`: `list` (agents grouped by department, initials, name and state with its dot,
+  search, keyboard tabs, states), `pane` (header with its notices: save error, action error and the
+  approval question; one column without cards: instructions in the shared
+  `ngx-decaf-harness-text-editor` with Edit and Preview, then model, what it may use and identity;
+  it opens the windows and returns the focus to the button that opened one), `route` (provider and
+  model pair, used by the page and by the reserves), `create` (the New agent window), `reserves`
+  ("If the model fails": two `route` pairs, refused when equal to the main model or to each other,
+  both empty saved as none), `notes` (memory and handoff, each a Markdown text editor), `picker`
+  (tools and skills in `ngx-decaf-harness-settings-rows` in a fixed-height box, one line of mode and
+  search, description of two lines and the tick at the right edge; with "Every tool" the list and the
+  search are hidden and the ticks stay in memory), `versions` (two columns that scroll alone,
+  published versions newest first with the one in use as text; the inline text diff of the core from
+  the chosen version to the draft; restore copies the version onto the draft only, is off when the
+  version equals the screen, and a wide mode asks for the approval secret first) and `bench` (the
+  draft on screen, cost sentence before, answer under its label with provider, model, tokens and
+  cost, and a note when a reserve answered), `teams` (Teams tab: `list.component` with the search and
+  the rows; `pane.component` with the header, the notices, `graph.component` (one graph, the editable
+  one, from `helpers/tree.ts`: nodes with the model, `Main, {model}` or `With team instructions`,
+  arrow keys in tree order), the add row, the chosen place with its facts from `resolveHierarchy`
+  matched by node id, its name and instructions always open, and the team details saved by its
+  button; `new-team.component` is the window, default size, with "Create an agent first." when there
+  is none; deletion uses `ngx-decaf-harness-settings-delete-dialog`, discarding uses
+  `DcfHarnessConfirmService`; `DcfHarnessAgentsTeamsService` (root) holds the one state of list and
+  pane), and `run` (team-run screen: `run.component` draws the title line with the team name or the
+  sentence and the back button, the request card (main agent, workspace, request, state with tokens,
+  Stop while running, Run), the alerts, the waiting approvals with "Open conversation", the empty
+  state card before the first run, and after it the agents on the left by level and the conversation
+  on the right; it chooses the team of the address, sends the workspace, starts/stops, puts the run
+  id in the address (`/studio/team-run/<runId>`) and follows it after a reload through
+  `HARNESS_PAGE_UPDATES`, refreshes approvals on frames and when the run ends, links an approval to
+  `/workspace/<id>?sessionId=<id>` (Angular router navigation), and asks the shared approval question
+  on a `401`, released when the screen is destroyed; `conversation.component` draws the transcript
+  separated by lines, who spoke in muted text and tool input in a code box). Every window stores its
+  whole content in one `PATCH` through `state.save()`, closes on Cancel without a question, and asks
+  (`helpers/confirm.ts`, `presentModalConfirm`) on Escape, the mask or the close button when
+  something changed; focus starts in the first field and returns to the opener.
+- `src/ui/services/teams.service.ts` (`DcfHarnessAgentsTeamsService`, root injector): the teams,
+  the selected one with its resolved tree, the metadata draft, the chosen place and its drafts; it
+  creates, saves, deletes and reorders through `AGENTS_TRANSPORT`, keeps the 422 issues and resolves
+  the tree again after every change. `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
   selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`), the tool roster
   and skill catalogue of the windows and the saves through `DcfHarnessSettingsSaveQueueService`,
   one key for each agent (`agent:<id>`), so a save made for one agent lands in it. A refused
@@ -98,8 +113,9 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   tools, skills, teams, settings, approval access, hierarchies and their nodes, resolve, runs
   start/read/cancel, session events and approvals, workspaces).
 - Texts in `i18n/{en,pt}.json` use single braces `{name}` for interpolation.
-- `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button) and `AgentsSettingsHandler`
-  (`HarnessSettingsHandler` for the Limits cards: numbers converted, blank ones left out).
+- `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button), `AgentsTeamHeadingHandler`
+  ("Run without a team" and "New team") and `AgentsSettingsHandler` (`HarnessSettingsHandler` for the
+  Limits cards: numbers converted, blank ones left out).
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses
   `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`,
   `@decaf-ts/harness-core/ui`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.

@@ -36,6 +36,7 @@
 - `plugins/core/src/ui/components/markdown/`: the one Markdown reader of the harness (`ngx-decaf-harness-markdown`). Any place that shows Markdown uses it; no
   other file imports a Markdown parser. Entry `@decaf-ts/harness-core/ui/markdown`, which imports nothing of the core outside its folder: `src/ui` takes it from there, and
   `@decaf-ts/harness-core/ui` imports `src/ui`. Limits, links and streaming: its README.
+- `plugins/core/src/ui/components/text-editor/`: the shared text editor (`ngx-decaf-harness-text-editor`): CodeMirror loaded on demand, dark palette, find and replace, Mod-s, a label with required mark, error with `aria-invalid`/`aria-describedby`, help, height presets and the Edit/Preview switch with the Markdown preview by `ngx-decaf-harness-markdown`. It is a form field; the files editor and the Markdown fields of the agents screens use it. Grammars beyond JavaScript and TypeScript come from `HARNESS_EDITOR_LANGUAGES` (`@decaf-ts/harness-core/ui/shell`), answered by the files plugin with its `languages` extra; without an answer the text stays plain. Its README.
 - `plugins/core/src/ui/handlers/settings.handler.ts`: `HarnessSettingsHandler`, the one behaviour of a settings screen: read, save of what changed,
   queue, time limit, refusal, notice (`notify`, the only place that knows how the user is told: a toast for a save, the alert over the page for a failure) and the stop while the plugin is off. A plugin
   writes `load` and `save`. `MainComponent` saves through it too (`section.handler.ts` of the application). The library's

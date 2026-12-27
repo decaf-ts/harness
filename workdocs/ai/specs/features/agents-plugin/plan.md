@@ -288,6 +288,39 @@ New components, one for each part the four searches of the skill did not find; t
 | `agents.bench.cost` | This test calls the model and costs money. It uses no tools. | Este teste chama o modelo e tem custo. Não usa ferramentas. |
 | `agents.call.group` | Agents | Agentes |
 
+**Changes by the approved drawing (2026-12-27).** The owner approved a drawing of the screens
+(`workdocs/ai/specs/features/agents-plugin/design/SPEC.md`, `agents.html` and its pictures) and
+it replaced the sketches above where they differ:
+
+- **Kit first, tokens only**: every control is a `for-angular` or core-plugin component; CSS only
+  by token, in the `theme.ts` of each component. The menu of core keeps its right edge on its
+  trigger on the right half and opens 4 px below it (the fixed marker now corrects for a
+  transformed ancestor).
+- **Shared text editor**: `ngx-decaf-harness-text-editor` (core plugin) is the CodeMirror editor of
+  the Files tab, moved out of it, with Edit/Preview for Markdown. The files editor uses it with its
+  behaviour unchanged; the agents screens use it for Instructions, Notes, Handoff and the team
+  place instructions. It stays a form field (label tied to the content, error with
+  `aria-invalid`/`aria-describedby`, focus, Tab leaves, Esc closes a window).
+- **Tab Agents**: the list shows initials, name and state with a dot and its words (no role, no
+  badge), department headings as typed; the pane has no cards inside the frame, header with its
+  notices under it, then Instructions first, Model, What it may use and Identity, in the order
+  of the drawing; empty, loading and failure use the whole frame; select fields whose empty
+  value is an option hide the clear X.
+- **Windows**: New agent, "If the model fails", Notes and handoff, Tools, Skills, Versions
+  (`xlarge`, two columns that scroll alone) and Test follow the drawing's sizes, footers and focus;
+  Tools and Skills have the tick at the right edge in a fixed-height list and "Every tool" hides
+  the list and the search.
+- **Tab Teams**: same skeleton as Agents — heading (Run without a team, New team), list, team pane
+  and the New team window. One editable graph (the resolved second graph is gone), the chosen
+  place under it with its facts from `resolveHierarchy`, its name and instructions always open, and
+  the team details saved by their button. One root service holds the state of list and pane.
+- **Tab Limits**: new texts; no required mark on fields whose value always exists.
+- **Team run**: one title line drawn by the component, the request card, approvals over a card,
+  the empty card before the first run, and the agents by level beside the conversation of the
+  chosen one after it; the stream is mentioned only when it fails.
+- **Texts**: pt-BR and en follow the words of the drawing (team, agent, main agent, levels,
+  instructions, provider); keys no template uses were removed.
+
 ### What moves, and from where
 
 > Every path of this table is of the day this was written. Part 4 of the spec `src-ui-move` takes `src/ui/harness/studio` to the `src/ui` of this plugin, which already has its new name by then (slice 2): the screens move once. After it, look for each file there. It is **moved and adapted**, never written again.
