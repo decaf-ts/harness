@@ -293,13 +293,17 @@ export function bwrapProfileArgs(policy: SandboxBwrapPolicy): string[] {
 /**
  * @description Build the full Bubblewrap runner invocation for one policy
  * @param {SandboxBwrapPolicy} policy - the resolved logical policy.
- * @return {string[]} the `bwrap` program and profile arguments, before the
- * trailing `--` separator and command argv.
+ * @param {string} [program=BWRAP_PROGRAM] - Bubblewrap executable to run first.
+ * @return {string[]} the program and profile arguments, before the trailing
+ * `--` separator and command argv.
  * @function bwrapRunnerArgv
  * @category Plugins
  */
-export function bwrapRunnerArgv(policy: SandboxBwrapPolicy): string[] {
-  return [BWRAP_PROGRAM, ...bwrapProfileArgs(policy)];
+export function bwrapRunnerArgv(
+  policy: SandboxBwrapPolicy,
+  program: string = BWRAP_PROGRAM
+): string[] {
+  return [program, ...bwrapProfileArgs(policy)];
 }
 
 /**
@@ -372,14 +376,16 @@ export const bwrapBuildArgs = bwrapBuildProfileArgs;
 /**
  * @description Builds the full Bubblewrap runner argv for the build profile
  * @param {SandboxBwrapBuildPolicy} policy - the build policy to confine.
- * @return {string[]} `bwrap` program plus build profile arguments.
+ * @param {string} [program=BWRAP_PROGRAM] - Bubblewrap executable to run first.
+ * @return {string[]} the program plus build profile arguments.
  * @function bwrapBuildRunnerArgv
  * @category Plugins
  */
 export function bwrapBuildRunnerArgv(
-  policy: SandboxBwrapBuildPolicy
+  policy: SandboxBwrapBuildPolicy,
+  program: string = BWRAP_PROGRAM
 ): string[] {
-  return [BWRAP_PROGRAM, ...bwrapBuildProfileArgs(policy)];
+  return [program, ...bwrapBuildProfileArgs(policy)];
 }
 
 /**

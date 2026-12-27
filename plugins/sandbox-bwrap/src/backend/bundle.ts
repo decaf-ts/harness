@@ -6,6 +6,7 @@ import type {
   SandboxBwrapHarnessBundle,
   SandboxBwrapPolicyServiceContract,
 } from "../shared/contracts";
+import { resolveBwrapProgram } from "../shared/config";
 import {
   BwrapSandboxProvider,
   type BwrapSandboxProviderConfig,
@@ -80,7 +81,7 @@ export function createSandboxBwrapBundle(
         );
       }
       log.info("Registered sandbox-bwrap harness bundle", {
-        program: config.program ?? "bwrap",
+        program: resolveBwrapProgram(config.program),
         platform: config.platform ?? process.platform,
       });
     },

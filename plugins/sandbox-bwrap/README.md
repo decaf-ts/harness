@@ -42,8 +42,12 @@ npm run mmpm
   `plugins.roots` (`PLUGINS__ROOTS__N`, …) and `~/.decaf-harness/plugins`
   instead. See [plugin loading modes](../../workdocs/plugin-loading-modes.md).
 - `HARNESS__SANDBOX__MODE` is the deployment default resolved by the core base
-  bundle (`read-only` when unset). The plugin itself reads no environment
-  variables; it confines whatever resolved policy the core service hands it.
+  bundle (`read-only` when unset). The plugin confines whatever resolved policy
+  the core service hands it.
+- `SANDBOX_BWRAP__PROGRAM` selects the Bubblewrap executable used for the
+  availability probe and for every confined command (default `bwrap`). It is
+  read through `Environment.accumulate`; an explicit `program` option passed to
+  the provider or bundle overrides it.
 
 Install the system dependency on the host:
 
