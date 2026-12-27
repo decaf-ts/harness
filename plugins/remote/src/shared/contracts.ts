@@ -110,6 +110,8 @@ export interface RemoteState {
   readonly device: boolean;
   readonly devices: RemoteDeviceView[];
   readonly requests: RemoteRequestView[];
+  /** Total requests waiting now, when the list is shortened for the screen. */
+  readonly waitingCount?: number;
 }
 
 /** Body of `POST /remote/start`; the acceptance is required for a public address. */

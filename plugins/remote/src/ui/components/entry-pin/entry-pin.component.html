@@ -3,6 +3,9 @@
   <p data-testid="remote-entry-pin-state" class="text-sm text-gray-600 dark:text-gray-300">
     {{ (on() ? "remote.entryPin.on" : "remote.entryPin.off") | translate }}
   </p>
+  <p data-testid="remote-entry-pin-qr-better" class="text-sm text-gray-600 dark:text-gray-300">
+    {{ "remote.entryPin.qrBetter" | translate }}
+  </p>
   @if (shownPin(); as pin) {
     <div data-testid="remote-entry-pin-shown" role="status" class="flex flex-col gap-2">
       <p data-testid="remote-entry-pin-value" class="font-mono text-base">{{ "remote.entryPin.shown" | translate: { pin: pin } }}</p>

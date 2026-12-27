@@ -1144,8 +1144,8 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(over.status).toBe(202);
       expect(whoisCalls()).toBe(beforeFull + 1);
       const waitingRows = (await state()).requests as Array<{ label: string }>;
-      expect(waitingRows).toHaveLength(5);
-      expect(waitingRows.some((row) => row.label === "Door 1")).toBe(false);
+      expect(waitingRows).toHaveLength(6);
+      expect(waitingRows.some((row) => row.label === "Door 1")).toBe(true);
       expect(waitingRows.some((row) => row.label === "Over")).toBe(true);
       await denyWaiting();
     } finally {
@@ -1435,13 +1435,13 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Fifth" }, headers: { "x-forwarded-for": "100.64.1.13" } })).status).toBe(202);
     const over = await entryCall(entryPort, "POST", "/sign-in/ask", { body: { label: "Over" }, headers: { "x-forwarded-for": "100.64.1.99" } });
     expect(over.status).toBe(202);
-    // The oldest waiting request gave its place to the new one.
-    expect((await state()).requests.some((row: any) => row.label === "Wait")).toBe(false);
+    // The oldest waiting request stays; the new one waits too.
+    expect((await state()).requests.some((row: any) => row.label === "Wait")).toBe(true);
     // Whatever the forwarding header says, no address is trusted without tailscale whois.
     const view = ((await state()).requests as Array<{ label: string; address: string | null; identity?: string | null; code?: string }>)
-      .find((row) => row.label === "Over");
+      .find((row) => row.label === "Wait");
     expect(view?.address ?? null).toBeNull();
-    expect(view?.code).toBe(over.body.code);
+    expect(view?.code).toBe(asked.body.code);
     expect((await entryCall(entryPort, "POST", "/sign-in/leave", { body: {} })).status).toBe(401);
 
     // Remote control on this computer only.

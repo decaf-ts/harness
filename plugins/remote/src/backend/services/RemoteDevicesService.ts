@@ -28,14 +28,16 @@ export const REQUEST_TTL_MS = 5 * 60 * 1000;
 /** Longest name a request to enter may carry. */
 export const LABEL_MAX = 40;
 
-/** Most requests to enter waiting at once, and for one device. */
-export const MAX_WAITING_REQUESTS = 5;
+/** Large total bound of waiting requests, and the bound of one address group. */
+export const MAX_WAITING_REQUESTS = 1_000;
 export const MAX_WAITING_PER_DEVICE = 2;
 /** Kept for callers of the earlier name. */
 export const MAX_WAITING_PER_ADDRESS = MAX_WAITING_PER_DEVICE;
+/** At most this many waiting requests are drawn in a state answer. */
+export const MAX_VISIBLE_WAITING = 5;
 
 /** Most request records kept in memory, waiting or finished. */
-export const MAX_REQUESTS = 100;
+export const MAX_REQUESTS = 2_000;
 
 const COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -310,10 +312,8 @@ export class RemoteDevicesService extends Service {
   reserveRequestSlot(): () => void {
     const now = Date.now();
     this.pruneRequests(now);
-    while (this.waitingCount() + this.reserved >= MAX_WAITING_REQUESTS) {
-      if (!this.expireOldestWaiting()) {
-        throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
-      }
+    if (this.waitingCount() + this.reserved >= MAX_WAITING_REQUESTS) {
+      throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
     }
     this.reserved += 1;
     let released = false;
@@ -364,13 +364,8 @@ export class RemoteDevicesService extends Service {
       throw new RemoteLimitError(`At most ${MAX_WAITING_PER_DEVICE} requests may wait from one device`);
     }
     const held = options.reservedSlot ? 1 : 0;
-    while (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
-      const oldest = waiting.shift();
-      if (!oldest) {
-        throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
-      }
-      oldest.state = "expired";
-      oldest.cookie = undefined;
+    if (waiting.length + this.reserved - held >= MAX_WAITING_REQUESTS) {
+      throw new RemoteLimitError(`At most ${MAX_WAITING_REQUESTS} requests may wait at once`);
     }
     const id = randomBytes(16).toString("base64url");
     const code = requestCode();
@@ -436,7 +431,6 @@ export class RemoteDevicesService extends Service {
   ): Promise<boolean> {
     const record = this.requests.get(id);
     if (!record) return false;
-    if (record.admitting) return record.admitting;
     this.expireRequests(Date.now());
     if (record.state === "expired") return false;
     if (record.state !== "waiting") return true;
@@ -444,14 +438,23 @@ export class RemoteDevicesService extends Service {
       record.state = "denied";
       return true;
     }
+    let target = record;
     if (record.needsCode || context.requireCode) {
       const candidate = typeof context.code === "string" ? context.code.trim().toUpperCase() : "";
-      const expected = record.code;
-      const same =
-        candidate.length === expected.length &&
-        candidate.length > 0 &&
-        timingSafeEqual(Buffer.from(candidate, "utf8"), Buffer.from(expected, "utf8"));
-      if (!same) {
+      const candidateBytes = Buffer.from(candidate, "utf8");
+      let matched: EnterRecord | undefined;
+      // Constant-time match against every waiting request; a match picks that request.
+      for (const row of this.requests.values()) {
+        if (row.state !== "waiting") continue;
+        const expected = Buffer.from(row.code, "utf8");
+        const same =
+          candidate.length > 0 &&
+          candidate.length === row.code.length &&
+          candidateBytes.length === expected.length &&
+          timingSafeEqual(candidateBytes, expected);
+        if (same) matched = row;
+      }
+      if (!matched) {
         record.wrongAdmitCodes += 1;
         if (record.wrongAdmitCodes >= 5) {
           record.state = "denied";
@@ -459,41 +462,43 @@ export class RemoteDevicesService extends Service {
         }
         throw new RemoteValidationError("The code shown on the phone is missing or wrong");
       }
+      target = matched;
     }
+    if (target.admitting) return target.admitting;
     const work = (async (): Promise<boolean> => {
       await this.ensureLoaded(...args);
-      if (record.state !== "waiting") return true;
+      if (target.state !== "waiting") return true;
       let cookie: string;
       try {
         cookie = await this.createDevice(
-          record.label,
+          target.label,
           context.way,
           context.host,
           context.enteredBy ?? "owner",
           ...args
         );
       } catch (error: unknown) {
-        if (record.state === "waiting") {
-          record.state = "expired";
-          record.cookie = undefined;
+        if (target.state === "waiting") {
+          target.state = "expired";
+          target.cookie = undefined;
         }
         throw error;
       }
-      if (record.state !== "waiting") {
+      if (target.state !== "waiting") {
         await this.leave(cookie, ...args).catch(() => undefined);
         return false;
       }
-      record.state = "admitted";
-      record.cookie = cookie;
+      target.state = "admitted";
+      target.cookie = cookie;
       const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);
-      log.info("Admitted a device", { id });
+      log.info("Admitted a device", { id: target.id });
       return true;
     })();
-    record.admitting = work;
+    target.admitting = work;
     try {
       return await work;
     } finally {
-      if (record.admitting === work) record.admitting = undefined;
+      if (target.admitting === work) target.admitting = undefined;
     }
   }
 
@@ -564,30 +569,21 @@ export class RemoteDevicesService extends Service {
     return ids;
   }
 
-  private waitingCount(): number {
+  /** How many requests wait now. */
+  waitingCount(): number {
+    this.expireRequests(Date.now());
     return [...this.requests.values()].filter((row) => row.state === "waiting").length;
   }
 
-  private expireOldestWaiting(): boolean {
-    let oldest: EnterRecord | undefined;
-    for (const record of this.requests.values()) {
-      if (record.state !== "waiting") continue;
-      if (!oldest || record.createdAt < oldest.createdAt) oldest = record;
-    }
-    if (!oldest) return false;
-    oldest.state = "expired";
-    oldest.cookie = undefined;
-    return true;
-  }
-
-  /** Waiting requests, each with the time it has left. */
-  waitingViews(includeCode = true): RemoteRequestView[] {
+  /** Waiting requests, each with the time it has left; a limit shortens the list for a screen. */
+  waitingViews(includeCode = true, limit?: number): RemoteRequestView[] {
     const now = Date.now();
     this.expireRequests(now);
-    return [...this.requests.values()]
+    const rows = [...this.requests.values()]
       .filter((row) => row.state === "waiting")
-      .sort((a, b) => a.createdAt - b.createdAt)
-      .map((row) => ({
+      .sort((a, b) => a.createdAt - b.createdAt);
+    const shown = limit === undefined ? rows : rows.slice(0, Math.max(0, limit));
+    return shown.map((row) => ({
         id: row.id,
         label: row.label,
         address: row.address,

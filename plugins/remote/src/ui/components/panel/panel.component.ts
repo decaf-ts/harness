@@ -70,8 +70,8 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected readonly pinOpen = signal(false);
   protected readonly pinError = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
-  protected readonly requestCodes = signal<Record<string, string>>({});
-  protected readonly addressCopied = signal(false);
+  protected readonly requestCode = signal("");
+  protected readonly copiedAddress = signal<string | undefined>(undefined);
   /** Position of the restore switch: clicked while the save runs, then the saved value. */
   protected readonly restoreShown = switchPosition(() => ({
     value: this.settings()?.restore ?? true,
@@ -201,7 +201,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   }
 
   protected admit(id: string): Promise<void> {
-    const code = this.isCloudflare() ? (this.requestCodes()[id] ?? "").trim() : undefined;
+    const code = this.isCloudflare() ? this.requestCode().trim() : undefined;
     return this.run(async (pin) => {
       const next = code !== undefined
         ? pin
@@ -211,13 +211,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
           ? await this.transport.decide(id, true, pin)
           : await this.transport.decide(id, true);
       this.refresh(next);
-      if (code !== undefined) {
-        this.requestCodes.update((current) => {
-          const nextCodes = { ...current };
-          delete nextCodes[id];
-          return nextCodes;
-        });
-      }
+      if (code !== undefined) this.requestCode.set("");
     });
   }
 
@@ -288,10 +282,14 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected async copyAddress(address: string): Promise<void> {
     try {
       await globalThis.navigator?.clipboard?.writeText(address);
-      this.addressCopied.set(true);
+      this.copiedAddress.set(address);
     } catch {
-      this.addressCopied.set(false);
+      this.copiedAddress.set(undefined);
     }
+  }
+
+  protected addressCopied(address: string): boolean {
+    return this.copiedAddress() === address;
   }
 
   protected numberValue(event: unknown): number {
@@ -309,12 +307,8 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     return this.state()?.way === "cloudflare";
   }
 
-  protected requestCode(id: string): string {
-    return this.requestCodes()[id] ?? "";
-  }
-
-  protected setRequestCode(id: string, event: unknown): void {
-    this.requestCodes.update((current) => ({ ...current, [id]: this.inputValue(event) }));
+  protected setRequestCode(event: unknown): void {
+    this.requestCode.set(this.inputValue(event));
   }
 
   private text(key: string): string {

@@ -94,7 +94,8 @@
       },
       "tempNotice": "O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
       "copy": "Copiar",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "requestCount": "{{count}} à espera"
     },
     "qr": {
       "show": "Mostrar código QR",
@@ -112,7 +113,8 @@
       "new": "Novo PIN de entrada",
       "disable": "Desligar o PIN de entrada",
       "shown": "PIN de entrada: {{pin}}",
-      "written": "Anotei-o"
+      "written": "Anotei-o",
+      "qrBetter": "Fora do computador, o código QR é a melhor forma de entrar."
     },
     "cloudflare": {
       "title": "Túnel nomeado da Cloudflare",

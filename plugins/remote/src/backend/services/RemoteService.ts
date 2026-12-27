@@ -23,6 +23,7 @@ import type {
   RemoteWay,
 } from "../../shared/models/RemoteSettings.js";
 import {
+  MAX_VISIBLE_WAITING,
   RemoteDevicesService,
   deviceCookieHeader,
   parseDeviceCookie,
@@ -102,6 +103,9 @@ export interface RemoteServiceOptions {
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
 const SIGN_IN_BODY_TIMEOUT_MS = 3_000;
+/** First and longest pause of a failed restore, while the server runs. */
+export const RESTORE_RETRY_BASE_MS = 1_000;
+export const RESTORE_RETRY_MAX_MS = 300_000;
 const ENTRANT_COOKIE = "__Host-harness-entrant";
 
 function parseEntrantCookie(headerValue: string | string[] | undefined): string | undefined {
@@ -250,6 +254,9 @@ export class RemoteService extends Service {
   private tokenSaved?: boolean;
   private tokenVaultError?: string;
   private sweep?: Promise<void>;
+  private restoreTimer?: ReturnType<typeof setTimeout>;
+  private restoreDelayMs = RESTORE_RETRY_BASE_MS;
+  private personStarted = false;
   private downloadPoll?: ReturnType<typeof setInterval>;
 
   constructor() {
@@ -258,6 +265,9 @@ export class RemoteService extends Service {
 
   /** Receives the environment builder and test hooks from the bundle. */
   configure(options: RemoteServiceOptions = {}): void {
+    this.clearRestoreRetry();
+    this.restoreDelayMs = RESTORE_RETRY_BASE_MS;
+    this.personStarted = false;
     const previousTemporaryHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
@@ -320,6 +330,39 @@ export class RemoteService extends Service {
     } catch {
       // a sweep never blocks the state or the stop
     }
+  }
+
+  private async sweepEveryWay(settings: RemoteSettings): Promise<void> {
+    const tailscale =
+      this.options.tailscale?.(settings.port) ??
+      new TailscaleWay({
+        path: this.options.path ?? process.env.PATH,
+        ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+        childEnvironment:
+          this.options.childEnvironment ??
+          ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
+      });
+    const cloudflare = this.cloudflareWay(settings, undefined, true);
+    await tailscale.sweepLeftover?.(settings.port).catch(() => undefined);
+    await cloudflare.sweepLeftover?.(settings.port).catch(() => undefined);
+  }
+
+  private clearRestoreRetry(): void {
+    if (this.restoreTimer) clearTimeout(this.restoreTimer);
+    this.restoreTimer = undefined;
+  }
+
+  private scheduleRestoreRetry(generation: number, ...args: MaybeContextualArg<any>[]): void {
+    this.clearRestoreRetry();
+    const delay = this.restoreDelayMs;
+    this.restoreDelayMs = Math.min(this.restoreDelayMs * 2, RESTORE_RETRY_MAX_MS);
+    const timer = setTimeout(() => {
+      this.restoreTimer = undefined;
+      if (this.disposed || this.stopping || this.personStarted || generation !== this.generation) return;
+      void this.restore(...args);
+    }, delay);
+    timer.unref?.();
+    this.restoreTimer = timer;
   }
 
   /**
@@ -430,7 +473,8 @@ export class RemoteService extends Service {
       access: settings.access,
       device: false,
       devices,
-      requests: this.devices().waitingViews(!publicDoor),
+      requests: this.devices().waitingViews(!publicDoor, publicDoor ? MAX_VISIBLE_WAITING : undefined),
+      waitingCount: this.devices().waitingCount(),
     };
   }
 
@@ -517,7 +561,9 @@ export class RemoteService extends Service {
       throw new RemoteValidationError("on must be true or false");
     }
     if (on) {
-      const pin = await this.codes().createPin(...args);
+      const current = await this.currentSettings(...args);
+      const digits: 8 | 10 = (this.running?.way ?? current.way) === "cloudflare" ? 10 : 8;
+      const pin = await this.codes().createPin(digits, ...args);
       this.notifyChanged();
       return { pin };
     }
@@ -640,7 +686,10 @@ export class RemoteService extends Service {
    * @method
    */
   async start(body?: { accepted?: unknown }, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    this.personStarted = true;
     if (this.starting) return this.starting;
+    this.clearRestoreRetry();
+    this.restoreDelayMs = RESTORE_RETRY_BASE_MS;
     this.cloudflaredPresent = undefined;
     const generation = this.generation;
     await this.readySweep();
@@ -658,7 +707,10 @@ export class RemoteService extends Service {
       throw new RemoteValidationError("The acceptance must be true");
     }
     if (this.starting) return this.starting;
-    const run = this.startInternal(way, settings, generation, ...args);
+    if (this.status === "on" && this.handle) return this.state(...args);
+    await this.settingsService().setOpen(false, ...args);
+    if (generation !== this.generation || this.disposed) return this.state(...args);
+    const run = this.startInternal(way, settings, generation, "start", ...args);
     this.starting = run;
     try {
       return await run;
@@ -674,6 +726,8 @@ export class RemoteService extends Service {
    * @method
    */
   async stop(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    this.clearRestoreRetry();
+    this.restoreDelayMs = RESTORE_RETRY_BASE_MS;
     const quickHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     const driver = this.running?.driver;
@@ -709,6 +763,7 @@ export class RemoteService extends Service {
 
   /** Closes the listener and ends the child without changing the stored `open` flag. */
   async shutdown(): Promise<void> {
+    this.clearRestoreRetry();
     const quickHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
@@ -750,25 +805,39 @@ export class RemoteService extends Service {
     const generation = this.generation;
     const settings = await this.settingsService().get(...args);
     this.applySettings(settings);
-    if (generation !== this.generation || this.disposed) return;
-    if (!settings.restore || !settings.open) return;
+    if (generation !== this.generation || this.disposed || this.personStarted) return;
     if (settings.way === "cloudflare" && settings.tunnel === "quick") return;
+    await this.sweepEveryWay(settings);
+    if (generation !== this.generation || this.disposed || this.personStarted) return;
+    if (this.starting || this.running) return;
+    const accepted = this.acceptedSettings(settings);
+    if (!settings.restore || !settings.open || !accepted) return;
     try {
       const way = await this.wayFor(settings);
-      if (generation !== this.generation || this.disposed) return;
-      await way.sweepLeftover?.(settings.port).catch(() => undefined);
-      if (generation !== this.generation || this.disposed) return;
-      const run = this.startInternal(way, settings, generation, ...args);
+      if (generation !== this.generation || this.disposed || this.personStarted || this.starting || this.running) return;
+      const run = this.startInternal(way, settings, generation, "restore", ...args);
       this.starting = run;
+      let restored: RemoteState;
       try {
-        await run;
+        restored = await run;
       } finally {
         if (this.starting === run) this.starting = undefined;
+      }
+      if (restored.status === "on") {
+        this.restoreDelayMs = RESTORE_RETRY_BASE_MS;
+        this.clearRestoreRetry();
+        return;
+      }
+      if (!this.disposed && !this.stopping && generation === this.generation) {
+        this.scheduleRestoreRetry(generation, ...args);
       }
     } catch (error: unknown) {
       if (this.status === "on") return;
       this.status = "failed";
       this.reason = errorMessage(error);
+      if (!this.disposed && !this.stopping && generation === this.generation) {
+        this.scheduleRestoreRetry(generation, ...args);
+      }
     }
   }
 
@@ -849,13 +918,13 @@ export class RemoteService extends Service {
     const headers = (request?.headers ?? {}) as Record<string, string | string[] | undefined>;
     if (path !== "/sign-in" && !path.startsWith("/sign-in/")) {
       if ((method === "GET" || method === "HEAD") && !path.startsWith("/api")) {
-        writeHtml(response, 401, signInPage(await this.codes().pinEnabled()));
+        writeHtml(response, 401, signInPage(await this.codes().pinEnabled(), this.signInPinDigits()));
         return true;
       }
       return false;
     }
     if (path === "/sign-in" && (method === "GET" || method === "HEAD")) {
-      writeHtml(response, 200, signInPage(await this.codes().pinEnabled()));
+      writeHtml(response, 200, signInPage(await this.codes().pinEnabled(), this.signInPinDigits()));
       return true;
     }
     if (path === "/sign-in/ask" && method === "POST") {
@@ -1008,6 +1077,10 @@ export class RemoteService extends Service {
     }
     writeJson(response, 404, { statusCode: 404, message: "Not found", error: "Not Found" });
     return true;
+  }
+
+  private signInPinDigits(): 8 | 10 {
+    return this.running?.way === "cloudflare" ? 10 : 8;
   }
 
   private async signInLimitKey(
@@ -1195,12 +1268,8 @@ export class RemoteService extends Service {
     this.downloadPoll = undefined;
   }
 
-  private sameAccepted(accepted: RemoteSettings, stored: RemoteSettings): boolean {
-    return (
-      accepted.way === stored.way &&
-      accepted.tunnel === stored.tunnel &&
-      String(accepted.hostname ?? "") === String(stored.hostname ?? "")
-    );
+  private acceptedSettings(settings: RemoteSettings): boolean {
+    return this.settingsService().acceptedMatches(settings);
   }
 
   private isPortTaken(error: unknown): boolean {
@@ -1212,6 +1281,7 @@ export class RemoteService extends Service {
     way: ConnectionWay,
     settings: RemoteSettings,
     generation: number,
+    mode: "start" | "restore",
     ...args: MaybeContextualArg<any>
   ): Promise<RemoteState> {
     if (this.disposed) {
@@ -1255,7 +1325,7 @@ export class RemoteService extends Service {
       if (quick && startedHostname) {
         await this.devices().revokeByHost(startedHostname, ...args).catch(() => undefined);
       }
-      await this.settingsService().setOpen(false, ...args).catch(() => undefined);
+      if (mode !== "restore") await this.settingsService().setOpen(false, ...args).catch(() => undefined);
       this.status = status;
       this.address = null;
       this.port = null;
@@ -1377,7 +1447,8 @@ export class RemoteService extends Service {
         this.hostname = "";
         this.missing = null;
         this.reason = exitReason ?? null;
-        void this.settingsService().setOpen(false).catch(() => undefined);
+        if (mode !== "restore") void this.settingsService().setOpen(false).catch(() => undefined);
+        else if (!this.stopping && !this.disposed) this.scheduleRestoreRetry(generation, ...args);
         this.settings = undefined;
         this.notifyChanged();
       });
@@ -1385,20 +1456,21 @@ export class RemoteService extends Service {
         await cleanup("failed", exitReason ?? "Remote control ended while starting");
         return this.state(...args);
       }
-      const stored = await this.settingsService().get(...args);
-      if (!this.sameAccepted(settings, stored)) {
-        await cleanup("failed", "The remote settings changed while remote control was starting.");
-        return this.state(...args);
-      }
       if (this.child !== startedChild || exited || generation !== this.generation || this.disposed || controller.signal.aborted) {
         await cleanup("failed", exitReason ?? "Remote control ended while starting");
         return this.state(...args);
       }
-      let saved: RemoteSettings;
+      let saved: RemoteSettings | undefined;
       try {
-        saved = await this.settingsService().setOpen(quick ? false : true, ...args);
+        saved = quick
+          ? await this.settingsService().setOpen(false, ...args)
+          : await this.settingsService().acceptOpen(settings, ...args);
       } catch (error: unknown) {
         await cleanup("failed", errorMessage(error));
+        return this.state(...args);
+      }
+      if (!saved) {
+        await cleanup("failed", "The remote settings changed while remote control was starting.");
         return this.state(...args);
       }
       if (this.child !== startedChild || exited || this.stopping || generation !== this.generation || this.disposed) {

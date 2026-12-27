@@ -326,6 +326,8 @@ describe("DcfHarnessRemotePanelComponent", () => {
     );
     await until(() => expect(root.querySelector('[data-testid="remote-request"]')).not.toBeNull());
     expect(root.querySelector('[data-testid="remote-request-code"]')).toBeNull();
+    expect(root.querySelectorAll('input[name="remote-request-code"]')).toHaveLength(1);
+    expect(root.querySelector('[data-testid="remote-request-count"]')!.textContent).toContain("1 waiting");
     const input = root.querySelector<HTMLInputElement>('input[name="remote-request-code"]')!;
     expect(input).not.toBeNull();
     input.value = "ABCDEF";

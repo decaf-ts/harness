@@ -34,6 +34,9 @@ export const DEFAULT_REMOTE_SETTINGS = {
   terminal: false,
   access: "full" as RemoteAccess,
   pinOff: false,
+  acceptedWay: "tailscale" as RemoteWay,
+  acceptedTunnel: "quick" as RemoteTunnel,
+  acceptedHostname: "",
 };
 
 /**
@@ -117,4 +120,19 @@ export class RemoteSettings extends Model {
   @prop()
   @hidden()
   pinOff!: boolean;
+
+  /** Internal: the way that was accepted for the stored open state. */
+  @prop()
+  @hidden()
+  acceptedWay!: RemoteWay;
+
+  /** Internal: the tunnel that was accepted for the stored open state. */
+  @prop()
+  @hidden()
+  acceptedTunnel!: RemoteTunnel;
+
+  /** Internal: the hostname that was accepted for the stored open state. */
+  @prop()
+  @hidden()
+  acceptedHostname!: string;
 }

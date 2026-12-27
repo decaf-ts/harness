@@ -56,4 +56,25 @@ describe("RemoteSettingsService", () => {
     await service.update({ way: "tailscale" });
     expect((await service.get()).open).toBe(false);
   });
+
+  it("A acceptOpen compares and writes together; a changed address cannot open", async () => {
+    await service.update({ way: "cloudflare", tunnel: "named", hostname: "box.example.com" });
+    const accepted = { way: "cloudflare" as const, tunnel: "named" as const, hostname: "box.example.com" };
+    const saved = await service.acceptOpen(accepted);
+    expect(saved).toMatchObject({
+      open: true,
+      acceptedWay: "cloudflare",
+      acceptedTunnel: "named",
+      acceptedHostname: "box.example.com",
+    });
+    expect(service.acceptedMatches(await service.get())).toBe(true);
+    await service.update({ hostname: "other.example.com" });
+    expect((await service.get()).open).toBe(false);
+    expect(service.acceptedMatches(await service.get())).toBe(false);
+    await service.update({ hostname: "box.example.com" });
+    expect(await service.acceptOpen(accepted)).toBeDefined();
+    await service.update({ hostname: "other.example.com" });
+    expect(await service.acceptOpen(accepted)).toBeUndefined();
+    expect((await service.get()).open).toBe(false);
+  });
 });

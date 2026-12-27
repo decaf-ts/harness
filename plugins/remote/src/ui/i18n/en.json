@@ -94,7 +94,8 @@
       },
       "tempNotice": "The address changes each time, its devices are put out when it closes, and Cloudflare means the temporary address for tests.",
       "copy": "Copy",
-      "copied": "Copied"
+      "copied": "Copied",
+      "requestCount": "{{count}} waiting"
     },
     "qr": {
       "show": "Show QR code",
@@ -112,7 +113,8 @@
       "new": "New entry PIN",
       "disable": "Turn off entry PIN",
       "shown": "Entry PIN: {{pin}}",
-      "written": "I wrote it down"
+      "written": "I wrote it down",
+      "qrBetter": "When away from the computer, the QR code is the better way to enter."
     },
     "cloudflare": {
       "title": "Cloudflare named tunnel",

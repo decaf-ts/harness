@@ -39,7 +39,7 @@ export function expandIpv6Address(address: string): string | undefined {
 }
 
 /**
- * @description Group an address for the sign-in limits: IPv6 counts by its first 64 bits
+ * @description Group an address for the sign-in limits: IPv6 counts by its first 48 bits
  * @summary Keeps the `cf:` prefix of a Cloudflare limit key; non-address keys pass unchanged.
  * @param {string} value - an address or limit key.
  * @return {string} the address group used as a key, never displayed.
@@ -56,7 +56,7 @@ export function addressGroup(value: string): string {
   if (version === 6) {
     const expanded = expandIpv6Address(address);
     if (!expanded) return prefixed ? "cf:shared" : "shared";
-    grouped = expanded.split(":").slice(0, 4).join(":");
+    grouped = expanded.split(":").slice(0, 3).join(":");
   }
   return prefixed ? `cf:${grouped}` : grouped;
 }

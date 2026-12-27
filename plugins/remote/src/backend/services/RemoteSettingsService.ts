@@ -62,7 +62,18 @@ export class RemoteSettingsService extends Service {
         ("tunnel" in fields && fields.tunnel !== current.tunnel) ||
         ("hostname" in fields && fields.hostname !== current.hostname);
       return this.repo().update(
-        new RemoteSettings({ ...current, ...fields, ...(closed ? { open: false } : {}) }),
+        new RemoteSettings({
+          ...current,
+          ...fields,
+          ...(closed
+            ? {
+                open: false,
+                acceptedWay: DEFAULT_REMOTE_SETTINGS.acceptedWay,
+                acceptedTunnel: DEFAULT_REMOTE_SETTINGS.acceptedTunnel,
+                acceptedHostname: DEFAULT_REMOTE_SETTINGS.acceptedHostname,
+              }
+            : {}),
+        }),
         ...ctxArgs
       );
     });
@@ -98,10 +109,68 @@ export class RemoteSettingsService extends Service {
     log.info("Updated the entry PIN state", { off });
   }
 
-  /** Sets the stored `open` flag without validation noise. */
+  /** Sets the stored `open` flag without validation noise; closing forgets what was accepted. */
   async setOpen(open: boolean, ...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
-    return this.change(async () =>
-      this.repo().update(new RemoteSettings({ ...(await this.readOrCreate(...args)), open }), ...args)
+    return this.change(async () => {
+      const current = await this.readOrCreate(...args);
+      return this.repo().update(
+        new RemoteSettings({
+          ...current,
+          open,
+          ...(open
+            ? {}
+            : {
+                acceptedWay: DEFAULT_REMOTE_SETTINGS.acceptedWay,
+                acceptedTunnel: DEFAULT_REMOTE_SETTINGS.acceptedTunnel,
+                acceptedHostname: DEFAULT_REMOTE_SETTINGS.acceptedHostname,
+              }),
+        }),
+        ...args
+      );
+    });
+  }
+
+  /**
+   * @description Mark the row open only when it still stores the accepted address
+   * @summary Compare and write live in one serialized step, so a concurrent save cannot
+   * open a way, tunnel or domain nobody accepted.
+   * @param {{ way: RemoteSettings["way"]; tunnel: RemoteSettings["tunnel"]; hostname: string }} accepted - the accepted address.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteSettings | undefined>} the saved row, or undefined when the stored address changed.
+   * @method
+   */
+  async acceptOpen(
+    accepted: Pick<RemoteSettings, "way" | "tunnel" | "hostname">,
+    ...args: MaybeContextualArg<any>
+  ): Promise<RemoteSettings | undefined> {
+    return this.change(async () => {
+      const current = await this.readOrCreate(...args);
+      if (
+        current.way !== accepted.way ||
+        current.tunnel !== accepted.tunnel ||
+        String(current.hostname ?? "") !== String(accepted.hostname ?? "")
+      ) {
+        return undefined;
+      }
+      return this.repo().update(
+        new RemoteSettings({
+          ...current,
+          open: true,
+          acceptedWay: accepted.way,
+          acceptedTunnel: accepted.tunnel,
+          acceptedHostname: accepted.hostname,
+        }),
+        ...args
+      );
+    });
+  }
+
+  /** Whether the stored open state still names the address that was accepted. */
+  acceptedMatches(settings: RemoteSettings): boolean {
+    return (
+      settings.way === settings.acceptedWay &&
+      settings.tunnel === settings.acceptedTunnel &&
+      String(settings.hostname ?? "") === String(settings.acceptedHostname ?? "")
     );
   }
 

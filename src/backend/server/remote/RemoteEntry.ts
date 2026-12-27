@@ -305,7 +305,7 @@ function installEntryHeaders(response: ServerResponse, request?: IncomingMessage
     set("content-security-policy", frameAncestorsSelf(current("content-security-policy")));
     set("x-frame-options", "SAMEORIGIN");
     if (!request || forwardedScheme(request) !== "http") {
-      set("strict-transport-security", "max-age=31536000; includeSubDomains");
+      set("strict-transport-security", "max-age=31536000");
     }
     if (headers && headersIndex >= 0) args[headersIndex] = headers;
     return (original as (...call: any[]) => any)(...args);

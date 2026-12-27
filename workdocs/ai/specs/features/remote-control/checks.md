@@ -117,10 +117,10 @@ Proof: run devices | ✓ devices.test.ts C31 one code one device
 **C32** - The code has 43 base64url characters, is only in the fragment, and what is kept is its hash; no log line, state or address received by the server has a code, a PIN or a cookie (AC 26, 29)
 Proof: run server | ✓ remote.test.ts C32 secrets stay out
 
-**C33** - No PIN in a new installation; turned on it has 8 digits, comes in one answer only and enters; changed, the old one is 401 and the device already in stays (AC 27)
+**C33** - No PIN in a new installation; turned on it has 10 digits on a public address (8 with Tailscale), comes in one answer only and enters; changed, the old one is 401 and the device already in stays (AC 27)
 Proof: run server | ✓ remote.test.ts C33 the PIN
 
-**C34** - The right QR code is judged first and always enters, with no address lookup; the other limits are decided before what was sent is looked at and a right PIN gives its count back: 5 wrong codes or PINs of one confirmed address in 60 s answer 429 to a wrong code or any PIN from that address for 60 s; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters (AC 28)
+**C34** - The right QR code is judged first and always enters, with no address lookup; the other limits are decided before what was sent is looked at and a right PIN gives its count back: 5 wrong codes or PINs of one confirmed address group in 60 s answer 429 to a wrong code or any PIN from that group for 60 s, IPv6 counted by its first 48 bits; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters; 191 wrong PINs in 60 s slow every PIN (10-digit public PIN odds 1 in 10^10, 8-digit Tailscale odds 1 in 10^8 in one line) (AC 28)
 Proof: run devices | ✓ devices.test.ts C34 wrong tries
 
 **C35** - The camera of a phone enters with the code on the screen (AC 25)

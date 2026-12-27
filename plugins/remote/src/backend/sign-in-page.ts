@@ -10,18 +10,22 @@
  * one-use code from the link fragment and the 8-digit entry PIN when the PIN is
  * on. The fragment leaves the address bar before anything else and the code is
  * posted once. Everything the phone typed is put on the page with `textContent`,
- * so a name with markup shows as text.
+ * so a name with markup shows as text. The entry PIN has 8 digits with Tailscale
+ * and 10 on a public address.
  * @param {boolean} [pinEnabled=false] - whether the entry PIN form is drawn.
+ * @param {8 | 10} [pinDigits=8] - digits of the entry PIN form.
  * @return {string} the page markup.
  * @function signInPage
  * @category Plugins
  */
-export function signInPage(pinEnabled: boolean = false): string {
+export function signInPage(pinEnabled: boolean = false, pinDigits: 8 | 10 = 8): string {
+  const digits = pinDigits === 10 ? 10 : 8;
   const pinForm = pinEnabled
     ? `<form id="pin-form">
 <label for="pin"><span id="pin-label"></span>
-<input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required>
+<input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{${digits}}" minlength="${digits}" maxlength="${digits}" autocomplete="off" required>
 </label>
+<p id="pin-hint"></p>
 <button id="pin-submit" type="submit"></button>
 </form>`
     : "";
@@ -70,8 +74,8 @@ ${pinForm}
   var pt = (navigator.language || "").toLowerCase().indexOf("pt") === 0;
   document.documentElement.lang = pt ? "pt" : "en";
   var text = pt
-    ? { name: "O seu nome", ask: "Pedir para entrar", pinLabel: "PIN de entrada", pinSubmit: "Entrar com o PIN de entrada", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", codeInvalid: "O código de entrada não é válido. Peça um novo.", pinInvalid: "O PIN de entrada não é válido.", tooMany: "Demasiadas tentativas. Tente daqui a pouco.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres.", code: "Código: ", leave: "Sair deste dispositivo" }
-    : { name: "Your name", ask: "Ask to enter", pinLabel: "Entry PIN", pinSubmit: "Enter with the entry PIN", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", codeInvalid: "The entry code is not valid. Ask for a new one.", pinInvalid: "The entry PIN is not valid.", tooMany: "Too many attempts. Try again shortly.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters.", code: "Code: ", leave: "Leave this device" };
+    ? { name: "O seu nome", ask: "Pedir para entrar", pinLabel: "PIN de entrada", pinSubmit: "Entrar com o PIN de entrada", waiting: "À espera que o dono do computador admita este dispositivo…", admitted: "Entrou. A abrir…", denied: "O dono recusou o pedido.", expired: "O pedido expirou. Peça outra vez.", codeInvalid: "O código de entrada não é válido. Peça um novo.", pinInvalid: "O PIN de entrada não é válido.", pinHint: "Fora do computador, o código QR é a melhor forma de entrar.", tooMany: "Demasiadas tentativas. Tente daqui a pouco.", error: "Não foi possível pedir para entrar.", tooLong: "O nome pode ter no máximo 40 caracteres.", code: "Código: ", leave: "Sair deste dispositivo" }
+    : { name: "Your name", ask: "Ask to enter", pinLabel: "Entry PIN", pinSubmit: "Enter with the entry PIN", waiting: "Waiting for the owner of the computer to admit this device…", admitted: "Admitted. Opening…", denied: "The owner denied the request.", expired: "The request expired. Ask again.", codeInvalid: "The entry code is not valid. Ask for a new one.", pinInvalid: "The entry PIN is not valid.", pinHint: "When away from the computer, the QR code is the better way to enter.", tooMany: "Too many attempts. Try again shortly.", error: "The request could not be sent.", tooLong: "The name may have at most 40 characters.", code: "Code: ", leave: "Leave this device" };
   document.getElementById("name-label").textContent = text.name;
   document.getElementById("submit").textContent = text.ask;
   var form = document.getElementById("ask-form");
@@ -83,6 +87,7 @@ ${pinForm}
   var pinForm = document.getElementById("pin-form");
   if (pinForm) {
     document.getElementById("pin-label").textContent = text.pinLabel;
+    document.getElementById("pin-hint").textContent = text.pinHint;
     document.getElementById("pin-submit").textContent = text.pinSubmit;
   }
   leave.textContent = text.leave;
@@ -133,7 +138,7 @@ ${pinForm}
     pinForm.addEventListener("submit", function (event) {
       event.preventDefault();
       var pin = pinInput.value.trim();
-      if (!/^\\d{8}$/.test(pin)) { show(text.pinInvalid); return; }
+      if (!/^\\d{${digits}}$/.test(pin)) { show(text.pinInvalid); return; }
       pinButton.disabled = true;
       post("/sign-in/pin", { pin: pin }, text.pinInvalid, function () { location.replace("/"); })
         .then(function () { pinButton.disabled = false; });

@@ -228,18 +228,20 @@ export class RemoteCodesService extends Service {
    * @description Make a new 8-digit entry PIN and keep only its scrypt hash
    * @summary The previous PIN stops working; devices already in stay. The plain
    * PIN is returned once and never stored or logged.
+   * @param {8 | 10} [digits=8] - 8 digits with Tailscale, 10 on a public address.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
    * @return {Promise<string>} the new entry PIN.
    * @method
    */
-  async createPin(...args: MaybeContextualArg<any>): Promise<string> {
+  async createPin(digits: 8 | 10 = 8, ...args: MaybeContextualArg<any>): Promise<string> {
     this.pinGeneration += 1;
     const { log } = (await this.logCtx(args, "createPin", true)).for(this.createPin);
     const secrets = this.secrets;
     if (!secrets) {
       throw new RemoteError("The secret vault is not available", "RemoteVaultError", 503);
     }
-    const pin = String(randomInt(0, 100_000_000)).padStart(8, "0");
+    const count = digits === 10 ? 10 : 8;
+    const pin = String(randomInt(0, 10 ** count)).padStart(count, "0");
     const salt = randomBytes(SCRYPT_SALT_BYTES);
     const hash = await scryptAsync(pin, salt, SCRYPT_KEY_BYTES);
     const value = `${salt.toString("base64url")}:${hash.toString("base64url")}`;

@@ -11,12 +11,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { RemoteDevice } from "../../../../plugins/remote/src/backend/models/RemoteDevice";
 import {
   DEVICE_TTL_MS,
+  MAX_REQUESTS,
+  MAX_WAITING_REQUESTS,
   REMOTE_DEVICE_COOKIE,
   RemoteDevicesService,
   deviceCookieHeader,
   parseDeviceCookie,
 } from "../../../../plugins/remote/src/backend/services/RemoteDevicesService";
 import { RemoteCodesService } from "../../../../plugins/remote/src/backend/services/RemoteCodesService";
+import { signInPage } from "../../../../plugins/remote/src/backend/sign-in-page";
 import { RemoteLimitError, RemoteValidationError } from "../../../../plugins/remote/src/shared/errors";
 
 const T0 = new Date("2026-01-01T00:00:00.000Z").getTime();
@@ -110,7 +113,7 @@ describe("RemoteDevicesService", () => {
     expect(service.waitingViews().filter((row) => row.id === late.id)).toHaveLength(0);
   });
 
-  it("C14 at most 5 requests wait at once; the oldest waiting gives its place, and 2 per address group", async () => {
+  it("C14 nothing is put out by age; 2 per address group and a large total bound hold many waiting", async () => {
     const created: string[] = [];
     for (const address of ["10.0.0.1", "10.0.0.2"]) {
       created.push((await service.createRequest("A", address)).id);
@@ -119,12 +122,14 @@ describe("RemoteDevicesService", () => {
     created.push((await service.createRequest("C", "10.0.0.3")).id);
     const next = await service.createRequest("D", "10.0.0.4");
     expect(next.id).toBeTruthy();
-    expect((await service.requestState(created[0]))?.state).toBe("expired");
-    expect(service.waitingViews()).toHaveLength(5);
-    await expect(service.createRequest("E", "10.0.0.50")).resolves.toMatchObject({ id: expect.any(String) });
-    await expect(service.createRequest("F", "10.0.0.50")).resolves.toMatchObject({ id: expect.any(String) });
+    expect((await service.requestState(created[0]))?.state).toBe("waiting");
+    expect(service.waitingViews()).toHaveLength(6);
+    expect((await service.createRequest("E", "10.0.0.50")).id).toBeTruthy();
+    expect((await service.createRequest("F", "10.0.0.50")).id).toBeTruthy();
     await expect(service.createRequest("G", "10.0.0.50")).rejects.toMatchObject({ code: 429 });
-    expect(service.waitingViews()).toHaveLength(5);
+    expect(service.waitingCount()).toBe(8);
+    expect(service.waitingViews(true, 5)).toHaveLength(5);
+    expect(service.waitingViews(true, 5)[0].label).toBe("A");
   });
 
   it("C14c counts two waiting for one confirmed address even with a fresh entrant cookie", async () => {
@@ -136,7 +141,7 @@ describe("RemoteDevicesService", () => {
   });
 
   it("C14d reserves the door's places before a lookup and releases them", async () => {
-    const releases = Array.from({ length: 5 }, () => service.reserveRequestSlot());
+    const releases = Array.from({ length: MAX_WAITING_REQUESTS }, () => service.reserveRequestSlot());
     expect(() => service.reserveRequestSlot()).toThrow(RemoteLimitError);
     await expect(service.createRequest("A", "10.9.0.1")).rejects.toBeInstanceOf(RemoteLimitError);
     releases[0]();
@@ -173,7 +178,7 @@ describe("RemoteDevicesService", () => {
       const asked = await service.createRequest(`R${i}`, `10.1.0.${i % 250}`);
       await service.decide(asked.id, false, CONTEXT);
     }
-    expect((service as any).requests.size).toBeLessThanOrEqual(100);
+    expect((service as any).requests.size).toBeLessThanOrEqual(MAX_REQUESTS);
   });
 
   it("admits one request once even twice at the same time, and leave ends its connections", async () => {
@@ -405,7 +410,10 @@ describe("RemoteCodesService", () => {
     await expect(
       codes.enterByPin(pin, PIN_CONTEXT, async () => "2001:db8:1:2:ffff:1:1:1")
     ).rejects.toMatchObject({ code: 429 });
-    expect(await codes.enterByPin(pin, PIN_CONTEXT, async () => "2001:db8:1:3::1")).toMatch(
+    await expect(
+      codes.enterByPin(pin, PIN_CONTEXT, async () => "2001:db8:1:3::1")
+    ).rejects.toMatchObject({ code: 429 });
+    expect(await codes.enterByPin(pin, PIN_CONTEXT, async () => "2001:db8:2::1")).toMatch(
       /^[A-Za-z0-9_-]{43}$/
     );
   });
@@ -513,6 +521,16 @@ describe("RemoteCodesService", () => {
     expect(await restarted.enterByPin(fresh, PIN_CONTEXT, async () => "100.64.10.7")).toMatch(
       /^[A-Za-z0-9_-]{43}$/
     );
+  });
+
+  it("D a public address makes a 10-digit PIN and its sign-in page asks for 10 digits with the QR hint", async () => {
+    const { codes } = codesService(service);
+    expect(await codes.createPin(10)).toMatch(/^\d{10}$/);
+    const page = signInPage(true, 10);
+    expect(page).toContain('pattern="[0-9]{10}"');
+    expect(page).toContain('minlength="10"');
+    expect(page).toContain("When away from the computer, the QR code is the better way to enter.");
+    expect(signInPage(true)).toContain('pattern="[0-9]{8}"');
   });
 
   it("C34 allows at most five tries to wait for an address lookup and starts none for the sixth", async () => {

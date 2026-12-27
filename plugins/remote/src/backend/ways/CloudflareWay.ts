@@ -2,7 +2,7 @@
  * @module harness-remote/backend/ways/CloudflareWay
  * @description Runs `cloudflared tunnel ... run` in the foreground for the entry.
  */
-import { accessSync, chmodSync, constants, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { chmod } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { delimiter, dirname, join } from "node:path";
@@ -319,7 +319,7 @@ function cloudflareLimitKey(headers: WayHeaders): string {
   if (version === 6) {
     const expanded = expandIpv6(raw);
     if (!expanded) return "shared";
-    return `cf:${expanded.split(":").slice(0, 4).join(":")}`;
+    return `cf:${expanded.split(":").slice(0, 3).join(":")}`;
   }
   return "shared";
 }
@@ -341,6 +341,7 @@ export class CloudflareWay implements ConnectionWay {
   private readonly platform: NodeJS.Platform;
   private readonly startTimeoutMs: number;
   private readonly owner = randomUUID();
+  private downloadedCheck?: { path: string; size: number; mtimeMs: number; ok: boolean };
 
   constructor(private readonly options: CloudflareWayOptions) {
     this.platform = options.platform ?? process.platform;
@@ -351,17 +352,28 @@ export class CloudflareWay implements ConnectionWay {
     return this.options.tunnel === "quick";
   }
 
-  private downloadedTrusted(binary: string): boolean {
+  private downloadedTrusted(binary: string, force = false): boolean {
     if (!this.options.downloadedSha256 || binary !== this.options.downloadedBinary) return true;
     try {
-      return createHash("sha256").update(readFileSync(binary)).digest("hex") === this.options.downloadedSha256;
+      const info = statSync(binary);
+      if (
+        !force &&
+        this.downloadedCheck?.path === binary &&
+        this.downloadedCheck.size === info.size &&
+        this.downloadedCheck.mtimeMs === info.mtimeMs
+      ) {
+        return this.downloadedCheck.ok;
+      }
+      const ok = createHash("sha256").update(readFileSync(binary)).digest("hex") === this.options.downloadedSha256;
+      this.downloadedCheck = { path: binary, size: info.size, mtimeMs: info.mtimeMs, ok };
+      return ok;
     } catch {
       return false;
     }
   }
 
   /** The command found on `PATH`, else the downloaded one, else the given one. */
-  findBinary(): string | undefined {
+  findBinary(force = false): string | undefined {
     if (this.options.binary) return this.options.binary;
     const names = this.platform === "win32" ? ["cloudflared.exe"] : ["cloudflared"];
     const pathValue = this.options.path ?? process.env.PATH ?? "";
@@ -380,7 +392,7 @@ export class CloudflareWay implements ConnectionWay {
     if (this.options.downloadedBinary) {
       try {
         accessSync(this.options.downloadedBinary, constants.X_OK);
-        if (this.downloadedTrusted(this.options.downloadedBinary)) return this.options.downloadedBinary;
+        if (this.downloadedTrusted(this.options.downloadedBinary, force)) return this.options.downloadedBinary;
       } catch {
         // not installed yet
       }
@@ -418,7 +430,7 @@ export class CloudflareWay implements ConnectionWay {
     if (request.signal?.aborted) {
       return { ok: false, state: "failed", reason: "The start was cancelled" };
     }
-    const binary = this.findBinary();
+    const binary = this.findBinary(true);
     if (!binary) return { ok: false, state: "missing", missing: missingProgram(this.platform) };
     if (this.quick) {
       const unavailable = (this.options.websocketSupport ?? nodeWebsocketSupport)();
