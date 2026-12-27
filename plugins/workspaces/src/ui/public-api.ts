@@ -28,6 +28,7 @@ export { HarnessWorkspaceSidebarComponent } from "./components/harness-workspace
 export { DcfHarnessWorkspacesActionsComponent } from "./components/actions/actions.component";
 export { DcfHarnessWorkspacesArchiveDialogComponent } from "./components/archive-dialog/archive-dialog.component";
 export { DcfHarnessWorkspacesFilterComponent } from "./components/filter/filter.component";
+export { DcfHarnessWorkspacesFolderComponent } from "./components/folder/folder.component";
 export { DcfHarnessWorkspacesRowComponent } from "./components/row/row.component";
 export { WorkspaceSidebarHostComponent } from "./components/workspace-sidebar-host/workspace-sidebar-host.component";
 export { applyLiveNotice, noticeReadsSession } from "./helpers/workspace-session-notices";

@@ -28,8 +28,6 @@ import {
 import {
   AngularEngineKeys,
   DcfButtonComponent,
-  DcfDropdownComponent,
-  DcfDropdownItemComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
@@ -40,13 +38,13 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "@harness/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
 import { DcfHarnessWorkspacesArchiveDialogComponent } from "../archive-dialog/archive-dialog.component";
 import { DcfHarnessWorkspacesFilterComponent } from "../filter/filter.component";
+import { DcfHarnessWorkspacesFolderComponent } from "../folder/folder.component";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
@@ -72,17 +70,15 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
   imports: [
     CommonModule,
     DcfButtonComponent,
-    DcfDropdownComponent,
-    DcfDropdownItemComponent,
-    DcfEmptyStateComponent,
+        DcfEmptyStateComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
-    HarnessInnerAriaDirective,
     DcfHarnessWorkspacesArchiveDialogComponent,
     DcfHarnessWorkspacesFilterComponent,
+    DcfHarnessWorkspacesFolderComponent,
     DcfHarnessWorkspacesRowComponent,
   ],
   templateUrl: "./harness-workspace-sessions-list.component.html",
@@ -252,52 +248,6 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   }
 
   /**
-   * @description Open or close the scoped header workspace selector menu.
-   * @summary Every opening starts with an empty search field that holds the focus.
-   * @return {void}
-   * @method
-   */
-  handleToggleWorkspaceMenu(): void {
-    this.store.workspaceMenuOpen.update((open) => !open);
-    if (!this.store.workspaceMenuOpen()) return;
-    this.store.workspaceSearch.set("");
-    // The dropdown focuses its first item in the default phase of the same render; `read` runs after it.
-    afterNextRender(
-      { read: () => this.workspaceSearchInput()?.focus() },
-      { injector: this.injector }
-    );
-  }
-
-  /**
-   * @description Handle the keys of the workspace search field that the dropdown does not cover.
-   * @summary Enter picks the first match of a typed search. Home and End stay in the field, where
-   * they move the text cursor; the other keys go on to the dropdown.
-   * @param {KeyboardEvent} event - keydown event.
-   * @return {void}
-   * @method
-   */
-  handleWorkspaceSearchKeydown(event: KeyboardEvent): void {
-    if (event.key === "Home" || event.key === "End") event.stopPropagation();
-    if (event.key !== "Enter" || event.isComposing) return;
-    event.preventDefault();
-    if (this.store.workspaceSearch().trim()) this.firstWorkspaceItem()?.click();
-  }
-
-  /**
-   * @description Return from the first workspace of the list to the search field on ArrowUp.
-   * @param {KeyboardEvent} event - keydown event.
-   * @return {void}
-   * @method
-   */
-  handleWorkspaceListKeydown(event: KeyboardEvent): void {
-    if (event.key !== "ArrowUp" || event.target !== this.firstWorkspaceItem())
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.workspaceSearchInput()?.focus();
-  }
-
-  /**
    * @description Archive one session from its row menu.
    * @summary Runs the plain archive first. A 409 active-session refusal opens the
    * stop-and-archive confirmation with the activity the server reported; any
@@ -327,18 +277,6 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    */
   dismissArchiveDialog(): void {
     this.store.dismissArchiveDialog();
-  }
-
-  private workspaceSearchInput(): HTMLInputElement | null {
-    return this.host.nativeElement.querySelector<HTMLInputElement>(
-      '[data-testid="sessions-list-workspace-search"] input'
-    );
-  }
-
-  private firstWorkspaceItem(): HTMLButtonElement | null {
-    return this.host.nativeElement.querySelector<HTMLButtonElement>(
-      '[data-testid="sessions-list-workspace-menu"] [role="menuitemradio"]'
-    );
   }
 
   private focusSearchInput(): void {
