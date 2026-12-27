@@ -90,5 +90,5 @@ Keys, owned by the app catalogue: `harness.modal.close`, `harness.modal.expand`,
 ## Spec
 
 ```bash
-npm run test:frontend -- '../harness-core/ui/modal/**/*.spec.ts'
+npm run test:frontend -- '../../../plugins/core/src/ui/components/harness-modal*/**/*.spec.ts'
 ```

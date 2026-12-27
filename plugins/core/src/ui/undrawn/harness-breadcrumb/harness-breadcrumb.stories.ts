@@ -29,7 +29,7 @@ const LONG_TRAIL: HarnessBreadcrumbItem[] = [
   { id: 'root', label: 'Workspace', href: '/harness' },
   { id: 'org', label: 'Platform Engineering Organization', href: '/harness/platform' },
   { id: 'project', label: 'Harness Migration 2026 Workspace', href: '/harness/projects' },
-  { id: 'folder', label: 'src/harness-core/ui/workspace/session-activities', href: '/harness/files' },
+  { id: 'folder', label: 'plugins/core/src/ui/undrawn/session-activities', href: '/harness/files' },
   { id: 'current', label: 'Harness Session Activities Component Story', current: true },
 ];
 

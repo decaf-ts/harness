@@ -50,7 +50,7 @@ No outputs.
 
 `graph()` wins; otherwise the constructor effect calls `HarnessUiApi.graph(projectId)`.
 `effectiveView` applies `subtreeOf` for `rootTaskId`, `layout` runs `layoutGraph`
-(`src/harness-core/ui/undrawn/graph-layout.ts`, a shared helper that must stay untouched) and
+(`plugins/core/src/ui/undrawn/graph-layout.ts`, a shared helper that must stay untouched) and
 `summary` interpolates `harness.graph.miniSummary`. Node titles longer than 18 characters
 are truncated with an ellipsis; the untouched title stays in the per-node `<title>`.
 

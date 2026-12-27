@@ -36,4 +36,4 @@ lines (paths, ids) and scrolls only vertically, so its content never widens the 
 ## Spec
 
 `harness-modal-section.component.spec.ts`, run with
-`npm run test:frontend -- '../harness-core/ui/modal/**/*.spec.ts'`.
+`npm run test:frontend -- '../../../plugins/core/src/ui/components/harness-modal*/**/*.spec.ts'`.

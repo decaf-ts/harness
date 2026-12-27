@@ -81,7 +81,7 @@ Keys, owned by the app catalogue: `harness.pathInput.browse`, `loading`, `empty`
 ## Spec
 
 ```bash
-npm run test:frontend -- '../harness-core/ui/path-input/**/*.spec.ts'
+npm run test:frontend -- '../../../plugins/core/src/ui/undrawn/harness-path-input/**/*.spec.ts'
 ```
 
 `path-input-path.spec.ts` covers the path rules, `harness-path-input.component.spec.ts` the component.

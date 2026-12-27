@@ -25,7 +25,7 @@ const HERE = __dirname;
 const TOKENS = resolve(HERE, '../../theme/_tokens.scss');
 const CREDENTIALS = resolve(HERE, './theme.ts');
 const INTEGRATIONS = resolve(HERE, '../harness-scoped-integrations/theme.ts');
-const INTEGRATIONS_PAGE = resolve(HERE, '../../../../../../src/harness-core/ui/integrations/theme.ts');
+const INTEGRATIONS_PAGE = resolve(HERE, '../../../../../../plugins/projects/src/ui/components/harness-integrations/theme.ts');
 
 function read(file: string): string {
   return readFileSync(file, 'utf8');
