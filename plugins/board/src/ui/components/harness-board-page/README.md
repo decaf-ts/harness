@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Task board page of the harness screens (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders a page toolbar (project chip, source
+Task board page of the board plugin (`plugins/board/src/ui/components/harness-board-page`, entry
+`@decaf-ts/harness-board/ui`). It renders a page toolbar (project chip, source
 intake, new task), the project-scoped kanban columns and a right-hand task drawer with
 the assignee, route kind, subtask graph, activity timeline, budget and routing actions.
 The board hosts the already-ported kanban entry (`ngx-decaf-kanban-board` with the

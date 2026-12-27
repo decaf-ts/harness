@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Project catalog page of the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders a summary strip, a searchable sidebar, a
+Project catalog page of the harness workspace (`plugins/projects/src/ui/components/harness-projects-page`, entry
+`@decaf-ts/harness-projects/ui`). It renders a summary strip, a searchable sidebar, a
 responsive project card grid, an activity table and a project inspector, plus one on-demand
 create/edit dialog with the inline workspace reassign confirmation. Styling comes from
 `harnessProjectsPageTheme` (`theme.ts`); the component implements `IDecafComponent`, carries

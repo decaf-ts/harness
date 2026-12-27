@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Block palette of the harness workflow editor (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders the nine `BLOCK_PALETTE` entries grouped by
+Block palette of the harness workflow editor (`plugins/studio-workflows/src/ui/components/harness-block-palette`, entry
+`@decaf-ts/harness-studio-workflows/ui`). It renders the nine `BLOCK_PALETTE` entries grouped by
 block class and emits the chosen `BlockKind`; it fetches nothing, persists nothing and holds no
 state beyond the shared `IDecafComponent` surface and the media-driven dark class. Styling comes
 from `harnessBlockPaletteTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
@@ -39,7 +39,7 @@ No inputs select or reorder the entries; the palette always renders all nine.
 
 ## `BLOCK_PALETTE`
 
-`BLOCK_PALETTE` lives in `src/harness-ui/api/types.ts` and is not changed by this component.
+`BLOCK_PALETTE` lives in `plugins/core/src/ui/api/types.ts` and is not changed by this component.
 Each entry is `{ kind, class, labelKey, descriptionKey }`; the rendering order is the declared
 order: `trigger`, `llm`, `agent`, `human`, `command`, `branch`, `parallel`, `merge`, `notify`.
 

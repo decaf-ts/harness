@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Memory-skill management surface for the harness `memory` plugin (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders the discovered memory-backed skills with
+Memory-skill management surface for the harness `memory` plugin (`plugins/memory/src/ui/components/harness-memory-skills`, entry
+`@decaf-ts/harness-memory/ui`). It renders the discovered memory-backed skills with
 Rename, Merge and History actions, a live **before/after link-rewrite preview**, the
 scope/eval/evolution/root confirmation gates, an evolution opt-out badge, the custom skill
 root form and the reversible history ledger with undo. Presentation-only: the host supplies

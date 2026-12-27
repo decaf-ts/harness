@@ -124,6 +124,7 @@ const BROKEN: [Rule, string, Files][] = [
   ["ui-backend", "ui to backend", { [`${P}/src/ui/shell.ts`]: 'import type { Row } from "../backend/service";' }],
   ["ui-backend", "ui to the backend of another package", { [`${P}/src/ui/shell.ts`]: 'export * from "@decaf-ts/harness-git/backend";' }],
   ["ui-backend", "backend to ui", { [`${P}/src/backend/service.ts`]: 'import { x } from "../ui/shell.js";' }],
+  ["ui-frontend", "ui to frontend", { [`${P}/src/ui/shell.ts`]: 'import { AppRoutes } from "../../../../src/frontend/src/app/AppRoutes";' }],
   ["agents", "no file", { [`${P}/AGENTS.md`]: undefined }],
   ["shell", "no file", { ...wiredTo("ui/shell.ts", "ui/plugin.ts"), [`${P}/src/ui/shell.ts`]: undefined }],
   ["plugin", "no file", { [`${P}/src/ui/plugin.ts`]: undefined }],

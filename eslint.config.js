@@ -52,6 +52,7 @@ const uiBackendBoundary = [
   { regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)" },
   { group: ["@decaf-ts/harness-*/backend"] },
 ];
+const uiFrontendBoundary = [{ regex: "^(?:\\.\\./)+(?:src/)?frontend(?:/|$)" }];
 const uiBoundaryMessage =
   "src/ui may import only plugin shared/ui entries, @decaf-ts/harness/shared and external packages";
 
@@ -243,9 +244,14 @@ export default [
   {
     files: ["src/ui/agent/**/*.ts"],
     rules: {
-      "no-restricted-imports": uiBoundaryRule(uiBackendBoundary),
+      "no-restricted-imports": uiBoundaryRule([...uiBackendBoundary, ...uiFrontendBoundary]),
     },
   },
+  boundaryBlock(
+    "plugins/*/src/ui/**/*.ts",
+    uiFrontendBoundary,
+    "plugin ui may import only its own shared/ui entries, the core UI entries and external packages, never src/frontend"
+  ),
   {
     files: ["src/ui/stories/**/*.ts", "src/ui/testing/**/*.ts"],
     rules: {

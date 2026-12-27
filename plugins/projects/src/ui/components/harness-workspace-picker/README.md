@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Workspace picker of the harness project screens (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It replaces the free-text workspace input with a
+Workspace picker of the harness project screens (`plugins/projects/src/ui/components/harness-workspace-picker`, entry
+`@decaf-ts/harness-projects/ui`). It replaces the free-text workspace input with a
 searchable, validated `ngx-decaf-select` backed by the registered workspace list: an empty
 "no workspace" option, one option per registered workspace rendered as `title — path`, and
 an explicit invalid option plus status hint when the stored id is not registered. The

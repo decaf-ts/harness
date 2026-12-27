@@ -6,7 +6,7 @@ touching the component internals.
 ## What it is
 
 Sidebar **Recoverable** group for interrupted sessions in the harness Sessions screen
-(`src/harness-ui`, entry `@decaf-ts/for-angular/harness-ui`). It lists every session the
+(`plugins/session-auto-resume/src/ui/components/harness-recoverable-group`, entry `@decaf-ts/harness-session-auto-resume/ui`). It lists every session the
 server marked `awaiting-decision` with an `interrupted` badge so a user landing on Sessions
 can still find them even when the inline chat card is not on screen. Purely
 presentational: the host supplies the undecided items (from the shared

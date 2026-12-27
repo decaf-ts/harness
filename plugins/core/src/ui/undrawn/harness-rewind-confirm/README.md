@@ -6,7 +6,7 @@ touching the component internals.
 ## What it is
 
 Presentational confirmation dialog for retracting a chat message (rewind) in the harness
-chat surfaces (`src/harness-ui`, entry `@decaf-ts/for-angular/harness-ui`). It renders over
+chat surfaces (`plugins/core/src/ui/undrawn/harness-rewind-confirm`, entry `@decaf-ts/harness-core/ui`). It renders over
 the host page with a backdrop, names the fork boundary, the child session, the archived
 source and the running-turn outcome, and emits the accept/dismiss intent. It never calls the
 rewind route itself. Styling comes from `harnessRewindConfirmTheme` (`theme.ts`); the

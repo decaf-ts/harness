@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Rich decision cards for the harness chat transcript (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). Each decision renders as one card that states the
+Rich decision cards for the harness chat transcript (`plugins/core/src/ui/undrawn/harness-decisions`, entry
+`@decaf-ts/harness-core/ui`). Each decision renders as one card that states the
 question, lists its options with consequence and estimate text, marks the recommendation and
 the recorded choice, and — while pending — offers one-click choose / discuss actions. Settled
 cards are read-only and auditable. Purely presentational: the host supplies decisions and
@@ -137,5 +137,5 @@ npm run test:fast -- --include='**/harness-decisions*.spec.ts'
 
 `harness-decisions.component.spec.ts` proves the empty/pending/settled behaviors, the A/B/C
 badges, both outputs, every theme slot and map key through the DOM, the `IDecafComponent`
-surface and the dark palette reaction; `src/stories/harness-ui/harness-decisions.stories.spec.ts`
+surface and the dark palette reaction; `plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.stories.spec.ts`
 proves the story contract.

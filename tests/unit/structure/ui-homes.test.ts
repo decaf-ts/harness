@@ -115,14 +115,16 @@ describe("ui homes", () => {
   });
 
   it("nothing names the entries of the old place", () => {
-    const old = ["@harness/" + "ui", "@harness/" + "files", "src/ui/" + "harness", "src/ui/" + "files"];
+    const old = ["@harness/" + "ui", "@harness/" + "files", "src/ui/" + "harness", "src/ui/" + "files", "src/" + "harness-ui"];
     const pattern = new RegExp(old.join("|"));
     const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => /\.(ts|mjs|js|json|css|scss|html|md)$/.test(file) && existsSync(join(ROOT, file)))
       .filter((file) => !/^(upstream\/|node_modules\/)/.test(file))
       .filter((file) => !/^workdocs\/ai\/(reports|specs|artifacts|analisys|tasks)\//.test(file))
-      .filter((file) => !["tests/unit/frontend/harness-ui/moved-folders.json", "tests/unit/frontend/harness-ui/chat-moved-folders.ts", "tests/unit/frontend/harness-ui/b1-standards.test.ts"].includes(file));
+      .filter((file) => !["tests/unit/frontend/harness-ui/moved-folders.json", "tests/unit/frontend/harness-ui/chat-moved-folders.ts", "tests/unit/frontend/harness-ui/b1-standards.test.ts", "tests/unit/frontend/harness-ui/b3-standards.test.ts"].includes(file))
+      // The library-copy skills keep the library repository's own paths.
+      .filter((file) => !file.startsWith("workdocs/ai/skills/decaf-"));
     expect(files.length).toBeGreaterThan(200);
     expect(files.filter((file) => pattern.test(read(file))).sort()).toEqual([]);
   });

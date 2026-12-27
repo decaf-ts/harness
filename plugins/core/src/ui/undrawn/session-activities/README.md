@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-One collapsible **Activities** group for the harness Session panel (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). Sections arrive already projected from `session-activity`
+One collapsible **Activities** group for the harness Session panel (`plugins/core/src/ui/undrawn/session-activities`, entry
+`@decaf-ts/harness-core/ui`). Sections arrive already projected from `session-activity`
 contributions; the component renders the enabled, non-empty ones in order, each with a live count
 and its items. It never fetches or writes: the host owns the data. Styling comes from
 `harnessSessionActivitiesTheme` (`theme.ts`); the component implements `IDecafComponent`, carries

@@ -58,10 +58,7 @@ export const movedOutOf = (folder: string): string[] =>
  */
 export function baselineOfCommit(git: (args: string[]) => string, commit: string, folder: string): string {
   const baseline = baselineOf(folder);
-  const recorded = MOVED[folder];
-  if (recorded) {
-    const files = git(["ls-tree", "-r", "--name-only", commit, "--", recorded]).split("\n").filter(Boolean);
-    expect(files.length, `${folder}: ${recorded} has no files at ${commit}`).toBeGreaterThan(0);
-  }
+  const files = git(["ls-tree", "-r", "--name-only", commit, "--", baseline]).split("\n").filter(Boolean);
+  expect(files.length, `${folder}: ${baseline} has no files at ${commit}`).toBeGreaterThan(0);
   return baseline;
 }

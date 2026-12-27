@@ -9,7 +9,7 @@ const BASE_COMMIT = "11ac144";
 
 /** The plan table moved into the chat plugin: its base is the folder it left. */
 const PLAN_TABLE = "plugins/chat/src/ui/components/plan-table";
-const atBase = (folder: string): string => (folder === PLAN_TABLE ? "plugins/core/src/ui/undrawn/harness-plan-table" : folder);
+const atBase = (folder: string): string => (folder === PLAN_TABLE ? "src/ui/harness/chat/harness-plan-table" : folder);
 
 const B3_FOLDERS = [
   PLAN_TABLE,

@@ -5,8 +5,8 @@ component internals.
 
 ## What it is
 
-The workflow editor canvas of the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It loads the workflow list and the agent profiles, edits one
+The workflow editor canvas of the harness workspace (`plugins/studio-workflows/src/ui/components/harness-workflow-canvas`, entry
+`@decaf-ts/harness-studio-workflows/ui`). It loads the workflow list and the agent profiles, edits one
 `WorkflowDocument` through the block palette, the stage, the edge editor and the block inspector,
 and drives validate/save/publish/run/resume against `HarnessUiApi`. Styling comes from
 `harnessWorkflowCanvasTheme` (`theme.ts`); the component implements `IDecafComponent`, carries

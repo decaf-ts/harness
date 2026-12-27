@@ -6,7 +6,7 @@ touching the component internals.
 ## What it is
 
 The inline recovery card for interrupted sessions (P1-3 / D3) of the harness Session screen
-(`src/harness-ui`, entry `@decaf-ts/for-angular/harness-ui`). It lists the sessions the last
+(`plugins/session-auto-resume/src/ui/components/harness-recovery-card`, entry `@decaf-ts/harness-session-auto-resume/ui`). It lists the sessions the last
 crash or restart interrupted, shows the settle/crash-loop state and the effective
 `resume|ask|off` policy, and offers per-row Resume/Dismiss plus Resume all / Dismiss all and
 earlier-run acknowledgement. Purely presentational: the host supplies the plugin's

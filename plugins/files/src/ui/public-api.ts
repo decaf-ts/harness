@@ -128,6 +128,9 @@ export type {
   MatchRange,
 } from "./helpers/tree";
 export { AtFileComposerComponent } from "./undrawn/at-file-composer/at-file-composer.component";
+export { AtFileService } from "./undrawn/AtFileService";
+export { AT_FILE_EN, AT_FILE_NAMESPACE, AT_FILE_PT } from "./undrawn/at-file-locales";
+export type { AtFileKey } from "./undrawn/at-file-locales";
 export { AtFileDockComponent } from "./undrawn/at-file-dock/at-file-dock.component";
 export { AtFilePickerComponent } from "./undrawn/at-file-picker/at-file-picker.component";
 export { AtFileSettingsComponent } from "./undrawn/at-file-settings/at-file-settings.component";

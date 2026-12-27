@@ -343,8 +343,19 @@ describe("src-boundaries import rules", () => {
     expect(await linted("src/ui/agent/probe.ts", "../../backend/core/errors")).toBe(
       true
     );
+    expect(await linted("src/ui/agent/probe.ts", "../../frontend/src/app/AppRoutes")).toBe(
+      true
+    );
     expect(await linted("src/ui/agent/probe.ts", "@decaf-ts/harness-chat/ui")).toBe(
       false
     );
+    // Plugin packages have an ESLint config of their own, so the root block is proven with the root
+    // config pinned; `plugin-structure.test.ts` proves the same boundary for every plugin.
+    expect(
+      await restricted(
+        "plugins/board/src/ui/plugin.ts",
+        'import { AppRoutes } from "../../../../src/frontend/src/app/AppRoutes";'
+      )
+    ).toBe(true);
   });
 });

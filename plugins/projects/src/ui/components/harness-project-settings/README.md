@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Settings section for one selected project of the harness project screens (`src/harness-ui`,
-entry `@decaf-ts/for-angular/harness-ui`). It shows a read-only summary (workspace, branch,
+Settings section for one selected project of the harness project screens (`plugins/projects/src/ui/components/harness-project-settings`,
+entry `@decaf-ts/harness-projects/ui`). It shows a read-only summary (workspace, branch,
 visibility, description) and reveals a single collapsible edit panel for the mutable
 settings: description, default git branch, linked workspace and visibility. It hosts the
 scoped credentials and scoped integrations panels of the selected project. Styling comes

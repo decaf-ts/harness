@@ -2,7 +2,7 @@
  * @module stories/utils/harness-story-data
  * @description Deterministic rich fake harness data and reusable input presets for harness-ui stories.
  * @summary Built on the framework-agnostic `createHarnessApi` fake and the data builders from
- * `src/harness-ui/testing/harness-fixtures.ts`, this module supplies Storybook stories with rich,
+ * `src/ui/testing/harness-fixtures.ts`, this module supplies Storybook stories with rich,
  * deterministic board, task, project, workspace, workflow, hierarchy, agent, credential,
  * integration and usage data, two scenario input presets (`ops` and `hr`) for the pure harness
  * stories, and the providers a story needs to mount a harness component.

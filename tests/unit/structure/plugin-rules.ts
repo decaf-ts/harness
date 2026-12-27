@@ -16,6 +16,7 @@ export const RULES = {
   "table-place": "@table only in a models folder",
   "shared-import": "shared/ imports no Angular, NestJS nor Node module, and nothing of ui/ or backend/",
   "ui-backend": "ui/ and backend/ do not import each other",
+  "ui-frontend": "ui/ does not import src/frontend",
   agents: "an AGENTS.md when there is src/ui",
   shell: "src/ui/shell.ts, the light entry",
   plugin: "src/ui/plugin.ts, the class of the plugin",
@@ -392,6 +393,8 @@ export function checkPlugins(files: ReadonlyMap<string, string>): Problem[] {
           add("shared-import", id, file, line, key, `${from}: both sides load shared/, move what needs it to backend/ or ui/, and a type both need to shared/`);
         if ((side === "ui" && target === "backend") || (side === "backend" && target === "ui"))
           add("ui-backend", id, file, line, key, `${from}: put what both sides need in shared/`);
+        if (side === "ui" && /^(?:\.\.\/)+(?:src\/)?frontend(?:\/|$)/.test(from))
+          add("ui-frontend", id, file, line, key, `${from}: the application imports the plugin UI, never the reverse`);
         const whole = from.startsWith(".") ? FILE_ROOT.test(posix.join(posix.dirname(path), from)) : PACKAGE_ROOT.test(from);
         if (whole && (side === "shared" || side === "ui")) {
           const name = from.startsWith(".") ? "@decaf-ts/harness-<id>" : from;

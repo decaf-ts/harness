@@ -5,8 +5,8 @@ component internals.
 
 ## What it is
 
-The kind-specific editor of one workflow block (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders only the fields the bound block needs and emits
+The kind-specific editor of one workflow block (`plugins/studio-workflows/src/ui/components/harness-block-inspector`, entry
+`@decaf-ts/harness-studio-workflows/ui`). It renders only the fields the bound block needs and emits
 patch and remove events; it never fetches or persists. Styling comes from
 `harnessBlockInspectorTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
 `@Dynamic()` and OnPush, and follows the media service's dark palette.
