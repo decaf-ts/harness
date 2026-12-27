@@ -12,6 +12,7 @@ const ROOT = resolve(__dirname, "../../..");
 
 /** The links of `evidence/MAP.md`, as `from -> to`. */
 const ALLOWED = new Set([
+  "agents -> chat", // slice 7b of the agents plan: the chat's agent source, bound through the chat light entry
   "browser -> side-panel",
   "chat -> gen-ui",
   "files -> chat", // only in undrawn/at-file-composer: the wrapper of the chat composer

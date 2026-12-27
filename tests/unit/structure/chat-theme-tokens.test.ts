@@ -15,6 +15,7 @@ const SCOPE = [CHAT, "plugins/workspaces/src/ui/components/chat"];
 
 /** Slots drawn as a circle or a bar, by `<component>.<slot>`: they keep `rounded-full`. */
 const ROUND: Record<string, string> = {
+  "at-file-picker.initials": "initials avatar circle (agents plan: the initials stand in for the avatar)",
   "message.avatar": "avatar",
   "context-meter.box": "ring",
   "attachment-preview.removeButton": "round icon button",
