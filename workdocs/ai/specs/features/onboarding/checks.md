@@ -1,0 +1,251 @@
+# First-run onboarding - checks
+
+Build: `npx tsc -p tsconfig.json --noEmit`; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`; `npx eslint plugins/core plugins/providers plugins/workspaces src/backend/plugins src/frontend/src/app`
+Run lib: `(cd "$(DECAF_LIB_SYNC_RESOLVE_ONLY=1 bash bin/lib-sync.sh)" && NO_COLOR=1 npm run test:fast -- --include='**/crud-wizard.component.spec.ts')`
+Run server: `npx vitest run tests/unit/plugins/core/general-settings.test.ts tests/unit/plugins/plugin-onboarding.test.ts plugins/providers/tests/unit/connection-test.test.ts tests/unit/structure/onboarding.test.ts --reporter=verbose`
+Run window: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/**/onboarding*.spec.ts'`
+Run provider: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/providers/src/ui/**/onboarding*.spec.ts'`
+Run workspace: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/onboarding*.spec.ts' '../../../plugins/workspaces/src/ui/**/folder-browser*.spec.ts' '../../../plugins/workspaces/src/ui/**/harness-new-workspace-dialog*.spec.ts'`
+Run first: `NO_COLOR=1 npm run test:frontend -- '**/onboarding.guard.spec.ts' '**/main.component.spec.ts'`
+Run path: `npx vitest run tests/integration/server/onboarding.test.ts --reporter=verbose`
+Plan: `.specs/features/onboarding/plan.md`
+
+A test that does not exist yet is written by its slice, in the file and with the title given here. One run at a time, from the root. No proof uses a real key, a real provider or a real CLI: the providers are answered by a local server, `claude` by the program of test that `tests/integration/server/cli-provider.*` already has.
+
+A `browser` proof is a picture of the running application at the size of the drawing, saved beside it as `<picture>.running.png` and compared item by item. The other widths, the dark palette and the English of each state are looked at too, by the list of the prompt of the slice; those pictures are not kept.
+
+The drawings show the three steps together, and slices S1 to S3 do not have them all. There a `browser` proof compares the content of the step (from its title to the last field or row, the extra button and the status line) and leaves out the bar, Back, Skip and the words of Next. The `.running.png` files that count are the ones S4 takes, of all the states, with the three steps; the checks with a `browser` proof are closed only then.
+
+57 checks in 5 slices · 4 one-way doors · 0 open, of which 0 block
+
+## Checks
+
+### S0 - The library takes the actions of a step
+
+**C1** - An element with `wizardActions` is between Back and Next on the first, a middle and the last page (AC 1)
+Proof: run lib | ✓ draws the projected actions between back and next
+
+**C2** - With nothing projected the row has exactly the two buttons it had (AC 2)
+Proof: run lib | ✓ keeps the row as it was with nothing projected
+
+**C3** - The link and the types of the library in this repository (AC 3)
+Proof: `test -L node_modules/@decaf-ts/for-angular && grep -q CRUD_WIZARD_PAGE_CHANGE_HANDLER angular-lib/types/decaf-ts-for-angular.d.ts && grep -rq wizardActions angular-lib/fesm2022`
+
+### S1 - The window and the plugins
+
+**C4** - `/onboarding` draws the brand, one bar for each step, title, text, language and theme, and neither menu nor header (AC 4)
+Proof: browser - open `/onboarding` on a new server, reach the step Plugins, look at the whole window
+
+**C5** - Three panels registered out of order give three pages by `order`; one whose plugin is off gives none (AC 5)
+Proof: run window | ✓ one page for each panel by order
+
+**C6** - 0 files of `plugins/core/src/ui/**/onboarding*` have, in quotes, the id or the package of another plugin (`HARNESS_PROVIDERS_API` is a contract of the core and may be there), and 0 files copy the template of the wizard (AC 5, 6)
+Proof: run server | ✓ the window names no plugin and copies no wizard
+
+**C7** - `complete()` runs once for two presses, in the injector of the plugin; `false` and a rejection keep the page and what was typed; `true` moves (AC 7)
+Proof: run window | ✓ the step decides whether the page moves
+
+**C8** - While it waits, Back and Next are disabled and the content is `inert` (AC 7)
+Proof: run window | ✓ nothing can be changed while a step works
+
+**C9** - After a move the focus is on the region of the content, named by the title; the three names are in the accessibility tree and one has `aria-current="step"` (AC 8)
+Proof: run window | ✓ focus and names of the steps
+
+**C10** - Choosing English changes title, buttons and content, keeps a typed value, and calls `saveGeneral` with `language: "en"` (AC 9)
+Proof: run window | ✓ language keeps what was typed
+
+**C11** - Choosing dark calls `ThemeModeService.setMode("dark")` and the class of the palette is on the document (AC 10)
+Proof: run window | ✓ theme applies at once
+
+**C12** - The step matches `design/pictures/10-plugins-1440-light.png` (AC 11)
+Proof: browser - open the step on a new server, save `10-plugins-1440-light.running.png`
+
+**C13** - A plugin with no block is not listed; an information one that is off is not listed; both lists are in the order of the manifests (AC 11)
+Proof: run window | ✓ lists what the manifests declare
+
+**C14** - The manifests of the repository declare exactly the 12 information and 8 optional plugins of the plan, 3 of them ticked, each with both languages within the limits (AC 12)
+Proof: run server | ✓ manifests of the onboarding
+
+**C15** - The texts of browser, voice and remote say download, the one of office says LibreOffice, in both languages, and the other four neither (AC 13)
+Proof: run server | ✓ a plugin that downloads says so
+
+**C16** - Switches at the start: off and `selected` is on; off and not `selected` is off; on is on; after `done`, off and `selected` is off (AC 14)
+Proof: run window | ✓ what the switches start with
+
+**C17** - Moving a switch makes no request (AC 15)
+Proof: run window | ✓ a switch is only a choice
+
+**C18** - Next asks for the plugins that differ and no other, one at a time (AC 16)
+Proof: run window | ✓ turns on only what differs, one at a time
+
+**C19** - The plugin in progress matches `design/pictures/11-plugins-busy-1440-light.png` (AC 16)
+Proof: browser - hold the answer of the second plugin, save `11-plugins-busy-1440-light.running.png`
+
+**C20** - One refused: the others are done, the page stays, the reason is under that row; Next asks only for it; the switch put back moves the page with no request (AC 17)
+Proof: run window | ✓ a refused plugin holds the page
+
+**C21** - The refused plugin matches `design/pictures/12-plugins-refused-1440-light.png` (AC 17)
+Proof: browser - make the server refuse one, save `12-plugins-refused-1440-light.running.png`
+
+**C22** - A block with no `title.en`, with a text of 200 characters, that is a list, or empty is absent, the plugin loads, and there is one warning with its name (AC 18)
+Proof: run server | ✓ ignores an invalid onboarding block
+
+**C23** - `""`, `done` and `workspaces.onboarding` are stored and read back after a restart; `Step 2`, `../x`, 65 characters and a number are refused with 400 and store nothing; a device with limited access gets 403; an old row reads `""` (AC 19)
+Proof: run server | ✓ progress of the onboarding
+
+**C24** - At 390 the step matches `design/pictures/10-plugins-390-light.png`, with no horizontal scroll (AC 20)
+Proof: browser - touch screen of 390x844, save `10-plugins-390-light.running.png`
+
+**C25** - In dark the step matches `design/pictures/10-plugins-1440-dark.png` (AC 21)
+Proof: browser - choose the dark theme below the card, save `10-plugins-1440-dark.running.png`
+
+**C26** - In English the step matches `design/pictures/10-plugins-en-1440-light.png` (AC 22)
+Proof: browser - choose English below the card, save `10-plugins-en-1440-light.running.png`
+
+**C27** - `GET /plugins` of a real server gives the block of the voice plugin, which is off; with a credential configured and none sent, 401 (AC 23)
+Proof: run path | ✓ plugins that are off say how they are shown
+
+### S2 - The default provider
+
+**C28** - While Claude Code is asked, the step matches `design/pictures/01-provider-checking-1440-light.png` and the option of the key can be chosen (AC 24)
+Proof: browser - hold the answer of `GET /cli`, save `01-provider-checking-1440-light.running.png`
+
+**C29** - Installed and signed in: chosen, turned on, models read, the first one chosen; with another option already chosen, nothing is turned on (AC 25)
+Proof: run provider | ✓ chooses Claude Code when it is ready
+
+**C30** - Ready matches `design/pictures/02-provider-cli-ready-1440-light.png` (AC 25)
+Proof: browser - the program of test signed in, save `02-provider-cli-ready-1440-light.running.png`
+
+**C31** - Absent matches `design/pictures/03-provider-cli-absent-1440-light.png`; Copy copies the command (AC 26)
+Proof: browser - a `PATH` with no program, press Copy, save `03-provider-cli-absent-1440-light.running.png`
+
+**C32** - Signed out matches `design/pictures/04-provider-cli-signed-out-1440-light.png` (AC 27)
+Proof: browser - the program of test signed out, save `04-provider-cli-signed-out-1440-light.running.png`
+
+**C33** - Absent, signed out, to renew, no answer and no model each give their text and cannot be chosen; "Check again" asks again and, once ready, chooses it (AC 26, 27)
+Proof: run provider | ✓ states of Claude Code
+
+**C34** - Empty name, address and key and an address with a user mark their fields, focus the first and call nothing, by Test and by Next (AC 28)
+Proof: run provider | ✓ required fields before any call
+
+**C35** - The empty key matches `design/pictures/05-provider-key-empty-1440-light.png` (AC 28)
+Proof: browser - press Test with no key, save `05-provider-key-empty-1440-light.running.png`
+
+**C36** - The test sends address, type and key to `POST /providers/models` and nothing else is called; one model is chosen, two are not; no list gives a text field (AC 29)
+Proof: run provider | ✓ the test stores nothing
+
+**C37** - Testing and connected match `design/pictures/06-provider-testing-1440-light.png` and `design/pictures/08-provider-connected-1440-light.png` (AC 29)
+Proof: browser - a local provider that waits and then lists 214 models, save `06-provider-testing-1440-light.running.png` and `08-provider-connected-1440-light.running.png`
+
+**C38** - Each of the 5 reasons gives its own text (AC 30)
+Proof: run provider | ✓ one text for each reason
+
+**C39** - The refused test matches `design/pictures/07-provider-refused-1440-light.png` (AC 30)
+Proof: browser - a local provider that answers 401, save `07-provider-refused-1440-light.running.png`
+
+**C40** - `listProviderModels` gives `status` 401, 403 and 500, `timedOut`, and neither when the address is not reached; an address with a user is refused with 400; the key is in no field of the answer; a device with limited access gets 403 on the route, as today (AC 30, 34)
+Proof: run server | ✓ the listing says why it failed
+Proof: `npx vitest run tests/integration/server/remote-device-routes.test.ts`
+
+**C41** - A change of address, type or key drops the test, its models and an answer on its way (AC 31)
+Proof: run provider | ✓ a change drops the test
+
+**C42** - Next with no test runs it and stays; with the test and no model it stays and marks the model (AC 32)
+Proof: run provider | ✓ next asks for what is missing
+
+**C43** - Order of the calls of Next: store off, test the model, turn on, set the default, turn Claude Code off when this window turned it on; the chosen model is first and the only one on; a refused model stops after the test, and the next attempt is a `PUT` of the same id; "Back to Settings" also turns off a Claude Code turned on here (AC 33, 35)
+Proof: run provider | ✓ stores, tests, turns on, sets the default
+
+**C44** - The saving state matches `design/pictures/09-provider-saving-1440-light.png` (AC 33)
+Proof: browser - hold the answer of the model, save `09-provider-saving-1440-light.running.png`
+
+**C45** - On a real server: after a refused model `GET /ai/providers` has no provider and `GET /providers` one, off; after a good one the default is it; the key is in no file of the data folder outside the encrypted store, in no log line, in no answer, and in neither storage of the browser nor the state of the step after the save (AC 33, 34)
+Proof: run path | ✓ the key is stored once and a refused provider is not offered
+Proof: run provider | ✓ the key does not outlive the save
+
+**C46** - With a provider stored, the step starts from the default, shows no key, says that one is kept, tests with the id of the provider and changes it, without turning it off first; one stored and off is picked up after a reload, with a `PUT` and no `POST` (AC 36)
+Proof: run provider | ✓ starts from the provider that exists
+
+### S3 - The first workspace
+
+**C47** - The name follows the folder until it is typed; with no folder nothing is called and the field is marked and focused; the empty, filled and choosing states match `design/pictures/13-workspace-empty-1440-light.png`, `design/pictures/14-workspace-filled-1440-light.png` and `design/pictures/15-workspace-choosing-1440-light.png` (AC 37)
+Proof: run workspace | ✓ the name follows the folder
+Proof: browser - the three states, save `13-workspace-empty-1440-light.running.png`, `14-workspace-filled-1440-light.running.png` and `15-workspace-choosing-1440-light.running.png`
+
+**C48** - Create stores the mode, then creates, then gives `/workspace/<id>`; a folder that is a workspace gives its id; Skip stores and creates nothing and gives the workspace in use or `/home` (AC 38, 40)
+Proof: run workspace | ✓ creates or skips
+
+**C49** - 403, 400 and 500 give their texts under the field and keep what was typed; the first matches `design/pictures/16-workspace-refused-1440-light.png` (AC 39)
+Proof: run workspace | ✓ says why the folder was refused
+Proof: browser - type `/etc`, save `16-workspace-refused-1440-light.running.png`
+
+**C50** - The mode starts at the stored one, or `edits`; the text below follows the choice; the 4 modes have the names of the chat (AC 41)
+Proof: run workspace | ✓ the approval mode starts right
+
+**C51** - The specs of the dialog pass without a change of what they assert, and both screens draw the one component (AC 42)
+Proof: run workspace | ✓ the dialog draws the shared folder browser
+
+### S4 - The first start
+
+**C52** - Table-driven over 7 cases. Empty and no provider opens the window; empty and a provider, `done` with no provider, settings unreadable, providers unreadable, and no `required` step on open Home; a stored step opens the window with a provider listed too. With `done` no provider is asked for (AC 43, 44, 45, 46, 47)
+Proof: run first | ✓ when the window opens
+
+**C53** - It starts at the stored step, and at the first with an id that no panel has; the first id is stored before `complete()` of the first step, each next one when its page is shown by Next, none by Back (AC 45, 48)
+Proof: run window | ✓ where it continues and what it stores
+
+**C54** - Progress refused with 403 leads to Home, which does not lead back to the window in the same page load (AC 47)
+Proof: run window | ✓ never holds a person who cannot store
+
+**C55** - `done` is stored before the address changes, when finished and when skipped; refused, the page stays with its text and the next press tries again, creating no second workspace (AC 49)
+Proof: run window | ✓ done is stored before leaving
+
+**C56** - The row of Settings opens the window at step 1, "Back to Settings" goes back, and nothing about progress is stored; it matches `design/pictures/17-reopened-1440-light.png` (AC 50)
+Proof: run first | ✓ the row of settings opens it again
+Proof: browser - press Open in Settings, General, save `17-reopened-1440-light.running.png`
+
+**C57** - On a new server with an empty data folder: the three steps end in the chat of the new workspace, which has the default provider; after a restart `/` opens Home; closed at step 2, `/` opens step 2 (AC 51)
+Proof: run path | ✓ what the three steps store survives a restart
+Proof: walk - the whole path in the browser on the demo server, once with the program of test and once with the local provider, a restart, and once closing at step 2
+
+## Coverage
+
+| Set (size) | Member -> proof | Unproven |
+| --- | --- | --- |
+| `PUT /general-settings` statuses (3) | 200 C23 · 400 C23 · 403 C23 | - |
+| `GET /plugins` statuses (2) | 200 C27 · 401 C27 | - |
+| `POST /providers/models` statuses (3) | 200 C40 · 400 C40 · 403 C40 | - |
+| one-way doors (4) | progress C23 · step of a plugin C7 · block of the manifest C22 · region of the library C1 | - |
+| values of `onboarding` (4) | empty C52 · step C52 · done C52 · unknown step C53 | - |
+| hooks of a step (4) | complete C7 · action C36 · status C37 · leave C48 | - |
+| states of Claude Code (7) | asking C28 · ready C29 · absent C33 · signed out C33 · to renew C33 · no answer C33 · no model C33 | - |
+| reasons of a refused test (5) | C38, table-driven over all 5 | - |
+| kinds of model list (3) | one C36 · many C36 · none given C36 | - |
+| optional plugins (8) | C14, table-driven over all 8 | - |
+| information plugins (12) | C14, table-driven over all 12 | - |
+| reasons of a refused folder (3) | 403 C49 · 400 C49 · other C49 | - |
+| approval modes (4) | C50, table-driven over all 4 | - |
+| gestures of the window (6) | Next C7 · Back C9 · language C10 · theme C11 · Skip C48 · Back to Settings C56 | - |
+| gestures of step 1 (6) | choose C33 · Check again C33 · Copy C31 · Test C36 · type a field C41 · choose a model C42 | - |
+| gestures of step 2 (1) | switch C17 | - |
+| gestures of step 3 (4) | Choose C47 · Use this folder C47 · type C47 · choose the mode C50 | - |
+| states drawn (17) | 01 C28 · 02 C30 · 03 C31 · 04 C32 · 05 C35 · 06 C37 · 07 C39 · 08 C37 · 09 C44 · 10 C12 · 11 C19 · 12 C21 · 13 C47 · 14 C47 · 15 C47 · 16 C49 · 17 C56 | - |
+
+## Swept
+
+- validation: C22, C23, C34
+- failure modes: C20, C38, C43, C49, C54, C55
+- idempotency: C7, C43, C48, C55
+- authorization: C23, C27, C40, C54
+- concurrency: C7, C41
+- data lifecycle: C23, C45, C57
+- dependency failure: C33, C38, C52
+- state transitions: C7, C52, C53, C55, C57
+- observability: C22, C45
+
+## Handoff
+
+- **Settled mid-build:** none
+- **Dispatched:** none
+- **Boundary:** none
+- **Abandoned:** none
+- **Walked:** none
