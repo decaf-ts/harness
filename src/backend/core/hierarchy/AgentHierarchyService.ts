@@ -811,17 +811,17 @@ export class AgentHierarchyService extends Service {
    *   participant AR as AgenticRunService
    *   C->>HC: create({ rootAgentId, nodes })
    *   activate HC
-   *   HC->>AP: get(agentProfileId) for each referenced agent
+   *   HC->>AP: runtimeOf(agentProfileId) for each referenced agent
    *   activate AP
-   *   AP-->>HC: AgentProfileView
+   *   AP-->>HC: AgentRuntime
    *   deactivate AP
    *   HC-->>C: AgentHierarchyView
    *   deactivate HC
    *   C->>HC: resolve(hierarchyId)
    *   activate HC
-   *   HC->>AP: get(agentProfileId) per node
+   *   HC->>AP: runtimeOf(agentProfileId) per node
    *   activate AP
-   *   AP-->>HC: AgentProfileView
+   *   AP-->>HC: AgentRuntime
    *   deactivate AP
    *   HC-->>C: ResolvedAgentHierarchy
    *   deactivate HC

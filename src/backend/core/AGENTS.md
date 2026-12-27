@@ -357,8 +357,9 @@ values only.
 ## Agent runtime invariants
 
 - `Session.agentProfileId` and `Session.agentRevision` are written by
-  `createSession` (and carried by a fork) and never changed. A conversation with
-  an agent asks `AgentProfileService.runtimeOf` at the start of every turn for
+  `createSession` (and carried by a fork) and never changed; `POST /sessions`
+  reads neither, nor the parent or the origin. A conversation with an agent asks
+  `AgentProfileService.runtimeOfSession` at the start of every turn for
   its text, model, reserves, effort, output limit, tools, skills, approval
   mode and memory switch; an agent that is gone refuses the turn with its
   reason.
@@ -368,20 +369,30 @@ values only.
   prompt and travels as `ConcurrencyLimits.toolNames`; `ToolRegistry.runOne`
   refuses a call outside it after alias resolution and before the guards with
   a failed `tool/result`.
-- The skill catalogue (`SkillCatalogPublisher`) and the `skill` tool ask
-  `AgentProfileService.skillsForSession`; a chosen skill that is missing is left
-  out and loading another is refused.
-- The approval mode is stored once with `PermissionPresetService.select` before
-  the first turn; `PermissionPresetService.effective` keeps a child never wider
-  than its parent. `PermissionPresetService` also answers a preset with no
+- Every way to a skill asks `chosenSkills` (`skills/chosenSkills.ts`, over
+  `AgentProfileService.skillsForSession`): the catalogue, the `skill` tool and a
+  message that starts with `/name`. A chosen skill that is missing is left out,
+  another is refused, and an agent that cannot be read has none.
+- The approval mode is stored once by `PermissionPresetService.startAgent`, before
+  the first turn of the conversation born for the agent. A fork or a rewind starts
+  from the effective mode of its source; `PermissionPresetService.effective` keeps
+  a child never wider than its parent. `PermissionPresetService` also answers a preset with no
   conversation: device ceiling and wider-than-default.
 - A provider whose descriptor carries `ownTools: true` (a CLI program of this
   computer) runs its own tools: the turn is refused when the agent narrowed its
   tools or skills, and such a reserve is skipped and recorded.
 - `agent/pre-step` carries `useMemory`; when false the memory plugin adds no
   section and offers no memory tool.
-- Team runs, workflow agent blocks and task routes resolve every agent through
-  `runtimeOf` at the start and keep that version. The output limit follows the
+- A run keeps one version of each agent to its end. Team runs, task routes and
+  called agents start with `runtimeForRun`, whose revision their conversations
+  store; the content of an agent never published is kept as a version numbered
+  below zero, which is not listed, read or restored. A workflow run stores what
+  its agents were (`WorkflowRun.agents`) while it waits; an agent that is gone
+  fails the run with its reason. A conversation with no revision is of the draft.
+- Provider and model of an agent go in pairs: a turn that names a model alone
+  keeps the pair of the agent. The text a failed model wrote never stays beside
+  the answer of its reserve: `request/header` starts the text again, and
+  `workflow/chunk` says `restart`. The output limit follows the
   agent, the settings value and the server ceiling read by
   `agentOutputLimit`/`agentOutputTokensCeiling`.
 - `AgentCallService` (`harness-agent-calls`) keeps the callable roster from the
@@ -396,10 +407,10 @@ values only.
   `systemPrompt` and `maxDepth` are refused, `maxSteps` must be smaller, and an
   unknown agent refusal names the agents that exist. A called agent cannot call
   another, and `subagent_fork` takes no agent.
-- `SubagentStartRequest.agentProfileId` resolves `runtimeOf` once, marks the
+- `SubagentStartRequest.agentProfileId` resolves `runtimeForRun` once, marks the
   child session with the profile id and revision, titles it with the agent
-  name, stores the approval mode and then lets the loop supply text, model,
-  reserves, effort, limits, tools, skills, memory and instructions; continuation
+  name and then lets the loop supply text, model, reserves, effort, limits,
+  tools, skills, mode, memory and instructions; continuation
   keeps the stored agent and revision.
 
 ## Model decorator rules

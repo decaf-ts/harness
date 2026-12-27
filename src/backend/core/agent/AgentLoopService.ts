@@ -1985,6 +1985,16 @@ export class AgentLoopService extends Service {
     );
   }
 
+  /** Whether a provider runs its own tools, so a list of the turn cannot reach it. */
+  private providerOwnTools(llm: LlmServiceLike, provider: string): boolean {
+    const descriptor = llm as unknown as {
+      providerDescriptor?: (id: string) =>
+        | { ownTools?: boolean }
+        | undefined;
+    };
+    return descriptor.providerDescriptor?.(provider)?.ownTools === true;
+  }
+
   /**
    * @description The provider client that serves one selection
    * @summary Uses the selector's active client when the selection is its own
@@ -1997,15 +2007,6 @@ export class AgentLoopService extends Service {
    * @return {Promise<LlmServiceLike>} the client for this selection.
    * @private
    */
-  private providerOwnTools(llm: LlmServiceLike, provider: string): boolean {
-    const descriptor = llm as unknown as {
-      providerDescriptor?: (id: string) =>
-        | { ownTools?: boolean }
-        | undefined;
-    };
-    return descriptor.providerDescriptor?.(provider)?.ownTools === true;
-  }
-
   private async clientForSelection(
     llm: LlmServiceLike,
     selection: LlmSelection,
