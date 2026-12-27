@@ -47,7 +47,9 @@ function readMessage(text: string): { token?: string; topics: unknown[] } | unde
  * sends `{ token?, topics }`, later `{ topics }`, and receives `[name, "update", id]`, with
  * `{ data }` in the fourth place when the update carried a piece. The token is never in the
  * address, and no message is logged. A page more than `behindBytes` behind is dropped before a
- * send; so is a page that takes nothing for `stalledMs`.
+ * send; so is a page that takes nothing for `stalledMs`. A page that answers no ping is dropped
+ * after two heartbeats, unless bytes written since its last sign of life keep it within
+ * `sendingGraceMs`.
  * @class WebSocketUpdates
  * @category Server
  */
@@ -83,6 +85,15 @@ export class WebSocketUpdates {
     /** Bytes waiting to leave the socket, as last seen, and when they last got smaller. */
     let lastWaiting = waitingBytes(socket);
     let movedAt = Date.now();
+    /** Sign of life since the last pong or page message. */
+    let alive = true;
+    let lifeAt = Date.now();
+    let bytesSinceLife = 0;
+    const life = (): void => {
+      alive = true;
+      lifeAt = Date.now();
+      bytesSinceLife = 0;
+    };
     const finishSends = (): void => {
       for (const settle of [...sending]) settle();
     };
@@ -99,6 +110,7 @@ export class WebSocketUpdates {
         };
         const idle = sending.size === 0;
         sending.add(settle);
+        bytesSinceLife += Buffer.byteLength(text, "utf8");
         socket.send(text, (error?: Error) => {
           if (error) socket.terminate();
           settle();
@@ -139,10 +151,12 @@ export class WebSocketUpdates {
     };
     let release: (() => boolean) | undefined;
     let queue = Promise.resolve();
-    let alive = true;
     const hello = setTimeout(() => socket.close(UPDATES_CODE.badMessage, "no hello"), UPDATES_LIMITS.helloMs);
+    const stillWriting = (): boolean =>
+      (sending.size > 0 || bytesSinceLife > 0) &&
+      Date.now() - lifeAt < UPDATES_LIMITS.sendingGraceMs;
     const beat = setInterval(() => {
-      if (!alive) return socket.terminate();
+      if (!alive && !stillWriting()) return socket.terminate();
       alive = false;
       socket.ping();
     }, UPDATES_LIMITS.heartbeatMs);
@@ -168,9 +182,10 @@ export class WebSocketUpdates {
       if (socket.readyState === socket.OPEN) subscriptions.upsert(page, accepted);
     };
 
-    socket.on("pong", () => (alive = true));
+    socket.on("pong", life);
     socket.on("error", () => socket.terminate());
     socket.on("message", (data) => {
+      life();
       queue = queue
         .then(() => read(String(data)))
         .catch((error: unknown) => {

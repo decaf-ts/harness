@@ -663,6 +663,69 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     expect(second).toEqual(["after"]);
   });
 
+  it("a plugin turned off ends its streams, and on again every item opens on the same connection", async () => {
+    const groups = [
+      { adapter: page(type), items: ["one-a", "one-b"] },
+      { adapter: page(type), items: ["two-a", "two-b"] },
+      { adapter: page(type), items: ["three-a"] },
+    ];
+    const entries: Array<{ id: string; data: unknown[] }> = [];
+    for (const group of groups) {
+      for (const id of group.items) {
+        const entry = { id, data: [] as unknown[] };
+        entries.push(entry);
+        adapters.push(group.adapter.item(PIECES, id, (data) => entry.data.push(data)));
+      }
+    }
+    await waitFor(
+      async () => entries.every((entry) => entry.data.length >= 1),
+      (ready) => ready,
+      5_000,
+      10
+    );
+    await wait(100);
+    const connections = opened();
+    for (const entry of entries) entry.data.length = 0;
+
+    // The source leaves: every page is told once for every item it follows, on the same connection.
+    pieces.takeBack?.();
+    await waitFor(
+      async () => entries.every((entry) => entry.data.length >= 1),
+      (told) => told,
+      5_000,
+      10
+    );
+    await wait(100);
+    for (const entry of entries) expect(entry.data).toEqual([undefined]);
+    expect(opened()).toBe(connections);
+
+    // It comes back: all five items open again once, every page is told, and each piece arrives.
+    for (const entry of entries) entry.data.length = 0;
+    const before = pieces.opened;
+    pieces.register();
+    await waitFor(
+      async () => entries.every((entry) => entry.data.length >= 1),
+      (told) => told,
+      5_000,
+      10
+    );
+    await wait(100);
+    expect(pieces.opened - before).toBe(5);
+    for (const entry of entries) expect(entry.data).toEqual([undefined]);
+    expect(opened()).toBe(connections);
+
+    for (const entry of entries) entry.data.length = 0;
+    for (const [index, entry] of entries.entries()) await piece(entry.id)(`after-${index}`);
+    await waitFor(
+      async () => entries.every((entry) => entry.data.length >= 1),
+      (told) => told,
+      5_000,
+      10
+    );
+    for (const [index, entry] of entries.entries()) expect(entry.data).toEqual([`after-${index}`]);
+    expect(opened()).toBe(connections);
+  });
+
   it.runIf(type === WEBSOCKET)("C37 the promise waits for a slow page, ends when a page takes nothing and drops it", async () => {
     const limit = 400;
     const limits = UPDATES_LIMITS as unknown as { stalledMs: number };

@@ -9,7 +9,12 @@ import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type Server } from "node:http";
-import { connect as connectTcp, type AddressInfo } from "node:net";
+import {
+  connect as connectTcp,
+  createServer as createNetServer,
+  type AddressInfo,
+  type Socket as NetSocket,
+} from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,7 +24,7 @@ import { createSourceRules, createTokenRule } from "../../../src/backend/server/
 import { UpdatesDoor } from "../../../src/backend/server/updates/UpdatesDoor";
 import { UpdateSubscriptions } from "../../../src/backend/server/updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "../../../src/backend/server/updates/WebSocketUpdates";
-import { UPDATES_CODE, UPDATES_LIMITS } from "../../../src/shared/updates";
+import { UPDATES_CODE, UPDATES_LIMITS, updateTopic } from "../../../src/shared/updates";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, resetHarnessProcessState, serverUrl } from "./server-support";
 
@@ -143,10 +148,90 @@ function legacyNode(): string | undefined {
   });
 }
 
-function updatesFor(tokenAllowed: (token: string | undefined) => boolean): WebSocketUpdates {
+/** A TCP proxy that passes the page to the server and lets the server's bytes arrive slowly. */
+async function throttledProxy(
+  url: string,
+  bytes: number,
+  everyMs: number
+): Promise<{ url: string; close: () => Promise<void> }> {
+  const target = new URL(url);
+  const proxy = createNetServer();
+  const sockets = new Set<NetSocket>();
+  proxy.on("connection", (client) => {
+    sockets.add(client);
+    client.on("close", () => sockets.delete(client));
+    const upstream = connectTcp(Number(target.port), target.hostname);
+    sockets.add(upstream);
+    upstream.on("close", () => {
+      sockets.delete(upstream);
+      client.destroy();
+    });
+    upstream.on("error", () => client.destroy());
+    const queue: Buffer[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pump = (): void => {
+      if (!queue.length) {
+        timer = undefined;
+        return;
+      }
+      const head = queue[0];
+      const take = Math.min(bytes, head.length);
+      let chunk: Buffer;
+      if (take === head.length) chunk = queue.shift()!;
+      else {
+        chunk = head.subarray(0, take);
+        queue[0] = head.subarray(take);
+      }
+      client.write(chunk);
+      timer = setTimeout(pump, everyMs);
+    };
+    upstream.on("data", (part: Buffer) => {
+      queue.push(part);
+      timer ??= setTimeout(pump, 0);
+    });
+    let head = Buffer.alloc(0);
+    let opened = false;
+    client.on("data", (part: Buffer) => {
+      if (opened) {
+        upstream.write(part);
+        return;
+      }
+      head = Buffer.concat([head, part]);
+      const end = head.indexOf("\r\n\r\n");
+      if (end < 0) return;
+      // The door judges the Host of the server it listens on, which is not the port of this proxy.
+      const text = head
+        .subarray(0, end)
+        .toString("utf8")
+        .replace(/(Host:\s*[^:\r\n]+:)\d+/i, `$1${target.port}`);
+      upstream.write(Buffer.concat([Buffer.from(text, "utf8"), head.subarray(end)]));
+      opened = true;
+    });
+    client.on("close", () => {
+      clearTimeout(timer);
+      upstream.destroy();
+    });
+    client.on("error", () => upstream.destroy());
+  });
+  await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+  const port = (proxy.address() as AddressInfo).port;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        proxy.close(() => resolve());
+      }),
+  };
+}
+
+function updatesFor(tokenAllowed: (token: string | undefined) => boolean): {
+  updates: WebSocketUpdates;
+  sources: UpdateSourceService;
+} {
   const sources = new UpdateSourceService();
   const subscriptions = new UpdateSubscriptions(sources);
-  return new WebSocketUpdates({ sources, subscriptions, tokenAllowed });
+  return { updates: new WebSocketUpdates({ sources, subscriptions, tokenAllowed }), sources };
 }
 
 afterEach(() => {
@@ -322,7 +407,7 @@ describe("updates door alone", () => {
   async function door(host = "127.0.0.1", token = "") {
     const server = createServer((_request, response) => response.end("plain"));
     const rules = createSourceRules(host);
-    const updates = updatesFor(createTokenRule(host, token));
+    const { updates, sources } = updatesFor(createTokenRule(host, token));
     const built = new UpdatesDoor({
       updates,
       hostAllowed: rules.host,
@@ -332,7 +417,7 @@ describe("updates door alone", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     servers.push(server);
     doors.push(built);
-    return { server, door: built, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+    return { server, door: built, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, sources };
   }
 
   afterEach(async () => {
@@ -401,6 +486,93 @@ describe("updates door alone", () => {
       expect((await tab.closed).code).toBe(UPDATES_CODE.token);
     }
   });
+
+  it("delivers a 1 MiB item at 20 KiB/s without ending the socket", async () => {
+    const { url, sources } = await door();
+    let changed: ((data?: unknown) => Promise<void>) | undefined;
+    sources.register({
+      name: "Big",
+      check: async () => undefined,
+      open: async (_id, given) => {
+        changed = given;
+        return () => undefined;
+      },
+    });
+    const slow = await throttledProxy(url, 1024, 50);
+    const tab = page(slow.url);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        tab.socket.once("open", resolve);
+        tab.socket.once("error", reject);
+      });
+      const received = new Promise<unknown>((resolve) => {
+        tab.socket.on("message", (data) => {
+          const frame = JSON.parse(String(data)) as [string, string, string, { data?: unknown }?];
+          if (
+            frame[0] === "Big" &&
+            frame[1] === "update" &&
+            frame[2] === "one" &&
+            frame[3] !== undefined &&
+            "data" in frame[3]
+          ) {
+            resolve(frame[3].data);
+          }
+        });
+      });
+      tab.say({ topics: [`${updateTopic("Big", "one")}.*`] });
+      await waitFor(async () => changed, (value) => Boolean(value), 5_000, 10);
+      const payload = "x".repeat(1024 * 1024);
+      const from = Date.now();
+      void changed!(payload);
+      const data = await Promise.race([
+        received,
+        tab.closed.then(({ code }) => {
+          throw new Error(`the socket ended with ${code} before the item arrived`);
+        }),
+      ]);
+      expect(Date.now() - from).toBeGreaterThan(45_000);
+      expect(data).toBe(payload);
+      expect(tab.socket.readyState).toBe(WebSocket.OPEN);
+    } finally {
+      await slow.close();
+      tab.socket.terminate();
+    }
+  }, 90_000);
+
+  it("ends a socket that answers no ping, and only that one", async () => {
+    const limits = UPDATES_LIMITS as unknown as { heartbeatMs: number };
+    const original = limits.heartbeatMs;
+    limits.heartbeatMs = 100;
+    const { url } = await door();
+    const healthy = page(url);
+    const dead = page(url, { autoPong: false } as WebSocket.ClientOptions);
+    try {
+      await waitFor(
+        async () => [healthy.socket.readyState, dead.socket.readyState],
+        ([a, b]) => a === WebSocket.OPEN && b === WebSocket.OPEN,
+        3_000,
+        5
+      );
+      healthy.say({ topics: [] });
+      dead.say({ topics: [] });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const from = Date.now();
+      const code = await Promise.race([
+        dead.closed.then(({ code: closed }) => closed),
+        new Promise<number>((_, reject) =>
+          setTimeout(() => reject(new Error("the page that answers no ping stayed open")), 3_000)
+        ),
+      ]);
+      expect(code).toBe(1006);
+      expect(Date.now() - from).toBeLessThan(3_000);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(healthy.socket.readyState).toBe(WebSocket.OPEN);
+    } finally {
+      limits.heartbeatMs = original;
+      healthy.socket.close();
+      dead.socket.terminate();
+    }
+  }, 15_000);
 
   it("stops in less than 5 s with 8 sockets open", async () => {
     const { server, door: built, url } = await door();
