@@ -1494,14 +1494,21 @@ export class SessionsApiService extends Service {
   /**
    * @description Wait for the session's queued turns to settle
    * @summary Test and shutdown helper; resolves once the serialized queue for
-   * the session drains.
+   * the session drains. A message a running turn enqueues (a genui fence
+   * correction, for example) is part of the queue, so its turn is awaited too.
    * @param {string} sessionId - the session to wait for.
    * @return {Promise<void>} resolves when the queue is empty.
    * @method
    * @memberOf SessionsApiService
    */
   async whenIdle(sessionId: string): Promise<void> {
-    await (this.queues.get(sessionId) ?? Promise.resolve());
+    for (
+      let tail = this.queues.get(sessionId);
+      tail;
+      tail = this.queues.get(sessionId)
+    ) {
+      await tail;
+    }
   }
 
   /**

@@ -146,6 +146,35 @@ describe("Stop of a session", () => {
     expect(history[0]!.payload).toMatchObject({ id: sent.body.messageId, role: "user", content: "never", stopped: true });
   });
 
+  it("is idle only after the turn a running turn enqueued has ended", async () => {
+    const id = await open();
+    let follow = true;
+    const bus = Service.get("harness-event-bus") as EventBus;
+    const detach = [
+      bus.register("agent/turn-stopping", "emit", async (payload: any) => {
+        if (payload.sessionId !== id || !follow) return;
+        follow = false;
+        await (Service.get("harness-session-api") as any).sendMessage(id, "correct it");
+      }),
+      // The follow-up turn waits for real I/O, as reading the instruction files does.
+      bus.register("agent/pre-step", "waterfall", async (payload: any, next: any) => {
+        if (payload.sessionId === id) await new Promise((resolve) => setTimeout(resolve, 50));
+        return next();
+      }),
+    ];
+    try {
+      llm.enqueue({ text: "first answer", finishReason: "stop" });
+      llm.enqueue({ text: "corrected answer", finishReason: "stop" });
+      await postJson(`${baseUrl}/sessions/${id}/messages`, { content: "go" });
+      await api.whenIdle(id);
+      const history = await sessions().history(id);
+      expect(history.filter((event) => event.type === "turn/end")).toHaveLength(2);
+      expect(history.filter((event) => event.type === "assistant/message")).toHaveLength(2);
+    } finally {
+      detach.forEach((off) => off());
+    }
+  });
+
   it("stores the message once when stopped during the pre-step hook, and sends no request", async () => {
     const id = await open();
     let entered!: () => void;
