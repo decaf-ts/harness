@@ -10,7 +10,7 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import { HARNESS_CHAT_AGENTS } from "@decaf-ts/harness-chat/ui/shell";
-import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalService, HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import type {
   AgentProfileState,
   AgentProfileVersionView,
@@ -88,6 +88,7 @@ export class DcfHarnessAgentsService {
   private readonly translate = inject(TranslateService);
   private readonly providerApi = inject(HARNESS_PROVIDERS_API, { optional: true });
   private readonly chatAgents = inject(HARNESS_CHAT_AGENTS, { optional: true });
+  private readonly approval = inject(DcfHarnessApprovalService);
 
   private readonly rows = signal<readonly AgentProfileView[]>([]);
   /** Changes the server refused: kept on screen, sent again on Retry. */
@@ -101,9 +102,6 @@ export class DcfHarnessAgentsService {
   private loadingModels = false;
   private loadingTools = false;
   private loadingSkills = false;
-  private approvalToken?: string;
-  private pin?: string;
-  private approvalRetry?: () => void;
   private focusTurn = 0;
 
   /** Id of the right position of the section, which the list controls. */
@@ -124,7 +122,7 @@ export class DcfHarnessAgentsService {
   /** Refusal of a publish that belongs to a field, as an empty persona. */
   readonly fieldRefusal = signal<{ readonly agentId: string; readonly field: string; readonly message: string } | null>(null);
   /** What the page must type to approve a wide approval mode; none when nothing waits. */
-  readonly approvalPrompt = signal<{ readonly secret: "pin" | "token"; readonly pinLength: number } | null>(null);
+  readonly approvalPrompt = this.approval.prompt;
   /** Focus asked by an action; the pane takes it once the window is closed. */
   readonly focus = signal<AgentFocusRequest | null>(null);
   /** The window open over the pane, if any. */
@@ -483,21 +481,12 @@ export class DcfHarnessAgentsService {
    * @method
    */
   async submitApproval(typed: string): Promise<void> {
-    const value = typed.trim();
-    const prompt = this.approvalPrompt();
-    if (!value || !prompt) return;
-    this.approvalPrompt.set(null);
-    if (prompt.secret === "pin") this.pin = value;
-    else this.approvalToken = value;
-    const retry = this.approvalRetry;
-    this.approvalRetry = undefined;
-    retry?.();
+    this.approval.submit(typed);
   }
 
   /** Closes the approval question without sending the change again. */
   cancelApproval(): void {
-    this.approvalPrompt.set(null);
-    this.approvalRetry = undefined;
+    this.approval.cancel();
   }
 
   /**
@@ -631,12 +620,7 @@ export class DcfHarnessAgentsService {
   }
 
   private headers(): AgentApprovalHeaders {
-    const headers: AgentApprovalHeaders = {
-      ...(this.approvalToken ? { token: this.approvalToken } : {}),
-      ...(this.pin ? { pin: this.pin } : {}),
-    };
-    this.pin = undefined;
-    return headers;
+    return this.approval.headers();
   }
 
   private setSave(id: string, state: AgentSaveState): void {
@@ -704,14 +688,9 @@ export class DcfHarnessAgentsService {
     }
   }
 
-  /** A `401` that asks for the approval secret opens the question; any other failure does not. */
-  private async needsApproval(error: unknown, retry: () => void): Promise<boolean> {
-    if ((error as { code?: number } | null)?.code !== 401) return false;
-    const access = await this.transport.approvalAccess().catch(() => null);
-    if (!access?.secret) return false;
-    this.approvalRetry = retry;
-    this.approvalPrompt.set({ secret: access.secret, pinLength: access.pinLength ?? 0 });
-    return true;
+  /** A `401` that asks for the approval secret opens the shared question; any other failure does not. */
+  private needsApproval(error: unknown, retry: () => void): Promise<boolean> {
+    return this.approval.request(error, () => this.transport.approvalAccess(), retry);
   }
 
   /** The server took a write: its row is the newest one, and a name or description change refreshes the chat. */

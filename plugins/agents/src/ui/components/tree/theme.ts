@@ -3,27 +3,14 @@
  * @description Tailwind class slots of the Agents Team tab (teams tree).
  * @summary Holds the class strings rendered by the team tree components. Every slot is a Tailwind class string; a class that changes
  * between palettes carries its `dark:` counterpart in the same string, and every colour comes
- * from the library palette. State slots (`itemActive`, `buttonPrimary`, `buttonDanger`, the
- * graph node variants and the status/message tone maps) are complete class strings so the
- * template binds one slot per element state.
+ * from the library palette. The graph node variants and the status/message tone classes are complete class strings so
+ * the template binds one slot per element state.
  */
 
-const BUTTON =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 no-underline hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
 
-const BUTTON_PRIMARY =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent bg-primary-500 px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold text-white no-underline hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-transparent dark:bg-primary-500 dark:text-white dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400";
 
-const BUTTON_DANGER =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-error-600 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-error-700 no-underline hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-error-400 dark:bg-white/[0.04] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400";
 
-const BUTTON_SMALL = "min-h-6 px-2 py-1 text-[length:calc(var(--dcf-font-size)*11/14)]";
 
-const INPUT =
-  "min-h-8 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
-
-const ICON_BUTTON =
-  "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-gray-200 bg-white font-[inherit] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
 
 const PANEL =
   "flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]";
@@ -139,11 +126,6 @@ export interface IHarnessTreeTheme {
   readonly title: string;
   readonly subtitle: string;
   readonly actions: string;
-  readonly button: string;
-  readonly buttonPrimary: string;
-  readonly buttonDanger: string;
-  readonly buttonSmall: string;
-  readonly link: string;
   readonly alert: string;
   readonly status: string;
   readonly issues: string;
@@ -157,7 +139,6 @@ export interface IHarnessTreeTheme {
   readonly subtitleStrong: string;
   readonly list: string;
   readonly item: string;
-  readonly itemActive: string;
   readonly itemName: string;
   readonly itemMeta: string;
   readonly empty: string;
@@ -173,12 +154,7 @@ export interface IHarnessTreeTheme {
   readonly form: string;
   readonly row: string;
   readonly field: string;
-  readonly input: string;
   readonly formActions: string;
-  readonly confirm: string;
-  readonly confirmInline: string;
-  readonly confirmText: string;
-  readonly confirmActions: string;
   readonly add: string;
   readonly graphHint: string;
   readonly graphLayout: string;
@@ -197,7 +173,6 @@ export interface IHarnessTreeTheme {
   readonly graphNodeInstructions: string;
   readonly badge: string;
   readonly badgeRoot: string;
-  readonly iconButton: string;
   readonly detail: string;
   readonly detailTitle: string;
   readonly detailList: string;
@@ -214,11 +189,6 @@ export const harnessTreeTheme = {
   title: "m-0 text-xl leading-tight font-[650]",
   subtitle: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   actions: "flex flex-wrap items-center gap-1.5",
-  button: BUTTON,
-  buttonPrimary: BUTTON_PRIMARY,
-  buttonDanger: BUTTON_DANGER,
-  buttonSmall: BUTTON_SMALL,
-  link: "no-underline",
   alert: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-error-700 dark:text-error-400",
   status: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-success-700 dark:text-success-400",
   issues:
@@ -234,9 +204,7 @@ export const harnessTreeTheme = {
   asideHead: "flex items-center justify-between gap-1.5",
   subtitleStrong: "m-0 text-sm font-[650]",
   list: "m-0 flex list-none flex-col gap-1.5 p-0",
-  item: "flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-left font-[inherit] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
-  itemActive:
-    "flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-primary-500 bg-primary-50 px-2.5 py-2 text-left font-[inherit] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400",
+  item: "flex w-full flex-col items-start gap-0.5 text-left",
   itemName: "text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold",
   itemMeta: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   empty:
@@ -254,13 +222,7 @@ export const harnessTreeTheme = {
   form: "flex flex-col gap-2",
   row: "grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]",
   field: FIELD,
-  input: INPUT,
   formActions: "flex flex-wrap gap-1.5",
-  confirm:
-    "flex flex-col gap-1.5 rounded-lg border border-warning-500 p-2 text-gray-900 dark:border-warning-400 dark:text-white",
-  confirmInline: "mt-1.5",
-  confirmText: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)]",
-  confirmActions: "flex flex-wrap gap-1.5",
   add: "grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_auto]",
   graphHint: GRAPH_HINT,
   graphLayout: GRAPH_LAYOUT,
@@ -281,7 +243,6 @@ export const harnessTreeTheme = {
     "truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 italic dark:text-gray-400",
   badge: BADGE,
   badgeRoot: BADGE_ROOT,
-  iconButton: ICON_BUTTON,
   detail:
     "flex min-w-0 flex-col gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-white/[0.03]",
   detailTitle: "m-0 text-sm font-[650]",

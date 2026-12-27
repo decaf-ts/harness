@@ -13,9 +13,10 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfInputFieldComponent,
@@ -27,7 +28,12 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import { HarnessInnerAriaDirective, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessConfirmService,
+  HarnessInnerAriaDirective,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessSettingsDeleteDialogComponent } from "@decaf-ts/harness-core/ui";
 import type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyNodeView,
@@ -74,10 +80,10 @@ function validationIssues(error: unknown): AgentHierarchyValidationIssue[] {
   selector: "ngx-decaf-harness-agents-tree",
   standalone: true,
   imports: [
-    RouterLink,
     DcfButtonComponent,
     DcfHarnessAgentsTreeGraphComponent,
     DcfHarnessAgentsTreeResolvedComponent,
+    DcfHarnessSettingsDeleteDialogComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
@@ -96,9 +102,16 @@ export class DcfHarnessAgentsTreeComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly translate = inject(TranslateService);
+  private readonly confirm = inject(DcfHarnessConfirmService);
+  private readonly graph = viewChild<DcfHarnessAgentsTreeGraphComponent>("graph");
   private readonly uid = `harness-agents-tree-${generateRandomValue()}`;
+  private resolveSeq = 0;
   /** Stable id of the page title. */
   readonly headingId = `${this.uid}-title`;
+  /** Address of the Agents tab, for the back action. */
+  readonly backHref = "/settings/agents";
+  /** Address of the team-run screen. */
+  readonly teamRunHref = "/studio/team-run";
 
   /** Agent profiles available as roots or child places. */
   readonly agents = signal<AgentProfileView[]>([]);
@@ -144,10 +157,6 @@ export class DcfHarnessAgentsTreeComponent implements OnInit {
   readonly message = signal<string | undefined>(undefined);
   /** Why the resolved tree could not be read. */
   readonly resolvedError = signal<string | undefined>(undefined);
-  /** Whether the unsaved-changes discard question is showing. */
-  readonly confirmDiscard = signal(false);
-  private pendingSelectId: string | undefined;
-  private pendingNew = false;
   private requestedHierarchyId: string | undefined;
 
   /** True while any request is in flight. */
@@ -250,25 +259,15 @@ export class DcfHarnessAgentsTreeComponent implements OnInit {
   }
 
   /** Requests selection of another team, asking first when the draft changed. */
-  requestSelect(hierarchy: AgentHierarchyView): void {
+  async requestSelect(hierarchy: AgentHierarchyView): Promise<void> {
     if (hierarchy.id === this.selected()?.id && !this.isNew()) return;
-    if (this.dirty()) {
-      this.pendingSelectId = hierarchy.id;
-      this.pendingNew = false;
-      this.confirmDiscard.set(true);
-      return;
-    }
-    void this.doSelect(hierarchy.id);
+    if (this.dirty() && !(await this.confirm.discard())) return;
+    await this.doSelect(hierarchy.id);
   }
 
   /** Opens the create form, asking first when the draft changed. */
-  requestNew(): void {
-    if (this.dirty()) {
-      this.pendingNew = true;
-      this.pendingSelectId = undefined;
-      this.confirmDiscard.set(true);
-      return;
-    }
+  async requestNew(): Promise<void> {
+    if (this.dirty() && !(await this.confirm.discard())) return;
     this.doNew();
   }
 
@@ -278,27 +277,6 @@ export class DcfHarnessAgentsTreeComponent implements OnInit {
     this.resetFeedback();
     const first = this.hierarchies()[0];
     if (first) void this.doSelect(first.id);
-  }
-
-  /** Continues the pending new/select action after discarding the changes. */
-  confirmDiscardAction(): void {
-    this.confirmDiscard.set(false);
-    if (this.pendingNew) {
-      this.pendingNew = false;
-      this.pendingSelectId = undefined;
-      this.doNew();
-      return;
-    }
-    const id = this.pendingSelectId;
-    this.pendingSelectId = undefined;
-    if (id) void this.doSelect(id);
-  }
-
-  /** Keeps the draft after the discard question. */
-  cancelDiscard(): void {
-    this.confirmDiscard.set(false);
-    this.pendingNew = false;
-    this.pendingSelectId = undefined;
   }
 
   /** Creates a team from the draft, selects it and resolves it. */
@@ -440,6 +418,7 @@ export class DcfHarnessAgentsTreeComponent implements OnInit {
       const hierarchy = await this.transport.updateHierarchyNode(current.id, change.nodeId, change.body);
       this.selected.set(hierarchy);
       this.upsert(hierarchy);
+      this.graph()?.finishEdit(change.nodeId);
       this.message.set("agents.tree.status.nodeSaved");
       void this.resolveSelected();
     } catch (error: unknown) {
@@ -468,19 +447,23 @@ export class DcfHarnessAgentsTreeComponent implements OnInit {
     }
   }
 
-  /** Resolves the selected team into the preview graph. */
+  /** Resolves the selected team into the preview graph; a slower answer of another team is ignored. */
   async resolveSelected(): Promise<void> {
     const current = this.selected();
     if (!current) return;
+    const seq = ++this.resolveSeq;
     this.resolving.set(true);
     this.resolvedError.set(undefined);
     try {
-      this.resolved.set(await this.transport.resolveHierarchy(current.id));
+      const tree = await this.transport.resolveHierarchy(current.id);
+      if (seq !== this.resolveSeq || this.selected()?.id !== current.id) return;
+      this.resolved.set(tree);
     } catch (error: unknown) {
+      if (seq !== this.resolveSeq || this.selected()?.id !== current.id) return;
       this.resolved.set(undefined);
       this.resolvedError.set(harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, ""));
     } finally {
-      this.resolving.set(false);
+      if (seq === this.resolveSeq) this.resolving.set(false);
     }
   }
 

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, of, throwError } from 'rxjs';
 
@@ -473,9 +474,56 @@ describe('DcfHarnessAgentsRunComponent', () => {
     expect(waiting).not.toBeNull();
     expect(normalizeText(waiting!.textContent)).toContain('shell');
     expect(normalizeText(waiting!.textContent)).toContain('Runs a command');
-    const link = byTestId(fixture, 'agentic-approval-link');
+    const link = byTestId(fixture, 'agentic-approval-link')!.querySelector('a');
     expect(link?.getAttribute('href')).toContain('/workspace/ws-1');
-    expect(link?.getAttribute('href')).toContain('session=s-child-a');
+    expect(link?.getAttribute('href')).toContain('sessionId=s-child-a');
+  });
+
+  it('refreshes the waiting approvals when frames arrive and clears them when the run is gone', async () => {
+    const running = agenticRunView({
+      runId: 'run-1',
+      rootSessionId: 's-root',
+      rootAgentId: 'agent-root',
+      status: 'running',
+      sessions: [SESSIONS[0]],
+    });
+    api.startAgenticRun.mockReturnValue(of(running));
+    api.agenticRun.mockReturnValue(of(running));
+    api.sessionEvents.mockReturnValue(of([]));
+
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.request.set('Do the work');
+    fixture.detectChanges();
+    button(fixture, 'agentic-run').click();
+    await settle(fixture);
+    expect(byTestId(fixture, 'agentic-approvals')).toBeNull();
+
+    approvals = [{ id: 'ap-live', tool: 'shell', reason: 'Runs a command', sessionId: 's-child-a', createdAt: 1 }];
+    updates.observed[0].changed({
+      runId: 'run-1',
+      sessionId: 's-root',
+      parentSessionId: null,
+      agentId: 'agent-root',
+      label: 'Orchestrator',
+      depth: 0,
+      type: 'agentic/warning',
+      payload: { message: 'still running' },
+      ts: 1,
+    } as never);
+    await settle(fixture);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'agentic-approvals')).not.toBeNull();
+    }, 2000);
+
+    api.agenticRun.mockReturnValue(throwError(() => ({ status: 404, error: 'Agentic run not found' })));
+    updates.observed[0].changed();
+    await settle(fixture);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'agentic-approvals')).toBeNull();
+    }, 2000);
   });
 
   it('asks for the approval secret when the start is wider than the default', async () => {
@@ -495,9 +543,11 @@ describe('DcfHarnessAgentsRunComponent', () => {
 
     const prompt = byTestId(fixture, 'agentic-approval');
     expect(prompt).not.toBeNull();
-    const token = byTestId(fixture, 'agentic-approval-token') as HTMLInputElement;
+    const token = byTestId(fixture, 'agentic-approval-token')!.querySelector('input') as HTMLInputElement;
     token.value = 'the-secret';
     token.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
     innerButton(byTestId(fixture, 'agentic-approval-submit'), 'agentic-approval-submit').click();
     await settle(fixture);
 
@@ -507,3 +557,86 @@ describe('DcfHarnessAgentsRunComponent', () => {
   });
 });
 
+describe('the run address', () => {
+  let api: ReturnType<typeof createFakeHarnessApi>;
+  let updates: {
+    observed: Array<{ name: string; id: string; changed: (data?: unknown) => void }>;
+    stop: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    api = createFakeHarnessApi();
+    api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Orchestrator' })]));
+    updates = {
+      observed: [],
+      stop: vi.fn(),
+      observe(name: string, id: string, changed: (data?: unknown) => void) {
+        updates.observed.push({ name, id, changed });
+        return updates.stop;
+      },
+    } as never;
+    TestBed.configureTestingModule({
+      providers: [
+        ...harnessTestProviders(api),
+        { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        provideTranslateService(),
+        provideRouter([
+          { path: 'studio/team-run', component: DcfHarnessAgentsRunComponent },
+          { path: 'studio/team-run/:runId', component: DcfHarnessAgentsRunComponent },
+        ]),
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setDefaultLang('en');
+    translate.use('en');
+    translate.setTranslation('en', EN as never, true);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  async function flush(harness: RouterTestingHarness): Promise<void> {
+    for (let turn = 0; turn < 12; turn += 1) {
+      await Promise.resolve();
+      harness.detectChanges();
+    }
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('follows the run named in the address after a reload', async () => {
+    api.agenticRun.mockReturnValue(
+      of(agenticRunView({ runId: 'run-9', rootSessionId: 's-root', rootAgentId: 'agent-1', status: 'running', sessions: [SESSIONS[0]] }))
+    );
+    api.sessionEvents.mockReturnValue(of([]));
+
+    const harness = await RouterTestingHarness.create('/studio/team-run/run-9');
+    await flush(harness);
+
+    expect(api.agenticRun).toHaveBeenCalledWith('run-9');
+    const root = harness.fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="agentic-status"]')?.getAttribute('data-status')).toBe('running');
+  });
+
+  it('puts the run id in the address when a run starts', async () => {
+    const view = agenticRunView({ runId: 'run-1', rootSessionId: 's-root', rootAgentId: 'agent-1', status: 'running', sessions: [SESSIONS[0]] });
+    api.startAgenticRun.mockReturnValue(of(view));
+    api.agenticRun.mockReturnValue(of(view));
+    api.sessionEvents.mockReturnValue(of([]));
+
+    const harness = await RouterTestingHarness.create('/studio/team-run');
+    await flush(harness);
+    const component = harness.routeDebugElement?.componentInstance as DcfHarnessAgentsRunComponent;
+    component.request.set('Do the work');
+    harness.detectChanges();
+    (harness.fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="agentic-run"] button')!
+      .click();
+    await flush(harness);
+    await flush(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/studio/team-run/run-1');
+  });
+});

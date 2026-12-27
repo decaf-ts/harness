@@ -283,7 +283,9 @@ export const DeleteHierarchy: Story = {
     });
     await userEvent.click(remove);
     const confirm = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="hierarchy-delete-confirm"] button') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector(
+        '[data-testid="settings-delete-dialog-confirm"] button'
+      ) as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });

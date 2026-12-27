@@ -113,6 +113,16 @@
       "paused": "Too many wrong PINs; wait a minute and try again.",
       "failed": "The PIN could not be saved."
     },
+    "approval": {
+      "pin": "Confirmation PIN",
+      "token": "Approval credential",
+      "save": "Approve",
+      "cancel": "Cancel"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "message": "What you typed will be lost."
+    },
     "commands": {
       "add": "Add files or run commands",
       "popup": {

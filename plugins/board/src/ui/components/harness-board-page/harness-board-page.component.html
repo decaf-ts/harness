@@ -52,6 +52,15 @@
     </div>
   }
 
+  @if (approval.prompt(); as prompt) {
+    <ngx-decaf-harness-approval-question
+      [prompt]="prompt"
+      testId="board-approval"
+      (submitEvent)="approval.submit($event)"
+      (cancelEvent)="approval.cancel()"
+    ></ngx-decaf-harness-approval-question>
+  }
+
   @if (error()) {
     <div [class]="theme.stateError" role="alert" aria-live="assertive" data-testid="board-error">
       <p>{{ error() }}</p>

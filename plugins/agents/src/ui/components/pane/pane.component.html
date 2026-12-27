@@ -72,38 +72,12 @@
     </div>
 
     @if (state.approvalPrompt(); as prompt) {
-      <form
-        [class]="resolvedTheme().approval"
-        data-testid="agents-approval"
-        (submit)="$event.preventDefault(); submitApproval(prompt.secret)"
-      >
-        @if (prompt.secret === "pin") {
-          <ngx-decaf-harness-pin
-            #pinInput
-            [name]="uid() + '-approval-pin'"
-            [length]="prompt.pinLength"
-            label="agents.approval.pin"
-          ></ngx-decaf-harness-pin>
-        } @else {
-          <ngx-decaf-label [for]="approvalId()" label="agents.approval.token" [className]="resolvedTheme().approvalLabel"></ngx-decaf-label>
-          <ngx-decaf-input
-            type="password"
-            [for]="approvalId()"
-            [name]="uid() + '-approval-token'"
-            autocomplete="off"
-            [className]="resolvedTheme().approvalInput"
-            data-testid="agents-approval-token"
-            [value]="approvalSecret()"
-            (inputEvent)="approvalSecret.set(textOf($event))"
-          ></ngx-decaf-input>
-        }
-        <ngx-decaf-button type="submit" color="primary" size="small" data-testid="agents-approval-submit">
-          {{ "agents.approval.save" | translate }}
-        </ngx-decaf-button>
-        <ngx-decaf-button type="button" fill="clear" size="small" data-testid="agents-approval-cancel" (clickEvent)="cancelApproval()">
-          {{ "agents.action.cancel" | translate }}
-        </ngx-decaf-button>
-      </form>
+      <ngx-decaf-harness-approval-question
+        [prompt]="prompt"
+        testId="agents-approval"
+        (submitEvent)="submitApproval($event)"
+        (cancelEvent)="cancelApproval()"
+      ></ngx-decaf-harness-approval-question>
     }
 
     <ngx-decaf-harness-settings-delete-dialog

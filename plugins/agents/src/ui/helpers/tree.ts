@@ -8,7 +8,7 @@ import type { AgentHierarchyNodeView, ResolvedAgentHierarchyNode } from '@decaf-
  * and root styling of the rendered tree item.
  * @interface AgentHierarchyGraphNode
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 export interface AgentHierarchyGraphNode {
   /** Resolved hierarchy node (agent identity, label, instructions, tools). */
@@ -32,7 +32,7 @@ export interface AgentHierarchyGraphNode {
  * child's left port.
  * @interface AgentHierarchyGraphEdge
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 export interface AgentHierarchyGraphEdge {
   /** Stable `${from}->${to}` identity used as the render track key. */
@@ -52,7 +52,7 @@ export interface AgentHierarchyGraphEdge {
  * single-node tree still renders a usable scroll region.
  * @interface AgentHierarchyGraphLayout
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 export interface AgentHierarchyGraphLayout {
   /** Canvas width in pixels (at least `MIN_WIDTH`). */
@@ -75,7 +75,7 @@ export interface AgentHierarchyGraphLayout {
  * item.
  * @interface AgentHierarchyEditGraphNode
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 export interface AgentHierarchyEditGraphNode {
   /** Editable hierarchy node (id, parent, order, label, instructions, agent profile). */
@@ -99,7 +99,7 @@ export interface AgentHierarchyEditGraphNode {
  * empty or single-node tree still renders a usable scroll region.
  * @interface AgentHierarchyEditGraphLayout
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 export interface AgentHierarchyEditGraphLayout {
   /** Canvas width in pixels (at least `MIN_WIDTH`). */
@@ -124,7 +124,7 @@ const MIN_HEIGHT = 180;
  * @description Depth-first placement cursor shared by the layout pass.
  * @interface Cursor
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 interface Cursor {
   /** Next leaf row index; incremented for every childless node. */
@@ -139,7 +139,7 @@ interface Cursor {
  * @return {ResolvedAgentHierarchyNode[]} its children, or an empty array.
  * @function childNodes
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  */
 function childNodes(node: ResolvedAgentHierarchyNode): ResolvedAgentHierarchyNode[] {
   return node.children ?? [];
@@ -157,7 +157,7 @@ function childNodes(node: ResolvedAgentHierarchyNode): ResolvedAgentHierarchyNod
  * @return {AgentHierarchyGraphLayout} the sized layout with positioned nodes and edges.
  * @function layoutAgentHierarchy
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  * @example
  * ```ts
  * const tree = await api.resolveHierarchy(id);
@@ -265,7 +265,7 @@ export function layoutAgentHierarchy(root: ResolvedAgentHierarchyNode): AgentHie
  * @return {AgentHierarchyEditGraphLayout} the sized layout with positioned nodes and edges.
  * @function layoutAgentHierarchyNodes
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/tree
  * @example
  * ```ts
  * const layout = layoutAgentHierarchyNodes(hierarchy.nodes);

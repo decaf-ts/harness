@@ -22,6 +22,7 @@ import {
 } from "@angular/core";
 import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { firstValueFrom } from "rxjs";
 import { Router, ActivatedRoute } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
@@ -42,10 +43,11 @@ import {
   type TaskMoveEvent,
   type TaskMoveRejectedEvent,
 } from "@decaf-ts/for-angular/kanban";
-import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalService, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
 import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
-import type { BoardSourceDescriptor, BoardView, TaskPriority, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
+import type { BoardSourceDescriptor, BoardView, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { IHarnessBoardPageTheme } from "./theme";
 import { harnessBoardPageTheme } from "./theme";
@@ -107,6 +109,7 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfButtonComponent,
+    DcfHarnessApprovalQuestionComponent,
     DcfKanbanBoardComponent,
     DcfKanbanCardDirective,
     DcfLabelComponent,
@@ -123,6 +126,8 @@ export class HarnessBoardPage implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
+  /** The shared approval question flow for a wide route. */
+  protected readonly approval = inject(DcfHarnessApprovalService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
@@ -666,56 +671,30 @@ export class HarnessBoardPage implements IDecafComponent {
   routeWithAgent(task: TaskView): void {
     const agentProfileId = this.routingAgentId();
     if (this.routeBusy() || !agentProfileId) return;
-    this.routeBusy.set(true);
-    this.routeStatus.set(null);
-    this.routeError.set(null);
-    this.api
-      .routeTask(task.id, { target: "agent", agentProfileId })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.routeBusy.set(false);
-          this.routeStatus.set(
-            this.translate.instant("harness.board.route.agentDone", {
-              name: this.routeLabel(result.route),
-              status: result.runStatus ?? result.status,
-            })
-          );
-          this.reload();
-        },
-        error: (error: unknown) => {
-          this.routeBusy.set(false);
-          this.routeError.set(harnessErrorMessage(error));
-        },
-      });
+    this.submitRoute(task, { target: "agent", agentProfileId }, (result) => {
+      this.routeStatus.set(
+        this.translate.instant("harness.board.route.agentDone", {
+          name: this.routeLabel(result.route),
+          status: result.runStatus ?? result.status,
+        })
+      );
+      this.reload();
+    });
   }
 
   /** Route the task to the selected workflow and start (or reuse) its run. */
   routeWithWorkflow(task: TaskView): void {
     const workflowId = this.routingWorkflowId();
     if (this.routeBusy() || !workflowId) return;
-    this.routeBusy.set(true);
-    this.routeStatus.set(null);
-    this.routeError.set(null);
-    this.api
-      .routeTask(task.id, { target: "workflow", workflowId })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.routeBusy.set(false);
-          this.routeStatus.set(
-            this.translate.instant("harness.board.route.workflowDone", {
-              name: this.routeLabel(result.route),
-              status: result.runStatus ?? result.status,
-            })
-          );
-          this.reload();
-        },
-        error: (error: unknown) => {
-          this.routeBusy.set(false);
-          this.routeError.set(harnessErrorMessage(error));
-        },
-      });
+    this.submitRoute(task, { target: "workflow", workflowId }, (result) => {
+      this.routeStatus.set(
+        this.translate.instant("harness.board.route.workflowDone", {
+          name: this.routeLabel(result.route),
+          status: result.runStatus ?? result.status,
+        })
+      );
+      this.reload();
+    });
   }
 
   /**
@@ -728,31 +707,45 @@ export class HarnessBoardPage implements IDecafComponent {
    */
   chatAboutTask(task: TaskView): void {
     if (this.routeBusy()) return;
+    this.submitRoute(task, { target: "chat", title: `Task: ${task.title}` }, (result) => {
+      if (!result.sessionId) {
+        this.routeError.set(this.translate.instant("harness.board.route.noSession"));
+        return;
+      }
+      this.routeStatus.set(this.translate.instant("harness.board.route.chatDone"));
+      void this.router.navigate(["/chat", result.sessionId]);
+    });
+  }
+
+  /** Sends one route request; a `401` asks for the shared approval question and repeats it. */
+  private submitRoute(
+    task: TaskView,
+    body: { target: "agent" | "workflow" | "chat" } & Record<string, unknown>,
+    onSuccess: (result: TaskRouteView) => void
+  ): void {
     this.routeBusy.set(true);
     this.routeStatus.set(null);
     this.routeError.set(null);
-    this.api
-      .routeTask(task.id, { target: "chat", title: `Task: ${task.title}` })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.routeBusy.set(false);
-          if (!result.sessionId) {
-            this.routeError.set(
-              this.translate.instant("harness.board.route.noSession")
-            );
-            return;
-          }
-          this.routeStatus.set(
-            this.translate.instant("harness.board.route.chatDone")
-          );
-          void this.router.navigate(["/chat", result.sessionId]);
-        },
-        error: (error: unknown) => {
-          this.routeBusy.set(false);
-          this.routeError.set(harnessErrorMessage(error));
-        },
-      });
+    const approval = this.approval.headers();
+    const request =
+      approval.pin || approval.token
+        ? this.api.routeTask(task.id, body as never, approval)
+        : this.api.routeTask(task.id, body as never);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (result) => {
+        this.routeBusy.set(false);
+        onSuccess(result);
+      },
+      error: (error: unknown) => {
+        this.routeBusy.set(false);
+        this.routeError.set(harnessErrorMessage(error));
+        void this.approval.request(
+          error,
+          () => firstValueFrom(this.api.approvalAccess()),
+          () => this.submitRoute(task, body, onSuccess)
+        );
+      },
+    });
   }
 
   /** Navigate to the conversation already linked to a task. */

@@ -58,8 +58,9 @@
                           width: item.width + 'px',
                           height: item.height + 'px'
                         }"
-                  tabindex="0"
+                  [attr.tabindex]="isSelected(item) ? 0 : -1"
                   (click)="select(item.node)"
+                  (keydown)="handleKey(item, $event)"
                   (keydown.enter)="select(item.node)"
                   (keydown.space)="select(item.node); $event.preventDefault()"
                 >
@@ -130,8 +131,8 @@
               @if (detail.parentNodeId) {
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
+                fill="outline"
+                size="small"
                 data-testid="hierarchy-node-up"
                 [attr.data-node-id]="detail.id"
                 [disabled]="!canMove(detail, -1) || busy()"
@@ -142,8 +143,8 @@
               </ngx-decaf-button>
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
+                fill="outline"
+                size="small"
                 data-testid="hierarchy-node-down"
                 [attr.data-node-id]="detail.id"
                 [disabled]="!canMove(detail, 1) || busy()"
@@ -155,8 +156,8 @@
               }
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.button + ' ' + theme.buttonSmall"
+                fill="outline"
+                size="small"
                 data-testid="hierarchy-node-instructions"
                 [attr.data-node-id]="detail.id"
                 (clickEvent)="toggleInstructions(detail)"
@@ -166,8 +167,9 @@
               @if (detail.parentNodeId) {
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.buttonDanger + ' ' + theme.buttonSmall"
+                color="danger"
+                fill="outline"
+                size="small"
                 data-testid="hierarchy-node-remove"
                 [attr.data-node-id]="detail.id"
                 [disabled]="busy()"
@@ -178,39 +180,7 @@
               }
             </div>
 
-            @if (pendingRemoveNodeId() === detail.id) {
-            <div
-              [class]="theme.confirm + ' ' + theme.confirmInline"
-              role="group"
-              [attr.aria-label]="'agents.tree.remove.aria' | translate"
-            >
-              <p [class]="theme.confirmText">
-                {{ "agents.tree.remove.prompt" | translate }}
-              </p>
-              <div [class]="theme.confirmActions">
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.buttonDanger"
-                  data-testid="hierarchy-node-remove-confirm"
-                  [attr.data-node-id]="detail.id"
-                  [disabled]="busy()"
-                  (clickEvent)="confirmRemoveNode(detail.id)"
-                >
-                  {{ "agents.tree.remove.confirm" | translate }}
-                </ngx-decaf-button>
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.button"
-                  data-testid="hierarchy-node-remove-cancel"
-                  (clickEvent)="cancelRemove()"
-                >
-                  {{ "agents.tree.action.cancel" | translate }}
-                </ngx-decaf-button>
-              </div>
-            </div>
-            } @if (editingNodeId() === detail.id) {
+            @if (editingNodeId() === detail.id) {
             <form novalidate
               [class]="theme.nodeEditor"
               (submit)="$event.preventDefault(); saveNode(detail.id)"
@@ -224,7 +194,6 @@
                   type="text"
                   [for]="fieldId('node-label-' + detail.id)"
                   [name]="'nodeLabel'"
-                  [className]="theme.input"
                   [attr.data-testid]="'hierarchy-node-label-input'"
                   [attr.data-node-id]="detail.id"
                   [value]="labelDraft()"
@@ -240,7 +209,6 @@
                   [rows]="3"
                   [for]="fieldId('node-instructions-' + detail.id)"
                   [name]="'nodeInstructions'"
-                  [className]="theme.input"
                   [attr.data-testid]="'hierarchy-node-instructions-input'"
                   [attr.data-node-id]="detail.id"
                   [value]="instructionsDraft()"
@@ -250,8 +218,8 @@
               <div [class]="theme.formActions">
                 <ngx-decaf-button
                   type="submit"
-                  [unstyled]="true"
-                  [className]="theme.buttonPrimary"
+                  color="primary"
+                  size="small"
                   data-testid="hierarchy-node-save"
                   [attr.data-node-id]="detail.id"
                   [disabled]="busy()"
@@ -260,8 +228,8 @@
                 </ngx-decaf-button>
                 <ngx-decaf-button
                   type="button"
-                  [unstyled]="true"
-                  [className]="theme.button"
+                  fill="outline"
+                  size="small"
                   data-testid="hierarchy-node-editor-cancel"
                   (clickEvent)="cancelEditor()"
                 >
@@ -277,3 +245,14 @@
           </aside>
         </div>
         }
+
+<ngx-decaf-harness-settings-delete-dialog
+  [open]="pendingRemoveNodeId() !== undefined"
+  (openChange)="$event || cancelRemove()"
+  [busy]="busy()"
+  title="agents.tree.remove.title"
+  text="agents.tree.remove.text"
+  [name]="removingName()"
+  confirmLabel="agents.tree.remove.confirm"
+  (confirmEvent)="confirmRemoving()"
+/>

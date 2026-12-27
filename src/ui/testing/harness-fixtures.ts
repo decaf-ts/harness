@@ -76,6 +76,7 @@ export type HarnessApiMethod =
   | 'transitionTask'
   | 'taskRoute'
   | 'routeTask'
+  | 'approvalAccess'
   | 'unrouteTask'
   | 'decomposeTask'
   | 'taskDependencies'
@@ -948,6 +949,7 @@ export function createHarnessApi<S = HarnessApiStub>(
         target: null,
       } satisfies TaskRouteCurrentView)
     ),
+    approvalAccess: spy(() => of({ secret: null })),
     routeTask: spy(() =>
       of({
         taskId: 'task-1',

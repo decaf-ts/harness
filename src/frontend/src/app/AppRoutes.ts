@@ -87,6 +87,18 @@ export class AppRoutes {
   teamRun!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
+    path: "studio/team-run/:runId",
+    model: () =>
+      import("./pages/team-run/TeamRunPageModel").then(
+        (m) => m.TeamRunPageModel
+      ),
+    isCrud: false,
+    title: "agents.run.title",
+    page: { fullscreen: true, card: "blank" },
+  })
+  teamRunById!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
     path: "settings",
     model: () =>
       import("./pages/settings/SettingsPageModel").then(

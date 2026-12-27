@@ -6,12 +6,12 @@ import axe from 'axe-core';
 import { EMPTY, of, throwError } from 'rxjs';
 
 import { DcfHarnessAgentsTreeComponent } from './tree.component';
-import { harnessTreeTheme } from './theme';
 import { AGENTS_TRANSPORT } from '../../transport/agents.transport';
 import { storyTransport } from '../../testing/story-transport';
 import pluginEn from '../../i18n/en.json';
 import type { AgentHierarchyNodeView, AgentHierarchyView } from '@decaf-ts/harness-core/ui/common';
 import { en } from '@harness/testing/catalogs';
+import { DcfHarnessConfirmService } from '@decaf-ts/harness-core/ui/common';
 import { agentHierarchyNodeView, agentHierarchyView, agentProfileView, resolvedAgentHierarchy, resolvedHierarchyNode } from '@harness/testing/harness-fixtures';
 import {
   componentStyles,
@@ -137,16 +137,19 @@ function secondHierarchy(): AgentHierarchyView {
 
 describe('DcfHarnessAgentsTreeComponent', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
+  let confirmDiscard: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     api = createFakeHarnessApi();
     api.agents.mockReturnValue(of([ROOT_AGENT, ALPHA_AGENT, BETA_AGENT, GAMMA_AGENT]));
+    confirmDiscard = vi.fn(async () => true);
 
     TestBed.configureTestingModule({
       imports: [DcfHarnessAgentsTreeComponent],
       providers: [
         ...harnessTestProviders(api),
         { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
+        { provide: DcfHarnessConfirmService, useValue: { discard: confirmDiscard } },
         provideTranslateService(),
         provideRouter([]),
       ],
@@ -368,22 +371,18 @@ describe('DcfHarnessAgentsTreeComponent', () => {
       harnessRoot(fixture).querySelector('[data-testid="hierarchy-item"][data-hierarchy-id="h-2"]'),
       'hierarchy-item h-2'
     );
+    confirmDiscard.mockResolvedValueOnce(false);
     secondRow.click();
     await settleAll(fixture);
 
-    expect(byTestId(fixture, 'hierarchy-discard-confirm')).not.toBeNull();
+    expect(confirmDiscard).toHaveBeenCalledTimes(1);
     expect(api.hierarchy).not.toHaveBeenCalledWith('h-2');
 
-    button(fixture, 'hierarchy-discard-cancel').click();
-    await settleAll(fixture);
-    expect(byTestId(fixture, 'hierarchy-discard-confirm')).toBeNull();
-    expect(api.hierarchy).not.toHaveBeenCalledWith('h-2');
-
+    confirmDiscard.mockResolvedValueOnce(true);
     secondRow.click();
     await settleAll(fixture);
-    button(fixture, 'hierarchy-discard-confirm').click();
-    await settleAll(fixture);
 
+    expect(confirmDiscard).toHaveBeenCalledTimes(2);
     expect(api.hierarchy).toHaveBeenCalledWith('h-2');
     expect(
       normalizeText(
@@ -394,12 +393,11 @@ describe('DcfHarnessAgentsTreeComponent', () => {
 
     fixture.componentInstance.name.set('Another edit');
     fixture.detectChanges();
+    confirmDiscard.mockResolvedValueOnce(true);
     button(fixture, 'hierarchy-new').click();
     await settleAll(fixture);
 
-    expect(byTestId(fixture, 'hierarchy-discard-confirm')).not.toBeNull();
-    button(fixture, 'hierarchy-discard-confirm').click();
-    await settleAll(fixture);
+    expect(confirmDiscard).toHaveBeenCalledTimes(3);
     expect(byTestId(fixture, 'hierarchy-create')).not.toBeNull();
   });
 
@@ -523,6 +521,45 @@ describe('DcfHarnessAgentsTreeComponent', () => {
     ).not.toBeNull();
   });
 
+  it('keeps what was typed when a place save is refused', async () => {
+    const view = twoLevelHierarchy();
+    installHierarchy(view);
+    api.updateHierarchyNode.mockReturnValue(
+      throwError(() => ({ status: 422, error: 'label refused' }))
+    );
+
+    const fixture = mount();
+    await settleAll(fixture);
+    await selectEditNode(fixture, 'n-beta');
+    nodeButton(fixture, 'instructions', 'n-beta').click();
+    await settleAll(fixture);
+
+    const label = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input'
+    ) as HTMLInputElement;
+    const instructions = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-beta"] textarea'
+    ) as HTMLTextAreaElement;
+    label.value = 'Beta place';
+    label.dispatchEvent(new Event('input', { bubbles: true }));
+    instructions.value = 'Only team one';
+    instructions.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    nodeButton(fixture, 'save', 'n-beta').click();
+    await settleAll(fixture);
+
+    expect(api.updateHierarchyNode).toHaveBeenCalledTimes(1);
+    expect(byTestId(fixture, 'hierarchy-error')?.textContent).toContain('label refused');
+    const keptLabel = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input'
+    ) as HTMLInputElement | null;
+    const keptInstructions = harnessRoot(fixture).querySelector(
+      '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-beta"] textarea'
+    ) as HTMLTextAreaElement | null;
+    expect(keptLabel?.value).toBe('Beta place');
+    expect(keptInstructions?.value).toBe('Only team one');
+  });
+
   it('requires confirmation before deleting a hierarchy', async () => {
     const view = twoLevelHierarchy();
     installHierarchy(view);
@@ -533,12 +570,17 @@ describe('DcfHarnessAgentsTreeComponent', () => {
     button(fixture, 'hierarchy-delete').click();
     await settleAll(fixture);
 
-    expect(byTestId(fixture, 'hierarchy-delete-confirm')).not.toBeNull();
+    const dialogs = harnessRoot(fixture).querySelectorAll<HTMLElement>('[data-testid="settings-delete-dialog"]');
+    const dialog = Array.from(dialogs).find((node) => node.querySelector('[role="dialog"]'))!;
+    expect(dialog).toBeDefined();
+    expect(normalizeText(dialog.textContent)).toContain('Support team');
     expect(api.deleteHierarchy).not.toHaveBeenCalled();
 
     api.deleteHierarchy.mockReturnValue(of({ id: view.id, removed: true }));
-    button(fixture, 'hierarchy-delete-confirm').click();
+    dialog.querySelector<HTMLButtonElement>('[data-testid="settings-delete-dialog-confirm"] button')!.click();
     await settleAll(fixture);
+
+    expect(Array.from(dialogs).some((node) => node.querySelector('[role="dialog"]'))).toBe(false);
 
     expect(api.deleteHierarchy).toHaveBeenCalledTimes(1);
     expect(api.deleteHierarchy).toHaveBeenCalledWith(view.id);
@@ -558,9 +600,11 @@ describe('DcfHarnessAgentsTreeComponent', () => {
     nodeButton(fixture, 'remove', 'n-alpha').click();
     await settleAll(fixture);
 
-    expect(
-      harnessRoot(fixture).querySelector('[data-testid="hierarchy-node-remove-confirm"][data-node-id="n-alpha"]')
-    ).not.toBeNull();
+    const dialog = Array.from(
+      harnessRoot(fixture).querySelectorAll<HTMLElement>('[data-testid="settings-delete-dialog"]')
+    ).find((node) => node.querySelector('[role="dialog"]'))!;
+    expect(dialog).toBeDefined();
+    expect(normalizeText(dialog.textContent)).toContain('Researcher');
     expect(api.removeHierarchyNode).not.toHaveBeenCalled();
 
     api.removeHierarchyNode.mockReturnValue(
@@ -572,12 +616,7 @@ describe('DcfHarnessAgentsTreeComponent', () => {
       )
     );
 
-    innerButton(
-      harnessRoot(fixture).querySelector(
-        '[data-testid="hierarchy-node-remove-confirm"][data-node-id="n-alpha"]'
-      ),
-      'hierarchy-node-remove-confirm'
-    ).click();
+    dialog.querySelector<HTMLButtonElement>('[data-testid="settings-delete-dialog-confirm"] button')!.click();
     await settleAll(fixture);
 
     expect(api.removeHierarchyNode).toHaveBeenCalledTimes(1);
@@ -747,7 +786,7 @@ describe('DcfHarnessAgentsTreeComponent', () => {
     expect(normalizeText(rows[0].textContent)).toContain('Orchestrator');
     expect(normalizeText(rows[3].textContent)).toContain('Reviewer');
 
-    const run = byTestId(fixture, 'hierarchy-run') as HTMLAnchorElement;
+    const run = byTestId(fixture, 'hierarchy-run')!.querySelector('a') as HTMLAnchorElement;
     expect(run.getAttribute('href')).toBe(`/studio/team-run?team=${view.id}`);
   });
 
@@ -865,17 +904,12 @@ describe('DcfHarnessAgentsTreeComponent', () => {
 
     const css = componentStyles(HIERARCHY_STYLES);
     expect(css).toMatch(/:host\s*\{[^}]*overflow-y:\s*auto/);
-    const graphScroll = harnessTreeTheme.graphScroll;
-    expect(graphScroll).toMatch(/(^|\s)overflow-auto(\s|$)/);
-    expect(graphScroll).toMatch(/max-h-\[32rem\]/);
+    const graphScroll = harnessRoot(fixture).querySelector('[data-testid="hierarchy-graph"]')?.parentElement;
+    expect(graphScroll?.className ?? '').toMatch(/(^|\s)overflow-auto(\s|$)/);
+    expect(graphScroll?.className ?? '').toMatch(/max-h-\[32rem\]/);
   });
 
   it('keeps dark-theme primary buttons at >=4.5:1 (SAA-3702 D1)', async () => {
-    const primarySlot = harnessTreeTheme.buttonPrimary;
-    expect(primarySlot).toMatch(/(^|\s)bg-primary-500(\s|$)/);
-    expect(primarySlot).toMatch(/(^|\s)text-white(\s|$)/);
-    expect(primarySlot).toContain('dark:bg-primary-500');
-    expect(primarySlot).toContain('dark:text-white');
 
     // Palette fallback pair (--dcf-color-primary: #5b2ecc) on the light fill and
     // the same primary/white pair kept in the dark theme.
@@ -901,7 +935,7 @@ describe('DcfHarnessAgentsTreeComponent', () => {
         expect(control.classList.contains('bg-primary-500')).toBe(true);
         expect(control.classList.contains('text-white')).toBe(true);
       }
-      const run = byTestId(fixture, 'hierarchy-run') as HTMLElement;
+      const run = byTestId(fixture, 'hierarchy-run')!.querySelector('a') as HTMLElement;
       expect(run).not.toBeNull();
       expect(run.classList.contains('bg-primary-500')).toBe(true);
       expect(run.classList.contains('text-white')).toBe(true);
@@ -938,12 +972,6 @@ describe('DcfHarnessAgentsTreeComponent', () => {
   });
 
   it('keeps danger buttons at >=4.5:1 in both themes (SAA-3702 D3)', () => {
-    const dangerSlot = harnessTreeTheme.buttonDanger;
-    expect(dangerSlot).toMatch(/(^|\s)text-error-700(\s|$)/);
-    expect(dangerSlot).toContain('dark:text-error-400');
-    expect(dangerSlot).toMatch(/(^|\s)border-error-600(\s|$)/);
-    expect(dangerSlot).toContain('dark:border-error-400');
-
     // Error palette fallbacks: #dc2626 on the white surface (light) and the
     // lightened error tone on the dark elevated surface.
     expect(contrastRatio('#dc2626', '#ffffff')).toBeGreaterThanOrEqual(4.5);
@@ -1020,6 +1048,7 @@ describe('DcfHarnessAgentsTreeComponent', () => {
         providers: [
           ...harnessTestProviders(api),
           { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
+          { provide: DcfHarnessConfirmService, useValue: { discard: async () => true } },
           provideTranslateService(),
           provideRouter([
             {

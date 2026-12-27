@@ -19,7 +19,6 @@ import {
   model,
   signal,
   untracked,
-  viewChild,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import {
@@ -28,7 +27,6 @@ import {
   DcfCheckboxComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
-  DcfLabelComponent,
   DcfSelectComponent,
   DcfSpinnerComponent,
   DcfTextAreaComponent,
@@ -38,8 +36,8 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
+  DcfHarnessApprovalQuestionComponent,
   DcfHarnessMenuComponent,
-  DcfHarnessPinComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsDeleteDialogComponent,
   DcfHarnessSettingsItemComponent,
@@ -103,14 +101,13 @@ type PaneField =
     DcfHarnessAgentsRouteComponent,
     DcfHarnessAgentsVersionsComponent,
     DcfHarnessMenuComponent,
-    DcfHarnessPinComponent,
+    DcfHarnessApprovalQuestionComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsDeleteDialogComponent,
     DcfHarnessSettingsItemComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
-    DcfLabelComponent,
-    DcfSelectComponent,
+      DcfSelectComponent,
     DcfSpinnerComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
@@ -149,14 +146,10 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
   protected readonly initials = initialsOf;
   protected readonly textOf = textOf;
   protected readonly menuOpen = signal(false);
-  /** What was typed in the approval credential field; empty for the PIN field of the core component. */
-  protected readonly approvalSecret = signal("");
   /** Highest output limit the server accepts, from the shared limits table. */
   protected readonly maxTokensMax = String(AGENT_PROFILE_LIMITS.maxTokens.max);
   protected readonly deleteOpen = signal(false);
   protected readonly deleting = signal(false);
-
-  private readonly pinInput = viewChild<DcfHarnessPinComponent>("pinInput");
 
   /** Values of the menu name: the agent it belongs to. */
   protected readonly menuLabelParams = computed<Readonly<Record<string, string>>>(() => ({
@@ -265,8 +258,6 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
     { value: "", text: this.translate.instant("agents.replyStyle.default") },
     { value: "conversational", text: this.translate.instant("agents.replyStyle.conversational") },
   ]);
-
-  protected readonly approvalId = computed(() => `${this.uid()}-approval`);
 
   constructor() {
     followTheme(this.enableDarkMode);
@@ -436,15 +427,12 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
   }
 
   /** Sends the typed approval secret and lets the refused change go again. */
-  protected submitApproval(secret: "pin" | "token"): void {
-    const typed = secret === "pin" ? (this.pinInput()?.value() ?? "") : this.approvalSecret();
-    this.approvalSecret.set("");
+  protected submitApproval(typed: string): void {
     void this.state.submitApproval(typed);
   }
 
   /** Closes the approval question without sending the change again; the refused change stays with Retry. */
   protected cancelApproval(): void {
-    this.approvalSecret.set("");
     this.state.cancelApproval();
   }
 

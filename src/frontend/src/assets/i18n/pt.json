@@ -113,6 +113,16 @@
       "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
       "failed": "Não foi possível salvar o PIN."
     },
+    "approval": {
+      "pin": "PIN de confirmação",
+      "token": "Credencial de aprovação",
+      "save": "Aprovar",
+      "cancel": "Cancelar"
+    },
+    "discard": {
+      "title": "Descartar alterações?",
+      "message": "O que escreveu será perdido."
+    },
     "commands": {
       "add": "Adicionar arquivos ou executar comandos",
       "popup": {

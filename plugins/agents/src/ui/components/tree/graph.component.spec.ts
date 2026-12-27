@@ -4,6 +4,7 @@
  */
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { en as appEn } from "@harness/testing/catalogs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
@@ -34,6 +35,7 @@ const AGENTS = [
 ];
 
 let fixture: ComponentFixture<DcfHarnessAgentsTreeGraphComponent> | undefined;
+let confirmDiscard: ReturnType<typeof vi.fn>;
 
 afterEach(() => {
   fixture?.destroy();
@@ -43,9 +45,10 @@ afterEach(() => {
 });
 
 function mount(): ComponentFixture<DcfHarnessAgentsTreeGraphComponent> {
+  confirmDiscard = vi.fn(async () => true);
   TestBed.configureTestingModule({
     imports: [DcfHarnessAgentsTreeGraphComponent],
-    providers: [provideTranslateService()],
+    providers: [provideTranslateService(), { provide: DcfHarnessConfirmService, useValue: { discard: confirmDiscard } }],
   });
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation("en", en);
@@ -59,6 +62,35 @@ function mount(): ComponentFixture<DcfHarnessAgentsTreeGraphComponent> {
 }
 
 describe("the editable team graph", () => {
+  it("asks before leaving an editor with changes and closes it only after the save", async () => {
+    const host = mount();
+    const root = harnessRoot(host);
+    const beta = root.querySelector<HTMLElement>('[data-testid="hierarchy-node"][data-node-id="n-beta"]')!;
+    const alpha = root.querySelector<HTMLElement>('[data-testid="hierarchy-node"][data-node-id="n-alpha"]')!;
+    beta.click();
+    await settleFixture(host);
+    root.querySelector<HTMLButtonElement>('[data-testid="hierarchy-node-instructions"] button')!.click();
+    await settleFixture(host);
+    const label = root.querySelector<HTMLInputElement>('[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input')!;
+    label.value = "Beta place";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    host.detectChanges();
+
+    confirmDiscard.mockResolvedValueOnce(false);
+    alpha.click();
+    await settleFixture(host);
+    expect(confirmDiscard).toHaveBeenCalledTimes(1);
+    expect(beta.getAttribute("aria-selected")).toBe("true");
+    expect(root.querySelector('[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"] input')).not.toBeNull();
+
+    confirmDiscard.mockResolvedValueOnce(true);
+    alpha.click();
+    await settleFixture(host);
+    expect(confirmDiscard).toHaveBeenCalledTimes(2);
+    expect(alpha.getAttribute("aria-selected")).toBe("true");
+    expect(root.querySelector('[data-testid="hierarchy-node-label-input"][data-node-id="n-beta"]')).toBeNull();
+  });
+
   it("selects a place, moves it among its siblings and saves its label and instructions", async () => {
     const host = mount();
     const root = harnessRoot(host);

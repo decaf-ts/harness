@@ -11,17 +11,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   OnDestroy,
   OnInit,
   computed,
   inject,
   input,
   signal,
-  viewChild,
 } from "@angular/core";
 import { NgStyle } from "@angular/common";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, Router } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfLabelComponent,
@@ -33,7 +32,12 @@ import {
 } from "@decaf-ts/for-angular";
 import { AGENTIC_RUN_UPDATES, UPDATES_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
-import { HARNESS_PAGE_UPDATES, harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessApprovalService,
+  HARNESS_PAGE_UPDATES,
+  harnessErrorMessage,
+  isRefusedRead,
+} from "@decaf-ts/harness-core/ui/common";
 import type {
   AgenticRunEventFrame,
   AgenticRunStatus,
@@ -43,8 +47,7 @@ import type {
   WorkspaceApprovalRequest,
   WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
-import type { AgentApprovalAccess, AgentApprovalHeaders } from "../../../shared/contracts";
+import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
 import {
   agenticStatusKey,
   buildDelegationTree,
@@ -75,10 +78,9 @@ const ZERO_USAGE: AgenticRunUsage = { inputTokens: 0, outputTokens: 0, totalToke
   standalone: true,
   imports: [
     NgStyle,
-    RouterLink,
     DcfButtonComponent,
     DcfHarnessAgentsRunConversationComponent,
-    DcfHarnessPinComponent,
+    DcfHarnessApprovalQuestionComponent,
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
@@ -94,14 +96,16 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   private readonly transport = inject<AgentsTransport>(AGENTS_TRANSPORT);
   private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
-  private readonly pinInput = viewChild<DcfHarnessPinComponent>("pinInput");
-  private readonly tokenInput = viewChild<ElementRef<HTMLInputElement>>("tokenInput");
+  /** The shared approval question flow: the PIN once, the credential for the page. */
+  protected readonly approval = inject(DcfHarnessApprovalService);
   /** Stable id prefix of this component. */
   readonly uid = `harness-agents-run-${generateRandomValue()}`;
   private stopLive: (() => void) | undefined;
-  private approvalRetry: (() => void) | undefined;
-  private pinOnce = "";
+  private followedRunId: string | undefined;
+  /** Address of the Agents section, for the back action. */
+  readonly backHref = "/settings/agents";
 
   /** Run id bound for deep links (`/studio/team-run/:runId`). */
   readonly runId = input<string | undefined>(undefined);
@@ -124,10 +128,6 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   readonly workspaceId = signal("");
   /** Tool calls of the run's conversations waiting for a human. */
   readonly approvals = signal<WorkspaceApprovalRequest[]>([]);
-  /** The approval question for a wide start, when one waits. */
-  readonly approvalPrompt = signal<AgentApprovalAccess | null>(null);
-  /** Configured approval credential kept for the page after it is typed once. */
-  readonly approvalToken = signal("");
 
   readonly orchestratorId = signal("");
   readonly request = signal("");
@@ -167,19 +167,40 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   readonly streamKey = computed(() => `agents.run.stream.${this.streamState()}`);
 
   ngOnInit(): void {
+    const inputTeam = this.team() ?? this.hierarchy();
+    if (inputTeam) this.selectTeam(inputTeam);
+    const inputRun = this.runId();
+    if (inputRun) this.followRun(inputRun);
     const query = this.route?.snapshot?.queryParamMap;
-    const teamId = this.team() ?? query?.get("team") ?? this.hierarchy() ?? query?.get("hierarchy") ?? undefined;
-    if (teamId) {
-      this.teamId.set(teamId);
-      void this.loadTeam(teamId);
-    }
+    const snapshotTeam = query?.get("team") ?? query?.get("hierarchy");
+    if (snapshotTeam) this.selectTeam(snapshotTeam);
+    const snapshotRun = this.route?.snapshot?.paramMap?.get("runId") ?? query?.get("runId");
+    if (snapshotRun) this.followRun(snapshotRun);
+    this.route?.paramMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const runId = params.get("runId");
+      if (runId) this.followRun(runId);
+    });
+    this.route?.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const teamId = params.get("team") ?? params.get("hierarchy");
+      if (teamId) this.selectTeam(teamId);
+    });
     void this.loadAgents();
     void this.loadWorkspaces();
-    const runId = this.runId();
-    if (runId) {
-      this.streamState.set("connecting");
-      this.beginStream(runId);
-    }
+  }
+
+  /** Selects the team of the address, when it changed, and reads its root and name. */
+  private selectTeam(teamId: string): void {
+    if (teamId === this.teamId()) return;
+    this.teamId.set(teamId);
+    void this.loadTeam(teamId);
+  }
+
+  /** Follows a run by its id, when it is not the one already followed. */
+  private followRun(runId: string): void {
+    if (!runId || runId === this.followedRunId) return;
+    this.followedRunId = runId;
+    this.streamState.set("connecting");
+    this.beginStream(runId);
   }
 
   ngOnDestroy(): void {
@@ -189,11 +210,6 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   /** Stable id of a control of this screen. */
   fieldId(key: string): string {
     return `${this.uid}-${key}`;
-  }
-
-  /** Stable id of the approval prompt. */
-  approvalId(): string {
-    return `${this.uid}-approval`;
   }
 
   /** Value of a library field event or bare value, as text. */
@@ -252,17 +268,19 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
           ...(teamId ? { hierarchyId: teamId } : {}),
           ...(workspaceId ? { workspaceId } : {}),
         },
-        this.headers()
+        this.approval.headers()
       )
       .then((view) => {
         this.starting.set(false);
         this.ingestRun(view);
         this.selectedSessionId.set(view.rootSessionId);
+        this.followedRunId = view.runId;
+        this.writeRunAddress(view);
         this.beginStream(view.runId);
       })
       .catch(async (failure: unknown) => {
         this.starting.set(false);
-        if (await this.needsApproval(failure)) return;
+        if (await this.approval.request(failure, () => this.transport.approvalAccess(), () => this.start())) return;
         this.streamState.set("error");
         this.error.set(this.reasonOf(failure));
       });
@@ -292,42 +310,16 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
     if ((this.conversations()[sessionId] ?? []).length === 0) void this.loadConversation(sessionId);
   }
 
-  /** Sends the typed approval PIN (one call) or credential (for the page) and starts again. */
-  submitApproval(secret: "pin" | "token" | null): void {
-    const prompt = this.approvalPrompt();
-    if (!prompt || !secret) return;
-    const typed =
-      secret === "pin"
-        ? (this.pinInput()?.value() ?? "")
-        : (this.tokenInput()?.nativeElement.value ?? "");
-    if (secret === "pin") this.pinOnce = typed;
-    else this.approvalToken.set(typed);
-    this.approvalPrompt.set(null);
-    const retry = this.approvalRetry;
-    this.approvalRetry = undefined;
-    retry?.();
-  }
-
-  /** Cancels the approval question. */
-  cancelApproval(): void {
-    this.approvalPrompt.set(null);
-    this.approvalRetry = undefined;
-  }
-
-  private headers(): AgentApprovalHeaders {
-    const pin = this.pinOnce;
-    this.pinOnce = "";
-    const token = this.approvalToken();
-    return { ...(pin ? { pin } : {}), ...(token ? { token } : {}) };
-  }
-
-  private async needsApproval(error: unknown): Promise<boolean> {
-    if ((error as { code?: number } | null)?.code !== 401) return false;
-    const access = await this.transport.approvalAccess().catch(() => null);
-    if (!access?.secret) return false;
-    this.approvalRetry = () => this.start();
-    this.approvalPrompt.set(access);
-    return true;
+  /** Puts the run in the address, so a reload follows the same run. */
+  private writeRunAddress(view: AgenticRunView): void {
+    if (!this.router || !this.route?.snapshot?.routeConfig) return;
+    const teamId = this.teamId() ?? view.hierarchyId;
+    void this.router
+      .navigate(["/studio/team-run", view.runId], {
+        queryParams: teamId ? { team: teamId } : {},
+        replaceUrl: true,
+      })
+      .catch(() => undefined);
   }
 
   private reasonOf(error: unknown): string {
@@ -339,8 +331,10 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
       const team = await this.transport.hierarchy(teamId);
       this.teamName.set(team.name);
       this.orchestratorId.set(team.rootAgentId);
-    } catch {
+    } catch (error: unknown) {
       this.teamName.set(undefined);
+      if (this.teamId() === teamId) this.teamId.set(undefined);
+      this.error.set(this.reasonOf(error));
     }
   }
 
@@ -367,13 +361,33 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
     }
   }
 
+  private approvalRead: Promise<void> | undefined;
+  private approvalAgain = false;
+
+  /** Reads the tool calls waiting for a human; one read at a time, reading again when a frame arrived meanwhile. */
   private refreshApprovals(): void {
     const sessionId = this.run()?.rootSessionId;
-    if (!sessionId) return;
-    void this.transport
+    if (!sessionId) {
+      this.approvals.set([]);
+      return;
+    }
+    if (this.approvalRead) {
+      this.approvalAgain = true;
+      return;
+    }
+    this.approvalRead = this.transport
       .sessionApprovals(sessionId)
       .then((list) => this.approvals.set(Array.isArray(list) ? list : []))
-      .catch(() => this.approvals.set([]));
+      .catch((error: unknown) => {
+        if (isRefusedRead(error)) this.approvals.set([]);
+      })
+      .finally(() => {
+        this.approvalRead = undefined;
+        if (this.approvalAgain) {
+          this.approvalAgain = false;
+          this.refreshApprovals();
+        }
+      });
   }
 
   private ingestRun(view: AgenticRunView): void {
@@ -384,7 +398,15 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
     }
     if (view.error) this.error.set(view.error);
     if (view.status !== "running") this.streamState.set("closed");
-    if (view.status === "running") this.refreshApprovals();
+    this.refreshApprovals();
+  }
+
+  /** The address of the conversation where a waiting approval is answered. */
+  protected approvalHref(approval: WorkspaceApprovalRequest): string | null {
+    const workspaceId = this.workspaceId();
+    const sessionId = approval.sessionId || this.run()?.rootSessionId;
+    if (!workspaceId || !sessionId) return null;
+    return `/workspace/${encodeURIComponent(workspaceId)}?sessionId=${encodeURIComponent(sessionId)}`;
   }
 
   /**
@@ -460,6 +482,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
           this.streamState.set("error");
           this.error.set(this.reasonOf(error));
           if (isRefusedRead(error)) {
+            this.approvals.set([]);
             reading = false;
             close();
             return;
@@ -524,6 +547,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
 
   private applyRunFrame(frame: AgenticRunEventFrame): void {
     if (this.streamState() === "connecting" || this.streamState() === "idle") this.streamState.set("live");
+    this.refreshApprovals();
     switch (frame.type) {
       case "agentic/run-start": {
         this.run.update((current) => (current ? { ...current, status: "running" } : current));
@@ -658,6 +682,7 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
       };
     });
     this.streamState.set("closed");
+    this.refreshApprovals();
   }
 
   private stopStream(): void {

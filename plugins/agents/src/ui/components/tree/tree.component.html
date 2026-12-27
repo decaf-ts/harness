@@ -17,20 +17,24 @@
       [class]="theme.actions"
       [attr.aria-label]="'agents.tree.nav.label' | translate"
     >
-      <a
-        [class]="theme.button + ' ' + theme.link"
-        routerLink="/settings/agents"
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        [href]="backHref"
         data-testid="hierarchy-back-to-agents"
       >
         {{ "agents.tree.agents" | translate }}
-      </a>
-      <a
-        [class]="theme.button + ' ' + theme.link"
-        routerLink="/studio/team-run"
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        [href]="teamRunHref"
         data-testid="hierarchy-team-run-link"
       >
         {{ "agents.tree.teamRun" | translate }}
-      </a>
+      </ngx-decaf-button>
     </nav>
   </header>
 
@@ -68,36 +72,6 @@
   >
     {{ message() ?? "" | translate }}
   </p>
-  } @if (confirmDiscard()) {
-  <div
-    [class]="theme.confirm"
-    role="group"
-    [attr.aria-label]="'agents.tree.discard.aria' | translate"
-  >
-    <p [class]="theme.confirmText">
-      {{ "agents.tree.discard.prompt" | translate }}
-    </p>
-    <div [class]="theme.confirmActions">
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.buttonDanger"
-        data-testid="hierarchy-discard-confirm"
-        (clickEvent)="confirmDiscardAction()"
-      >
-        {{ "agents.tree.discard.confirm" | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.button"
-        data-testid="hierarchy-discard-cancel"
-        (clickEvent)="cancelDiscard()"
-      >
-        {{ "agents.tree.discard.cancel" | translate }}
-      </ngx-decaf-button>
-    </div>
-  </div>
   }
 
   <div [class]="theme.body">
@@ -108,8 +82,8 @@
         </h2>
         <ngx-decaf-button
           type="button"
-          [unstyled]="true"
-          [className]="theme.buttonPrimary"
+          color="primary"
+          size="small"
           data-testid="hierarchy-new"
           [disabled]="busy()"
           (clickEvent)="requestNew()"
@@ -137,8 +111,9 @@
         <li>
           <ngx-decaf-button
             type="button"
-            [unstyled]="true"
-            [className]="isCurrent(hierarchy) ? theme.itemActive : theme.item"
+            [fill]="isCurrent(hierarchy) ? 'light' : 'clear'"
+            [color]="isCurrent(hierarchy) ? 'primary' : 'default'"
+            [className]="theme.item"
             data-testid="hierarchy-item"
             [attr.data-hierarchy-id]="hierarchy.id"
             [attr.data-state]="isCurrent(hierarchy) ? 'active' : 'inactive'"
@@ -181,7 +156,6 @@
               type="text"
               [for]="fieldId('create-name')"
               [name]="'name'"
-              [className]="theme.input"
               data-testid="hierarchy-name"
               [value]="name()"
               (inputEvent)="name.set(valueOf($event))"
@@ -196,7 +170,6 @@
               [rows]="2"
               [for]="fieldId('create-description')"
               [name]="'description'"
-              [className]="theme.input"
               data-testid="hierarchy-description"
               [value]="description()"
               (inputEvent)="description.set(valueOf($event))"
@@ -211,8 +184,7 @@
               <ngx-decaf-select
                 [for]="fieldId('create-root')"
                 [name]="'root'"
-                [className]="theme.input"
-                data-testid="hierarchy-root"
+                  data-testid="hierarchy-root"
                 [options]="agentOptions()"
                 [value]="rootAgentId()"
                 [translatable]="false"
@@ -230,8 +202,7 @@
                 min="1"
                 [for]="fieldId('create-max-depth')"
                 [name]="'maxDepth'"
-                [className]="theme.input"
-                data-testid="hierarchy-max-depth"
+                  data-testid="hierarchy-max-depth"
                 [value]="maxDepth()"
                 (inputEvent)="maxDepth.set(numberOf($event, 3))"
               ></ngx-decaf-input>
@@ -246,8 +217,7 @@
                 min="1"
                 [for]="fieldId('create-max-nodes')"
                 [name]="'maxNodes'"
-                [className]="theme.input"
-                data-testid="hierarchy-max-nodes"
+                  data-testid="hierarchy-max-nodes"
                 [value]="maxNodes()"
                 (inputEvent)="maxNodes.set(numberOf($event, 32))"
               ></ngx-decaf-input>
@@ -256,8 +226,8 @@
           <div [class]="theme.formActions">
             <ngx-decaf-button
               type="submit"
-              [unstyled]="true"
-              [className]="theme.buttonPrimary"
+              color="primary"
+              size="small"
               data-testid="hierarchy-create"
               [disabled]="!canCreate() || busy()"
             >
@@ -265,8 +235,8 @@
             </ngx-decaf-button>
             <ngx-decaf-button
               type="button"
-              [unstyled]="true"
-              [className]="theme.button"
+              fill="outline"
+              size="small"
               data-testid="hierarchy-create-cancel"
               (clickEvent)="cancelNew()"
             >
@@ -305,8 +275,7 @@
                 type="text"
                 [for]="fieldId('edit-name')"
                 [name]="'editName'"
-                [className]="theme.input"
-                data-testid="hierarchy-name"
+                  data-testid="hierarchy-name"
                 [value]="name()"
                 (inputEvent)="name.set(valueOf($event))"
               ></ngx-decaf-input>
@@ -319,8 +288,7 @@
               <ngx-decaf-select
                 [for]="fieldId('edit-root')"
                 [name]="'editRoot'"
-                [className]="theme.input"
-                data-testid="hierarchy-root"
+                  data-testid="hierarchy-root"
                 [options]="agentOptions()"
                 [value]="rootAgentId()"
                 [translatable]="false"
@@ -338,7 +306,6 @@
               [rows]="2"
               [for]="fieldId('edit-description')"
               [name]="'editDescription'"
-              [className]="theme.input"
               data-testid="hierarchy-description"
               [value]="description()"
               (inputEvent)="description.set(valueOf($event))"
@@ -355,8 +322,7 @@
                 min="1"
                 [for]="fieldId('edit-max-depth')"
                 [name]="'editMaxDepth'"
-                [className]="theme.input"
-                data-testid="hierarchy-max-depth"
+                  data-testid="hierarchy-max-depth"
                 [value]="maxDepth()"
                 (inputEvent)="maxDepth.set(numberOf($event, 3))"
               ></ngx-decaf-input>
@@ -371,8 +337,7 @@
                 min="1"
                 [for]="fieldId('edit-max-nodes')"
                 [name]="'editMaxNodes'"
-                [className]="theme.input"
-                data-testid="hierarchy-max-nodes"
+                  data-testid="hierarchy-max-nodes"
                 [value]="maxNodes()"
                 (inputEvent)="maxNodes.set(numberOf($event, 32))"
               ></ngx-decaf-input>
@@ -381,8 +346,8 @@
           <div [class]="theme.formActions">
             <ngx-decaf-button
               type="submit"
-              [unstyled]="true"
-              [className]="theme.buttonPrimary"
+              color="primary"
+              size="small"
               data-testid="hierarchy-save"
               [disabled]="!dirty() || busy()"
             >
@@ -390,8 +355,9 @@
             </ngx-decaf-button>
             <ngx-decaf-button
               type="button"
-              [unstyled]="true"
-              [className]="theme.buttonDanger"
+              color="danger"
+              fill="outline"
+              size="small"
               data-testid="hierarchy-delete"
               [disabled]="busy()"
               (clickEvent)="requestDeleteHierarchy()"
@@ -401,39 +367,6 @@
           </div>
         </form>
 
-        @if (confirmDeleteHierarchy()) {
-        <div
-          [class]="theme.confirm"
-          role="group"
-          [attr.aria-label]="'agents.tree.delete.aria' | translate"
-        >
-          <p [class]="theme.confirmText">
-            {{ "agents.tree.delete.prompt" | translate: { name:
-            hierarchy.name } }}
-          </p>
-          <div [class]="theme.confirmActions">
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.buttonDanger"
-              data-testid="hierarchy-delete-confirm"
-              [disabled]="busy()"
-              (clickEvent)="deleteHierarchy()"
-            >
-              {{ "agents.tree.delete.confirm" | translate }}
-            </ngx-decaf-button>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.button"
-              data-testid="hierarchy-delete-cancel"
-              (clickEvent)="confirmDeleteHierarchy.set(false)"
-            >
-              {{ "agents.tree.action.cancel" | translate }}
-            </ngx-decaf-button>
-          </div>
-        </div>
-        }
       </section>
 
       <section [class]="theme.panel" data-testid="hierarchy-tree">
@@ -455,7 +388,6 @@
             <ngx-decaf-select
               [for]="fieldId('add-parent')"
               [name]="'addParent'"
-              [className]="theme.input"
               data-testid="hierarchy-add-parent"
               [options]="addParentOptions()"
               [value]="addParentId() ?? ''"
@@ -472,7 +404,6 @@
             <ngx-decaf-select
               [for]="fieldId('add-agent')"
               [name]="'addAgent'"
-              [className]="theme.input"
               data-testid="hierarchy-add-agent"
               [options]="addableAgentOptions()"
               [value]="addAgentId()"
@@ -483,8 +414,8 @@
           </div>
           <ngx-decaf-button
             type="button"
-            [unstyled]="true"
-            [className]="theme.buttonPrimary"
+            color="primary"
+            size="small"
             data-testid="hierarchy-add-child"
             [disabled]="!addAgentId() || busy()"
             (clickEvent)="addChild()"
@@ -527,4 +458,15 @@
       }
     </div>
   </div>
+
+  <ngx-decaf-harness-settings-delete-dialog
+    [open]="confirmDeleteHierarchy()"
+    (openChange)="confirmDeleteHierarchy.set($event)"
+    [busy]="busy()"
+    title="agents.tree.delete.title"
+    text="agents.tree.delete.text"
+    [name]="selected()?.name ?? ''"
+    confirmLabel="agents.tree.delete.confirm"
+    (confirmEvent)="deleteHierarchy()"
+  />
 </section>

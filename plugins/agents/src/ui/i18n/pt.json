@@ -244,8 +244,10 @@
       "agents": "Agentes",
       "delete": {
         "aria": "Confirmação de eliminação da hierarquia",
-        "confirm": "Eliminar hierarquia",
-        "prompt": "Eliminar \"{name}\" e todos os seus nós? Esta ação é irreversível."
+        "confirm": "Eliminar equipa",
+        "prompt": "Eliminar \"{name}\" e todos os seus nós? Esta ação é irreversível.",
+        "title": "Eliminar equipa",
+        "text": "Eliminar esta equipa e todos os seus lugares? Esta ação é irreversível."
       },
       "discard": {
         "aria": "Descartar alterações não guardadas",
@@ -288,7 +290,9 @@
       "remove": {
         "aria": "Confirmação de remoção do nó",
         "confirm": "Remover",
-        "prompt": "Remover este nó e toda a sua subárvore?"
+        "prompt": "Remover este nó e toda a sua subárvore?",
+        "title": "Remover lugar",
+        "text": "Remover este lugar e o seu ramo?"
       },
       "resolved": {
         "detail": {

@@ -84,6 +84,8 @@ export { DcfHarnessInfoGroupComponent } from "./components/info-group/info-group
 export { harnessInfoRowTheme } from "./components/info-group/theme";
 export type { IHarnessInfoGroupTheme, IHarnessInfoRowTheme } from "./components/info-group/theme";
 export { DcfHarnessPinComponent } from "./components/pin/pin.component";
+export { DcfHarnessApprovalQuestionComponent } from "./components/approval-question/approval-question.component";
+export type { IHarnessApprovalQuestionTheme } from "./components/approval-question/theme";
 export type { HarnessPinMode, IHarnessPinChange } from "./components/pin/pin.component";
 export type { IHarnessPinTheme } from "./components/pin/theme";
 export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-row/asset-row.component";

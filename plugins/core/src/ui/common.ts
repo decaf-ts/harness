@@ -234,6 +234,14 @@ export type {
   WorkspaceSessionFollowerOptions,
 } from "./workspace/session-follower";
 export { HARNESS_WORKSPACE_API } from "./workspace/workspace-api";
+export { DcfHarnessApprovalService } from "./services/approval.service";
+export { DcfHarnessConfirmService } from "./services/confirm.service";
+export type {
+  HarnessApprovalAccess,
+  HarnessApprovalHeaders,
+  HarnessApprovalPrompt,
+  HarnessApprovalSecret,
+} from "./approval/approval.types";
 export type {
   CostTotals,
   HarnessBudgetProviderUsage,

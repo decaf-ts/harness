@@ -5,7 +5,7 @@
  * label and instructions and asks before removing a subtree. It stores nothing: the parent sends the request and
  * gives back the updated team.
  */
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { NgStyle } from "@angular/common";
 import {
   DcfButtonComponent,
@@ -16,6 +16,8 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsDeleteDialogComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import type {
   AgentHierarchyNodeView,
   AgentHierarchyView,
@@ -50,7 +52,15 @@ export interface AgentTreeNodeEdit {
 @Component({
   selector: "ngx-decaf-harness-agents-tree-graph",
   standalone: true,
-  imports: [NgStyle, DcfButtonComponent, DcfInputFieldComponent, DcfLabelComponent, DcfTextAreaComponent, DcfTranslatePipe],
+  imports: [
+    NgStyle,
+    DcfButtonComponent,
+    DcfHarnessSettingsDeleteDialogComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfTextAreaComponent,
+    DcfTranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: "./graph.component.html",
   styleUrl: "./graph.component.scss",
@@ -58,6 +68,7 @@ export interface AgentTreeNodeEdit {
 export class DcfHarnessAgentsTreeGraphComponent {
   /** Theme slots of the team tree. */
   readonly theme: IHarnessTreeTheme = harnessTreeTheme;
+  private readonly confirm = inject(DcfHarnessConfirmService);
   private readonly uid = `harness-agents-tree-graph-${generateRandomValue()}`;
   /** Stable id of the graph hint line. */
   readonly hintId = `${this.uid}-hint`;
@@ -95,6 +106,16 @@ export class DcfHarnessAgentsTreeGraphComponent {
   readonly labelDraft = signal("");
   /** Place awaiting subtree-removal confirmation. */
   readonly pendingRemoveNodeId = signal<string | undefined>(undefined);
+  /** Place whose removal waits for the core delete question. */
+  readonly removingNode = computed<AgentHierarchyNodeView | undefined>(() => {
+    const id = this.pendingRemoveNodeId();
+    return id ? this.hierarchy().nodes.find((node) => node.id === id) : undefined;
+  });
+  /** Name shown by the removal question. */
+  readonly removingName = computed(() => {
+    const node = this.removingNode();
+    return node ? this.nodeLabel(node) : "";
+  });
 
   constructor() {
     effect(() => {
@@ -134,10 +155,43 @@ export class DcfHarnessAgentsTreeGraphComponent {
     return selected ? this.theme.graphNodeSelected : this.theme.graphNode;
   }
 
-  /** Selects a place; closes an editor opened for another one. */
-  select(node: AgentHierarchyNodeView): void {
+  /** Selects a place; asks before leaving an editor whose drafts changed. */
+  async select(node: AgentHierarchyNodeView): Promise<void> {
+    if (node.id === this.selectedNodeId()) return;
+    if (this.editingNodeId() && this.editingNodeId() !== node.id && this.draftChanged()) {
+      if (!(await this.confirm.discard())) return;
+      this.editingNodeId.set(undefined);
+    }
     this.selectedNodeId.set(node.id);
-    if (this.editingNodeId() && this.editingNodeId() !== node.id) this.editingNodeId.set(undefined);
+  }
+
+  /** Whether the open editor holds something other than the stored place. */
+  private draftChanged(): boolean {
+    const node = this.hierarchy().nodes.find((entry) => entry.id === this.editingNodeId());
+    if (!node) return false;
+    return (
+      this.labelDraft() !== (node.label ?? "") ||
+      this.instructionsDraft() !== (node.instructions ?? "")
+    );
+  }
+
+  /** Moves the graph selection with the arrow keys, Home and End. */
+  handleKey(item: AgentHierarchyEditGraphNode, event: KeyboardEvent): void {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const nodes = this.editGraph().nodes;
+    const index = nodes.findIndex((entry) => entry.node.id === item.node.id);
+    if (index === -1) return;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? nodes.length - 1
+          : event.key === "ArrowRight" || event.key === "ArrowDown"
+            ? Math.min(nodes.length - 1, index + 1)
+            : Math.max(0, index - 1);
+    void this.select(nodes[next].node);
   }
 
   /** Stable id of a node editor field. */
@@ -204,7 +258,11 @@ export class DcfHarnessAgentsTreeGraphComponent {
         label: this.labelDraft().trim() || null,
       },
     });
-    this.editingNodeId.set(undefined);
+  }
+
+  /** Closes the editor of a place after its save was stored. */
+  finishEdit(nodeId: string): void {
+    if (this.editingNodeId() === nodeId) this.editingNodeId.set(undefined);
   }
 
   /** Asks before removing a subtree. */
@@ -212,11 +270,16 @@ export class DcfHarnessAgentsTreeGraphComponent {
     this.pendingRemoveNodeId.set(nodeId);
   }
 
+  /** Confirms the removal of the place that asked the question. */
+  confirmRemoving(): void {
+    const node = this.removingNode();
+    if (node) this.confirmRemoveNode(node.id);
+  }
+
   /** Confirms the removal of a subtree. */
   confirmRemoveNode(nodeId: string): void {
     if (this.busy()) return;
     this.pendingRemoveNodeId.set(undefined);
-    this.editingNodeId.set(undefined);
     this.removeNode.emit(nodeId);
   }
 

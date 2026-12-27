@@ -67,12 +67,15 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   warning before, provider, model, tokens and cost of the answer, and a note when a reserve
   answered), `tree` (Team tab: `tree.component` owns the list, create/metadata/delete and discards;
   `graph.component` draws the editable places graph from `helpers/tree.ts` and emits reorder/save/
-  remove; `resolved.component` draws the resolved preview with "Run this team" to
-  `/studio/team-run?team=<id>`), and `run` (team-run screen: `run.component` chooses the team of
-  the address, its root as orchestrator, asks and sends the workspace, starts/stops, follows the
-  run by `HARNESS_PAGE_UPDATES`, shows state, tokens, waiting approvals with a link to the
-  conversation, and asks for the PIN or credential on a `401`; `conversation.component` draws the
-  transcript). Every window stores its whole content in one `PATCH` through `state.save()`, closes
+  remove, keeping the editor and its drafts when a save is refused; `resolved.component` draws the
+  resolved preview with "Run this team" to `/studio/team-run?team=<id>`; deletion uses
+  `ngx-decaf-harness-settings-delete-dialog`, discarding uses `DcfHarnessConfirmService`, and the
+  buttons and fields are the library variants), and `run` (team-run screen: `run.component`
+  chooses the team of the address, its root as orchestrator, asks and sends the workspace,
+  starts/stops, puts the run id in the address (`/studio/team-run/<runId>`) and follows it after a
+  reload through `HARNESS_PAGE_UPDATES`, refreshes waiting approvals on frames and when the run
+  ends, links an approval to `/workspace/<id>?sessionId=<id>`, and asks the shared approval
+  question on a `401`; `conversation.component` draws the transcript). Every window stores its whole content in one `PATCH` through `state.save()`, closes
   on Cancel without a question, and asks (`helpers/confirm.ts`, `presentModalConfirm`) on Escape,
   the mask or the close button when something changed.
 - `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the

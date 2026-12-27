@@ -512,6 +512,15 @@ describe('HarnessBoardPage', () => {
     fixture.detectChanges();
   }
 
+  async function flushBoard(fixture: ComponentFixture<HarnessBoardPage>): Promise<void> {
+    for (let turn = 0; turn < 8; turn += 1) {
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
   it('populates the agent and workflow pickers and gates the run buttons on a selection', () => {
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
     api.workflows.mockReturnValue(of([workflowView({ id: 'wf-1', name: 'Routing Notify' })]));
@@ -603,6 +612,76 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(status?.textContent)).toContain('harness.board.route.workflowDone');
     expect(normalizeText(status?.textContent)).toContain('name=Routing Notify');
     expect(fixture.componentInstance.routeBusy()).toBe(false);
+  });
+
+  it('asks for the approval credential when routing to a wide agent', async () => {
+    api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
+    api.approvalAccess.mockReturnValue(of({ secret: 'token' }));
+    api.routeTask
+      .mockReturnValueOnce(
+        throwError(() => ({ status: 401, error: '[ApprovalRequiredError][401] approval required' }))
+      )
+      .mockReturnValue(
+        of(taskRouteView({ taskId: 'task-route', target: 'agent', agentProfileId: 'agent-1', runStatus: 'running' }))
+      );
+    const { task, fixture, root } = mountRoutedTask();
+    pickDrawerOption(fixture, root, 'board-drawer-agent-select', 'Routing Reviewer');
+    fixture.detectChanges();
+
+    drawerButton(root, 'board-route-agent')!.click();
+    await flushBoard(fixture);
+    expect(root.querySelector('[data-testid="board-approval"]')).not.toBeNull();
+    const input = root
+      .querySelector('[data-testid="board-approval-token"]')!
+      .querySelector('input') as HTMLInputElement;
+    input.value = 'the-token';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushBoard(fixture);
+    root.querySelector('[data-testid="board-approval-submit"]')!.querySelector('button')!.click();
+    await flushBoard(fixture);
+
+    expect(api.routeTask).toHaveBeenCalledTimes(2);
+    expect(api.routeTask).toHaveBeenLastCalledWith(
+      task.id,
+      { target: 'agent', agentProfileId: 'agent-1' },
+      { token: 'the-token' }
+    );
+    expect(root.querySelector('[data-testid="board-approval"]')).toBeNull();
+  });
+
+  it('asks for the approval credential when routing to a wide workflow', async () => {
+    api.workflows.mockReturnValue(of([workflowView({ id: 'wf-1', name: 'Routing Notify' })]));
+    api.approvalAccess.mockReturnValue(of({ secret: 'token' }));
+    api.routeTask
+      .mockReturnValueOnce(
+        throwError(() => ({ status: 401, error: '[ApprovalRequiredError][401] approval required' }))
+      )
+      .mockReturnValue(
+        of(taskRouteView({ taskId: 'task-route', target: 'workflow', workflowId: 'wf-1', runStatus: 'completed' }))
+      );
+    const { task, fixture, root } = mountRoutedTask();
+    pickDrawerOption(fixture, root, 'board-drawer-workflow-select', 'Routing Notify');
+    fixture.detectChanges();
+
+    drawerButton(root, 'board-route-workflow')!.click();
+    await flushBoard(fixture);
+    expect(root.querySelector('[data-testid="board-approval"]')).not.toBeNull();
+    const input = root
+      .querySelector('[data-testid="board-approval-token"]')!
+      .querySelector('input') as HTMLInputElement;
+    input.value = 'the-token';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushBoard(fixture);
+    root.querySelector('[data-testid="board-approval-submit"]')!.querySelector('button')!.click();
+    await flushBoard(fixture);
+
+    expect(api.routeTask).toHaveBeenCalledTimes(2);
+    expect(api.routeTask).toHaveBeenLastCalledWith(
+      task.id,
+      { target: 'workflow', workflowId: 'wf-1' },
+      { token: 'the-token' }
+    );
+    expect(root.querySelector('[data-testid="board-approval"]')).toBeNull();
   });
 
   it('surfaces a route failure through board-route-error', () => {

@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import type { AgentProfileView } from '@decaf-ts/harness/shared';
+import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyView,
@@ -148,6 +149,14 @@ export class HarnessUiApi {
     return `${root}${path}`;
   }
 
+  private approvalOptions(access?: HarnessApprovalHeaders): { headers: HttpHeaders } | undefined {
+    if (!access) return undefined;
+    let headers = new HttpHeaders();
+    if (access.pin) headers = headers.set('x-harness-approval-pin', access.pin);
+    if (access.token) headers = headers.set('x-harness-approval-token', access.token);
+    return headers.keys().length ? { headers } : undefined;
+  }
+
   board(projectId?: string | null): Observable<BoardView> {
     return this.http.get<BoardView>(this.url('/board'), {
       params: withParam(new HttpParams(), 'projectId', projectId),
@@ -222,8 +231,21 @@ export class HarnessUiApi {
    * @method
    * @memberOf HarnessUiApi
    */
-  routeTask(id: string, body: RouteTaskRequest): Observable<TaskRouteView> {
-    return this.http.post<TaskRouteView>(this.url(`/tasks/${encodeURIComponent(id)}/route`), body);
+  routeTask(
+    id: string,
+    body: RouteTaskRequest,
+    approval?: HarnessApprovalHeaders
+  ): Observable<TaskRouteView> {
+    return this.http.post<TaskRouteView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/route`),
+      body,
+      this.approvalOptions(approval)
+    );
+  }
+
+  /** Read what a refused wide action asks the person to type. */
+  approvalAccess(): Observable<HarnessApprovalAccess> {
+    return this.http.get<HarnessApprovalAccess>(this.url('/approvals/access'));
   }
 
   /**
@@ -1168,8 +1190,16 @@ export class HarnessUiApi {
    * @method
    * @memberOf HarnessUiApi
    */
-  runWorkflow(id: string, body: RunWorkflowRequest): Observable<WorkflowRunView> {
-    return this.http.post<WorkflowRunView>(this.url(`/workflows/${encodeURIComponent(id)}/run`), body);
+  runWorkflow(
+    id: string,
+    body: RunWorkflowRequest,
+    approval?: HarnessApprovalHeaders
+  ): Observable<WorkflowRunView> {
+    return this.http.post<WorkflowRunView>(
+      this.url(`/workflows/${encodeURIComponent(id)}/run`),
+      body,
+      this.approvalOptions(approval)
+    );
   }
 
   /**

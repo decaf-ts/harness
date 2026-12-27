@@ -89,14 +89,16 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
     provider, model, tokens and cost; a note says when a reserve answered.
 
   A window closes on Cancel without a question; Escape, the mask and the close button ask when
-  something changed; the focus goes back to the button that opened it.
+  something changed; the focus goes back to the button that opened it. A refused wide save asks
+  the shared `ngx-decaf-harness-approval-question` (PIN once, credential for the page).
 - **Team**: the persisted teams (hierarchies) on the left; the selected team on the right: its
   metadata (name, description, root agent, maximum depth and places) saved in that team alone,
   delete after a question, the add-child form, the editable graph of places (select, move among
   siblings, label and instructions, remove a subtree after a question) and the resolved preview
   with "Run this team", which opens `/studio/team-run?team=<id>`. Refusals of the server (a circle,
-  the depth, the number of places) show their issues and store nothing; switching or closing a dirty
-  team asks first.
+  the depth, the number of places) show their issues and store nothing; a refused place save keeps
+  the editor and what was typed; switching or closing a dirty team asks first (the core discard
+  question), and deleting a team or a place uses the core delete dialog.
 - **Limits**: `AgentsSettings` in two cards, "Team run" and "Test", each read and saved through a
   settings handler; a value over the bounds or over the operator ceiling shows the refusal in its
   field.

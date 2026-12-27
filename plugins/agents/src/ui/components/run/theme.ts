@@ -7,16 +7,10 @@
  * per element state.
  */
 
-const BUTTON =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 no-underline hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
-
-const BUTTON_PRIMARY =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent bg-primary-500 px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold text-white no-underline hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-transparent dark:bg-primary-500 dark:text-white dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400";
 
 
 
-const INPUT =
-  "min-h-8 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
+
 
 
 
@@ -92,15 +86,9 @@ export interface IHarnessRunTheme {
   readonly heading: string;
   readonly title: string;
   readonly subtitle: string;
-  readonly link: string;
   readonly controls: string;
   readonly field: string;
-  readonly label: string;
-  readonly input: string;
-  readonly textarea: string;
   readonly actions: string;
-  readonly button: string;
-  readonly buttonPrimary: string;
   readonly hint: string;
   readonly alert: string;
   readonly warning: string;
@@ -116,8 +104,6 @@ export interface IHarnessRunTheme {
   readonly panelTitle: string;
   readonly tree: string;
   readonly treeItem: string;
-  readonly node: string;
-  readonly nodeActive: string;
   readonly nodeGlyph: string;
   readonly nodeLabel: string;
   readonly nodeMeta: string;
@@ -137,10 +123,9 @@ export interface IHarnessRunTheme {
   readonly pre: string;
   readonly marker: string;
   readonly markerStatus: string;
+  readonly delegationButton: string;
 }
 
-const NODE_BUTTON =
-  "flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
 
 const MESSAGE_BASE = "rounded-lg px-2 py-1.5 text-gray-900 dark:text-white";
 
@@ -151,16 +136,10 @@ export const harnessRunTheme = {
   heading: "flex flex-col gap-0.5",
   title: "m-0 text-xl leading-tight font-[650]",
   subtitle: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
-  link: "text-[length:calc(var(--dcf-font-size)*13/14)] text-primary-700 underline hover:text-primary-800 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:hover:text-primary-300 dark:focus-visible:outline-primary-400",
   controls:
     "grid grid-cols-1 items-end gap-2 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_auto]",
   field: "flex min-w-0 flex-col gap-1",
-  label: "text-xs font-semibold text-gray-600 dark:text-gray-300",
-  input: INPUT,
-  textarea: "min-h-10 resize-y",
   actions: "flex gap-1.5",
-  button: BUTTON,
-  buttonPrimary: BUTTON_PRIMARY,
   hint: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   alert:
     "m-0 rounded-lg bg-error-50 px-2.5 py-2 text-[length:calc(var(--dcf-font-size)*13/14)] text-error-700 dark:bg-error-500/10 dark:text-error-400",
@@ -185,8 +164,6 @@ export const harnessRunTheme = {
   panelTitle: "m-0 mb-1.5 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650]",
   tree: "m-0 flex list-none flex-col gap-1 p-0",
   treeItem: "m-0",
-  node: NODE_BUTTON,
-  nodeActive: `${NODE_BUTTON} border-primary-500 bg-primary-50 hover:bg-primary-50 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:hover:bg-primary-500/[0.12]`,
   nodeGlyph: "me-1 text-gray-400 dark:text-gray-500",
   nodeLabel: "text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold",
   nodeMeta: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
@@ -216,4 +193,5 @@ export const harnessRunTheme = {
   pre: "mt-1 max-h-48 overflow-y-auto rounded-md bg-gray-100 p-1.5 text-xs whitespace-pre-wrap break-words text-gray-900 dark:bg-white/[0.06] dark:text-white",
   marker: "m-0 text-xs text-gray-500 italic dark:text-gray-400",
   markerStatus: "m-0 text-xs text-gray-500 italic dark:text-gray-400",
+  delegationButton: "flex w-full flex-col items-start gap-0.5 px-2 py-1.5 text-left",
 } as const satisfies IHarnessRunTheme;

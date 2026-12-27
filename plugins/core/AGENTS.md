@@ -21,6 +21,13 @@
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
 - `plugins/core/src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or
   changes one (approval PIN rows, chat box). It calls no server.
+- `plugins/core/src/ui/components/approval-question/`: the one question shown when a wide action is refused with `401`
+  (`ngx-decaf-harness-approval-question`, from `@decaf-ts/harness-core/ui`): the confirmation PIN
+  (`ngx-decaf-harness-pin`) or the configured credential (`ngx-decaf-input`), used by the agent pane, the team run, the
+  workflow canvas and the board. `DcfHarnessApprovalService` (`@decaf-ts/harness-core/ui/common`) is the one flow:
+  `request(error, access, retry)` asks only on a `401` that names a secret, `headers()` sends the PIN once and the
+  credential for the page, `submit(typed)` retries, `cancel()` closes. `DcfHarnessConfirmService` wraps the library
+  `presentModalConfirm` for a screen that discards unsaved input.
 - `plugins/core/src/ui/components/menu/`: the one menu of the harness (`ngx-decaf-harness-menu`, from `@decaf-ts/harness-core/ui`): rows,
   boxes beside them, search and keys (a row's `key` runs it with that letter at the level of the focus and is said with
   `aria-keyshortcuts`). It knows no caller. `src/ui` takes it from `@decaf-ts/harness-core/ui/menu`, which imports nothing of the core outside its folder. Its README.

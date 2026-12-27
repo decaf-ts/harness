@@ -64,7 +64,7 @@ describe("the resolved team preview", () => {
 
     const root = harnessRoot(fixture);
     expect(root.querySelectorAll('[data-testid="hierarchy-resolved-node"]')).toHaveLength(2);
-    const run = root.querySelector<HTMLAnchorElement>('[data-testid="hierarchy-run"]')!;
+    const run = root.querySelector<HTMLAnchorElement>('[data-testid="hierarchy-run"] a')!;
     expect(run.getAttribute("href")).toBe("/studio/team-run?team=h-1");
   });
 });

@@ -655,6 +655,40 @@ describe('HarnessWorkflowCanvas', () => {
     expect(byTestId(fixture, 'workflow-run-elapsed')).not.toBeNull();
   });
 
+  it('asks for the approval credential when the start is wider than the default', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    api.approvalAccess.mockReturnValue(of({ secret: 'token' }));
+    api.runWorkflow
+      .mockReturnValueOnce(
+        throwError(() => ({
+          status: 401,
+          error: '[ApprovalRequiredError][401] approval required',
+        }))
+      )
+      .mockReturnValue(of(workflowRunView({ id: 'run-2', workflowId: 'wf-1', status: 'running' })));
+    const fixture = mount();
+    await selectFirst(fixture);
+
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-run-start"]') as HTMLButtonElement).click();
+    await settleLive(fixture);
+
+    expect(byTestId(fixture, 'workflow-approval')).not.toBeNull();
+    const input = byTestId(fixture, 'workflow-approval-token')!.querySelector('input') as HTMLInputElement;
+    input.value = 'the-token';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settleLive(fixture);
+    byTestId(fixture, 'workflow-approval-submit')!.querySelector('button')!.click();
+    await settleLive(fixture);
+
+    expect(api.runWorkflow).toHaveBeenCalledTimes(2);
+    expect(api.runWorkflow).toHaveBeenLastCalledWith(
+      'wf-1',
+      { input: '', wait: false },
+      { token: 'the-token' }
+    );
+    expect(byTestId(fixture, 'workflow-approval')).toBeNull();
+  });
+
   it('applies streamed block statuses, chunks, and logs to the live detail', async () => {
     api.workflows.mockReturnValue(of([workflowBody()]));
     const fixture = mount();

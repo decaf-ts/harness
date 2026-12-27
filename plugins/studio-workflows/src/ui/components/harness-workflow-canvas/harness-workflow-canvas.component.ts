@@ -41,10 +41,11 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
 import { UPDATES_LIMITS, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
-import { harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalService, harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import { HarnessUiApi, type WorkflowValidationResponse } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
 import {
   BLOCK_PALETTE,
   type BlockKind,
@@ -108,6 +109,7 @@ const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfButtonComponent,
+    DcfHarnessApprovalQuestionComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
@@ -160,6 +162,8 @@ export class HarnessWorkflowCanvas
   }
 
   private readonly api = inject(HarnessUiApi);
+  /** The shared approval question flow for a wide workflow run. */
+  protected readonly approval = inject(DcfHarnessApprovalService);
   private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -872,8 +876,13 @@ export class HarnessWorkflowCanvas
     this.run.set(undefined);
     this.live.set(undefined);
     this.starting.set(true);
-    this.api
-      .runWorkflow(workflow.id, { input: this.runInput(), wait: false })
+    const body = { input: this.runInput(), wait: false };
+    const approval = this.approval.headers();
+    const request =
+      approval.pin || approval.token
+        ? this.api.runWorkflow(workflow.id, body, approval)
+        : this.api.runWorkflow(workflow.id, body);
+    request
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (run) => {
@@ -886,6 +895,11 @@ export class HarnessWorkflowCanvas
         error: (error: unknown) => {
           this.starting.set(false);
           this.error.set(harnessErrorMessage(error));
+          void this.approval.request(
+            error,
+            () => firstValueFrom(this.api.approvalAccess()),
+            () => this.runWorkflow()
+          );
         },
       });
   }

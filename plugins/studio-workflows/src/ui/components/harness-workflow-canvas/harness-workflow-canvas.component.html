@@ -73,6 +73,15 @@
     <p [class]="theme.status" data-testid="workflow-status" role="status" aria-live="polite">{{ message() }}</p>
   }
 
+  @if (approval.prompt(); as prompt) {
+    <ngx-decaf-harness-approval-question
+      [prompt]="prompt"
+      testId="workflow-approval"
+      (submitEvent)="approval.submit($event)"
+      (cancelEvent)="approval.cancel()"
+    ></ngx-decaf-harness-approval-question>
+  }
+
   <div [class]="theme.list">
     @for (workflow of workflows(); track workflow.id) {
       <ngx-decaf-button

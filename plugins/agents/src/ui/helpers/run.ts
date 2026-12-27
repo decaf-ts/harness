@@ -4,7 +4,7 @@ import type { AgenticRunEventFrame, AgenticSessionEvent, AgenticSessionMeta } fr
  * @description Kind of one rendered transcript entry.
  * @typedef {('message'|'tool-call'|'tool-result'|'delegation'|'status')} AgenticTranscriptKind
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export type AgenticTranscriptKind = 'message' | 'tool-call' | 'tool-result' | 'delegation' | 'status';
 
@@ -14,7 +14,7 @@ export type AgenticTranscriptKind = 'message' | 'tool-call' | 'tool-result' | 'd
  * frames and a later durable re-read collapse without duplication.
  * @interface AgenticTranscriptEntry
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export interface AgenticTranscriptEntry {
   id: string;
@@ -29,7 +29,7 @@ export interface AgenticTranscriptEntry {
  * @description Delegation-tree node for one agent session.
  * @interface AgenticDelegationNode
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export interface AgenticDelegationNode extends AgenticSessionMeta {
   children: AgenticDelegationNode[];
@@ -41,7 +41,7 @@ export interface AgenticDelegationNode extends AgenticSessionMeta {
  * delegation depth.
  * @interface AgenticFlatDelegation
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export interface AgenticFlatDelegation {
   sessionId: string;
@@ -75,7 +75,7 @@ function textFromBlock(block: unknown): string {
  * @return {string} the concatenated visible text.
  * @function contentText
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function contentText(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -116,7 +116,7 @@ function stringField(record: Record<string, unknown> | undefined, field: string)
  * @return {string} the `agents.run.status.*` key.
  * @function agenticStatusKey
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function agenticStatusKey(status: string): string {
   return `agents.run.status.${status === 'cancelled' ? 'stopped' : status}`;
@@ -134,7 +134,7 @@ export function agenticStatusKey(status: string): string {
  * @return {AgenticTranscriptEntry|null}
  * @function entryForEvent
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function entryForEvent(
   type: string,
@@ -188,7 +188,7 @@ export function entryForEvent(
  * @return {AgenticTranscriptEntry|null}
  * @function entryFromFrame
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function entryFromFrame(frame: AgenticRunEventFrame): AgenticTranscriptEntry | null {
   const id = `${frame.sessionId}:${frame.seq ?? frame.ts}`;
@@ -216,7 +216,7 @@ export function entryFromFrame(frame: AgenticRunEventFrame): AgenticTranscriptEn
  * @return {AgenticTranscriptEntry|null}
  * @function entryFromSessionEvent
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function entryFromSessionEvent(event: AgenticSessionEvent): AgenticTranscriptEntry | null {
   return entryForEvent(event.type, event.payload, event.id);
@@ -230,7 +230,7 @@ export function entryFromSessionEvent(event: AgenticSessionEvent): AgenticTransc
  * @return {AgenticDelegationNode[]} the ordered root nodes.
  * @function buildDelegationTree
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function buildDelegationTree(sessions: readonly AgenticSessionMeta[]): AgenticDelegationNode[] {
   const nodes = new Map<string, AgenticDelegationNode>();
@@ -257,7 +257,7 @@ export function buildDelegationTree(sessions: readonly AgenticSessionMeta[]): Ag
  * @return {AgenticFlatDelegation[]} depth-first rows with their indent level.
  * @function flattenDelegations
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/studio
+ * @memberOf module:harness-agents/ui/helpers/run
  */
 export function flattenDelegations(roots: readonly AgenticDelegationNode[]): AgenticFlatDelegation[] {
   const out: AgenticFlatDelegation[] = [];

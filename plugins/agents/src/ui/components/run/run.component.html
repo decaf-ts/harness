@@ -18,13 +18,15 @@
       </p>
       }
     </div>
-    <a
-      [class]="theme.link"
-      routerLink="/settings/agents"
+    <ngx-decaf-button
+      type="button"
+      fill="clear"
+      size="small"
+      [href]="backHref"
       data-testid="agentic-back-to-agents"
     >
       {{ 'agents.run.back' | translate }}
-    </a>
+    </ngx-decaf-button>
   </header>
 
   <form [class]="theme.controls" (submit)="$event.preventDefault(); start()">
@@ -36,7 +38,6 @@
       <ngx-decaf-select
         [for]="fieldId('orchestrator')"
         [name]="'orchestrator'"
-        [className]="theme.input"
         data-testid="agentic-orchestrator"
         [options]="agentOptions()"
         [value]="orchestratorId()"
@@ -56,7 +57,6 @@
       <ngx-decaf-select
         [for]="fieldId('workspace')"
         [name]="'workspace'"
-        [className]="theme.input"
         data-testid="agentic-workspace"
         [options]="workspaceOptions()"
         [value]="workspaceId()"
@@ -77,7 +77,6 @@
         [rows]="3"
         [for]="fieldId('request')"
         [name]="'request'"
-        [className]="theme.input + ' ' + theme.textarea"
         data-testid="agentic-request"
         [value]="request()"
         [placeholder]="'agents.run.placeholder.request' | translate"
@@ -89,8 +88,8 @@
     <div [class]="theme.actions">
       <ngx-decaf-button
         type="submit"
-        [unstyled]="true"
-        [className]="theme.buttonPrimary"
+        color="primary"
+        size="small"
         data-testid="agentic-run"
         [disabled]="!canRun()"
       >
@@ -98,8 +97,8 @@
       </ngx-decaf-button>
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.button"
+        fill="outline"
+        size="small"
         data-testid="agentic-stop"
         [disabled]="!isRunning() || canceling()"
         (clickEvent)="stop()"
@@ -136,51 +135,13 @@
   </p>
   }
 
-  @if (approvalPrompt(); as prompt) {
-  <form
-    [class]="theme.panel"
-    data-testid="agentic-approval"
-    (submit)="$event.preventDefault(); submitApproval(prompt.secret)"
-  >
-    <label [for]="approvalId()" [class]="theme.label">
-      {{ (prompt.secret === 'pin' ? 'agents.approval.pin' : 'agents.approval.token') | translate }}
-    </label>
-    @if (prompt.secret === 'pin') {
-    <ngx-decaf-harness-pin
-      #pinInput
-      [name]="uid + '-approval-pin'"
-      [length]="prompt.pinLength ?? 0"
-    ></ngx-decaf-harness-pin>
-    } @else {
-    <input
-      #tokenInput
-      [id]="approvalId()"
-      type="password"
-      autocomplete="off"
-      [class]="theme.input"
-      data-testid="agentic-approval-token"
-    />
-    }
-    <div [class]="theme.actions">
-      <ngx-decaf-button
-        type="submit"
-        [unstyled]="true"
-        [className]="theme.buttonPrimary"
-        data-testid="agentic-approval-submit"
-      >
-        {{ 'agents.approval.save' | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.button"
-        data-testid="agentic-approval-cancel"
-        (clickEvent)="cancelApproval()"
-      >
-        {{ 'agents.action.cancel' | translate }}
-      </ngx-decaf-button>
-    </div>
-  </form>
+  @if (approval.prompt(); as prompt) {
+  <ngx-decaf-harness-approval-question
+    [prompt]="prompt"
+    testId="agentic-approval"
+    (submitEvent)="approval.submit($event)"
+    (cancelEvent)="approval.cancel()"
+  ></ngx-decaf-harness-approval-question>
   }
 
   @if (approvals().length) {
@@ -197,15 +158,16 @@
         @if (approval.reason) {
         <span [class]="theme.nodeMeta"> — {{ approval.reason }}</span>
         }
-        @if (workspaceId() && (approval.sessionId || run()?.rootSessionId)) {
-        <a
-          [class]="theme.link"
-          [routerLink]="['/workspace', workspaceId()]"
-          [queryParams]="{ session: approval.sessionId || run()?.rootSessionId }"
+        @if (approvalHref(approval); as href) {
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          size="small"
+          [href]="href"
           data-testid="agentic-approval-link"
         >
           {{ 'agents.run.approvals.open' | translate }}
-        </a>
+        </ngx-decaf-button>
         }
       </li>
       }
@@ -263,8 +225,9 @@
         >
           <ngx-decaf-button
             type="button"
-            [unstyled]="true"
-            [className]="row.sessionId === selectedSessionId() ? theme.nodeActive : theme.node"
+            fill="clear"
+            size="small"
+            [className]="theme.delegationButton"
             data-testid="agentic-delegation"
             [attr.data-depth]="row.depth"
             [attr.data-agent-id]="row.agentId"

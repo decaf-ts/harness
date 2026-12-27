@@ -6,22 +6,23 @@
           <div [class]="theme.panelActions">
             <ngx-decaf-button
               type="button"
-              [unstyled]="true"
-              [className]="theme.button + ' ' + theme.buttonSmall"
+              fill="outline"
+              size="small"
               data-testid="hierarchy-resolve"
               [disabled]="resolving()"
               (clickEvent)="resolve()"
             >
               {{ "agents.tree.resolved.refresh" | translate }}
             </ngx-decaf-button>
-            <a
-              [class]="theme.buttonPrimary + ' ' + theme.link"
-              [routerLink]="['/studio/team-run']"
-              [queryParams]="{ team: teamId() }"
+            <ngx-decaf-button
+              type="button"
+              color="primary"
+              size="small"
+              [href]="runHref()"
               data-testid="hierarchy-run"
             >
               {{ "agents.tree.resolved.run" | translate }}
-            </a>
+            </ngx-decaf-button>
           </div>
         </div>
         @if (resolvedError()) {
@@ -88,8 +89,9 @@
                           width: item.width + 'px',
                           height: item.height + 'px'
                         }"
-                  tabindex="0"
+                  [attr.tabindex]="isSelected(item) ? 0 : -1"
                   (click)="select(item)"
+                  (keydown)="handleKey(item, $event)"
                   (keydown.enter)="select(item)"
                   (keydown.space)="select(item); $event.preventDefault()"
                 >

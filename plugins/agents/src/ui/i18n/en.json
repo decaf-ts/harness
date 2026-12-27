@@ -244,8 +244,10 @@
       "agents": "Agents",
       "delete": {
         "aria": "Delete hierarchy confirmation",
-        "confirm": "Delete hierarchy",
-        "prompt": "Delete \"{name}\" and all of its nodes? This cannot be undone."
+        "confirm": "Delete team",
+        "prompt": "Delete \"{name}\" and all of its nodes? This cannot be undone.",
+        "title": "Delete team",
+        "text": "Delete this team and all its places? This cannot be undone."
       },
       "discard": {
         "aria": "Discard unsaved changes",
@@ -288,7 +290,9 @@
       "remove": {
         "aria": "Remove node confirmation",
         "confirm": "Remove",
-        "prompt": "Remove this node and its entire subtree?"
+        "prompt": "Remove this node and its entire subtree?",
+        "title": "Remove place",
+        "text": "Remove this place and its subtree?"
       },
       "resolved": {
         "detail": {

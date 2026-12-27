@@ -6,7 +6,6 @@
  */
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from "@angular/core";
 import { NgStyle } from "@angular/common";
-import { RouterLink } from "@angular/router";
 import { DcfButtonComponent, DcfTranslatePipe, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
 import type { ResolvedAgentHierarchy, ResolvedAgentHierarchyNode } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
@@ -26,7 +25,7 @@ import { harnessTreeTheme, type IHarnessTreeTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-agents-tree-resolved",
   standalone: true,
-  imports: [NgStyle, RouterLink, DcfButtonComponent, DcfTranslatePipe],
+  imports: [NgStyle, DcfButtonComponent, DcfTranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: "./resolved.component.html",
   styleUrl: "./resolved.component.scss",
@@ -51,6 +50,8 @@ export class DcfHarnessAgentsTreeResolvedComponent {
 
   /** The person asked to resolve the team again. */
   readonly refresh = output<void>();
+  /** Address of the team-run screen with this team. */
+  readonly runHref = computed(() => `/studio/team-run?team=${encodeURIComponent(this.teamId())}`);
 
   /** Laid-out resolved graph; empty until a team resolves. */
   readonly resolvedGraph = computed<AgentHierarchyGraphLayout>(() => {
@@ -107,6 +108,25 @@ export class DcfHarnessAgentsTreeResolvedComponent {
   /** Selects a resolved node for the detail panel. */
   select(item: AgentHierarchyGraphNode): void {
     this.selectedNodeId.set(item.node.nodeId);
+  }
+
+  /** Moves the resolved graph selection with the arrow keys, Home and End. */
+  handleKey(item: AgentHierarchyGraphNode, event: KeyboardEvent): void {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const nodes = this.resolvedGraph().nodes;
+    const index = nodes.findIndex((entry) => entry.node.nodeId === item.node.nodeId);
+    if (index === -1) return;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? nodes.length - 1
+          : event.key === "ArrowRight" || event.key === "ArrowDown"
+            ? Math.min(nodes.length - 1, index + 1)
+            : Math.max(0, index - 1);
+    this.select(nodes[next]);
   }
 
   /** Asks the parent to resolve the team again. */
