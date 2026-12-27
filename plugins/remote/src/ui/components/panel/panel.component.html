@@ -142,7 +142,8 @@
               <ngx-decaf-checkbox
                 name="remote-restore"
                 [switcher]="true"
-                [checked]="form.restore ?? true"
+                [(checked)]="restoreShown"
+                [disabled]="busy()"
                 data-testid="remote-setting-restore"
                 (changeEvent)="toggleSetting('restore', $event)"
               />
@@ -154,7 +155,8 @@
               <ngx-decaf-checkbox
                 name="remote-terminal"
                 [switcher]="true"
-                [checked]="form.terminal ?? false"
+                [(checked)]="terminalShown"
+                [disabled]="busy()"
                 data-testid="remote-setting-terminal"
                 (changeEvent)="toggleSetting('terminal', $event)"
               />

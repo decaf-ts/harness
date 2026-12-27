@@ -26,6 +26,7 @@ import { DcfHarnessRemoteCloudflareComponent } from "../cloudflare/cloudflare.co
 import { DcfHarnessRemoteEntryPinComponent } from "../entry-pin/entry-pin.component";
 import { DcfHarnessRemoteQrComponent } from "../qr/qr.component";
 import { startRemoteControl } from "../../helpers/start";
+import { switchPosition } from "../../helpers/switch";
 import { REMOTE_CONFIRM } from "../../services/confirm";
 
 @Dynamic()
@@ -71,6 +72,16 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly requestCodes = signal<Record<string, string>>({});
   protected readonly addressCopied = signal(false);
+  /** Position of the restore switch: clicked while the save runs, then the saved value. */
+  protected readonly restoreShown = switchPosition(() => ({
+    value: this.settings()?.restore ?? true,
+    busy: this.busy(),
+  }));
+  /** Position of the terminal switch: clicked while the save runs, then the saved value. */
+  protected readonly terminalShown = switchPosition(() => ({
+    value: this.settings()?.terminal ?? false,
+    busy: this.busy(),
+  }));
   private pending?: RemoteAction;
 
   /** Passed to the QR and entry-PIN children so their requests use this panel's run(...). */
@@ -259,9 +270,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected toggleSetting(field: "restore" | "terminal", event: unknown): void {
     const value = (event as { value?: unknown } | null)?.value;
     const on = value === true || String(value) === "true";
-    this.updateSetting(field, on);
-    const settings = this.settings();
-    if (!settings) return;
+    if (!this.settings()) return;
     void this.run(async (pin) => {
       const patch = { [field]: on };
       this.settings.set(pin ? await this.transport.saveSettings(patch, pin) : await this.transport.saveSettings(patch));

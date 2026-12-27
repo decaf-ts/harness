@@ -3,9 +3,7 @@
  * @summary The panel draws the state, the notice, the devices, the requests and the empty state.
  */
 import { TestBed } from "@angular/core/testing";
-import { By } from "@angular/platform-browser";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
-import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
@@ -219,11 +217,10 @@ describe("DcfHarnessRemotePanelComponent", () => {
     const before = transport.state.mock.calls.length;
     changed?.();
     await until(() => expect(transport.state.mock.calls.length).toBe(before + 1));
-    const terminal = fixture.debugElement.query(By.directive(DcfCheckboxComponent));
-    const terminalBox = fixture.debugElement.queryAll(By.directive(DcfCheckboxComponent)).at(-1)!;
-    expect(terminalBox).toBeTruthy();
-    expect(terminal).toBeTruthy();
-    terminalBox.triggerEventHandler("changeEvent", { value: true });
+    const terminalBox = root.querySelector<HTMLInputElement>('[data-testid="remote-setting-terminal"] input')!;
+    expect(terminalBox).not.toBeNull();
+    terminalBox.click();
+    fixture.detectChanges();
     await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ terminal: true }));
     const hostname = root.querySelector<HTMLInputElement>('input[name="remote-hostname"]')!;
     hostname.value = "box.example.test";
@@ -241,6 +238,41 @@ describe("DcfHarnessRemotePanelComponent", () => {
     );
   });
 
+
+  it("puts the restore and terminal switches back to the server value after a refused save or a cancelled PIN", async () => {
+    const settings = {
+      way: "tailscale",
+      tunnel: "quick",
+      hostname: "",
+      port: 3085,
+      restore: true,
+      terminal: false,
+      access: "limited",
+    };
+    const { root, transport, until } = build([], [], { settings });
+    await until(() => expect(root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
+    const restore = (): HTMLInputElement => root.querySelector<HTMLInputElement>('[data-testid="remote-setting-restore"] input')!;
+    const terminal = (): HTMLInputElement => root.querySelector<HTMLInputElement>('[data-testid="remote-setting-terminal"] input')!;
+    expect(restore().checked).toBe(true);
+    expect(terminal().checked).toBe(false);
+
+    transport.saveSettings.mockRejectedValueOnce({ status: 500, message: "refused" });
+    restore().click();
+    await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ restore: false }));
+    await until(() => expect(root.querySelector('[data-testid="remote-error"]')).not.toBeNull());
+    await until(() => expect(restore().checked).toBe(true));
+
+    transport.saveSettings.mockRejectedValueOnce({ status: 401, message: "PIN required" });
+    terminal().click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    (root.querySelector<HTMLElement>('[data-testid="remote-pin-cancel"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-pin-cancel"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
+    await until(() => expect(terminal().checked).toBe(false));
+
+    restore().click();
+    await until(() => expect(transport.saveSettings).toHaveBeenLastCalledWith({ restore: false }));
+    await until(() => expect(restore().checked).toBe(false));
+  });
 
   it("asks the public notice before starting Cloudflare and only accepts after yes", async () => {
     const { root, transport, until, confirm } = build([], [], {
