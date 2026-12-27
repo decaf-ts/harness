@@ -1,7 +1,7 @@
 /**
  * @module harness-git/ui/components/worktree-toggle
  * @description Worktree checkbox of a new conversation.
- * @summary Reads the worktree choice of the open new conversation from {@link WorkspaceService} and
+ * @summary Reads the worktree choice of the open new conversation from {@link HARNESS_WORKSPACE_PAGE} and
  * toggles it; the workspace service decides whether the choice applies to the workspace and creates
  * the worktree when the first message is sent.
  */
@@ -13,7 +13,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { WorkspaceService } from "@harness/ui";
+import { HARNESS_WORKSPACE_PAGE } from "@harness/ui";
 import { harnessGitWorktreeToggleTheme } from "./theme";
 import type { IHarnessGitWorktreeToggleTheme } from "./theme";
 
@@ -36,7 +36,7 @@ export class DcfHarnessGitWorktreeToggleComponent {
   /** Unique id of the checkbox and the description it points at. */
   readonly uid = input(`dcf-harness-git-worktree-toggle-${generateRandomValue()}`);
 
-  private readonly page = inject(WorkspaceService);
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE);
 
   /** Whether the worktree choice applies to the open new conversation. */
   protected readonly visible = computed(() => this.page.newSessionIsolationAvailable());

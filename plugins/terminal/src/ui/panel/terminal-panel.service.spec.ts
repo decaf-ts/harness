@@ -9,7 +9,7 @@ import {
   HARNESS_UI_API_BASE,
   HarnessPreferencesService,
   WORKSPACE_BOTTOM_KEY,
-  WorkspaceService,
+  HARNESS_WORKSPACE_PAGE,
 } from "@harness/ui";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
@@ -143,7 +143,7 @@ describe("terminal tabs of the right panel", () => {
       providers: [
         provideTranslateService(),
         provideRouter([]),
-        { provide: WorkspaceService, useValue: page },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
         { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
@@ -320,7 +320,7 @@ describe("terminal panel service: plugin injector", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: page },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
         { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
         { provide: HARNESS_UPDATES, useValue: { observe } },
         DcfHarnessTerminalPanelService,

@@ -277,11 +277,11 @@ export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.se
 export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspaces/composer-insert.service";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
-export {
-  WORKSPACE_APPROVAL_MODES,
-  WorkspaceService,
-} from "./workspaces/workspace.service";
-export type { WorkspaceComposer, WorkspaceComposerDraft } from "./workspaces/workspace.service";
+export { WorkspaceService } from "./workspaces/workspace.service";
+export { WORKSPACE_APPROVAL_MODES } from "./workspaces/workspace-composer";
+export { HARNESS_WORKSPACE_PAGE } from "./workspaces/workspace-page";
+export type { HarnessWorkspacePage } from "./workspaces/workspace-page";
+export type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from "./workspaces/workspace-composer";
 export {
   registerWorkspaceBranchEntry,
   workspaceBranchEntry,
@@ -307,7 +307,7 @@ export {
   workspaceWorktreeEntry,
 } from "./workspaces/workspace-worktree.registry";
 export type { WorkspaceWorktreeEntry } from "./workspaces/workspace-worktree.registry";
-export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace.service";
+export type { WorkspaceTab } from "./workspaces/workspace.service";
 export { sessionTranscript } from "./workspaces/harness-session-transcript";
 export { turnTelemetryByMessage } from "./workspaces/workspace-turn-state";
 export { HARNESS_CHAT_ENGINE } from "./workspaces/chat-engine";

@@ -2,7 +2,7 @@ import { signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
-import { WorkspaceService } from "@harness/ui";
+import { HARNESS_WORKSPACE_PAGE } from "@harness/ui";
 import { DcfHarnessGitWorktreeToggleComponent } from "./worktree-toggle.component";
 
 const TRANSLATIONS = {
@@ -45,7 +45,7 @@ describe("DcfHarnessGitWorktreeToggleComponent", () => {
       imports: [DcfHarnessGitWorktreeToggleComponent],
       providers: [
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
-        { provide: WorkspaceService, useValue: page },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
       ],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);

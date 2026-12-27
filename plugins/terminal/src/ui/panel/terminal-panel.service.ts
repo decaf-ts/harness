@@ -10,7 +10,7 @@ import { TranslateService } from "@ngx-translate/core";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
-  WorkspaceService,
+  HARNESS_WORKSPACE_PAGE,
 } from "@harness/ui";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import {
@@ -59,7 +59,7 @@ let restoreTabs: NonNullable<RightPanelEntry["restore"]> = () => Promise.resolve
 /** The server side of the terminal tabs. */
 @Injectable()
 export class DcfHarnessTerminalPanelService {
-  private readonly page = inject(WorkspaceService);
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE);
   private readonly panels = inject(DcfHarnessSidePanelStateService);
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });

@@ -41,7 +41,7 @@ import type {
 } from "@decaf-ts/for-angular/terminal";
 import { DEFAULT_PALETTE_ID } from "@decaf-ts/harness/shared";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { ThemePaletteService, WorkspaceService } from "@harness/ui";
+import { ThemePaletteService, HARNESS_WORKSPACE_PAGE } from "@harness/ui";
 import { TERMINAL_PTY_TRANSPORT } from "../../transport/terminal-pty.transport";
 import {
   TerminalLiveConnection,
@@ -139,7 +139,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   private readonly updates = inject(HARNESS_UPDATES);
   private readonly media = inject(NgxMediaService);
   private readonly palettes = inject(ThemePaletteService, { optional: true });
-  private readonly workspaces = optional(() => inject(WorkspaceService, { optional: true }));
+  private readonly workspaces = optional(() => inject(HARNESS_WORKSPACE_PAGE, { optional: true }));
   private readonly emulator = viewChild(TerminalEmulatorComponent);
   private readonly screen = viewChild.required<ElementRef<HTMLElement>>("screen");
 

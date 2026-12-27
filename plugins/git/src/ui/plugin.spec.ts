@@ -3,7 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import {
   HARNESS_UI_API_BASE,
   HarnessUiApi,
-  WorkspaceService,
+  HARNESS_WORKSPACE_PAGE,
   currentNewSessionIsolation,
   setActivePlugins,
 } from "@harness/ui";
@@ -59,7 +59,7 @@ async function start(openFile?: (path: string) => void) {
         provide: HarnessUiApi,
         useValue: { createWorkspace: ({ path }: { path: string }) => of({ workspace: { workspaceId: `new:${path}` } }) },
       },
-      { provide: WorkspaceService, useValue: { workspaces: signal([{ workspaceId: "w1", path: "/repo" }]) } },
+      { provide: HARNESS_WORKSPACE_PAGE, useValue: { workspaces: signal([{ workspaceId: "w1", path: "/repo" }]) } },
       ...(openFile ? [{ provide: WORKSPACE_FILES_TABS, useValue: { openFile } }] : []),
       provideHarnessPlugins([plugin]),
     ],

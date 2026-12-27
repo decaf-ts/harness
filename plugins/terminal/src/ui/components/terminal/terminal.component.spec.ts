@@ -7,7 +7,7 @@ import { By } from "@angular/platform-browser";
 import { provideTranslateService } from "@ngx-translate/core";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { WorkspaceService } from "@harness/ui";
+import { HARNESS_WORKSPACE_PAGE } from "@harness/ui";
 import { TerminalComponent } from "./terminal.component";
 import {
   closeTerminal,
@@ -77,7 +77,7 @@ describe("TerminalComponent", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: page },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
         { provide: HARNESS_UPDATES, useValue: { observe: observeUpdates } },
       ],
     });

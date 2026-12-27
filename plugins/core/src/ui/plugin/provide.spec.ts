@@ -4,7 +4,7 @@ import { provideRouter } from "@angular/router";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import {
   HarnessPreferencesService,
-  WorkspaceService,
+  HARNESS_WORKSPACE_PAGE, WorkspaceService,
   setActivePlugins,
   workspaceBranchEntry,
 } from "@harness/ui";
@@ -33,7 +33,7 @@ function needsPlugin<T>(answer: T): T {
 @Component({ selector: "ngx-decaf-test-note", template: "{{ note }}{{ page ? '' : ' alone' }}" })
 class NoteScreen {
   readonly note = inject(NOTE);
-  readonly page = inject(WorkspaceService);
+  readonly page = inject(HARNESS_WORKSPACE_PAGE);
 }
 
 @panel({ id: "notes.tab", pluginId: "notes", slot: "sidebar.right.pane.tab", title: "notes.title", component: "NoteScreen" })
@@ -83,8 +83,9 @@ describe("provideHarnessPlugins", () => {
       providers: [
         provideTranslateService({ lang: "en" }),
         provideRouter([]),
+        { provide: WorkspaceService, useExisting: HARNESS_WORKSPACE_PAGE },
         {
-          provide: WorkspaceService,
+          provide: HARNESS_WORKSPACE_PAGE,
           useValue: {
             activeSessionId: signal(null),
             draftSessionId: signal(null),

@@ -20,7 +20,7 @@ import {
   untracked,
 } from "@angular/core";
 import { getNgxToast } from "@decaf-ts/for-angular";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, WorkspaceService } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HARNESS_WORKSPACE_PAGE } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
 import type {
   GitPullRequestCreateResult,
@@ -49,7 +49,7 @@ export class DcfHarnessGitPullRequestStore {
     new GitClient(inject(HARNESS_UI_API_BASE), {
       token: inject(HARNESS_UI_API_TOKEN, { optional: true })?.(),
     });
-  private readonly page = inject(WorkspaceService, { optional: true });
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(EnvironmentInjector);

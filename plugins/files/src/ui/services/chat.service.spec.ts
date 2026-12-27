@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DcfHarnessComposerInsertService, WorkspaceService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HARNESS_WORKSPACE_PAGE } from '@harness/ui';
 import { rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { WORKSPACE_FILES_TRANSPORT } from '../transport/workspace.transport';
 import { provideTranslateService, TranslateService, provideTranslateParser } from '@ngx-translate/core';
@@ -19,7 +19,7 @@ describe('DcfHarnessFilesChatService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: session } },
         { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
       ],
     });
@@ -51,7 +51,7 @@ describe('DcfHarnessFilesChatService', () => {
       providers: [
         provideTranslateService(),
         provideTranslateParser(I18nParser),
-        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: session } },
         { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
       ],
     });
@@ -78,7 +78,7 @@ describe('DcfHarnessFilesChatService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: session } },
         { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
       ],
     });
@@ -107,7 +107,7 @@ describe('DcfHarnessFilesChatService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: session } },
         { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
       ],
     });
@@ -125,7 +125,7 @@ describe('DcfHarnessFilesChatService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: session } },
         { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
       ],
     });

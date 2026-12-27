@@ -10,7 +10,7 @@ import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HarnessUiApi,
-  WorkspaceService,
+  HARNESS_WORKSPACE_PAGE,
   isPluginActive,
   registerNewSessionIsolation,
 } from "@harness/ui";
@@ -34,7 +34,7 @@ import { gitErrorMessage } from "./error-copy";
 @Injectable()
 export class DcfHarnessGitHostService implements IGitHost {
   private readonly api = inject(HarnessUiApi);
-  private readonly page = inject(WorkspaceService);
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE);
   private readonly files = inject(WORKSPACE_FILES_TABS, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
 

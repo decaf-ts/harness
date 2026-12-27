@@ -27,11 +27,9 @@ import {
   Dynamic,
   mergeTheme,
 } from "@decaf-ts/for-angular";
-import {
-  WORKSPACE_APPROVAL_MODES,
-  WorkspaceService,
-} from "../workspace.service";
-import type { WorkspaceApprovalMode } from "../workspace.service";
+import { WorkspaceService } from "../workspace.service";
+import { WORKSPACE_APPROVAL_MODES } from "../workspace-composer";
+import type { WorkspaceApprovalMode } from "../workspace-composer";
 import {
   harnessWorkspaceApprovalSelectorTheme,
   type IHarnessWorkspaceApprovalSelectorTheme,

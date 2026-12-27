@@ -8,7 +8,7 @@
  * mention clicks) open the file tab the same way.
  */
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { DcfHarnessComposerInsertService, WorkspaceService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HARNESS_WORKSPACE_PAGE } from '@harness/ui';
 import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { quoteWhere, type FileQuote } from '../../shared/quotes';
 import type { WorkspaceFilesChat } from '../transport/chat';
@@ -23,7 +23,7 @@ const WRITER = 'files:';
 @Injectable({ providedIn: 'root' })
 export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
   private readonly composer = inject(DcfHarnessComposerInsertService);
-  private readonly page = inject(WorkspaceService);
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE);
   private readonly transport = inject(WORKSPACE_FILES_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly quotes = new Map<string, FileQuote[]>();

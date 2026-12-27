@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { setActivePlugins, WorkspaceService } from "@harness/ui";
+import { setActivePlugins, HARNESS_WORKSPACE_PAGE, WorkspaceService } from "@harness/ui";
 import { rightPanelEntries } from "@decaf-ts/harness-side-panel/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
@@ -26,7 +26,8 @@ describe("FilesPlugin", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: WorkspaceService, useValue: { activeSessionId: signal(null), draftSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null), sessions: signal([]) } },
+        { provide: WorkspaceService, useExisting: HARNESS_WORKSPACE_PAGE },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: signal(null), draftSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null), sessions: signal([]) } },
         { provide: WORKSPACE_FILES_EXTRAS, useValue: { list: async () => [] } },
         provideHarnessFiles(),
         provideHarnessPlugins([new WorkspacesPlugin(), new FilesPlugin()]),

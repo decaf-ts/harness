@@ -12,6 +12,8 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
+import type { WorkspaceApprovalMode, WorkspaceComposer, WorkspaceComposerDraft } from './workspace-composer';
+import type { HarnessWorkspacePage } from './workspace-page';
 import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { GenuiActionEvents } from './genui-action-events';
@@ -86,12 +88,6 @@ export interface WorkspaceTab {
   title: string;
 }
 
-
-/** Approval mode choices offered by the composer selector. */
-export type WorkspaceApprovalMode = 'agent' | 'edits' | 'auto' | 'full';
-
-/** Approval modes in display order. */
-export const WORKSPACE_APPROVAL_MODES: readonly WorkspaceApprovalMode[] = ['agent', 'edits', 'auto', 'full'];
 
 /** Per-session auto-compact thresholds offered by the model panel. */
 export type WorkspaceAutoCompact = 'auto' | '200k' | '1m';
@@ -188,25 +184,6 @@ const APPROVAL_TOKEN_KEY = 'dcf-harness-approval-token';
 
 /** Origin of a pending interaction: the core service or the terminal plugin. */
 type InteractionSource = 'core' | 'terminal';
-
-/** What is written in the composer and not sent. */
-export interface WorkspaceComposerDraft {
-  readonly text: string;
-  readonly attachments: readonly AgentChatStagedAttachment[];
-  /** Command claim token opening the text, for example `/goal`; absent for a plain draft. */
-  readonly command?: string;
-}
-
-/** The composer on screen, as the page service reaches it. */
-export interface WorkspaceComposer {
-  /** Conversation the composer is showing; the key of its unsent draft, in memory and in storage. */
-  conversation(): string;
-  read(): WorkspaceComposerDraft;
-  /** Puts a draft in the composer in place of what it has. */
-  show(draft: WorkspaceComposerDraft): void;
-  /** Whether the keyboard focus is in the composer or nowhere, so taking it disturbs nobody. */
-  mayFocus(): boolean;
-}
 
 /** First message being prepared; `move` is there while its conversation goes to the worktree. */
 interface FirstMessage {
@@ -323,7 +300,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
  * @memberOf module:harness-ui/workspaces/workspace-page
  */
 @Injectable({ providedIn: 'root' })
-export class WorkspaceService {
+export class WorkspaceService implements HarnessWorkspacePage {
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly providersApi = inject(HARNESS_PROVIDERS_API);
   /** Follows a drawn action's turn through the conversation reader the application binds. */

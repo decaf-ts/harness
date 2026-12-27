@@ -2,7 +2,7 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { DcfHarnessConnectionService, provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
-import { HARNESS_UI_API_BASE, WorkspaceService, setActivePlugins } from "@harness/ui";
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_PAGE, WorkspaceService, setActivePlugins } from "@harness/ui";
 import { rightPanelEntries, rightPanelGuests } from "@decaf-ts/harness-side-panel/ui/shell";
 import { TranslateService, provideTranslateService, provideTranslateParser } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
@@ -43,7 +43,8 @@ describe("TerminalPlugin", () => {
       providers: [
         provideTranslateService(),
         { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
-        { provide: WorkspaceService, useValue: { activeSessionId: signal("s1"), draftSessionId: signal(null), activeWorkspaceId: signal("w1"), activeWorkspace: signal(null), sessions: signal([]) } },
+        { provide: WorkspaceService, useExisting: HARNESS_WORKSPACE_PAGE },
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: signal("s1"), draftSessionId: signal(null), activeWorkspaceId: signal("w1"), activeWorkspace: signal(null), sessions: signal([]) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
         { provide: DcfHarnessConnectionService, useValue: { for: connection } },
         provideHarnessPlugins([new TerminalPlugin(), new WorkspacesPlugin()]),
