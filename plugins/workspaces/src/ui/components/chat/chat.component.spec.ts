@@ -232,6 +232,7 @@ class TestMicSeatComponent {
   readonly sessionId = input<string | undefined>(undefined);
   readonly apiBaseUrl = input('');
   readonly apiToken = input<string | undefined>(undefined);
+  readonly focused = input<boolean | undefined>(undefined);
 }
 
 /** Stand-in for the git worktree checkbox of the new-conversation row. */
@@ -2149,6 +2150,42 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(chips()).toContain('notes.txt');
     second.destroy();
     page.workspaces.set([]);
+  });
+
+  it('gives the microphone seat the focus, and the row only to the chat that has it', async () => {
+    const dispose = registerWorkspaceComposerMicEntry({
+      id: 'test.mic',
+      pluginId: 'voice',
+      component: TestMicSeatComponent,
+      hostInputs: ['focused'],
+    });
+    const router = TestBed.inject(Router);
+    Object.defineProperty(router, 'url', { configurable: true, get: () => '/workspace/ws-1' });
+    const page1 = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    try {
+      setActivePlugins(['voice']);
+      const element = page1.nativeElement as HTMLElement;
+      const seat = () => page1.debugElement.query(By.directive(TestMicSeatComponent)).componentInstance as TestMicSeatComponent;
+      const selectorHidden = () =>
+        element.querySelector('ngx-decaf-harness-workspace-approval-selector')!.classList.contains('hidden');
+      workspaceComposerMicExpanded.set(true);
+      page1.detectChanges();
+      await flushAll();
+      page1.detectChanges();
+      expect(seat().focused()).toBe(true);
+      expect(selectorHidden()).toBe(true);
+
+      // Another workspace is open: this page is behind it.
+      page.activeWorkspaceId.set('ws-2');
+      page1.detectChanges();
+      expect(seat().focused()).toBe(false);
+      expect(selectorHidden()).toBe(false);
+    } finally {
+      workspaceComposerMicExpanded.set(false);
+      page1.destroy();
+      setActivePlugins(null);
+      dispose();
+    }
   });
 
   it('C16 the composer shows the voice microphone, or the disabled button without it (C33)', () => {

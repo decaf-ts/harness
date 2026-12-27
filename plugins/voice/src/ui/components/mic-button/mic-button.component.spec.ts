@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { Router, provideRouter } from "@angular/router";
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,6 +93,7 @@ describe("the voice mic button", () => {
       providers: [
         { provide: VOICE_TRANSPORT, useValue: transport },
         { provide: VOICE_SETTINGS_TRANSPORT, useValue: transport },
+        provideRouter([{ path: "**", children: [] }]),
       ],
     }).compileComponents();
     insert = TestBed.inject(DcfHarnessComposerInsertService);
@@ -183,6 +185,34 @@ describe("the voice mic button", () => {
     expect(workspaceComposerMicExpanded()).toBe(true);
     other.destroy();
     expect(workspaceComposerMicExpanded()).toBe(true);
+  });
+
+  it("a button drawn with the focus clears the row a page kept behind left", async () => {
+    await mount();
+    await record();
+    // The page behind is out of change detection: only the new button can write.
+    const other = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    other.detectChanges();
+    expect(workspaceComposerMicExpanded()).toBe(false);
+    other.destroy();
+  });
+
+  it("ends the dictation when its page goes behind another", async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl("/workspace/a");
+    await mount();
+    await record();
+    await router.navigateByUrl("/workspace/a?sessionId=s1");
+    await tick();
+    expect(bar()).not.toBeNull();
+
+    await router.navigateByUrl("/home");
+    // At once, with no change detection of the page left.
+    expect(stopped()).toBe(true);
+    expect(workspaceComposerMicExpanded()).toBe(false);
+    await tick();
+    expect(bar()).toBeNull();
+    expect(transport.pieces).toHaveLength(0);
   });
 
   it("C10 the key works tapped and held", async () => {

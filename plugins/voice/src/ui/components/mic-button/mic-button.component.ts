@@ -6,7 +6,9 @@
  * {@link workspaceComposerMicExpanded}. The next press, a press on the row, silence or 600
  * seconds end it; with the shortcut in `hold`, so does letting the key go. Escape, leaving the
  * window, hiding the tab and opening another conversation cancel a recording, never an opening or a
- * transcription (DSH `MicButton.tsx`). The text goes where the caret was when the recording began,
+ * transcription (DSH `MicButton.tsx`). Going to another page cancels an opening or a recording: the router
+ * keeps the page behind out of change detection, and its microphone would stay open unseen.
+ * The text goes where the caret was when the recording began,
  * through {@link DcfHarnessComposerInsertService}; with another conversation opened during the
  * transcription it is kept and offered as "insert here". It never sends the message.
  * The status of the server is asked when the button is drawn, before each recording, after a
@@ -26,7 +28,8 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { NavigationEnd, Router } from "@angular/router";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -64,6 +67,9 @@ function overlayOpen(): boolean {
     ) !== null
   );
 }
+
+/** The page of an address: what a change of conversation on it does not move. */
+const pathOf = (url: string): string => url.split(/[?#]/)[0];
 
 /** Microphone button of the chat composer, wired to the voice plugin of the server. */
 @Dynamic()
@@ -124,6 +130,9 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     { height: "h-1.5", delay: 0 },
   ];
 
+  /** Path of the page the last dictation began on. */
+  private startedAt = "";
+  private readonly router = inject(Router);
   /** This button asked for the whole row of its composer. */
   private askedRow = false;
   /** The key that started the dictation is still down. */
@@ -201,11 +210,21 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     });
     effect(() => {
       const recording = this.recording();
-      // One flag for the page: only the button that asked for the row gives it back.
-      if (recording === this.askedRow) return;
+      // One flag for the application: the button of the chat with the focus always writes its state,
+      // as a page behind cannot; one without it writes only to give back the row it took.
+      if (!recording && !this.askedRow && !this.focused()) return;
       this.askedRow = recording;
       untracked(() => workspaceComposerMicExpanded.set(recording));
     });
+    // Heard also by a page kept behind, whose effects do not run.
+    this.router.events
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        if (!(event instanceof NavigationEnd) || !(this.starting || this.recording())) return;
+        if (pathOf(event.urlAfterRedirects) === this.startedAt) return;
+        this.cancel();
+        this.releaseRow();
+      });
     effect(() => {
       // The first message of an unstarted conversation keeps its id, so only another one differs.
       if (!this.recording()) return;
@@ -224,7 +243,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       document.removeEventListener("visibilitychange", this.handleVisibility);
       this.generation += 1;
       this.run.cancel();
-      if (this.askedRow) workspaceComposerMicExpanded.set(false);
+      this.releaseRow();
     });
   }
 
@@ -253,6 +272,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     const generation = ++this.generation;
     const at = this.insert.captureInsertion();
     this.starting = true;
+    this.startedAt = pathOf(this.router.url);
     this.notice.set({ text: "" });
     try {
       const transport = this.transport();
@@ -281,6 +301,13 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   }
 
   private at: ComposerInsertionPoint | null = null;
+
+  /** Gives back the whole row of the composer, when this button took it. */
+  private releaseRow(): void {
+    if (!this.askedRow) return;
+    this.askedRow = false;
+    workspaceComposerMicExpanded.set(false);
+  }
 
   /** Ends the recording and puts its text in the draft. */
   protected async stop(): Promise<void> {

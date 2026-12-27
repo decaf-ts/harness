@@ -25,6 +25,7 @@ the seat; recording, the `capture-bar`; transcribing, four small bars.
 - The sentence of an engine that failed stays, in the tooltip and the live region, until a status
   asked after the failure answers without `fallback`, or the next press. A request that is pending or
   fails keeps it (do not regress). Other errors stay until the next press.
+- Going to another page (a change of path) cancels an opening or a recording, also in a page the router keeps behind.
 - The key listener is a capture listener on `document`, owned by this component.
 
 ## Inputs
