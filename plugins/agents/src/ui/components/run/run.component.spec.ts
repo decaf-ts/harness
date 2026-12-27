@@ -2,7 +2,8 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { I18nParser } from '@decaf-ts/for-angular';
+import { provideTranslateParser, provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, of, throwError } from 'rxjs';
 
 import { DcfHarnessAgentsRunComponent } from './run.component';
@@ -109,7 +110,7 @@ describe('DcfHarnessAgentsRunComponent', () => {
           },
         },
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
-        provideTranslateService(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         provideRouter([
           { path: 'settings/agents', component: RouteStub },
           { path: 'studio/team-run', component: RouteStub },
@@ -167,10 +168,10 @@ describe('DcfHarnessAgentsRunComponent', () => {
     expect(byTestId(fixture, 'studio-agentic-page')).not.toBeNull();
     const idle = byTestId(fixture, 'agentic-idle');
     expect(idle).not.toBeNull();
-    expect(normalizeText(idle!.textContent)).toBe(t('agents.run.tree.empty'));
-    const status = byTestId(fixture, 'agentic-status');
-    expect(status?.getAttribute('data-status')).toBe('idle');
-    expect(normalizeText(status?.textContent)).toBe(t('agents.run.status.idle'));
+    expect(normalizeText(idle!.textContent)).toContain(t('agents.run.empty.title'));
+    expect(normalizeText(idle!.textContent)).toContain(t('agents.run.empty.text'));
+    // Before the first run there is no state line and no stream state.
+    expect(byTestId(fixture, 'agentic-status')).toBeNull();
 
     await expectNoAxeViolations(harnessRoot(fixture));
   });
@@ -298,8 +299,8 @@ describe('DcfHarnessAgentsRunComponent', () => {
     await settle(fixture);
 
     expect(api.sessionEvents).toHaveBeenCalledWith('s-child-a');
-    const meta = byTestId(fixture, 'agentic-conversation-meta');
-    expect(normalizeText(meta?.textContent)).toContain('Researcher');
+    const title = byTestId(fixture, 'agentic-conversation-title');
+    expect(normalizeText(title?.textContent)).toContain('Researcher');
     const transcript = normalizeText(byTestId(fixture, 'agentic-transcript')!.textContent);
     expect(transcript).toContain('Child question');
     expect(transcript).toContain('Child answer');
@@ -423,8 +424,8 @@ describe('DcfHarnessAgentsRunComponent', () => {
 
     expect(rendered).not.toContain('agents.run.');
     expect(rendered).toContain(t('agents.run.title'));
-    expect(rendered).toContain(t('agents.run.tree.title'));
-    expect(rendered).toContain(t('agents.run.conversation.title'));
+    expect(rendered).toContain(t('agents.run.agents'));
+    expect(rendered).toContain('Orchestrator');
   });
 
   it('runs the team of the address', async () => {
@@ -602,7 +603,7 @@ describe('the run address', () => {
         ...harnessTestProviders(api),
         { provide: AGENTS_TRANSPORT, useValue: storyTransport(api) },
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
-        provideTranslateService(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         provideRouter([
           { path: 'studio/team-run', component: DcfHarnessAgentsRunComponent },
           { path: 'studio/team-run/:runId', component: DcfHarnessAgentsRunComponent },

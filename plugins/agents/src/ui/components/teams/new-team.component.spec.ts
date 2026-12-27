@@ -1,0 +1,79 @@
+/**
+ * @module harness-agents/ui/components/teams/new-team/spec
+ * @summary The New team window: its fields, the Create button off without the required ones, and the window without agents.
+ */
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { I18nParser } from "@decaf-ts/for-angular";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import pluginEn from "../../i18n/en.json";
+import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
+import { fakeTeamsTransport } from "../../testing/teams-transport";
+import { DcfHarnessAgentsTeamNewComponent } from "./new-team.component";
+
+let fixture: ComponentFixture<DcfHarnessAgentsTeamNewComponent>;
+const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
+
+async function mount(agents = true): Promise<ReturnType<typeof fakeTeamsTransport>["transport"]> {
+  const { transport } = fakeTeamsTransport([], agents ? undefined : []);
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    imports: [DcfHarnessAgentsTeamNewComponent],
+    providers: [
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+      { provide: AGENTS_TRANSPORT, useValue: transport },
+    ],
+  });
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation("en", { agents: pluginEn.agents });
+  translate.use("en");
+  const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+  await state.ensureLoaded();
+  fixture = TestBed.createComponent(DcfHarnessAgentsTeamNewComponent);
+  document.body.appendChild(fixture.nativeElement);
+  fixture.detectChanges();
+  state.openNewTeam();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(byId("hierarchy-new-name")).not.toBeNull();
+  });
+  return transport;
+}
+
+beforeEach(() => document.body.replaceChildren());
+afterEach(() => {
+  fixture?.destroy();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+describe("DcfHarnessAgentsTeamNewComponent", () => {
+  it("creates a team with the name, the main agent and the bounds", async () => {
+    const transport = await mount();
+    const create = (): HTMLButtonElement => byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!;
+    expect(create().disabled).toBe(true);
+    const name = byId("hierarchy-new-name")!.querySelector<HTMLInputElement>("input")!;
+    name.value = "Time novo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    expect(create().disabled).toBe(false);
+    create().click();
+    await vi.waitFor(() =>
+      expect(transport.createHierarchy).toHaveBeenCalledWith({
+        name: "Time novo",
+        description: undefined,
+        rootAgentId: "a1",
+        maxDepth: 3,
+        maxNodes: 32,
+      })
+    );
+    await vi.waitFor(() => expect(byId("hierarchy-new-name")).toBeNull());
+  });
+
+  it("says to create an agent first when there is none, and keeps Create off", async () => {
+    await mount(false);
+    expect(byId("hierarchy-new-no-agents")!.textContent).toContain("Create an agent first.");
+    expect(byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+  });
+});

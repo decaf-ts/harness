@@ -58,7 +58,6 @@ import * as s47 from '../../../plugins/core/src/ui/undrawn/harness-breadcrumb/ha
 import * as s48 from '../../../plugins/core/src/ui/undrawn/harness-rail/harness-rail.stories';
 import * as s49 from '../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories';
 import * as s50 from '../../../plugins/agents/src/ui/components/pane/harness-agent-editor.stories';
-import * as s51 from '../../../plugins/agents/src/ui/components/tree/harness-agent-hierarchy-page.stories';
 import * as s52 from '../../../plugins/agents/src/ui/components/list/harness-agent-library.stories';
 import * as s53 from '../../../plugins/agents/src/ui/components/bench/harness-agent-test-bench.stories';
 import * as s54 from '../../../plugins/agents/src/ui/components/run/harness-agentic-run-page.stories';
@@ -128,7 +127,6 @@ const FILES: Record<string, object> = {
   'plugins/core/src/ui/undrawn/harness-rail/harness-rail.stories.ts': s48,
   'plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories.ts': s49,
   'plugins/agents/src/ui/components/pane/harness-agent-editor.stories.ts': s50,
-  'plugins/agents/src/ui/components/tree/harness-agent-hierarchy-page.stories.ts': s51,
   'plugins/agents/src/ui/components/list/harness-agent-library.stories.ts': s52,
   'plugins/agents/src/ui/components/bench/harness-agent-test-bench.stories.ts': s53,
   'plugins/agents/src/ui/components/run/harness-agentic-run-page.stories.ts': s54,

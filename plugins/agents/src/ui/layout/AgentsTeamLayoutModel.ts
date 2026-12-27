@@ -1,29 +1,125 @@
 /**
  * @module harness-agents/ui/layout/AgentsTeamLayoutModel
- * @description The Team tab of the agents section: the persisted teams and their places.
+ * @description The Teams tab of the agents section: the teams on the left, the selected team on the
+ * right and the New team window.
  */
-import { model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uilayout } from "@decaf-ts/ui-decorators";
+import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
+import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
+import { DcfSectionComponent } from "@decaf-ts/for-angular";
+import { harnessSettingsCardSurfaceClass } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
-import { DcfHarnessAgentsTreeComponent } from "../components/tree/tree.component";
+import { AgentsTeamHeadingHandler } from "../handlers/team-heading.handler";
+import { DcfHarnessAgentsTeamListComponent } from "../components/teams/list.component";
+import { DcfHarnessAgentsTeamNewComponent } from "../components/teams/new-team.component";
+import { DcfHarnessAgentsTeamPaneComponent } from "../components/teams/pane.component";
+import { fullFrameStateClass } from "./AgentsLayoutModel";
 
 /**
- * @description Team tab: `main` the teams tree
+ * @description Title, Run without a team and New team over the frame
+ * @class AgentsTeamHeadingModel
+ * @extends Model
+ */
+@uilayout("ngx-decaf-section", true)
+@model()
+export class AgentsTeamHeadingModel extends Model {
+  constructor(args: ModelArg<AgentsTeamHeadingModel> = {}) {
+    super(args);
+  }
+
+  @uielement("ngx-decaf-card-title", { content: "agents.tree.title", translatable: true, ariaLevel: "1" })
+  @uilayoutprop("expand", 1)
+  left!: string;
+
+  @uielement("ngx-decaf-button", { label: "agents.tree.action.runAlone", type: "button", fill: "outline", size: "small" })
+  @uionclick(() => AgentsTeamHeadingHandler)
+  @uilayoutprop("auto", 1)
+  main!: string;
+
+  @uielement("ngx-decaf-button", { label: "agents.tree.action.new", type: "button", color: "primary", size: "small" })
+  @uionclick(() => AgentsTeamHeadingHandler)
+  @uilayoutprop("auto", 1)
+  right!: string;
+}
+
+/**
+ * @description The selected team in the main column
+ * @class AgentsTeamDetailModel
+ * @extends Model
+ */
+@uilayout("ngx-decaf-section", 1)
+@model()
+export class AgentsTeamDetailModel extends Model {
+  constructor(args: ModelArg<AgentsTeamDetailModel> = {}) {
+    super(args);
+  }
+
+  @uislot(DcfHarnessAgentsTeamPaneComponent)
+  main!: string;
+}
+
+/**
+ * @description The two columns: the teams on the `left`, the selected one in `main`
+ * @class AgentsTeamBodyModel
+ * @extends Model
+ */
+@uilayout("ngx-decaf-section", 4)
+@model()
+export class AgentsTeamBodyModel extends Model {
+  constructor(args: ModelArg<AgentsTeamBodyModel> = {}) {
+    super(args);
+  }
+
+  @uislot(DcfHarnessAgentsTeamListComponent, {}, { layout: 1 })
+  left!: string;
+
+  @uislot(AgentsTeamDetailModel, { breakpoint: "medium", col: 3 })
+  main!: string;
+}
+
+/**
+ * @description Team tab: `top` the heading, `main` the framed columns, `bottom` the New team window
  * @class AgentsTeamLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class AgentsTeamLayoutModel extends HarnessLayoutModel {
-  /** Read by the settings page: each tab draws its own title and frame. */
+  /** Read by the settings page: the section draws its own title and frame. */
   static readonly ownCard = true;
-  // Component drawn by name: listed here, the build keeps it.
-  static ngxProviders = [DcfHarnessAgentsTreeComponent];
+  // Components drawn by name: listed here, the build keeps them.
+  static ngxProviders = [
+    DcfSectionComponent,
+    DcfHarnessAgentsTeamListComponent,
+    DcfHarnessAgentsTeamPaneComponent,
+    DcfHarnessAgentsTeamNewComponent,
+  ];
 
   constructor(args: ModelArg<AgentsTeamLayoutModel> = {}) {
     super(args);
   }
 
-  @uislot(DcfHarnessAgentsTreeComponent)
+  @uislot(AgentsTeamHeadingModel, { flexMode: true, breakpoint: "medium" })
+  override top!: string;
+
+  @uislot(AgentsTeamBodyModel, {
+    framed: true,
+    className: harnessSettingsCardSurfaceClass,
+    cols: 4,
+    breakpoint: "medium",
+    gap: "small",
+    centered: false,
+    theme: {
+      layout:
+        "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden " +
+        fullFrameStateClass("hierarchy-empty", "hierarchy-item") +
+        " " +
+        fullFrameStateClass("hierarchy-loading", "hierarchy-item") +
+        " " +
+        fullFrameStateClass("hierarchy-load-error", "hierarchy-item"),
+    },
+  })
   override main!: string;
+
+  @uislot(DcfHarnessAgentsTeamNewComponent)
+  override bottom!: string;
 }

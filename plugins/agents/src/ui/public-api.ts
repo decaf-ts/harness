@@ -12,10 +12,12 @@ export { DcfHarnessAgentsReservesComponent } from "./components/reserves/reserve
 export { DcfHarnessAgentsRouteComponent } from "./components/route/route.component";
 export { DcfHarnessAgentsVersionsComponent } from "./components/versions/versions.component";
 export type { AgentPair } from "./components/route/route.component";
-export { DcfHarnessAgentsTreeComponent } from "./components/tree/tree.component";
-export { DcfHarnessAgentsTreeGraphComponent } from "./components/tree/graph.component";
-export type { AgentTreeNodeEdit, AgentTreeReorder } from "./components/tree/graph.component";
-export { DcfHarnessAgentsTreeResolvedComponent } from "./components/tree/resolved.component";
+export { DcfHarnessAgentsTeamListComponent } from "./components/teams/list.component";
+export { DcfHarnessAgentsTeamPaneComponent } from "./components/teams/pane.component";
+export { DcfHarnessAgentsTeamGraphComponent } from "./components/teams/graph.component";
+export { DcfHarnessAgentsTeamNewComponent } from "./components/teams/new-team.component";
+export { DcfHarnessAgentsTeamsService } from "./services/teams.service";
+export type { AgentTreeReorder } from "./services/teams.service";
 export { DcfHarnessAgentsRunComponent } from "./components/run/run.component";
 export { DcfHarnessAgentsRunConversationComponent } from "./components/run/conversation.component";
 export { buildDelegationTree, contentText, entryForEvent, entryFromFrame, entryFromSessionEvent, flattenDelegations } from "./helpers/run";

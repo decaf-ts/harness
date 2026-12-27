@@ -1,0 +1,467 @@
+/**
+ * @module harness-agents/ui/services/teams.service
+ * @description State, saves and requests of the Teams tab of the agents settings.
+ * @summary The list and the pane of the Teams tab read one state: the teams, the selected one with
+ * its resolved tree, the metadata draft, the chosen place of the tree and the requests. The service
+ * is provided in the root, as `DcfHarnessAgentsService`.
+ */
+import { Injectable, computed, inject, signal } from "@angular/core";
+import { Router } from "@angular/router";
+import { TranslateService } from "@ngx-translate/core";
+import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
+import type {
+  AddAgentHierarchyNodeRequest,
+  AgentHierarchyNodeView,
+  AgentHierarchyValidationIssue,
+  AgentHierarchyView,
+  CreateAgentHierarchyRequest,
+  ResolvedAgentHierarchy,
+  ResolvedAgentHierarchyNode,
+  UpdateAgentHierarchyNodeRequest,
+  UpdateAgentHierarchyRequest,
+} from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import { AGENTS_TRANSPORT, type AgentsTransport } from "../transport/agents.transport";
+
+/** A sibling order the pane sends to the server. */
+export interface AgentTreeReorder {
+  readonly parentNodeId: string;
+  readonly nodeIds: readonly string[];
+}
+
+/** Extract the 422 validation issues from an error, when it carries them. */
+export function validationIssues(error: unknown): AgentHierarchyValidationIssue[] {
+  const body = (error as { error?: unknown } | null)?.error;
+  if (!body || typeof body !== "object") return [];
+  const issues = (body as { issues?: unknown }).issues;
+  if (!Array.isArray(issues)) return [];
+  return issues.filter(
+    (issue): issue is AgentHierarchyValidationIssue =>
+      !!issue &&
+      typeof issue === "object" &&
+      typeof (issue as AgentHierarchyValidationIssue).code === "string" &&
+      typeof (issue as AgentHierarchyValidationIssue).message === "string"
+  );
+}
+
+/**
+ * @description State of the Teams tab
+ * @class DcfHarnessAgentsTeamsService
+ * @category Harness UI
+ */
+@Injectable({ providedIn: "root" })
+export class DcfHarnessAgentsTeamsService {
+  private readonly transport = inject<AgentsTransport>(AGENTS_TRANSPORT);
+  private readonly translate = inject(TranslateService);
+  private readonly confirm = inject(DcfHarnessConfirmService);
+  private readonly router = inject(Router, { optional: true });
+
+  /** Id of the right position of the section, which the list controls. */
+  readonly panelId = "dcf-harness-agents-team-panel";
+
+  /** Agent profiles available as main agent or child places. */
+  readonly agents = signal<readonly AgentProfileView[]>([]);
+  /** Persisted teams shown on the left. */
+  readonly hierarchies = signal<readonly AgentHierarchyView[]>([]);
+  /** Selected team, when one is being edited. */
+  readonly selected = signal<AgentHierarchyView | undefined>(undefined);
+  /** Resolved tree of the selected team, for the facts of the chosen place. */
+  readonly resolved = signal<ResolvedAgentHierarchy | undefined>(undefined);
+  /** Search over the teams of the list. */
+  readonly search = signal("");
+  /** Chosen place of the tree. */
+  readonly selectedNodeId = signal<string | undefined>(undefined);
+  /** Whether the new team window is open. */
+  readonly newTeam = signal(false);
+
+  /** Metadata draft: name. */
+  readonly name = signal("");
+  /** Metadata draft: description. */
+  readonly description = signal("");
+  /** Metadata draft: main agent. */
+  readonly rootAgentId = signal("");
+  /** Metadata draft: levels of delegation. */
+  readonly maxDepth = signal(3);
+  /** Metadata draft: most agents. */
+  readonly maxNodes = signal(32);
+
+  /** Whether teams are being listed or read. */
+  readonly loading = signal(false);
+  /** Whether metadata is being saved. */
+  readonly saving = signal(false);
+  /** Whether a place or team change is in flight. */
+  readonly mutating = signal(false);
+  /** Whether the tree is being resolved. */
+  readonly resolving = signal(false);
+  /** Latest load or change error. */
+  readonly error = signal<string | undefined>(undefined);
+  /** Validation issues of the latest refused change. */
+  readonly issues = signal<AgentHierarchyValidationIssue[]>([]);
+  /** Latest success message key, for screen readers. */
+  readonly message = signal<string | undefined>(undefined);
+  /** Why the tree could not be resolved. */
+  readonly resolvedError = signal<string | undefined>(undefined);
+
+  private loaded = false;
+  private loadingOnce?: Promise<void>;
+  private resolveSeq = 0;
+
+  /** True while any request is in flight. */
+  readonly busy = computed(() => this.loading() || this.saving() || this.mutating() || this.resolving());
+  /** Main place of the selected team. */
+  readonly rootNode = computed(() => this.selected()?.nodes.find((node) => !node.parentNodeId));
+  /** Chosen place of the selected team. */
+  readonly selectedNode = computed<AgentHierarchyNodeView | undefined>(() => {
+    const id = this.selectedNodeId();
+    return id ? this.selected()?.nodes.find((node) => node.id === id) : undefined;
+  });
+  /** Resolved place of the chosen place, matched by its node id. */
+  readonly resolvedNode = computed<ResolvedAgentHierarchyNode | undefined>(() => {
+    const id = this.selectedNodeId();
+    const root = this.resolved()?.root;
+    if (!id || !root) return undefined;
+    const find = (node: ResolvedAgentHierarchyNode): ResolvedAgentHierarchyNode | undefined => {
+      if (node.nodeId === id) return node;
+      for (const child of node.children ?? []) {
+        const found = find(child);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    return find(root);
+  });
+  /** Teams that match the search. */
+  readonly visible = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    if (!query) return this.hierarchies();
+    return this.hierarchies().filter((team) =>
+      `${team.name}\n${team.description ?? ""}`.toLowerCase().includes(query)
+    );
+  });
+  /** Agent profiles not yet used by the selected team. */
+  readonly addableAgents = computed(() => {
+    const used = new Set((this.selected()?.nodes ?? []).map((node) => node.agentProfileId));
+    return this.agents().filter((agent) => !used.has(agent.id));
+  });
+  /** Number of levels the selected team uses. */
+  readonly levels = computed(() => {
+    const nodes = this.selected()?.nodes ?? [];
+    return nodes.length ? Math.max(...nodes.map((node) => node.depth)) + 1 : 0;
+  });
+  /** Whether the metadata draft differs from the selected team. */
+  readonly dirty = computed(() => {
+    const current = this.selected();
+    if (!current) return false;
+    return (
+      this.name() !== current.name ||
+      (this.description() ?? "") !== (current.description ?? "") ||
+      this.rootAgentId() !== current.rootAgentId ||
+      this.maxDepth() !== current.maxDepth ||
+      this.maxNodes() !== current.maxNodes
+    );
+  });
+
+  /** Reads the agents and the teams once. */
+  ensureLoaded(): Promise<void> {
+    if (this.loaded) return Promise.resolve();
+    if (this.loadingOnce) return this.loadingOnce;
+    this.loadingOnce = this.loadAll().finally(() => (this.loadingOnce = undefined));
+    return this.loadingOnce;
+  }
+
+  private async loadAll(): Promise<void> {
+    this.loading.set(true);
+    try {
+      const [agents, teams] = await Promise.all([this.transport.list(), this.transport.hierarchies()]);
+      this.agents.set(agents);
+      if (!this.rootAgentId() && agents.length) this.rootAgentId.set(agents[0].id);
+      this.hierarchies.set(teams);
+      this.loaded = true;
+      if (!this.selected() && teams.length) await this.selectTeam(teams[0].id);
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** Name of an agent by profile id, falling back to the id. */
+  agentName(id: string): string {
+    return this.agents().find((agent) => agent.id === id)?.name ?? id;
+  }
+
+  /** Label of a place: its name in the team or the agent name. */
+  nodeLabel(node: AgentHierarchyNodeView): string {
+    return node.label || this.agentName(node.agentProfileId);
+  }
+
+  /** Chooses a team, asking first when the metadata changed. */
+  async requestSelect(hierarchy: AgentHierarchyView): Promise<void> {
+    if (hierarchy.id === this.selected()?.id) return;
+    if (this.dirty() && !(await this.confirm.discard())) return;
+    await this.selectTeam(hierarchy.id);
+  }
+
+  /** Reads and shows one team and resolves its tree. */
+  async selectTeam(id: string): Promise<void> {
+    this.resetFeedback();
+    this.selected.set(undefined);
+    this.resolved.set(undefined);
+    this.selectedNodeId.set(undefined);
+    this.loading.set(true);
+    try {
+      const hierarchy = await this.transport.hierarchy(id);
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      this.fillForm(hierarchy);
+      this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
+      void this.resolveSelected();
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** Chooses a place of the tree. */
+  chooseNode(nodeId: string | undefined): void {
+    this.selectedNodeId.set(nodeId);
+  }
+
+  /** Opens the new team window. */
+  openNewTeam(): void {
+    this.resetFeedback();
+    this.newTeam.set(true);
+  }
+
+  /** Closes the new team window. */
+  closeNewTeam(): void {
+    this.newTeam.set(false);
+  }
+
+  /** Opens the team-run screen with no team. */
+  runWithoutTeam(): void {
+    void this.router?.navigate(["/studio/team-run"]).catch(() => undefined);
+  }
+
+  /** Creates a team from the window, selects it and resolves it. */
+  async createHierarchy(body: CreateAgentHierarchyRequest): Promise<AgentHierarchyView | undefined> {
+    if (this.busy()) return undefined;
+    this.resetFeedback();
+    this.saving.set(true);
+    try {
+      const hierarchy = await this.transport.createHierarchy(body);
+      this.closeNewTeam();
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      this.fillForm(hierarchy);
+      this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
+      this.message.set("agents.tree.status.created");
+      void this.resolveSelected();
+      return hierarchy;
+    } catch (error: unknown) {
+      this.fail(error);
+      return undefined;
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Saves the metadata draft and resolves the tree again. */
+  async saveMetadata(): Promise<void> {
+    const current = this.selected();
+    if (!current || !this.dirty() || this.busy()) return;
+    this.resetFeedback();
+    this.saving.set(true);
+    const body: UpdateAgentHierarchyRequest = {
+      name: this.name().trim(),
+      description: this.description().trim() || undefined,
+      rootAgentId: this.rootAgentId(),
+      maxDepth: this.normalizeInt(this.maxDepth(), current.maxDepth),
+      maxNodes: this.normalizeInt(this.maxNodes(), current.maxNodes),
+    };
+    try {
+      const hierarchy = await this.transport.updateHierarchy(current.id, body);
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      this.fillForm(hierarchy);
+      this.message.set("agents.tree.status.saved");
+      void this.resolveSelected();
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Deletes the selected team and selects the next one. */
+  async deleteHierarchy(): Promise<void> {
+    const current = this.selected();
+    if (!current || this.busy()) return;
+    this.resetFeedback();
+    this.mutating.set(true);
+    try {
+      await this.transport.deleteHierarchy(current.id);
+      this.hierarchies.update((rows) => rows.filter((row) => row.id !== current.id));
+      this.selected.set(undefined);
+      this.resolved.set(undefined);
+      this.selectedNodeId.set(undefined);
+      this.message.set("agents.tree.status.deleted");
+      const next = this.hierarchies()[0];
+      if (next) await this.selectTeam(next.id);
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.mutating.set(false);
+    }
+  }
+
+  /** Adds an agent under the chosen place, then resolves the team again. */
+  async addChild(agentId: string, parentNode?: AgentHierarchyNodeView): Promise<void> {
+    const current = this.selected();
+    if (!current || !agentId || this.busy()) return;
+    const parent = parentNode ?? this.rootNode();
+    const body: AddAgentHierarchyNodeRequest = {
+      agentProfileId: agentId,
+      parentAgentProfileId: parent?.agentProfileId,
+    };
+    this.resetFeedback();
+    this.mutating.set(true);
+    try {
+      const hierarchy = await this.transport.addHierarchyNode(current.id, body);
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      this.message.set("agents.tree.status.nodeAdded");
+      void this.resolveSelected();
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.mutating.set(false);
+    }
+  }
+
+  /** Stores a new sibling order of a place. */
+  async reorderNodes(change: AgentTreeReorder): Promise<void> {
+    const current = this.selected();
+    if (!current || this.busy()) return;
+    this.resetFeedback();
+    this.mutating.set(true);
+    try {
+      const hierarchy = await this.transport.reorderHierarchyNodes(current.id, {
+        parentNodeId: change.parentNodeId,
+        nodeIds: [...change.nodeIds],
+      });
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      void this.resolveSelected();
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.mutating.set(false);
+    }
+  }
+
+  /** Stores the name and instructions of a place. */
+  async saveNode(nodeId: string, body: UpdateAgentHierarchyNodeRequest): Promise<void> {
+    const current = this.selected();
+    if (!current || this.busy()) return;
+    this.resetFeedback();
+    this.mutating.set(true);
+    try {
+      const hierarchy = await this.transport.updateHierarchyNode(current.id, nodeId, body);
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      this.message.set("agents.tree.status.nodeSaved");
+      void this.resolveSelected();
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.mutating.set(false);
+    }
+  }
+
+  /** Removes a place and its subtree, then resolves the team again. */
+  async removeNode(nodeId: string): Promise<void> {
+    const current = this.selected();
+    if (!current || this.busy()) return;
+    this.resetFeedback();
+    this.mutating.set(true);
+    try {
+      const hierarchy = await this.transport.removeHierarchyNode(current.id, nodeId);
+      this.selected.set(hierarchy);
+      this.upsert(hierarchy);
+      if (this.selectedNodeId() === nodeId) {
+        this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
+      }
+      this.message.set("agents.tree.status.nodeRemoved");
+      void this.resolveSelected();
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.mutating.set(false);
+    }
+  }
+
+  /** Resolves the selected team; a slower answer of another team is ignored. */
+  async resolveSelected(): Promise<void> {
+    const current = this.selected();
+    if (!current) return;
+    const seq = ++this.resolveSeq;
+    this.resolving.set(true);
+    this.resolvedError.set(undefined);
+    try {
+      const tree = await this.transport.resolveHierarchy(current.id);
+      if (seq !== this.resolveSeq || this.selected()?.id !== current.id) return;
+      this.resolved.set(tree);
+    } catch (error: unknown) {
+      if (seq !== this.resolveSeq || this.selected()?.id !== current.id) return;
+      this.resolved.set(undefined);
+      this.resolvedError.set(
+        this.translate.instant("agents.tree.resolveError", { reason: this.reason(error) })
+      );
+    } finally {
+      if (seq === this.resolveSeq) this.resolving.set(false);
+    }
+  }
+
+  /** Clears the feedback of the last action. */
+  resetFeedback(): void {
+    this.error.set(undefined);
+    this.issues.set([]);
+    this.message.set(undefined);
+    this.resolvedError.set(undefined);
+  }
+
+  private reason(error: unknown): string {
+    return harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "");
+  }
+
+  private fail(error: unknown): void {
+    this.error.set(this.reason(error));
+    this.issues.set(validationIssues(error));
+  }
+
+  private upsert(hierarchy: AgentHierarchyView): void {
+    this.hierarchies.update((rows) => {
+      const index = rows.findIndex((row) => row.id === hierarchy.id);
+      if (index === -1) return [...rows, hierarchy];
+      const next = rows.slice();
+      next[index] = hierarchy;
+      return next;
+    });
+  }
+
+  private fillForm(hierarchy: AgentHierarchyView): void {
+    this.name.set(hierarchy.name);
+    this.description.set(hierarchy.description ?? "");
+    this.rootAgentId.set(hierarchy.rootAgentId);
+    this.maxDepth.set(hierarchy.maxDepth);
+    this.maxNodes.set(hierarchy.maxNodes);
+  }
+
+  private normalizeInt(value: number, fallback: number): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 1 ? Math.trunc(parsed) : fallback;
+  }
+}

@@ -14,7 +14,12 @@ import { describe, it, expect } from "vitest";
 const ROOT = resolve(__dirname, "../../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 /** Their component left the harness with the old providers screen, before the stories came. */
-const GONE = ["harness-provider-manager.stories.ts", "harness-providers-page.stories.ts"];
+const GONE = [
+  "harness-provider-manager.stories.ts",
+  "harness-providers-page.stories.ts",
+  // Its component left with the Teams tab of the agents plugin, which the new agents/teams screens replace.
+  "harness-agent-hierarchy-page.stories.ts",
+];
 
 const folders = [...uiFolders(), "src/frontend/src/app/pages"];
 const uiFiles = folders.flatMap((folder) =>

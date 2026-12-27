@@ -1,11 +1,12 @@
 /**
  * @module harness-agents/ui/components/run
- * @description The team-run screen: run a team in a workspace, follow its calls and conversations, and see waiting approvals.
+ * @description The team-run screen: run a team in a workspace, follow its agents and conversations, and see waiting approvals.
  * @summary Started from `/studio/team-run?team=<id>` (or by `?hierarchy=`), the team of the address is chosen, its
- * root is the orchestrator, and the workspace it works in is asked for and sent. The screen runs and stops a run,
- * shows the delegation tree, the conversation of each place (`conversation`), the tokens and the state, and the tool
- * calls waiting for a human, with the link to the conversation when one can be opened. A wide start asks for the PIN
- * or the configured credential first. The run is followed through `HARNESS_PAGE_UPDATES`.
+ * main agent is the orchestrator, and the workspace it works in is asked for and sent. The screen draws one title
+ * line, the request card (main agent, workspace, request, state with tokens and the buttons), the alerts under it,
+ * the waiting approvals, and after the first run the agents on the left and the conversation of the chosen one on
+ * the right. A wide start asks for the PIN or the configured credential first. The run is followed through
+ * `HARNESS_PAGE_UPDATES`.
  */
 import {
   ChangeDetectionStrategy,
@@ -22,7 +23,10 @@ import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
+  DcfAlertComponent,
   DcfButtonComponent,
+  DcfCardComponent,
+  DcfCardTitleComponent,
   DcfLabelComponent,
   DcfSelectComponent,
   DcfTextAreaComponent,
@@ -47,13 +51,16 @@ import type {
   WorkspaceApprovalRequest,
   WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessApprovalQuestionComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
+import { TranslateService } from "@ngx-translate/core";
+import { initialsOf } from "../../helpers/values";
 import {
   agenticStatusKey,
   buildDelegationTree,
   entryFromFrame,
   entryFromSessionEvent,
   flattenDelegations,
+  type AgenticFlatDelegation,
   type AgenticTranscriptEntry,
 } from "../../helpers/run";
 import { AGENTS_TRANSPORT, type AgentsTransport } from "../../transport/agents.transport";
@@ -78,9 +85,13 @@ const ZERO_USAGE: AgenticRunUsage = { inputTokens: 0, outputTokens: 0, totalToke
   standalone: true,
   imports: [
     NgStyle,
+    DcfAlertComponent,
     DcfButtonComponent,
+    DcfCardComponent,
+    DcfCardTitleComponent,
     DcfHarnessAgentsRunConversationComponent,
     DcfHarnessApprovalQuestionComponent,
+    DcfHarnessSettingsEmptyComponent,
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
@@ -94,6 +105,9 @@ const ZERO_USAGE: AgenticRunUsage = { inputTokens: 0, outputTokens: 0, totalToke
 export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   /** Theme slots of the team-run screen. */
   readonly theme: IHarnessRunTheme = harnessRunTheme;
+  /** The library card draws its body without an inset where the rows have their own. */
+  readonly cardTheme = { bodyWrap: (): string => "", bodyContent: "" };
+  private readonly translate = inject(TranslateService, { optional: true });
   private readonly transport = inject<AgentsTransport>(AGENTS_TRANSPORT);
   private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -165,7 +179,8 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
   });
   readonly transcript = computed(() => this.conversations()[this.selectedSessionId() ?? ""] ?? []);
   readonly statusKey = computed(() => agenticStatusKey(this.status()));
-  readonly streamKey = computed(() => `agents.run.stream.${this.streamState()}`);
+  /** The stream is mentioned only when it fails during a run. */
+  readonly streamLost = computed(() => !!this.run() && this.status() === "running" && this.streamState() === "error");
 
   ngOnInit(): void {
     const inputTeam = this.team() ?? this.hierarchy();
@@ -236,14 +251,28 @@ export class DcfHarnessAgentsRunComponent implements OnInit, OnDestroy {
     }));
   }
 
-  /** Translation key of a speaker role (kept for callers). */
-  roleKey(entry: AgenticTranscriptEntry): string {
-    return `agents.run.role.${entry.role ?? "assistant"}`;
+  /** Number in the language of the page: `12.400` in Portuguese. */
+  number(value: number): string {
+    return new Intl.NumberFormat(this.translate?.getCurrentLang() || undefined).format(value ?? 0);
   }
 
-  /** Translation key of a child status marker. */
-  childStatusKey(status: string): string {
-    return agenticStatusKey(status);
+  /** Initials of an agent name, for the avatar of a row. */
+  initials(name: string): string {
+    return initialsOf(name);
+  }
+
+  /** State of a row of the agents: a waiting approval, the child status or the state of the run. */
+  agentState(row: AgenticFlatDelegation): string {
+    if (this.approvals().some((approval) => approval.sessionId === row.sessionId)) return "waiting";
+    const recorded = this.childStatus()[row.sessionId];
+    if (recorded) return recorded;
+    if (row.level === 0) return this.status();
+    return this.isRunning() ? "running" : this.status();
+  }
+
+  /** Translation key of a row state. */
+  agentStatusKey(state: string): string {
+    return agenticStatusKey(state);
   }
 
   /** Starts the run of the chosen team or orchestrator in the workspace chosen. */
