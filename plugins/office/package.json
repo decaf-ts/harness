@@ -67,7 +67,19 @@
         "tools",
         "services"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 60,
+        "optional": true,
+        "title": {
+          "en": "Office",
+          "pt": "Office"
+        },
+        "description": {
+          "en": "Word, Excel and PowerPoint. Needs LibreOffice",
+          "pt": "Word, Excel e PowerPoint. Precisa do LibreOffice"
+        }
+      }
     }
   },
   "scripts": {

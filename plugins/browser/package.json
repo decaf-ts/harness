@@ -41,6 +41,19 @@
         "events"
       ],
       "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 20,
+        "optional": true,
+        "selected": true,
+        "title": {
+          "en": "Browser",
+          "pt": "Navegador"
+        },
+        "description": {
+          "en": "The AI opens and uses pages. Downloads a browser if there is none",
+          "pt": "A IA abre e usa páginas. Baixa um navegador se faltar"
+        }
+      },
       "settings": {
         "id": "browser.settings",
         "title": "Browser",

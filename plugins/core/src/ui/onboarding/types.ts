@@ -2,7 +2,7 @@
  * @module harness-core/ui/onboarding/types
  * @description The contract between the onboarding window and a step a plugin gives it.
  * @summary A step declares a panel of the slot `onboarding.step` with `props` of {@link OnboardingStepProps}
- * and, in the static `hooks` of its panel class, the functions of {@link OnboardingStepHooks}. The window draws
+ * and, in the static hooks of its panel class, the functions of {@link OnboardingStepHooks}. The window draws
  * the title, the description, the buttons and the status line; the step draws only its content.
  */
 import type { Signal } from "@angular/core";
@@ -25,7 +25,7 @@ export interface OnboardingStepStatus {
 }
 
 /**
- * @description Functions a step gives the window through the static `hooks` of its panel class
+ * @description Functions a step gives the window through the static hooks of its panel class
  * @summary They run in the injector of the plugin of the step, so they may `inject`.
  * @interface OnboardingStepHooks
  */

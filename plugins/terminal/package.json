@@ -83,6 +83,19 @@
         "events"
       ],
       "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 10,
+        "optional": true,
+        "selected": true,
+        "title": {
+          "en": "Terminal",
+          "pt": "Terminal"
+        },
+        "description": {
+          "en": "A terminal inside the app",
+          "pt": "Terminal dentro do app"
+        }
+      },
       "settings": {
         "id": "terminal.settings",
         "title": "Terminal",

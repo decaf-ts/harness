@@ -26,6 +26,8 @@ export {
   NOTICE_DEBOUNCE_MAX_MS,
 } from "./services/notices.service";
 export type {
+  HarnessPluginOnboardingText,
+  HarnessPluginOnboardingView,
   HarnessPluginStatusView,
   HarnessSettingsSectionView,
 } from "./services/notices.service";

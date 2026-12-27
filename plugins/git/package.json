@@ -41,6 +41,13 @@
         "events"
       ],
       "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 60,
+        "title": {
+          "en": "Git",
+          "pt": "Git"
+        }
+      },
       "config": {
         "schema": {
           "type": "object",

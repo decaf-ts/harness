@@ -445,6 +445,11 @@ export interface HarnessPluginManifest {
    * `package.json`, so the section is published while the plugin is off, when its code is never loaded.
    */
   readonly settings?: PluginSettingsDeclaration;
+  /**
+   * How the plugin is shown in the onboarding window's plugin step. Read from `package.json`, so the
+   * text exists while the plugin is off; an invalid block is ignored with one warning.
+   */
+  readonly onboarding?: PluginOnboardingDeclaration;
   /** Optional plugin config schema/defaults metadata. */
   readonly config?: {
     readonly schema?: Readonly<Record<string, unknown>>;
@@ -466,6 +471,36 @@ export interface PluginSettingsDeclaration {
   readonly title: string;
   readonly description?: string;
   readonly order?: number;
+}
+
+/**
+ * @description One language of a text of the onboarding block (`en` required, `pt` optional)
+ * @interface PluginOnboardingText
+ * @category Plugins
+ */
+export interface PluginOnboardingText {
+  readonly en: string;
+  readonly pt?: string;
+}
+
+/**
+ * @description How a plugin is shown in the onboarding window's plugin step (`decaf.plugin.onboarding`)
+ * @summary No `optional` means information only; no `selected` means not ticked at first; an absent block
+ * means the plugin is not listed. `title.en` is required, at most 40 characters; a description at most 80.
+ * @interface PluginOnboardingDeclaration
+ * @category Plugins
+ */
+export interface PluginOnboardingDeclaration {
+  /** Position in its list; lower comes first. */
+  readonly order?: number;
+  /** The plugin has a switch in the onboarding; without it the plugin is information only. */
+  readonly optional?: true;
+  /** The plugin starts ticked in the onboarding. */
+  readonly selected?: true;
+  /** Name of the plugin in the onboarding. */
+  readonly title: PluginOnboardingText;
+  /** One line of what the plugin does. */
+  readonly description?: PluginOnboardingText;
 }
 
 /**
@@ -631,6 +666,8 @@ export interface PluginStatus {
   readonly inject?: ReadonlyArray<string> | Readonly<Record<string, boolean>>;
   /** Declared, redacted plugin config schema, defaults, current values, and volatile keys. */
   readonly config?: PluginConfigStatus;
+  /** How the plugin is shown in the onboarding window's plugin step, from its manifest. */
+  readonly onboarding?: PluginOnboardingDeclaration;
   /** Unmet `dependsOn` plugin ids/ranges when the plugin is pending or failed. */
   readonly missingDependencies?: ReadonlyArray<string>;
   /** Unmet `inject` service keys when the plugin is pending. */

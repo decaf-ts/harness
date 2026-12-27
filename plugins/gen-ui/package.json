@@ -86,6 +86,13 @@
         "events"
       ],
       "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 110,
+        "title": {
+          "en": "AI screens",
+          "pt": "Telas da IA"
+        }
+      },
       "settings": {
         "id": "genui.settings",
         "title": "Gen UI",

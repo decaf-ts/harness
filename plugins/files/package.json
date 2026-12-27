@@ -82,7 +82,14 @@
         "controllers",
         "events"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 50,
+        "title": {
+          "en": "Files",
+          "pt": "Arquivos"
+        }
+      }
     }
   },
   "scripts": {

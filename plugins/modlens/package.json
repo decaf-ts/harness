@@ -84,6 +84,18 @@
         "controllers"
       ],
       "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 70,
+        "optional": true,
+        "title": {
+          "en": "Image reading",
+          "pt": "Leitura de imagens"
+        },
+        "description": {
+          "en": "For models that cannot see",
+          "pt": "Para modelos que não enxergam"
+        }
+      },
       "settings": {
         "id": "modlens.settings",
         "title": "Modlens",

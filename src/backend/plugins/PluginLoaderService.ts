@@ -104,6 +104,8 @@ import {
   type PluginConfigUpdateOptions,
   type PluginEffectSummary,
   type PluginLoadingMode,
+  type PluginOnboardingDeclaration,
+  type PluginOnboardingText,
   type PluginRuntimeState,
   type PluginSettingsSection,
   type PluginStatus,
@@ -1659,6 +1661,87 @@ function isBooleanRecord(value: unknown): value is Record<string, boolean> {
   );
 }
 
+/** Longest title of an onboarding block, in characters. */
+const ONBOARDING_TITLE_MAX = 40;
+/** Longest description of an onboarding block, in characters. */
+const ONBOARDING_DESCRIPTION_MAX = 80;
+
+type OnboardingTextResult =
+  | { readonly text: PluginOnboardingText }
+  | { readonly problem: string };
+
+/** Reads one language map of the onboarding block: `en` required, `pt` when given, both within the limit. */
+function onboardingText(
+  raw: unknown,
+  limit: number,
+  name: string
+): OnboardingTextResult | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { problem: `${name} is not an object` };
+  }
+  const record = raw as Record<string, unknown>;
+  const read = (language: "en" | "pt"): string | undefined | { problem: string } => {
+    const value = record[language];
+    if (value === undefined) return undefined;
+    if (typeof value !== "string") return { problem: `${name}.${language} is not a string` };
+    const text = value.trim();
+    if (text.length > limit) {
+      return { problem: `${name}.${language} is longer than ${limit} characters` };
+    }
+    return text;
+  };
+  const en = read("en");
+  if (en === undefined) return { problem: `${name}.en is missing` };
+  if (typeof en === "object") return en;
+  if (!en) return { problem: `${name}.en is empty` };
+  const pt = read("pt");
+  if (pt && typeof pt === "object") return pt;
+  return { text: { en, ...(pt ? { pt } : {}) } };
+}
+
+/** Reads `decaf.plugin.onboarding`; an invalid block gives the reason and is ignored. */
+function onboardingDeclaration(raw: unknown): {
+  readonly declaration?: PluginOnboardingDeclaration;
+  readonly problem?: string;
+} {
+  if (raw === undefined) return {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { problem: "it is not an object" };
+  }
+  const record = raw as Record<string, unknown>;
+  const title = onboardingText(record["title"], ONBOARDING_TITLE_MAX, "title");
+  if (!title) return { problem: "title is missing" };
+  if ("problem" in title) return { problem: title.problem };
+  const description = onboardingText(
+    record["description"],
+    ONBOARDING_DESCRIPTION_MAX,
+    "description"
+  );
+  if (description && "problem" in description) return { problem: description.problem };
+  const order = record["order"];
+  if (order !== undefined && (typeof order !== "number" || !Number.isFinite(order))) {
+    return { problem: "order is not a number" };
+  }
+  const optional = record["optional"];
+  if (optional !== undefined && typeof optional !== "boolean") {
+    return { problem: "optional is not a boolean" };
+  }
+  const selected = record["selected"];
+  if (selected !== undefined && typeof selected !== "boolean") {
+    return { problem: "selected is not a boolean" };
+  }
+  return {
+    declaration: {
+      ...(order !== undefined ? { order: order as number } : {}),
+      ...(optional === true ? { optional: true as const } : {}),
+      ...(selected === true ? { selected: true as const } : {}),
+      title: title.text,
+      ...(description ? { description: description.text } : {}),
+    },
+  };
+}
+
 function newLoadedPlugin(plugin: InstalledPlugin): LoadedPlugin {
   return {
     plugin,
@@ -1771,6 +1854,8 @@ export class PluginLoaderService extends Service {
   private config: PluginLoaderConfig = {};
   private readonly loader = new ObjectLoader({ family: "generic" });
   private readonly installed = new Map<string, LoadedPlugin>();
+  /** Plugins whose invalid onboarding block was already warned about, once per loader. */
+  private readonly warnedOnboarding = new Set<string>();
   private readonly moduleSnapshots = new Map<string, ModuleSnapshot>();
   private readonly installSources = new Map<string, string>();
   private readonly uninstalledNames = new Set<string>();
@@ -5719,6 +5804,9 @@ export class PluginLoaderService extends Service {
           }
         : {}),
       ...(configStatus ? { config: configStatus } : {}),
+      ...(entry.plugin.manifest.onboarding
+        ? { onboarding: entry.plugin.manifest.onboarding }
+        : {}),
       trustModel: PLUGIN_TRUST_MODEL,
       compatibility,
       harnessVersion: compatibility.harnessVersion,
@@ -5826,7 +5914,7 @@ export class PluginLoaderService extends Service {
   private async readPackage(
     directory: string,
     loadingMode: PluginLoadingMode,
-    log: { debug: (message: string, meta?: any) => void }
+    log: { debug: (message: string, meta?: any) => void; warn?: (message: string, meta?: any) => void }
   ): Promise<InstalledPlugin | undefined> {
     let manifest: HarnessPluginPackageManifest;
     try {
@@ -5915,6 +6003,13 @@ export class PluginLoaderService extends Service {
               : {}),
           }
         : undefined;
+    const onboarding = onboardingDeclaration(pluginRecord.onboarding);
+    if (onboarding.problem && !this.warnedOnboarding.has(name)) {
+      this.warnedOnboarding.add(name);
+      log.warn?.(
+        `Plugin "${name}" ignores its decaf.plugin.onboarding block: ${onboarding.problem}`
+      );
+    }
     const rawConfig =
       pluginRecord.config &&
       typeof pluginRecord.config === "object" &&
@@ -6029,6 +6124,7 @@ export class PluginLoaderService extends Service {
         ...(pluginRecord.reference === true ? { reference: true } : {}),
         ...(rawCompatibility ? { compatibility: rawCompatibility } : {}),
         ...(settings ? { settings } : {}),
+        ...(onboarding.declaration ? { onboarding: onboarding.declaration } : {}),
         ...(config ? { config } : {}),
       },
     };
