@@ -7,17 +7,24 @@
  * The pack carries our compiled ES modules only: every `.js` file must still
  * have its TypeScript source and be fresher than it; UI builds, source maps,
  * declarations, `src`, `tests`, `.env` files and the `dummy` and `creator`
- * plugins never travel. `pack/pack.json` holds the content id (`sha256` of
- * every packed file) and the version of the root `package.json`.
+ * plugins never travel. Non-build files a plugin names in its manifest `files`
+ * (its `skills/` folder, a notice file) travel beside its build. The built page
+ * is accepted only when its build-time stamp (`build/client/source-stamp.json`,
+ * commit and content hash of its sources) matches the present sources and
+ * commit. `pack/pack.json` holds the content id (`sha256` of every packed file)
+ * and the version of the root `package.json`.
  *
  * The manifests under `pack/server` are generated from the repository
  * manifests: the root manifest lists the root dependencies the packed code
  * imports plus the three pinned desktop dependencies (`node-pty`
  * `1.2.0-beta.19`, `@anthropic-ai/claude-agent-sdk` `0.3.358` and
  * `@decaf-ts/for-os`), every plugin manifest drops its dev and peer
- * dependencies and keeps its own dependencies. `desktop/server/package-lock.json`
- * must match the generated manifests; `--write-lock` writes it again with
- * `npm install --package-lock-only` in an empty user configuration.
+ * dependencies and keeps its own dependencies (and its `files` list).
+ * `desktop/server/package-lock.json` must match the generated manifests;
+ * `--write-lock` writes it again with `npm install --package-lock-only` in an
+ * empty user configuration, seeded with the locked versions of the root
+ * `package-lock.json`, so the versions that ship are the ones the repository
+ * runs.
  *
  * Bubblewrap comes from the address pinned in `desktop/runtime.json`: the
  * package is checked against its SHA-256 and unpacked to
@@ -27,11 +34,12 @@
  * Packages of ours whose `node_modules` build is ahead of the registry are
  * listed under `carried` in `desktop/runtime.json`, each with a one-line
  * reason. They are copied from `node_modules` as npm publishes them (their
- * `files`, licence included, without source maps, nested `node_modules` or
- * `.env` files) into `pack/server/carried/<folder>` as workspaces, so the lock
- * and `npm ci` use that copy until the registry publishes the same code. Every
- * other `@decaf-ts/*` package the pack takes from the registry is compared
- * file by file (compiled `.js`/`.cjs`/`.mjs`) against the tarball of the lock
+ * `files`, licence included, without source maps, declarations, CommonJS/type
+ * builds, `dist`, nested `node_modules` or `.env` files) into
+ * `pack/server/carried/<folder>` as workspaces, so the lock and `npm ci` use
+ * that copy until the registry publishes the same code. Every other
+ * `@decaf-ts/*` package the pack takes from the registry is compared file by
+ * file (compiled `.js`/`.cjs`/`.mjs`) against the tarball of the pack lock
  * and refused when it differs without a `carried` entry; a `carried` entry
  * whose build matches the registry tarball is refused as no longer needed.
  */
@@ -53,6 +61,11 @@ import { isBuiltin } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import {
+  clientCommit,
+  clientSourceHash,
+  readClientStamp,
+} from "../../bin/client-source-stamp.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, "..", "..");
@@ -366,38 +379,22 @@ export function buildProblems(root, plugins) {
   if (!existsSync(pageIndex)) {
     problems.push("the client page is not built: missing build/client/browser/index.html");
   } else {
-    const pageTime = statSync(pageIndex).mtimeMs;
-    const pageSources = [];
-    const considerDir = (dir) => {
-      for (const rel of walkFiles(dir)) {
-        const abs = join(dir, rel);
-        if (/\.(ts|html|scss|css|json|svg)$/.test(rel)) pageSources.push(abs);
+    const stamp = readClientStamp(root);
+    if (!stamp || typeof stamp.hash !== "string") {
+      problems.push(
+        "the client page has no source stamp: rebuild it with npm run build:client"
+      );
+    } else {
+      if (stamp.hash !== clientSourceHash(root)) {
+        problems.push(
+          "the client page is older than its source: its sources changed after it was built; rebuild it with npm run build:client"
+        );
       }
-    };
-    considerDir(join(root, "src", "frontend", "src"));
-    considerDir(join(root, "src", "ui"));
-    considerDir(join(root, "src", "shared"));
-    for (const plugin of packedPlugins(root)) considerDir(join(plugin.packageDir, "src", "ui"));
-    const unchangedInGit = (abs) => {
-      const rel = relative(root, abs).split(sep).join("/");
-      const tracked = spawnSync("git", ["-C", root, "ls-files", "--error-unmatch", "--", rel], {
-        encoding: "utf8",
-      });
-      if (tracked.status !== 0) return false;
-      const diff = spawnSync("git", ["-C", root, "diff", "--quiet", "HEAD", "--", rel], {
-        encoding: "utf8",
-      });
-      if (diff.status !== 0) return false;
-      const committed = spawnSync("git", ["-C", root, "log", "-1", "--format=%ct", "--", rel], {
-        encoding: "utf8",
-      });
-      const seconds = Number(committed.stdout.trim());
-      return Number.isFinite(seconds) && seconds * 1000 <= pageTime;
-    };
-    for (const source of pageSources) {
-      if (statSync(source).mtimeMs > pageTime && !unchangedInGit(source)) {
-        problems.push(`the client page is older than its source: ${relative(root, source)}`);
-        break;
+      const head = clientCommit(root);
+      if (stamp.commit && head && stamp.commit !== head) {
+        problems.push(
+          `the client page was built on another commit (${String(stamp.commit).slice(0, 12)}, the checkout is ${head.slice(0, 12)}): rebuild it with npm run build:client`
+        );
       }
     }
   }
@@ -459,6 +456,7 @@ function trimmedPluginManifest(plugin) {
   if (source.module) out.module = source.module;
   const exportsField = esmExports(source.exports);
   if (Object.keys(exportsField).length) out.exports = exportsField;
+  if (Array.isArray(source.files)) out.files = [...source.files];
   if (source.decaf) out.decaf = source.decaf;
   if (source.dependencies && Object.keys(source.dependencies).length) {
     out.dependencies = sortedObject(source.dependencies);
@@ -865,7 +863,8 @@ async function carriedRegistryProblems({ root, runtime, rootLock, lock, cacheDir
     if (!name || !name.startsWith("@decaf-ts/") || checked.has(name)) continue;
     checked.add(name);
     if (carriedNames.has(name)) continue;
-    const reference = findRegistryReference(rootLock, name) ?? { key, entry };
+    // The version that ships is the one of the pack lock, never the root lock.
+    const reference = { key, entry };
     const comparison = await compareInstalledToRegistry(
       name,
       reference,
@@ -1001,16 +1000,19 @@ function globToRegExp(pattern) {
 }
 
 /**
- * @description Lists the files npm would publish for one carried package
- * @summary Keeps `package.json`, the root licence and readme files and every
- * file matched by the manifest `files` list; drops source maps, nested
- * `node_modules` folders and `.env` files.
- * @param {string} dir package folder in `node_modules`.
+ * @description Lists the files npm would publish for one carried or plugin package
+ * @summary Keeps `package.json`, the root licence and readme files (unless
+ * `licenseFiles` is false) and every file matched by the manifest `files`
+ * list; drops source maps, declaration files (`.d.ts`, `.d.cts`, `.d.mts`),
+ * the CommonJS and type builds (`lib/cjs`, `lib/types`), the bundled `dist`
+ * output, nested `node_modules` folders and `.env` files.
+ * @param {string} dir package folder.
  * @param {object} manifest package manifest.
+ * @param {{licenseFiles?: boolean}} [options] extra knobs.
  * @return {string[]} relative paths, sorted.
  * @function publishFiles
  */
-export function publishFiles(dir, manifest) {
+export function publishFiles(dir, manifest, options = {}) {
   const all = walkFiles(dir).filter((rel) => !rel.split("/").includes("node_modules"));
   const included = new Set(["package.json"]);
   const includes = [];
@@ -1039,9 +1041,11 @@ export function publishFiles(dir, manifest) {
     const matcher = globToRegExp(pattern);
     for (const rel of all) if (matcher.test(rel)) included.add(rel);
   }
-  for (const rel of all) {
-    if (!rel.includes("/") && /^(readme|license|licence|copying|notice)(\.|$)/i.test(rel)) {
-      included.add(rel);
+  if (options.licenseFiles !== false) {
+    for (const rel of all) {
+      if (!rel.includes("/") && /^(readme|license|licence|copying|notice)(\.|$)/i.test(rel)) {
+        included.add(rel);
+      }
     }
   }
   for (const pattern of excludes) {
@@ -1054,11 +1058,30 @@ export function publishFiles(dir, manifest) {
     const matcher = globToRegExp(pattern);
     for (const rel of [...included]) if (matcher.test(rel)) included.delete(rel);
   }
+  const droppedTops = new Set(["lib/cjs", "lib/types", "dist"]);
   return [...included]
     .filter((rel) => !rel.endsWith(".map"))
+    .filter((rel) => !/\.d\.(ts|cts|mts)$/.test(rel))
+    .filter((rel) => ![...droppedTops].some((top) => rel === top || rel.startsWith(`${top}/`)))
     .filter((rel) => !rel.split("/").some((segment) => segment === ".env" || segment.startsWith(".env.")))
     .filter((rel) => !rel.split("/").includes("node_modules"))
     .sort();
+}
+
+/**
+ * @description Lists the non-build files a plugin names in its manifest `files`
+ * @summary Plugins read these at run time (their `skills/` folder, a notice
+ * file). The build folder travels through {@link compiledFiles}, not here.
+ * @param {object} plugin entry of {@link packedPlugins}.
+ * @return {string[]} relative paths inside the plugin package, sorted.
+ * @function pluginRuntimeFiles
+ */
+export function pluginRuntimeFiles(plugin) {
+  const buildTop = relative(plugin.packageDir, plugin.buildDir).split(sep)[0];
+  const skip = new Set([buildTop, "src", "tests", "workdocs", "node_modules"]);
+  return publishFiles(plugin.packageDir, plugin.manifest, { licenseFiles: false })
+    .filter((rel) => rel !== "package.json")
+    .filter((rel) => !skip.has(rel.split("/")[0]));
 }
 
 function copyCarriedPackage(item, destDir) {
@@ -1222,6 +1245,45 @@ function writeManifestFiles(dir, { rootManifest, sdkManifest, plugins, carried =
 }
 
 /**
+ * @description Seeds the locked versions of the repository into the pack lock run
+ * @summary The pack lock must install the versions the repository already runs.
+ * Before npm resolves anything, the root lock is cut down to the entries that
+ * still belong to the pack (its workspace links for the packed plugins and the
+ * SDK, and every installed package), so npm keeps those versions where the
+ * ranges accept them. Workspace entries of plugins left out of the pack are
+ * dropped so npm does not keep them as stale workspaces.
+ * @param {object} rootLock parsed root `package-lock.json`.
+ * @param {object} manifests generated pack manifests.
+ * @return {object} the seed lock.
+ * @function seedLock
+ */
+function seedLock(rootLock, manifests) {
+  const workspaceKeys = new Set(
+    manifestEntries(manifests)
+      .map((entry) => entry.key)
+      .filter((key) => key !== "")
+  );
+  const packages = {};
+  for (const [key, entry] of Object.entries(rootLock.packages ?? {})) {
+    if (key === "") {
+      packages[key] = entry;
+    } else if (key.startsWith("node_modules/")) {
+      if (
+        entry?.link === true &&
+        typeof entry.resolved === "string" &&
+        !workspaceKeys.has(entry.resolved)
+      ) {
+        continue;
+      }
+      packages[key] = entry;
+    } else if (workspaceKeys.has(key)) {
+      packages[key] = entry;
+    }
+  }
+  return { ...rootLock, packages };
+}
+
+/**
  * @description Builds or rewrites the committed lock from the generated manifests
  * @param {string} root repository root.
  * @param {string} cacheDir download cache folder.
@@ -1238,6 +1300,12 @@ export function writeLock(root, cacheDir) {
   const temp = mkdtempSync(join(cacheDir, "pack-lock-"));
   try {
     writeManifestFiles(temp, manifests);
+    if (rootLock) {
+      writeFileSync(
+        join(temp, "package-lock.json"),
+        `${JSON.stringify(seedLock(rootLock, manifests), null, 2)}\n`
+      );
+    }
     const lockText = runNpmLock(temp, cacheDir);
     const target = join(root, "desktop", "server", "package-lock.json");
     mkdirSync(dirname(target), { recursive: true });
@@ -1332,6 +1400,12 @@ export async function packProject(options = {}) {
       plugin.sourceRoot,
       join(serverDir, "plugins", plugin.folder, buildRel)
     );
+    for (const rel of pluginRuntimeFiles(plugin)) {
+      const destination = join(serverDir, "plugins", plugin.folder, rel);
+      mkdirSync(dirname(destination), { recursive: true });
+      copyFileSync(join(plugin.packageDir, rel), destination);
+      fileCount += 1;
+    }
   }
   writeManifestFiles(serverDir, generated);
   for (const item of generated.carried) {

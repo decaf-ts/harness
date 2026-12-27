@@ -28,6 +28,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
+import { clientCommit, writeClientStamp } from "../../../bin/client-source-stamp.mjs";
 
 const ROOT = resolve(__dirname, "../../..");
 const PACK_SCRIPT = join(ROOT, "desktop", "scripts", "pack.mjs");
@@ -160,7 +161,9 @@ function makeFixture(): Fixture {
     base
   );
   write(join(root, "plugins/demo/src/index.ts"), "export const demo = 1;\n", base);
+  write(join(root, "plugins/demo/src/shared/index.ts"), "export const shared = 1;\n", base);
   write(join(root, "plugins/demo/dist/index.js"), "export const demo = 1;\n", base + 1_000);
+  write(join(root, "plugins/demo/dist/shared/index.js"), "export const shared = 1;\n", base + 1_000);
   write(join(root, "src/frontend/src/main.ts"), "export const page = 1;\n", base);
   write(
     join(root, "build/client/browser/index.html"),
@@ -196,6 +199,7 @@ function makeFixture(): Fixture {
     base
   );
   mkdirSync(cache, { recursive: true });
+  writeClientStamp(root);
   return { root, out, cache };
 }
 
@@ -452,6 +456,65 @@ function addUnlistedFixture(fixture: Fixture): void {
   });
 }
 
+function addPackLockDifferenceFixture(fixture: Fixture): string {
+  const name = "@decaf-ts/pack-lock-example";
+  const base = Date.now() - 60_000;
+  const pkgDir = join(fixture.root, "node_modules", name);
+  write(
+    join(pkgDir, "package.json"),
+    JSON.stringify({ name, version: "1.0.0", type: "module", files: ["lib"] }),
+    base
+  );
+  write(join(pkgDir, "lib/esm/index.js"), 'export const copy = "node_modules";\n', base);
+  const makeTar = (version: string, content: string) => {
+    const tarDir = mkdtempSync(join(tmpdir(), "harness-packlock-tar-"));
+    fixtures.push(tarDir);
+    return writeTarball(
+      tarDir,
+      {
+        "package.json": JSON.stringify({ name, version, type: "module" }),
+        "lib/esm/index.js": content,
+      },
+      `packlock-${version}.tgz`
+    );
+  };
+  const installedTarball = makeTar("1.0.0", 'export const copy = "node_modules";\n');
+  const packTarball = makeTar("1.0.2", 'export const copy = "registry";\n');
+  write(
+    join(fixture.root, "package-lock.json"),
+    JSON.stringify({
+      name: "@decaf-ts/harness",
+      version: "0.5.0",
+      lockfileVersion: 3,
+      requires: true,
+      packages: {
+        "": { name: "@decaf-ts/harness", version: "0.5.0" },
+        [`node_modules/${name}`]: {
+          version: "1.0.0",
+          resolved: pathToFileURL(installedTarball.path).href,
+          integrity: installedTarball.integrity,
+        },
+      },
+    }),
+    base
+  );
+  rewriteJson(join(fixture.root, "package.json"), (manifestRoot) => {
+    manifestRoot.dependencies = { [name]: "^1.0.0" };
+  });
+  rewriteJson(join(fixture.root, "desktop/server/package-lock.json"), (lock) => {
+    lock.packages[""].dependencies = {
+      ...lock.packages[""].dependencies,
+      [name]: "^1.0.0",
+    };
+    lock.packages[`node_modules/${name}`] = {
+      version: "1.0.2",
+      resolved: pathToFileURL(packTarball.path).href,
+      integrity: packTarball.integrity,
+    };
+  });
+  return name;
+}
+
 describe("desktop pack", () => {
   let realPack: { status: number | null; stdout: string; stderr: string } | undefined;
   const ensureRealPack = () => {
@@ -480,11 +543,16 @@ describe("desktop pack", () => {
       }
       expect(rel.endsWith(".map"), rel).toBe(false);
       expect(rel.endsWith(".d.ts"), rel).toBe(false);
+      expect(/\.d\.(cts|mts)$/.test(rel), rel).toBe(false);
       expect(basename(rel).startsWith(".env"), rel).toBe(false);
       expect(rel.startsWith("server/plugins/dummy/"), rel).toBe(false);
       expect(rel.startsWith("server/plugins/creator/"), rel).toBe(false);
       expect(/\/dist\/ui\//.test(rel) || /\/lib\/esm\/ui\//.test(rel), rel).toBe(false);
+      if (carried) {
+        expect(/(^|\/)(lib\/cjs|lib\/types|dist)\//.test(rel), rel).toBe(false);
+      }
     }
+    expect(files.filter((rel) => rel.startsWith("server/carried/") && /(^|\/)rg$/.test(rel))).toHaveLength(1);
     const serverFiles = files.filter((rel) => rel.startsWith("server/"));
     for (const rel of serverFiles) {
       if (!rel.endsWith(".js")) continue;
@@ -549,6 +617,105 @@ describe("desktop pack", () => {
     const noPageResult = runPack(noPage.root, noPage.out, noPage.cache);
     expect(noPageResult.status).toBe(1);
     expect(noPageResult.stderr).toContain("client page is not built");
+  });
+
+  it("C2b refuses a page older than its sources, a deleted source or another commit", () => {
+    const shared = makeFixture();
+    write(join(shared.root, "plugins/demo/src/shared/index.ts"), "export const shared = 2;\n", Date.now());
+    const sharedResult = runPack(shared.root, shared.out, shared.cache);
+    expect(sharedResult.status).toBe(1);
+    expect(sharedResult.stderr).toContain("client page is older than its source");
+
+    const sdk = makeFixture();
+    write(join(sdk.root, "harness-plugin-sdk/src/index.ts"), "export const sdk = 2;\n", Date.now());
+    const sdkResult = runPack(sdk.root, sdk.out, sdk.cache);
+    expect(sdkResult.status).toBe(1);
+    expect(sdkResult.stderr).toContain("client page is older than its source");
+
+    const deleted = makeFixture();
+    rmSync(join(deleted.root, "src/frontend/src/main.ts"));
+    const deletedResult = runPack(deleted.root, deleted.out, deleted.cache);
+    expect(deletedResult.status).toBe(1);
+    expect(deletedResult.stderr).toContain("client page is older than its source");
+
+    const unstamped = makeFixture();
+    rmSync(join(unstamped.root, "build/client/source-stamp.json"));
+    const unstampedResult = runPack(unstamped.root, unstamped.out, unstamped.cache);
+    expect(unstampedResult.status).toBe(1);
+    expect(unstampedResult.stderr).toContain("no source stamp");
+
+    const other = makeFixture();
+    const git = (args: string[]) =>
+      spawnSync("git", ["-C", other.root, ...args], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "fixture",
+          GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+          GIT_COMMITTER_NAME: "fixture",
+          GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+        },
+      });
+    expect(git(["init", "-q"]).status).toBe(0);
+    expect(git(["add", "-A"]).status).toBe(0);
+    expect(git(["commit", "-q", "-m", "first"]).status).toBe(0);
+    writeClientStamp(other.root);
+    expect(clientCommit(other.root)).toBeDefined();
+    write(join(other.root, "README.md"), "second commit\n", Date.now());
+    expect(git(["add", "README.md"]).status).toBe(0);
+    expect(git(["commit", "-q", "-m", "second"]).status).toBe(0);
+    const otherResult = runPack(other.root, other.out, other.cache);
+    expect(otherResult.status).toBe(1);
+    expect(otherResult.stderr).toContain("built on another commit");
+  });
+
+  it("C1b carries the runtime files plugins name in their manifest files", () => {
+    const pack = ensureRealPack();
+    expect(pack.status, pack.stderr).toBe(0);
+    for (const folder of readdirSync(join(PACK_DIR, "server/plugins"))) {
+      const manifest = JSON.parse(
+        readFileSync(join(ROOT, "plugins", folder, "package.json"), "utf8")
+      ) as { files?: string[]; main?: string; decaf?: { plugin?: { entry?: string } } };
+      const entry = manifest.decaf?.plugin?.entry ?? manifest.main ?? "./lib/esm/index.js";
+      const buildTop = entry.replace(/^\.\//, "").split("/")[0];
+      for (const raw of manifest.files ?? []) {
+        if (raw.startsWith("!") || raw.startsWith(buildTop)) continue;
+        expect(
+          existsSync(join(PACK_DIR, "server/plugins", folder, raw)),
+          `${folder}: ${raw} is in the pack`
+        ).toBe(true);
+      }
+    }
+    for (const rel of [
+      "server/plugins/gen-ui/skills/genui/SKILL.md",
+      "server/plugins/gen-ui/THIRD_PARTY_NOTICES.md",
+      "server/plugins/modlens/skills/modlens/SKILL.md",
+      "server/plugins/workflow/skills/pstack/skills",
+      "server/plugins/browser/NOTICE",
+    ]) {
+      expect(existsSync(join(PACK_DIR, rel)), rel).toBe(true);
+    }
+  });
+
+  it("the pack lock installs the versions of the root lock", () => {
+    const pack = ensureRealPack();
+    expect(pack.status, pack.stderr).toBe(0);
+    const rootLock = readJsonFile<{
+      packages: Record<string, { version?: string; link?: boolean }>;
+    }>(join(ROOT, "package-lock.json"));
+    const packLock = readJsonFile<{
+      packages: Record<string, { version?: string; link?: boolean }>;
+    }>(join(PACK_DIR, "server/package-lock.json"));
+    const differences: string[] = [];
+    for (const [key, entry] of Object.entries(packLock.packages)) {
+      if (!key || entry.link || !key.includes("node_modules/")) continue;
+      const rootEntry = rootLock.packages[key];
+      if (!rootEntry || rootEntry.version === undefined) continue;
+      if (rootEntry.version !== entry.version && key !== "node_modules/node-pty") {
+        differences.push(`${key}: ${rootEntry.version} -> ${entry.version}`);
+      }
+    }
+    expect(differences).toEqual([]);
   });
 
   it("C3 every import has an owner in the pack", () => {
@@ -794,6 +961,16 @@ describe("desktop pack", () => {
     expect(result.stderr).toContain("@decaf-ts/unlisted-example");
     expect(result.stderr).toContain("carried");
     expect(result.stderr).toContain("desktop/runtime.json");
+  });
+
+  it("the check of our packages compares against the pack lock, not the root lock", () => {
+    const fixture = makeFixture();
+    const name = addPackLockDifferenceFixture(fixture);
+    const result = runPack(fixture.root, fixture.out, fixture.cache);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(name);
+    expect(result.stderr).toContain("not the code of the registry tarball of the lock");
+    expect(result.stderr).toContain("carried");
   });
 
   it("a carried entry equal to the registry is refused as no longer needed", () => {
