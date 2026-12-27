@@ -36,6 +36,9 @@ import type {
   ResolvedAgentHierarchy,
   RouteTaskRequest,
   RunWorkflowRequest,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
   SessionSummary,
   TaskGraphEdge,
   TaskGraphView,
@@ -58,11 +61,14 @@ import type {
   WorkflowVersionView,
   WorkflowView,
   WorkspaceArchiveValue,
+  WorkspaceBaselineView,
   WorkspaceCreateValue,
   WorkspaceDirectoryResult,
   WorkspaceFileMeta,
   WorkspaceFileText,
   WorkspacePickerListing,
+  WorkspacePinValue,
+  WorkspaceUnreadValue,
   WorkspaceView,
 } from './types';
 import type {
@@ -314,6 +320,18 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Read the workspace registry baseline
+   * @summary Calls `GET /workspaces/baseline`: the registered workspaces with their activity and
+   * the session marks (archived, pinned, unread) in one read.
+   * @return {Observable<WorkspaceBaselineView>}
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workspaceBaseline(): Observable<WorkspaceBaselineView> {
+    return this.http.get<WorkspaceBaselineView>(this.url('/workspaces/baseline'));
+  }
+
+  /**
    * @description Delete one registered workspace.
    * @summary Calls `DELETE /workspaces/:workspaceId`; the server unregisters the
    * workspace and returns `{ deleted: true }`.
@@ -479,6 +497,123 @@ export class HarnessUiApi {
     return this.http.post<WorkspaceArchiveValue>(
       this.url(`/workspaces/sessions/${encodeURIComponent(sessionId)}/unarchive`),
       {}
+    );
+  }
+
+  /**
+   * @description Pin one session to the top of its list.
+   * @summary Calls `POST /workspaces/sessions/:sessionId/pin`; the server refuses an archived
+   * session with `409`.
+   * @param {string} sessionId - the session to pin.
+   * @return {Observable<WorkspacePinValue>} the registry pinned set.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  pinSession(sessionId: string): Observable<WorkspacePinValue> {
+    return this.http.post<WorkspacePinValue>(
+      this.url(`/workspaces/sessions/${encodeURIComponent(sessionId)}/pin`),
+      {}
+    );
+  }
+
+  /**
+   * @description Unpin one session.
+   * @param {string} sessionId - the session to unpin.
+   * @return {Observable<WorkspacePinValue>} the registry pinned set.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  unpinSession(sessionId: string): Observable<WorkspacePinValue> {
+    return this.http.post<WorkspacePinValue>(
+      this.url(`/workspaces/sessions/${encodeURIComponent(sessionId)}/unpin`),
+      {}
+    );
+  }
+
+  /**
+   * @description Mark one session as unread.
+   * @param {string} sessionId - the session to mark.
+   * @return {Observable<WorkspaceUnreadValue>} the registry unread set.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  markSessionUnread(sessionId: string): Observable<WorkspaceUnreadValue> {
+    return this.http.post<WorkspaceUnreadValue>(
+      this.url(`/workspaces/sessions/${encodeURIComponent(sessionId)}/unread`),
+      {}
+    );
+  }
+
+  /**
+   * @description Mark one session as read.
+   * @param {string} sessionId - the session to mark.
+   * @return {Observable<WorkspaceUnreadValue>} the registry unread set.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  markSessionRead(sessionId: string): Observable<WorkspaceUnreadValue> {
+    return this.http.post<WorkspaceUnreadValue>(
+      this.url(`/workspaces/sessions/${encodeURIComponent(sessionId)}/read`),
+      {}
+    );
+  }
+
+  /**
+   * @description Rename one session.
+   * @summary Calls `PATCH /sessions/:id`; the server cleans the title and cuts it at 120 bytes.
+   * @param {string} sessionId - the session to rename.
+   * @param {string} title - the new title.
+   * @return {Observable<SessionRenameValue>} the title as kept.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  renameSession(sessionId: string, title: string): Observable<SessionRenameValue> {
+    return this.http.patch<SessionRenameValue>(
+      this.url(`/sessions/${encodeURIComponent(sessionId)}`),
+      { title }
+    );
+  }
+
+  /**
+   * @description Fork one session at a message or after its last finished turn.
+   * @summary Calls `POST /sessions/:id/fork`; with no `messageId` the server forks after the
+   * last `turn/end` and answers `409` when nothing ended.
+   * @param {string} sessionId - the source session.
+   * @param {object} [request] - optional message id and child title.
+   * @return {Observable<SessionForkValue>} the child id, source id and boundary seq.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  forkSession(
+    sessionId: string,
+    request: { messageId?: string; title?: string } = {}
+  ): Observable<SessionForkValue> {
+    return this.http.post<SessionForkValue>(
+      this.url(`/sessions/${encodeURIComponent(sessionId)}/fork`),
+      request
+    );
+  }
+
+  /**
+   * @description Delete a conversation for good.
+   * @summary Calls `DELETE /sessions/:id`; `stopActivity=true` stops what runs instead of
+   * refusing `409` with the activity. Refused `403` while the workspace setting is off or from a
+   * remote device.
+   * @param {string} sessionId - the conversation to delete.
+   * @param {object} [options] - delete options.
+   * @param {boolean} [options.stopActivity] - stop running work first.
+   * @return {Observable<SessionDeleteValue>} the requested id and every removed conversation.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  deleteSession(
+    sessionId: string,
+    options: { stopActivity?: boolean } = {}
+  ): Observable<SessionDeleteValue> {
+    const params = options.stopActivity === true ? new HttpParams().set('stopActivity', 'true') : new HttpParams();
+    return this.http.delete<SessionDeleteValue>(
+      this.url(`/sessions/${encodeURIComponent(sessionId)}`),
+      { params }
     );
   }
 

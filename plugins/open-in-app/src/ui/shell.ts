@@ -6,3 +6,4 @@
 export { OpenInAppPlugin } from "./plugin";
 export { OpenInAppClient } from "./transport/open-in-app.client";
 export type { OpenInAppClientOptions } from "./transport/open-in-app.client";
+export { formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "./helpers/apps";

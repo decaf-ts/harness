@@ -59,6 +59,8 @@ export interface HarnessWorkspaceValues {
   turnRailThreshold: number;
   /** Application id opened by the Workspace "Open with" button, or `null`. */
   defaultEditor: string | null;
+  /** Whether a conversation can be deleted for good from its menu; off by default. */
+  deleteConversations: boolean;
 }
 
 /** Branding texts and the versions of the stored images. */

@@ -350,3 +350,57 @@ export function archiveActivityFromError(
     return [{ kind: family.kind, items }];
   });
 }
+
+/** One localized line of the work a confirmation stops. */
+export interface IWorkspaceActivityLine {
+  readonly key: string;
+  readonly text: string;
+}
+
+/**
+ * @description Localized lines of the work a stop question names
+ * @summary One line for each activity family the server reported, in its order (turn, subagent,
+ * jobs, schedules, other). Shared by the stop-and-archive question and the delete question so
+ * both say what stops with the same words.
+ * @param {(key: string, params?: Record<string, unknown>) => string} translate - translates a key with its values.
+ * @param {readonly WorkspaceSessionActivity[]} activity - the activity families to describe.
+ * @return {IWorkspaceActivityLine[]} one line for each family, with a stable key.
+ * @function sessionActivityLines
+ */
+export function sessionActivityLines(
+  translate: (key: string, params?: Record<string, unknown>) => string,
+  activity: readonly WorkspaceSessionActivity[]
+): IWorkspaceActivityLine[] {
+  return activity.map((entry, index) => {
+    const items = Array.isArray(entry.items) ? entry.items : [];
+    const n = items.length;
+    const separator = translate("harness.sessionsList.archive.confirm.listSeparator");
+    const names = items.map((item) => item.label ?? item.id).join(separator);
+    const plural = n === 1 ? "one" : "other";
+    let family: string;
+    switch (entry.kind) {
+      case "turn":
+        family = "turn";
+        break;
+      case "subagent":
+        family = `subagents.${plural}`;
+        break;
+      case "job":
+        family = `jobs.${plural}`;
+        break;
+      case "schedule":
+        family = `schedules.${plural}`;
+        break;
+      default:
+        family = `other.${plural}`;
+        break;
+    }
+    return {
+      key: `${entry.kind}-${index}`,
+      text: translate(
+        `harness.sessionsList.archive.confirm.${family}`,
+        entry.kind === "turn" ? {} : { n, names, kind: entry.kind }
+      ),
+    };
+  });
+}

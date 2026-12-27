@@ -1,0 +1,57 @@
+<ngx-decaf-harness-modal
+  [open]="store.renameDialog() !== null"
+  (closeEvent)="store.dismissRenameDialog()"
+  [title]="'harness.sessionsList.rename.title' | translate"
+  [closeOnEscape]="!store.renameBusy()"
+  data-testid="sessions-list-rename-dialog"
+>
+  <ngx-decaf-harness-modal-section>
+    <div [class]="theme.field" (keydown)="handleKeydown($event)">
+      <ngx-decaf-label [for]="inputId" [label]="'harness.sessionsList.rename.label' | translate"></ngx-decaf-label>
+      <ngx-decaf-input
+        [for]="inputId"
+        [name]="inputId"
+        type="text"
+        data-modal-autofocus
+        data-testid="sessions-list-rename-input"
+        [value]="value()"
+        [disabled]="store.renameBusy()"
+        [error]="!!store.renameError()"
+        [ariaDescribedBy]="store.renameError() ? errorId : ''"
+        (inputEvent)="handleInput($event.value)"
+      ></ngx-decaf-input>
+      @if (store.renameError(); as error) {
+        <p [id]="errorId" [class]="theme.error" role="alert" aria-live="assertive" data-testid="sessions-list-rename-error">
+          {{ error }}
+        </p>
+      }
+    </div>
+    @if (store.renameBusy()) {
+      <p [class]="theme.status" role="status" aria-live="polite" data-testid="sessions-list-rename-pending">
+        {{ 'harness.sessionsList.rename.pending' | translate }}
+      </p>
+    }
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="theme.actions">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      data-testid="sessions-list-rename-cancel"
+      [disabled]="store.renameBusy()"
+      (clickEvent)="store.dismissRenameDialog()"
+    >
+      {{ 'harness.sessionsList.archive.confirm.cancel' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      data-testid="sessions-list-rename-confirm"
+      [disabled]="store.renameBusy()"
+      (clickEvent)="handleConfirm()"
+    >
+      @if (store.renameBusy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ 'harness.sessionsList.rename.action' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

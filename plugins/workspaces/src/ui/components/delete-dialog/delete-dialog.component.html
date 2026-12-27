@@ -1,0 +1,56 @@
+<ngx-decaf-harness-modal
+  [open]="store.deleteDialog() !== null"
+  (closeEvent)="store.dismissDeleteDialog()"
+  [title]="'harness.sessionsList.delete.confirm.title' | translate"
+  [description]="store.deleteDescription()"
+  [closeOnEscape]="!store.deleteBusy()"
+  data-testid="sessions-list-delete-dialog"
+>
+  <ngx-decaf-harness-modal-section>
+    @if (store.deleteActivityLines().length) {
+      <ul
+        [class]="theme.activity"
+        [attr.aria-label]="'harness.sessionsList.archive.confirm.activity' | translate"
+        data-testid="sessions-list-delete-activity"
+      >
+        @for (line of store.deleteActivityLines(); track line.key) {
+          <li>{{ line.text }}</li>
+        }
+      </ul>
+    }
+    @if (store.deleteBusy()) {
+      <p [class]="theme.status" role="status" aria-live="polite" data-testid="sessions-list-delete-pending">
+        {{ 'harness.sessionsList.delete.confirm.pending' | translate }}
+      </p>
+    }
+    @if (store.deleteError(); as error) {
+      <p [class]="theme.error" role="alert" aria-live="assertive" data-testid="sessions-list-delete-error">
+        {{ error }}
+      </p>
+    }
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="theme.actions">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      data-modal-autofocus
+      data-testid="sessions-list-delete-cancel"
+      [disabled]="store.deleteBusy()"
+      (clickEvent)="store.dismissDeleteDialog()"
+    >
+      {{ 'harness.sessionsList.archive.confirm.cancel' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      data-testid="sessions-list-delete-confirm"
+      [disabled]="store.deleteBusy()"
+      (clickEvent)="store.confirmDeleteDialog()"
+    >
+      @if (store.deleteBusy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ 'harness.sessionsList.delete.confirm.action' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

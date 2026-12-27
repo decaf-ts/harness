@@ -2152,6 +2152,14 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
     unassignWorkspaceProject: (_workspaceId: string, projectId: string) =>
       of(withoutWorkspace(findProject(projectId))),
     workspaces: () => of([...allWorkspaces]),
+    workspaceBaseline: () =>
+      of({
+        items: [...allWorkspaces],
+        workspaceIds: allWorkspaces.map((workspace) => workspace.workspaceId),
+        archivedSessionIds: allWorkspaces.flatMap((workspace) => workspace.activity?.archivedSessionIds ?? []),
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      }),
     createWorkspace: (body: { path: string; title?: string }) => {
       const path = body.path || '/workspaces/new';
       const title = body.title?.trim() || path.split('/').filter(Boolean).pop() || 'Workspace';

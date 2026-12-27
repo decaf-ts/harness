@@ -3,11 +3,15 @@
  * @description State and actions of one workspace sessions list.
  * @summary One instance for each list: the list gives it in its `providers` and wires the signals
  * of its inputs and outputs once through {@link DcfHarnessWorkspacesListStore.connect}. It loads
- * workspaces and sessions through {@link HarnessUiApi}, applies the short notices of the tab (reads
- * joined by conversation; an answer older than a notice is still ignored), and keeps the pins, the
- * stop-and-archive confirmation, archive and restore, the archived-row filter, the local search
- * query, the folds and the derived groups. No DOM access: focus, the host palette class and the
- * click blocked while the confirmation is busy stay with the list component.
+ * the workspace baseline (workspaces with activity, pins and unread marks) and the sessions
+ * through {@link HarnessUiApi}, applies the short notices of the tab (reads joined by
+ * conversation; an answer older than a notice is still ignored; one marks read for a burst of
+ * `session-marks`; `session-deleted` removes the row for good; `session-removed` stays an
+ * archive), and keeps the pins, the unread marks, the conversation menu of every row (Open in,
+ * pin/unpin, unread/read, rename, fork, export, archive/restore and, only while the workspace
+ * setting allows it, delete), the stop-and-archive, rename and delete questions, the archived-row
+ * filter, the local search query, the folds and the derived groups. No DOM access: focus, the host
+ * palette class and the click blocked while a confirmation is busy stay with the components.
  */
 import {
   DestroyRef,
@@ -21,17 +25,38 @@ import {
 } from "@angular/core";
 import type { OutputEmitterRef } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { forkJoin } from "rxjs";
+import { forkJoin, map, of } from "rxjs";
+import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
+import { OpenInAppClient } from "@decaf-ts/harness-open-in-app/ui/shell";
+import { formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
+import type { OpenInApp } from "@decaf-ts/harness-open-in-app/shared";
 import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
-import { HARNESS_WORKSPACE_NOTICES, HarnessUiApi, harnessErrorMessage } from "@harness/ui";
-import { archiveActivityFromError, isActiveArchiveConflict, mergeArchivedSessionIds, withoutArchivedSessionId } from "../helpers/workspace-activity-model";
-import type { WorkspaceSessionActivity, WorkspaceView } from "@harness/ui";
+import {
+  HARNESS_UI_API_BASE,
+  HARNESS_UI_API_TOKEN,
+  HARNESS_WORKSPACE_API,
+  HARNESS_WORKSPACE_NOTICES,
+  HarnessPreferencesService,
+  HarnessUiApi,
+  harnessErrorMessage,
+  isPluginActive,
+} from "@harness/ui";
+import {
+  archiveActivityFromError,
+  isActiveArchiveConflict,
+  mergeArchivedSessionIds,
+  sessionActivityLines,
+  withoutArchivedSessionId,
+} from "../helpers/workspace-activity-model";
+import type { WorkspaceBaselineView, WorkspaceSessionActivity, WorkspaceView } from "@harness/ui";
 import {
   conversationMenu,
+  type IConversationOpenInApp,
   type IHarnessListMenuItem,
 } from "../helpers/conversation-menu";
 import {
@@ -61,14 +86,37 @@ const UNGROUPED_KEY = "ungrouped";
 /** One change applied to the list while a load may be in flight, replayed on the fresh baseline. */
 type SessionListMutation =
   | { kind: "archive"; sessionId: string }
+  | { kind: "delete"; sessionId: string }
   | { kind: "upsert"; row: IHarnessSessionListSession }
-  | { kind: "restore"; sessionId: string };
+  | { kind: "restore"; sessionId: string }
+  | { kind: "marks"; pinnedSessionIds: string[]; unreadSessionIds: string[] };
 
 /** The stop-and-archive confirmation of a session whose work still runs. */
 export interface IHarnessSessionArchiveRequest {
   sessionId: string;
   title: string;
   activity: WorkspaceSessionActivity[];
+}
+
+/** The rename question of one conversation. */
+export interface IHarnessSessionRenameRequest {
+  sessionId: string;
+  title: string;
+}
+
+/** The delete question of one conversation, with what runs for it and whether the next press stops it. */
+export interface IHarnessSessionDeleteRequest {
+  sessionId: string;
+  title: string;
+  activity: WorkspaceSessionActivity[];
+  stopActivity: boolean;
+}
+
+/** Ids of a server list response, or the fallback when the answer carries none. */
+function stringIds(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return fallback;
+  const ids = value.filter((id): id is string => typeof id === "string" && id.length > 0);
+  return ids;
 }
 
 /** Indentation of one fork level, in pixels. */
@@ -116,6 +164,11 @@ export class DcfHarnessWorkspacesListStore {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+  private readonly preferences: HarnessPreferencesService | null;
+  private readonly workspaceApi = inject(HARNESS_WORKSPACE_API, { optional: true });
+  private readonly apiBase = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
+  private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
 
   /** Workspace scope; `null` renders every workspace grouped. Signal of the list input. */
   workspaceId: Signal<string | null> = signal<string | null>(null);
@@ -139,8 +192,10 @@ export class DcfHarnessWorkspacesListStore {
   readonly sessions = signal<IHarnessSessionListSession[]>([]);
   /** Newest live state per session from the tab's notices, joined with the loaded workspace activity. */
   private readonly liveStatuses = signal<SessionLiveStates>({});
-  /** Pinned session ids (empty until the API exposes a baseline). */
+  /** Pinned session ids from the workspace baseline. */
   readonly pinnedSessionIds = signal<string[]>([]);
+  /** Unread session ids from the workspace baseline. */
+  readonly unreadSessionIds = signal<string[]>([]);
   /** Whether the initial or refresh load is in flight. */
   readonly loading = signal(false);
   /** Last load failure, or `null`. */
@@ -201,6 +256,24 @@ export class DcfHarnessWorkspacesListStore {
   readonly archiveBusy = signal(false);
   /** Last stop-and-archive failure shown inside the confirmation. */
   readonly archiveError = signal<string | null>(null);
+  /** Pending rename question, or `null` when none is open. */
+  readonly renameDialog = signal<IHarnessSessionRenameRequest | null>(null);
+  /** Whether a rename request is in flight. */
+  readonly renameBusy = signal(false);
+  /** Last rename failure shown beside the field. */
+  readonly renameError = signal<string | null>(null);
+  /** Pending delete question, or `null` when none is open. */
+  readonly deleteDialog = signal<IHarnessSessionDeleteRequest | null>(null);
+  /** Whether a delete request is in flight. */
+  readonly deleteBusy = signal(false);
+  /** Last delete failure shown inside the question. */
+  readonly deleteError = signal<string | null>(null);
+  /** Installed applications offered by Open in, with their icons. */
+  private readonly openInApps = signal<readonly IConversationOpenInApp[]>([]);
+  private openInClient: OpenInAppClient | null = null;
+  private openInLoaded = false;
+  private openInLoading: Promise<void> | null = null;
+  private marksReadScheduled = false;
   /** Load generation: a newer load wins and an older answer is ignored. */
   private loadSeq = 0;
   /** Mutations received since the latest load started, replayed onto its answer. */
@@ -231,9 +304,22 @@ export class DcfHarnessWorkspacesListStore {
       { title: request.title }
     );
   });
-  /** Localized lines of the work the confirmation stops, in server family order. */
+  /** Localized lines of the work the stop-and-archive confirmation stops, in server family order. */
   readonly archiveActivityLines = computed(() => {
     const request = this.archiveDialog();
+    return request ? this.activityLines(request.activity) : [];
+  });
+  /** Whether the workspace setting allows deleting a conversation for good. */
+  readonly canDeleteConversations = computed(() => this.preferences?.workspace()?.deleteConversations === true);
+  /** Description of the delete question, naming the conversation. */
+  readonly deleteDescription = computed(() => {
+    const request = this.deleteDialog();
+    if (!request) return "";
+    return this.translate.instant("harness.sessionsList.delete.confirm.description", { title: request.title });
+  });
+  /** Localized lines of the work the delete question says stops. */
+  readonly deleteActivityLines = computed(() => {
+    const request = this.deleteDialog();
     return request ? this.activityLines(request.activity) : [];
   });
   /** Workspace choices whose name or path contains the selector search text. */
@@ -256,6 +342,7 @@ export class DcfHarnessWorkspacesListStore {
       sessions: this.sessions(),
       workspaceId: this.workspaceId(),
       pinnedSessionIds: this.pinnedSessionIds(),
+      unreadSessionIds: this.unreadSessionIds(),
       archivedSessionIds: [...this.archivedSessionIds()],
       archivedFilter: this.archivedFilter(),
       liveStatuses: this.liveStatuses(),
@@ -288,6 +375,13 @@ export class DcfHarnessWorkspacesListStore {
   readonly searchInputId = computed(() => `${this.uid()}-search`);
 
   constructor() {
+    // The preferences service needs its API token; a list mounted by a host without it keeps
+    // Delete off instead of failing to build.
+    try {
+      this.preferences = inject(HarnessPreferencesService, { optional: true });
+    } catch {
+      this.preferences = null;
+    }
     effect(() => {
       this.workspaceId();
       untracked(() => {
@@ -340,12 +434,24 @@ export class DcfHarnessWorkspacesListStore {
       this.liveStatuses.update((current) => applyLiveNotice(current, notice));
       return;
     }
+    if (notice.type === "session-marks") {
+      this.scheduleMarksRead();
+      return;
+    }
     if (notice.type === "session-removed") {
       const sessionId = notice.sessionId;
       this.sessionEpoch.set(sessionId, (this.sessionEpoch.get(sessionId) ?? 0) + 1);
       this.pendingReads.delete(sessionId);
       this.dirtyReads.delete(sessionId);
       this.commit({ kind: "archive", sessionId });
+      return;
+    }
+    if (notice.type === "session-deleted") {
+      const sessionId = notice.sessionId;
+      this.sessionEpoch.set(sessionId, (this.sessionEpoch.get(sessionId) ?? 0) + 1);
+      this.pendingReads.delete(sessionId);
+      this.dirtyReads.delete(sessionId);
+      this.commit({ kind: "delete", sessionId });
       return;
     }
     if (notice.type === "session-created" || notice.type === "session-title") {
@@ -386,6 +492,34 @@ export class DcfHarnessWorkspacesListStore {
         this.archivedSessionIds.update((current) =>
           mergeArchivedSessionIds(current, [mutation.sessionId])
         );
+        return;
+      case "delete":
+        this.sessions.update((list) => list.filter((entry) => entry.sessionId !== mutation.sessionId));
+        this.archivedSessionIds.update((current) => {
+          if (!current.has(mutation.sessionId)) return current;
+          const next = new Set(current);
+          next.delete(mutation.sessionId);
+          return next;
+        });
+        this.pinnedSessionIds.update((ids) => ids.filter((id) => id !== mutation.sessionId));
+        this.unreadSessionIds.update((ids) => ids.filter((id) => id !== mutation.sessionId));
+        if (this.rowMenuSessionId() === mutation.sessionId) this.rowMenuSessionId.set(null);
+        if (this.archiveDialog()?.sessionId === mutation.sessionId) {
+          this.archiveDialog.set(null);
+          this.archiveError.set(null);
+        }
+        if (this.renameDialog()?.sessionId === mutation.sessionId) {
+          this.renameDialog.set(null);
+          this.renameError.set(null);
+        }
+        if (this.deleteDialog()?.sessionId === mutation.sessionId) {
+          this.deleteDialog.set(null);
+          this.deleteError.set(null);
+        }
+        return;
+      case "marks":
+        this.pinnedSessionIds.set([...mutation.pinnedSessionIds]);
+        this.unreadSessionIds.set([...mutation.unreadSessionIds]);
         return;
       case "upsert":
         this.sessions.update((list) => {
@@ -609,9 +743,9 @@ export class DcfHarnessWorkspacesListStore {
   handleToggleRowMenu(row: IHarnessSessionRow): void {
     if (row.blank) return;
     this.viewMenuOpen.set(false);
-    this.rowMenuSessionId.update((current) =>
-      current === row.sessionId ? null : row.sessionId
-    );
+    const opening = this.rowMenuSessionId() !== row.sessionId;
+    this.rowMenuSessionId.set(opening ? row.sessionId : null);
+    if (opening) void this.loadOpenInApps();
   }
 
   /** Close the row menu. */
@@ -621,15 +755,34 @@ export class DcfHarnessWorkspacesListStore {
 
   /**
    * @description Rows of the menu of one session row.
-   * @summary The rows come from `conversation-menu`, the one function where they are added.
+   * @summary The rows come from `conversation-menu`, the one function where they are added; Delete
+   * appears only while the workspace setting allows it and the applications of Open in only while
+   * the open-in-app plugin is active.
    * @param {IHarnessSessionRow} row - the row the menu belongs to.
-   * @return {readonly IHarnessListMenuItem[]} the archive row, or the unarchive row when archived.
+   * @return {readonly IHarnessListMenuItem[]} the rows, in menu order.
    */
   conversationMenu(row: IHarnessSessionRow): readonly IHarnessListMenuItem[] {
-    return conversationMenu(row, {
-      archive: (target) => this.handleArchiveSession(target),
-      unarchive: (target) => this.handleUnarchiveSession(target),
-    });
+    return conversationMenu(
+      row,
+      {
+        archive: (target) => this.handleArchiveSession(target),
+        unarchive: (target) => this.handleUnarchiveSession(target),
+        pin: (target) => this.handlePinSession(target),
+        unpin: (target) => this.handleUnpinSession(target),
+        markUnread: (target) => this.handleMarkUnread(target),
+        markRead: (target) => this.handleMarkRead(target),
+        rename: (target) => this.handleRenameSession(target),
+        fork: (target) => this.handleForkSession(target),
+        export: (target) => this.handleExportSession(target),
+        delete: (target) => this.handleDeleteSession(target),
+        newWindow: (target) => this.openNewWindow(target),
+        openInApp: (target, app) => this.launchOpenInApp(target, app),
+      },
+      {
+        canDelete: this.canDeleteConversations(),
+        openInApps: isPluginActive("open-in-app") ? this.openInApps() : [],
+      }
+    );
   }
 
   /** Runs the chosen row; the menu already asked to close. */
@@ -773,6 +926,371 @@ export class DcfHarnessWorkspacesListStore {
       });
   }
 
+  /**
+   * @description Pin one conversation from its row menu.
+   * @summary The list changes at once; the server's pinned set replaces it when it answers and
+   * a refusal puts the previous set back with a toast.
+   * @param {IHarnessSessionRow} row - the conversation to pin.
+   * @return {void}
+   * @method
+   */
+  handlePinSession(row: IHarnessSessionRow): void {
+    this.changePin(row, true);
+  }
+
+  /**
+   * @description Unpin one conversation from its row menu.
+   * @param {IHarnessSessionRow} row - the conversation to unpin.
+   * @return {void}
+   * @method
+   */
+  handleUnpinSession(row: IHarnessSessionRow): void {
+    this.changePin(row, false);
+  }
+
+  /** Marks one conversation as unread from its row menu; the list changes at once. */
+  handleMarkUnread(row: IHarnessSessionRow): void {
+    this.changeUnread(row, true);
+  }
+
+  /** Marks one conversation as read from its row menu; the list changes at once. */
+  handleMarkRead(row: IHarnessSessionRow): void {
+    this.changeUnread(row, false);
+  }
+
+  private changePin(row: IHarnessSessionRow, pin: boolean): void {
+    this.closeRowMenu();
+    if (row.archived) return;
+    const previous = this.pinnedSessionIds();
+    const next = pin
+      ? [row.sessionId, ...previous.filter((id) => id !== row.sessionId)]
+      : previous.filter((id) => id !== row.sessionId);
+    this.commitMarks({ pinnedSessionIds: next, unreadSessionIds: this.unreadSessionIds() });
+    (pin ? this.api.pinSession(row.sessionId) : this.api.unpinSession(row.sessionId))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.commitMarks({
+            pinnedSessionIds: stringIds(value?.pinnedSessionIds, next),
+            unreadSessionIds: this.unreadSessionIds(),
+          });
+        },
+        error: (error: unknown) => {
+          this.commitMarks({ pinnedSessionIds: previous, unreadSessionIds: this.unreadSessionIds() });
+          void getNgxToast().error(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  private changeUnread(row: IHarnessSessionRow, unread: boolean): void {
+    this.closeRowMenu();
+    if (row.archived) return;
+    const previous = this.unreadSessionIds();
+    const next = unread
+      ? [row.sessionId, ...previous.filter((id) => id !== row.sessionId)]
+      : previous.filter((id) => id !== row.sessionId);
+    this.commitMarks({ pinnedSessionIds: this.pinnedSessionIds(), unreadSessionIds: next });
+    (unread ? this.api.markSessionUnread(row.sessionId) : this.api.markSessionRead(row.sessionId))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.commitMarks({
+            pinnedSessionIds: this.pinnedSessionIds(),
+            unreadSessionIds: stringIds(value?.unreadSessionIds, next),
+          });
+        },
+        error: (error: unknown) => {
+          this.commitMarks({ pinnedSessionIds: this.pinnedSessionIds(), unreadSessionIds: previous });
+          void getNgxToast().error(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /** Applies a mark change now and replays it onto a load in flight. */
+  private commitMarks(marks: { pinnedSessionIds: string[]; unreadSessionIds: string[] }): void {
+    this.commit({ kind: "marks", ...marks });
+  }
+
+  /**
+   * @description Open the rename question of one conversation.
+   * @param {IHarnessSessionRow} row - the conversation to rename.
+   * @return {void}
+   * @method
+   */
+  handleRenameSession(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    if (this.renameBusy()) return;
+    this.renameError.set(null);
+    this.renameDialog.set({ sessionId: row.sessionId, title: row.title });
+  }
+
+  /**
+   * @description Save the title typed in the rename question.
+   * @summary The server cleans and cuts the title; its kept title replaces the row. A refusal
+   * stays in the question beside the field.
+   * @param {string} title - the title typed by the person.
+   * @return {void}
+   * @method
+   */
+  confirmRenameDialog(title: string): void {
+    const request = this.renameDialog();
+    if (!request || this.renameBusy()) return;
+    this.renameBusy.set(true);
+    this.renameError.set(null);
+    this.api
+      .renameSession(request.sessionId, title)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.renameBusy.set(false);
+          const kept = typeof value?.title === "string" ? value.title : title;
+          this.renameDialog.set(null);
+          const existing = this.sessions().find((entry) => entry.sessionId === request.sessionId);
+          if (existing) this.commit({ kind: "upsert", row: { ...existing, title: kept } });
+        },
+        error: (error: unknown) => {
+          this.renameBusy.set(false);
+          this.renameError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Dismiss the pending rename question.
+   * @return {void}
+   * @method
+   */
+  dismissRenameDialog(): void {
+    if (this.renameBusy()) return;
+    this.renameDialog.set(null);
+    this.renameError.set(null);
+  }
+
+  /**
+   * @description Fork one conversation after its last finished turn and open the fork.
+   * @summary The child is opened through the page as choosing a row does (`sessionSelected`);
+   * a failure raises a toast.
+   * @param {IHarnessSessionRow} row - the source conversation.
+   * @return {void}
+   * @method
+   */
+  handleForkSession(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    if (row.archived) return;
+    this.api
+      .forkSession(row.sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          const child = value?.sessionId;
+          if (!child) {
+            void getNgxToast().error(this.translate.instant("harness.sessionsList.session.forkFailed"));
+            return;
+          }
+          this.outputs?.sessionSelected.emit({
+            sessionId: child,
+            ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+          });
+        },
+        error: (error: unknown) => {
+          void getNgxToast().error(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Export one conversation through the workspace API export function.
+   * @summary Both this row and the `/export` command call the one function given by
+   * `HARNESS_WORKSPACE_API`; a failure raises a toast.
+   * @param {IHarnessSessionRow} row - the conversation to export.
+   * @return {void}
+   * @method
+   */
+  handleExportSession(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    if (typeof this.workspaceApi?.exportSession !== "function") return;
+    void this.workspaceApi.exportSession(row.sessionId).catch((error) => {
+      void getNgxToast().error(harnessErrorMessage(error));
+    });
+  }
+
+  /**
+   * @description Open the delete question of one conversation.
+   * @summary Offered only while `deleteConversations` is on; the question opens with what the
+   * workspace descriptor already knows runs for the conversation and sends the first press
+   * without `stopActivity`.
+   * @param {IHarnessSessionRow} row - the conversation to delete.
+   * @return {void}
+   * @method
+   */
+  handleDeleteSession(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    if (!this.canDeleteConversations() || this.deleteBusy()) return;
+    this.deleteError.set(null);
+    this.deleteDialog.set({
+      sessionId: row.sessionId,
+      title: this.rowTitle(row),
+      activity: this.descriptorActivity(row.sessionId),
+      stopActivity: false,
+    });
+  }
+
+  /**
+   * @description Confirm the pending delete question.
+   * @summary The first press sends no `stopActivity`; a `409` keeps the question open with the
+   * activity the server reported and the next press sends `stopActivity: true`. A success removes
+   * the conversation (and what it delegated) from the list for good.
+   * @return {void}
+   * @method
+   */
+  confirmDeleteDialog(): void {
+    const request = this.deleteDialog();
+    if (!request || this.deleteBusy()) return;
+    this.deleteBusy.set(true);
+    this.deleteError.set(null);
+    this.api
+      .deleteSession(request.sessionId, { stopActivity: request.stopActivity })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.deleteBusy.set(false);
+          this.deleteDialog.set(null);
+          const ids = new Set<string>([request.sessionId, ...stringIds(value?.removed, [])]);
+          for (const id of ids) this.commit({ kind: "delete", sessionId: id });
+        },
+        error: (error: unknown) => {
+          this.deleteBusy.set(false);
+          if (isActiveArchiveConflict(error)) {
+            this.deleteDialog.set({
+              ...request,
+              activity: archiveActivityFromError(error) ?? this.descriptorActivity(request.sessionId),
+              stopActivity: true,
+            });
+            this.deleteError.set(this.translate.instant("harness.sessionsList.delete.confirm.running"));
+            return;
+          }
+          this.deleteError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Dismiss the pending delete question.
+   * @return {void}
+   * @method
+   */
+  dismissDeleteDialog(): void {
+    if (this.deleteBusy()) return;
+    this.deleteDialog.set(null);
+    this.deleteError.set(null);
+  }
+
+  /** Opens the conversation in another window at its workspace address. */
+  private openNewWindow(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    const workspaceId = row.workspaceId ?? this.workspaceId() ?? undefined;
+    if (!workspaceId) return;
+    const tree = this.router?.createUrlTree(["/workspace", workspaceId], {
+      queryParams: { sessionId: row.sessionId },
+    });
+    const url =
+      tree && this.router
+        ? this.router.serializeUrl(tree)
+        : `/workspace/${encodeURIComponent(workspaceId)}?sessionId=${encodeURIComponent(row.sessionId)}`;
+    if (typeof window !== "undefined") window.open(url, "_blank", "noopener");
+  }
+
+  /** The client that lists and launches the applications of this computer. */
+  private openInClientInstance(): OpenInAppClient {
+    this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.() });
+    return this.openInClient;
+  }
+
+  /** Asks the computer for its applications once, when a menu opens for the first time. */
+  private loadOpenInApps(): Promise<void> {
+    if (this.openInLoaded) return Promise.resolve();
+    if (!isPluginActive("open-in-app")) return Promise.resolve();
+    if (!this.openInLoading) this.openInLoading = this.fetchOpenInApps();
+    return this.openInLoading;
+  }
+
+  private async fetchOpenInApps(): Promise<void> {
+    try {
+      const client = this.openInClientInstance();
+      const apps = await client.apps().catch(() => undefined);
+      const ordered = orderMenuApps(Array.isArray(apps) ? apps : []);
+      const icons = await Promise.all(
+        ordered.map(async (app) => {
+          const icon = (await client.icon(app).catch(() => undefined)) ?? kindFallbackIcon(app.kind);
+          return [app.id, icon] as const;
+        })
+      );
+      const byId = new Map(icons);
+      this.openInApps.set(
+        ordered.map((app) => ({ app, icon: byId.get(app.id) ?? kindFallbackIcon(app.kind) }))
+      );
+    } finally {
+      this.openInLoaded = true;
+      this.openInLoading = null;
+    }
+  }
+
+  /** Opens the workspace folder in one application; a refusal names the application and reason. */
+  private launchOpenInApp(row: IHarnessSessionRow, app: OpenInApp): void {
+    this.closeRowMenu();
+    const workspaceId = row.workspaceId ?? this.workspaceId() ?? undefined;
+    if (!workspaceId) return;
+    const client = this.openInClientInstance();
+    void client
+      .launch(workspaceId, app.id)
+      .then((reason) => {
+        if (reason) void getNgxToast().error(formatLaunchFailure(app.name, reason));
+      })
+      .catch((error: unknown) => {
+        void getNgxToast().error(formatLaunchFailure(app.name, harnessErrorMessage(error)));
+      });
+  }
+
+  /** Asks for the marks baseline once for a burst of `session-marks` notices. */
+  private scheduleMarksRead(): void {
+    if (this.marksReadScheduled) return;
+    this.marksReadScheduled = true;
+    queueMicrotask(() => {
+      this.marksReadScheduled = false;
+      this.readMarks();
+    });
+  }
+
+  private readMarks(): void {
+    const baseline$ = this.baselineObservable();
+    if (!baseline$) return;
+    baseline$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (value) => {
+        if (!value) return;
+        this.commitMarks({
+          pinnedSessionIds: stringIds(value.pinnedSessionIds, this.pinnedSessionIds()),
+          unreadSessionIds: stringIds(value.unreadSessionIds, this.unreadSessionIds()),
+        });
+      },
+      error: () => undefined,
+    });
+  }
+
+  /** The baseline read of the list, with a fallback for a fake API that only answers workspaces. */
+  private baselineObservable(): Observable<WorkspaceBaselineView> | null {
+    if (typeof this.api.workspaceBaseline === "function") return this.api.workspaceBaseline();
+    if (typeof this.api.workspaces !== "function") return null;
+    return this.api.workspaces().pipe(
+      map((items) => ({
+        items,
+        workspaceIds: items.map((workspace) => workspace.workspaceId),
+        archivedSessionIds: items.flatMap((workspace) => workspace.activity?.archivedSessionIds ?? []),
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      }))
+    );
+  }
+
   /** DOM id of one session row menu. */
   rowMenuId(row: IHarnessSessionRow | string): string {
     const sessionId = typeof row === "string" ? row : row.sessionId;
@@ -819,46 +1337,11 @@ export class DcfHarnessWorkspacesListStore {
     this.outputs?.sessionArchived.emit({ sessionId });
   }
 
-  /** Localized activity lines shown in the stop-and-archive confirmation. */
+  /** Localized activity lines shown in the stop-and-archive and delete confirmations. */
   private activityLines(
     activity: readonly WorkspaceSessionActivity[]
   ): { key: string; text: string }[] {
-    return activity.map((entry, index) => {
-      const items = Array.isArray(entry.items) ? entry.items : [];
-      const n = items.length;
-      const separator = this.translate.instant(
-        "harness.sessionsList.archive.confirm.listSeparator"
-      );
-      const names = items
-        .map((item) => item.label ?? item.id)
-        .join(separator);
-      const plural = n === 1 ? "one" : "other";
-      let family: string;
-      switch (entry.kind) {
-        case "turn":
-          family = "turn";
-          break;
-        case "subagent":
-          family = `subagents.${plural}`;
-          break;
-        case "job":
-          family = `jobs.${plural}`;
-          break;
-        case "schedule":
-          family = `schedules.${plural}`;
-          break;
-        default:
-          family = `other.${plural}`;
-          break;
-      }
-      return {
-        key: `${entry.kind}-${index}`,
-        text: this.translate.instant(
-          `harness.sessionsList.archive.confirm.${family}`,
-          entry.kind === "turn" ? {} : { n, names, kind: entry.kind }
-        ),
-      };
-    });
+    return sessionActivityLines((key, params) => this.translate.instant(key, params), activity);
   }
 
   /**
@@ -997,22 +1480,32 @@ export class DcfHarnessWorkspacesListStore {
     const newestBefore = untracked(() => newestLiveReading(this.liveStatuses()));
     this.loading.set(true);
     this.error.set(null);
+    const emptyBaseline: WorkspaceBaselineView = {
+      items: [],
+      workspaceIds: [],
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+      unreadSessionIds: [],
+    };
     forkJoin({
-      workspaces: this.api.workspaces(),
+      baseline: this.baselineObservable() ?? of(emptyBaseline),
       sessions: this.api.sessions(),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ workspaces, sessions }) => {
+        next: ({ baseline, sessions }) => {
           if (seq !== this.loadSeq) return;
           if (this.loadMutations === mutations) this.loadMutations = null;
-          this.workspaces.set(Array.isArray(workspaces) ? workspaces : []);
+          const workspaces = Array.isArray(baseline?.items) ? baseline.items : [];
+          this.workspaces.set(workspaces);
           const sessionRows = Array.isArray(sessions)
             ? (sessions as IHarnessSessionListSession[])
             : [];
           this.sessions.set(sessionRows);
-          const seededArchived = new Set<string>();
-          for (const workspace of Array.isArray(workspaces) ? workspaces : []) {
+          this.pinnedSessionIds.set(stringIds(baseline?.pinnedSessionIds, []));
+          this.unreadSessionIds.set(stringIds(baseline?.unreadSessionIds, []));
+          const seededArchived = new Set<string>(stringIds(baseline?.archivedSessionIds, []));
+          for (const workspace of workspaces) {
             for (const id of workspace.activity?.archivedSessionIds ?? []) {
               if (typeof id === "string" && id.length) seededArchived.add(id);
             }

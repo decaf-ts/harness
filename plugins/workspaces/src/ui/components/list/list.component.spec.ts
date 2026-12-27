@@ -19,7 +19,7 @@ import type { Mock } from 'vitest';
 import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
 import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
-import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi } from '@harness/ui';
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessPreferencesService, HarnessUiApi } from '@harness/ui';
 import { DcfHarnessWorkspacesListComponent } from './list.component';
 import type { SessionSummary, WorkspaceView } from '@harness/ui';
 import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
@@ -887,7 +887,7 @@ describe('HarnessWorkspaceSessionsList', () => {
         clickTestId(fixture, 'sessions-list-session-menu-s1');
         expect(clickable(fixture, 'sessions-list-session-menu-s1').getAttribute('aria-expanded')).toBe('true');
         expect(normalizeText(byTestId(fixture, 'sessions-list-session-archive')?.textContent)).toBe(
-          'harness.sessionsList.session.archive'
+          'harness.sessionsList.session.archive A'
         );
         clickTestId(fixture, 'sessions-list-session-archive');
 
@@ -928,7 +928,7 @@ describe('HarnessWorkspaceSessionsList', () => {
 
       clickTestId(fixture, 'sessions-list-session-menu-s-archived');
       expect(normalizeText(byTestId(fixture, 'sessions-list-session-unarchive')?.textContent)).toBe(
-        'harness.sessionsList.session.unarchive'
+        'harness.sessionsList.session.unarchive A'
       );
       clickTestId(fixture, 'sessions-list-session-unarchive');
       expect(api.unarchiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith('s-archived');
@@ -1222,6 +1222,28 @@ describe('HarnessWorkspaceSessionsList', () => {
       api.sessions.mockReturnValue(of([]));
       const empty = mount();
 
+      const unreadWorkspace = workspaceView({
+        workspaceId: 'ws-unread',
+        title: 'Unread',
+        sessionIds: ['u1'],
+        activity: { archivedSessionIds: [], activeSessions: [] },
+      });
+      const unreadSession = sessionSummary({ sessionId: 'u1', title: 'Unread row', workspaceId: 'ws-unread' });
+      const unreadBaseline = {
+        items: [unreadWorkspace],
+        workspaceIds: ['ws-unread'],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: ['u1'],
+      };
+      api.sessions.mockReturnValue(of([unreadSession]));
+      api.workspaceBaseline.mockReturnValueOnce(of(unreadBaseline));
+      const unreadTheme = mount({ workspaceId: 'ws-unread' });
+      api.workspaceBaseline.mockReturnValueOnce(of(unreadBaseline));
+      const unreadSearch = mount({ workspaceId: 'ws-unread' });
+      clickTestId(unreadSearch, 'sessions-list-search');
+      typeSearch(unreadSearch, 'unread');
+
       const elements = elementsOf([
         main,
         viewMenu,
@@ -1236,6 +1258,8 @@ describe('HarnessWorkspaceSessionsList', () => {
         loading,
         multi,
         empty,
+        unreadTheme,
+        unreadSearch,
       ]);
       const componentThemes = [
         harnessWorkspacesRowTheme,
@@ -1648,5 +1672,324 @@ describe('live notices', () => {
     const before = api.sessions.mock.calls.length;
     notices.connect();
     expect(api.sessions.mock.calls.length).toBe(before + 1);
+  });
+});
+
+describe('conversation marks, rename and delete', () => {
+  const MENU_NOW = Date.now();
+  const MENU_WORKSPACES = [
+    workspaceView({
+      workspaceId: 'ws-1',
+      title: 'Angular',
+      path: '/repo',
+      sessionIds: ['s1', 's2', 's3'],
+      activity: {
+        archivedSessionIds: [],
+        activeSessions: [
+          {
+            sessionId: 's3',
+            state: 'running',
+            running: true,
+            waiting: false,
+            activity: [{ kind: 'turn' }],
+          },
+        ],
+      },
+    }),
+  ];
+  const MENU_SESSIONS = [
+    sessionSummary({ sessionId: 's1', title: 'Deploy pipeline', workspaceId: 'ws-1', updatedAt: MENU_NOW - 60_000 }),
+    sessionSummary({ sessionId: 's2', title: 'Deploy docs', workspaceId: 'ws-1', updatedAt: MENU_NOW - 120_000 }),
+    sessionSummary({ sessionId: 's3', title: 'Fix tests', workspaceId: 'ws-1', updatedAt: MENU_NOW - 180_000 }),
+  ];
+  const marks = (overrides: Record<string, unknown[]> = {}) => ({
+    items: MENU_WORKSPACES,
+    workspaceIds: ['ws-1'],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+    unreadSessionIds: [],
+    ...overrides,
+  });
+  let api: Record<HarnessApiMethod, Mock>;
+  let preferences: WritableSignal<{ deleteConversations: boolean }>;
+  let notices: {
+    emit: (notice: { type: string; sessionId: string }) => void;
+  };
+
+  beforeEach(() => {
+    const noticeListeners = new Set<(notice: { type: string; sessionId: string }) => void>();
+    notices = {
+      emit: (notice) => {
+        for (const listener of [...noticeListeners]) listener(notice);
+      },
+    };
+    preferences = signal({ deleteConversations: false });
+    api = createFakeHarnessApi({
+      workspaceBaseline: vi.fn(() => of(marks())),
+      sessions: vi.fn(() => of(MENU_SESSIONS)),
+      session: vi.fn((id: string) =>
+        of(MENU_SESSIONS.find((entry) => entry.sessionId === id) ?? sessionSummary({ sessionId: id, workspaceId: 'ws-1' }))
+      ),
+    });
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessWorkspacesListComponent],
+      providers: [
+        ...testProviders(api),
+        mediaProvider(),
+        {
+          provide: HARNESS_WORKSPACE_NOTICES,
+          useValue: {
+            onNotice: (listener: (notice: { type: string; sessionId: string }) => void) => {
+              noticeListeners.add(listener);
+              return () => void noticeListeners.delete(listener);
+            },
+            onConnected: () => () => undefined,
+          },
+        },
+        { provide: HarnessPreferencesService, useValue: { workspace: preferences } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  const mount = (inputs: Record<string, unknown> = {}) =>
+    mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-1', ...inputs });
+
+  const settle = async (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): Promise<void> => {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
+  const dialogRoot = (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, testId: string): HTMLElement | null =>
+    byTestId(fixture, testId)?.querySelector<HTMLElement>('[role="dialog"]') ?? null;
+
+  const rowIn = (
+    fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>,
+    container: string,
+    sessionId: string
+  ): HTMLElement | null =>
+    byTestId(fixture, container)?.querySelector<HTMLElement>(`[data-testid="sessions-list-session-${sessionId}"]`) ?? null;
+
+  it('C4 loads pins and unread marks from the baseline and follows a session-marks notice', async () => {
+    api.workspaceBaseline.mockReturnValue(
+      of(marks({ pinnedSessionIds: ['s1'], unreadSessionIds: ['s2'] }))
+    );
+    const fixture = mount();
+    expect(api.workspaceBaseline).toHaveBeenCalledTimes(1);
+    expect(api.sessions).toHaveBeenCalledTimes(1);
+    expect(api.workspaces).not.toHaveBeenCalled();
+    expect(rowIn(fixture, 'sessions-list-pinned-list', 's1')).not.toBeNull();
+    expect(rowIn(fixture, 'sessions-list-sessions', 's1')).toBeNull();
+    expect(rowIn(fixture, 'sessions-list-sessions', 's2')?.textContent).toContain(
+      'harness.sessionsList.session.unread'
+    );
+
+    api.workspaceBaseline.mockReturnValue(
+      of(marks({ pinnedSessionIds: ['s2'], unreadSessionIds: ['s1'] }))
+    );
+    notices.emit({ type: 'session-marks', sessionId: 's1' });
+    notices.emit({ type: 'session-marks', sessionId: 's2' });
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(api.workspaceBaseline).toHaveBeenCalledTimes(2);
+    expect(rowIn(fixture, 'sessions-list-pinned-list', 's2')).not.toBeNull();
+    const unreadRow = rowIn(fixture, 'sessions-list-sessions', 's1')!;
+    const title = Array.from(unreadRow.querySelectorAll('span')).find((span) => span.textContent === 'Deploy pipeline');
+    expect(title?.classList.contains('font-semibold')).toBe(true);
+  });
+
+  it('C4 takes a deleted row away for good, also with archived ones shown, and keeps an archived row on session-removed', () => {
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-view-options');
+    clickTestId(fixture, 'sessions-list-archived-filter-show');
+    expect(rowIn(fixture, 'sessions-list-sessions', 's2')).not.toBeNull();
+
+    notices.emit({ type: 'session-removed', sessionId: 's3' });
+    fixture.detectChanges();
+    expect(rowIn(fixture, 'sessions-list-sessions', 's3')?.getAttribute('data-archived')).toBe('true');
+    expect(fixture.componentInstance.archivedSessionIds().has('s3')).toBe(true);
+
+    notices.emit({ type: 'session-deleted', sessionId: 's3' });
+    notices.emit({ type: 'session-deleted', sessionId: 's2' });
+    fixture.detectChanges();
+    expect(rowIn(fixture, 'sessions-list-sessions', 's3')).toBeNull();
+    expect(rowIn(fixture, 'sessions-list-sessions', 's2')).toBeNull();
+    expect(fixture.componentInstance.archivedSessionIds().has('s3')).toBe(false);
+  });
+
+  it('C4 replays a deletion that arrives while the list loads', async () => {
+    const loadBaseline = new Subject<ReturnType<typeof marks>>();
+    const loadSessions = new Subject<SessionSummary[]>();
+    api.workspaceBaseline.mockReturnValueOnce(loadBaseline.asObservable());
+    api.sessions.mockReturnValueOnce(loadSessions.asObservable());
+    const fixture = mount();
+    notices.emit({ type: 'session-deleted', sessionId: 's2' });
+    loadBaseline.next(marks({ pinnedSessionIds: ['s1'] }));
+    loadSessions.next(MENU_SESSIONS);
+    loadBaseline.complete();
+    loadSessions.complete();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'sessions-list-session-s2')).toBeNull();
+    expect(fixture.componentInstance.store.pinnedSessionIds()).toEqual(['s1']);
+  });
+
+  it('C21 renames from the menu with the title selected and Enter, and gives the focus back to the row', async () => {
+    api.renameSession.mockReturnValue(of({ sessionId: 's3', title: 'New title' }));
+    const fixture = mount();
+    const trigger = clickable(fixture, 'sessions-list-session-menu-s3');
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+    clickTestId(fixture, 'sessions-list-session-rename');
+    await settle(fixture);
+    expect(dialogRoot(fixture, 'sessions-list-rename-dialog')).not.toBeNull();
+    const input = byTestId(fixture, 'sessions-list-rename-input')!.querySelector('input') as HTMLInputElement;
+    expect(input.value).toBe('Fix tests');
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe('Fix tests'.length);
+
+    input.value = 'New title';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle(fixture);
+    expect(api.renameSession).toHaveBeenCalledExactlyOnceWith('s3', 'New title');
+    expect(dialogRoot(fixture, 'sessions-list-rename-dialog')).toBeNull();
+    expect(byTestId(fixture, 'sessions-list-session-s3')?.textContent).toContain('New title');
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('C21 shows a refusal beside the field and leaves with Escape without renaming', async () => {
+    api.renameSession.mockReturnValueOnce(throwError(() => ({ status: 400, error: 'Title cannot be empty' })));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+    clickTestId(fixture, 'sessions-list-session-rename');
+    await settle(fixture);
+    const input = byTestId(fixture, 'sessions-list-rename-input')!.querySelector('input') as HTMLInputElement;
+    input.value = '   ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'sessions-list-rename-error')?.textContent)).toBe('Title cannot be empty');
+    expect(dialogRoot(fixture, 'sessions-list-rename-dialog')).not.toBeNull();
+
+    await settle(fixture);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(fixture);
+    expect(dialogRoot(fixture, 'sessions-list-rename-dialog')).toBeNull();
+    expect(api.renameSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('C4 marks a conversation as unread and read at once and goes back when the server refuses', async () => {
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    clickTestId(fixture, 'sessions-list-session-unread');
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(api.markSessionUnread).toHaveBeenCalledExactlyOnceWith('s2');
+    expect(api.markSessionRead).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.store.unreadSessionIds()).toEqual(['s2']);
+    expect(rowIn(fixture, 'sessions-list-sessions', 's2')?.textContent).toContain(
+      'harness.sessionsList.session.unread'
+    );
+
+    api.markSessionUnread.mockReturnValueOnce(throwError(() => ({ status: 500, error: 'nope' })));
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    clickTestId(fixture, 'sessions-list-session-read');
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(api.markSessionRead).toHaveBeenCalledExactlyOnceWith('s2');
+    expect(fixture.componentInstance.store.unreadSessionIds()).toEqual([]);
+
+    const toast = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    clickTestId(fixture, 'sessions-list-session-unread');
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(toast).toHaveBeenCalledWith('nope');
+    expect(fixture.componentInstance.store.unreadSessionIds()).toEqual([]);
+  });
+
+  it('C24 offers Delete only while the setting is on, asks with the name and what stops, and starts on Cancel', async () => {
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+    expect(byTestId(fixture, 'sessions-list-session-delete')).toBeNull();
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+
+    preferences.set({ deleteConversations: true });
+    fixture.detectChanges();
+    expect(api.workspaceBaseline).toHaveBeenCalledTimes(1);
+    expect(api.sessions).toHaveBeenCalledTimes(1);
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+    expect(byTestId(fixture, 'sessions-list-session-delete')).not.toBeNull();
+
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).not.toBeNull();
+    const text = normalizeText(byTestId(fixture, 'sessions-list-delete-dialog')?.textContent);
+    expect(text).toContain('harness.sessionsList.delete.confirm.title');
+    expect(text).toContain('title=Fix tests');
+    expect(normalizeText(byTestId(fixture, 'sessions-list-delete-activity')?.textContent)).toContain(
+      'harness.sessionsList.archive.confirm.turn'
+    );
+    const cancel = byTestId(fixture, 'sessions-list-delete-cancel')!;
+    expect(cancel.hasAttribute('data-modal-autofocus')).toBe(true);
+    expect(document.activeElement).toBe(cancel.querySelector('button'));
+
+    clickTestId(fixture, 'sessions-list-delete-cancel');
+    await settle(fixture);
+    expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).toBeNull();
+    expect(api.deleteSession).not.toHaveBeenCalled();
+  });
+
+  it('C24 sends no stopActivity first, shows what runs on 409, sends it on the next press and removes the row', async () => {
+    preferences.set({ deleteConversations: true });
+    api.deleteSession
+      .mockReturnValueOnce(
+        throwError(() => ({
+          status: 409,
+          error: {
+            code: 'WORKSPACE_SESSION_ACTIVE',
+            activity: [{ kind: 'job', items: [{ id: 'job-1', label: 'Build tests' }] }],
+          },
+        }))
+      )
+      .mockReturnValueOnce(of({ sessionId: 's3', removed: ['s3'] }));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-delete-confirm');
+    expect(api.deleteSession).toHaveBeenLastCalledWith('s3', { stopActivity: false });
+    expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).not.toBeNull();
+    expect(normalizeText(byTestId(fixture, 'sessions-list-delete-activity')?.textContent)).toContain(
+      'harness.sessionsList.archive.confirm.jobs.one'
+    );
+    expect(normalizeText(byTestId(fixture, 'sessions-list-delete-error')?.textContent)).toContain(
+      'harness.sessionsList.delete.confirm.running'
+    );
+
+    clickTestId(fixture, 'sessions-list-delete-confirm');
+    await settle(fixture);
+    expect(api.deleteSession).toHaveBeenLastCalledWith('s3', { stopActivity: true });
+    expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).toBeNull();
+    expect(byTestId(fixture, 'sessions-list-session-s3')).toBeNull();
+    expect(api.workspaceBaseline).toHaveBeenCalledTimes(1);
+  });
+
+  it('C24 stays on a refusal with its message', async () => {
+    preferences.set({ deleteConversations: true });
+    api.deleteSession.mockReturnValueOnce(throwError(() => ({ status: 500, error: 'delete failed' })));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s3');
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-delete-confirm');
+    expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).not.toBeNull();
+    expect(normalizeText(byTestId(fixture, 'sessions-list-delete-error')?.textContent)).toBe('delete failed');
+    expect(byTestId(fixture, 'sessions-list-session-s3')).not.toBeNull();
   });
 });

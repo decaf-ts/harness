@@ -27,9 +27,11 @@ export { DcfHarnessWorkspacesListComponent } from "./components/list/list.compon
 export { DcfHarnessWorkspacesActionsComponent } from "./components/actions/actions.component";
 export { DcfHarnessWorkspacesArchiveDialogComponent } from "./components/archive-dialog/archive-dialog.component";
 export { DcfHarnessWorkspacesConversationsComponent } from "./components/conversations/conversations.component";
+export { DcfHarnessWorkspacesDeleteDialogComponent } from "./components/delete-dialog/delete-dialog.component";
 export { DcfHarnessWorkspacesFilterComponent } from "./components/filter/filter.component";
 export { DcfHarnessWorkspacesPinnedComponent } from "./components/pinned/pinned.component";
 export { DcfHarnessWorkspacesFolderComponent } from "./components/folder/folder.component";
+export { DcfHarnessWorkspacesRenameDialogComponent } from "./components/rename-dialog/rename-dialog.component";
 export { DcfHarnessWorkspacesRowComponent } from "./components/row/row.component";
 export { DcfHarnessWorkspacesSidebarComponent } from "./components/sidebar/sidebar.component";
 export { applyLiveNotice, noticeReadsSession } from "./helpers/workspace-session-notices";

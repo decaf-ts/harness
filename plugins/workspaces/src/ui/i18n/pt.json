@@ -75,6 +75,37 @@
           "ended": "{count} encerradas"
         }
       }
+    },
+    "sessionsList": {
+      "session": {
+        "openIn": "Abrir em",
+        "newWindow": "Nova janela",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "markUnread": "Marcar como não lida",
+        "markRead": "Marcar como lida",
+        "rename": "Renomear",
+        "fork": "Bifurcar",
+        "export": "Exportar",
+        "delete": "Excluir",
+        "unread": "Não lida",
+        "forkFailed": "Não foi possível bifurcar a conversa."
+      },
+      "rename": {
+        "title": "Renomear conversa",
+        "label": "Título",
+        "action": "Renomear",
+        "pending": "Renomeando…"
+      },
+      "delete": {
+        "confirm": {
+          "title": "Excluir esta conversa definitivamente?",
+          "description": "“{title}” será excluída definitivamente. Não dá para desfazer, e os arquivos e anexos dela vão junto. As bifurcações dela ficam. Arquivar guarda a conversa e Exportar salva uma cópia: os dois estão no menu acima.",
+          "action": "Excluir definitivamente",
+          "pending": "Excluindo…",
+          "running": "Ainda há trabalho em andamento. Escolha Excluir definitivamente novamente para pará-lo primeiro."
+        }
+      }
     }
   }
 }

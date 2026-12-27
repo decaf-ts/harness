@@ -9,7 +9,8 @@
  * test-only module, so browser bundles can consume it. The guard spec
  * `harness-fixtures.spec.ts` asserts that.
  */
-import { of } from 'rxjs';
+import { map, of } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import type {
   AgentHierarchyNodeView,
@@ -31,6 +32,9 @@ import type {
   ProjectView,
   ResolvedAgentHierarchy,
   ResolvedAgentHierarchyNode,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
   SessionSummary,
   TaskGraphView,
   TaskPriority,
@@ -47,9 +51,12 @@ import type {
   WorkflowView,
   WorkspaceActivityView,
   WorkspaceArchiveValue,
+  WorkspaceBaselineView,
   WorkspaceDirectoryResult,
   WorkspaceFileText,
   WorkspaceIndexStatus,
+  WorkspacePinValue,
+  WorkspaceUnreadValue,
   WorkspaceView,
 } from '../harness/api/types';
 
@@ -87,6 +94,7 @@ export type HarnessApiMethod =
   | 'assignWorkspaceProject'
   | 'unassignWorkspaceProject'
   | 'workspaces'
+  | 'workspaceBaseline'
   | 'createWorkspace'
   | 'workspacePickerList'
   | 'workspacePickerCreate'
@@ -96,6 +104,13 @@ export type HarnessApiMethod =
   | 'workspaceFile'
   | 'archiveWorkspaceSession'
   | 'unarchiveWorkspaceSession'
+  | 'pinSession'
+  | 'unpinSession'
+  | 'markSessionUnread'
+  | 'markSessionRead'
+  | 'renameSession'
+  | 'forkSession'
+  | 'deleteSession'
   | 'credentials'
   | 'createCredential'
   | 'updateCredential'
@@ -956,6 +971,15 @@ export function createHarnessApi<S = HarnessApiStub>(
     createProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     updateProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     workspaces: spy(() => of([])),
+    workspaceBaseline: spy(() =>
+      of({
+        items: [],
+        workspaceIds: [],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      } satisfies WorkspaceBaselineView)
+    ),
     createWorkspace: spy(() => of({ workspace: workspaceView({ workspaceId: 'w1' }), created: true })),
     workspacePickerList: spy(() => of({ path: '/tmp', entries: [], truncated: false })),
     workspacePickerCreate: spy(() => of('/tmp/created')),
@@ -965,6 +989,23 @@ export function createHarnessApi<S = HarnessApiStub>(
     workspaceFile: spy(() => of(fileText())),
     archiveWorkspaceSession: spy(() => of({ archivedSessionIds: [] } satisfies WorkspaceArchiveValue)),
     unarchiveWorkspaceSession: spy(() => of({ archivedSessionIds: [] } satisfies WorkspaceArchiveValue)),
+    pinSession: spy((sessionId: string) =>
+      of({ pinnedSessionIds: [sessionId] } satisfies WorkspacePinValue)
+    ),
+    unpinSession: spy(() => of({ pinnedSessionIds: [] } satisfies WorkspacePinValue)),
+    markSessionUnread: spy((sessionId: string) =>
+      of({ unreadSessionIds: [sessionId] } satisfies WorkspaceUnreadValue)
+    ),
+    markSessionRead: spy(() => of({ unreadSessionIds: [] } satisfies WorkspaceUnreadValue)),
+    renameSession: spy((sessionId: string, title: string) =>
+      of({ sessionId, title } satisfies SessionRenameValue)
+    ),
+    forkSession: spy((sessionId: string) =>
+      of({ sessionId: `${sessionId}-fork`, sourceSessionId: sessionId, boundarySeq: 0 } satisfies SessionForkValue)
+    ),
+    deleteSession: spy((sessionId: string) =>
+      of({ sessionId, removed: [sessionId] } satisfies SessionDeleteValue)
+    ),
     assignProjectWorkspace: spy(() =>
       of(projectView({ id: 'p1', name: 'Project', key: 'PRJ', workspaceId: 'ws-1' }))
     ),
@@ -1116,6 +1157,19 @@ export function createHarnessApi<S = HarnessApiStub>(
       )
     ),
   };
+
+  // A baseline built from this fake's own workspaces: a spec that overrides `workspaces` keeps
+  // feeding the list, and one that overrides `workspaceBaseline` supplies pins and marks itself.
+  base.workspaceBaseline = spy((() =>
+    (base.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(
+      map((items) => ({
+        items,
+        workspaceIds: items.map((item) => item.workspaceId),
+        archivedSessionIds: items.flatMap((item) => item.activity?.archivedSessionIds ?? []),
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      } satisfies WorkspaceBaselineView))
+    )) as HarnessApiStubMethod);
 
   return base;
 }

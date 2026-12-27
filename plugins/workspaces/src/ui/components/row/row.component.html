@@ -24,7 +24,7 @@
       <span [class]="theme.searchResultHeading">
         <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
         <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-        <span [class]="theme.searchResultTitle">{{ row.title }}</span>
+        <span [class]="row.unread ? theme.searchResultTitleUnread : theme.searchResultTitle">{{ row.title }}</span>
       </span>
       @if (row.workspaceTitle) {
         <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
@@ -75,7 +75,7 @@
     >
       <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-      <span [class]="theme.sessionTitle">{{
+      <span [class]="row.unread ? theme.sessionTitleUnread : theme.sessionTitle">{{
         row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
       }}</span>
       @if (!row.blank) {
@@ -129,6 +129,9 @@
       } @else if (row.status === 'waiting') {
         <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
         <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
+      } @else if (row.unread) {
+        <span [ngClass]="[theme.statusDot, theme.statusDotUnread]" aria-hidden="true"></span>
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.unread' | translate }}</span>
       }
     }
   </span>

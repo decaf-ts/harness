@@ -58,7 +58,7 @@ describe('HarnessAgentCommandTransport', () => {
     uploadAttachment: vi.fn(),
     dispatchSessionCommand: vi.fn(),
     recordSessionFeedback: vi.fn(),
-    downloadSessionExport: vi.fn(),
+    exportSession: vi.fn(),
   };
   const noticeListeners = new Set<(notice: { type: string; sessionId?: string }) => void>();
   const notices = {
@@ -158,20 +158,14 @@ describe('HarnessAgentCommandTransport', () => {
     });
   });
 
-  it('downloads the archive and saves it under the server file name', async () => {
-    const blob = new Blob(['zip']);
-    api.downloadSessionExport.mockResolvedValue({ filename: 'harness-session-session-1.zip', blob });
-    const createObjectURL = vi.fn(() => 'blob:archive');
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  it('downloads the archive through the one export function of the workspace API', async () => {
+    api.ensureSession.mockResolvedValue({ sessionId: 'session-1' });
+    api.exportSession.mockResolvedValue(undefined);
 
     await transport.downloadExport('session-1');
 
     expect(api.ensureSession).toHaveBeenCalledWith('session-1', undefined, 'w1');
-    expect(createObjectURL).toHaveBeenCalledWith(blob);
-    expect(click).toHaveBeenCalledTimes(1);
-    click.mockRestore();
+    expect(api.exportSession).toHaveBeenCalledExactlyOnceWith('session-1');
   });
 
   it('forwards plugin notices and stops on unsubscribe', () => {
@@ -223,5 +217,34 @@ describe('HarnessApiClient session export', () => {
         headers: expect.objectContaining({ Authorization: 'Bearer secret-token' }),
       })
     );
+  });
+
+  it('saves the archive under the server file name through exportSession', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpClient, useValue: {} }],
+    });
+    const client = TestBed.runInInjectionContext(() => new HarnessApiClient());
+    const blob = new Blob(['zip']);
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === 'content-disposition'
+            ? 'attachment; filename="harness-session-s9.zip"'
+            : 'application/zip',
+      },
+      blob: async () => blob,
+    })));
+    const createObjectURL = vi.fn(() => 'blob:archive');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    await client.exportSession('s9');
+
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
   });
 });

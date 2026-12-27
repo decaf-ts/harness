@@ -3,8 +3,14 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import type {
   HarnessGeneralValues,
   HarnessWorkspaceValues,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
   WorkspaceApprovalRequest,
+  WorkspaceBaselineView,
+  WorkspacePinValue,
   WorkspaceSessionPermission,
+  WorkspaceUnreadValue,
 } from "@harness/ui";
 import { Injectable, inject } from "@angular/core";
 import type {
@@ -114,8 +120,8 @@ export interface HarnessRewindRequest {
 
 /** Request body for `POST /sessions/:id/fork`. */
 export interface HarnessForkRequest {
-  /** Durable id of the `assistant/message` or `user/message` event to fork at. */
-  messageId: string;
+  /** Durable id of the `assistant/message` or `user/message` event to fork at; without it the fork ends after the last finished turn. */
+  messageId?: string;
   /** Optional child title; defaults to the source title. */
   title?: string;
 }
@@ -1250,6 +1256,123 @@ export class HarnessApiClient {
   }
 
   /**
+   * @description Read the workspace registry baseline
+   * @summary Calls `GET /workspaces/baseline` quietly: the workspaces with their activity and
+   * the registry marks (archived, pinned, unread).
+   * @returns {Promise<WorkspaceBaselineView>} the baseline snapshot.
+   * @method
+   */
+  async workspaceBaseline(): Promise<WorkspaceBaselineView> {
+    const raw = await this.request<Record<string, unknown>>(
+      "GET",
+      "/workspaces/baseline",
+      undefined,
+      { quiet: true },
+    );
+    const ids = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.filter((id): id is string => typeof id === "string" && id.length > 0)
+        : [];
+    return {
+      items: Array.isArray(raw?.["items"]) ? (raw["items"] as WorkspaceBaselineView["items"]) : [],
+      workspaceIds: ids(raw?.["workspaceIds"]),
+      archivedSessionIds: ids(raw?.["archivedSessionIds"]),
+      pinnedSessionIds: ids(raw?.["pinnedSessionIds"]),
+      unreadSessionIds: ids(raw?.["unreadSessionIds"]),
+      ...(typeof raw?.["activeWorkspaceId"] === "string"
+        ? { activeWorkspaceId: raw["activeWorkspaceId"] }
+        : {}),
+    };
+  }
+
+  /** Pin a session to the top of its list. */
+  async pinSession(sessionId: string): Promise<WorkspacePinValue> {
+    const raw = await this.request<{ pinnedSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/pin`,
+      {},
+    );
+    return {
+      pinnedSessionIds: Array.isArray(raw?.pinnedSessionIds)
+        ? raw.pinnedSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Unpin a session. */
+  async unpinSession(sessionId: string): Promise<WorkspacePinValue> {
+    const raw = await this.request<{ pinnedSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/unpin`,
+      {},
+    );
+    return {
+      pinnedSessionIds: Array.isArray(raw?.pinnedSessionIds)
+        ? raw.pinnedSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Mark a session as unread. */
+  async markSessionUnread(sessionId: string): Promise<WorkspaceUnreadValue> {
+    const raw = await this.request<{ unreadSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/unread`,
+      {},
+    );
+    return {
+      unreadSessionIds: Array.isArray(raw?.unreadSessionIds)
+        ? raw.unreadSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Mark a session as read. */
+  async markSessionRead(sessionId: string): Promise<WorkspaceUnreadValue> {
+    const raw = await this.request<{ unreadSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/read`,
+      {},
+    );
+    return {
+      unreadSessionIds: Array.isArray(raw?.unreadSessionIds)
+        ? raw.unreadSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Rename a session; the server cleans the title and cuts it at 120 bytes. */
+  async renameSession(sessionId: string, title: string): Promise<SessionRenameValue> {
+    const raw = await this.request<{ title?: unknown }>(
+      "PATCH",
+      `/sessions/${encodeURIComponent(sessionId)}`,
+      { title },
+    );
+    return {
+      sessionId,
+      title: typeof raw?.title === "string" ? raw.title : title,
+    };
+  }
+
+  /** Delete a conversation for good; `stopActivity` stops what runs first. */
+  async deleteSession(
+    sessionId: string,
+    options: { stopActivity?: boolean } = {},
+  ): Promise<SessionDeleteValue> {
+    const query = options.stopActivity === true ? "?stopActivity=true" : "";
+    const raw = await this.request<{ removed?: unknown }>(
+      "DELETE",
+      `/sessions/${encodeURIComponent(sessionId)}${query}`,
+    );
+    return {
+      sessionId,
+      removed: Array.isArray(raw?.removed)
+        ? raw.removed.filter((id): id is string => typeof id === "string")
+        : [sessionId],
+    };
+  }
+
+  /**
    * @description Read the current git branch of one workspace.
    * @summary Calls `GET /workspaces/:workspaceId/branch` quietly and resolves
    * `{ branch: null }` when the request fails or the API reports no branch.
@@ -1487,12 +1610,16 @@ export class HarnessApiClient {
    */
   async forkSession(
     sessionId: string,
-    request: HarnessForkRequest,
-  ): Promise<HarnessForkResult> {
+    request: HarnessForkRequest = {},
+  ): Promise<SessionForkValue> {
+    const body: HarnessForkRequest = {};
+    if (typeof request.messageId === "string" && request.messageId.length > 0)
+      body.messageId = request.messageId;
+    if (request.title !== undefined) body.title = request.title;
     const raw = await this.request<Record<string, any>>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/fork`,
-      request,
+      body,
     );
     return {
       sessionId:
@@ -1672,6 +1799,19 @@ export class HarnessApiClient {
     const contentType =
       response.headers?.get("content-type") ?? "application/zip";
     return { filename, blob: await response.blob(), contentType };
+  }
+
+  /**
+   * @description Download the archive of a session and save it in this browser
+   * @summary The one implementation of the export act: the menu of a conversation and the
+   * `/export` command both call it through `HARNESS_WORKSPACE_API`.
+   * @param {string} sessionId - the session to export.
+   * @return {Promise<void>} resolves once the download started.
+   * @method
+   */
+  async exportSession(sessionId: string): Promise<void> {
+    const { filename, blob } = await this.downloadSessionExport(sessionId);
+    saveBlob(filename, blob);
   }
 
   /** Read a session's durable event history. */
@@ -2660,7 +2800,7 @@ export class HarnessApiClient {
   }
 
   private async request<T>(
-    method: "GET" | "POST" | "PUT" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
     options: {
@@ -2687,6 +2827,13 @@ export class HarnessApiClient {
           httpOptions
             ? this.http.put<T>(url, body ?? {}, httpOptions)
             : this.http.put<T>(url, body ?? {}),
+        );
+      }
+      if (method === "PATCH") {
+        return await firstValueFrom(
+          httpOptions
+            ? this.http.patch<T>(url, body ?? {}, httpOptions)
+            : this.http.patch<T>(url, body ?? {}),
         );
       }
       if (method === "DELETE") {
@@ -2835,6 +2982,21 @@ function extractHttpDetail(error: HttpErrorResponse): string {
     if (code) return code;
   }
   return error.message;
+}
+
+/** Trigger a browser download for a fetched blob under the server's file name. */
+function saveBlob(filename: string, blob: Blob): void {
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  anchor.style.display = "none";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function isHarnessFileLike(

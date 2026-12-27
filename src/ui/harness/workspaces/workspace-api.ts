@@ -141,8 +141,8 @@ export interface WorkspaceRewindResult {
 
 /** Request accepted by `POST /sessions/:id/fork`. */
 export interface WorkspaceForkRequest {
-  /** Durable id of the assistant or user message event to fork at. */
-  messageId: string;
+  /** Durable id of the assistant or user message event to fork at; without it the fork ends after the last finished turn. */
+  messageId?: string;
   /** Optional child title; defaults to the source title. */
   title?: string;
 }
@@ -214,11 +214,15 @@ export interface HarnessWorkspaceApi {
     sessionId: string,
     request: WorkspaceRewindRequest
   ): Promise<WorkspaceRewindResult>;
-  /** Fork a session at one of its durable messages through `POST /sessions/:id/fork`. */
+  /** Fork a session at one of its durable messages, or after its last finished turn, through `POST /sessions/:id/fork`. */
   forkSession(
     sessionId: string,
-    request: WorkspaceForkRequest
+    request?: WorkspaceForkRequest
   ): Promise<WorkspaceForkResult>;
+  /** Download the archive of a session (`GET /sessions/:id/export`) and save it under the server's file name. */
+  exportSession(sessionId: string): Promise<void>;
+  /** Mark a conversation as read, as opening it does; a refusal is silent for the caller. */
+  markSessionRead(sessionId: string): Promise<{ unreadSessionIds: string[] }>;
   /** Read the approval mode of a session, started or not. */
   sessionPermission(sessionId: string): Promise<WorkspaceSessionPermission>;
   /** Choose the approval mode; widening rejects with status 401 without the human credential. */

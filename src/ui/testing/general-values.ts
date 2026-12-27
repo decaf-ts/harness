@@ -25,4 +25,5 @@ export const WORKSPACE_VALUES: Readonly<HarnessWorkspaceValues> = {
   sidebarActions: "icons",
   turnRailThreshold: 5,
   defaultEditor: null,
+  deleteConversations: false,
 };

@@ -19,7 +19,8 @@ in all of them.
 - Methods used by its host: `refresh()`, `focusSearch()`, `handleToggleSearch()`, `handleArchiveSession(row)`,
   `handleUnarchiveSession(row)`, `dismissArchiveDialog()`.
 - Signals exposed: `workspaces`, `sessions`, `loading`, `error`, `groups`, `allRows`, `archivedSessionIds`,
-  `archiveDialog`, `archiveBusy`, `archiveError`.
+  `archiveDialog`, `archiveBusy`, `archiveError`, `renameDialog`, `renameBusy`, `renameError`, `deleteDialog`,
+  `deleteBusy`, `deleteError`, `canDeleteConversations`.
 
 ## Composition
 
@@ -38,6 +39,10 @@ in all of them.
 - `ngx-decaf-harness-workspaces-row`: one conversation (state, fork mark, title, time, menu) and its search
   result.
 - `ngx-decaf-harness-workspaces-archive-dialog`: the stop-and-archive question.
+- `ngx-decaf-harness-workspaces-rename-dialog`: the rename question, with the present title selected.
+- `ngx-decaf-harness-workspaces-delete-dialog`: the delete-for-good question, offered only while the workspace
+  setting `deleteConversations` is on, with what stops in the archive's lines and a `409` flow that sends
+  `stopActivity` on the next press.
 - The list draws the loading, error and empty states, the orchestration pill, the refresh, new-session and
   switch buttons, the search results panel and the archived-only empty view.
 

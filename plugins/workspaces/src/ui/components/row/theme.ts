@@ -16,9 +16,11 @@ export interface IHarnessWorkspacesRowTheme {
   readonly forkIcon: string;
   readonly statusDot: string;
   readonly statusDotWarning: string;
+  readonly statusDotUnread: string;
   readonly statusSpinner: string;
   readonly visuallyHidden: string;
   readonly sessionTitle: string;
+  readonly sessionTitleUnread: string;
   readonly sessionTime: string;
   readonly iconButtonCompact: string;
   readonly searchResultHost: string;
@@ -27,6 +29,7 @@ export interface IHarnessWorkspacesRowTheme {
   readonly searchResultArchived: string;
   readonly searchResultHeading: string;
   readonly searchResultTitle: string;
+  readonly searchResultTitleUnread: string;
   readonly searchResultMeta: string;
 }
 
@@ -46,10 +49,12 @@ export const harnessWorkspacesRowTheme = {
   forkIcon: 'flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   statusDot: 'inline-block size-1.5 rounded-full bg-current',
   statusDotWarning: 'text-[var(--dcf-harness-color-warning)]',
+  statusDotUnread: 'text-[var(--dcf-harness-color-brand-primary)]',
   statusSpinner:
     'inline-block size-3.5 animate-spin rounded-full border-2 border-[var(--dcf-harness-color-border)] border-t-[var(--dcf-harness-fg-muted)]',
   visuallyHidden: 'sr-only',
   sessionTitle: 'ml-1 mr-1.5 min-w-0 flex-1 truncate',
+  sessionTitleUnread: 'ml-1 mr-1.5 min-w-0 flex-1 truncate font-semibold',
   sessionTime:
     'shrink-0 text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)] group-hover:hidden group-focus-within:hidden group-data-[menu-open=true]:hidden [@media(pointer:coarse)]:hidden',
   iconButtonCompact: harnessWorkspacesListTheme.iconButtonCompact,
@@ -62,5 +67,7 @@ export const harnessWorkspacesRowTheme = {
     'flex min-h-12 w-full cursor-default flex-col gap-0.5 rounded-lg px-2 py-1 text-left text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchResultHeading: 'flex items-center gap-1',
   searchResultTitle: 'min-w-0 flex-1 truncate text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
+  searchResultTitleUnread:
+    'min-w-0 flex-1 truncate text-sm font-semibold leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
   searchResultMeta: 'ml-5 text-xs leading-[calc(var(--dcf-font-size)*17/14)] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessWorkspacesRowTheme;

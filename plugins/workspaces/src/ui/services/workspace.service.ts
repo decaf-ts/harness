@@ -535,6 +535,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
       if (notice.type === 'session-removed') this.forgetArchivedSession(notice.sessionId);
+      if (notice.type === 'session-deleted') {
+        this.sessions.update((list) => list.filter((session) => session.sessionId !== notice.sessionId));
+        this.forgetArchivedSession(notice.sessionId);
+      }
       if (notice.type === 'workspace-removed') this.handleWorkspaceRemoved(notice.workspaceId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
       if (notice.type === 'session-goal' && notice.sessionId === this.activeSessionId()) {
@@ -1640,13 +1644,14 @@ export class WorkspaceService implements HarnessWorkspacePage {
   }
 
   /**
-   * @description Drops what an archived conversation leaves behind in this page
-   * @summary Forgets its right-panel tabs, unsent draft, queued messages and topbar tab. When
-   * it is the open conversation, the screen returns to the New Session view of its workspace
-   * and the route loses its `sessionId`. Called after an archive succeeds and when another tab's
-   * archive arrives as a `session-removed` notice; `sessionId` that is not active only loses its
-   * own state and leaves the open conversation untouched.
-   * @param {string} sessionId - the archived session id.
+   * @description Drops what an archived or deleted conversation leaves behind in this page
+   * @summary Forgets its right-panel tabs, unsent draft, queued messages, fast-mode choice and
+   * topbar tab. When it is the open conversation, the screen returns to the New Session view of
+   * its workspace and the route loses its `sessionId`. Called after an archive succeeds, when
+   * another tab's archive arrives as a `session-removed` notice, and when a conversation is
+   * deleted (`session-deleted`); `sessionId` that is not active only loses its own state and
+   * leaves the open conversation untouched.
+   * @param {string} sessionId - the archived or deleted session id.
    * @return {void}
    */
   forgetArchivedSession(sessionId: string): void {
@@ -2600,6 +2605,16 @@ export class WorkspaceService implements HarnessWorkspacePage {
     }
   }
 
+  /** Marks a conversation as read when it is opened; a refusal or an absent call is silent. */
+  private markSessionRead(sessionId: string): void {
+    const mark = (this.api as { markSessionRead?: (id: string) => Promise<unknown> }).markSessionRead;
+    if (typeof mark !== 'function') return;
+    // The mark is a convenience: opening never waits for it and its refusal changes nothing on screen.
+    void Promise.resolve()
+      .then(() => mark.call(this.api, sessionId))
+      .catch(() => undefined);
+  }
+
   /**
    * Fork the session at a durable message through `POST /sessions/:id/fork`.
    * @summary Refreshes the sessions list, so the child has its title and scope, and opens the
@@ -2735,6 +2750,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
     const changed = this.activeSessionId() !== sessionId;
     if (changed) this.keepComposerDraft();
     if (resolvedWorkspace) this.activeWorkspaceId.set(resolvedWorkspace);
+    this.markSessionRead(sessionId);
     this.activeSessionId.set(sessionId);
     this.draftSessionId.set(null);
     const fresh = this.unstarted.has(sessionId) ? sessionId : null;

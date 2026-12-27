@@ -18,6 +18,7 @@ import type {
 import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
+import { HARNESS_WORKSPACE_API } from "@harness/ui";
 import {
   HarnessApiClient,
   resolveHarnessApiToken,
@@ -93,8 +94,8 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
   /** Fetch the archive with the client's token and save it as a blob. */
   async downloadExport(sessionId: string): Promise<void> {
     await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
-    const { filename, blob } = await this.api.downloadSessionExport(sessionId);
-    saveBlob(filename, blob);
+    const exporter = this.injector.get(HARNESS_WORKSPACE_API, null) ?? this.api;
+    await exporter.exportSession(sessionId);
   }
 
   /**
@@ -162,19 +163,4 @@ function deriveCommandName(id: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return /^[a-z][a-z0-9_-]{0,63}$/.test(derived) ? derived : "command";
-}
-
-/** Trigger a browser download for a fetched blob under the server's file name. */
-function saveBlob(filename: string, blob: Blob): void {
-  if (typeof document === "undefined" || typeof URL === "undefined") return;
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.rel = "noopener";
-  anchor.style.display = "none";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

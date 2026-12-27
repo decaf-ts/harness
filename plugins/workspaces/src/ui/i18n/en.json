@@ -75,6 +75,37 @@
           "ended": "{count} ended"
         }
       }
+    },
+    "sessionsList": {
+      "session": {
+        "openIn": "Open in",
+        "newWindow": "New window",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "markUnread": "Mark as unread",
+        "markRead": "Mark as read",
+        "rename": "Rename",
+        "fork": "Fork",
+        "export": "Export",
+        "delete": "Delete",
+        "unread": "Unread",
+        "forkFailed": "The conversation could not be forked."
+      },
+      "rename": {
+        "title": "Rename conversation",
+        "label": "Title",
+        "action": "Rename",
+        "pending": "Renaming…"
+      },
+      "delete": {
+        "confirm": {
+          "title": "Delete this conversation for good?",
+          "description": "“{title}” will be deleted for good. This cannot be undone, and its files and attachments go with it. Forks of it stay. Archive keeps it and Export saves a copy: both are in the menu above.",
+          "action": "Delete for good",
+          "pending": "Deleting…",
+          "running": "Work is still running. Press Delete for good again to stop it first."
+        }
+      }
     }
   }
 }

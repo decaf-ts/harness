@@ -568,6 +568,79 @@ export interface WorkspaceArchiveValue {
 }
 
 /**
+ * @description Snapshot the workspace follow stream seeds and the list loads (`GET /workspaces/baseline`)
+ * @summary The registered workspaces with their activity, the workspace order, and the registry
+ * marks of sessions: archived, pinned and unread.
+ * @interface WorkspaceBaselineView
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export interface WorkspaceBaselineView {
+  items: WorkspaceView[];
+  workspaceIds: string[];
+  archivedSessionIds: string[];
+  pinnedSessionIds: string[];
+  unreadSessionIds: string[];
+  activeWorkspaceId?: string;
+}
+
+/**
+ * @description Result of pinning or unpinning a session in the workspace registry
+ * @interface WorkspacePinValue
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export interface WorkspacePinValue {
+  pinnedSessionIds: string[];
+}
+
+/**
+ * @description Result of marking a session as unread or as read
+ * @interface WorkspaceUnreadValue
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export interface WorkspaceUnreadValue {
+  unreadSessionIds: string[];
+}
+
+/**
+ * @description Result of renaming a session (`PATCH /sessions/:id`)
+ * @interface SessionRenameValue
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export interface SessionRenameValue {
+  sessionId: string;
+  /** The title as the server kept it, cleaned and cut at 120 bytes. */
+  title: string;
+}
+
+/**
+ * @description Result of forking a session (`POST /sessions/:id/fork`)
+ * @interface SessionForkValue
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export interface SessionForkValue {
+  sessionId: string;
+  sourceSessionId: string;
+  boundarySeq: number;
+}
+
+/**
+ * @description Result of deleting a conversation for good (`DELETE /sessions/:id`)
+ * @interface SessionDeleteValue
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/api
+ */
+export interface SessionDeleteValue {
+  sessionId: string;
+  /** The requested conversation and every delegated conversation removed with it. */
+  removed: string[];
+}
+
+/**
  * @description Kind of one entry in a workspace directory listing.
  * @summary `other` covers sockets, devices and anything the workspace
  * service cannot classify.

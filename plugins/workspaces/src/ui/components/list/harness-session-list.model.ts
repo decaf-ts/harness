@@ -61,6 +61,8 @@ export interface IHarnessSessionRow {
   workspaceTitle?: string;
   pinned: boolean;
   archived: boolean;
+  /** Whether a person marked the conversation as unread; the row draws a dot and the title in weight. */
+  unread: boolean;
   status: SessionRowStatus;
   running: boolean;
   waiting: boolean;
@@ -94,6 +96,7 @@ export interface IDeriveGroupsInput {
   sessions: readonly IHarnessSessionListSession[];
   workspaceId?: string | null;
   pinnedSessionIds?: readonly string[];
+  unreadSessionIds?: readonly string[];
   archivedSessionIds?: readonly string[];
   /** Which archived rows the list shows; omitted hides them. */
   archivedFilter?: ArchivedFilter;
@@ -232,7 +235,8 @@ export function conversationStart(
  * @summary Empty titles become blank rows (localized `New Session`, no time,
  * excluded from search and the 5-row count). Missing timestamps stay `NaN`.
  * `running` and `waiting` are kept as separate flags (`status` shows waiting
- * over running over idle). Rows start at depth 0; {@link nestForkedRows} places
+ * over running over idle); `unread` is true only for a non-archived row in the
+ * unread marks. Rows start at depth 0; {@link nestForkedRows} places
  * the forked ones. The fork relation is the one of the whole conversation: a
  * rewind child takes it from the session it replaces.
  * @param {IHarnessSessionListSession} session - session summary.
@@ -251,6 +255,7 @@ export function buildSessionRow(
     waiting?: boolean;
     archived?: boolean;
     pinned?: boolean;
+    unread?: boolean;
     sessions?: ReadonlyMap<string, IHarnessSessionListSession>;
   } = {}
 ): IHarnessSessionRow {
@@ -274,6 +279,7 @@ export function buildSessionRow(
     workspaceTitle: context.workspaceTitle,
     pinned: context.pinned === true,
     archived: context.archived === true,
+    unread: context.unread === true,
     status,
     running,
     waiting,
@@ -463,6 +469,7 @@ function buildGroup(
     archived: Set<string>;
     archivedFilter: ArchivedFilter;
     pinned: Set<string>;
+    unread: Set<string>;
     orderBy: SessionsListOrderBy;
     manualOrder: readonly string[];
     statuses: Map<string, SessionLiveState>;
@@ -487,6 +494,7 @@ function buildGroup(
         waiting: live?.waiting === true,
         archived,
         pinned: !archived && options.pinned.has(sessionId),
+        unread: !archived && options.unread.has(sessionId),
         sessions: sessionById,
       })
     );
@@ -534,7 +542,7 @@ function statusMapFor(
  * @description Derive the workspace groups/sections from the API snapshots.
  * @summary With a `workspaceId`, returns one scoped group containing only that
  * workspace's sessions (`workspace.sessionIds` union matching `workspaceId`),
- * with pinned rows split out. Without it, returns one group per host workspace
+ * with pinned rows split out and unread marks set on non-archived rows. Without it, returns one group per host workspace
  * in host order plus a trailing ungrouped bucket for sessions not claimed by
  * any workspace. Archived sessions are hidden everywhere, so the child of a
  * rewind takes the place of its source, fork relation included; forked sessions nest below their source
@@ -552,6 +560,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
   const archived = collectArchivedIds(input);
   const archivedFilter = input.archivedFilter ?? 'default';
   const pinned = new Set(input.pinnedSessionIds ?? []);
+  const unread = new Set(input.unreadSessionIds ?? []);
   const orderBy = input.orderBy ?? 'updated';
   const sessionById = new Map(sessions.map((session) => [session.sessionId, session]));
   const scopedId = input.workspaceId ?? null;
@@ -569,6 +578,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       archived,
       archivedFilter,
       pinned,
+      unread,
       orderBy,
       manualOrder: workspace?.sessionIds ?? [],
       statuses: statusMapFor(workspace, input.liveStatuses),
@@ -596,6 +606,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       archived,
       archivedFilter,
       pinned,
+      unread,
       orderBy,
       manualOrder: workspace.sessionIds ?? [],
       statuses: statusMapFor(workspace, input.liveStatuses),
@@ -615,6 +626,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       archived,
       archivedFilter,
       pinned,
+      unread,
       orderBy: 'updated',
       manualOrder: [],
       statuses: statusMapFor(null, input.liveStatuses),

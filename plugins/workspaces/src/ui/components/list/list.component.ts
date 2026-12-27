@@ -44,9 +44,11 @@ import {
 } from "../../services/session-list.store";
 import { DcfHarnessWorkspacesArchiveDialogComponent } from "../archive-dialog/archive-dialog.component";
 import { DcfHarnessWorkspacesConversationsComponent } from "../conversations/conversations.component";
+import { DcfHarnessWorkspacesDeleteDialogComponent } from "../delete-dialog/delete-dialog.component";
 import { DcfHarnessWorkspacesFilterComponent } from "../filter/filter.component";
 import { DcfHarnessWorkspacesFolderComponent } from "../folder/folder.component";
 import { DcfHarnessWorkspacesPinnedComponent } from "../pinned/pinned.component";
+import { DcfHarnessWorkspacesRenameDialogComponent } from "../rename-dialog/rename-dialog.component";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
 import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
@@ -80,9 +82,11 @@ import type { IHarnessWorkspacesListTheme } from "./theme";
     DcfTranslatePipe,
     DcfHarnessWorkspacesArchiveDialogComponent,
     DcfHarnessWorkspacesConversationsComponent,
+    DcfHarnessWorkspacesDeleteDialogComponent,
     DcfHarnessWorkspacesFilterComponent,
     DcfHarnessWorkspacesFolderComponent,
     DcfHarnessWorkspacesPinnedComponent,
+    DcfHarnessWorkspacesRenameDialogComponent,
     DcfHarnessWorkspacesRowComponent,
   ],
   templateUrl: "./list.component.html",

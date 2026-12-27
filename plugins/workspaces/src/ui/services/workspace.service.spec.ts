@@ -19,7 +19,7 @@ import { DcfHarnessComposerInsertService } from '@harness/ui';
 import { WorkspaceService } from './workspace.service';
 import { onRightPanelSessionEnd } from '@decaf-ts/harness-side-panel/ui/registry';
 import { workspaceQueueStorageKey } from '../helpers/workspace-queue-state';
-import { loadFastMode, workspaceFastModeStorageKey } from '../helpers/workspace-fast-state';
+import { loadFastMode, hasFastModeChoice, workspaceFastModeStorageKey } from '../helpers/workspace-fast-state';
 import {
   WORKSPACE_DRAFT_ATTACHMENTS_PREFIX,
   loadStoredDraft,
@@ -1802,6 +1802,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     providerDefault: vi.fn(async () => null),
     lastUsedModels: vi.fn(async () => ({ workspaces: {}, providers: {} })),
     isPluginEnabled: vi.fn(async () => false),
+    markSessionRead: vi.fn(async () => ({ unreadSessionIds: [] })),
   };
   let engine: {
     running: ReturnType<typeof signal<boolean>>;
@@ -1862,6 +1863,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    api.markSessionRead.mockReset().mockResolvedValue({ unreadSessionIds: [] });
     api.history.mockReset().mockResolvedValue([]);
     api.getSession.mockReset().mockImplementation(async (sessionId: string) => ({
       sessionId,
@@ -2394,6 +2396,67 @@ describe('WorkspaceService unsent drafts across reloads', () => {
       expect(service.queued()).toEqual([]);
       expect(service.openTabs()).toEqual([]);
       expect(service.activeSessionId()).toBeNull();
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        ['/workspace', 'ws-1'],
+        { queryParams: {} }
+      );
+    } finally {
+      disposeEnd();
+    }
+  });
+
+  it('C23 marks a conversation as read when it is opened, silently ignoring a refusal, and opens it again', async () => {
+    build('ws-1', null);
+    await service.openSession('source', 'Conversation', 'ws-1');
+    expect(api.markSessionRead).toHaveBeenCalledExactlyOnceWith('source');
+
+    // The open conversation stays open without another mark: putting unread on it keeps the mark.
+    api.markSessionRead.mockClear();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.markSessionRead).not.toHaveBeenCalled();
+
+    await service.openSession('source', 'Conversation', 'ws-1');
+    expect(api.markSessionRead).toHaveBeenCalledExactlyOnceWith('source');
+
+    api.markSessionRead.mockRejectedValueOnce(new Error('refused'));
+    await service.openSession('child', 'Child', 'ws-1');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.markSessionRead).toHaveBeenLastCalledWith('child');
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('C25 follows another tab deleting a conversation through session-deleted, forgetting draft, queue, fast mode and side panel tabs', async () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    build('ws-1', 'source');
+    const ended: string[] = [];
+    const disposeEnd = onRightPanelSessionEnd((id) => ended.push(id));
+    try {
+      service.sessions.set([{ ...row('source', 'Source'), provider: 'p', model: 'fast' }] as never);
+      service.models.set([fast]);
+      TestBed.tick();
+      service.selectFastMode(true);
+      expect(loadFastMode(sessionStorage, 'source')).toBe(true);
+      service.openTabs.set([
+        { sessionId: 'source', title: 'Source' },
+        { sessionId: 'keep', title: 'Keep' },
+      ]);
+      service.noteComposerDraft({ text: 'draft of the deleted one', attachments: [] });
+      await waitForDraft('ws-1', 'source', 'draft of the deleted one');
+      engine.running.set(true);
+      await service.sendMessage('queued before the delete');
+      expect(localStorage.getItem(workspaceQueueStorageKey('source'))).not.toBeNull();
+
+      notify({ type: 'session-deleted', sessionId: 'source' });
+      await vi.waitFor(() => expect(service.draftSessionId()).toBeTruthy());
+
+      expect(ended).toEqual(['source']);
+      expect(read('ws-1', 'source')).toBeNull();
+      expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+      expect(service.queued()).toEqual([]);
+      expect(hasFastModeChoice(sessionStorage, 'source')).toBe(false);
+      expect(service.openTabs()).toEqual([{ sessionId: 'keep', title: 'Keep' }]);
+      expect(service.activeSessionId()).toBeNull();
+      expect(service.sessions().some((session) => session.sessionId === 'source')).toBe(false);
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
         ['/workspace', 'ws-1'],
         { queryParams: {} }

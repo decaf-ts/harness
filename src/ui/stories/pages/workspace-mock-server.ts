@@ -273,6 +273,9 @@ export class WorkspaceMockServer extends MockServer {
   private brandingVersion = 0;
   private forkCounter = 0;
   private rewindCounter = 0;
+  private readonly pinnedSessions = new Set<string>();
+  private readonly unreadSessions = new Set<string>();
+  private readonly archivedSessions = new Set<string>();
   private budget: BudgetView = {
     scope: 'company',
     projectId: null,
@@ -362,6 +365,9 @@ export class WorkspaceMockServer extends MockServer {
     this.interactions.clear();
     this.turnOutcomes.clear();
     this.interactionsSeeded = false;
+    this.pinnedSessions.clear();
+    this.unreadSessions.clear();
+    this.archivedSessions.clear();
   }
 
   protected override routes(): MockRoute[] {
@@ -374,6 +380,27 @@ export class WorkspaceMockServer extends MockServer {
             ? context.body.path
             : '/workspaces/new';
           return harnessStoryValue(this.storyApi.createWorkspace({ path }));
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/workspaces\/baseline$/,
+        handler: () => {
+          const items = harnessStoryValue(this.storyApi.workspaces()) as Array<{
+            workspaceId: string;
+            activity?: { archivedSessionIds?: string[] };
+          }>;
+          const archived = new Set(this.archivedSessions);
+          for (const workspace of items) {
+            for (const id of workspace.activity?.archivedSessionIds ?? []) archived.add(id);
+          }
+          return {
+            items,
+            workspaceIds: items.map((workspace) => workspace.workspaceId),
+            archivedSessionIds: [...archived],
+            pinnedSessionIds: [...this.pinnedSessions],
+            unreadSessionIds: [...this.unreadSessions],
+          };
         },
       },
       ...this.sessionRoutes(),
@@ -443,6 +470,52 @@ export class WorkspaceMockServer extends MockServer {
           const row = this.sessionRow(id);
           return row ? { ...row, ...this.activityOf(id) } : json({ message: 'Session not found' }, 404);
         },
+      },
+      {
+        method: 'PATCH',
+        pattern: /^\/sessions\/([^/]+)$/,
+        handler: (match, context) => {
+          const id = decodeURIComponent(match[1] ?? '');
+          const title = textOf(recordOf(context.body)['title']).trim();
+          if (!title) return json({ message: 'Title cannot be empty' }, 400);
+          const row = this.patchSession(id, { title });
+          return row ? { sessionId: id, title: row.title } : json({ message: 'Session not found' }, 404);
+        },
+      },
+      {
+        method: 'DELETE',
+        pattern: /^\/sessions\/([^/]+)$/,
+        handler: (match, context) => {
+          const id = decodeURIComponent(match[1] ?? '');
+          if (!this.sessionRow(id)) return json({ message: 'Session not found' }, 404);
+          if (context.url.searchParams.get('stopActivity') !== 'true' && this.activityOf(id).running) {
+            return json(
+              {
+                message: 'WORKSPACE_SESSION_ACTIVE',
+                code: 'WORKSPACE_SESSION_ACTIVE',
+                activity: [{ kind: 'turn' }],
+              },
+              409
+            );
+          }
+          this.state.delete(id);
+          this.pinnedSessions.delete(id);
+          this.unreadSessions.delete(id);
+          this.archivedSessions.delete(id);
+          return { sessionId: id, removed: [id] };
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/sessions\/([^/]+)\/export$/,
+        handler: (match) =>
+          new Response(new TextEncoder().encode('zip'), {
+            status: 200,
+            headers: {
+              'content-type': 'application/zip',
+              'content-disposition': `attachment; filename="harness-session-${decodeURIComponent(match[1] ?? '')}.zip"`,
+            },
+          }),
       },
       {
         method: 'GET',
@@ -547,15 +620,54 @@ export class WorkspaceMockServer extends MockServer {
       {
         method: 'POST',
         pattern: /^\/workspaces\/sessions\/([^/]+)\/archive$/,
-        handler: (match) => ({ archivedSessionIds: [decodeURIComponent(match[1] ?? '')] }),
+        handler: (match) => {
+          const id = decodeURIComponent(match[1] ?? '');
+          this.archivedSessions.add(id);
+          this.pinnedSessions.delete(id);
+          this.unreadSessions.delete(id);
+          return { archivedSessionIds: [...this.archivedSessions] };
+        },
       },
-      { method: 'POST', pattern: /^\/workspaces\/sessions\/([^/]+)\/unarchive$/, handler: () => ({ archivedSessionIds: [] }) },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/sessions\/([^/]+)\/unarchive$/,
+        handler: (match) => {
+          this.archivedSessions.delete(decodeURIComponent(match[1] ?? ''));
+          return { archivedSessionIds: [...this.archivedSessions] };
+        },
+      },
       {
         method: 'POST',
         pattern: /^\/workspaces\/sessions\/([^/]+)\/pin$/,
-        handler: (match) => ({ pinnedSessionIds: [decodeURIComponent(match[1] ?? '')] }),
+        handler: (match) => {
+          this.pinnedSessions.add(decodeURIComponent(match[1] ?? ''));
+          return { pinnedSessionIds: [...this.pinnedSessions] };
+        },
       },
-      { method: 'POST', pattern: /^\/workspaces\/sessions\/([^/]+)\/unpin$/, handler: () => ({ pinnedSessionIds: [] }) },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/sessions\/([^/]+)\/unpin$/,
+        handler: (match) => {
+          this.pinnedSessions.delete(decodeURIComponent(match[1] ?? ''));
+          return { pinnedSessionIds: [...this.pinnedSessions] };
+        },
+      },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/sessions\/([^/]+)\/unread$/,
+        handler: (match) => {
+          this.unreadSessions.add(decodeURIComponent(match[1] ?? ''));
+          return { unreadSessionIds: [...this.unreadSessions] };
+        },
+      },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/sessions\/([^/]+)\/read$/,
+        handler: (match) => {
+          this.unreadSessions.delete(decodeURIComponent(match[1] ?? ''));
+          return { unreadSessionIds: [...this.unreadSessions] };
+        },
+      },
     ];
   }
 

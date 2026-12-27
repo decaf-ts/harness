@@ -79,6 +79,9 @@ export type {
   TaskStatus,
   TaskView,
   SessionSummary,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
   UpdateCredentialBindingRequest,
@@ -102,6 +105,7 @@ export type {
   WorkspaceActivityView,
   WorkspaceActiveSessionView,
   WorkspaceArchiveValue,
+  WorkspaceBaselineView,
   WorkspaceCreateValue,
   WorkspaceDirectoryEntry,
   WorkspaceDirectoryResult,
@@ -111,8 +115,10 @@ export type {
   WorkspaceIndexStatus,
   WorkspacePickerEntry,
   WorkspacePickerListing,
+  WorkspacePinValue,
   WorkspaceSessionActivity,
   WorkspaceSessionActivityState,
+  WorkspaceUnreadValue,
   WorkspaceView,
 } from "./api/types";
 export {
