@@ -16,7 +16,9 @@
 - `src/ui/services/`: `AgentChatService`, the transports' adapters, the `/` and `@` controllers
   (`slash.controller.ts`, `at-file.controller.ts`) and the one of the agent's question (`question.controller.ts`). `src/ui/tokens/`: the `AGENT_*` tokens.
 - `src/ui/theme/line.ts`: the line, the card and the text block of the skill and tool rows.
-- `src/ui/provide.ts`: `provideHarnessChat`, called once by the application.
+- `src/ui/provide.ts`: `provideHarnessChat`, called once by the application. It also binds `HARNESS_CHAT_PARTS`, the
+  providers of one whole chat (transport, command transport, `AgentChatService`, command catalogue, client commands):
+  `createEnvironmentInjector([...parts], parent)` makes another chat that shares nothing of a conversation.
 - The Workspace page binds the chat in `plugins/workspaces/src/ui/components/chat/`.
 
 ## Boundaries
