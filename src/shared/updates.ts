@@ -10,14 +10,27 @@ import { CONNECTION_TYPE, CONNECTION_TYPES, type ConnectionType } from "@decaf-t
 
 export { CONNECTION_TYPE, CONNECTION_TYPES, type ConnectionType };
 
+/** Name of the page global that forces the connection type for the temporary address. */
+export const HARNESS_CONNECTION_TYPE = "HARNESS_CONNECTION_TYPE";
+
 /**
  * @description The type of connection a plugin uses
  * @param {ConnectionType} [declared] - the one the plugin declares.
  * @param {unknown} [stored] - the stored setting; nothing when it could not be read.
- * @return {ConnectionType} the declared one, else the stored one, else SSE.
+ * @param {unknown} [forced] - a page rule that wins over both; ignored when it is not a known type.
+ * @return {ConnectionType} the forced one when valid, else the declared one, else the stored one, else SSE.
  */
-export function connectionType(declared: ConnectionType | undefined, stored?: unknown): ConnectionType {
-  return declared ?? CONNECTION_TYPES.find((type) => type === stored) ?? CONNECTION_TYPE.SSE;
+export function connectionType(
+  declared: ConnectionType | undefined,
+  stored?: unknown,
+  forced?: unknown
+): ConnectionType {
+  return (
+    CONNECTION_TYPES.find((type) => type === forced) ??
+    declared ??
+    CONNECTION_TYPES.find((type) => type === stored) ??
+    CONNECTION_TYPE.SSE
+  );
 }
 
 /**
@@ -47,7 +60,9 @@ export const AGENTIC_RUN_UPDATES = "AgenticRun";
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.
  * `hiddenMs` is how long a hidden SSE page waits before it closes its stream. `stalledMs` is how
- * long a WebSocket page may take nothing before it is dropped.
+ * long a WebSocket page may take nothing before it is dropped. `sendingGraceMs` is how long bytes
+ * written since the page's last sign of life keep a page without a pong alive, so a slow link
+ * with a large message in flight is not taken for a dead page.
  * @const UPDATES_LIMITS
  * @category Shared
  */
@@ -61,6 +76,7 @@ export const UPDATES_LIMITS = {
   retryMaxMs: 10_000,
   hiddenMs: 250,
   stalledMs: 10_000,
+  sendingGraceMs: 120_000,
 } as const;
 
 /** Close codes of the updates WebSocket. */

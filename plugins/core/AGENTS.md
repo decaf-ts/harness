@@ -37,8 +37,10 @@
   root it shares as `"app"`) and calls `observe(name, id, changed, { hidden: true })`; it knows no address and no type. `changed` carries the piece the
   update gave (`changed(data)`) or none (`changed()`), which means "read the present state"; `DcfHarnessNoticesService` follows the
   `Notice` item `all` there (a piece is a notice, no piece is a read of the statuses and `onConnected`). `connection.service.ts` is the
-  only place that chooses: the type the plugin gives to the constructor of its base (`super({ connection: { type, own } })`), else the
-  stored setting as it was at page load, else SSE; one connection for each type, and one for each plugin with `own`.
+  only place that chooses: a valid forced type the page received once at load (`HARNESS_CONNECTION_TYPE`, written by the entry
+  only for the temporary Cloudflare address) wins over both; else the type the plugin gives to the constructor of its base
+  (`super({ connection: { type, own } })`), else the stored setting as it was at page load, else SSE; one connection for each type,
+  and one for each plugin with `own`.
   `ConnectionAdapter.ts` (decaf's HTTP adapter; SSE by decaf's dispatcher, WebSocket by `WebSocketDispatcher.ts`) has no Angular and is
   loaded by `import()` on the first item. A hidden page rests by SSE: `ConnectionAdapter.rest(true)` lets every item leave decaf's
   adapter (`UPDATES_LIMITS.hiddenMs`, 250 ms after the page is hidden), which closes the stream when none is left, and keeps it in its

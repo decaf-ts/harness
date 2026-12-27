@@ -4,7 +4,15 @@
  */
 import { DOCUMENT } from "@angular/common";
 import { Injectable, InjectionToken, inject } from "@angular/core";
-import { UPDATES_LIMITS, connectionKey, connectionType, type ConnectionType, type UpdateOptions } from "@decaf-ts/harness/shared";
+import {
+  CONNECTION_TYPES,
+  HARNESS_CONNECTION_TYPE,
+  UPDATES_LIMITS,
+  connectionKey,
+  connectionType,
+  type ConnectionType,
+  type UpdateOptions,
+} from "@decaf-ts/harness/shared";
 import { Logging } from "@decaf-ts/logging";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
 import { HarnessPreferencesService } from "../preferences/harness-preferences.service";
@@ -50,6 +58,11 @@ export class DcfHarnessConnectionService {
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly document = inject(DOCUMENT);
   private readonly stored = this.preferences.loaded.then(() => this.preferences.general().connection);
+  /** A connection type the serving page forced once at load (the temporary address). */
+  private readonly forced = (() => {
+    const value = (globalThis as Record<string, unknown>)[HARNESS_CONNECTION_TYPE];
+    return CONNECTION_TYPES.find((type) => type === value);
+  })();
   /** By {@link connectionKey}. */
   private readonly adapters = new Map<string, ConnectionAdapter>();
   /** Asks and leaves run in the order they were made, so a new item starts before an old one ends. */
@@ -73,7 +86,7 @@ export class DcfHarnessConnectionService {
         let left = false;
         this.run(async () => {
           if (left) return;
-          const type = connectionType(connection.type, await this.stored);
+          const type = connectionType(connection.type, await this.stored, this.forced);
           const adapter = await this.adapter(type, connectionKey(type, plugin, connection.own));
           if (!left) stop = adapter.item(name, id, changed, options);
         });

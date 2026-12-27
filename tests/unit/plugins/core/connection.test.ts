@@ -14,7 +14,7 @@ import {
 } from "../../../../plugins/core/src/ui/connection/connection.service";
 import { HARNESS_UI_API_BASE } from "../../../../plugins/core/src/ui/api/harness-api.service";
 import { HarnessPreferencesService } from "../../../../plugins/core/src/ui/preferences/harness-preferences.service";
-import { CONNECTION_TYPE, connectionType } from "../../../../src/shared/updates";
+import { CONNECTION_TYPE, connectionType, HARNESS_CONNECTION_TYPE } from "../../../../src/shared/updates";
 
 /** The type of each adapter the service made. */
 const made = vi.hoisted(() => [] as string[]);
@@ -122,6 +122,27 @@ describe("connection of the page", () => {
     expect(connectionType(SSE, WEBSOCKET)).toBe(SSE);
     for (const unreadable of [undefined, null, "", "carrier-pigeon"]) {
       expect(connectionType(undefined, unreadable)).toBe(SSE);
+    }
+  });
+
+  it("S4 a valid forced type wins over declared and stored; an invalid one is ignored", () => {
+    expect(connectionType(SSE, SSE, WEBSOCKET)).toBe(WEBSOCKET);
+    expect(connectionType(WEBSOCKET, WEBSOCKET, SSE)).toBe(SSE);
+    expect(connectionType(SSE, SSE, "invalid")).toBe(SSE);
+    expect(connectionType(SSE, SSE, undefined)).toBe(SSE);
+  });
+
+  it("S4 the page global forces WebSocket once at load, also for a plugin that declares SSE", async () => {
+    const globals = globalThis as Record<string, unknown>;
+    const previous = globals[HARNESS_CONNECTION_TYPE];
+    globals[HARNESS_CONNECTION_TYPE] = WEBSOCKET;
+    try {
+      const service = connections(SSE);
+      await observe(service.for({ type: SSE }, "a"), service.for({ own: true }, "b"));
+      expect(made).toEqual([WEBSOCKET, WEBSOCKET]);
+    } finally {
+      if (previous === undefined) delete globals[HARNESS_CONNECTION_TYPE];
+      else globals[HARNESS_CONNECTION_TYPE] = previous;
     }
   });
 
