@@ -14,10 +14,10 @@ import { Provider } from '@angular/core';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, type Observable } from 'rxjs';
 
+import type { AgentProfileView } from '@decaf-ts/harness/shared';
 import {
   HarnessUiApi,
   type AgentHierarchyView,
-  type AgentProfileView,
   type AgenticRunView,
   type BindingScopeSelector,
   type BlockMix,

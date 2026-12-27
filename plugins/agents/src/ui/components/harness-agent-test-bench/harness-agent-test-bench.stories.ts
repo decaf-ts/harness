@@ -1,12 +1,47 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { NEVER, throwError } from 'rxjs';
+import type { EnvironmentProviders, Provider } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { HarnessAgentTestBench } from './harness-agent-test-bench.component';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
-import { Agents, createHarnessStoryApi, harnessStoryProviders } from '@harness/stories/harness-story-data';
+import { Agents } from '@harness/stories/harness-story-data';
+import { AGENTS_TRANSPORT, type AgentsTransport } from '../../transport/agents.transport';
+
+const SETTINGS = { id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 };
+
+/** The agents transport of the stories: only the test bench answers. */
+function benchProviders(test: AgentsTransport['test']): (Provider | EnvironmentProviders)[] {
+  const transport: AgentsTransport = {
+    list: async () => [...Agents],
+    create: async () => Agents[0],
+    update: async (id, body) => ({ ...Agents[0], ...body, id }),
+    remove: async (id) => ({ id, removed: true }),
+    publish: async () => ({ id: 'v1', agentProfileId: Agents[0].id, revision: 1, contentHash: 'h', snapshot: { name: Agents[0].name, persona: Agents[0].persona, model: Agents[0].model, tools: [] }, createdAt: 0 }),
+    versions: async () => [],
+    restore: async () => Agents[0],
+    test,
+    tools: async () => [],
+    teams: async () => [],
+    settings: async () => SETTINGS,
+    saveSettings: async () => SETTINGS,
+    approvalAccess: async () => ({ secret: null }),
+  };
+  return [provideRouter([]), { provide: AGENTS_TRANSPORT, useValue: transport }];
+}
+
+const defaultTest: AgentsTransport['test'] = async (id) => ({
+  agentProfileId: id,
+  provider: 'openai',
+  model: 'gpt-5-mini',
+  output: 'Ticket classified as billing.',
+  inputTokens: 10,
+  outputTokens: 5,
+  totalCost: 0.001,
+  currency: 'USD',
+});
 
 /**
  * @module stories/harness-agent-test-bench
@@ -22,7 +57,7 @@ type Args = Omit<HarnessAgentTestBench, 'valueOf'>;
 const meta: Meta<Args> = {
   title: 'Libraries/Harness/Agent Test Bench',
   component: HarnessAgentTestBench,
-  ...getStoryMeta([DcfThemeToggleButtonComponent], harnessStoryProviders(createHarnessStoryApi()), {
+  ...getStoryMeta([DcfThemeToggleButtonComponent], benchProviders(defaultTest), {
     argTypes: {
       agent: { control: false, description: 'Agent profile sent to the dry-run test endpoint' },
     },
@@ -73,7 +108,7 @@ export const Busy: Story = {
   name: 'Busy',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ testAgent: () => NEVER })),
+      providers: benchProviders(() => new Promise(() => undefined)),
     }),
   ],
   play: async ({ canvasElement }) => {
@@ -94,11 +129,9 @@ export const Error: Story = {
   name: 'Error',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(
-        createHarnessStoryApi({
-          testAgent: () => throwError(() => new globalThis.Error('Test bench unavailable.')),
-        })
-      ),
+      providers: benchProviders(async () => {
+        throw new globalThis.Error('Test bench unavailable.');
+      }),
     }),
   ],
   play: async ({ canvasElement }) => {

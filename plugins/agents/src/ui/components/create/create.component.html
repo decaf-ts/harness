@@ -1,0 +1,90 @@
+<ngx-decaf-harness-modal
+  [open]="state.create().open"
+  (openChange)="onOpenChange($event)"
+  [title]="'agents.create.title' | translate"
+  data-testid="agents-create-modal"
+>
+  <div [class]="resolvedTheme().form + ' ' + className()" data-testid="agents-create-form">
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="nameId()" label="agents.field.name" [required]="true"></ngx-decaf-label>
+      <ngx-decaf-input
+        type="text"
+        [for]="nameId()"
+        [name]="'name'"
+        [className]="resolvedTheme().input"
+        data-testid="agents-create-name"
+        autocomplete="off"
+        [value]="name()"
+        (inputEvent)="name.set(textOf($event))"
+        (keydown.enter)="submit()"
+      ></ngx-decaf-input>
+      @if (state.create().field === "name") {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-create-name-error">
+          {{ state.create().text }}
+        </p>
+      }
+    </div>
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="roleId()" label="agents.field.role"></ngx-decaf-label>
+      <ngx-decaf-input
+        type="text"
+        [for]="roleId()"
+        [name]="'role'"
+        [className]="resolvedTheme().input"
+        data-testid="agents-create-role"
+        autocomplete="off"
+        [value]="role()"
+        (inputEvent)="role.set(textOf($event))"
+        (keydown.enter)="submit()"
+      ></ngx-decaf-input>
+      @if (state.create().field === "role") {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-create-role-error">
+          {{ state.create().text }}
+        </p>
+      }
+    </div>
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="descriptionId()" label="agents.field.description"></ngx-decaf-label>
+      <ngx-decaf-text-area
+        [rows]="3"
+        [for]="descriptionId()"
+        [name]="'description'"
+        [className]="resolvedTheme().input"
+        data-testid="agents-create-description"
+        [value]="description()"
+        (inputEvent)="description.set(textOf($event))"
+      ></ngx-decaf-text-area>
+      <p [class]="resolvedTheme().helper">{{ "agents.field.descriptionHelp" | translate }}</p>
+      @if (state.create().field === "description") {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-create-description-error">
+          {{ state.create().text }}
+        </p>
+      }
+    </div>
+    @if (generalError()) {
+      <p [class]="resolvedTheme().error" role="alert" data-testid="agents-create-error">{{ generalError() }}</p>
+    }
+  </div>
+  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      data-testid="agents-create-cancel"
+      [disabled]="state.create().busy"
+      (clickEvent)="state.closeCreate()"
+    >
+      {{ "agents.action.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="agents-create-submit"
+      [disabled]="state.create().busy"
+      (clickEvent)="submit()"
+    >
+      {{ "agents.action.create" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

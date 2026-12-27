@@ -1,0 +1,149 @@
+{
+  "settings": {
+    "menu": {
+      "agents": "Agentes"
+    },
+    "off": {
+      "about": {
+        "agents": "O elenco de agentes, sua página de configurações e os limites das execuções de time e do banco de testes."
+      }
+    }
+  },
+  "agents": {
+    "title": "Agentes",
+    "tabs": {
+      "agents": "Agentes",
+      "team": "Time",
+      "limits": "Limites"
+    },
+    "new": "Novo agente",
+    "empty": "Nenhum agente ainda",
+    "emptyHint": "Crie um agente para dizer o que ele faz, o que pode usar e o modelo em que roda.",
+    "noMatch": "Nenhum agente corresponde à busca.",
+    "search": "Buscar agentes",
+    "saving": "Salvando…",
+    "list": {
+      "label": "Agentes",
+      "department": {
+        "none": "Sem departamento"
+      }
+    },
+    "listState": {
+      "draft": "Rascunho",
+      "changed": "Mudanças a publicar",
+      "published": "Versão {{n}}"
+    },
+    "state": {
+      "draft": "Não publicado: as execuções usam o que está na tela",
+      "changed": "Mudanças a publicar: as execuções ainda usam a versão {{n}}",
+      "published": "A versão {{n}} está em uso"
+    },
+    "group": {
+      "identity": "Identidade",
+      "model": "Modelo",
+      "instructions": "Instruções",
+      "use": "O que pode usar",
+      "behaviour": "Comportamento"
+    },
+    "field": {
+      "name": "Nome",
+      "role": "Função",
+      "description": "Descrição",
+      "descriptionHelp": "Uma linha que outros agentes leem para decidir quando chamar este.",
+      "department": "Departamento",
+      "persona": "Persona",
+      "personaHelp": "As instruções do agente. É o começo do texto que cada execução recebe.",
+      "approvalMode": "Modo de aprovação",
+      "useMemory": "Usar memória",
+      "useMemoryHelp": "Acrescenta o que o plugin de memória guarda para este agente e oferece as ferramentas dele.",
+      "projectInstructions": "Instruções do projeto",
+      "projectInstructionsHelp": "Acrescenta ao texto os arquivos de instrução da pasta da conversa.",
+      "replyStyle": "Estilo de resposta",
+      "replyStyleHelp": "Conversacional mantém as respostas curtas, em texto simples, a menos que se peça mais."
+    },
+    "model": {
+      "provider": "Provedor",
+      "model": "Modelo",
+      "choose": "Escolha um modelo",
+      "providerFirst": "Escolha um provedor primeiro",
+      "default": "Padrão da aplicação ({{model}})",
+      "defaultNone": "Padrão da aplicação",
+      "missingOption": "{{name}} (não existe mais)",
+      "noProvider": "Nenhum provedor está configurado, então este agente não roda em lugar nenhum.",
+      "configure": "Abrir Configurações > Provedores de IA",
+      "effort": "Esforço de raciocínio",
+      "effortAuto": "Automático",
+      "maxTokens": "Limite de saída (tokens)",
+      "maxTokensHelp": "Máximo de tokens numa resposta. Vazio usa o limite do servidor."
+    },
+    "approvalMode": {
+      "default": "Padrão do servidor",
+      "agent": "Perguntar antes de cada mudança",
+      "edits": "Escrever dentro do workspace",
+      "auto": "Automático",
+      "full": "Acesso total"
+    },
+    "replyStyle": {
+      "default": "Padrão",
+      "conversational": "Conversacional"
+    },
+    "action": {
+      "publish": "Publicar",
+      "cancel": "Cancelar",
+      "create": "Criar"
+    },
+    "actions": {
+      "menuNamed": "Mais ações para {{name}}"
+    },
+    "delete": {
+      "action": "Excluir",
+      "title": "Excluir agente",
+      "text": "Isto exclui o agente e todas as suas versões. Não dá para desfazer.",
+      "confirm": "Excluir",
+      "inTeam": "Este agente está em {{teams}}. Remova-o dos times antes de excluí-lo."
+    },
+    "create": {
+      "title": "Novo agente",
+      "nameRequired": "O nome é obrigatório."
+    },
+    "approval": {
+      "pin": "PIN de confirmação",
+      "token": "Credencial de aprovação",
+      "save": "Aprovar"
+    },
+    "limits": {
+      "teamRun": "Execução de time",
+      "test": "Teste"
+    },
+    "settings": {
+      "maxDepth": {
+        "label": "Profundidade da delegação",
+        "help": "Quantos níveis uma execução de time pode delegar abaixo da raiz."
+      },
+      "maxChildren": {
+        "label": "Filhos por agente",
+        "help": "Quantos agentes um agente pode chamar numa execução de time."
+      },
+      "maxSteps": {
+        "label": "Passos por agente",
+        "help": "Quantos turnos um agente de uma execução de time pode dar."
+      },
+      "maxTokens": {
+        "label": "Tokens da execução",
+        "help": "Tokens que uma execução de time pode gastar no total."
+      },
+      "maxOutputTokens": {
+        "label": "Limite de saída de uma chamada",
+        "help": "Tokens de saída que uma chamada recebe quando o agente não define um."
+      },
+      "testCalls": {
+        "label": "Chamadas por minuto",
+        "help": "Testes de um agente a cada minuto."
+      },
+      "testSpend": {
+        "label": "Custo por minuto",
+        "help": "Custo dos testes de um agente a cada minuto."
+      }
+    }
+  }
+}

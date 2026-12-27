@@ -1,0 +1,111 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="agents-list">
+  @if (state.loadError(); as message) {
+    <ngx-decaf-alert
+      data-testid="agents-load-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="message"
+    >
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-retry" (clickEvent)="state.load()">
+        {{ "settings.retry" | translate }}
+      </ngx-decaf-button>
+    </ngx-decaf-alert>
+  }
+
+  @if (state.loading() && !state.agents().length) {
+    <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-loading" [label]="'main.loading' | translate" />
+  } @else if (!state.agents().length && !state.loadError()) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="agents-empty"
+      [title]="'agents.empty'"
+      subtitle="agents.emptyHint"
+      [showIcon]="false"
+    />
+    <div [class]="resolvedTheme().emptyAction">
+      <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-empty-new" (clickEvent)="state.openCreate()">
+        {{ "agents.new" | translate }}
+      </ngx-decaf-button>
+    </div>
+  }
+
+  @if (state.agents().length) {
+    <ngx-decaf-input
+      type="search"
+      [name]="uid() + '-search'"
+      [ariaLabel]="'agents.search' | translate"
+      [placeholder]="'agents.search' | translate"
+      [className]="resolvedTheme().search"
+      data-testid="agents-search"
+      [value]="state.search()"
+      (inputEvent)="onSearch($event)"
+    ></ngx-decaf-input>
+  }
+
+  @if (state.agents().length && !groups().length) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="agents-no-match"
+      [title]="'agents.noMatch'"
+      [showIcon]="false"
+    />
+  }
+
+  @if (groups().length) {
+    <div
+      [class]="resolvedTheme().tabs"
+      role="tablist"
+      aria-orientation="vertical"
+      [attr.aria-label]="'agents.list.label' | translate"
+    >
+      @for (group of groups(); track group.department) {
+        <p [class]="resolvedTheme().group" aria-hidden="true">
+          @if (group.department) {
+            {{ group.department }}
+          } @else {
+            {{ "agents.list.department.none" | translate }}
+          }
+        </p>
+        @for (agent of group.agents; track agent.id) {
+          @let selected = agent.id === state.selectedId();
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="selected ? resolvedTheme().tab + ' ' + resolvedTheme().selected : resolvedTheme().tab"
+            [tabIndex]="selected ? 0 : -1"
+            [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': state.panelId }"
+            [attr.data-testid]="'agents-row-' + agent.id"
+            (clickEvent)="state.select(agent.id)"
+            (keydown)="handleKey($event, indexOf(agent))"
+          >
+            <span [class]="resolvedTheme().avatar" aria-hidden="true">{{ initials(agent.name) }}</span>
+            <span [class]="resolvedTheme().body">
+              <span [class]="resolvedTheme().name">{{ agent.name }}</span>
+              <span [class]="resolvedTheme().role">{{ agent.role ?? "" }}</span>
+              <span class="sr-only">
+                @if (group.department) {
+                  {{ group.department }}
+                } @else {
+                  {{ "agents.list.department.none" | translate }}
+                }
+              </span>
+            </span>
+            <span [class]="resolvedTheme().state" [attr.data-state]="stateOf(agent)" data-testid="agents-row-state">
+              @switch (stateOf(agent)) {
+                @case ("changed") {
+                  {{ "agents.listState.changed" | translate }}
+                }
+                @case ("published") {
+                  {{ "agents.listState.published" | translate: { n: agent.publishedRevision ?? 0 } }}
+                }
+                @default {
+                  {{ "agents.listState.draft" | translate }}
+                }
+              }
+            </span>
+          </ngx-decaf-button>
+        }
+      }
+    </div>
+  }
+</div>

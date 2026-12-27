@@ -222,6 +222,34 @@ describe("agents settings service", () => {
     );
   });
 
+  it("keeps a choice made under a ceiling that came later, and answers only the cut value", async () => {
+    await settings.update({ maxChildren: 6 });
+    process.env.HARNESS__AGENTIC__MAX_CHILDREN = "2";
+    try {
+      await settings.update({ maxSteps: 5 });
+      expect({ ...(await settings.get()) }).toMatchObject({
+        maxChildren: 2,
+        maxSteps: 5,
+      });
+    } finally {
+      delete process.env.HARNESS__AGENTIC__MAX_CHILDREN;
+    }
+    expect({ ...(await settings.get()) }).toMatchObject({ maxChildren: 6 });
+    await settings.update({ maxChildren: 6, maxSteps: 4 });
+  });
+
+  it("takes a ceiling below one as one for a whole-number field", async () => {
+    process.env.HARNESS__AGENTIC__MAX_DEPTH = "0.5";
+    try {
+      expect({ ...(await settings.get()) }).toMatchObject({ maxDepth: 1 });
+      expect({ ...(await settings.update({ maxDepth: 1 })) }).toMatchObject({
+        maxDepth: 1,
+      });
+    } finally {
+      delete process.env.HARNESS__AGENTIC__MAX_DEPTH;
+    }
+  });
+
   it("the ceilings of the test bench win over the default and over a save", async () => {
     const initialize = vi.fn(() => () => undefined);
     const configureTestBenchLimits = vi.fn();

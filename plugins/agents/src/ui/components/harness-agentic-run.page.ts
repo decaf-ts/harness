@@ -25,11 +25,11 @@ import {
 } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
 import { AGENTIC_RUN_UPDATES, UPDATES_LIMITS } from "@decaf-ts/harness/shared";
+import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import type {
-  AgentProfileView,
   AgenticRunEventFrame,
   AgenticRunStatus,
   AgenticRunUsage,

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { AGENTS_SETTINGS_TABLE } from "../constants/tables.js";
 import { DEFAULT_AGENTS_SETTINGS } from "../settings.js";
 
@@ -15,6 +16,7 @@ import { DEFAULT_AGENTS_SETTINGS } from "../settings.js";
  * @category Plugins
  */
 @table(AGENTS_SETTINGS_TABLE)
+@uimodel("ngx-decaf-crud-form")
 @model()
 export class AgentsSettings extends Model {
   /** Shown in the plugin catalogue. */
@@ -27,40 +29,76 @@ export class AgentsSettings extends Model {
 
   /** Fixed id of the only row; always `agents`. */
   @pk()
+  @hidden()
   id!: string;
 
   /** How many levels a team run may delegate below its root. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.maxDepth.label",
+    helperText: "agents.settings.maxDepth.help",
+    type: "number",
+  })
   maxDepth!: number;
 
   /** How many children one agent may call in a team run. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.maxChildren.label",
+    helperText: "agents.settings.maxChildren.help",
+    type: "number",
+  })
   maxChildren!: number;
 
   /** How many turns one agent of a team run may take. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.maxSteps.label",
+    helperText: "agents.settings.maxSteps.help",
+    type: "number",
+  })
   maxSteps!: number;
 
   /** Tokens a team run may spend in total. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.maxTokens.label",
+    helperText: "agents.settings.maxTokens.help",
+    type: "number",
+  })
   maxTokens!: number;
 
   /** Output tokens a call gets when the agent sets none. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.maxOutputTokens.label",
+    helperText: "agents.settings.maxOutputTokens.help",
+    type: "number",
+  })
   maxOutputTokens!: number;
 
   /** Calls of the test bench each minute for an agent. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.testCalls.label",
+    helperText: "agents.settings.testCalls.help",
+    type: "number",
+  })
   testCalls!: number;
 
   /** Cost of the test bench each minute for an agent. */
   @required()
   @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.testSpend.label",
+    helperText: "agents.settings.testSpend.help",
+    type: "number",
+  })
   testSpend!: number;
 }

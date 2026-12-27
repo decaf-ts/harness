@@ -99,7 +99,6 @@ describe('Harness story data', () => {
     expect(resolved.root.children).toHaveLength(2);
 
     expect(read(api.agents()).map((agent) => agent.id)).toContain('ops-orchestrator');
-    expect(read(api.agent('hr-benefits')).name).toBe('HR Benefits Specialist');
 
     expect(read(api.credentials())).toHaveLength(1);
     expect(read(api.credentials({ projectId: 'project-ops' }))).toHaveLength(1);

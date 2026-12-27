@@ -93,10 +93,11 @@ export class AgentsSettingsService extends Service {
   /**
    * @description Save the given fields of the settings
    * @summary Refuses `400` a field that is unknown, of another type, out of its bounds or
-   * over the ceiling of the server, and stores nothing. The row is stored at the value that
-   * really holds (every field cut at the operator ceiling) and handed to the team runs and
-   * the test bench at once. `id` is accepted when it is the fixed id of the row, so the
-   * values `get` answered may be saved back whole.
+   * over the ceiling of the server, and stores nothing. The row keeps what was stored plus
+   * what changed, cut at the operator ceiling only when it is answered and handed over, so a
+   * choice made under a ceiling that came later is not lost. The effective values are handed
+   * to the team runs and the test bench at once. `id` is accepted when it is the fixed id of
+   * the row, so the values `get` answered may be saved back whole.
    * @param {unknown} patch - the fields to change.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @return {Promise<AgentsSettings>} the effective values after the save.
@@ -130,11 +131,14 @@ export class AgentsSettingsService extends Service {
       }
     }
     const saved = await this.change(async () => {
-      const next = effectiveAgentsSettings({
+      // What was there plus what changed is stored as it is: a choice over a ceiling the operator set
+      // later is kept and comes back when the ceiling is taken away. Only the answers and what is
+      // handed to the core are cut.
+      const next = new AgentsSettings({
         ...(await this.readOrCreate(...ctxArgs)),
         ...patch,
       });
-      return this.repo().update(new AgentsSettings(next), ...ctxArgs);
+      return this.repo().update(next, ...ctxArgs);
     });
     this.push(saved);
     log.info("Updated the agents settings", { fields: Object.keys(patch) });

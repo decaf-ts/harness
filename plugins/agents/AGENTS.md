@@ -35,13 +35,33 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`. Services take
   trailing contextual arguments and `logCtx`.
 - `src/ui/`: the agent screens, compiled from source and left out of the `tsc` build. `plugin.ts`
-  (`AgentsPlugin`), `shell.ts` (the light entry `@decaf-ts/harness-agents/ui/shell`) and
-  `public-api.ts` (`@decaf-ts/harness-agents/ui`).
-  `src/ui/components/` holds the agent library, editor, test bench and the hierarchy and run
-  pages; no route or slot draws these screens today.
+  (`AgentsPlugin`) declares the settings section `agents.settings` with the layout
+  `layout/AgentsTabsLayoutModel.ts` (tabs Agents and Limits; Team comes with slice 5), its texts
+  (`i18n/{en,pt}.json`, under `agents.*`) and the settings model `AgentsSettings` for the Limits
+  tab; `shell.ts` is the light entry (`@decaf-ts/harness-agents/ui/shell`), `public-api.ts` the
+  full one (`@decaf-ts/harness-agents/ui`).
+- `src/ui/layout/`: `AgentsLayoutModel` (tab Agents: heading, list on the left, pane on the right,
+  create window), `AgentsLimitsModel` (tab Limits: the cards "Team run" and "Test" through
+  `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`) and `AgentsTabsLayoutModel`.
+- `src/ui/components/`: `list` (agents grouped by department, search, keyboard tabs, states),
+  `pane` (header, form and save notice of the selected agent; header and status are parts of the
+  same component), `route` (provider and model pair, used by the page and by the reserves),
+  `create` (the New agent window) and `harness-agent-test-bench` (the old bench until slice 4
+  replaces it with `bench`), the hierarchy and run pages (slice 5 replaces them with `tree` and
+  `run`). No route draws the hierarchy or run pages today.
+- `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
+  selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`) and the saves
+  through `DcfHarnessSettingsSaveQueueService`, one key for each agent (`agent:<id>`), so a save
+  made for one agent lands in it. A refused change stays on screen until Retry; a `401` that asks
+  for an approval secret opens the approval question and sends the change again (the PIN goes
+  with one call, the configured credential stays for the page).
+- `src/ui/transport/`: `AGENTS_TRANSPORT` (`AgentsTransport`), the one place the screens reach the
+  server; the types are those of `@decaf-ts/harness/shared` and `src/shared/contracts.ts`.
+- `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button) and `AgentsSettingsHandler`
+  (`HarnessSettingsHandler` for the Limits cards: numbers converted, blank ones left out).
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses
   `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`,
-  `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
+  `@decaf-ts/harness-core/ui`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - A component follows `harness-ui-components`: template beside it, `theme.ts`, spec, README,
   `@Dynamic()` and an `ngx-decaf-harness-*` selector; its folder name never repeats the plugin
   name.
@@ -50,5 +70,6 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 
 Node tests of the server run with `npm --prefix plugins/agents run test:unit`. From the repository
 root: `npx vitest run tests/integration/server/agents-plugin.test.ts --reporter=verbose` (boots the
-server from the builds on disk: build this plugin first) and
-`npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts`.
+server from the builds on disk: build this plugin first),
+`npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts`
+and the screens with `npm run test:frontend -- '../../../plugins/agents/src/ui/**/*.spec.ts'`.

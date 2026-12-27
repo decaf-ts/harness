@@ -10,7 +10,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -20,7 +19,6 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -32,9 +30,9 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import type { AgentProfileView, AgentTestBenchResult } from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileView, AgentTestBenchResult } from "@decaf-ts/harness/shared";
+import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import type { IHarnessAgentTestBenchTheme } from "./theme";
 import { harnessAgentTestBenchTheme } from "./theme";
 
@@ -67,8 +65,7 @@ export class HarnessAgentTestBench implements IDecafComponent {
   readonly theme: IHarnessAgentTestBenchTheme = harnessAgentTestBenchTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
-  private readonly api = inject(HarnessUiApi);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly transport = inject(AGENTS_TRANSPORT);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -124,23 +121,17 @@ export class HarnessAgentTestBench implements IDecafComponent {
     return raw === null || raw === undefined ? "" : String(raw);
   }
 
-  run(): void {
+  async run(): Promise<void> {
     const agent = this.agent();
-    if (!agent) return;
+    if (!agent || this.busy()) return;
     this.busy.set(true);
     this.error.set(undefined);
-    this.api
-      .testAgent(agent.id, { input: this.input() })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.busy.set(false);
-          this.result.set(result);
-        },
-        error: (error: unknown) => {
-          this.busy.set(false);
-          this.error.set(harnessErrorMessage(error));
-        },
-      });
+    try {
+      this.result.set(await this.transport.test(agent.id, this.input()));
+    } catch (error: unknown) {
+      this.error.set(harnessErrorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

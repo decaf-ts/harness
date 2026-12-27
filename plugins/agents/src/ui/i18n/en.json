@@ -1,0 +1,149 @@
+{
+  "settings": {
+    "menu": {
+      "agents": "Agents"
+    },
+    "off": {
+      "about": {
+        "agents": "The agent roster, its settings page and the limits of team runs and of the test bench."
+      }
+    }
+  },
+  "agents": {
+    "title": "Agents",
+    "tabs": {
+      "agents": "Agents",
+      "team": "Team",
+      "limits": "Limits"
+    },
+    "new": "New agent",
+    "empty": "No agents yet",
+    "emptyHint": "Create an agent to say what it does, what it may use and the model it runs on.",
+    "noMatch": "No agent matches the search.",
+    "search": "Search agents",
+    "saving": "Saving…",
+    "list": {
+      "label": "Agents",
+      "department": {
+        "none": "No department"
+      }
+    },
+    "listState": {
+      "draft": "Draft",
+      "changed": "Changes to publish",
+      "published": "Version {{n}}"
+    },
+    "state": {
+      "draft": "Not published: runs use what is on the screen",
+      "changed": "Changes to publish: runs still use version {{n}}",
+      "published": "Version {{n}} is in use"
+    },
+    "group": {
+      "identity": "Identity",
+      "model": "Model",
+      "instructions": "Instructions",
+      "use": "What it may use",
+      "behaviour": "Behaviour"
+    },
+    "field": {
+      "name": "Name",
+      "role": "Role",
+      "description": "Description",
+      "descriptionHelp": "One line other agents read to decide when to call this one.",
+      "department": "Department",
+      "persona": "Persona",
+      "personaHelp": "The instructions of the agent. It is the start of the text every run receives.",
+      "approvalMode": "Approval mode",
+      "useMemory": "Use memory",
+      "useMemoryHelp": "Adds what the memory plugin keeps for this agent and offers its tools.",
+      "projectInstructions": "Project instructions",
+      "projectInstructionsHelp": "Adds the instruction files of the folder of the conversation to the text.",
+      "replyStyle": "Reply style",
+      "replyStyleHelp": "Conversational keeps answers short, in plain text, unless more is asked."
+    },
+    "model": {
+      "provider": "Provider",
+      "model": "Model",
+      "choose": "Choose a model",
+      "providerFirst": "Choose a provider first",
+      "default": "Default of the application ({{model}})",
+      "defaultNone": "Default of the application",
+      "missingOption": "{{name}} (no longer available)",
+      "noProvider": "No provider is configured, so this agent runs nowhere.",
+      "configure": "Open Settings > AI providers",
+      "effort": "Reasoning effort",
+      "effortAuto": "Automatic",
+      "maxTokens": "Output limit (tokens)",
+      "maxTokensHelp": "Most tokens one answer may have. Empty uses the limit of the server."
+    },
+    "approvalMode": {
+      "default": "Server default",
+      "agent": "Ask before each change",
+      "edits": "Write inside the workspace",
+      "auto": "Automatic",
+      "full": "Full access"
+    },
+    "replyStyle": {
+      "default": "Default",
+      "conversational": "Conversational"
+    },
+    "action": {
+      "publish": "Publish",
+      "cancel": "Cancel",
+      "create": "Create"
+    },
+    "actions": {
+      "menuNamed": "More actions for {{name}}"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete agent",
+      "text": "This deletes the agent and all of its versions. This cannot be undone.",
+      "confirm": "Delete",
+      "inTeam": "This agent is in {{teams}}. Remove it from the teams before deleting it."
+    },
+    "create": {
+      "title": "New agent",
+      "nameRequired": "A name is required."
+    },
+    "approval": {
+      "pin": "Confirmation PIN",
+      "token": "Approval credential",
+      "save": "Approve"
+    },
+    "limits": {
+      "teamRun": "Team run",
+      "test": "Test"
+    },
+    "settings": {
+      "maxDepth": {
+        "label": "Delegation depth",
+        "help": "How many levels a team run may delegate below its root."
+      },
+      "maxChildren": {
+        "label": "Children per agent",
+        "help": "How many agents one agent may call in a team run."
+      },
+      "maxSteps": {
+        "label": "Steps per agent",
+        "help": "How many turns one agent of a team run may take."
+      },
+      "maxTokens": {
+        "label": "Tokens of the run",
+        "help": "Tokens a team run may spend in total."
+      },
+      "maxOutputTokens": {
+        "label": "Output limit of a call",
+        "help": "Output tokens one call gets when the agent sets none."
+      },
+      "testCalls": {
+        "label": "Calls each minute",
+        "help": "Tests of one agent each minute."
+      },
+      "testSpend": {
+        "label": "Cost each minute",
+        "help": "Cost of the tests of one agent each minute."
+      }
+    }
+  }
+}

@@ -26,7 +26,13 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   `HARNESS__STUDIO__TESTBENCH__MAX_CALLS` and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`.
   `GET` answers the value that really holds (each field cut at its ceiling), so
   saving back what was read is accepted; a value over the bounds or over the
-  ceiling answers `400` naming the field. The effective values are handed to
+  ceiling answers `400` naming the field. What is stored is what was there plus
+  what changed: a choice made under a ceiling that is lowered later is kept and
+  comes back when the ceiling goes away; only the answers and the values handed
+  to the core are cut. An operator who had raised the test limits of the server
+  (`HARNESS__STUDIO__TESTBENCH__MAX_CALLS`, `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`)
+  now starts with the defaults of 30 calls and 5 of cost; the person may raise
+  them in the settings up to the values of those variables. The effective values are handed to
   `AgenticRunService.initialize` and `AgentProfileService.configureTestBenchLimits`
   at the start and after every save. The bounds, defaults and ceilings have one
   home in `@decaf-ts/harness-plugin-sdk/shared`, given out by `src/shared/agents`.
@@ -54,3 +60,25 @@ refused to a limited device (`403`).
 - A server boot with the core agent-profile, agentic-run, tool-registry and
   permission-preset services.
 - A configured LLM provider for a live team run or test.
+
+## Screens
+
+Settings > Agents (`/settings/agents`) is a section with tabs:
+
+- **Agents**: the list on the left (grouped by department, alphabetically, those with none last;
+  search over name, role, description and department; arrows, Home and End move between the tabs;
+  initials, name, role and state of publication) and the selected agent on the right. Every field
+  saves by itself through `AGENTS_TRANSPORT` and the one save queue of the settings, one key for
+  each agent. The header says which version runs, publishes (off when there is nothing to publish)
+  and deletes after a question that names the agent and its versions; an agent in a team is not
+  deleted and the refusal names the team. "New agent" opens a window that asks for name, role and
+  description and creates the agent with every tool and the default model, putting the focus in
+  its persona. A provider and model pair is saved only when it is whole; a provider not configured
+  says so and links to Settings > AI providers.
+- **Limits**: `AgentsSettings` in two cards, "Team run" and "Test", each read and saved through a
+  settings handler; a value over the bounds or over the operator ceiling shows the refusal in its
+  field.
+
+The tab Team, the windows (reserves, notes, tools, skills, versions, test) and the team run screen
+come with the following slices. The old hierarchy and run pages stay in `src/ui/components`
+without an address until then.

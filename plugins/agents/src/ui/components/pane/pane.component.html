@@ -1,0 +1,332 @@
+@if (part() === "header") {
+  @if (agent(); as agent) {
+    <div [class]="resolvedTheme().header + ' ' + className()" data-testid="agents-pane-header">
+      <span [class]="resolvedTheme().avatar" aria-hidden="true" data-testid="agents-pane-initials">{{ initials(agent.name) }}</span>
+      <div [class]="resolvedTheme().heading">
+        <h3 [class]="resolvedTheme().name" data-testid="agents-pane-name">{{ agent.name }}</h3>
+        <p [class]="resolvedTheme().stateText" [attr.data-state]="stateOf(agent)" data-testid="agents-state">
+          @switch (stateOf(agent)) {
+            @case ("changed") {
+              {{ "agents.state.changed" | translate: { n: agent.publishedRevision ?? 0 } }}
+            }
+            @case ("published") {
+              {{ "agents.state.published" | translate: { n: agent.publishedRevision ?? 0 } }}
+            }
+            @default {
+              {{ "agents.state.draft" | translate }}
+            }
+          }
+        </p>
+      </div>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="agents-publish"
+        [disabled]="!state.canPublish(agent)"
+        [ariaLabel]="publishLabel(agent)"
+        (clickEvent)="publish()"
+      >
+        @if (state.actionOf(agent.id).publishing) {
+          <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+        }
+        {{ "agents.action.publish" | translate }}
+      </ngx-decaf-button>
+      <div #menuAnchor>
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          color="medium"
+          size="small"
+          data-testid="agents-menu"
+          [ariaLabel]="'agents.actions.menuNamed' | translate: menuLabelParams()"
+          [ariaHasPopup]="'menu'"
+          [ariaExpanded]="menuOpen()"
+          [ariaControls]="uid() + '-menu'"
+          (clickEvent)="menuOpen.set(!menuOpen())"
+        >
+          <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+        </ngx-decaf-button>
+        <ngx-decaf-harness-menu
+          [open]="menuOpen()"
+          [anchor]="menuAnchor"
+          [uid]="uid() + '-menu'"
+          label="agents.actions.menuNamed"
+          [labelParams]="menuLabelParams()"
+          testId="agents"
+          [items]="menuItems()"
+          (selectEvent)="handleMenuItem($event)"
+          (closeEvent)="closeMenu()"
+        />
+      </div>
+    </div>
+
+    @if (state.approvalPrompt(); as prompt) {
+      <form
+        [class]="resolvedTheme().approval"
+        data-testid="agents-approval"
+        (submit)="$event.preventDefault(); submitApproval(prompt.secret)"
+      >
+        <label [for]="approvalId()" [class]="resolvedTheme().approvalLabel">
+          {{ (prompt.secret === "pin" ? "agents.approval.pin" : "agents.approval.token") | translate }}
+        </label>
+        @if (prompt.secret === "pin") {
+          <ngx-decaf-harness-pin #pinInput [name]="uid() + '-approval-pin'" [length]="prompt.pinLength"></ngx-decaf-harness-pin>
+        } @else {
+          <input
+            #tokenInput
+            [id]="approvalId()"
+            type="password"
+            autocomplete="off"
+            [class]="resolvedTheme().approvalInput"
+            data-testid="agents-approval-token"
+          />
+        }
+        <ngx-decaf-button type="submit" color="primary" size="small" data-testid="agents-approval-submit">
+          {{ "agents.approval.save" | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button type="button" fill="clear" size="small" data-testid="agents-approval-cancel" (clickEvent)="state.cancelApproval()">
+          {{ "agents.action.cancel" | translate }}
+        </ngx-decaf-button>
+      </form>
+    }
+
+    <ngx-decaf-harness-settings-delete-dialog
+      [open]="deleteOpen()"
+      (openChange)="deleteOpen.set($event)"
+      [busy]="deleting()"
+      title="agents.delete.title"
+      text="agents.delete.text"
+      [name]="agentName()"
+      confirmLabel="agents.delete.confirm"
+      (confirmEvent)="confirmDelete()"
+    />
+  }
+}
+
+@if (part() === "body") {
+  @if (agent(); as agent) {
+    <div [class]="resolvedTheme().body + ' ' + className()" data-testid="agents-pane-body">
+      <ngx-decaf-harness-settings-card title="agents.group.identity">
+        <ngx-decaf-harness-settings-item label="agents.field.name" [required]="true">
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-name'"
+            [name]="'name'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-name-input"
+            autocomplete="off"
+            [value]="text(agent, 'name')"
+            (changeEvent)="commitField('name', $event)"
+            (keydown.enter)="commitField('name', $event)"
+          ></ngx-decaf-input>
+          @if (fieldError("name"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-name">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.field.role">
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-role'"
+            [name]="'role'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-role-input"
+            autocomplete="off"
+            [value]="text(agent, 'role')"
+            (changeEvent)="commitField('role', $event)"
+            (keydown.enter)="commitField('role', $event)"
+          ></ngx-decaf-input>
+          @if (fieldError("role"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-role">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.field.department">
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-department'"
+            [name]="'department'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-department-input"
+            autocomplete="off"
+            [value]="text(agent, 'department')"
+            (changeEvent)="commitField('department', $event)"
+            (keydown.enter)="commitField('department', $event)"
+          ></ngx-decaf-input>
+          @if (fieldError("department"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-department">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.field.description" helperText="agents.field.descriptionHelp">
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-description'"
+            [name]="'description'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-description-input"
+            autocomplete="off"
+            [value]="text(agent, 'description')"
+            (changeEvent)="commitField('description', $event)"
+            (keydown.enter)="commitField('description', $event)"
+          ></ngx-decaf-input>
+          @if (fieldError("description"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-description">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card title="agents.group.model">
+        @if (state.modelsKnown() && !state.providers()?.length) {
+          <div [class]="resolvedTheme().notice" role="status" data-testid="agents-no-provider">
+            <p [class]="resolvedTheme().muted">{{ "agents.model.noProvider" | translate }}</p>
+            <a [class]="resolvedTheme().link" routerLink="/settings/providers" data-testid="agents-providers-link">
+              {{ "agents.model.configure" | translate }}
+            </a>
+          </div>
+        } @else {
+          <div [class]="resolvedTheme().inset">
+            <ngx-decaf-harness-agents-route
+              prefix="agents-main"
+              [provider]="text(agent, 'provider')"
+              [model]="text(agent, 'model')"
+              [providers]="state.providers()"
+              [defaultModel]="state.defaultModel()"
+              (pairChange)="patchPair($event)"
+            ></ngx-decaf-harness-agents-route>
+          </div>
+        }
+        <ngx-decaf-harness-settings-item label="agents.model.effort">
+          <ngx-decaf-select
+            [for]="uid() + '-effort'"
+            [name]="'reasoningEffort'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-effort-select"
+            [options]="effortOptions()"
+            [value]="text(agent, 'reasoningEffort')"
+            [placeholder]="'agents.model.effortAuto' | translate"
+            [translatable]="false"
+            (changeEvent)="patchField('reasoningEffort', textOf($event))"
+          ></ngx-decaf-select>
+          @if (fieldError("reasoningEffort"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-reasoningEffort">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.model.maxTokens" helperText="agents.model.maxTokensHelp">
+          <ngx-decaf-input
+            type="number"
+            [for]="uid() + '-max-tokens'"
+            [name]="'maxTokens'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-max-tokens-input"
+            min="1"
+            max="4096"
+            [value]="numberText(agent, 'maxTokens')"
+            (changeEvent)="commitMaxTokens($event)"
+            (keydown.enter)="commitMaxTokens($event)"
+          ></ngx-decaf-input>
+          @if (fieldError("maxTokens"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-maxTokens">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card title="agents.group.instructions">
+        <ngx-decaf-harness-settings-item label="agents.field.persona" helperText="agents.field.personaHelp" [required]="true">
+          <ngx-decaf-text-area
+            [rows]="10"
+            [for]="uid() + '-persona'"
+            [name]="'persona'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-persona-input"
+            [value]="text(agent, 'persona')"
+            (changeEvent)="commitField('persona', $event)"
+          ></ngx-decaf-text-area>
+          @if (fieldError("persona"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-persona">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card title="agents.group.use">
+        <ngx-decaf-harness-settings-item label="agents.field.approvalMode">
+          <ngx-decaf-select
+            [for]="uid() + '-approval-mode'"
+            [name]="'approvalMode'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-approval-select"
+            [options]="approvalOptions()"
+            [value]="text(agent, 'approvalMode')"
+            [placeholder]="'agents.approvalMode.default' | translate"
+            [translatable]="false"
+            (changeEvent)="patchField('approvalMode', textOf($event))"
+          ></ngx-decaf-select>
+          @if (fieldError("approvalMode"); as message) {
+            <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-approvalMode">{{ message }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.field.useMemory" helperText="agents.field.useMemoryHelp">
+          <ngx-decaf-checkbox
+            [name]="uid() + '-use-memory'"
+            [switcher]="true"
+            data-testid="agents-use-memory"
+            [checked]="switchOn(agent, 'useMemory')"
+            (changeEvent)="commitSwitch('useMemory', $event)"
+          ></ngx-decaf-checkbox>
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="agents.field.projectInstructions" helperText="agents.field.projectInstructionsHelp">
+          <ngx-decaf-checkbox
+            [name]="uid() + '-project-instructions'"
+            [switcher]="true"
+            data-testid="agents-project-instructions"
+            [checked]="switchOn(agent, 'projectInstructions')"
+            (changeEvent)="commitSwitch('projectInstructions', $event)"
+          ></ngx-decaf-checkbox>
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card title="agents.group.behaviour">
+        <ngx-decaf-harness-settings-item label="agents.field.replyStyle" helperText="agents.field.replyStyleHelp">
+          <ngx-decaf-select
+            [for]="uid() + '-reply-style'"
+            [name]="'replyStyle'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-reply-select"
+            [options]="replyOptions()"
+            [value]="text(agent, 'replyStyle')"
+            [placeholder]="'agents.replyStyle.default' | translate"
+            [translatable]="false"
+            (changeEvent)="patchField('replyStyle', textOf($event))"
+          ></ngx-decaf-select>
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+    </div>
+  }
+}
+
+@if (part() === "status") {
+  <div [class]="resolvedTheme().status + ' ' + className()" data-testid="agents-pane-status">
+    @if (agent(); as agent) {
+      <div role="status" data-testid="agents-save-state">
+        @if (state.saveOf(agent.id).saving) {
+          <p [class]="resolvedTheme().muted">{{ "agents.saving" | translate }}</p>
+        }
+      </div>
+      @if (state.saveOf(agent.id).error; as message) {
+        <ngx-decaf-alert
+          data-testid="agents-save-error"
+          color="danger"
+          [closable]="false"
+          [animated]="false"
+          [translatable]="false"
+          [message]="message"
+        >
+          <ngx-decaf-button type="button" fill="outline" color="danger" size="small" data-testid="agents-save-retry" (clickEvent)="state.retry(agent.id)">
+            {{ "settings.retry" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-alert>
+      }
+      @if (state.actionErrorOf(agent.id); as message) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-action-error">{{ message }}</p>
+      }
+    }
+  </div>
+}

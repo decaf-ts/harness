@@ -1,0 +1,36 @@
+/**
+ * @module harness-agents/ui/layout/AgentsTabsLayoutModel
+ * @description The agents section of the settings, with its tabs.
+ */
+import { model, type ModelArg } from "@decaf-ts/decorator-validation";
+import { uilayout } from "@decaf-ts/ui-decorators";
+import { DcfHarnessSettingsTabsComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
+import { AgentsLayoutModel } from "./AgentsLayoutModel";
+import { AgentsLimitsModel } from "./AgentsLimitsModel";
+
+/**
+ * @description Agents section: `main` the tabs, the first one the agents, the last the limits
+ * @class AgentsTabsLayoutModel
+ * @extends HarnessLayoutModel
+ */
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
+@model()
+export class AgentsTabsLayoutModel extends HarnessLayoutModel {
+  /** Read by the settings page: each tab draws its own title and frame. */
+  static readonly ownCard = true;
+  // Components drawn by name: listed here, the build keeps them.
+  static ngxProviders = [DcfHarnessSettingsTabsComponent];
+
+  constructor(args: ModelArg<AgentsTabsLayoutModel> = {}) {
+    super(args);
+  }
+
+  @uislot(DcfHarnessSettingsTabsComponent, {
+    tabs: [
+      { title: "agents.tabs.agents", layout: AgentsLayoutModel },
+      { title: "agents.tabs.limits", layout: AgentsLimitsModel },
+    ],
+  })
+  override main!: string;
+}

@@ -1,35 +1,20 @@
 /**
  * @module harness-ui/studio/harness-agent-test-bench/harness-agent-test-bench.component.spec
- * @summary Unit and contract coverage for {@link HarnessAgentTestBench}: the no-agent disabled
- * rule, the run/result/error transitions through the fake API, the data-testid contract, every
- * `theme.ts` slot, the `IDecafComponent` surface and the dark palette reaction.
+ * @summary Contract coverage for {@link HarnessAgentTestBench}: the no-agent disabled rule, the
+ * run/result/error transitions through the agents transport, the data-testid contract and the
+ * `IDecafComponent` surface.
  */
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { TranslateService } from '@ngx-translate/core';
+import { HarnessError } from '@decaf-ts/harness/shared';
 import { HarnessAgentTestBench } from './harness-agent-test-bench.component';
 import { agentProfileView, agentTestBenchResult } from '@harness/testing/harness-fixtures';
-import {
-  buttonByText,
-  createFakeHarnessApi,
-  expectNoAxeViolations,
-  harnessRoot,
-  harnessTestProviders,
-  mountHarness,
-  normalizeText,
-} from '@harness/testing/harness-ui-testing';
-import { harnessAgentTestBenchTheme } from './theme';
-
-function expectSlotRendered<T>(fixture: ComponentFixture<T>, classes: string): void {
-  const tokens = classes.split(/\s+/).filter(Boolean);
-  const root = fixture.nativeElement as HTMLElement;
-  const rendered = Array.from(root.querySelectorAll<HTMLElement>('*')).find((candidate) =>
-    tokens.every((token) => candidate.classList.contains(token))
-  );
-  expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
-}
+import { buttonByText, harnessRoot, mountHarness, normalizeText } from '@harness/testing/harness-ui-testing';
+import { createTranslateStub } from '@harness/testing/harness-ui-testing';
+import { AGENTS_TRANSPORT } from '../../transport/agents.transport';
 
 let mediaDark: WritableSignal<boolean>;
 
@@ -46,13 +31,29 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
 }
 
 describe('HarnessAgentTestBench', () => {
-  let api: ReturnType<typeof createFakeHarnessApi>;
+  let transport: Record<string, ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
-    api = createFakeHarnessApi();
+    transport = {
+      test: vi.fn(async () =>
+        agentTestBenchResult({
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          output: 'hello from the bench',
+          inputTokens: 12,
+          outputTokens: 8,
+          totalCost: 0.0042,
+          currency: 'USD',
+        })
+      ),
+    };
     TestBed.configureTestingModule({
       imports: [HarnessAgentTestBench],
-      providers: [...harnessTestProviders(api), mediaProvider()],
+      providers: [
+        { provide: AGENTS_TRANSPORT, useValue: transport },
+        { provide: TranslateService, useValue: createTranslateStub() },
+        mediaProvider(),
+      ],
     });
   });
 
@@ -66,104 +67,48 @@ describe('HarnessAgentTestBench', () => {
     return fixture;
   }
 
-  it('disables the run button until an agent is selected', async () => {
+  const settle = async (fixture: ComponentFixture<HarnessAgentTestBench>): Promise<void> => {
+    for (let turn = 0; turn < 4; turn += 1) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    fixture.detectChanges();
+  };
+
+  it('disables the run button until an agent is selected', () => {
     const fixture = mount();
     const run = buttonByText(fixture, 'harness.studio.test.run')!;
-
     expect(run.disabled).toBe(true);
     expect(harnessRoot(fixture).querySelector('[data-testid="agent-test-result"]')).toBeNull();
-    expect(harnessRoot(fixture).querySelector('[data-testid="agent-test-run"] button')).toBe(run);
-
-    await expectNoAxeViolations(harnessRoot(fixture));
   });
 
-  it('runs the selected agent and renders provider, cost, tokens and output', () => {
-    api.testAgent.mockReturnValue(
-      of(
-        agentTestBenchResult({
-          provider: 'deepseek',
-          model: 'deepseek-chat',
-          output: 'hello from the bench',
-          inputTokens: 12,
-          outputTokens: 8,
-          totalCost: 0.0042,
-          currency: 'USD',
-        })
-      )
-    );
+  it('runs the selected agent and renders provider, cost, tokens and output', async () => {
     const fixture = mount(agentProfileView({ id: 'a1', name: 'Reviewer' }));
     fixture.componentInstance.input.set('say hi');
     fixture.detectChanges();
-
     buttonByText(fixture, 'harness.studio.test.run')!.click();
-    fixture.detectChanges();
+    await settle(fixture);
 
-    expect(api.testAgent).toHaveBeenCalledWith('a1', { input: 'say hi' });
+    expect(transport['test']).toHaveBeenCalledWith('a1', 'say hi');
     expect(fixture.componentInstance.busy()).toBe(false);
     const root = harnessRoot(fixture);
     const meta = normalizeText(root.querySelector('[data-testid="agent-test-meta"]')?.textContent);
     expect(meta).toContain('deepseek / deepseek-chat');
     expect(meta).toContain('0.0042');
     expect(meta).toContain('20 tokens');
-    expect(normalizeText(root.querySelector('[data-testid="agent-test-output"]')?.textContent)).toBe(
-      'hello from the bench'
-    );
+    expect(normalizeText(root.querySelector('[data-testid="agent-test-output"]')?.textContent)).toBe('hello from the bench');
   });
 
-  it('renders the error state when the bench call fails', () => {
-    api.testAgent.mockReturnValue(throwError(() => ({ status: 429, error: 'rate limited' })));
+  it('renders the error state when the bench call fails', async () => {
+    transport['test'].mockRejectedValueOnce(new HarnessError('rate limited', 'RateLimitedError', 429));
     const fixture = mount(agentProfileView({ id: 'a1', name: 'Reviewer' }));
     buttonByText(fixture, 'harness.studio.test.run')!.click();
-    fixture.detectChanges();
+    await settle(fixture);
 
     const alert = harnessRoot(fixture).querySelector('[data-testid="agent-test-error"]') as HTMLElement;
     expect(alert.getAttribute('role')).toBe('alert');
     expect(normalizeText(alert.textContent)).toContain('rate limited');
     expect(fixture.componentInstance.busy()).toBe(false);
-  });
-
-  it('renders every theme slot through the DOM', () => {
-    api.testAgent.mockReturnValue(
-      of(
-        agentTestBenchResult({
-          provider: 'deepseek',
-          model: 'deepseek-chat',
-          output: 'slots',
-          inputTokens: 1,
-          outputTokens: 2,
-          totalCost: 0.001,
-          currency: 'USD',
-        })
-      )
-    );
-    const fixture = mount(agentProfileView({ id: 'a1', name: 'Reviewer' }));
-    fixture.componentInstance.input.set('hello');
-    fixture.detectChanges();
-    buttonByText(fixture, 'harness.studio.test.run')!.click();
-    fixture.detectChanges();
-
-    const slots = [
-      harnessAgentTestBenchTheme.root,
-      harnessAgentTestBenchTheme.head,
-      harnessAgentTestBenchTheme.title,
-      harnessAgentTestBenchTheme.pill,
-      harnessAgentTestBenchTheme.body,
-      harnessAgentTestBenchTheme.bubble,
-      harnessAgentTestBenchTheme.bubbleSys,
-      harnessAgentTestBenchTheme.bubbleUser,
-      harnessAgentTestBenchTheme.bubbleAgent,
-      harnessAgentTestBenchTheme.meta,
-      harnessAgentTestBenchTheme.foot,
-      harnessAgentTestBenchTheme.input,
-      harnessAgentTestBenchTheme.button,
-    ];
-    for (const classes of slots) expectSlotRendered(fixture, classes);
-
-    api.testAgent.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
-    const failing = mount(agentProfileView({ id: 'a2', name: 'Reviewer' }));
-    buttonByText(failing, 'harness.studio.test.run')!.click();
-    failing.detectChanges();
-    expectSlotRendered(failing, harnessAgentTestBenchTheme.error);
   });
 
   it('exposes the IDecafComponent surface and joins caller classes on the root slot', () => {

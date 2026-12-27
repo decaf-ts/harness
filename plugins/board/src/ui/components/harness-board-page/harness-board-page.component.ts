@@ -45,7 +45,8 @@ import {
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
-import type { AgentProfileView, BoardSourceDescriptor, BoardView, TaskPriority, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
+import type { BoardSourceDescriptor, BoardView, TaskPriority, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { IHarnessBoardPageTheme } from "./theme";
 import { harnessBoardPageTheme } from "./theme";
 

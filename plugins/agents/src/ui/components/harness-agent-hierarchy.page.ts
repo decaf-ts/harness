@@ -27,13 +27,13 @@ import type {
   AgentHierarchyNodeView,
   AgentHierarchyValidationIssue,
   AgentHierarchyView,
-  AgentProfileView,
   ResolvedAgentHierarchy,
   ResolvedAgentHierarchyNode,
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
 } from "@decaf-ts/harness-core/ui/common";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import {
   layoutAgentHierarchy,
   layoutAgentHierarchyNodes,

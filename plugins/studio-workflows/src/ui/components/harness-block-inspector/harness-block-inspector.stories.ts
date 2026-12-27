@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
 import { HarnessBlockInspector } from './harness-block-inspector.component';
-import { type AgentProfileView, type WorkflowBlock } from '@decaf-ts/harness-core/ui/common';
+import type { WorkflowBlock } from '@decaf-ts/harness-core/ui/common';
+import type { AgentProfileView } from '@decaf-ts/harness/shared';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { agentProfileView } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';

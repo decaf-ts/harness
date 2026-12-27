@@ -12,14 +12,12 @@
 import { map, of } from 'rxjs';
 import type { Observable } from 'rxjs';
 
+import type { AgentProfileVersionView, AgentProfileView, AgentTestBenchResult } from '@decaf-ts/harness/shared';
 import type {
   AgentHierarchyNodeView,
   AgentHierarchyView,
   AgenticRunView,
   AgenticSessionEvent,
-  AgentProfileVersionView,
-  AgentProfileView,
-  AgentTestBenchResult,
   BoardColumnView,
   BoardIntakeResult,
   BoardSourceDescriptor,
@@ -122,12 +120,6 @@ export type HarnessApiMethod =
   | 'deleteIntegration'
   | 'effectiveIntegration'
   | 'agents'
-  | 'agent'
-  | 'createAgent'
-  | 'updateAgent'
-  | 'publishAgent'
-  | 'agentVersions'
-  | 'testAgent'
   | 'workflows'
   | 'workflow'
   | 'createWorkflow'
@@ -1062,12 +1054,6 @@ export function createHarnessApi<S = HarnessApiStub>(
       )
     ),
     agents: spy(() => of([])),
-    agent: spy(() => of(agentProfileView({ id: 'agent-1', name: 'Agent' }))),
-    createAgent: spy(() => of(agentProfileView({ id: 'agent-1', name: 'Agent' }))),
-    updateAgent: spy(() => of(agentProfileView({ id: 'agent-1', name: 'Agent' }))),
-    publishAgent: spy(() => of(agentProfileVersion({ id: 'agent-1', agentProfileId: 'agent-1', revision: 1 }))),
-    agentVersions: spy(() => of([])),
-    testAgent: spy(() => of(agentTestBenchResult())),
     workflows: spy(() => of([])),
     workflow: spy(() => of(workflowView({ id: 'wf-1', name: 'Workflow' }))),
     createWorkflow: spy(() => of(workflowView({ id: 'wf-1', name: 'Workflow' }))),

@@ -42,11 +42,11 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
 import { UPDATES_LIMITS, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
 import { harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import { HarnessUiApi, type WorkflowValidationResponse } from "@decaf-ts/harness-core/ui/common";
 import {
   BLOCK_PALETTE,
-  type AgentProfileView,
   type BlockKind,
   type WorkflowBlock,
   type WorkflowDocument,

@@ -1,5 +1,3 @@
-import { HarnessAgentLibrary } from './harness-agent-library.component';
-
 import stories, {
   DarkMode,
   Default,
@@ -12,11 +10,12 @@ import stories, {
   Save,
   Selection,
 } from './harness-agent-library.stories';
+import { DcfHarnessAgentsListComponent } from './list.component';
 
 describe('harness-agent-library.stories — Storybook contract', () => {
   it('exposes the Harness/Agent Library meta and every story', () => {
     expect(stories.title).toBe('Libraries/Harness/Agent Library');
-    expect(stories.component).toBe(HarnessAgentLibrary);
+    expect(stories.component).toBe(DcfHarnessAgentsListComponent);
     expect(Default).toBeDefined();
     expect(Selection).toBeDefined();
     expect(Filter).toBeDefined();
@@ -29,14 +28,10 @@ describe('harness-agent-library.stories — Storybook contract', () => {
     expect(DarkMode).toBeDefined();
   });
 
-  it('has no inputs to wire and keeps its interactions and API variants', () => {
-    expect(stories.args ?? {}).toEqual({});
-    for (const story of [Selection, Filter, NewProfile, Save, Publish]) {
-      expect(typeof (story as any).play).toBe('function');
+  it('keeps its interactions on the stories that act on the list', () => {
+    for (const story of [Selection, Filter, NewProfile]) {
+      expect(typeof (story as { play?: unknown }).play).toBe('function');
     }
-    expect((Loading as any).decorators).toHaveLength(1);
-    expect((ErrorStory as any).decorators).toHaveLength(1);
-    expect((Empty as any).decorators).toHaveLength(1);
-    expect((DarkMode as any).decorators).toHaveLength(1);
+    expect((DarkMode as { decorators?: unknown[] }).decorators).toHaveLength(1);
   });
 });

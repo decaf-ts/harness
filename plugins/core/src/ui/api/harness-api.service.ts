@@ -1,13 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { AgentProfileView } from '@decaf-ts/harness/shared';
 import type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyView,
-  AgentProfileRequest,
-  AgentProfileVersionView,
-  AgentProfileView,
-  AgentTestBenchResult,
   AgenticCancelResult,
   AgenticRunRequest,
   AgenticRunView,
@@ -865,67 +862,6 @@ export class HarnessUiApi {
    */
   agents(): Observable<AgentProfileView[]> {
     return this.http.get<AgentProfileView[]>(this.url('/agents'));
-  }
-
-  /**
-   * @description Fetch an agent profile by id.
-   * @return {Observable<AgentProfileView>}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  agent(id: string): Observable<AgentProfileView> {
-    return this.http.get<AgentProfileView>(this.url(`/agents/${encodeURIComponent(id)}`));
-  }
-
-  /**
-   * @description Create an agent profile.
-   * @return {Observable<AgentProfileView>}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  createAgent(body: AgentProfileRequest): Observable<AgentProfileView> {
-    return this.http.post<AgentProfileView>(this.url('/agents'), body);
-  }
-
-  /**
-   * @description Patch an agent profile.
-   * @return {Observable<AgentProfileView>}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  updateAgent(id: string, body: AgentProfileRequest): Observable<AgentProfileView> {
-    return this.http.patch<AgentProfileView>(this.url(`/agents/${encodeURIComponent(id)}`), body);
-  }
-
-  /**
-   * @description Publish the current agent profile as a new version.
-   * @return {Observable<AgentProfileVersionView>}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  publishAgent(id: string): Observable<AgentProfileVersionView> {
-    return this.http.post<AgentProfileVersionView>(this.url(`/agents/${encodeURIComponent(id)}/publish`), {});
-  }
-
-  /**
-   * @description List published versions of an agent profile.
-   * @return {Observable<AgentProfileVersionView[]>}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  agentVersions(id: string): Observable<AgentProfileVersionView[]> {
-    return this.http.get<AgentProfileVersionView[]>(this.url(`/agents/${encodeURIComponent(id)}/versions`));
-  }
-
-  /**
-   * @description Run the test bench against an agent profile.
-   * @summary The body carries the prompt and optional model/provider overrides.
-   * @return {Observable<AgentTestBenchResult>}
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  testAgent(id: string, body: { input: string; model?: string; provider?: string }): Observable<AgentTestBenchResult> {
-    return this.http.post<AgentTestBenchResult>(this.url(`/agents/${encodeURIComponent(id)}/test`), body);
   }
 
   /**

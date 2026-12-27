@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
-import { HarnessAgentLibrary } from '@decaf-ts/harness-agents/ui';
 import { HarnessWorkflowCanvas } from './harness-workflow-canvas/harness-workflow-canvas.component';
 import { en, pt } from '@harness/testing/catalogs';
 import { createFakeHarnessApi, harnessTestProviders } from '@harness/testing/harness-ui-testing';
@@ -57,7 +56,7 @@ function text(fixture: ComponentFixture<unknown>): string {
 describe('harness.studio + harness.workflow i18n', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HarnessWorkflowCanvas, HarnessAgentLibrary],
+      imports: [HarnessWorkflowCanvas],
       providers: [
         ...harnessTestProviders(createFakeHarnessApi()),
         provideTranslateService(),
@@ -102,15 +101,5 @@ describe('harness.studio + harness.workflow i18n', () => {
     expect(rendered).toContain(EN['harness.workflow.title']);
     expect(rendered).toContain(EN['harness.workflow.palette.title']);
     expect(rendered).toContain(EN['harness.workflow.inspector.title']);
-  });
-
-  it('renders no raw studio key on the agent library', () => {
-    const fixture = mount(HarnessAgentLibrary);
-    const rendered = text(fixture);
-
-    expect(rendered).not.toContain('harness.studio.');
-    expect(rendered).toContain(EN['harness.studio.title']);
-    expect(rendered).toContain(EN['harness.studio.list.empty']);
-    expect(rendered).toContain(EN['harness.studio.test.title']);
   });
 });

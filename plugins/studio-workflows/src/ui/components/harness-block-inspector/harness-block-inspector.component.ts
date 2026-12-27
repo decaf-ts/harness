@@ -33,7 +33,8 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { AgentProfileView, WorkflowBlock } from "@decaf-ts/harness-core/ui/common";
+import type { WorkflowBlock } from "@decaf-ts/harness-core/ui/common";
+import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { IHarnessBlockInspectorTheme } from "./theme";
 import { harnessBlockInspectorTheme } from "./theme";
 

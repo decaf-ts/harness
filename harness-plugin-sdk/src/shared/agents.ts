@@ -196,7 +196,7 @@ export function agentsSettingCeiling(field: AgentsSettingField): number {
     ? agentsEnvCeiling(limit.ceilingEnv, limit.max)
     : limit.max;
   return isWholeAgentsSetting(field)
-    ? Math.max(0, Math.floor(configured))
+    ? Math.max(1, Math.floor(configured))
     : configured;
 }
 
