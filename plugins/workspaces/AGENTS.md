@@ -88,4 +88,12 @@
 
 ## Split view
 
-The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; `DcfHarnessPanesService` owns the focused pane and the address (`split`, `splitWorkspace`), and each pane has its own `DcfHarnessConversationService`. `HARNESS_WORKSPACE_PAGE` answers for the focused pane outside a chat and for the pane's own conversation inside a chat.
+The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; each pane has its own `DcfHarnessConversationService`, and `DcfHarnessPanesService` owns the rest:
+
+- **Address** (`split`, `splitWorkspace`): `goTo` of a pane and what opens or closes one end in one writer, which gives back its failure. `workspaceChanged` writes no address.
+- **Rest**: the pane with the focus always has its objects. The other has them while the page is on screen and has room for two; otherwise it is only its address, follows nothing and asks nothing. The component only tells whether there is room.
+- **What is not sent** is kept before a pane rests, closes, or is drawn again on the page of another workspace (`suspend`). The chat of a pane is not made again when the other opens or closes.
+- **A conversation or a workspace that is gone** goes once to the panes (`forgetSession`, `forgetWorkspace`), never to each conversation. With two, its pane closes, also at rest, and what was not sent goes to the new conversation of that workspace, with a notice.
+- **On screen** is decided by the workspace of the first pane (`firstWorkspaceId`), the one of the path, for both chats and for `leaveWorkspaceGuard`.
+
+`HARNESS_WORKSPACE_PAGE` answers for the focused pane outside a chat and for the pane's own conversation inside a chat.

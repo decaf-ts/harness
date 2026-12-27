@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
-import { WorkspaceService } from './workspace.service';
+import { DcfHarnessPanesService } from './panes.service';
 import { registerRightPanelLeaveGuard } from '@decaf-ts/harness-side-panel/ui/registry';
 import { leaveWorkspaceGuard } from './leave-workspace.guard';
 
@@ -19,7 +19,7 @@ describe('leaveWorkspaceGuard', () => {
           { path: 'workspace/:workspaceId', component: TestPageComponent, canDeactivate: [leaveWorkspaceGuard], runGuardsAndResolvers: 'paramsChange' },
           { path: 'settings', component: TestPageComponent },
         ]),
-        { provide: WorkspaceService, useValue: { activeWorkspaceId } },
+        { provide: DcfHarnessPanesService, useValue: { firstWorkspaceId: activeWorkspaceId } },
       ],
     });
     const router = TestBed.inject(Router);

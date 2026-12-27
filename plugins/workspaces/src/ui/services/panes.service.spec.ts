@@ -99,20 +99,15 @@ describe('DcfHarnessPanesService', () => {
     expect(insert.draftScope()).toBe('ws-3');
   });
 
-  it('C28 a pane out of the screen costs nothing', async () => {
-    const page = TestBed.inject(WorkspaceService);
+  it('a pane without room rests, and is back with its conversation', async () => {
     const panes = TestBed.inject(DcfHarnessPanesService);
-    page.workspaces.set([{ workspaceId: 'ws-1', title: 'Workspace one' }] as never);
-    const first = panes.focused();
-    first.activeWorkspaceId.set('ws-1');
-    first.activeSessionId.set('one');
-    await panes.openSplit('two', undefined, 'ws-1');
-    const secondInjector = panes.injectorAt(1);
-    await panes.focusPane(0);
-    panes.markDrawn(1, false);
-    expect(panes.paneInfos()[1].hasObjects).toBe(false);
-    expect(secondInjector.destroyed).toBe(true);
-    panes.markDrawn(1, true);
-    expect(panes.injectorAt(1)).toBeTruthy();
+    await panes.applyAddress({ workspaceId: 'ws-1', sessionId: 'one', split: 'two', splitWorkspace: 'ws-2' });
+    await panes.focusPane(1);
+    const injector = panes.injectorAt(0);
+    panes.setRoom(false);
+    expect(panes.paneInfos()[0]).toMatchObject({ workspaceId: 'ws-1', sessionId: 'one', hasObjects: false });
+    expect(injector.destroyed).toBe(true);
+    panes.setRoom(true);
+    expect(panes.conversationAt(0).activeSessionId()).toBe('one');
   });
 });

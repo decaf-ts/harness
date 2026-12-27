@@ -2,14 +2,14 @@
  * @module harness-workspaces/ui/components/panes/testing
  * @description The Workspace page for the specs: real services, chats, router and page stack over a false server.
  */
-import { Component, ElementRef, signal } from '@angular/core';
+import { ElementRef, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, RouteReuseStrategy, provideRouter } from '@angular/router';
-import { IonRouterOutlet, IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
+import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { vi } from 'vitest';
-import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
+import { HARNESS_CHAT_ENGINE, provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
 import {
   DcfHarnessComposerInsertService,
   HARNESS_PROVIDERS_API,
@@ -19,6 +19,7 @@ import {
   HarnessPreferencesService,
 } from '@decaf-ts/harness-core/ui/common';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
+import { TestAppComponent, TestHomeComponent } from '@harness/testing/app-outlet';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { leaveWorkspaceGuard } from '../../services/leave-workspace.guard';
 import { DcfHarnessPanesService } from '../../services/panes.service';
@@ -34,18 +35,6 @@ export interface PageRun {
   end(): void;
 }
 
-@Component({
-  selector: 'ngx-test-workspace-page',
-  standalone: true,
-  imports: [DcfHarnessWorkspacesPanesComponent],
-  template: '<ngx-decaf-harness-workspaces-panes />',
-})
-class PageComponent {}
-@Component({ selector: 'ngx-test-home', standalone: true, template: '<p>home</p>' })
-class HomeComponent {}
-@Component({ selector: 'ngx-test-app', standalone: true, imports: [IonRouterOutlet], template: '<ion-router-outlet />' })
-class AppComponent {}
-
 /** Conversations of the false server: `a`, `b` and `c` in `w1`, `x` and `y` in `w2`. */
 const SESSIONS = [['a', 'w1'], ['b', 'w1'], ['c', 'w1'], ['x', 'w2'], ['y', 'w2']].map(([sessionId, workspaceId]) => ({
   sessionId,
@@ -54,6 +43,10 @@ const SESSIONS = [['a', 'w1'], ['b', 'w1'], ['c', 'w1'], ['x', 'w2'], ['y', 'w2'
   createdAt: 1,
   updatedAt: 1,
 }));
+
+/** What an element measures: nothing without a box of its own (`contents`) or on a page left behind. */
+const widthOf = (element: Element, region: number): number =>
+  element.classList.contains('contents') || element.closest('.ion-page-hidden') ? 0 : region;
 
 /** The page under test; make one for each case and {@link WorkspacePage.close} it. */
 export class WorkspacePage {
@@ -68,11 +61,44 @@ export class WorkspacePage {
   router!: Router;
   page!: WorkspaceService;
   panes!: DcfHarnessPanesService;
-  private fixture!: ComponentFixture<AppComponent>;
+  /** Width of the region of the conversations; what observes an element hears of a change in {@link settle}. */
+  region = 1000;
+  private readonly observers = new Set<{ tell(): void }>();
+  private fixture?: ComponentFixture<TestAppComponent>;
 
   constructor() {
     localStorage.clear();
     sessionStorage.clear();
+    const observers = this.observers;
+    const measure = (element: Element): number => widthOf(element, this.region);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly told = new Map<Element, number | undefined>();
+        constructor(private readonly callback: (entries: unknown[]) => void) {
+          observers.add(this);
+        }
+        observe(element: Element): void {
+          this.told.set(element, undefined);
+        }
+        unobserve(element: Element): void {
+          this.told.delete(element);
+        }
+        disconnect(): void {
+          this.told.clear();
+          observers.delete(this);
+        }
+        /** Tells the width of each element observed, once for each value it has. */
+        tell(): void {
+          for (const [target, last] of [...this.told]) {
+            const width = measure(target);
+            if (width === last) continue;
+            this.told.set(target, width);
+            this.callback([{ target, contentRect: { width } }]);
+          }
+        }
+      }
+    );
     const none = async () => [];
     const known: any = {
       listWorkspaces: async () => [
@@ -125,18 +151,18 @@ export class WorkspacePage {
       source = vi.fn();
     }
     TestBed.configureTestingModule({
-      imports: [AppComponent, TranslateModule.forRoot()],
+      imports: [TestAppComponent, TranslateModule.forRoot()],
       providers: [
         provideIonicAngular(),
         { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
         provideRouter([
           {
             path: 'workspace/:workspaceId',
-            component: PageComponent,
+            component: DcfHarnessWorkspacesPanesComponent,
             canDeactivate: [leaveWorkspaceGuard],
             runGuardsAndResolvers: 'paramsChange',
           },
-          { path: 'home', component: HomeComponent },
+          { path: 'home', component: TestHomeComponent },
         ]),
         Transport,
         Commands,
@@ -179,7 +205,7 @@ export class WorkspacePage {
         },
       ],
     });
-    this.fixture = TestBed.createComponent(AppComponent);
+    this.fixture = TestBed.createComponent(TestAppComponent);
     this.fixture.autoDetectChanges(true);
     document.body.appendChild(this.fixture.nativeElement);
     this.router = TestBed.inject(Router);
@@ -200,19 +226,22 @@ export class WorkspacePage {
 
   /** Ends the application. */
   close(): void {
-    this.fixture.destroy();
-    this.fixture.nativeElement.remove();
+    this.fixture?.destroy();
+    this.fixture?.nativeElement.remove();
     TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
   }
 
   /** Lets the page, the router and the timers of a click go on. */
   async settle(rounds = 10): Promise<void> {
     for (let round = 0; round < rounds; round += 1) {
       TestBed.tick();
+      for (const observer of [...this.observers]) observer.tell();
       await new Promise((resolve) => setTimeout(resolve, 8));
     }
   }
 
+  /** The address. */
   get url(): string {
     return this.router.url;
   }
@@ -222,6 +251,7 @@ export class WorkspacePage {
     return [...document.querySelectorAll<HTMLElement>('ngx-decaf-harness-workspaces-panes')].at(-1) ?? document.body;
   }
 
+  /** An element of the page on screen, or `null`. */
   find<T extends HTMLElement = HTMLElement>(selector: string): T | null {
     return this.root.querySelector<T>(selector);
   }
@@ -248,15 +278,18 @@ export class WorkspacePage {
     );
   }
 
-  /** What each conversation said, by pane. */
+  /** What is in the transcript of a pane, as `role:text`. */
   said(index: number): string[] {
-    return this.panes.injectorAt(index).get(AgentChatService).messages().map((entry) => `${entry.role}:${entry.content}`);
+    const { messages } = this.panes.injectorAt(index).get(HARNESS_CHAT_ENGINE).transcript()!;
+    return messages.map(({ role, parts }) => `${role}:${parts.map((part) => (part.type === 'text' ? part.text : '')).join('')}`);
   }
 
+  /** What was sent to one conversation. */
   runsOf(sessionId: string): PageRun[] {
     return this.runs.filter((run) => run.sessionId === sessionId);
   }
 
+  /** Writes in a composer, in place of what is there. */
   async type(index: number, text: string): Promise<void> {
     const area = this.area(index);
     area.value = text;
@@ -264,6 +297,7 @@ export class WorkspacePage {
     await this.settle(4);
   }
 
+  /** Writes in a composer and sends it. */
   async send(index: number, text: string): Promise<void> {
     await this.type(index, text);
     this.area(index).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
@@ -280,6 +314,7 @@ export class WorkspacePage {
     await this.settle(4);
   }
 
+  /** Presses a control of the page. */
   async click(element: Element | null | undefined): Promise<void> {
     (element as HTMLElement).click();
     await this.settle(8);

@@ -1,9 +1,14 @@
 # DcfHarnessWorkspacesPanesComponent
 
-Selector `ngx-decaf-harness-workspaces-panes`. Draws the conversations of the Workspace page,
-one with `display: contents` alone or two side by side with a heading strip, close buttons and a
-`ShellResizeHandleComponent` divider. Below 721 px only the focused pane is drawn and its heading
-offers the other one. The pointer and keyboard focus give a pane the focus on capture. The
-component tells `DcfHarnessPanesService` which panes are drawn so a resting pane keeps no injector,
-no follower and no timer. It owns `HARNESS_PANES_CHAT`, defaulting to
-`DcfHarnessWorkspacesChatComponent`, so a test may replace the chat drawn in each pane.
+Selector `ngx-decaf-harness-workspaces-panes`. Draws the conversations of the Workspace page: one alone, where every
+wrapper is `display: contents`, or two side by side with a heading for each and a `ShellResizeHandleComponent` divider.
+
+- The chat of a pane is always in the same place of the template, tracked by the id of the pane: opening or closing the
+  other never makes it again.
+- `DcfHarnessPanesService` says which panes there are and which one rests; this component only tells it whether the region
+  has room for two (721 px). The width is the one of the inner element: the host has no box and measures 0.
+- Until the region is measured each pane takes half. The least for each is 360 px.
+- The pointer and the keyboard give a pane the focus on the capture phase. `Ctrl+Alt+W` (`Cmd+Ctrl+W` on a Mac) closes the
+  one with the focus, and the composer that stays takes the keyboard.
+
+Specs: `one-pane.spec.ts` and `panes.component.spec.ts`, over the real services, chats, router and page stack of `testing.ts`.

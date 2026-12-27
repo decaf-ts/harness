@@ -79,7 +79,8 @@
         "close": "Close pane",
         "closeHint": "Close pane (Ctrl+Alt+W)",
         "showOther": "Show the other pane",
-        "resize": "Resize panes"
+        "resize": "Resize panes",
+        "unsentKept": "What you had not sent is in the new conversation of {workspace}."
       }
     },
     "sessionsList": {

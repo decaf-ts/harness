@@ -34,7 +34,8 @@ import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor } from '@decaf
 import { filter } from 'rxjs';
 import { errorMessageOf, localStorageOrNull } from '../helpers/workspace-browser';
 import { DcfHarnessDraftsService } from './drafts.service';
-import { DcfHarnessPanesService, workspaceIdOfRoute } from './panes.service';
+import { DcfHarnessPanesService, routeSelectionOf, workspaceIdOfRoute } from './panes.service';
+import type { DcfHarnessRouteSelection } from './panes.service';
 import type { Signal, WritableSignal } from '@angular/core';
 
 export type { WorkspaceLiveFrame } from '@decaf-ts/harness-core/ui/common';
@@ -254,18 +255,19 @@ export class WorkspaceService implements HarnessWorkspacePage {
       )
       .subscribe(() => {
         if (this.isWorkspaceUrl(this.router.url)) this.syncFromRoute();
+        else this.panes.leavePage();
       });
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
-      const conversations = this.panes.liveConversations();
-      const all = conversations.length ? conversations : [this.panes.focused()];
-      if (notice.type === 'session-removed') for (const entry of all) entry.forgetArchivedSession(notice.sessionId);
-      if (notice.type === 'session-deleted') for (const entry of [...all]) entry.forgetDeletedSession(notice.sessionId);
+      if (notice.type === 'session-removed') this.forgetArchivedSession(notice.sessionId);
+      if (notice.type === 'session-deleted') this.forgetDeletedSession(notice.sessionId);
       if (notice.type === 'session-title') void this.refreshSessionTitle(notice.sessionId);
-      if (notice.type === 'workspace-removed') for (const entry of [...all]) entry.handleWorkspaceRemoved(notice.workspaceId);
-      if (notice.type === 'session-live' && notice.running) for (const entry of all) entry.turnBeganElsewhere(notice.sessionId);
-      if (notice.type === 'session-goal' && notice.sessionId === this.activeSessionId()) {
-        void this.panes.focused().refreshGoal(notice.sessionId);
+      if (notice.type === 'workspace-removed') this.panes.forgetWorkspace(notice.workspaceId);
+      for (const conversation of this.panes.liveConversations()) {
+        if (notice.type === 'session-live' && notice.running) conversation.turnBeganElsewhere(notice.sessionId);
+        if (notice.type === 'session-goal' && notice.sessionId === conversation.activeSessionId()) {
+          void conversation.refreshGoal(notice.sessionId);
+        }
       }
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
@@ -298,12 +300,12 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   /** Switches the active workspace of the focused pane. */
   async selectWorkspace(workspaceId: string, moveDraft = false): Promise<void> {
-    await this.panes.selectWorkspace(workspaceId, moveDraft);
+    await this.panes.focused().selectWorkspace(workspaceId, moveDraft);
   }
 
   /** Starts a fresh session in the focused pane. */
   async newSession(): Promise<void> {
-    await this.panes.newSession();
+    await this.panes.focused().newSession();
   }
 
   /** Opens a session in the focused pane, or focuses the pane that already shows it. */
@@ -333,12 +335,12 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   /** Drops what an archived conversation leaves behind in this page. */
   forgetArchivedSession(sessionId: string): void {
-    this.panes.focused().forgetArchivedSession(sessionId);
+    this.panes.forgetSession(sessionId, false);
   }
 
   /** Drops a conversation that is gone for good from the list and the page. */
   forgetDeletedSession(sessionId: string): void {
-    this.panes.focused().forgetDeletedSession(sessionId);
+    this.panes.forgetSession(sessionId, true);
   }
 
   /** Sets the worktree choice of the open new conversation of the focused pane. */
@@ -625,7 +627,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
    */
   async applyRouteSelection(): Promise<void> {
     if (!this.isWorkspaceUrl(this.router.url)) return;
-    const { workspaceId, sessionId } = this.routeSelection();
+    const selection = this.routeSelection();
+    const { workspaceId } = selection;
     if (!workspaceId) {
       await this.router.navigateByUrl('/home');
       return;
@@ -638,13 +641,13 @@ export class WorkspaceService implements HarnessWorkspacePage {
       this.workspacesLoaded &&
       this.workspaces().length > 0 &&
       !this.workspaceListed(workspaceId) &&
-      (this.activeWorkspaceId() !== workspaceId ||
+      (this.panes.firstWorkspaceId() !== workspaceId ||
         !this.listedWorkspaceIds.has(workspaceId))
     ) {
       await this.redirectUnknownWorkspace(workspaceId);
       return;
     }
-    await this.panes.applyAddress({ ...(this.routeSelection() as Record<string, unknown>), workspaceId, sessionId } as never);
+    await this.panes.applyAddress(selection);
   }
 
   private async redirectUnknownWorkspace(workspaceId: string): Promise<void> {
@@ -670,25 +673,9 @@ export class WorkspaceService implements HarnessWorkspacePage {
     }
   }
 
-  /** Current route workspace parameter and `sessionId` query parameter. */
-  routeSelection(): {
-    workspaceId: string | null;
-    sessionId: string | null;
-    split: string | null;
-    splitWorkspace: string | null;
-  } {
-    const tree = this.router.parseUrl(this.router.url);
-    const params = tree.queryParams ?? {};
-    const text = (name: string): string | null => {
-      const value = params[name];
-      return typeof value === 'string' && value.length > 0 ? value : null;
-    };
-    return {
-      workspaceId: this.routeWorkspaceId(),
-      sessionId: text('sessionId'),
-      split: text('split'),
-      splitWorkspace: text('splitWorkspace'),
-    };
+  /** What the address says: the first pane and, with a split, the second. */
+  routeSelection(): Required<DcfHarnessRouteSelection> {
+    return { ...routeSelectionOf(this.router), workspaceId: this.routeWorkspaceId() };
   }
 
   /** Reads `workspaceId` from the activated route tree. */

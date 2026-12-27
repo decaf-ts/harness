@@ -62,6 +62,7 @@ describe("the split of one conversation", () => {
       "harness.workspace.split.closeHint",
       "harness.workspace.split.showOther",
       "harness.workspace.split.resize",
+      "harness.workspace.split.unsentKept",
       "harness.sessionsList.session.splitView",
     ];
     const readKey = (doc: Record<string, unknown>, key: string): unknown =>

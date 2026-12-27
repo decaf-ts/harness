@@ -1,71 +1,57 @@
-@if (count() === 1) {
-  <ng-container [ngComponentOutlet]="chat" [ngComponentOutletEnvironmentInjector]="injectorAt(0)" />
-} @else if (both()) {
-  <div [class]="theme.root" data-testid="workspace-panes" data-count="2">
-    <section
-      role="region"
-      [class]="theme.pane"
-      [ngStyle]="{ width: firstWidth() + 'px', flex: '0 0 ' + firstWidth() + 'px' }"
-      [attr.aria-label]="titleOf(0)"
-      [attr.aria-current]="focusedIndex() === 0 ? 'true' : null"
-      [attr.data-pane-index]="0"
-      data-testid="workspace-pane-0"
+<div #region [class]="two() ? theme.root : theme.alone" [attr.data-testid]="two() ? 'workspace-panes' : null">
+  @for (pane of drawn(); track pane.id) {
+    <div
+      [class]="two() ? theme.pane : theme.alone"
+      [ngStyle]="two() ? { 'flex-grow': shareOf(pane.index) } : null"
+      [attr.role]="two() ? 'region' : null"
+      [attr.aria-label]="two() ? pane.title : null"
+      [attr.aria-current]="two() && pane.focused ? 'true' : null"
+      [attr.data-pane-index]="pane.index"
     >
-      <div [class]="theme.heading + ' ' + (focusedIndex() === 0 ? theme.headingFocused : theme.headingOther)">
-        <span [class]="theme.title + ' ' + (focusedIndex() === 0 ? theme.titleFocused : theme.titleOther)" data-testid="workspace-pane-title-0">{{ titleOf(0) }}</span>
-        <button type="button" [class]="theme.close" [attr.aria-label]="closeLabel(0)" [attr.title]="closeHint()" [attr.data-testid]="'workspace-pane-close-0'" (click)="closePane(0)"><span aria-hidden="true">×</span></button>
-      </div>
-      <div [class]="theme.body">
-        <ng-container [ngComponentOutlet]="chat" [ngComponentOutletEnvironmentInjector]="injectorAt(0)" />
-      </div>
-    </section>
-    <div [class]="theme.divider" data-testid="workspace-panes-divider">
-      <ngx-decaf-harness-resize-handle
-        edge="end"
-        [value]="firstWidth()"
-        [min]="minWidth"
-        [max]="maxWidth()"
-        [step]="16"
-        [label]="text('harness.workspace.split.resize')"
-        (valueChange)="handleResize($event)"
-      />
-    </div>
-    <section
-      role="region"
-      [class]="theme.pane"
-      [ngStyle]="{ width: secondWidth() + 'px', flex: '1 1 ' + secondWidth() + 'px' }"
-      [attr.aria-label]="titleOf(1)"
-      [attr.aria-current]="focusedIndex() === 1 ? 'true' : null"
-      [attr.data-pane-index]="1"
-      data-testid="workspace-pane-1"
-    >
-      <div [class]="theme.heading + ' ' + (focusedIndex() === 1 ? theme.headingFocused : theme.headingOther)">
-        <span [class]="theme.title + ' ' + (focusedIndex() === 1 ? theme.titleFocused : theme.titleOther)" data-testid="workspace-pane-title-1">{{ titleOf(1) }}</span>
-        <button type="button" [class]="theme.close" [attr.aria-label]="closeLabel(1)" [attr.title]="closeHint()" [attr.data-testid]="'workspace-pane-close-1'" (click)="closePane(1)"><span aria-hidden="true">×</span></button>
-      </div>
-      <div [class]="theme.body">
-        <ng-container [ngComponentOutlet]="chat" [ngComponentOutletEnvironmentInjector]="injectorAt(1)" />
-      </div>
-    </section>
-  </div>
-} @else {
-  <section
-    role="region"
-    [class]="theme.pane"
-    [attr.aria-label]="titleOf(singleIndex())"
-    [attr.aria-current]="'true'"
-    [attr.data-pane-index]="singleIndex()"
-    data-testid="workspace-pane-narrow"
-  >
-    <div [class]="theme.heading + ' ' + theme.headingFocused">
-      <span [class]="theme.title + ' ' + theme.titleFocused" data-testid="workspace-pane-title-narrow">{{ titleOf(singleIndex()) }}</span>
-      @if (narrow()) {
-        <button type="button" [class]="theme.showOther" [attr.title]="text('harness.workspace.split.showOther')" [attr.aria-label]="text('harness.workspace.split.showOther')" data-testid="workspace-panes-show-other" (click)="showOther()"><span aria-hidden="true">▥</span></button>
-        <button type="button" [class]="theme.close" [attr.aria-label]="closeLabel(singleIndex())" [attr.title]="closeHint()" [attr.data-testid]="'workspace-pane-close-' + singleIndex()" (click)="closePane(singleIndex())"><span aria-hidden="true">×</span></button>
+      @if (two()) {
+        <div [class]="theme.heading">
+          <span [class]="pane.focused ? theme.titleFocused : theme.titleOther">{{ pane.title }}</span>
+          @if (narrow()) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.action"
+              [ariaLabel]="text('harness.workspace.split.showOther')"
+              [attr.title]="text('harness.workspace.split.showOther')"
+              data-testid="workspace-panes-show-other"
+              (clickEvent)="showOther()"
+            >
+              <ngx-decaf-icon name="layout-columns" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.action"
+            [ariaLabel]="text('harness.workspace.split.close') + ': ' + pane.title"
+            [attr.title]="text('harness.workspace.split.closeHint')"
+            [attr.data-testid]="'workspace-pane-close-' + pane.index"
+            (clickEvent)="closePane(pane.index)"
+          >
+            <ngx-decaf-icon name="x" [size]="12" aria-hidden="true" />
+          </ngx-decaf-button>
+        </div>
       }
+      <div [class]="two() ? theme.body : theme.alone">
+        <ng-container [ngComponentOutlet]="chat" [ngComponentOutletEnvironmentInjector]="pane.injector" />
+      </div>
     </div>
-    <div [class]="theme.body">
-      <ng-container [ngComponentOutlet]="chat" [ngComponentOutletEnvironmentInjector]="injectorAt(singleIndex())" />
-    </div>
-  </section>
-}
+    @if ($first && !$last) {
+      <div [class]="theme.divider" data-testid="workspace-panes-divider">
+        <ngx-decaf-harness-resize-handle
+          edge="end"
+          [value]="firstWidth()"
+          [min]="minWidth"
+          [max]="maxWidth()"
+          [label]="text('harness.workspace.split.resize')"
+          (valueChange)="handleResize($event)"
+        />
+      </div>
+    }
+  }
+</div>

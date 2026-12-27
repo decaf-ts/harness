@@ -1,172 +1,116 @@
 /**
  * @module harness-workspaces/ui/components/panes
  * @description Split panes of the Workspace page: one or two conversations side by side.
- * @summary Draws the focused conversation alone with `display: contents` when there is one pane,
- * or two panes with equal halves, a heading strip and a divider when there are two and the region
- * is at least 721 px wide. The pointer and keyboard focus give a pane the focus on the capture
- * phase. Below 721 px only the focused pane is drawn and its heading offers the other one.
+ * @summary Draws the chat of each pane that does not rest, always in the same place of the template, so
+ * opening or closing the other never makes it again. Alone, a pane is only wrappers without a box. With two
+ * there are headings and a divider; without room for two the pane with the focus stays and its heading offers
+ * the other. The pointer and the keyboard give a pane the focus on the capture phase.
  */
-import { CommonModule, NgComponentOutlet, NgStyle } from '@angular/common';
+import { NgComponentOutlet, NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
-  InjectionToken,
   Component,
   DestroyRef,
   ElementRef,
-  HostListener,
-  OnInit,
   afterNextRender,
   computed,
-  effect,
   inject,
-  Injector,
+  linkedSignal,
   signal,
-  untracked,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Dynamic, NgxTranslateService } from '@decaf-ts/for-angular';
-import { ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
+import { DcfButtonComponent, DcfIconComponent, Dynamic, NgxTranslateService } from '@decaf-ts/for-angular';
+import { DcfHarnessComposerInsertService, ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessPanesService } from '../../services/panes.service';
 import { DcfHarnessWorkspacesChatComponent } from '../chat/chat.component';
 import { harnessWorkspacesPanesTheme } from './theme';
 import type { IHarnessWorkspacesPanesTheme } from './theme';
-import type { Type } from '@angular/core';
 
-/** Component drawn for each pane; tests may replace it with a small stand-in. */
-export const HARNESS_PANES_CHAT = new InjectionToken<Type<unknown>>('HARNESS_PANES_CHAT');
-
-/** Least width of one conversation pane; 2 * 360 + 1 divider = 721 px for two. */
+/** Least width of one conversation pane. */
 export const PANE_MIN_WIDTH = 360;
-/** Least region width that shows the two panes. */
+/** Least region width that shows the two panes: both, and the divider. */
 export const TWO_PANES_MIN_WIDTH = PANE_MIN_WIDTH * 2 + 1;
+/** Where the close keys belong to somebody else. */
+const KEYS_BLOCKED =
+  'dialog, [role="dialog"], [role="menu"], [role="listbox"], [data-terminal], .xterm, iframe, [contenteditable="true"]';
 
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-harness-workspaces-panes',
   standalone: true,
-  imports: [
-    CommonModule,
-    NgComponentOutlet,
-    NgStyle,
-    ShellResizeHandleComponent,
-    DcfHarnessWorkspacesChatComponent,
-  ],
+  imports: [DcfButtonComponent, DcfIconComponent, NgComponentOutlet, NgStyle, ShellResizeHandleComponent],
   templateUrl: './panes.component.html',
   styleUrl: './panes.component.scss',
-  host: { class: 'contents' },
+  host: { class: 'contents', '(document:keydown)': 'handleKeydown($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessWorkspacesPanesComponent implements OnInit {
+export class DcfHarnessWorkspacesPanesComponent {
   /** Tailwind class slots of the split view. */
   readonly theme: IHarnessWorkspacesPanesTheme = harnessWorkspacesPanesTheme;
   private readonly panes = inject(DcfHarnessPanesService);
-  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(NgxTranslateService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  /** The element that holds the panes. The host has no box, so it has no width either. */
+  private readonly region = viewChild.required<ElementRef<HTMLElement>>('region');
 
-  /** Region width measured by the observer; 0 until the first measurement. */
-  protected readonly regionWidth = signal(0);
-  /** Part of the width the first pane takes, from 0.5 to the bounds. */
-  protected readonly ratio = signal(0.5);
-  /** Pane state of the service, reactive. */
-  protected readonly info = computed(() => this.panes.paneInfos());
-  /** Number of panes. */
-  protected readonly count = computed(() => this.info().length);
+  /** Chat component drawn in each pane. */
+  protected readonly chat = DcfHarnessWorkspacesChatComponent;
+  /** Width of the region while two panes exist; 0 until it is measured. */
+  private readonly regionWidth = signal(0);
   /** Whether two panes exist. */
-  protected readonly two = computed(() => this.count() === 2);
-  /** Focused pane index. */
-  protected readonly focusedIndex = computed(() => this.panes.focusedIndex());
-  /** Whether the region is too narrow for two panes. */
-  protected readonly narrow = computed(
-    () => this.two() && this.regionWidth() > 0 && this.regionWidth() < TWO_PANES_MIN_WIDTH
+  protected readonly two = computed(() => this.panes.count() === 2);
+  /** The panes on screen: one at rest is not drawn. */
+  protected readonly drawn = computed(() =>
+    this.panes
+      .paneInfos()
+      .filter((pane) => pane.hasObjects)
+      .map((pane) => ({
+        ...pane,
+        injector: this.panes.injectorAt(pane.index),
+        title: this.panes.conversationAt(pane.index).activeTitle(),
+      }))
   );
-  /** Whether both panes are drawn. */
-  protected readonly both = computed(() => this.two() && !this.narrow());
-  /** The pane drawn when the region is narrow: the focused one. */
-  protected readonly singleIndex = computed(() =>
-    this.both() ? -1 : this.narrow() ? this.focusedIndex() : this.count() === 1 ? 0 : this.focusedIndex()
-  );
-  /** Chat component type used by the outlets. */
-  protected readonly chat = inject(HARNESS_PANES_CHAT, { optional: true }) ?? DcfHarnessWorkspacesChatComponent;
-  /** Width available to the two panes, without the divider. */
+  /** Whether two panes exist and only one has room. */
+  protected readonly narrow = computed(() => this.two() && this.drawn().length === 1);
+  /** Part of the width the first pane was given; half again each time a second pane opens. */
+  private readonly ratio = linkedSignal({ source: this.two, computation: () => 0.5 });
+  /** Width of the two panes without the divider. */
   private readonly available = computed(() => Math.max(0, this.regionWidth() - 1));
-  /** Width of the first pane in pixels. */
-  protected readonly firstWidth = computed(() => {
-    const available = this.available();
-    if (available <= 0) return 0;
-    const raw = Math.round(available * this.ratio());
-    return Math.min(Math.max(raw, PANE_MIN_WIDTH), Math.max(PANE_MIN_WIDTH, available - PANE_MIN_WIDTH));
-  });
-  /** Minimum width of the first pane. */
+  /** Least width of the first pane. */
   protected readonly minWidth = PANE_MIN_WIDTH;
-  /** Maximum width of the first pane. */
+  /** Most width of the first pane. */
   protected readonly maxWidth = computed(() => Math.max(PANE_MIN_WIDTH, this.available() - PANE_MIN_WIDTH));
-  /** Width of the second pane in pixels. */
-  protected readonly secondWidth = computed(() => Math.max(0, this.available() - this.firstWidth()));
-  private observer?: ResizeObserver;
-  private previousCount = 0;
+  /** Width of the first pane in pixels. */
+  protected readonly firstWidth = computed(() =>
+    Math.min(Math.max(Math.round(this.available() * this.ratio()), PANE_MIN_WIDTH), this.maxWidth())
+  );
 
   constructor() {
-    this.panes.setScreen(true);
     const node = this.host.nativeElement;
     const giveFocus = (event: Event): void => {
-      const target = event.target as Element | null;
-      const pane = target?.closest?.('[data-pane-index]');
-      if (!pane) return;
-      const index = Number(pane.getAttribute('data-pane-index'));
-      if (Number.isInteger(index) && index >= 0) void this.panes.focusPane(index);
+      const pane = (event.target as Element | null)?.closest('[data-pane-index]');
+      if (pane) void this.panes.focusPane(Number(pane.getAttribute('data-pane-index')));
     };
     node.addEventListener('pointerdown', giveFocus, true);
     node.addEventListener('focusin', giveFocus, true);
-    this.destroyRef.onDestroy(() => {
+    let observer: ResizeObserver | undefined;
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      observer = new ResizeObserver(([entry]) => {
+        const width = Math.round(entry.contentRect.width);
+        // No box: one pane alone, or a page left behind.
+        if (!width) return;
+        this.regionWidth.set(width);
+        this.panes.setRoom(width >= TWO_PANES_MIN_WIDTH);
+      });
+      observer.observe(this.region().nativeElement);
+    });
+    inject(DestroyRef).onDestroy(() => {
       node.removeEventListener('pointerdown', giveFocus, true);
       node.removeEventListener('focusin', giveFocus, true);
-      this.observer?.disconnect();
-      this.panes.setScreen(false);
+      observer?.disconnect();
     });
-    effect(() => {
-      const count = this.count();
-      if (count !== this.previousCount) {
-        this.previousCount = count;
-        untracked(() => this.ratio.set(0.5));
-      }
-    });
-    effect(() => {
-      const count = this.count();
-      const narrow = this.narrow();
-      const focus = this.focusedIndex();
-      const visible = count === 1 ? [0] : narrow ? [focus] : [0, 1];
-      untracked(() => {
-        for (let index = 0; index < 2; index += 1) this.panes.markDrawn(index, visible.includes(index));
-      });
-    });
-  }
-
-  /** Starts the resize observer on the component itself, never on the window. */
-  ngOnInit(): void {
-    afterNextRender(() => {
-      if (typeof ResizeObserver !== 'undefined') {
-        this.observer = new ResizeObserver((entries) => {
-          const width = entries[0]?.contentRect?.width ?? this.host.nativeElement.getBoundingClientRect().width;
-          if (typeof width === 'number' && width > 0) this.regionWidth.set(width);
-        });
-        this.observer.observe(this.host.nativeElement);
-      }
-      const width = this.host.nativeElement.getBoundingClientRect().width;
-      if (typeof width === 'number' && width > 0) this.regionWidth.set(width);
-    }, { injector: this.injector });
-  }
-
-  /** Injector of a pane, made on first draw. */
-  protected injectorAt(index: number) {
-    return this.panes.injectorAt(index);
-  }
-
-  /** Conversation of a pane, made on first draw. */
-  protected conversationAt(index: number) {
-    this.info();
-    return this.panes.conversationAt(index);
   }
 
   /** Translated text of one key. */
@@ -174,61 +118,37 @@ export class DcfHarnessWorkspacesPanesComponent implements OnInit {
     return this.translate.instant(key);
   }
 
-  /** Title shown in the heading: the conversation title, or New session. */
-  protected titleOf(index: number): string {
-    const conversation = this.conversationAt(index);
-    return conversation.activeTitle() || this.translate.instant('harness.workspace.sidebar.newSession');
-  }
-
-  /** Accessible name of the close button, unique by pane title. */
-  protected closeLabel(index: number): string {
-    return `${this.translate.instant('harness.workspace.split.close')}: ${this.titleOf(index)}`;
-  }
-
-  /** Tooltip of the close button, naming the keyboard shortcut. */
-  protected closeHint(): string {
-    return this.translate.instant('harness.workspace.split.closeHint');
+  /** Part of the width, in a hundred, of the pane at a place; the whole when it is alone. */
+  protected shareOf(index: number): number {
+    if (this.narrow()) return 100;
+    const first = 100 * (this.available() ? this.firstWidth() / this.available() : this.ratio());
+    return index === 0 ? first : 100 - first;
   }
 
   /** Closes the focused pane on Ctrl+Alt+W (Cmd+Ctrl+W on a Mac) while two panes exist. */
-  @HostListener('document:keydown', ['$event'])
   protected handleKeydown(event: KeyboardEvent): void {
-    if (this.count() !== 2) return;
-    if (event.code !== 'KeyW') return;
+    if (event.code !== 'KeyW' || event.defaultPrevented || !this.two() || !this.panes.onPage()) return;
     const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
     const withCommand = isMac ? event.metaKey && event.ctrlKey : event.ctrlKey && event.altKey;
     if (!withCommand || event.getModifierState?.('AltGraph')) return;
-    const target = event.target as Element | null;
-    const blocked =
-      'dialog, [role="dialog"], [role="menu"], [role="listbox"], [data-terminal], .xterm, iframe, [contenteditable="true"]';
-    if (target?.closest?.(blocked)) return;
+    if ((event.target as Element | null)?.closest?.(KEYS_BLOCKED)) return;
     event.preventDefault();
-    const closing = this.focusedIndex();
-    const other = closing === 0 ? 1 : 0;
-    void this.panes.closePane(closing).then((closed) => {
-      if (!closed) return;
-      const composer = this.host.nativeElement.querySelector<HTMLElement>(
-        `[data-pane-index="${other}"] [data-testid="chat-composer-input"] textarea`
-      );
-      composer?.focus?.();
-    });
+    void this.closePane(this.panes.focusedIndex());
   }
 
-  /** Ends a drag of the divider: stores the new ratio of the first pane. */
+  /** Takes the width the divider asks for the first pane. */
   protected handleResize(value: number): void {
-    const available = this.available();
-    if (available <= 0) return;
-    const bounded = Math.min(Math.max(value, PANE_MIN_WIDTH), Math.max(PANE_MIN_WIDTH, available - PANE_MIN_WIDTH));
-    this.ratio.set(bounded / available);
+    if (this.available()) this.ratio.set(value / this.available());
   }
 
-  /** Closes one pane; the other keeps its instance and takes the width. */
-  protected closePane(index: number): void {
-    void this.panes.closePane(index);
+  /** Closes one pane; the composer of the other takes the keyboard, wherever it was. */
+  protected async closePane(index: number): Promise<void> {
+    if (await this.panes.closePane(index)) (document.activeElement as HTMLElement | null)?.blur();
   }
 
-  /** In a narrow region, brings the other pane into view by giving it the focus. */
+  /** Without room for two, brings the other pane by giving it the focus and the keyboard. */
   protected showOther(): void {
-    void this.panes.focusPane(this.focusedIndex() === 0 ? 1 : 0);
+    void this.panes.focusPane(1 - this.panes.focusedIndex());
+    this.composerInsert.requestFocus();
   }
 }

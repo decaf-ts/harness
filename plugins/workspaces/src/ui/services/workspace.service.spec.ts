@@ -714,8 +714,7 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     build('ws-1', 'source');
     const panes = TestBed.inject(DcfHarnessPanesService);
     await panes.openSplit('child', undefined, 'ws-1');
-    const first = panes.conversationAt(0);
-    first.forgetArchivedSession('source');
+    page.forgetArchivedSession('source');
     expect(panes.count()).toBe(1);
     expect(panes.focused().activeSessionId()).toBe('child');
     await panes.openSplit('source', undefined, 'ws-1');

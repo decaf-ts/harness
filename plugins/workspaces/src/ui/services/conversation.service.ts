@@ -42,7 +42,7 @@ import type {
 import { modelKey } from '@decaf-ts/harness-chat/shared';
 import { HarnessError, UPDATES_LIMITS, eventTurnId, projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
 import type { GoalRef, GoalView, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
-import { NgxTranslateService } from '@decaf-ts/for-angular';
+import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot, TerminalQuestionResult } from '@decaf-ts/for-angular/terminal';
 import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '@decaf-ts/harness-side-panel/ui/registry';
 import { errorMessageOf, freshSessionId, localStorageOrNull, sessionStorageOrNull } from '../helpers/workspace-browser';
@@ -1324,7 +1324,7 @@ export class DcfHarnessConversationService {
     } catch (error) {
       if (this.activeSessionId() !== sessionId) return;
       if (!isNotFoundError(error)) return;
-      this.forgetDeletedSession(sessionId);
+      this.workspaces.forgetDeletedSession(sessionId);
     }
   }
 
@@ -1343,15 +1343,10 @@ export class DcfHarnessConversationService {
    */
   forgetArchivedSession(sessionId: string): void {
     if (!sessionId) return;
-    const closed = this.pane.sessionGone?.(sessionId) === true;
     const open = this.activeSessionId() === sessionId;
     const unsent = open ? this.unsentOf(sessionId) : null;
     const chips = open ? this.drafts.takeChips(sessionId) : [];
     this.forgetSessionScreen(sessionId);
-    if (closed) {
-      if (open) this.leaveOpenConversation(false);
-      return;
-    }
     if (!open) return;
     const workspaceId = this.activeWorkspaceId();
     this.leaveOpenConversation(false);
@@ -1369,9 +1364,10 @@ export class DcfHarnessConversationService {
    * page leaves at once through the same reset as an unknown workspace address, with a notice
    * saying the workspace was removed; lists and route state do not keep the deleted workspace.
    * @param {string} workspaceId - the removed workspace.
+   * @param {boolean} [stays] - the pane that showed it closed and this one stays, so nobody leaves the page.
    * @return {void}
    */
-  handleWorkspaceRemoved(workspaceId: string): void {
+  handleWorkspaceRemoved(workspaceId: string, stays = false): void {
     if (!workspaceId) return;
     this.workspaces.markWorkspaceRemoved(workspaceId);
     const onScreen =
@@ -1385,20 +1381,35 @@ export class DcfHarnessConversationService {
     for (const sessionId of sessionIds) this.forgetSessionScreen(sessionId, false);
     this.drafts.forgetWorkspaceDrafts(workspaceId, this.draftContext());
     this.workspaces.dropWorkspace(workspaceId);
-    if (onScreen) {
-      const kept = this.pane.workspaceGone?.(workspaceId) === true;
-      if (!kept) {
-        void this.workspaces.redirectUnavailableWorkspace(
-          workspaceId,
-          'harness.workspace.route.removedWorkspace'
-        );
-      }
+    if (onScreen && !stays) {
+      void this.workspaces.redirectUnavailableWorkspace(
+        workspaceId,
+        'harness.workspace.route.removedWorkspace'
+      );
     }
   }
 
-  /** What was queued, typed and attached in the open conversation and not sent, in that order. */
-  private unsentOf(sessionId: string): WorkspaceComposerDraft {
-    const workspaceId = this.activeWorkspaceId() ?? '';
+  /**
+   * @description Takes what was not sent in a conversation that is gone with its pane to the new conversation of its workspace
+   * @summary Where one pane takes it too. That conversation may be on screen, here or not, or on none: a notice
+   * says where the text is. Nothing goes into a conversation that already has messages.
+   * @param {string} sessionId - the conversation that is gone; its pane kept what was written before it closed.
+   * @param {string} workspaceId - its workspace.
+   * @return {void}
+   */
+  inheritUnsent(sessionId: string, workspaceId: string): void {
+    const unsent = this.unsentOf(sessionId, workspaceId);
+    const chips = this.drafts.takeChips(sessionId);
+    if (!unsent.text && !unsent.attachments.length && !chips.length) return;
+    const target = this.drafts.startDraft(workspaceId);
+    this.composerInsert.nameDraft(workspaceId, target);
+    this.drafts.moveComposerDraft(target, workspaceId, '', unsent, chips);
+    const workspace = this.workspaces.workspaces().find((entry) => entry.workspaceId === workspaceId)?.title ?? '';
+    void getNgxToast().success(this.translate.instant('harness.workspace.split.unsentKept', { workspace }));
+  }
+
+  /** What was queued, typed and attached in a conversation and not sent, in that order. */
+  private unsentOf(sessionId: string, workspaceId = this.activeWorkspaceId() ?? ''): WorkspaceComposerDraft {
     if (this.composer?.conversation() === sessionId) this.keepComposerDraft();
     this.drafts.flushDraftWrites();
     const typed: WorkspaceComposerDraft = this.drafts.composerDraftOf(sessionId) ?? this.drafts.storedDraft(workspaceId, sessionId);
@@ -2536,7 +2547,7 @@ export class DcfHarnessConversationService {
    */
   private startDraft(workspaceId: string): void {
     this.abandonFirstMessage();
-    if (this.pane.mayHoldDraft?.() === false) {
+    if (!this.pane.mayHoldDraft()) {
       // Another pane always has a conversation with an id, never the draft of the workspace.
       const sessionId = freshSessionId();
       this.drafts.markUntouched(sessionId);

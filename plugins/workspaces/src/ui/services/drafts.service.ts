@@ -781,8 +781,8 @@ export class DcfHarnessDraftsService {
 
   /**
    * @description Moves what was not sent from the conversation left to the one that takes its place
-   * @summary Chips go to the target; the kept draft joins what already waits there after it, and
-   * is written to storage once.
+   * @summary Chips go to the target; the kept draft joins what already waits there after it, in its
+   * composer when it is on screen, and is written to storage once.
    * @param {string} target - conversation that takes the draft.
    * @param {string} workspaceId - workspace of the target.
    * @param {string} storedConversation - storage id of the target.
@@ -800,10 +800,12 @@ export class DcfHarnessDraftsService {
     for (const { writer, reference } of chips) this.composerInsert.writeReference(target, reference, writer);
     if (!draft) return;
     this.deleteComposerDraftEntry(draft);
-    const held = this.composerDrafts.get(target) ?? this.storedDraft(workspaceId, storedConversation);
+    const shown = [...this.openComposers].find(({ composer }) => composer.conversation() === target)?.composer;
+    const held = shown?.read() ?? this.composerDrafts.get(target) ?? this.storedDraft(workspaceId, storedConversation);
     const moved = joinDrafts(held, draft);
     if (!moved.text && !moved.attachments.length) return;
-    this.composerDrafts.set(target, moved);
+    if (shown) shown.show(moved);
+    else this.composerDrafts.set(target, moved);
     this.recordDraftText(workspaceId, storedConversation, moved.text, moved.command);
     this.flushDraftWrites();
   }

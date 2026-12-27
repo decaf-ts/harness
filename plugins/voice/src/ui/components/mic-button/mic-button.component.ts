@@ -232,6 +232,13 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       this.sessionId();
       if (this.at && now !== undefined && now !== this.at.sessionId) untracked(() => this.cancel());
     });
+    effect(() => {
+      // The chat of the button lost the focus: what is being heard is for nobody.
+      if (this.focused()) return;
+      untracked(() => {
+        if (this.starting || this.recording()) this.cancel();
+      });
+    });
     document.addEventListener("keydown", this.handleKeydown, true);
     document.addEventListener("keyup", this.handleKeyup, true);
     window.addEventListener("blur", this.handleBlur);
@@ -302,6 +309,11 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
 
   private at: ComposerInsertionPoint | null = null;
 
+  /** Keeps the keyboard here when a control it was on goes away, unless another chat has the focus. */
+  private holdFocus(): void {
+    if (this.focused()) keepFocus(this.host.nativeElement);
+  }
+
   /** Gives back the whole row of the composer, when this button took it. */
   private releaseRow(): void {
     if (!this.askedRow) return;
@@ -316,7 +328,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     try {
       const result = this.run.stop();
       // The row is gone at once; the busy button takes the keyboard while the text is produced.
-      keepFocus(this.host.nativeElement);
+      this.holdFocus();
       const { text } = await result;
       if (generation !== this.generation) return;
       this.transcriptEvent.emit(text);
@@ -324,7 +336,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     } catch (error: unknown) {
       if (generation === this.generation) this.fail(error);
     } finally {
-      keepFocus(this.host.nativeElement);
+      this.holdFocus();
     }
   }
 
@@ -333,7 +345,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     this.generation += 1;
     this.starting = false;
     this.run.cancel();
-    keepFocus(this.host.nativeElement);
+    this.holdFocus();
   }
 
   /** Puts the kept text in the open conversation. */
@@ -343,7 +355,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     this.held.set(null);
     // With a point the chat consumes the request: a chat drawn later does not write it again.
     this.insert.insert(text, this.insert.captureInsertion() ?? undefined);
-    keepFocus(this.host.nativeElement);
+    this.holdFocus();
   }
 
   /** Says why, and asks the status again: an engine that failed is left out from now on. */

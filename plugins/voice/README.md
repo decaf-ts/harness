@@ -87,7 +87,8 @@ press or the configured key starts `DictationRun`, and `DcfHarnessVoiceCaptureBa
 next press, a press on the row, silence or 600 seconds end it, and with `hold` so does
 letting the key go. Escape, leaving the window, hiding the tab and opening another conversation
 cancel a recording. The text goes where the caret was, through
-`DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, or why the
+`DcfHarnessComposerInsertService`. With two conversations on the page a dictation is cancelled when its chat loses the
+focus. The tooltip says why dictation is off or failed, or why the
 browser takes the place of the chosen engine.
 
 Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`): the title and one component

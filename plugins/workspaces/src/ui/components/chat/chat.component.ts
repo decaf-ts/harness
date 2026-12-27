@@ -354,13 +354,13 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     });
   }
 
-  /** Whether the focus is in the composer or nowhere: a user who works elsewhere keeps it. */
+  /** Whether the focus is in a composer, this one or the one of the other pane, or nowhere: a user who works elsewhere keeps it. */
   private mayFocus(): boolean {
     const active = document.activeElement;
     return (
       !active ||
       active === document.body ||
-      !!this.elementRef?.nativeElement.querySelector('[data-testid="workspace-composer"]')?.contains(active)
+      active.closest('[data-testid="workspace-composer"]') !== null
     );
   }
 
@@ -423,9 +423,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     });
   }
 
-  /** Whether the workspace of this page is the open one: the chat is on screen. */
+  /** Whether this page is the one on screen: its path is the workspace of the first pane, whatever the one of this chat. */
   private isOnScreenPage(): boolean {
-    const open = this.conversation.activeWorkspaceId() ?? null;
+    const open = this.panes.firstWorkspaceId();
     return this.pageWorkspaceId === null || open === null || open === this.pageWorkspaceId;
   }
 

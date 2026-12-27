@@ -187,6 +187,35 @@ describe("the voice mic button", () => {
     expect(workspaceComposerMicExpanded()).toBe(true);
   });
 
+  it("ends the dictation when its chat loses the focus, and does not take the keyboard back", async () => {
+    await mount();
+    await record();
+    find('[data-testid="voice-capture-stop"] button')!.focus();
+    fixture.componentRef.setInput("focused", false);
+    await tick();
+    expect(bar()).toBeNull();
+    expect(stopped()).toBe(true);
+    expect(workspaceComposerMicExpanded()).toBe(false);
+    expect(fixture.nativeElement.contains(document.activeElement)).toBe(false);
+  });
+
+  it("opens no microphone when the focus leaves while it is being asked for", async () => {
+    await mount();
+    let answer!: () => void;
+    const settings = transport.settings.bind(transport);
+    vi.spyOn(transport, "settings").mockImplementation(async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return settings();
+    });
+    await record();
+    fixture.componentRef.setInput("focused", false);
+    await tick();
+    answer();
+    await tick();
+    expect(bar()).toBeNull();
+    expect(stopped()).toBe(true);
+  });
+
   it("a button drawn with the focus clears the row a page kept behind left", async () => {
     await mount();
     await record();

@@ -79,7 +79,8 @@
         "close": "Fechar painel",
         "closeHint": "Fechar painel (Ctrl+Alt+W)",
         "showOther": "Mostrar o outro painel",
-        "resize": "Redimensionar painéis"
+        "resize": "Redimensionar painéis",
+        "unsentKept": "O que você não enviou está na nova conversa de {workspace}."
       }
     },
     "sessionsList": {

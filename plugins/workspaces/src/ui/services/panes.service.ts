@@ -1,11 +1,10 @@
 /**
  * @module harness-workspaces/ui/services/panes.service
  * @description The panes of the Workspace page, their focus and the address.
- * @summary Owns one or two panes, which one has the focus, which pane is drawn, and the one writer
- * of the address. A pane keeps its address without an injector while it rests; its objects are
- * made lazily in its own environment injector, from `HARNESS_CHAT_PARTS` and the conversation
- * service. A conversation asks its pane to go to a workspace and a session; it never writes the
- * address itself.
+ * @summary Owns one or two panes, which one has the focus, which one rests, and the one writer
+ * of the address. A pane at rest is only its address; the objects of the others live in their own
+ * environment injector, made from `HARNESS_CHAT_PARTS` and the conversation service. A conversation
+ * asks its pane to go to a workspace and a session; it never writes the address itself.
  */
 import {
   DestroyRef,
@@ -17,10 +16,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import type { WritableSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
-import { HARNESS_CHAT_PARTS } from '@decaf-ts/harness-chat/ui/shell';
+import { HARNESS_CHAT_ENGINE, HARNESS_CHAT_PARTS } from '@decaf-ts/harness-chat/ui/shell';
 import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService, mayLeaveRightPanelWorkspace } from '@decaf-ts/harness-side-panel/ui/shell';
 import { HARNESS_PANE } from '../helpers/workspace-pane';
@@ -36,22 +34,26 @@ export interface DcfHarnessRouteSelection {
   readonly splitWorkspace?: string | null;
 }
 
-/** One pane and the injector that holds its conversation and its chat while it is alive. */
+/** One pane. Without objects it is only the address it had when it went to rest. */
 interface PaneNode {
+  /** Stays with the pane while it lives, whatever place it takes. */
+  readonly id: number;
   workspaceId: string | null;
   sessionId: string | null;
   injector?: EnvironmentInjector;
   conversation?: DcfHarnessConversationService;
-  loaded?: boolean;
-  drawn?: boolean;
 }
 
 /** Read-only information about one pane for the screen and the specs. */
 export interface DcfHarnessPaneInfo {
+  /** Id of the pane, the same while it lives. */
+  readonly id: number;
+  /** Place of the pane, `0` for the first. */
   readonly index: number;
   readonly workspaceId: string | null;
   readonly sessionId: string | null;
   readonly focused: boolean;
+  /** Whether the pane has its conversation and its chat; one at rest has none. */
   readonly hasObjects: boolean;
 }
 
@@ -70,9 +72,9 @@ export function workspaceIdOfRoute(router: Router): string | null {
 /**
  * @description Current route parameters of the Workspace address
  * @param {Router} router - the application router.
- * @return {DcfHarnessRouteSelection} the selection read from the address.
+ * @return {Required<DcfHarnessRouteSelection>} the selection read from the address.
  */
-export function routeSelectionOf(router: Router): DcfHarnessRouteSelection {
+export function routeSelectionOf(router: Router): Required<DcfHarnessRouteSelection> {
   const tree = router.parseUrl(router.url);
   const params = tree.queryParams ?? {};
   const text = (name: string): string | null => {
@@ -89,10 +91,10 @@ export function routeSelectionOf(router: Router): DcfHarnessRouteSelection {
 
 /**
  * @description Owner of the panes, the focused one and the address of the Workspace page
- * @summary Two panes at most. The focused pane always has its conversation objects; another
- * pane has them only while a component says it draws it. Loading the address or coming back to it
- * rebuilds the panes without writing the address; opening, focusing, closing or choosing a
- * conversation writes it in one place.
+ * @summary Two panes at most. The pane with the focus always has its objects; the other has them
+ * only while the page is on screen and has room for two, and rests otherwise: what is not sent is
+ * kept, and nothing is followed, asked or timed. Reading the address places the panes and writes
+ * nothing; what a person opens or closes writes it in one place.
  * @class DcfHarnessPanesService
  * @memberOf module:harness-workspaces/ui/services/panes.service
  */
@@ -103,134 +105,118 @@ export class DcfHarnessPanesService {
   private readonly parts = inject(HARNESS_CHAT_PARTS, { optional: true });
   private readonly router = inject(Router);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private paneSequence = 0;
 
-  /** The panes of the page, in order; the first one owns the composer's draft scope. */
-  private readonly nodes: PaneNode[] = [];
-  /** Index of the pane with the focus. */
-  private focusAt = 0;
-  /** True while the screen component of the panes is mounted. */
-  private screen = false;
-  /** Address expected from our own navigation, to keep the focus when the router echoes it. */
-  private expected: string | null = null;
-
-  /** Changes whenever the panes, their focus or their drawn state changes. */
-  readonly revision: WritableSignal<number> = signal(0);
-  /** Focused pane index as a signal, for the screen. */
-  private readonly focusSignal: WritableSignal<number> = signal(0);
+  /** The panes in order, always one at least. The list is a new one after every change of a pane. */
+  private readonly nodes = signal<readonly PaneNode[]>([this.newNode(null, null)]);
+  /** Place of the pane with the focus. */
+  private readonly focus = signal(0);
+  /** Whether the page has room for two panes; the screen tells it. */
+  private room = true;
+  /** Whether another page of the application is open. */
+  private away = false;
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => {
-      for (const node of this.nodes.splice(0)) this.destroyNode(node);
-      this.focusAt = 0;
-      this.focusSignal.set(0);
+    inject(DestroyRef).onDestroy(() => {
+      for (const node of this.nodes()) this.destroyObjects(node);
     });
   }
 
   /** The conversation of the pane with the focus. */
   focused(): DcfHarnessConversationService {
-    return untracked(() => this.ensureFocused()).conversation!;
+    return untracked(() => this.withObjects(this.focusedNode())).conversation!;
   }
 
   /** The injector of the pane with the focus. */
   focusedInjector(): EnvironmentInjector {
-    return untracked(() => this.ensureFocused()).injector!;
+    return untracked(() => this.withObjects(this.focusedNode())).injector!;
   }
 
   /** Number of panes: one or two. */
   count(): number {
-    this.revision();
-    return this.nodes.length || 1;
+    return this.nodes().length;
   }
 
-  /** Index of the focused pane. */
+  /** Place of the pane with the focus. */
   focusedIndex(): number {
-    this.focusSignal();
-    return this.focusAt;
+    return this.focus();
   }
 
   /** Read-only state of every pane, in order. */
   paneInfos(): readonly DcfHarnessPaneInfo[] {
-    this.revision();
-    this.focusSignal();
-    if (!this.nodes.length) this.ensureFirst();
-    return this.nodes.map((node, index) => ({
+    this.focused();
+    return this.nodes().map((node, index) => ({
+      id: node.id,
       index,
-      workspaceId: node.workspaceId,
-      sessionId: node.sessionId,
-      focused: index === this.focusAt,
-      hasObjects: !!node.injector,
+      ...this.addressOf(node),
+      focused: index === this.focus(),
+      hasObjects: !!node.conversation,
     }));
   }
 
-  /** Conversation object of one pane, made on demand when the pane may hold objects. */
-  conversationAt(index: number): DcfHarnessConversationService {
-    const node = this.nodeAt(index);
-    return this.ensureObjects(node, index).conversation!;
+  /**
+   * @description Workspace of the first pane, the one of the path
+   * @summary The service has it before the router moves, so a page of another workspace that the
+   * router keeps behind, or is about to, knows that it is not the one on screen.
+   * @return {string | null} the workspace, or `null` when none is open.
+   */
+  firstWorkspaceId(): string | null {
+    if (this.focus() === 0) this.focused();
+    return this.addressOf(this.nodes()[0]!).workspaceId;
   }
 
-  /** Injector of one pane, made on demand when the pane may hold objects. */
+  /** Conversation of a pane that does not rest; see {@link DcfHarnessPaneInfo.hasObjects}. */
+  conversationAt(index: number): DcfHarnessConversationService {
+    this.focused();
+    return this.nodes()[index]!.conversation!;
+  }
+
+  /** Injector of a pane that does not rest; see {@link DcfHarnessPaneInfo.hasObjects}. */
   injectorAt(index: number): EnvironmentInjector {
-    const node = this.nodeAt(index);
-    return this.ensureObjects(node, index).injector!;
+    this.focused();
+    return this.nodes()[index]!.injector!;
   }
 
   /** Whether this conversation is the focused pane's conversation. */
   isFocused(conversation: DcfHarnessConversationService): boolean {
-    this.focusSignal();
-    const node = this.nodes[this.focusAt];
-    return !!node?.conversation && node.conversation === conversation;
+    return this.nodes()[this.focus()]?.conversation === conversation;
   }
 
   /** All live conversations, for notices that belong to every pane. */
   liveConversations(): readonly DcfHarnessConversationService[] {
-    return this.nodes.map((node) => node.conversation).filter((entry): entry is DcfHarnessConversationService => !!entry);
+    this.focused();
+    return this.nodes().flatMap((node) => node.conversation ?? []);
   }
 
   /**
-   * @description Tells the service which pane is drawn on screen
-   * @summary A pane without the focus loses its injector, and with it everything it follows,
-   * when no component draws it. The focused pane always keeps its objects.
-   * @param {number} index - pane index.
-   * @param {boolean} drawn - whether a component draws it.
+   * @description Tells whether the page has room for two panes
+   * @summary Without it only the pane with the focus is drawn, and the other rests.
+   * @param {boolean} room - whether both fit.
    * @return {void}
    */
-  markDrawn(index: number, drawn: boolean): void {
-    const node = this.nodes[index];
-    if (!node || node.drawn === drawn) return;
-    node.drawn = drawn;
-    if (!drawn && index !== this.focusAt) this.releaseNode(node);
-    this.touch();
+  setRoom(room: boolean): void {
+    if (this.room === room) return;
+    this.room = room;
+    void this.settle();
   }
 
-  /**
-   * @description Tells the service whether the panes component is mounted
-   * @param {boolean} mounted - whether the Workspace panes screen is on screen.
-   * @return {void}
-   */
-  setScreen(mounted: boolean): void {
-    const changed = this.screen !== mounted;
-    this.screen = mounted;
-    if (!mounted) {
-      for (let index = 0; index < this.nodes.length; index += 1) {
-        const node = this.nodes[index]!;
-        node.drawn = false;
-        if (index !== this.focusAt) this.releaseNode(node);
-      }
-    }
-    if (changed) this.touch();
+  /** Another page of the application is open: only the pane with the focus goes on. */
+  leavePage(): void {
+    if (this.away) return;
+    this.away = true;
+    void this.settle();
   }
 
-  /** Whether the panes screen is mounted. */
-  hasScreen(): boolean {
-    return this.screen;
+  /** Whether the Workspace page is the one on screen. */
+  onPage(): boolean {
+    return !this.away;
   }
 
   /**
    * @description Opens a conversation in the second pane, with the focus
    * @summary A conversation already in a pane only receives the focus. When two panes exist the
-   * new one takes the place of the one without the focus. The address carries `split` and, when
-   * the second is of another workspace or unstarted, `splitWorkspace`.
+   * new one takes the place of the one without the focus, which asks about unsaved files when it
+   * is the first and the workspace of the page changes. The keyboard goes along when it is in a composer.
    * @param {string} sessionId - conversation to show in the second pane.
    * @param {string} [title] - title shown in the tab when known.
    * @param {string | null} [workspaceId] - workspace of the conversation when known.
@@ -240,35 +226,27 @@ export class DcfHarnessPanesService {
     if (!sessionId) return;
     const existing = this.indexOfSession(sessionId);
     if (existing >= 0) {
-      await this.focusPane(existing);
-      return;
+      this.composerInsert.requestFocus();
+      return this.focusPane(existing);
     }
-    const page = this.page();
-    const workspace = workspaceId ?? page?.workspaceOf(sessionId) ?? this.focused().activeWorkspaceId();
+    const workspace = workspaceId ?? this.page().workspaceOf(sessionId) ?? this.focused().activeWorkspaceId();
     if (!workspace) return;
-    let second: PaneNode;
-    if (this.nodes.length >= 2) {
-      const replaceAt = this.focusAt === 0 ? 1 : 0;
-      const old = this.nodes[replaceAt]!;
-      old.conversation?.suspend();
-      this.destroyNode(old);
-      second = this.newNode(workspace, sessionId);
-      this.nodes[replaceAt] = second;
-      this.focusAt = replaceAt;
-    } else {
-      second = this.newNode(workspace, sessionId);
-      this.nodes.push(second);
-      this.focusAt = 1;
-    }
-    this.copyPanelOnFocus(0, this.focusAt);
-    this.focusSignal.set(this.focusAt);
-    this.ensureObjects(second, this.focusAt);
-    second.drawn = true;
-    await second.conversation!.applyRoute(workspace, sessionId);
-    if (title) void title;
-    this.syncDraftScope(this.nodes[0]?.workspaceId ?? null);
-    this.touch();
+    const takesFirst = (): boolean => this.nodes().length > 1 && this.focus() === 1;
+    if (takesFirst() && workspace !== this.firstWorkspaceId() && !(await mayLeaveRightPanelWorkspace())) return;
+    const at = takesFirst() ? 0 : 1;
+    const from = this.focusedNode();
+    const replaced = this.nodes()[at];
+    const node = this.newNode(workspace, sessionId);
+    if (replaced) this.rest(replaced);
+    if (at === 0 && workspace !== this.addressOf(replaced!).workspaceId) from.conversation?.suspend();
+    this.nodes.set(at === 0 ? [node, from] : [from, node]);
+    this.copyPanel(from, node);
+    this.focus.set(at);
+    const ready = this.settle();
+    this.composerInsert.requestFocus();
+    if (title) this.page().addTab({ sessionId, title });
     await this.writeAddress();
+    await ready;
   }
 
   /**
@@ -280,187 +258,207 @@ export class DcfHarnessPanesService {
    */
   async openSession(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
     const existing = this.indexOfSession(sessionId);
-    if (existing >= 0 && existing !== this.focusAt) {
-      await this.focusPane(existing);
-      return;
-    }
-    const conversation = this.focused();
-    await conversation.openSession(sessionId, title, workspaceId);
-    this.captureNode(this.nodes[this.focusAt]);
-  }
-
-  /** Starts a fresh session in the focused pane. */
-  async newSession(): Promise<void> {
-    await this.focused().newSession();
-    this.captureNode(this.nodes[this.focusAt]);
-  }
-
-  /** Switches the workspace of the focused pane. */
-  async selectWorkspace(workspaceId: string, moveDraft = false): Promise<void> {
-    await this.focused().selectWorkspace(workspaceId, moveDraft);
-    this.captureNode(this.nodes[this.focusAt]);
+    if (existing >= 0 && existing !== this.focus()) return this.focusPane(existing);
+    await this.focused().openSession(sessionId, title, workspaceId);
   }
 
   /**
    * @description Gives one pane the focus, without writing the address
    * @param {number} index - pane to focus.
-   * @return {Promise<void>} resolves once the pane's objects are ready.
+   * @return {Promise<void>} resolves once the pane's conversation is read.
    */
   async focusPane(index: number): Promise<void> {
-    if (!this.nodes[index] || index === this.focusAt) return;
-    const from = this.focusAt;
-    this.copyPanelOnFocus(from, index);
-    this.focusAt = index;
-    this.focusSignal.set(index);
-    const node = this.nodes[index]!;
-    node.drawn = true;
-    this.ensureObjects(node, index);
-    if (node.conversation && node.workspaceId && (!node.loaded || node.conversation.activeWorkspaceId() !== node.workspaceId)) {
-      node.loaded = true;
-      await node.conversation.applyRoute(node.workspaceId, node.sessionId);
-    }
-    this.touch();
+    const node = this.nodes()[index];
+    if (!node || index === this.focus()) return;
+    this.copyPanel(this.focusedNode(), node);
+    this.focus.set(index);
+    await this.settle();
   }
 
   /**
    * @description Closes the pane with the focus, or the one named
-   * @summary The other pane keeps its injector and its running conversation, takes the focus and
-   * the whole width. Nothing of the closed one is cancelled, archived or erased: its unsent text
-   * and queue stay stored for the next open. An unsaved right panel asks before the close.
+   * @summary The other pane keeps its injector and its running conversation, takes the focus, the
+   * keyboard and the whole width. Nothing of the closed one is cancelled, archived or erased: its
+   * unsent text and queue stay stored for the next open. An unsaved right panel asks before the close.
    * @param {number} [index] - pane to close; the focused one when absent.
    * @return {Promise<boolean>} `true` when one pane was closed.
    */
-  async closePane(index: number = this.focusAt): Promise<boolean> {
-    if (this.nodes.length < 2 || index < 0 || index >= this.nodes.length) return false;
-    const closing = this.nodes[index]!;
-    const survivor = this.nodes[index === 0 ? 1 : 0]!;
-    const closingWs = closing.conversation?.activeWorkspaceId() ?? closing.workspaceId;
-    const survivorWs = survivor.conversation?.activeWorkspaceId() ?? survivor.workspaceId;
-    if (closingWs && survivorWs && closingWs !== survivorWs) {
-      if (!(await mayLeaveRightPanelWorkspace())) return false;
-    }
-    closing.conversation?.suspend();
-    this.destroyNode(closing);
-    this.nodes.splice(index, 1);
-    this.focusAt = 0;
-    this.focusSignal.set(0);
-    survivor.drawn = true;
-    this.ensureObjects(survivor, 0);
-    if (survivor.conversation && survivor.workspaceId && !survivor.loaded) {
-      survivor.loaded = true;
-      await survivor.conversation.applyRoute(survivor.workspaceId, survivor.sessionId);
-    }
-    this.captureNode(survivor);
-    this.syncDraftScope(survivor.workspaceId);
-    this.touch();
+  async closePane(index: number = this.focus()): Promise<boolean> {
+    const node = this.nodes()[index];
+    if (!node || this.nodes().length < 2) return false;
+    const [first, second] = this.nodes().map((entry) => this.addressOf(entry).workspaceId);
+    if (first && second && first !== second && !(await mayLeaveRightPanelWorkspace())) return false;
+    // While the question was open the pane may have gone.
+    if (this.nodes().length < 2 || !this.nodes().includes(node)) return false;
+    this.remove(node);
+    this.composerInsert.requestFocus();
     await this.writeAddress();
     return true;
   }
 
   /**
+   * @description The one way for a conversation that was archived or deleted
+   * @summary With two panes the one that shows it closes, also at rest, and what was not sent in it
+   * goes to the new conversation of its workspace, as with one pane. Otherwise the pane with the
+   * focus drops what the conversation left.
+   * @param {string} sessionId - the conversation that is gone.
+   * @param {boolean} deleted - whether it is gone for good.
+   * @return {void}
+   */
+  forgetSession(sessionId: string, deleted: boolean): void {
+    if (!sessionId) return;
+    if (deleted) {
+      // A file still on its way to it sends nothing, also from a chat that left it.
+      for (const { injector } of this.nodes()) injector?.get(HARNESS_CHAT_ENGINE).forgetSession?.(sessionId);
+    }
+    const node = this.nodes()[this.indexOfSession(sessionId)];
+    const closes = !!node && this.nodes().length > 1;
+    if (closes) {
+      const { workspaceId } = this.addressOf(node);
+      const focused = node === this.focusedNode();
+      this.remove(node);
+      if (workspaceId) this.focused().inheritUnsent(sessionId, workspaceId);
+      if (focused) this.composerInsert.requestFocus();
+    }
+    if (deleted) this.focused().forgetDeletedSession(sessionId);
+    else this.focused().forgetArchivedSession(sessionId);
+    if (closes && !this.away) void this.writeAddress();
+  }
+
+  /**
+   * @description A workspace was removed
+   * @summary The pane of that workspace closes and the other stays; when no other is left the page
+   * goes Home as with one pane.
+   * @param {string} workspaceId - the workspace that is gone.
+   * @return {void}
+   */
+  forgetWorkspace(workspaceId: string): void {
+    const nodes = this.nodes();
+    const gone = nodes.filter((node) => this.addressOf(node).workspaceId === workspaceId);
+    const stays = gone.length === 1 && nodes.length === 2;
+    if (gone.length === 2) this.remove(nodes[1 - this.focus()]!);
+    if (stays) {
+      const { sessionId } = this.addressOf(gone[0]!);
+      this.remove(gone[0]!);
+      if (sessionId) this.focused().forgetSessionScreen(sessionId, false);
+    }
+    this.focused().handleWorkspaceRemoved(workspaceId, stays);
+    if (stays && !this.away) void this.writeAddress();
+  }
+
+  /**
    * @description Applies the address read from the router
-   * @summary Rebuilds the panes that the address names, keeping live conversations whose pane and
-   * session still match. The first pane has the focus after an address read from outside. A
-   * `split` equal to the first session is corrected to one pane; a `split` of a removed workspace
-   * closes only that pane and leaves the first one.
+   * @summary A pane that already shows a conversation of the address stays with it. An address that
+   * is not the one of the panes gives the focus to the first. A `split` that is the first
+   * conversation, or of a workspace that does not exist, leaves one pane, and the address is
+   * written once without it.
    * @param {DcfHarnessRouteSelection} selection - address read by the page service.
    * @return {Promise<void>} resolves once the conversations show the address.
    */
   async applyAddress(selection: DcfHarnessRouteSelection): Promise<void> {
-    const workspaceId = selection.workspaceId;
+    const { workspaceId, sessionId } = selection;
     if (!workspaceId) return;
-    const external = this.expected === null || !this.addressMatches(selection);
-    const first = this.nodes[0] ?? this.newNode(workspaceId, selection.sessionId ?? null);
-    if (!this.nodes[0]) this.nodes.push(first);
+    this.away = false;
+    const split = this.secondOf(selection);
+    const before = this.nodes();
+    // Another path is another page, where every chat is drawn again.
+    if (this.firstWorkspaceId() !== workspaceId) for (const node of before) node.conversation?.suspend();
+    const same =
+      this.shows(before[0], workspaceId, sessionId) &&
+      (split ? this.shows(before[1], split.workspaceId, split.sessionId) : !before[1]);
+    const holderOf = (session: string | null) =>
+      session ? before.find((node) => this.addressOf(node).sessionId === session) : undefined;
+    const kept = split && holderOf(split.sessionId);
+    const free = before.filter((node) => node !== kept);
+    const first = holderOf(sessionId) ?? free[0] ?? this.newNode(workspaceId, sessionId);
+    const second = split && (kept ?? free.find((node) => node !== first) ?? this.newNode(split.workspaceId, split.sessionId));
+    for (const node of before) if (node !== first && node !== second) this.rest(node);
+    this.nodes.set(second ? [first, second] : [first]);
+    if (!same) this.focus.set(0);
+    const ready = [
+      this.show(first, workspaceId, sessionId),
+      ...(second ? [this.show(second, split!.workspaceId, split!.sessionId)] : []),
+      this.settle(),
+    ];
+    if (selection.split && !second) await this.writeAddress();
+    await Promise.all(ready);
+  }
 
-    let split = selection.split ?? null;
-    let splitWorkspace = selection.splitWorkspace ?? null;
-    let corrected = false;
-    if (split && split === selection.sessionId) {
-      split = null;
-      splitWorkspace = null;
-      corrected = true;
+  /** The second pane of an address, or `null` when it names none that can be shown. */
+  private secondOf(selection: DcfHarnessRouteSelection): { workspaceId: string; sessionId: string } | null {
+    const { split, splitWorkspace } = selection;
+    if (!split || split === selection.sessionId) return null;
+    const workspaces = this.page().workspaces();
+    if (
+      splitWorkspace &&
+      (this.page().workspaceRemoved(splitWorkspace) ||
+        (workspaces.length > 0 && !workspaces.some((entry) => entry.workspaceId === splitWorkspace)))
+    ) {
+      return null;
     }
-    if (split && splitWorkspace && this.workspaceGone(splitWorkspace)) {
-      split = null;
-      splitWorkspace = null;
-      corrected = true;
-    }
-    if (split && splitWorkspace && this.workspaceMissing(splitWorkspace)) {
-      split = null;
-      splitWorkspace = null;
-      corrected = true;
-    }
-    // The second pane is never the same conversation as the first.
-    if (split && split === first.sessionId && first.sessionId) {
-      split = null;
-      splitWorkspace = null;
-      corrected = true;
-    }
+    return { workspaceId: splitWorkspace ?? selection.workspaceId!, sessionId: split };
+  }
 
-    const previousFocus = this.focusAt;
-    first.workspaceId = workspaceId;
-    first.sessionId = selection.sessionId ?? null;
+  /** Whether a pane is at this workspace and session. */
+  private shows(node: PaneNode | undefined, workspaceId: string, sessionId: string | null): boolean {
+    if (!node) return false;
+    const address = this.addressOf(node);
+    return address.workspaceId === workspaceId && address.sessionId === sessionId;
+  }
 
-    if (split) {
-      let second = this.nodes[1];
-      const secondWorkspace = splitWorkspace ?? second?.workspaceId ?? workspaceId;
-      if (second && second.sessionId === split && second.workspaceId === secondWorkspace) {
-        // Same pane and session: keep its injector alive.
-      } else {
-        if (second) {
-          second.conversation?.suspend();
-          this.destroyNode(second);
-        }
-        second = this.newNode(secondWorkspace, split);
-        this.nodes[1] = second;
+  /** Takes a pane to what the address names; one at rest goes there when it wakes. */
+  private async show(node: PaneNode, workspaceId: string, sessionId: string | null): Promise<void> {
+    if (node.conversation) return node.conversation.applyRoute(workspaceId, sessionId);
+    node.workspaceId = workspaceId;
+    node.sessionId = sessionId;
+  }
+
+  /**
+   * Gives each pane what it has to have: objects when it has the focus or is drawn, and rest otherwise.
+   * @returns {Promise<void>} resolves once each pane that woke read its conversation.
+   */
+  private async settle(): Promise<void> {
+    const focused = this.focusedNode();
+    const ready: Promise<void>[] = [];
+    for (const node of this.nodes()) {
+      if (node !== focused && (this.away || !this.room)) this.rest(node);
+      else if (!node.conversation) {
+        const { workspaceId, sessionId } = node;
+        this.withObjects(node);
+        if (workspaceId) ready.push(node.conversation!.applyRoute(workspaceId, sessionId));
       }
-      this.focusAt = external ? 0 : Math.min(previousFocus, 1);
-      this.focusSignal.set(this.focusAt);
-      if (this.focusAt === 1) {
-        second.drawn = true;
-        if (second.workspaceId) await this.ensureObjects(second, 1).conversation!.applyRoute(second.workspaceId, second.sessionId);
-        second.loaded = true;
-      } else if (second.drawn) {
-        // Drawn by the screen: give it its state too.
-        if (second.workspaceId) await this.ensureObjects(second, 1).conversation!.applyRoute(second.workspaceId, second.sessionId);
-        second.loaded = true;
-      }
-      // First pane objects.
-      first.drawn = true;
-      if (this.focusAt === 0 || first.drawn) {
-        this.ensureObjects(first, 0);
-        if (this.focusAt === 0) {
-          await first.conversation!.applyRoute(workspaceId, first.sessionId);
-          first.loaded = true;
-        } else if (!first.loaded) {
-          await first.conversation!.applyRoute(workspaceId, first.sessionId);
-          first.loaded = true;
-        }
-      }
-    } else {
-      if (this.nodes[1]) {
-        const second = this.nodes[1]!;
-        second.conversation?.suspend();
-        this.destroyNode(second);
-        this.nodes.splice(1);
-      }
-      this.focusAt = 0;
-      this.focusSignal.set(0);
-      first.drawn = true;
-      this.ensureObjects(first, 0);
-      await first.conversation!.applyRoute(workspaceId, first.sessionId);
-      first.loaded = true;
     }
-    this.syncDraftScope(this.nodes[0]?.workspaceId ?? null);
-    this.touch();
-    if (this.expected !== null) {
-      const matched = this.addressMatches(selection);
-      this.expected = null;
-      if (matched) return;
+    this.nodes.update((nodes) => [...nodes]);
+    this.syncDraftScope(this.firstWorkspaceId());
+    await Promise.all(ready);
+  }
+
+  /** Takes a pane out; the other stays with its instance, first and with the focus. */
+  private remove(node: PaneNode): void {
+    const stays = this.nodes().find((entry) => entry !== node)!;
+    // The page of the first pane goes with it: the chat that stays is drawn again on its own.
+    if (this.nodes()[0] === node && this.addressOf(node).workspaceId !== this.addressOf(stays).workspaceId) {
+      stays.conversation?.suspend();
     }
-    // An address whose second pane cannot be shown is written once without it.
-    if (corrected) await this.writeAddress();
+    this.rest(node);
+    this.nodes.set([stays]);
+    this.focus.set(0);
+    void this.settle();
+  }
+
+  /** Puts a pane at rest: what is not sent is kept, and its objects end. */
+  private rest(node: PaneNode): void {
+    if (!node.conversation) return;
+    node.conversation.suspend();
+    Object.assign(node, this.addressOf(node));
+    this.destroyObjects(node);
+  }
+
+  private destroyObjects(node: PaneNode): void {
+    const { injector } = node;
+    node.injector = undefined;
+    node.conversation = undefined;
+    if (injector && !injector.destroyed) injector.destroy();
   }
 
   /** Keeps the composer's draft scope on the workspace of the first pane; one writer for all. */
@@ -468,180 +466,64 @@ export class DcfHarnessPanesService {
     this.composerInsert.draftScope.set(workspaceId ?? '');
   }
 
-  private touch(): void {
-    this.revision.update((value: number) => value + 1);
+  private page(): WorkspaceService {
+    return this.injector.get(WorkspaceService);
   }
 
-  private page(): WorkspaceService | null {
-    return this.injector.get(WorkspaceService, null);
-  }
-
-  private workspaceGone(workspaceId: string): boolean {
-    return !!this.page()?.workspaceRemoved(workspaceId);
-  }
-
-  private workspaceMissing(workspaceId: string): boolean {
-    const page = this.page();
-    if (!page) return false;
-    const list = page.workspaces();
-    return list.length > 0 && !list.some((workspace) => workspace.workspaceId === workspaceId);
-  }
-
-  private nodeAt(index: number): PaneNode {
-    if (!this.nodes.length) this.ensureFirst();
-    while (this.nodes.length <= index && this.nodes.length < 2) {
-      if (index === 1) {
-        const first = this.nodes[0]!;
-        this.nodes.push(this.newNode(first.workspaceId, null));
-      } else break;
-    }
-    const node = this.nodes[Math.min(index, this.nodes.length - 1)];
-    if (!node) return this.ensureFirst();
-    return node;
-  }
-
-  private ensureFirst(): PaneNode {
-    if (!this.nodes.length) {
-      const node = this.newNode(null, null);
-      this.nodes.push(node);
-      this.ensureObjects(node, 0);
-    }
-    return this.nodes[0]!;
-  }
-
-  private ensureFocused(): PaneNode {
-    if (!this.nodes.length) return this.ensureFirst();
-    const node = this.nodes[Math.min(this.focusAt, this.nodes.length - 1)]!;
-    return this.ensureObjects(node, Math.min(this.focusAt, this.nodes.length - 1));
-  }
-
-  /** Makes the conversation objects of one pane when they are allowed to exist. */
-  private ensureObjects(node: PaneNode, index: number): PaneNode {
-    if (node.injector && node.conversation) return node;
-    const handle: DcfHarnessPane = {
-      goTo: async (workspaceId, sessionId) => {
-        if (this.nodes.indexOf(node) < 0) return;
-        node.workspaceId = workspaceId;
-        node.sessionId = sessionId;
-        this.captureNode(node);
-        await this.writeAddress();
-      },
-      workspaceChanged: (workspaceId) => {
-        if (this.nodes.indexOf(node) < 0) return;
-        if (workspaceId) node.workspaceId = workspaceId;
-        if (this.nodes[0] === node) this.syncDraftScope(workspaceId);
-      },
-      mayHoldDraft: () => this.nodes[0] === node,
-      sessionGone: (sessionId) => this.onSessionGone(node, sessionId),
-      workspaceGone: (workspaceId) => this.onWorkspaceGone(node, workspaceId),
-    };
-    const injector = createEnvironmentInjector(
-      [
-        ...(this.parts ?? []),
-        DcfHarnessConversationService,
-        { provide: HARNESS_PANE, useValue: handle },
-      ],
-      this.parent
-    );
-    node.injector = injector;
-    node.conversation = injector.get(DcfHarnessConversationService);
-    this.captureNode(node);
-    return node;
+  private focusedNode(): PaneNode {
+    return this.nodes()[this.focus()]!;
   }
 
   private newNode(workspaceId: string | null, sessionId: string | null): PaneNode {
-    return { workspaceId, sessionId, drawn: false, loaded: false };
+    return { id: ++this.paneSequence, workspaceId, sessionId };
   }
 
-  private captureNode(node: PaneNode | undefined): void {
-    if (!node?.conversation) return;
-    const workspaceId = node.conversation.activeWorkspaceId();
-    if (workspaceId) node.workspaceId = workspaceId;
-    const sessionId = node.conversation.activeSessionId();
-    if (sessionId) node.sessionId = sessionId;
+  /** Where a pane is: what its conversation shows, or what it showed before it rested. */
+  private addressOf(node: PaneNode): { workspaceId: string | null; sessionId: string | null } {
+    const { conversation } = node;
+    if (!conversation) return { workspaceId: node.workspaceId, sessionId: node.sessionId };
+    return { workspaceId: conversation.activeWorkspaceId(), sessionId: conversation.activeSessionId() };
   }
 
-  private destroyNode(node: PaneNode): void {
-    const injector = node.injector;
-    node.injector = undefined;
-    node.conversation = undefined;
-    node.loaded = false;
-    if (injector && !injector.destroyed) injector.destroy();
-  }
-
-  private releaseNode(node: PaneNode): void {
-    if (!node.injector) return;
-    node.conversation?.suspend();
-    this.captureNode(node);
-    this.destroyNode(node);
-    this.touch();
-  }
-
-  private indexOfSession(sessionId: string): number {
-    for (let index = 0; index < this.nodes.length; index += 1) {
-      const node = this.nodes[index]!;
-      const active = node.conversation?.activeSessionId() ?? node.sessionId;
-      const draft = node.conversation?.draftSessionId() ?? null;
-      if (active === sessionId || draft === sessionId) return index;
-    }
-    return -1;
-  }
-
-  /** A conversation of a pane was archived or deleted; close its pane while two exist. */
-  private onSessionGone(node: PaneNode, sessionId: string): boolean {
-    if (this.nodes.length < 2) return false;
-    const index = this.nodes.indexOf(node);
-    if (index < 0) return false;
-    if (node.sessionId !== sessionId && node.conversation?.activeSessionId() !== sessionId) return false;
-    const survivor = this.nodes[index === 0 ? 1 : 0]!;
-    this.destroyNode(node);
-    this.nodes.splice(index, 1);
-    this.focusAt = 0;
-    this.focusSignal.set(0);
-    survivor.drawn = true;
-    this.ensureObjects(survivor, 0);
-    this.captureNode(survivor);
-    void this.writeAddress();
-    this.touch();
-    return true;
-  }
-
-  /** A workspace was removed; close its panes and report whether at least one pane remains. */
-  private onWorkspaceGone(node: PaneNode, workspaceId: string): boolean {
-    if (this.nodes.length < 2) return false;
-    const matching = this.nodes.filter(
-      (entry) =>
-        entry.workspaceId === workspaceId || entry.conversation?.activeWorkspaceId() === workspaceId
+  /** Makes the objects of one pane when it has none. */
+  private withObjects(node: PaneNode): PaneNode {
+    if (node.conversation) return node;
+    const lives = (): boolean => this.nodes().includes(node);
+    const handle: DcfHarnessPane = {
+      goTo: async () => {
+        if (lives() && (node.conversation || !this.away)) await this.writeAddress();
+      },
+      workspaceChanged: (workspaceId) => {
+        if (!lives()) return;
+        const moved = node.workspaceId !== workspaceId;
+        node.workspaceId = workspaceId;
+        if (this.nodes()[0] !== node) return;
+        // The page is built again on the new path, and the chat of the other pane with it.
+        if (moved) this.nodes()[1]?.conversation?.suspend();
+        this.syncDraftScope(workspaceId);
+      },
+      mayHoldDraft: () => this.nodes()[0] === node,
+    };
+    node.injector = createEnvironmentInjector(
+      [...(this.parts ?? []), DcfHarnessConversationService, { provide: HARNESS_PANE, useValue: handle }],
+      this.parent
     );
-    for (const entry of [...matching]) {
-      entry.conversation?.suspend();
-      this.destroyNode(entry);
-      const index = this.nodes.indexOf(entry);
-      if (index >= 0) this.nodes.splice(index, 1);
-    }
-    if (!this.nodes.length) return false;
-    this.focusAt = 0;
-    this.focusSignal.set(0);
-    const survivor = this.nodes[0]!;
-    survivor.drawn = true;
-    this.ensureObjects(survivor, 0);
-    this.captureNode(survivor);
-    void this.writeAddress();
-    this.touch();
-    return true;
+    node.conversation = node.injector.get(DcfHarnessConversationService);
+    return node;
   }
 
-  /** Copies open/width/expanded of the panel from one pane to another before focus changes. */
-  private copyPanelOnFocus(fromIndex: number, toIndex: number): void {
-    if (this.nodes.length !== 2 || fromIndex === toIndex) return;
+  /** Place of the pane that shows a conversation, sent or not, or `-1`. */
+  private indexOfSession(sessionId: string): number {
+    return this.nodes().findIndex(
+      (node) => this.addressOf(node).sessionId === sessionId || node.conversation?.draftSessionId() === sessionId
+    );
+  }
+
+  /** Keeps the panel open or closed, and as wide, as it was in the pane that had the focus. */
+  private copyPanel(from: PaneNode, to: PaneNode): void {
     const panel = this.injector.get(DcfHarnessSidePanelStateService, null);
-    if (!panel) return;
-    const from = this.nodes[fromIndex];
-    const to = this.nodes[toIndex];
-    if (!from || !to) return;
-    const fromKey = this.panelKey(from);
-    const toKey = this.panelKey(to);
-    if (!fromKey || !toKey || fromKey === toKey) return;
+    const [fromKey, toKey] = [this.panelKey(from), this.panelKey(to)];
+    if (!panel || !fromKey || !toKey || fromKey === toKey) return;
     const state = panel.state(fromKey);
     if (!state) return;
     panel.patch(toKey, {
@@ -652,76 +534,36 @@ export class DcfHarnessPanesService {
   }
 
   private panelKey(node: PaneNode): string {
-    const session = node.conversation?.activeSessionId() ?? node.conversation?.draftSessionId() ?? node.sessionId;
-    if (session) return session;
-    if (node.workspaceId) return `draft:${node.workspaceId}`;
-    return '';
-  }
-
-  /** The address on screen, as the page service reads the route. */
-  private currentSelection(): DcfHarnessRouteSelection {
-    const page = this.page();
-    return page ? page.routeSelection() : routeSelectionOf(this.router);
-  }
-
-  private addressMatches(selection: DcfHarnessRouteSelection): boolean {
-    const expected = this.selectionOfPanes();
-    return (
-      (selection.workspaceId ?? null) === expected.workspaceId &&
-      (selection.sessionId ?? null) === expected.sessionId &&
-      (selection.split ?? null) === expected.split &&
-      (selection.splitWorkspace ?? null) === expected.splitWorkspace
-    );
+    const { workspaceId, sessionId } = this.addressOf(node);
+    return sessionId ?? node.conversation?.draftSessionId() ?? (workspaceId ? `draft:${workspaceId}` : '');
   }
 
   /** Address of the current panes, computed in one place. */
-  private selectionOfPanes(): DcfHarnessRouteSelection {
-    const first = this.nodes[0];
-    if (!first) return { workspaceId: null, sessionId: null };
-    const firstWorkspace = first.conversation?.activeWorkspaceId() ?? first.workspaceId ?? null;
-    const firstSession = first.conversation?.activeSessionId() ?? first.sessionId ?? null;
-    const second = this.nodes[1];
-    if (!second) return { workspaceId: firstWorkspace, sessionId: firstSession, split: null, splitWorkspace: null };
-    const secondWorkspace = second.conversation?.activeWorkspaceId() ?? second.workspaceId ?? null;
-    const secondSession = second.conversation?.activeSessionId() ?? second.sessionId ?? null;
-    const unstarted = !!secondSession && !!this.page()?.isUnstartedConversation(secondSession);
-    const needsWorkspace = !!secondWorkspace && (secondWorkspace !== firstWorkspace || unstarted);
+  private selectionOfPanes(): Required<DcfHarnessRouteSelection> {
+    const [first, second] = this.nodes().map((node) => this.addressOf(node));
+    const unstarted = !!second?.sessionId && this.page().isUnstartedConversation(second.sessionId);
     return {
-      workspaceId: firstWorkspace,
-      sessionId: firstSession,
-      split: secondSession,
-      splitWorkspace: needsWorkspace ? secondWorkspace : null,
+      ...first!,
+      split: second?.sessionId ?? null,
+      splitWorkspace: second && (unstarted || second.workspaceId !== first!.workspaceId) ? second.workspaceId : null,
     };
   }
 
-  private encodedAddress(selection: DcfHarnessRouteSelection): string {
-    const params = new URLSearchParams();
-    if (selection.sessionId) params.set('sessionId', selection.sessionId);
-    if (selection.split) params.set('split', selection.split);
-    if (selection.splitWorkspace) params.set('splitWorkspace', selection.splitWorkspace);
-    const query = params.toString();
-    return `${selection.workspaceId ?? ''}?${query}`;
-  }
-
+  /**
+   * Writes the address of the panes, the only place that does.
+   * @returns {Promise<void>} resolves once the navigation settled, and rejects when it failed.
+   */
   private async writeAddress(): Promise<void> {
-    const selection = this.selectionOfPanes();
-    if (!selection.workspaceId) return;
-    this.expected = this.encodedAddress(selection);
-    const queryParams: Record<string, string> = {};
-    if (selection.sessionId) queryParams['sessionId'] = selection.sessionId;
-    if (selection.split) queryParams['split'] = selection.split;
-    if (selection.splitWorkspace) queryParams['splitWorkspace'] = selection.splitWorkspace;
-    const current = this.currentSelection();
-    const here =
-      current.workspaceId === selection.workspaceId &&
-      (current.sessionId ?? null) === (selection.sessionId ?? null) &&
-      ((current as DcfHarnessRouteSelection).split ?? null) === (selection.split ?? null) &&
-      ((current as DcfHarnessRouteSelection).splitWorkspace ?? null) === (selection.splitWorkspace ?? null);
+    const { workspaceId, ...rest } = this.selectionOfPanes();
+    if (!workspaceId) return;
+    const current = this.page().routeSelection();
+    const names = ['sessionId', 'split', 'splitWorkspace'] as const;
+    const here = current.workspaceId === workspaceId && names.every((name) => (current[name] ?? null) === rest[name]);
+    // A navigation still running would leave this address when it ends: go over it.
     if (here && !this.router.currentNavigation()) return;
-    await this.router.navigate(['/workspace', selection.workspaceId], {
-      queryParams,
+    await this.router.navigate(['/workspace', workspaceId], {
+      queryParams: Object.fromEntries(names.flatMap((name) => (rest[name] ? [[name, rest[name]]] : []))),
       ...(here ? { onSameUrlNavigation: 'reload' as const } : {}),
     });
   }
 }
-
