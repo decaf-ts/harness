@@ -442,6 +442,7 @@ describe("model records, protocol and listing of a provider", () => {
       });
     expect(await list({ apiKey: "typed-key" })).toEqual({
       supported: true,
+      status: 200,
       models: [
         { id: "one", name: "One", contextWindow: 1000, maxTokens: 10 },
         { id: "two", name: "Two", contextWindow: 2000, maxTokens: 20 },
@@ -460,6 +461,7 @@ describe("model records, protocol and listing of a provider", () => {
     answer = async () => new Response("no", { status });
     expect(await list({ apiKey: "wrong" })).toEqual({
       supported: true,
+      status,
       models: [],
       reason: expect.stringContaining("rejected"),
     });
@@ -470,6 +472,7 @@ describe("model records, protocol and listing of a provider", () => {
     expect(await list()).toEqual({
       supported: true,
       models: [],
+      timedOut: true,
       reason: expect.stringContaining("timed out"),
     });
   });

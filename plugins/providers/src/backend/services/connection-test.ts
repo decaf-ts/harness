@@ -703,6 +703,8 @@ export async function testProviderConnection(
  * @param {TestProviderConnectionOptions} options - the address and the key to use.
  * @return {Promise<ProviderModelsResult>} the records; `supported: false` when the
  * provider answers 404 or 405, and a `reason` with no models for any other failure.
+ * A failure carries the `status` of the answer or `timedOut`, and neither when the
+ * address was not reached.
  * @throws {ProviderValidationError} when the address is invalid.
  * @throws {ProviderEgressError} when the egress policy refuses the address.
  * @function listProviderModels
@@ -711,13 +713,22 @@ export async function testProviderConnection(
 export async function listProviderModels(
   options: TestProviderConnectionOptions
 ): Promise<ProviderModelsResult> {
-  const { status, payload, reason } = await requestListing(options);
+  const { status, payload, reason, timedOut } = await requestListing(options);
   if (status === 404 || status === 405) return { supported: false, models: [] };
-  if (reason) return { supported: true, models: [], reason };
+  if (reason) {
+    return {
+      supported: true,
+      models: [],
+      ...(status !== undefined ? { status } : {}),
+      ...(timedOut ? { timedOut: true } : {}),
+      reason,
+    };
+  }
   const models = modelsOfListing(payload);
   return {
     supported: true,
     models,
+    ...(status !== undefined ? { status } : {}),
     ...(models.length ? {} : { reason: "The provider listed no models" }),
   };
 }

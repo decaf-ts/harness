@@ -301,13 +301,19 @@ export interface ProviderModelsRequest {
 /**
  * @description The models a provider lists
  * @summary `supported` is false when the provider has no listing. A refused key
- * or a provider that does not answer gives no models and the `reason`.
+ * or a provider that does not answer gives no models and the `reason`. `status`
+ * is the HTTP status of the answer, and `timedOut` is true when none came in
+ * time; both are absent when the address was not reached.
  * @interface ProviderModelsResult
  * @category Providers
  */
 export interface ProviderModelsResult {
   supported: boolean;
   models: ProviderModelRecord[];
+  /** HTTP status of the listing answer, when the provider answered. */
+  status?: number;
+  /** True when the provider did not answer in time. */
+  timedOut?: boolean;
   reason?: string;
 }
 
