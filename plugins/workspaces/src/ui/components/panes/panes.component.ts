@@ -24,8 +24,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DcfTranslatePipe, Dynamic, NgxTranslateService } from '@decaf-ts/for-angular';
-import { DcfButtonComponent, DcfIconComponent } from '@decaf-ts/for-angular';
+import { Dynamic, NgxTranslateService } from '@decaf-ts/for-angular';
 import { ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessPanesService } from '../../services/panes.service';
 import { DcfHarnessWorkspacesChatComponent } from '../chat/chat.component';
@@ -49,9 +48,6 @@ export const TWO_PANES_MIN_WIDTH = PANE_MIN_WIDTH * 2 + 1;
     CommonModule,
     NgComponentOutlet,
     NgStyle,
-    DcfTranslatePipe,
-    DcfButtonComponent,
-    DcfIconComponent,
     ShellResizeHandleComponent,
     DcfHarnessWorkspacesChatComponent,
   ],
@@ -171,6 +167,11 @@ export class DcfHarnessWorkspacesPanesComponent implements OnInit {
   protected conversationAt(index: number) {
     this.info();
     return this.panes.conversationAt(index);
+  }
+
+  /** Translated text of one key. */
+  protected text(key: string): string {
+    return this.translate.instant(key);
   }
 
   /** Title shown in the heading: the conversation title, or New session. */

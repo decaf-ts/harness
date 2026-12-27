@@ -4,7 +4,9 @@
  */
 import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
+import { TranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DcfHarnessPanesService } from '../../services/panes.service';
 import type { DcfHarnessPaneInfo } from '../../services/panes.service';
@@ -25,15 +27,16 @@ class FakePanes {
   readonly dragged = new Map<number, boolean>();
   readonly conversations = new Map<number, { activeTitle: () => string }>();
   countValue = 1;
-  paneInfos = vi.fn((): readonly DcfHarnessPaneInfo[] =>
-    Array.from({ length: this.countValue }, (_, index) => ({
+  paneInfos = vi.fn((): readonly DcfHarnessPaneInfo[] => {
+    this.revision();
+    return Array.from({ length: this.countValue }, (_, index) => ({
       index,
       workspaceId: 'ws-1',
       sessionId: index === 0 ? 'one' : 'two',
       focused: this.focus() === index,
       hasObjects: true,
-    }))
-  );
+    }));
+  });
   focusedIndex = () => this.focus();
   injectorAt = vi.fn(() => ({}));
   conversationAt = vi.fn((index: number) => {
@@ -73,6 +76,7 @@ describe('DcfHarnessWorkspacesPanesComponent', () => {
         { provide: DcfHarnessPanesService, useValue: panes },
         { provide: HARNESS_PANES_CHAT, useValue: StubChatComponent },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key, get: (key: string) => of(key), onLangChange: { subscribe: () => ({ unsubscribe: () => undefined }) } } },
       ],
     });
     const fixture = TestBed.createComponent(DcfHarnessWorkspacesPanesComponent);
@@ -170,9 +174,12 @@ describe('DcfHarnessWorkspacesPanesComponent', () => {
     await fixture.whenStable();
     expect(panes.closePane).toHaveBeenCalledWith(0);
     panes.closePane.mockClear();
-    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', ctrlKey: true, altKey: true, getModifierState: () => true } as KeyboardEventInit));
+    const altGraph = new KeyboardEvent('keydown', { code: 'KeyW', ctrlKey: true, altKey: true });
+    Object.defineProperty(altGraph, 'getModifierState', { value: () => true });
+    document.dispatchEvent(altGraph);
     expect(panes.closePane).not.toHaveBeenCalled();
     panes.countValue = 1;
+    panes.revision.update((value) => value + 1);
     fixture.detectChanges();
     document.dispatchEvent(event);
     expect(panes.closePane).not.toHaveBeenCalled();
