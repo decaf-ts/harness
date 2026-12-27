@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { expose } from "@decaf-ts/for-nest";
 import { Interaction, PermissionSelection } from "../../core/interaction/models";
 import { Schedule, ScheduleDelivery } from "../../core/schedule/models";
-import { DeletedSession } from "../../core/session/models";
+import { DeletedSession } from "../../core/session/deleted-session";
 import { WorkspaceRecord, WorkspaceRegistryState } from "../../core/workspace/models";
 import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";

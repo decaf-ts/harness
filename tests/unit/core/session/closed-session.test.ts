@@ -6,7 +6,7 @@
 import "reflect-metadata";
 import { describe, expect, it } from "vitest";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
-import { deletedSessionKey } from "../../../../src/backend/core/session/models";
+import { deletedSessionKey } from "../../../../src/backend/core/session/deleted-session";
 
 describe("closed conversation", () => {
   it("refuses every write and keeps answering reads", async () => {

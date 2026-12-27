@@ -33,7 +33,7 @@ import {
 } from "../context/device-origin";
 import { assertDeviceMayWriteSession } from "../interaction/device-session-write";
 import { notifySessionLive } from "./liveState";
-import { DeletedSession, deletedSessionKey } from "./models";
+import { DeletedSession, deletedSessionKey } from "./deleted-session";
 import { sessionFolderName } from "./working-directory";
 import {
   DELEGATED_SESSION_ORIGINS,
