@@ -285,7 +285,8 @@ apostrophe; an unknown or removed agent stays plain text), and a delegated `suba
 agent name from the tool result when present, else from its `agent` argument through the same source
 while it runs. In a conversation whose selected model belongs to a provider with `ownTools: true`
 (`GET /ai/providers`), the Agents group is left out. Pasting an `@agent:` token carries the pasted-mention
-marker and stays plain, as a pasted path does; a pasted address such as `me@x.com` gets no marker.
+marker and stays plain, as a pasted path does, whatever comes before it; a pasted address such as
+`me@x.com` gets no marker.
 
 Chips in the composer row are only attachments: files and images of the + button, paste and drop,
 Files tab Add to chat and quotes (`ComposerReference`). A chip's X removes only that attachment and

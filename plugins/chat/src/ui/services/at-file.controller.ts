@@ -3,8 +3,8 @@
  * @description The `@` mentions of the composer: the agents above the files, their keys and the pasted tokens.
  * @summary Reads the agent source again when the menu opens, keeps the previous list meanwhile and
  * retries a failed list only then; the active row follows the person's pick across list changes or
- * the best name match (description only filters); Tab waits for the files unless the person moved
- * to an agent.
+ * the best name match (description only filters); Tab and Enter wait for the files unless the
+ * person moved to an agent.
  */
 import { ElementRef, computed, effect, inject, signal, untracked, type WritableSignal } from "@angular/core";
 import { DcfHarnessChatComposerComponent } from "../components/composer/composer.component";
@@ -78,7 +78,8 @@ function candidateKey(candidate: HarnessAtMentionCandidate): string {
 /**
  * @description State and actions of the `@` menu of one chat: the agents above the files, their keys and pasted tokens
  * @summary Ranks candidates by name (exact, prefix, inside; a file wins a tie), fixes the active
- * row on the first row for `@` alone and follows the same row when the list changes.
+ * row on the first row for `@` alone and follows the same row when the list changes. Enter and Tab
+ * use one rule while files load: only a row the person moved to is accepted.
  * @class DcfHarnessChatAtFileController
  */
 export class DcfHarnessChatAtFileController {
@@ -228,8 +229,10 @@ export class DcfHarnessChatAtFileController {
     const next = candidates[(current + delta + length) % length];
     if (next) this.chosenKey.set(candidateKey(next));
   }
-  /** Accepts the active picker row. */
+  /** Accepts the active picker row, waiting for loading files by the same rule as Tab. */
   handleAtPick(): void {
+    const active = this.activeCandidate();
+    if (this.waitsForFiles(active)) return;
     this.picker()?.pickActive();
   }
   /** Closes the picker without accepting a candidate. */
@@ -300,17 +303,15 @@ export class DcfHarnessChatAtFileController {
     if (!(event.target instanceof HTMLTextAreaElement)) return;
     if (event.key === "Tab") {
       const active = this.activeCandidate();
-      const loadingFiles = this.filesEnabled() && this.atLoading();
-      const movedToAgent =
-        active?.kind === "agent" && this.isUserChosen();
+      const waits = this.waitsForFiles(active);
       if (!active) {
-        if (loadingFiles) {
+        if (waits) {
           event.preventDefault();
           event.stopPropagation();
         }
         return;
       }
-      if (loadingFiles && !movedToAgent) {
+      if (waits) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -468,6 +469,14 @@ export class DcfHarnessChatAtFileController {
       candidates.length - 1
     );
     return candidates[index] ?? null;
+  }
+  /** While files load, Tab and Enter accept only a row the person moved to; else they wait. */
+  private waitsForFiles(active: HarnessAtMentionCandidate | null): boolean {
+    return (
+      this.filesEnabled() &&
+      this.atLoading() &&
+      !(active?.kind === "agent" && this.isUserChosen())
+    );
   }
   private isUserChosen(): boolean {
     const chosen = this.chosenKey();

@@ -5,6 +5,7 @@
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DcfHarnessComposerInsertService, HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
+import { scanAgentCalls } from '@decaf-ts/harness/shared';
 import { setupChat } from '../components/chat/testing';
 import { HARNESS_CHAT_AGENTS, type HarnessChatAgent, type HarnessChatAgentsSource } from '../tokens/agent-mentions.tokens';
 
@@ -597,7 +598,118 @@ describe('DcfHarnessChatAtFileController', () => {
     });
   });
 
-  it('pastes an address without a hidden marker and keeps a pasted agent plain', async () => {
+  it('waits on Enter and Tab while the files load unless the person moved to an agent', async () => {
+    chat.destroy();
+    let releaseIndex: (value: { files: { relative: string; kind: 'file'; name: string }[]; truncated: boolean }) => void =
+      () => undefined;
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        {
+          provide: HARNESS_CHAT_AGENTS,
+          useValue: agentSource([{ callName: 'auditor', name: 'Auditor', description: 'Reads the code' }]),
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockReturnValue(
+          new Promise((resolve) => {
+            releaseIndex = resolve;
+          })
+        );
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@read');
+    await chat.flush();
+    expect(selected()).toContain('Auditor');
+    chat.key('Enter');
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@read');
+    expect(chat.host.sendMessage).not.toHaveBeenCalled();
+    chat.key('Tab');
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@read');
+    releaseIndex({
+      files: [{ relative: 'README.md', kind: 'file', name: 'README.md' }],
+      truncated: false,
+    });
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(selected()).toContain('README.md');
+    });
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@README.md ');
+    });
+
+    chat.destroy();
+    let releaseEmptyIndex: (value: { files: never[]; truncated: boolean }) => void = () => undefined;
+    chat = await setupChat({
+      fn: vi.fn,
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockReturnValue(
+          new Promise((resolve) => {
+            releaseEmptyIndex = resolve;
+          })
+        );
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@read');
+    await chat.flush();
+    chat.key('Enter');
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@read');
+    expect(chat.host.sendMessage).not.toHaveBeenCalled();
+    releaseEmptyIndex({ files: [], truncated: false });
+    await chat.flush();
+
+    chat.destroy();
+    let releaseMovedIndex: (value: { files: never[]; truncated: boolean }) => void = () => undefined;
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        {
+          provide: HARNESS_CHAT_AGENTS,
+          useValue: agentSource([
+            { callName: 'auditor', name: 'Auditor', description: 'Reads code' },
+            { callName: 'ops-helper', name: 'Ops Helper', description: 'Reads operations' },
+          ]),
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockReturnValue(
+          new Promise((resolve) => {
+            releaseMovedIndex = resolve;
+          })
+        );
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@read');
+    await chat.flush();
+    chat.key('ArrowDown');
+    await chat.flush();
+    expect(selected()).toContain('Ops Helper');
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@agent:ops-helper ');
+    });
+    releaseMovedIndex({ files: [], truncated: false });
+    await chat.flush();
+  });
+
+  it('pastes an address without a hidden marker and keeps every pasted agent plain', async () => {
     chat.destroy();
     chat = await setupChat({
       fn: vi.fn,
@@ -609,14 +721,34 @@ describe('DcfHarnessChatAtFileController', () => {
     await chat.flush();
     await chat.flush();
     const composer = chat.root().querySelector('[data-testid="workspace-composer"]')!;
+    const pasted = [
+      '@agent:reviewer',
+      '(@agent:reviewer)',
+      '_@agent:reviewer_',
+      '-@agent:reviewer',
+      'step 1.@agent:reviewer',
+      'see me@agent:reviewer',
+      'me@x.com',
+    ].join(' | ');
     const event = new Event('paste', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'clipboardData', {
-      value: { getData: () => 'me@x.com and @agent:reviewer' },
+      value: { getData: () => pasted },
     });
     composer.dispatchEvent(event);
     await chat.flush();
     await chat.flush();
-    expect(chat.textarea().value).toBe('me@x.com and @\u2060agent:reviewer');
+    expect(chat.textarea().value).toBe(
+      [
+        '@\u2060agent:reviewer',
+        '(@\u2060agent:reviewer)',
+        '_@\u2060agent:reviewer_',
+        '-@\u2060agent:reviewer',
+        'step 1.@\u2060agent:reviewer',
+        'see me@\u2060agent:reviewer',
+        'me@x.com',
+      ].join(' | ')
+    );
+    expect(scanAgentCalls(chat.textarea().value)).toEqual([]);
     expect(chat.root().querySelector('[data-testid="composer-mention-layer"] [data-mention-agent]')).toBeNull();
   });
 

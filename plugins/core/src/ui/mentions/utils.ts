@@ -159,13 +159,15 @@ export function dirnameOf(relative: string): string {
   return index < 0 ? '' : relative.slice(0, index);
 }
 
-const PASTED_MENTION_PATTERN = /(^|[^\p{L}\p{N}_.%+-])@(?=[^\s@])/gu;
+const PASTED_MENTION_PATTERN =
+  /(^|[^\p{L}\p{N}_.%+-])@(?=[^\s@])|@(?=agent:)/gu;
 
 /**
  * @description Mark every `@` token in pasted text
  * @summary Inserts {@link PASTED_MENTION_MARKER} after each `@` that starts a
- * mention at a boundary so the paste is not treated as a workspace reference; an
- * `@` inside an address such as `me@x.com` is left as it was.
+ * mention at a boundary, and always after `@` before `agent:`, so a pasted agent
+ * name never calls an agent; an `@` inside an address such as `me@x.com` is left
+ * as it was.
  * @param {string} text - the pasted text.
  * @returns {string} the text with protected mention markers.
  * @function protectPastedMentions
@@ -181,9 +183,10 @@ const PASTED_MENTION_PATTERN = /(^|[^\p{L}\p{N}_.%+-])@(?=[^\s@])/gu;
  * ```
  */
 export function protectPastedMentions(text: string): string {
-  return text.replace(
-    PASTED_MENTION_PATTERN,
-    `$1@${PASTED_MENTION_MARKER}`
+  return text.replace(PASTED_MENTION_PATTERN, (match: string) =>
+    match === '@'
+      ? `@${PASTED_MENTION_MARKER}`
+      : `${match.slice(0, -1)}@${PASTED_MENTION_MARKER}`
   );
 }
 

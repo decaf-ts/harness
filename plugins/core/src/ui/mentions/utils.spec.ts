@@ -183,6 +183,21 @@ describe('at-file utils', () => {
     expect(scanMentions(protectedText)).toEqual([]);
   });
 
+  it('always marks pasted @agent: calls while leaving plain addresses alone', () => {
+    const cases: Array<[string, string]> = [
+      ['@agent:reviewer', `@${PASTED_MENTION_MARKER}agent:reviewer`],
+      ['(@agent:reviewer)', `(@${PASTED_MENTION_MARKER}agent:reviewer)`],
+      ['_@agent:reviewer_', `_@${PASTED_MENTION_MARKER}agent:reviewer_`],
+      ['-@agent:reviewer', `-@${PASTED_MENTION_MARKER}agent:reviewer`],
+      ['step 1.@agent:reviewer', `step 1.@${PASTED_MENTION_MARKER}agent:reviewer`],
+      ['see me@agent:reviewer', `see me@${PASTED_MENTION_MARKER}agent:reviewer`],
+      ['me@x.com', 'me@x.com'],
+    ];
+    for (const [input, expected] of cases) {
+      expect(protectPastedMentions(input), input).toBe(expected);
+    }
+  });
+
   it('inserts file and directory references at the query span', () => {
     const query = activeAtQuery('hi @sr')!;
 
