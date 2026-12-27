@@ -120,7 +120,7 @@ Proof: run server | ✓ remote.test.ts C32 secrets stay out
 **C33** - No PIN in a new installation; turned on it has 8 digits, comes in one answer only and enters; changed, the old one is 401 and the device already in stays (AC 27)
 Proof: run server | ✓ remote.test.ts C33 the PIN
 
-**C34** - Limits are decided before what was sent is looked at and a right try gives its count back: 5 wrong codes or PINs of one confirmed address in 60 s answer 429 from that address for 60 s, also for a right code, which is not spent; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters (AC 28)
+**C34** - The right QR code is judged first and always enters, with no address lookup; the other limits are decided before what was sent is looked at and a right PIN gives its count back: 5 wrong codes or PINs of one confirmed address in 60 s answer 429 to a wrong code or any PIN from that address for 60 s; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters (AC 28)
 Proof: run devices | ✓ devices.test.ts C34 wrong tries
 
 **C35** - The camera of a phone enters with the code on the screen (AC 25)
