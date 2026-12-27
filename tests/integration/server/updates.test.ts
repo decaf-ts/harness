@@ -624,6 +624,45 @@ describe.each([SSE, WEBSOCKET])("%s", (type) => {
     expect(second).toEqual(["piece"]);
   });
 
+  it("a source off and on unseen tells each page once and opens its item again", async () => {
+    const one = page(type);
+    const two = page(type);
+    const first: unknown[] = [];
+    const second: unknown[] = [];
+    const stopOne = one.item(PIECES, "reborn", (data) => first.push(data));
+    const stopTwo = two.item(PIECES, "reborn", (data) => second.push(data));
+    adapters.push(stopOne, stopTwo);
+    await waitFor(async () => [first.length, second.length], ([a, b]) => a >= 1 && b >= 1, 5_000, 10);
+    first.length = 0;
+    second.length = 0;
+
+    // The source leaves while both pages still follow it.
+    pieces.takeBack?.();
+    await waitFor(async () => [first.length, second.length], ([a, b]) => a >= 1 && b >= 1, 5_000, 10);
+    await wait(100);
+    expect(first).toEqual([undefined]);
+    expect(second).toEqual([undefined]);
+
+    // It comes back: the entry opens the item once and tells both pages once.
+    first.length = 0;
+    second.length = 0;
+    const openedBefore = pieces.opened;
+    pieces.register();
+    await waitFor(async () => [first.length, second.length], ([a, b]) => a >= 1 && b >= 1, 5_000, 10);
+    await wait(100);
+    expect(pieces.opened - openedBefore).toBe(1);
+    expect(first).toEqual([undefined]);
+    expect(second).toEqual([undefined]);
+
+    // Later changes reach both pages again.
+    first.length = 0;
+    second.length = 0;
+    await piece("reborn")("after");
+    await waitFor(async () => [first.length, second.length], ([a, b]) => a >= 1 && b >= 1, 5_000, 10);
+    expect(first).toEqual(["after"]);
+    expect(second).toEqual(["after"]);
+  });
+
   it.runIf(type === WEBSOCKET)("C37 the promise waits for a slow page, ends when a page takes nothing and drops it", async () => {
     const limit = 400;
     const limits = UPDATES_LIMITS as unknown as { stalledMs: number };

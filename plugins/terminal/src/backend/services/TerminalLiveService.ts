@@ -75,8 +75,6 @@ export interface TerminalStreamSink {
   end?(): void;
   /** Cuts the stream of a reader that would never take what was written. */
   destroy?(): void;
-  /** Calls the listener once nothing leaves for `ms`; returns its disposer. */
-  watchStall?(ms: number, listener: () => void): () => void;
 }
 
 /** One active agent wait record. */
@@ -147,8 +145,6 @@ interface ClientConnection {
   disposeDrain?: () => void;
   /** Output queued in `pending`. */
   waiting: number;
-  /** Stops the watch on a page that is behind. */
-  unwatchStall?: () => void;
 }
 
 interface LiveTerminalRecord {
@@ -192,8 +188,6 @@ export interface TerminalLiveServiceOptions {
   graceMs?: number;
   /** Maximum live user terminals per session. */
   maxPerSession?: number;
-  /** How long a page's stream may move nothing before it is dropped. */
-  stallMs?: number;
   /** Bytes of output that may wait for a page before it is dropped. */
   stallBytes?: number;
   /**
@@ -212,8 +206,6 @@ export interface TerminalLiveServiceOptions {
   environmentWithoutInternalNames?: TerminalWholeEnvironmentBuilder;
 }
 
-/** A page whose stream moves nothing for this long is dropped. */
-const STALL_MS = 10_000;
 /** Output waiting for one page before it is dropped; replays are not counted. */
 const STALL_BYTES = 4 << 20;
 
@@ -556,7 +548,6 @@ export class TerminalLiveService extends Service {
    */
   private cut(connection: ClientConnection): void {
     connection.closed = true;
-    connection.unwatchStall?.();
     connection.disposeDrain?.();
     connection.pending = [];
     this.clients.delete(connection.clientId);
@@ -574,23 +565,12 @@ export class TerminalLiveService extends Service {
 
   private block(connection: ClientConnection): void {
     connection.blocked = true;
-    if (connection.unwatchStall) return;
-    const ms = this.overrides.stallMs ?? STALL_MS;
-    const stalled = () => this.drop(connection);
-    if (connection.sink.watchStall) {
-      connection.unwatchStall = connection.sink.watchStall(ms, stalled);
-      return;
-    }
-    const timer = setTimeout(stalled, ms);
-    if (typeof timer === "object" && "unref" in timer) timer.unref();
-    connection.unwatchStall = () => clearTimeout(timer);
   }
 
   /** The stream of a page ended. A page still here keeps its terminals: it only does not read them now. */
   private disconnect(clientId: string, connection: ClientConnection): void {
     if (this.clients.get(clientId) !== connection) return;
     connection.closed = true;
-    connection.unwatchStall?.();
     connection.disposeDrain?.();
     connection.pending = [];
     this.clients.delete(clientId);
@@ -1186,8 +1166,6 @@ export class TerminalLiveService extends Service {
   private drain(connection: ClientConnection): void {
     if (connection.closed) return;
     connection.blocked = false;
-    connection.unwatchStall?.();
-    connection.unwatchStall = undefined;
     while (connection.pending.length > 0 && !connection.blocked) {
       const event = connection.pending.shift() as TerminalStreamEvent;
       if (event.type === "data") connection.waiting -= event.data.length;
@@ -2061,7 +2039,6 @@ export class TerminalLiveService extends Service {
     await starting;
     for (const connection of this.clients.values()) {
       connection.closed = true;
-      connection.unwatchStall?.();
       connection.disposeDrain?.();
       connection.sink.end?.();
     }

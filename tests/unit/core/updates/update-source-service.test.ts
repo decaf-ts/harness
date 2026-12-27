@@ -129,11 +129,44 @@ describe("update source service", () => {
     await wait(5);
     takeBack();
     expect(state.closed).toBe(1);
-    expect(await service.accept([topic])).toEqual([]);
+    // A known source that is off keeps the asked topic, so its items open again when it returns.
+    expect(await service.accept([topic])).toEqual([topic]);
     register(source);
     service.follow("page", [topic]);
     await wait(5);
     expect(state.opened).toBe(2);
+  });
+
+  it("tells the pages of a source that leaves, and opens their items again when it comes back", async () => {
+    const first = slowSource();
+    const takeBack = register(first.source);
+    const topic = updateTopic("Thing", "a");
+    service.follow("page", [topic]);
+    await wait(5);
+    first.state.finish();
+    await waitFor(async () => told.length, (count) => count === 1, 2_000, 5);
+    told.length = 0;
+    takeBack();
+    await waitFor(async () => told.length, (count) => count === 1, 2_000, 5);
+    expect(told).toEqual(["Thing.update.a"]);
+    expect(first.state.closed).toBe(1);
+
+    // A page that sends its list again while the source is off still asks for the item.
+    expect(await service.accept([topic])).toEqual([topic]);
+    service.follow("page", [topic]);
+    await wait(5);
+
+    // The source that comes back opens the item the page still asks for, without a new follow.
+    const second = slowSource();
+    register(second.source);
+    await wait(5);
+    expect(second.state.opened).toBe(1);
+    second.state.finish();
+    await waitFor(async () => told.length, (count) => count === 2, 2_000, 5);
+    told.length = 0;
+    second.state.change("after");
+    await waitFor(async () => told.length, (count) => count === 1, 2_000, 5);
+    expect(told).toEqual(["Thing.update.a"]);
   });
 
   it("accepts only what has a source that takes the item", async () => {

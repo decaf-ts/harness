@@ -90,7 +90,6 @@ describe("terminal live review", () => {
     live.configure({
       backend: new NodePtyBackend({ loader: async () => ({ ok: true, module: fake.module as any }) }),
       workspaceRoot: root,
-      stallMs: 80,
       stallBytes: 1000,
       maxPerSession: 5,
     });
@@ -180,14 +179,15 @@ describe("terminal live review", () => {
     expect(ptys[0].killed).toBe(false);
   });
 
-  it("C3 a page that never drains pauses the program only for a while", async () => {
+  it("C3 a page that never drains is dropped at its output bound and the program goes on", async () => {
     const slow = new Sink();
     live.connect("a", slow);
     await live.attach("a", { id: "t" });
     slow.stalled = true;
     ptys[0].data("burst ");
     expect(ptys[0].paused).toBe(true);
-    await delay(160);
+    ptys[0].data("x".repeat(2000));
+    await delay(10);
     expect(slow.dropped).toBe(true);
     expect(ptys[0].paused).toBe(false);
     // Back, it gets what it missed.
@@ -197,8 +197,8 @@ describe("terminal live review", () => {
     expect(back.got("burst")).toBe(true);
   });
 
-  it("C3 a page that reads slowly keeps its stream; one that reads nothing loses it", async () => {
-    live.configure({ stallMs: 400, stallBytes: 64 << 20 });
+  it("C3 a page that reads slowly keeps its stream; one that never drains loses it at its output bound", async () => {
+    live.configure({ stallBytes: 64 << 20 });
     /** A sink with the back-pressure contract of the updates entry: full while it does not drain. */
     class PacedSink implements TerminalStreamSink {
       events: TerminalStreamEvent[] = [];
@@ -231,15 +231,65 @@ describe("terminal live review", () => {
     await delay(600);
     expect(slow.events.some((event) => event.type === "data")).toBe(true);
 
+    live.configure({ stallBytes: 1000 });
     const dead = new PacedSink();
     live.connect("dead", dead);
     await live.attach("dead", { id: "t2" });
     dead.blocked = true;
     const drop = vi.spyOn(live as any, "drop");
-    ptys[1].data("x".repeat(24 << 20));
-    await delay(700);
+    ptys[1].data("a");
+    ptys[1].data("x".repeat(2000));
+    await delay(20);
     expect(drop).toHaveBeenCalled();
     drop.mockRestore();
+  });
+
+  it("C3 a slow page is not dropped by a fixed timer while the entry owns the slow page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      live.configure({ stallBytes: 64 << 20 });
+      class PacedSink implements TerminalStreamSink {
+        events: TerminalStreamEvent[] = [];
+        dropped = false;
+        blocked = false;
+        private readonly drains = new Set<() => void>();
+        private readonly closes = new Set<() => void>();
+        send(event: TerminalStreamEvent): boolean {
+          this.events.push(event);
+          return !this.blocked;
+        }
+        onDrain(listener: () => void): () => void {
+          this.drains.add(listener);
+          return () => this.drains.delete(listener);
+        }
+        onClose(listener: () => void): void {
+          this.closes.add(listener);
+        }
+        destroy(): void {
+          this.dropped = true;
+          for (const listener of [...this.closes]) listener();
+        }
+        drain(): void {
+          this.blocked = false;
+          for (const listener of [...this.drains]) listener();
+        }
+      }
+      const slow = new PacedSink();
+      live.connect("slow", slow);
+      await live.attach("slow", { id: "t" });
+      slow.blocked = true;
+      ptys[0].data("a");
+      ptys[0].data("x".repeat(24 << 20));
+      expect(ptys[0].paused).toBe(true);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(slow.dropped).toBe(false);
+      expect(ptys[0].paused).toBe(true);
+      slow.drain();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(slow.events.some((event) => event.type === "data")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("C6 a stream with the same client id replaces the old one", async () => {

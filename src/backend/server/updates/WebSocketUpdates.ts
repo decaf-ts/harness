@@ -21,6 +21,13 @@ export interface WebSocketUpdatesOptions {
 
 const log = Logging.for("WebSocketUpdates");
 
+/** Bytes still waiting to leave the socket: the kernel queue when the socket has one, else the buffer. */
+function waitingBytes(socket: WebSocket): number {
+  const state = (socket as unknown as { _socket?: { _handle?: { writeQueueSize?: unknown } } })._socket;
+  const queued = state?._handle?.writeQueueSize;
+  return typeof queued === "number" && Number.isFinite(queued) ? Math.max(0, queued) : socket.bufferedAmount;
+}
+
 /** What a page sends: the whole list of its topics, with the token in the first message. */
 function readMessage(text: string): { token?: string; topics: unknown[] } | undefined {
   let raw: unknown;
@@ -73,8 +80,8 @@ export class WebSocketUpdates {
     const adapter = sources.adapter();
     /** Resolvers of the sends whose callback has not come yet. */
     const sending = new Set<() => void>();
-    /** Smallest buffered amount seen since it last got smaller, and when it did. */
-    let lastBuffered = socket.bufferedAmount;
+    /** Bytes waiting to leave the socket, as last seen, and when they last got smaller. */
+    let lastWaiting = waitingBytes(socket);
     let movedAt = Date.now();
     const finishSends = (): void => {
       for (const settle of [...sending]) settle();
@@ -98,23 +105,25 @@ export class WebSocketUpdates {
         });
         if (idle) {
           movedAt = Date.now();
-          lastBuffered = socket.bufferedAmount;
+          lastWaiting = waitingBytes(socket);
         }
       });
     // A page that takes nothing for `stalledMs` is dropped; one that is slow and still takes
-    // something is left alone, because its buffered amount gets smaller.
+    // something is left alone, because the bytes still waiting to leave the socket get smaller,
+    // also while one large message is being written to a slow link.
     const watch = setInterval(() => {
       if (!sending.size) {
-        lastBuffered = socket.bufferedAmount;
+        lastWaiting = waitingBytes(socket);
         movedAt = Date.now();
         return;
       }
-      const buffered = socket.bufferedAmount;
-      if (buffered < lastBuffered) {
-        lastBuffered = buffered;
+      const waiting = waitingBytes(socket);
+      if (waiting < lastWaiting) {
+        lastWaiting = waiting;
         movedAt = Date.now();
         return;
       }
+      if (waiting > lastWaiting) lastWaiting = waiting;
       if (Date.now() - movedAt >= UPDATES_LIMITS.stalledMs) {
         socket.terminate();
         finishSends();

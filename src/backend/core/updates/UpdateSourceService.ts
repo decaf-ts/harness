@@ -40,6 +40,8 @@ interface Followed {
 @service("harness-update-sources")
 export class UpdateSourceService extends Service implements UpdateSourceRegistry {
   private readonly sources = new Map<string, UpdateSource>();
+  /** Names this process has registered; a page asking one whose source is temporarily gone stays known. */
+  private readonly known = new Set<string>();
   private readonly items = new Map<string, Followed>();
   /** Keys of the items of each page. */
   private readonly pages = new Map<string, Set<string>>();
@@ -64,7 +66,7 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
    * @description Offers a source
    * @param {UpdateSource} source - the source; its name belongs to one source at a time.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {function(): void} takes it back and ends every item of it.
+   * @return {function(): void} takes it back, tells its pages and ends every item of it.
    * @throws {HarnessError} 409 when the name is taken.
    */
   register(source: UpdateSource, ...args: MaybeContextualArg<any>): () => void {
@@ -73,14 +75,30 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
       throw new HarnessError(`The update source "${source.name}" already exists`, "UpdateSourceError", 409);
     }
     this.sources.set(source.name, source);
+    this.known.add(source.name);
+    // A source that comes back opens each item its pages still ask for, and tells them once.
+    const asked = new Map<string, string[]>();
+    for (const [page, keys] of [...this.pages]) {
+      for (const key of [...keys]) {
+        if (!key.startsWith(`${source.name}.`)) continue;
+        asked.set(key, [...(asked.get(key) ?? []), page]);
+      }
+    }
+    for (const [key, pages] of asked) {
+      const item = this.items.get(key) ?? this.open(key, source, key.slice(source.name.length + 1));
+      for (const page of pages) item.pages.add(page);
+      void item.ready.then((ready) => {
+        if (ready && pages.some((page) => item.pages.has(page))) this.publish(item);
+      });
+    }
     log.debug(`Update source "${source.name}" registered`);
     return () => {
       if (this.sources.get(source.name) !== source) return;
       this.sources.delete(source.name);
       for (const [key, item] of [...this.items]) {
         if (item.source !== source) continue;
-        // Forgotten by the pages too, so a later request of the same item opens it again.
-        for (const page of item.pages) this.pages.get(page)?.delete(key);
+        // Its pages are told that the item changed; they keep asking for it while the source is gone.
+        void this.publish(item);
         this.end(key, item);
       }
     };
@@ -95,8 +113,10 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
     const accepted = await Promise.all(
       topics.map(async (topic) => {
         const item = parseUpdateTopic(topic);
-        const source = item && this.sources.get(item.name);
-        if (!item || !source) return undefined;
+        if (!item) return undefined;
+        const source = this.sources.get(item.name);
+        // A known source that is off keeps the topic asked, so it opens when the source returns.
+        if (!source) return this.known.has(item.name) ? (topic as string) : undefined;
         try {
           await source.check(decodeUpdateId(item.id));
           return topic as string;
@@ -124,17 +144,18 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
     const after = new Set<string>();
     for (const topic of topics) {
       const parsed = parseUpdateTopic(topic);
-      const source = parsed && this.sources.get(parsed.name);
-      if (!parsed || !source) continue;
+      if (!parsed) continue;
       const key = `${parsed.name}.${parsed.id}`;
       if (after.has(key)) continue;
+      const source = this.sources.get(parsed.name);
+      if (!source) {
+        // A known source that is off stays asked, so it opens its items when it returns.
+        if (this.known.has(parsed.name)) after.add(key);
+        continue;
+      }
       after.add(key);
-      if (before.has(key) && !again) continue;
-      const item = this.items.get(key) ?? this.open(key, source, parsed.id);
-      item.pages.add(page);
-      void item.ready.then((ready) => {
-        if (ready && item.pages.has(page)) this.publish(item);
-      });
+      if (before.has(key) && !again && this.items.has(key)) continue;
+      this.watch(page, key, source, parsed.id);
     }
     for (const key of before) {
       const item = this.items.get(key);
@@ -164,6 +185,16 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
     this.pages.clear();
     if (this.publisher) Adapter.unregister(UPDATES_ALIAS);
     this.publisher = undefined;
+  }
+
+  /** Opens or joins one item for a page that asks it; a page is told once when it is ready. */
+  private watch(page: string, key: string, source: UpdateSource, id?: string): void {
+    const encoded = id ?? key.slice(source.name.length + 1);
+    const item = this.items.get(key) ?? this.open(key, source, encoded);
+    item.pages.add(page);
+    void item.ready.then((ready) => {
+      if (ready && item.pages.has(page)) this.publish(item);
+    });
   }
 
   private open(key: string, source: UpdateSource, id: string): Followed {

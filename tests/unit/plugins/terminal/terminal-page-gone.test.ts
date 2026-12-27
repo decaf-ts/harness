@@ -220,7 +220,6 @@ describe("terminals of a page that is still here", () => {
       backend: new NodePtyBackend({ loader: async () => ({ ok: true, module: module as any }) }),
       workspaceRoot: root,
       graceMs: GRACE,
-      stallMs: 60_000,
     });
     const page = new Page();
     const stream = new Stream(page);

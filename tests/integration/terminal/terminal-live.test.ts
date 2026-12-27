@@ -11,6 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { IncomingMessage } from "node:http";
+import {
+  createServer as createNetServer,
+  connect as connectTcp,
+  type AddressInfo,
+  type Socket as NetSocket,
+} from "node:net";
 import WebSocketClient from "ws";
 import { TerminalLiveService } from "../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import type { TerminalStreamSink } from "../../../plugins/terminal/src/backend/services/TerminalLiveService";
@@ -546,7 +552,7 @@ describeLive("terminal live service with real shells", () => {
     }
   });
 
-  it("C3 a slow page loses no output", async () => {
+  it("back-pressure pauses a slow page and lets a parked one finish", async () => {
     const bytes = 20 * 1024 * 1024;
     const slow = client("slow-page", (event) => event.type === "data");
     await attach("slow-page", "slow");
@@ -601,6 +607,81 @@ describeLive("terminal live service with real shells", () => {
   });
 });
 
+
+/** A TCP link that passes the server's bytes at a fixed slow rate. */
+async function throttledProxy(
+  url: string,
+  bytes: number,
+  everyMs: number
+): Promise<{ url: string; close: () => Promise<void> }> {
+  const target = new URL(url);
+  const proxy = createNetServer();
+  const sockets = new Set<NetSocket>();
+  proxy.on("connection", (client) => {
+    sockets.add(client);
+    client.on("close", () => sockets.delete(client));
+    const upstream = connectTcp(Number(target.port), target.hostname);
+    sockets.add(upstream);
+    upstream.on("close", () => sockets.delete(upstream));
+    const queue: Buffer[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pump = (): void => {
+      if (!queue.length) {
+        timer = undefined;
+        return;
+      }
+      const head = queue[0];
+      const take = Math.min(bytes, head.length);
+      let chunk: Buffer;
+      if (take === head.length) chunk = queue.shift()!;
+      else {
+        chunk = head.subarray(0, take);
+        queue[0] = head.subarray(take);
+      }
+      client.write(chunk);
+      timer = setTimeout(pump, everyMs);
+    };
+    upstream.on("data", (part: Buffer) => {
+      queue.push(part);
+      timer ??= setTimeout(pump, 0);
+    });
+    upstream.on("close", () => client.destroy());
+    upstream.on("error", () => client.destroy());
+    let head = Buffer.alloc(0);
+    let opened = false;
+    client.on("data", (part: Buffer) => {
+      if (opened) {
+        upstream.write(part);
+        return;
+      }
+      head = Buffer.concat([head, part]);
+      const end = head.indexOf("\r\n\r\n");
+      if (end < 0) return;
+      // The door judges the Host of the server it listens on, which is not the port of this proxy.
+      const text = head
+        .subarray(0, end)
+        .toString("utf8")
+        .replace(/(Host:\s*[^:\r\n]+:)\d+/i, `$1${target.port}`);
+      upstream.write(Buffer.concat([Buffer.from(text, "utf8"), head.subarray(end)]));
+      opened = true;
+    });
+    client.on("close", () => {
+      clearTimeout(timer);
+      upstream.destroy();
+    });
+    client.on("error", () => upstream.destroy());
+  });
+  await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+  const port = (proxy.address() as AddressInfo).port;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        proxy.close(() => resolve());
+      }),
+  };
+}
 
 const TOKEN = "terminal-live-http-token";
 const configuredRoot = mkdtempSync(join(tmpdir(), "terminal-live-http-root-"));
@@ -734,6 +815,43 @@ describeLive("terminal live routes over HTTP", () => {
       | undefined;
   }
 
+  /** A raw updates WebSocket page, to pause its socket and read every piece. */
+  async function rawPage(client: string, url = baseUrl) {
+    const raw = new WebSocketClient(`${url.replace(/^http/, "ws")}/updates`);
+    await new Promise<void>((resolve, reject) => {
+      raw.once("open", () => resolve());
+      raw.once("error", reject);
+    });
+    const pieces: TerminalStreamEvent[] = [];
+    raw.on("message", (data) => {
+      const frame = JSON.parse(String(data)) as [string, string, string, { data?: unknown }?];
+      if (frame[0] !== TERMINAL_UPDATES || frame[1] !== "update" || frame[2] !== client) return;
+      const piece = frame[3]?.data;
+      if (piece !== undefined) pieces.push(piece as TerminalStreamEvent);
+    });
+    raw.send(JSON.stringify({ token: TOKEN, topics: [`${updateTopic(TERMINAL_UPDATES, client)}.*`] }));
+    await delay(100);
+    const socket = (raw as unknown as { _socket: { pause(): void; resume(): void } })._socket;
+    const closed = new Promise<number>((resolve) => raw.on("close", (code) => resolve(code)));
+    return { raw, socket, pieces, closed };
+  }
+
+  function outputPieces(pieces: TerminalStreamEvent[], id: string, from = 0): string {
+    return pieces
+      .slice(from)
+      .filter((event) => (event.type === "replay" || event.type === "data") && event.id === id)
+      .map((event) => (event as { data: string }).data)
+      .join("");
+  }
+
+  function numbersIn(text: string): number[] {
+    return text
+      .split(/\r\n|\r|\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^\d+$/.test(line))
+      .map(Number);
+  }
+
   async function post(path: string, body: unknown) {
     return postJson<any>(`${baseUrl}${path}`, body, bearer);
   }
@@ -758,6 +876,100 @@ describeLive("terminal live routes over HTTP", () => {
     expect(created.status).toBe(201);
     return created.body.sessionId as string;
   }
+
+  it("C3 a slow page loses no output", async () => {
+    const client = "c3";
+    const id = "t3";
+    const raw = await rawPage(client);
+    try {
+      raw.socket.pause();
+      expect((await post(`/terminal/live/${client}/attach`, { id })).status).toBe(200);
+      await post(`/terminal/live/${client}/input`, {
+        id,
+        data: `stty -echo; seq 1 2000000\r`,
+      });
+      const live = await libService<any>("harness-terminal-live");
+      await pollUntil(
+        () => (live as any).terminals?.get(id)?.paused === true,
+        "the program to be paused by the slow page",
+        30000
+      );
+      raw.socket.resume();
+      await pollUntil(
+        () => numbersIn(outputPieces(raw.pieces, id)).length >= 2_000_000,
+        "every numbered line",
+        45000,
+        50
+      );
+      await post(`/terminal/live/${client}/input`, { id, data: "echo C3-$((20+22))\r" });
+      await pollUntil(() => outputPieces(raw.pieces, id).includes("C3-42"), "the shell after the output");
+      const numbers = numbersIn(outputPieces(raw.pieces, id).split("C3-42")[0]);
+      expect(numbers).toEqual(Array.from({ length: 2_000_000 }, (_, index) => index + 1));
+    } finally {
+      raw.raw.terminate();
+    }
+  }, 120_000);
+
+  it("C43 a full history opens over a slow link", async () => {
+    const historyClient = "slow-history";
+    const slowClient = "slow-link";
+    const id = "hist";
+    const history = openPage(historyClient);
+    let raw: Awaited<ReturnType<typeof rawPage>> | undefined;
+    let slow: Awaited<ReturnType<typeof throttledProxy>> | undefined;
+    try {
+      await ready(history);
+      expect((await post(`/terminal/live/${historyClient}/attach`, { id })).status).toBe(200);
+      await post(`/terminal/live/${historyClient}/input`, {
+        id,
+        data: `stty -echo; seq 1 300000; echo HIST-DO""NE\r`,
+      });
+      let expected = "";
+      await pollUntil(
+        async () => {
+          const answer = await request<any>(`${baseUrl}/terminal/live/${historyClient}/transcript/${id}`, { headers: bearer });
+          expected = String(answer.body?.transcript ?? "");
+          return answer.status === 200 && expected.includes("HIST-DONE");
+        },
+        "the history to be written",
+        45000
+      );
+      expect(expected.length).toBeGreaterThan(100_000);
+      slow = await throttledProxy(baseUrl, 1024, 20);
+      raw = await rawPage(slowClient, slow.url);
+      const started = Date.now();
+      expect((await post(`/terminal/live/${slowClient}/attach`, { id })).status).toBe(200);
+      await Promise.race([
+        pollUntil(
+          () => raw!.pieces.some((piece) => piece.type === "replay" && piece.id === id),
+          "the full replay over the slow link",
+          60000,
+          100
+        ),
+        raw.closed.then((code) => {
+          throw new Error(`the socket ended with ${code} before the replay arrived`);
+        }),
+      ]);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(10_000);
+      expect(raw.raw.readyState).toBe(WebSocketClient.OPEN);
+      const data = (raw.pieces.find((piece) => piece.type === "replay" && piece.id === id) as { data: string }).data;
+      const numbers = numbersIn(data.split(/\r\n|\r|\n/).slice(1).join("\n"));
+      expect(numbers.at(-1)).toBe(300_000);
+      for (let index = 1; index < numbers.length; index += 1) {
+        expect(numbers[index]).toBe(numbers[index - 1] + 1);
+      }
+      await post(`/terminal/live/${slowClient}/input`, { id, data: "echo LINK-$((20+22))\r" });
+      await pollUntil(
+        () => outputPieces(raw!.pieces, id).includes("LINK-42"),
+        "the shell after the slow replay",
+        10000
+      );
+    } finally {
+      raw?.raw.terminate();
+      history.stop();
+      await slow?.close();
+    }
+  }, 120_000);
 
   it("C52 the old stream route is gone", async () => {
     const old = await fetch(`${baseUrl}/terminal/live/c52`, {
@@ -1039,55 +1251,62 @@ describeLive("terminal live routes over HTTP", () => {
   it("C44 a page that stops reading comes back: dropped by the entry, the program goes on, the replay once", async () => {
     const client = "c44";
     const id = "t44";
-    const topic = `${updateTopic(TERMINAL_UPDATES, client)}.*`;
-    const raw = new WebSocketClient(`${baseUrl.replace(/^http/, "ws")}/updates`);
-    const closed = new Promise<number>((resolve) => raw.on("close", (code) => resolve(code)));
+    const raw = await rawPage(client);
     try {
-      await new Promise<void>((resolve, reject) => {
-        raw.once("open", () => resolve());
-        raw.once("error", reject);
-      });
-      raw.send(JSON.stringify({ token: TOKEN, topics: [topic] }));
-      await delay(100);
       // The page stops reading what the server sends.
-      const socket = (raw as unknown as { _socket: { pause(): void; resume(): void } })._socket;
-      socket.pause();
+      raw.socket.pause();
       const attached = await post(`/terminal/live/${client}/attach`, { id });
       expect(attached.status).toBe(200);
       await post(`/terminal/live/${client}/input`, {
         id,
-        data: `stty -echo; ${bigWriterCommand(20 * 1024 * 1024)}`,
+        data: `stty -echo; seq 1 6000000; echo C44-DO""NE\r`,
       });
       // The program goes on: its output reaches the kept transcript while no page reads.
       await pollUntil(
         async () => {
           const answer = await request<any>(`${baseUrl}/terminal/live/${client}/transcript/${id}`, { headers: bearer });
-          return answer.status === 200 && String(answer.body?.transcript ?? "").includes("DONE");
+          return answer.status === 200 && String(answer.body?.transcript ?? "").includes("C44-DONE");
         },
         "the program to finish while no page reads",
-        40000
+        60000
       );
       // The entry dropped the page: its socket ended for good.
-      socket.resume();
-      const code = await Promise.race([closed, delay(5000).then(() => -1)]);
+      raw.socket.resume();
+      const code = await Promise.race([raw.closed, delay(20_000).then(() => -1)]);
       expect(code).not.toBe(-1);
       // The page comes back: it attaches again and receives the replay once.
       const back = openPage(client);
-      await ready(back);
-      const again = await post(`/terminal/live/${client}/attach`, { id });
-      expect(again.status).toBe(200);
-      await pollUntil(
-        () => back.pieces.some((piece) => piece.type === "replay" && piece.id === id),
-        "the replay"
-      );
-      const replays = back.pieces.filter((piece) => piece.type === "replay" && piece.id === id);
-      expect(replays).toHaveLength(1);
-      expect((replays[0] as { data: string }).data).toContain("DONE");
-      back.stop();
+      try {
+        await ready(back);
+        const again = await post(`/terminal/live/${client}/attach`, { id });
+        expect(again.status).toBe(200);
+        await pollUntil(
+          () => back.pieces.some((piece) => piece.type === "replay" && piece.id === id),
+          "the replay"
+        );
+        const replays = back.pieces.filter((piece) => piece.type === "replay" && piece.id === id);
+        expect(replays).toHaveLength(1);
+        const replay = (replays[0] as { data: string }).data;
+        const tail = replay.split(/\r?\n/).slice(1);
+        const numbers = numbersIn(tail.join("\n"));
+        expect(numbers.length).toBeGreaterThan(1000);
+        expect(numbers.at(-1)).toBe(6_000_000);
+        for (let index = 1; index < numbers.length; index += 1) {
+          expect(numbers[index]).toBe(numbers[index - 1] + 1);
+        }
+        // Output after the replay arrives once, in order, with no gap.
+        const from = back.pieces.length;
+        await post(`/terminal/live/${client}/input`, { id, data: "seq 1 200000; echo C44-$((38+4))\r" });
+        await pollUntil(() => outputPieces(back.pieces, id, from).includes("C44-42"), "the live output", 30000);
+        const live = numbersIn(outputPieces(back.pieces, id, from).split("C44-42")[0]);
+        expect(live).toEqual(Array.from({ length: 200_000 }, (_, index) => index + 1));
+      } finally {
+        back.stop();
+      }
     } finally {
-      raw.terminate();
+      raw.raw.terminate();
     }
-  });
+  }, 180_000);
 
   it("C12 the connection comes back", async () => {
     const connection = liveConnection();
@@ -1120,6 +1339,57 @@ describeLive("terminal live routes over HTTP", () => {
       connection.stop();
     }
   });
+
+  it("a plugin turned off and on unseen opens the stream again and a new shell answers", async () => {
+    const connection = liveConnection(200);
+    const view = {
+      replay: vi.fn(),
+      data: vi.fn(),
+      exit: vi.fn(),
+      reconnected: vi.fn(),
+      inputFailed: vi.fn(),
+    };
+    const seen = (): string =>
+      view.data.mock.calls.map((call) => String(call[0])).join("");
+    const loader = await libService<any>("harness-plugins");
+    let disabled = false;
+    try {
+      connection.subscribe("tF2", view);
+      await connection.attach({ id: "tF2" });
+      await pollUntil(() => connection.state() === "open", "the first terminal stream to open");
+      connection.input("tF2", "echo FIRST-$((20+22))\r");
+      await pollUntil(() => seen().includes("FIRST-42"), "the first output");
+
+      await loader.disable("@decaf-ts/harness-terminal");
+      disabled = true;
+      await pollUntil(
+        () => connection.state() === "reconnecting",
+        "the page to see the plugin leave",
+        5000
+      );
+      await loader.enable("@decaf-ts/harness-terminal");
+      disabled = false;
+      await pollUntil(
+        () => connection.state() === "open",
+        "the stream to open again",
+        15000
+      );
+      await pollUntil(
+        () => view.reconnected.mock.calls.length >= 1,
+        "the view to be told the stream is back"
+      );
+      await connection.attach({ id: "tF2" });
+      connection.input("tF2", "echo BACK-$((20+22))\r");
+      await pollUntil(
+        () => seen().includes("BACK-42"),
+        "the new shell to answer",
+        10000
+      );
+    } finally {
+      connection.stop();
+      if (disabled) await loader.enable("@decaf-ts/harness-terminal").catch(() => undefined);
+    }
+  }, 60000);
 
   it("the shell ends when the page is gone for longer than the grace", async () => {
     const live = await libService<any>("harness-terminal-live");

@@ -123,10 +123,11 @@ export class TerminalPtyClient implements TerminalPtyTransport {
 
   /**
    * @description Follows the `Terminal` updates item of one page
-   * @summary `changed()` opens the stream and emits a `ready` event; each piece is an event,
-   * also one that came before the first `changed()`. `lost` stops observing and ends the promise
-   * with the reason: `unavailable` of the status route when this Node takes no WebSocket, else a
-   * lost connection.
+   * @summary `changed()` opens the stream and emits a `ready` event; after it is open a `changed()`
+   * means the source left or restarted, so the stream ends and the connection opens it again. Each
+   * piece is an event, also one that came before the first `changed()`. `lost` stops observing and
+   * ends the promise with the reason: `unavailable` of the status route when this Node takes no
+   * WebSocket, else a lost connection.
    * @param {string} client - page client id.
    * @param {TerminalStreamOptions} options - callbacks and abort signal.
    * @returns {Promise<void>} resolves when the stream ends or `signal` aborts; rejects with the reason of a loss.
@@ -136,6 +137,7 @@ export class TerminalPtyClient implements TerminalPtyTransport {
       let settled = false;
       let leaving = false;
       let opened = false;
+      let changedSeen = false;
       let stop: (() => void) | undefined;
       const finish = (error?: unknown): void => {
         if (settled) return;
@@ -163,6 +165,11 @@ export class TerminalPtyClient implements TerminalPtyTransport {
         (piece) => {
           if (settled || leaving) return;
           if (piece === undefined) {
+            if (changedSeen) {
+              finish();
+              return;
+            }
+            changedSeen = true;
             options.onOpen?.();
             if (opened) return;
             opened = true;
