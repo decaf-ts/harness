@@ -276,9 +276,11 @@ values only.
 - `tools/post-execute` is a `serial` channel and may replace the result object;
   the persisted payload is `{ call, result, message }`, where `message` makes the
   result visible to `deriveMessages` as a `tool` message.
-- `execute(...)` keeps results in batch order. `maxConcurrent` defaults to 4, so
-  up to four calls of a batch run at once; dependent calls must stay in separate
-  sequential batches.
+- `execute(...)` keeps results in batch order. Calls run one at a time by
+  default; only consecutive calls of one tool that declares `runsAlongside`
+  (`subagent_spawn`) run together, up to the small limit of four, and any other
+  call waits for what came before it. `maxConcurrent` above one caps that
+  alongside group; normal calls stay one at a time.
 - Built-in guards are defensive, not a sandbox: `fs_*` rejects paths escaping the
   workspace root and shell rejects non-allowlisted executables, absolute-path
   arguments outside the root, and parent-directory escapes.

@@ -209,6 +209,14 @@ export abstract class Tool {
    */
   readonly requiresApproval: boolean = false;
 
+  /**
+   * @description Whether calls of this tool may run beside consecutive calls of it in one batch
+   * @summary Defaults to `false`: a call waits for every earlier call and every later call waits
+   * for it. When `true`, consecutive calls of the same tool run together, up to the small limit
+   * of the registry; any other call still waits for what came before it.
+   */
+  readonly runsAlongside: boolean = false;
+
   requiresApprovalFor?: (
     args: Record<string, any>,
     context?: ToolExecutionContext

@@ -83,6 +83,7 @@ export class ProbeTool extends Tool {
     additionalProperties: true,
   };
   override readonly requiresApproval: boolean;
+  override readonly runsAlongside: boolean;
   calls = 0;
 
   constructor(
@@ -91,10 +92,11 @@ export class ProbeTool extends Tool {
       args: Record<string, any>,
       context: ToolExecutionContext
     ) => ToolOutput | string | Promise<ToolOutput | string>,
-    options: { requiresApproval?: boolean } = {}
+    options: { requiresApproval?: boolean; runsAlongside?: boolean } = {}
   ) {
     super();
     this.requiresApproval = options.requiresApproval ?? false;
+    this.runsAlongside = options.runsAlongside ?? false;
   }
 
   async execute(

@@ -421,16 +421,92 @@ describe("ToolRegistry pipeline, guards and batching", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 9 - the module default config runs up to four tools at once with guard mode ask",
+    "STEP 9 - the module default config runs one tool at a time with guard mode ask",
     async () => {
       const report = newReport();
       const defaults = defaultToolRegistryConfig();
 
-      report.assertToBe(4, defaults.maxConcurrent, "default maxConcurrent");
+      report.assertToBe(1, defaults.maxConcurrent, "default maxConcurrent");
       report.assertToBe("ask", defaults.guardMode, "default guardMode");
       report.assertToBeTruthy(defaults.workspaceRoot, "default workspaceRoot");
 
       await submitReport(reporter, report, { status: 200, data: defaults });
+    }
+  );
+
+  void itReportsOnFailure(
+    "only consecutive alongside calls of one tool run together, up to the small limit, and mixed order holds",
+    async () => {
+      const report = newReport();
+      const events: string[] = [];
+      let active = 0;
+      let maxActive = 0;
+      const alongside = new ProbeTool(
+        "probe-alongside",
+        async (args) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          events.push(`start:${args.id}`);
+          await sleep(args.wait ?? 20);
+          events.push(`end:${args.id}`);
+          active -= 1;
+          return String(args.id);
+        },
+        { runsAlongside: true }
+      );
+      const alone = new ProbeTool("probe-alone", async (args) => {
+        events.push(`start:${args.id}`);
+        await sleep(10);
+        events.push(`end:${args.id}`);
+        return String(args.id);
+      });
+      track(registry.register(alongside));
+      track(registry.register(alone));
+
+      const first = await registry.execute(
+        sessionId,
+        Array.from({ length: 6 }, (_, index) =>
+          toolCall(`call-six-${index}`, "probe-alongside", {
+            id: `six-${index}`,
+            wait: 25,
+          })
+        )
+      );
+      report.assertToBe(6, first.length, "six results");
+      report.assertToBe(4, maxActive, "small alongside limit");
+
+      events.length = 0;
+      active = 0;
+      maxActive = 0;
+      const mixed = await registry.execute(sessionId, [
+        toolCall("call-a", "probe-alongside", { id: "a", wait: 25 }),
+        toolCall("call-b", "probe-alongside", { id: "b", wait: 25 }),
+        toolCall("call-c", "probe-alone", { id: "c" }),
+        toolCall("call-d", "probe-alongside", { id: "d", wait: 10 }),
+      ]);
+      report.assertToEqual(
+        ["call-a", "call-b", "call-c", "call-d"],
+        mixed.map((entry) => entry.callId),
+        "mixed result order"
+      );
+      report.assertToEqual(
+        ["a", "b", "c", "d"],
+        mixed.map((entry) => entry.content),
+        "mixed result contents"
+      );
+      report.assertToBe(2, maxActive, "the two consecutive alongside calls overlapped");
+      const startedAlone = events.indexOf("start:c");
+      report.assertToBe(
+        true,
+        startedAlone > events.indexOf("end:a") && startedAlone > events.indexOf("end:b"),
+        "the other call waited for the consecutive alongside group"
+      );
+      report.assertToBe(
+        true,
+        events.indexOf("start:d") > events.indexOf("end:c"),
+        "the call after another waited for it"
+      );
+      await submitReport(reporter, report, { status: 200, data: { events } });
     }
   );
 

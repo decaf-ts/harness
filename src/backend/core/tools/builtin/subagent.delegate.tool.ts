@@ -209,6 +209,9 @@ export class SubagentSpawnTool extends Tool {
    */
   readonly parameters = DELEGATE_PARAMETERS;
 
+  /** Consecutive spawns of one message may run together. */
+  override readonly runsAlongside = true;
+
   /**
    * @description Create a spawn tool bound to the subagent seam
    * @param {SubagentService} subagents - the seam that owns child sessions.

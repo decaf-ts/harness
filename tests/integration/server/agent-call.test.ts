@@ -1302,9 +1302,9 @@ describe("agent calls in a conversation (real server)", () => {
       const report = newReport();
       const settings = ctx.tools.settings();
       report.assertToBe(
-        true,
-        settings.maxConcurrent >= 2,
-        "the default tool pipeline allows parallel calls"
+        1,
+        settings.maxConcurrent,
+        "the default tool pipeline runs one call at a time"
       );
       const one = await createAgent({
         name: "C47 One",

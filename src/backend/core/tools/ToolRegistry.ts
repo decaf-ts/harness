@@ -75,7 +75,8 @@ export interface HarnessToolsEnvironmentOptions {
  * loads. The guard mode defaults to `ask`, so approval-requiring tools fail
  * closed until an approval handler is wired or `HARNESS__GUARD__MODE=auto`
  * explicitly opts in. The shell allowlist covers common read/build commands,
- * concurrency is bounded at four (4), read/write/shell limits are 1 MiB, and the
+ * concurrency is sequential by default with a small alongside limit for consecutive
+ * calls of a tool that declares it, read/write/shell limits are 1 MiB, and the
  * web-fetch allowlist is empty so no host is reachable until configured.
  * @const DefaultHarnessToolsEnvironment
  * @category Tools
@@ -87,7 +88,7 @@ export const DefaultHarnessToolsEnvironment: HarnessToolsEnvironmentOptions = {
     },
     tools: {
       workspaceRoot: process.cwd(),
-      maxConcurrent: 4,
+      maxConcurrent: 1,
       shell: {
         allowedCommands: [
           "node",
@@ -137,7 +138,7 @@ export const HarnessToolsEnvironment = LoggedEnvironment.accumulate(
 /**
  * @description Runtime configuration of a {@link ToolRegistry}
  * @summary `guardMode` is the approval policy, `workspaceRoot` the containment
- * root for built-in tools, `maxConcurrent` the default batch concurrency, and
+ * root for built-in tools, `maxConcurrent` the configured batch cap, and
  * `approvalHandler` the optional `ask`-mode callback.
  * @interface ToolRegistryConfig
  * @category Tools
@@ -189,11 +190,15 @@ export function defaultToolRegistryConfig(): ToolRegistryConfig {
   };
 }
 
+/** Most consecutive calls of one tool that may run beside each other. */
+export const ALONGSIDE_LIMIT = 4;
+
 /**
  * @description Decaf service that owns tool registration and execution
  * @summary Registers tools reversibly, enforces the approval guard through
- * {@link EventBus}, runs batches with bounded concurrency and optional per-call
- * timeouts, and persists every outcome as a `tool/result` session event. The
+ * {@link EventBus}, runs batches in order (consecutive calls of a tool that
+ * declares `runsAlongside` run together up to a small limit) with optional
+ * per-call timeouts, and persists every outcome as a `tool/result` session event. The
  * registry is the single owner of call identity, timing, and result
  * normalization; tools only return content.
  * @class ToolRegistry
@@ -472,41 +477,64 @@ export class ToolRegistry extends Service {
     // One cheap reread per batch: a filter saved by another server reaches the commands.
     await refreshCommandEnvironmentFilter();
 
+    const results: ToolResult[] = new Array(batch.length);
+    const runAt = async (index: number): Promise<void> => {
+      results[index] = await this.runOne(
+        sessionId,
+        batch[index],
+        limits.timeoutMs,
+        limits.signal,
+        limits.toolNames,
+        ...args
+      );
+    };
     const requested =
-      limits.maxConcurrent ?? this.config.maxConcurrent ?? 1;
-    const concurrency = Math.max(
+      limits.maxConcurrent ??
+      (this.config.maxConcurrent > 1
+        ? this.config.maxConcurrent
+        : ALONGSIDE_LIMIT);
+    const together = Math.max(
       1,
-      Math.min(
-        Number.isInteger(requested) ? requested : 1,
-        batch.length
-      )
+      Math.min(ALONGSIDE_LIMIT, Number.isInteger(requested) ? requested : ALONGSIDE_LIMIT)
     );
     log.info(
       `Executing ${batch.length} tool call(s) for session "${sessionId}"`,
-      { concurrency, timeoutMs: limits.timeoutMs ?? 0 }
+      { concurrency: together, timeoutMs: limits.timeoutMs ?? 0 }
     );
 
-    const results: ToolResult[] = new Array(batch.length);
-    let cursor = 0;
-    const worker = async (): Promise<void> => {
-      while (cursor < batch.length) {
-        const index = cursor;
-        cursor += 1;
-        results[index] = await this.runOne(
-          sessionId,
-          batch[index],
-          limits.timeoutMs,
-          limits.signal,
-          limits.toolNames,
-          ...args
-        );
+    let index = 0;
+    while (index < batch.length) {
+      const tool = this.toolOf(batch[index]);
+      if (!tool?.runsAlongside) {
+        await runAt(index);
+        index += 1;
+        continue;
       }
-    };
-
-    await Promise.all(
-      Array.from({ length: concurrency }, () => worker())
-    );
+      let end = index + 1;
+      while (end < batch.length) {
+        const next = this.toolOf(batch[end]);
+        if (!next?.runsAlongside || next.name !== tool.name) break;
+        end += 1;
+      }
+      let cursor = index;
+      const worker = async (): Promise<void> => {
+        while (cursor < end) {
+          const current = cursor;
+          cursor += 1;
+          await runAt(current);
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(together, end - index) }, () => worker())
+      );
+      index = end;
+    }
     return results;
+  }
+
+  /** The tool a call resolves to, by name or hidden alias. */
+  private toolOf(call: ToolCall): Tool | undefined {
+    return this.tools.get(call.name) ?? this.aliases.get(call.name);
   }
 
   private cancelledCall(): HarnessError {

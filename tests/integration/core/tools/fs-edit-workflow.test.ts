@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
@@ -148,6 +148,49 @@ describe("integration: filesystem tools and str_replace through a real ToolRegis
       report.assertToBe("line one\nline 2\nline three", onDisk, "edited bytes on disk");
 
       await submitReport(reporter, report, { status: 200, data: { onDisk } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "four edits of one file in one message stay all four, 20 of 20 times",
+    async () => {
+      const report = newReport();
+      const session = await sessions.createSession({ title: "many-edits" });
+      registry.configure({
+        guardMode: "auto",
+        workspaceRoot,
+        approvalHandler: undefined,
+        maxConcurrent: 4,
+      });
+      await mkdir(join(workspaceRoot, "many"), { recursive: true });
+      let right = 0;
+      const wrong: string[] = [];
+      for (let index = 0; index < 20; index += 1) {
+        const tool = index % 2 === 0 ? "str_replace" : "fs_edit";
+        const path = `many/file-${index}.txt`;
+        const lines = ["aaa", "bbb", "ccc", "ddd"];
+        await writeFile(join(workspaceRoot, path), lines.join("\n"), "utf8");
+        const toolArgs = (old: string, next: string) =>
+          tool === "str_replace"
+            ? { path, old_str: old, new_str: next }
+            : { path, old_string: old, new_string: next };
+        const results = await registry.execute(
+          session.sessionId,
+          lines.map((line, lineIndex) =>
+            toolCall(`edit-${index}-${lineIndex}`, tool, toolArgs(line, line.toUpperCase()))
+          )
+        );
+        const failed = results.filter((result) => result.isError);
+        const text = await readFile(join(workspaceRoot, path), "utf8");
+        if (failed.length === 0 && text === "AAA\nBBB\nCCC\nDDD") right += 1;
+        else wrong.push(`${tool}:${index}:${failed.length}:${text}`);
+      }
+      report.assertToBe(20, right, "all twenty files kept all four edits");
+      report.assertToEqual([], wrong, "wrong files");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { right, wrong },
+      });
     }
   );
 
