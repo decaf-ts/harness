@@ -386,15 +386,37 @@ export function expandHomePath(value: string): string {
   return value;
 }
 
+/** Active harness home resolved at start by `resolveHarnessHomeAtStart`, or `undefined` before start. */
+let resolvedHarnessHome: string | undefined;
+
+/**
+ * @description Set the harness home resolved at start
+ * @summary Called once by the home owner (`core/home/harnessHome.ts`) with the
+ * folder the server must use (the environment variable, the stored choice
+ * after its verified copy, or the default). Tests and embedders that never
+ * resolve it keep the environment/default fallback of
+ * {@link resolveHarnessHome}.
+ * @param {string|undefined} path - the absolute folder to use, or `undefined` to clear it.
+ * @return {void}
+ * @function setResolvedHarnessHome
+ * @category Core
+ */
+export function setResolvedHarnessHome(path: string | undefined): void {
+  resolvedHarnessHome = path ? resolve(expandHomePath(path)) : undefined;
+}
+
 /**
  * @description Resolve the harness home directory
- * @summary Expands `~`, keeps absolute paths, and resolves relative paths
- * against the process working directory.
+ * @summary Returns the folder resolved at start when
+ * {@link setResolvedHarnessHome} set one; otherwise expands `~`, keeps
+ * absolute paths, and resolves relative paths against the process working
+ * directory from `HARNESS__HOME` (default `~/.decaf-harness`).
  * @return {string} the absolute harness home path.
  * @function resolveHarnessHome
  * @category Core
  */
 export function resolveHarnessHome(): string {
+  if (resolvedHarnessHome) return resolvedHarnessHome;
   const expanded = expandHomePath(env.harness.home);
   return isAbsolute(expanded) ? expanded : resolve(expanded);
 }

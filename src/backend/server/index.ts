@@ -21,6 +21,7 @@ export * from "./services/SkillsApiService";
 export * from "./controllers/sessions.controller";
 export * from "./controllers/interactions.controller";
 export * from "./controllers/settings.controller";
+export * from "./controllers/harness-home.controller";
 export * from "./controllers/branding.controller";
 export * from "./controllers/skills.controller";
 export * from "./controllers/plugins.controller";

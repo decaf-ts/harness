@@ -19,7 +19,6 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { constants as fsConstants, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -32,6 +31,7 @@ import {
 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isPathInside } from "../core/tools/FileSystemService";
+import { harnessHomePath } from "../core/config";
 import { promisify } from "node:util";
 import {
   Repository,
@@ -5091,7 +5091,7 @@ export class PluginLoaderService extends Service {
     if (this.config.installRoot) return resolve(this.config.installRoot);
     const first = this.config.roots?.[0];
     if (first) return resolve(first);
-    return join(homedir(), ".decaf-harness", "plugins");
+    return harnessHomePath("plugins");
   }
 
   private rootFor(directory: string): string | undefined {

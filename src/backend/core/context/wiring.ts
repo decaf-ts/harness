@@ -31,6 +31,7 @@ import type {
 } from "./types";
 import type { Session } from "../../../shared/session/models";
 import { SessionNotFoundError } from "../../../shared/errors";
+import { resolveWorkFolder, workFolderPromptLine } from "../workspace/workFolder";
 
 const log = Logging.for("HarnessContextWiring");
 
@@ -133,7 +134,8 @@ interface StepPrePayload {
 /**
  * @description Wire the instruction, file-reference, time, and latest-reminder
  * context loaders into a bundle target
- * @summary Registers the `harness:workspace` root section and one instruction
+ * @summary Registers the `harness:workspace` root section (the workspace root
+ * and its work folder line, resolved through {@link resolveWorkFolder}) and one instruction
  * section that load the conversation's folder on each assembly, registers
  * file-reference guidance, then registers the time-context `agent/pre-step`
  * section and the latest-reminder `agent/request` handler as reversible
@@ -206,7 +208,9 @@ export async function registerContextLoaders(
         text: async (context) => {
           const resolved = await conversationFolder(context);
           if (resolved.failed) return "";
-          return `Workspace root: ${resolved.folder ?? options.workspaceRoot}`;
+          const root = resolved.folder ?? options.workspaceRoot;
+          const workFolder = await resolveWorkFolder(root);
+          return `Workspace root: ${root}\n${workFolderPromptLine(workFolder)}`;
         },
       },
       target.context

@@ -129,9 +129,14 @@ import { registerSubagentArchiveAdmission } from "../../core/subagent/archiveAdm
 import { registerSessionArchiveAdmission } from "../../core/session/archiveAdmission";
 import { sessionSecrets } from "../../core/interaction/SessionSecretService";
 import {
+  WORKSPACE_REGISTRY_CHANNEL,
   WORKSPACE_SESSION_ARCHIVED_CHANNEL,
   WorkspaceRegistry,
 } from "../../core/workspace/WorkspaceRegistry";
+import {
+  WORKSPACE_SETTINGS_CHANNEL,
+  workFolderSkillRoots,
+} from "../../core/workspace/workFolder";
 import { registerJobArchiveAdmission } from "../../core/tools/builtin/jobArchive";
 import { WorkspaceFiles } from "../../core/workspace/WorkspaceFiles";
 import { AttachmentService } from "../../core/attachment/AttachmentService";
@@ -836,8 +841,25 @@ export const baseBundle: HarnessBundle = {
     const provider = new SkillFsProvider({
       workspaceRoot,
       watch: true,
+      extraProjectRoots: () => workFolderSkillRoots([workspaceRoot]),
     });
     ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
+    ctx.effect(
+      ctx.bus.register(
+        WORKSPACE_REGISTRY_CHANNEL,
+        "emit",
+        () => provider.refreshRoots(),
+        ctx.context
+      )
+    );
+    ctx.effect(
+      ctx.bus.register(
+        WORKSPACE_SETTINGS_CHANNEL,
+        "emit",
+        () => provider.refreshRoots(),
+        ctx.context
+      )
+    );
 
     ctx.effect(
       ctx.bus.register(

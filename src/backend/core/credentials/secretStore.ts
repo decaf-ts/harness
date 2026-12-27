@@ -1,8 +1,7 @@
 import "reflect-metadata";
 import { constants, type Stats } from "node:fs";
 import { chmod, lstat, mkdir, open } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import {
   Repository,
@@ -12,6 +11,7 @@ import {
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
+import { harnessHomePath } from "../config";
 import {
   ModelSecretService,
   Secret,
@@ -22,7 +22,6 @@ import {
 const KEY_SECRET_ENV = "HARNESS__SECRETS__KEY_SECRET";
 const KEY_SECRET_FILE_ENV = "HARNESS__SECRETS__KEY_SECRET_FILE";
 const KEY_ID_ENV = "HARNESS__SECRETS__KEY_ID";
-const HOME_ENV = "HARNESS__HOME";
 const ENV_CREDENTIAL_ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 const MIN_MASTER_KEY_LENGTH = 16;
 
@@ -45,33 +44,16 @@ export function envCredentialNames(env: Record<string, string | undefined>): str
 }
 
 /**
- * @description Expand a leading `~` home marker in a configured path.
- * @param {string} value - raw path value.
- * @returns {string} the expanded path.
- * @function expandHome
- * @private
- */
-function expandHome(value: string): string {
-  if (value === "~") return homedir();
-  if (value.startsWith("~/") || value.startsWith("~\\")) {
-    return join(homedir(), value.slice(2));
-  }
-  return value;
-}
-
-/**
  * @description Resolve the default generated master-key file path.
- * @summary Uses `HARNESS__HOME` when set, otherwise `~/.decaf-harness`, and
- * places `provider-secrets.key` inside it.
+ * @summary Places `provider-secrets.key` inside the harness home resolved by
+ * the home owner (`resolveHarnessHome`: `HARNESS__HOME`, the stored choice
+ * after its verified copy, or `~/.decaf-harness`).
  * @returns {string} the absolute default key-file path.
  * @function defaultKeyFile
  * @private
  */
 function defaultKeyFile(): string {
-  const home = process.env[HOME_ENV]?.trim() || "~/.decaf-harness";
-  const expanded = expandHome(home);
-  const base = isAbsolute(expanded) ? expanded : resolve(expanded);
-  return join(base, "provider-secrets.key");
+  return harnessHomePath("provider-secrets.key");
 }
 
 /**

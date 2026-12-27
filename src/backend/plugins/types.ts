@@ -167,6 +167,13 @@ export interface BundleContext extends HarnessServerSurface {
   readonly commandEnvironment?: PluginCommandEnvironment;
   /** The TCP port this server bound to, after listen; undefined before listening. */
   readonly serverPort?: () => number | undefined;
+  /**
+   * Absolute folder of the harness home resolved at start by `core/home`: the
+   * environment variable, the stored choice after its verified copy, or the
+   * default. A plugin that keeps files under the home uses this value instead
+   * of reading `HARNESS__HOME` alone, so a chosen folder is followed.
+   */
+  readonly harnessHome?: string;
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;

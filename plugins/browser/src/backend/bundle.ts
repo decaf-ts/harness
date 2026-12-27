@@ -42,6 +42,8 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   readonly plugin: { readonly directory: string };
   /** The TCP port of this harness server, after listen. */
   readonly serverPort?: () => number | undefined;
+  /** The harness home resolved at start by the server's home owner. */
+  readonly harnessHome?: string;
   /** Host command environment builder (capability services). */
   readonly commandEnvironment?: {
     readonly childEnvironment: (
@@ -117,7 +119,13 @@ export async function activateBrowser(
   ctx: IBrowserBundleContext,
   options: IBrowserActivationOptions = {}
 ): Promise<void> {
-  const config = options.config ?? resolveBrowserConfig();
+  const config =
+    options.config ??
+    resolveBrowserConfig(
+      ctx.harnessHome
+        ? { ...process.env, HARNESS__HOME: ctx.harnessHome }
+        : process.env
+    );
   const settings = Service.get<BrowserSettingsService>("harness-browser-settings");
   const chrome = Service.get<ChromeResolverService>("harness-browser-chrome");
   const runtime = Service.get<BrowserRuntimeService>("harness-browser-runtime");
