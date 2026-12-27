@@ -302,6 +302,96 @@ describe('two conversations side by side', () => {
     });
   });
 
+  describe('a message whose file is on the way while its pane ends', () => {
+    /** Takes the pane of `b` away, and gives it back. */
+    const ways: Record<string, [away: () => Promise<unknown>, back: () => Promise<unknown>]> = {
+      'at Home': [() => app.goTo('/home'), () => app.goTo('/workspace/w1?sessionId=a&split=b')],
+      closed: [() => app.page.closePane(1), () => app.page.openSplit('b')],
+      'without room': [async () => (app.region = 600), async () => (app.region = 1000)],
+    };
+    const queueOf = (id: string) => JSON.parse(localStorage.getItem(`dcf-harness-workspace-queue:${id}`) ?? '[]') as { text: string }[];
+    const texts = () => app.runsOf('b').map((run) => run.text);
+    /** Ends each answer, until nothing else is sent. */
+    const answerAll = async (): Promise<void> => {
+      for (let sent = -1; sent !== app.runs.length; ) {
+        sent = app.runs.length;
+        for (const run of app.runs) run.end();
+        await app.settle(70);
+      }
+    };
+    /** Sends a text with a file that goes up until the returned function is called; the focus is left in `a`. */
+    const sendHeld = async (text: string): Promise<() => void> => {
+      let done!: () => void;
+      app.upload = new Promise((resolve) => (done = resolve));
+      await app.file('drop', 'late.txt', app.area(1));
+      await app.send(1, text);
+      await focus(0);
+      return done;
+    };
+
+    for (const [way, [away, back]] of Object.entries(ways)) {
+      for (const woke of [true, false]) {
+        it(`leaves the queue once: ${way}, ${woke ? 'back before' : 'back after'} the file is up`, async () => {
+          await openTwo();
+          await app.send(1, 'first');
+          await app.send(1, 'q1');
+          const done = await sendHeld('q2');
+          await away();
+          await app.settle();
+          if (woke) {
+            await back();
+            await app.settle(70);
+            expect(texts()).toEqual(['first', 'q1']);
+          }
+          done();
+          await app.settle();
+          if (!woke) {
+            expect(queueOf('b').map((entry) => entry.text)).toEqual(['q1', 'q2']);
+            await back();
+          }
+          await answerAll();
+          expect(texts()).toEqual(['first', 'q1', 'q2']);
+          expect(queueOf('b')).toEqual([]);
+          expect([app.written, app.attached('late.txt')]).toEqual([['', ''], [false, false]]);
+        }, 20000);
+
+        it(`leaves the composer clean: ${way}, ${woke ? 'back before' : 'back after'} the file is up`, async () => {
+          await openTwo();
+          const done = await sendHeld('direct');
+          await away();
+          await app.settle();
+          if (woke) await back();
+          await app.settle();
+          done();
+          await app.settle(16);
+          if (!woke) await back();
+          await app.settle(16);
+          expect(texts()).toEqual(['direct']);
+          expect([app.written, app.attached('late.txt')]).toEqual([['', ''], [false, false]]);
+        });
+      }
+    }
+
+    it('keeps what was typed after the pane came back', async () => {
+      await openTwo();
+      const done = await sendHeld('direct');
+      app.region = 600;
+      await app.settle();
+      app.region = 1000;
+      await app.settle();
+      await app.type(1, 'direct, and more');
+      await focus(0);
+      app.region = 600;
+      await app.settle();
+      done();
+      await app.settle(16);
+      app.region = 1000;
+      await app.settle();
+      expect(texts()).toEqual(['direct']);
+      expect(app.written).toEqual(['', 'direct, and more']);
+    });
+  });
+
   it('a dictation ends when the focus leaves its pane, and the next press begins one in the other', async () => {
     const browser = fakeBrowser();
     const server = {

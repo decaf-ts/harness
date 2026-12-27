@@ -1599,7 +1599,8 @@ export class DcfHarnessConversationService {
    * session, adds its tab and mirrors `?sessionId=` in the route before sending so a reload
    * reopens the conversation. A message sent while a turn runs is queued and persisted under
    * the session-scoped queue key. With `interrupt` it goes to the head of the queue and the turn is
-   * stopped, so it is the next one sent. The first message of a new conversation decides the
+   * stopped, so it is the next one sent. When the pane ended while a file went up, the message goes to
+   * whoever shows the conversation now, or to its stored queue. The first message of a new conversation decides the
    * worktree: when the choice is on, its worktree is created and the session is born there with
    * the same draft, attachments, model, mode and queue.
    */
@@ -1614,6 +1615,10 @@ export class DcfHarnessConversationService {
     const choice = this.modelSelection();
     const targetWorkspace = this.activeWorkspaceId();
     const targetSession = this.activeSessionId() ?? this.chat.sessionId ?? null;
+    const written = this.composer?.read();
+    const clearWritten = (): void => {
+      if (targetSession && written) this.clearSent(targetSession, targetWorkspace, message, written);
+    };
     const busy = this.drafts.isSending(key) || this.chat.running() || kind === 'loading' || kind === 'following';
     // Behind what already waits, so the order is kept.
     if (busy || this.queued().length > 0) {
@@ -1639,26 +1644,15 @@ export class DcfHarnessConversationService {
         ...(choice ? { modelSelection: choice } : {}),
       };
       const stillHere =
+        !this.destroyed &&
         this.sendKey() === key &&
         (this.activeSessionId() ?? this.chat.sessionId ?? null) === targetSession &&
         this.activeWorkspaceId() === targetWorkspace;
-      const existing = stillHere
-        ? this.queued()
-        : targetSession
-          ? loadQueue(this.queueStorage(), targetSession)
-          : [];
-      const next = interrupt ? [entry, ...existing] : [...existing, entry];
-      if (!stillHere) {
-        this.persistQueue(targetSession, next);
-        return;
+      if (stillHere) this.enqueue(entry, interrupt);
+      else if (targetSession) {
+        this.handOver(targetSession, entry, interrupt);
+        if (this.destroyed) clearWritten();
       }
-      const sessionId = targetSession ?? this.activeSessionId() ?? this.chat.sessionId ?? null;
-      if (sessionId) this.queuedSessionId = sessionId;
-      this.queued.set(next);
-      this.persistQueue(sessionId, next);
-      if (!busy) this.flushQueued();
-      // The message is taken; the stop shows its own progress.
-      else if (interrupt && this.chat.running()) void this.chat.cancel();
       return;
     }
     if (this.newSessionIsolating()) {
@@ -1709,6 +1703,10 @@ export class DcfHarnessConversationService {
         outcome = {
           onStored: () => {
             this.drafts.settlePendingSend(sentWorkspace, sentStored, true);
+            if (this.destroyed) {
+              clearWritten();
+              return;
+            }
             this.drafts.deleteComposerDraft(key);
             this.drafts.deleteComposerDraft(sentConversation);
             if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
@@ -1739,6 +1737,65 @@ export class DcfHarnessConversationService {
       throw error;
     } finally {
       this.drafts.endSend(key, send);
+    }
+  }
+
+  /**
+   * @description Puts one message in the queue of the open conversation
+   * @summary It leaves at once when nothing runs. With `interrupt` it is the next one, and a running turn is stopped.
+   * @param {WorkspaceQueuedMessage} entry - the message, its files already up.
+   * @param {boolean} interrupt - whether it goes before what waits.
+   * @return {void}
+   */
+  enqueue(entry: WorkspaceQueuedMessage, interrupt: boolean): void {
+    const next = interrupt ? [entry, ...this.queued()] : [...this.queued(), entry];
+    const sessionId = this.activeSessionId() ?? this.chat.sessionId ?? null;
+    if (sessionId) this.queuedSessionId = sessionId;
+    this.queued.set(next);
+    this.persistQueue(sessionId, next);
+    // The message is taken; the stop shows its own progress.
+    if (interrupt && this.chat.running()) void this.chat.cancel();
+    else this.flushQueued();
+  }
+
+  /** Gives one message to the pane that shows its conversation now, or to the stored queue when none does. */
+  private handOver(sessionId: string, message: WorkspaceQueuedMessage, first: boolean): void {
+    // Its number is of this service; the other one counts again.
+    const entry = { ...message, id: `queued:${freshSessionId()}` };
+    const live = this.workspaces.conversationOf(sessionId);
+    if (live) {
+      live.enqueue(entry, first);
+      return;
+    }
+    const stored = loadQueue(this.queueStorage(), sessionId);
+    this.persistQueue(sessionId, first ? [entry, ...stored] : [...stored, entry]);
+  }
+
+  /**
+   * Takes a message that was sent out of the composer that shows its conversation now, or out of what is kept
+   * for it, only while that still is what was sent: anything typed since stays.
+   */
+  private clearSent(sessionId: string, workspaceId: string | null, message: string, sent: WorkspaceComposerDraft): void {
+    const text = sent.text.trim();
+    // A message that did not come from the composer, as a retry, says nothing about what is written there.
+    if (message !== text && !message.startsWith(`${text}\n\n`)) return;
+    const same = (now: WorkspaceComposerDraft | undefined): boolean =>
+      !!now &&
+      now.text === sent.text &&
+      now.attachments.length === sent.attachments.length &&
+      now.attachments.every((entry, index) => {
+        const was = sent.attachments[index]!;
+        return entry.file ? entry.file === was.file : !!entry.attachmentId && entry.attachmentId === was.attachmentId;
+      });
+    const live = this.workspaces.conversationOf(sessionId);
+    if (live?.composer) {
+      if (!same(live.composer.read())) return;
+      const empty: WorkspaceComposerDraft = { text: '', attachments: [] };
+      live.composer.show(empty);
+      live.noteComposerDraft(empty);
+    } else if (same(this.drafts.composerDraftOf(sessionId))) {
+      this.drafts.deleteComposerDraft(sessionId);
+      if (workspaceId) this.drafts.forgetStoredDraft(workspaceId, sessionId);
     }
   }
 
@@ -2129,6 +2186,8 @@ export class DcfHarnessConversationService {
 
   /** Starts the next queued message once the chat is idle, updating the stored queue. */
   private flushQueued(): void {
+    // A pane that ended leaves its queue to whoever opens the conversation.
+    if (this.destroyed) return;
     const { kind } = this.current();
     if (this.drafts.isSending(this.sendKey()) || this.chat.running() || kind === 'loading' || kind === 'following') return;
     const current = [...this.queued()];
@@ -2169,6 +2228,10 @@ export class DcfHarnessConversationService {
       void this.chat.send(next.text, attachments, [], selection).catch((error) => {
         // The message stays queued for another try; the reason is shown.
         const kept = { ...next, attachments };
+        if (this.destroyed) {
+          if (sessionId) this.handOver(sessionId, kept, true);
+          return;
+        }
         this.queued.update((queued) => [kept, ...queued.filter((entry) => entry.id !== next.id)]);
         this.persistQueue(sessionId, this.queued());
         this.chat.error.set(errorMessageOf(error));
@@ -2481,6 +2544,7 @@ export class DcfHarnessConversationService {
    * @param {string} [waits] - the accepted message whose turn is next, so that Stop can name it.
    */
   private followTurn(sessionId: string, after: number, start?: HarnessSessionEvent, waits?: string): void {
+    if (this.destroyed) return;
     after = Math.floor(after);
     const runId = `harness:${sessionId}:after:${after}`;
     this.conversation.set({

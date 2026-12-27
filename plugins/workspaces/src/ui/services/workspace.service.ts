@@ -36,6 +36,7 @@ import { isNotFoundError } from '../helpers/workspace-activity-model';
 import { errorMessageOf, localStorageOrNull } from '../helpers/workspace-browser';
 import { DcfHarnessDraftsService } from './drafts.service';
 import { DcfHarnessPanesService, routeSelectionOf, workspaceIdOfRoute } from './panes.service';
+import type { DcfHarnessConversationService } from './conversation.service';
 import type { DcfHarnessRouteSelection } from './panes.service';
 import type { Signal, WritableSignal } from '@angular/core';
 
@@ -388,6 +389,11 @@ export class WorkspaceService implements HarnessWorkspacePage {
   workspaceOf(sessionId: string): string | undefined {
     const known = this.sessions().find((session) => session.sessionId === sessionId);
     return known?.workspaceId ?? this.drafts.homeOf(sessionId);
+  }
+
+  /** The conversation of the pane that shows this id now, sent or not; one at rest has none. */
+  conversationOf(sessionId: string): DcfHarnessConversationService | undefined {
+    return this.panes.liveConversations().find((conversation) => conversation.conversationId() === sessionId);
   }
 
   /**
