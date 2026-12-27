@@ -28,6 +28,7 @@ import {
   DcfCheckboxComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
+  DcfLabelComponent,
   DcfSelectComponent,
   DcfSpinnerComponent,
   DcfTextAreaComponent,
@@ -44,6 +45,7 @@ import {
   DcfHarnessSettingsItemComponent,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
+import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
@@ -107,6 +109,7 @@ type PaneField =
     DcfHarnessSettingsItemComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
+    DcfLabelComponent,
     DcfSelectComponent,
     DcfSpinnerComponent,
     DcfTextAreaComponent,
@@ -146,11 +149,14 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
   protected readonly initials = initialsOf;
   protected readonly textOf = textOf;
   protected readonly menuOpen = signal(false);
+  /** What was typed in the approval credential field; empty for the PIN field of the core component. */
+  protected readonly approvalSecret = signal("");
+  /** Highest output limit the server accepts, from the shared limits table. */
+  protected readonly maxTokensMax = String(AGENT_PROFILE_LIMITS.maxTokens.max);
   protected readonly deleteOpen = signal(false);
   protected readonly deleting = signal(false);
 
   private readonly pinInput = viewChild<DcfHarnessPinComponent>("pinInput");
-  private readonly tokenInput = viewChild<ElementRef<HTMLInputElement>>("tokenInput");
 
   /** Values of the menu name: the agent it belongs to. */
   protected readonly menuLabelParams = computed<Readonly<Record<string, string>>>(() => ({
@@ -371,10 +377,11 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
     this.patchField("maxTokens", (raw === "" ? null : Number(raw)) as unknown as number);
   }
 
-  /** Saves a whole pair of the model card. */
+  /** Saves a whole pair of the model card in one change, as the server requires both or neither. */
   protected patchPair(pair: AgentPair): void {
-    this.patchField("provider", pair.provider);
-    this.patchField("model", pair.model);
+    const agent = this.agent();
+    if (!agent) return;
+    this.state.patch(agent.id, { provider: pair.provider, model: pair.model });
   }
 
   /** Saves a switch of the agent. */
@@ -430,8 +437,15 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent {
 
   /** Sends the typed approval secret and lets the refused change go again. */
   protected submitApproval(secret: "pin" | "token"): void {
-    const typed = secret === "pin" ? (this.pinInput()?.value() ?? "") : (this.tokenInput()?.nativeElement.value ?? "");
+    const typed = secret === "pin" ? (this.pinInput()?.value() ?? "") : this.approvalSecret();
+    this.approvalSecret.set("");
     void this.state.submitApproval(typed);
+  }
+
+  /** Closes the approval question without sending the change again; the refused change stays with Retry. */
+  protected cancelApproval(): void {
+    this.approvalSecret.set("");
+    this.state.cancelApproval();
   }
 
   /** Options for a model select of the pane; none where providers are unknown. */

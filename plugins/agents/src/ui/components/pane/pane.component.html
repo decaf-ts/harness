@@ -77,25 +77,30 @@
         data-testid="agents-approval"
         (submit)="$event.preventDefault(); submitApproval(prompt.secret)"
       >
-        <label [for]="approvalId()" [class]="resolvedTheme().approvalLabel">
-          {{ (prompt.secret === "pin" ? "agents.approval.pin" : "agents.approval.token") | translate }}
-        </label>
         @if (prompt.secret === "pin") {
-          <ngx-decaf-harness-pin #pinInput [name]="uid() + '-approval-pin'" [length]="prompt.pinLength"></ngx-decaf-harness-pin>
+          <ngx-decaf-harness-pin
+            #pinInput
+            [name]="uid() + '-approval-pin'"
+            [length]="prompt.pinLength"
+            label="agents.approval.pin"
+          ></ngx-decaf-harness-pin>
         } @else {
-          <input
-            #tokenInput
-            [id]="approvalId()"
+          <ngx-decaf-label [for]="approvalId()" label="agents.approval.token" [className]="resolvedTheme().approvalLabel"></ngx-decaf-label>
+          <ngx-decaf-input
             type="password"
+            [for]="approvalId()"
+            [name]="uid() + '-approval-token'"
             autocomplete="off"
-            [class]="resolvedTheme().approvalInput"
+            [className]="resolvedTheme().approvalInput"
             data-testid="agents-approval-token"
-          />
+            [value]="approvalSecret()"
+            (inputEvent)="approvalSecret.set(textOf($event))"
+          ></ngx-decaf-input>
         }
         <ngx-decaf-button type="submit" color="primary" size="small" data-testid="agents-approval-submit">
           {{ "agents.approval.save" | translate }}
         </ngx-decaf-button>
-        <ngx-decaf-button type="button" fill="clear" size="small" data-testid="agents-approval-cancel" (clickEvent)="state.cancelApproval()">
+        <ngx-decaf-button type="button" fill="clear" size="small" data-testid="agents-approval-cancel" (clickEvent)="cancelApproval()">
           {{ "agents.action.cancel" | translate }}
         </ngx-decaf-button>
       </form>
@@ -228,7 +233,7 @@
             [className]="resolvedTheme().control"
             data-testid="agents-max-tokens-input"
             min="1"
-            max="4096"
+            [max]="maxTokensMax"
             [value]="numberText(agent, 'maxTokens')"
             (changeEvent)="commitMaxTokens($event)"
             (keydown.enter)="commitMaxTokensEnter($event)"

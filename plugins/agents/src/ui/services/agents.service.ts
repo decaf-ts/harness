@@ -584,13 +584,14 @@ export class DcfHarnessAgentsService {
    * @method
    */
   async restore(id: string, revision: number): Promise<boolean> {
+    this.setActionError(id, "");
     try {
       const saved = await withinLimit(this.transport.restore(id, revision, this.headers()));
       this.wrote(saved);
       this.tick.update((turn) => turn + 1);
       return true;
     } catch (error: unknown) {
-      if (await this.needsApproval(error, () => void this.restore(id, revision))) return false;
+      await this.needsApproval(error, () => void this.restore(id, revision));
       this.setActionError(id, reasonOf(error));
       return false;
     }
@@ -688,10 +689,8 @@ export class DcfHarnessAgentsService {
     } catch (error: unknown) {
       if (!this.rows().some((row) => row.id === id)) return;
       this.keepFailed(id, patch, error);
-      if (await this.needsApproval(error, () => this.retry(id))) {
-        this.failures.delete(id);
-        this.setSave(id, { saving: false, error: "", field: "" });
-      } else if (!this.queue.waiting<UpdateAgentProfileRequest>(this.queueKey(id))) {
+      await this.needsApproval(error, () => this.retry(id));
+      if (!this.queue.waiting<UpdateAgentProfileRequest>(this.queueKey(id))) {
         this.settle(id);
       }
     } finally {
