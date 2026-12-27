@@ -30,7 +30,7 @@ and branch coordination live outside it.
 - **Side menu of the Workspace** — the left part of the Workspace page (`ngx-decaf-harness-workspaces-sidebar`): the
   actions of the side menu (Home, Search, Refresh, New session and the overflow; `@decaf-ts/harness-workspaces/ui/menu`),
   the folder selector or its name, the filter of archived rows, the search box, the Fixadas and Sessões sections, one
-  conversation row and the stop-and-archive question, put together by `ngx-decaf-harness-workspaces-list` in one
+  conversation row and the stop-and-archive question, put together by `ngx-decaf-harness-workspaces-sessions-list` in one
   workspace or in all of them. The state is one store for each list (`src/ui/services/session-list.store.ts`).
 - **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state),
   the top bar host and its tab bar, the bottom part and the new-workspace dialog, the approval selector, and the lists of

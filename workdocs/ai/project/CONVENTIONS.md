@@ -8,9 +8,9 @@
 | Item | Rule | Example | Evidence |
 |------|------|---------|----------|
 | Files | kebab-case under src/ui, src/frontend, plugins; PascalCase class files under src/backend/core, src/backend/server | harness-agent-chat.transport.ts / SessionLogService.ts | codegraph paths |
-| Dirs | kebab-case | src/ui/harness/workspaces/harness-workspace-sessions-list/ | ls src/ui/harness/workspaces/ |
+| Dirs | kebab-case | plugins/workspaces/src/ui/components/list/ | ls plugins/workspaces/src/ui/components/ |
 | Functions/methods | camelCase | append, runTurn, streamWithFallback | src/backend/core/agent/AgentLoopService.ts:491, 699 |
-| Types/interfaces | PascalCase; interfaces often prefixed I in plugin/UI model files | IHarnessSessionRow | src/ui/harness/workspaces/harness-workspace-sessions-list/harness-session-list.model.ts:32 |
+| Types/interfaces | PascalCase; interfaces often prefixed I in plugin/UI model files | IHarnessSessionRow | plugins/workspaces/src/ui/components/list/harness-session-list.model.ts:32 |
 | Constants/env vars | UPPER_SNAKE grouped as GROUP__KEY | HARNESS__PORT, PERSISTENCE__ADAPTER | .env.template |
 
 ### 2. Formatting and Linting

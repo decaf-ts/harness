@@ -1,11 +1,12 @@
 /**
  * @module harness-workspaces/ui/components/list/theme
  * @description Tailwind class slots of the harness workspace sessions list.
- * @summary Holds every class string rendered by {@link DcfHarnessWorkspacesListComponent}. Every slot is
- * a plain Tailwind utility string; colour utilities carry their `dark:` counterpart in the same
- * string and come from the library palette. Geometry follows the reference engine page: 34 px
- * header, 32 px session rows, 28 px section headers, 20×20 search control, 28 px circle icon
- * buttons, 28 px search input, 48 px search result rows and the 5-row collapse overflow control.
+ * @summary Holds the class strings rendered by {@link DcfHarnessWorkspacesListComponent} itself: the root,
+ * the header, the group wrappers, the archived-only empty view, the search status lines and the
+ * loading/error states. The sections it places own their class maps (`row`, `filter`, `folder`,
+ * `pinned`, `conversations`, `archive-dialog`), which take `iconButton`, `iconButtonCompact` and
+ * `searchEmpty` from here. Every slot is a plain Tailwind utility string; colour utilities carry
+ * their `dark:` counterpart in the same string and come from the library palette.
  */
 
 /**
@@ -14,54 +15,20 @@
  * `success-*`); muted text uses `text-[var(--dcf-harness-fg-muted)]`. The root carries only the
  * non-BEM `dcf-harness-sessions-list` hook; tests select through roles and `data-testid`s.
  * @property {string} root - Root hook and column layout.
- * @property {string} rowButtonHost - Growing row button host that leaves action space in flow.
- * @property {string} header - Project header row base (34 px, padding, gap, radius).
- * @property {string} headerFixed - Fixed header addition (non-foldable cursor).
- * @property {string} folder - Leading 16 px folder icon slot.
- * @property {string} headerTitle - Workspace title (single-line ellipsis, 14/20 px).
- * @property {string} workspaceSelector - Relative wrapper of the scoped workspace selector.
- * @property {string} workspaceTriggerHost - Flex host of the selector trigger button.
- * @property {string} workspaceTrigger - Scoped workspace selector trigger (chevron pill geometry).
- * @property {string} selectorChevron - 14 px selector chevron slot.
- * @property {string} workspaceMenu - Workspace selector dropdown panel.
- * @property {string} workspaceSearchWrap - Relative wrapper of the selector search field.
- * @property {string} workspaceSearchIcon - Search icon laid over the start of the field.
- * @property {string} workspaceSearchField - Selector search field (36 px, borderless fill).
- * @property {string} workspaceDivider - Line between the search field and the list.
- * @property {string} workspaceList - Scrolling list of the selector.
- * @property {string} workspaceItem - Workspace selector menu item (32 px row).
- * @property {string} workspaceItemLabel - Workspace selector item label.
- * @property {string} workspaceItemCheck - Check mark of the current workspace.
- * @property {string} headerActions - Trailing icon button group.
+ * @property {string} header - Scoped header row (34 px, padding, gap, radius).
+ * @property {string} headerActions - Trailing icon button group of the scoped header.
  * @property {string} orchestrationButton - Orchestration pill (28 px, 12/18 px, 0.5 px outline).
  * @property {string} iconButton - 28 px circle icon button.
  * @property {string} iconButtonCompact - Compact icon button (24 px hit area, 16 px icon).
- * @property {string} searchButton - Search toggle button (20 px box, 14 px icon).
  * @property {string} empty - Global empty text.
  * @property {string} list - Scrolling list region (2 px gap, bottom padding, stable gutter).
  * @property {string} group - Multi-workspace group wrapper.
  * @property {string} groupHeader - Foldable group header row.
- * @property {string} groupToggle - Group header fold button.
- * @property {string} groupTitle - Group title (14/20 px ellipsis).
- * @property {string} groupChevron - 14 px group chevron slot.
  * @property {string} groupActions - Group trailing action group.
- * @property {string} sessionRow - Session row button (32 px, radius 8 px).
- * @property {string} sessionRowSelected - Selected session row (same fill as hover).
- * @property {string} sessionStatusSlot - 16×20 px status slot.
- * @property {string} statusDot - 6 px dot core.
- * @property {string} statusDotWarning - Warning dot colour.
- * @property {string} statusSpinner - 14 px ongoing spinner.
- * @property {string} visuallyHidden - Screen-reader-only text.
- * @property {string} sessionTitle - Session title (14/20 px ellipsis, 4/6 px margins).
- * @property {string} sessionTime - Compact relative time (12/20 px muted).
- * @property {string} searchBox - Search bar row (margin 2 px 4 px 6 px).
- * @property {string} searchInput - 28 px search input with the text-field focus pattern.
- * @property {string} searchClear - 28 px clear button.
- * @property {string} searchResultRow - Search result row (min 48 px).
- * @property {string} searchResultSelected - Selected search result row.
- * @property {string} searchResultHeading - Result heading row.
- * @property {string} searchResultTitle - Result title (14/20 px ellipsis).
- * @property {string} searchResultMeta - Result workspace meta (indented 20 px).
+ * @property {string} archivedEmpty - Archived-only empty view block.
+ * @property {string} archivedEmptyIcon - Archived-only empty view icon circle.
+ * @property {string} archivedEmptyText - Archived-only empty view text.
+ * @property {string} archivedEmptyAction - Archived-only empty view "view others" button.
  * @property {string} searchEmpty - No-match message.
  * @property {string} searchStatus - Search status line (overflow notice).
  * @property {string} state - Loading/status block.
