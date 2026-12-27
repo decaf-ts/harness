@@ -182,7 +182,7 @@ describe("the agent pane", () => {
     expect(byId("agents-save-error")!.textContent).toContain("role must be at most 80 characters");
     expect(byId("agents-field-error-role")!.textContent).toContain("role must be at most 80 characters");
     expect(field("agents-role-input").value).toBe("A role that is far too long for the limit of the field");
-    await click("agents-save-retry");
+    byId("agents-save-error")!.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => expect(byId("agents-save-error")).toBeNull());
 
     // A save on its way lands in the agent it was made for, also after another agent is selected.
@@ -309,7 +309,7 @@ describe("the agent pane", () => {
     expect(byId("agents-approval")).toBeNull();
     await until(() => expect(byId("agents-save-error")).not.toBeNull());
     expect(byId("agents-save-error")!.textContent).toContain("approval is required for full access");
-    expect(byId("agents-save-retry")).not.toBeNull();
+    expect(byId("agents-save-error")!.querySelector("button")).not.toBeNull();
     expect(state.saveOf("a").saving).toBe(false);
   });
 });

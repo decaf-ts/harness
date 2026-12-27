@@ -6,12 +6,10 @@
       [closable]="false"
       [animated]="false"
       [translatable]="false"
-      [message]="'agents.tree.loadError' | translate: { reason: message }"
-    >
-      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="hierarchy-retry" (clickEvent)="state.ensureLoaded()">
-        {{ "settings.retry" | translate }}
-      </ngx-decaf-button>
-    </ngx-decaf-alert>
+      [message]="'agents.tree.loadError' | translate: { reason: loadReason(message) }"
+      [buttons]="retryButtons()"
+      [className]="'flex-wrap [&>.alert-content]:min-w-[min(100%,14rem)]'"
+    ></ngx-decaf-alert>
   } @else if (state.loading() && !state.hierarchies().length) {
     <div [class]="classes.loading">
       <ngx-decaf-spinner name="crescent" color="primary" data-testid="hierarchy-loading" [label]="'main.loading' | translate" />

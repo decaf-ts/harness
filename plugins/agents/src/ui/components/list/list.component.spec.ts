@@ -165,7 +165,7 @@ describe("DcfHarnessAgentsListComponent", () => {
     fixture.destroy();
     document.body.replaceChildren();
     TestBed.resetTestingModule();
-    transport = { list: vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(AGENTS) };
+    transport = { list: vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(AGENTS) };
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
@@ -178,8 +178,10 @@ describe("DcfHarnessAgentsListComponent", () => {
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     await until(() => expect(byId("agents-load-error")).not.toBeNull());
-    expect(byId("agents-load-error")!.textContent).toContain("offline");
-    find<HTMLButtonElement>('[data-testid="agents-retry"] button')!.click();
+    // The browser text of no answer is the translated sentence, and Retry sits at the end of the alert.
+    expect(byId("agents-load-error")!.textContent).toContain("The server did not answer.");
+    expect(byId("agents-load-error")!.textContent).not.toContain("Failed to fetch");
+    byId("agents-load-error")!.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => expect(row("ops")).not.toBeNull());
     expect(byId("agents-load-error")).toBeNull();
     expect(transport['list']).toHaveBeenCalledTimes(2);

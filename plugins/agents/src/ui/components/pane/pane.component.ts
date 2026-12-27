@@ -51,7 +51,7 @@ import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import { initialsOf, textOf } from "../../helpers/values";
+import { initialsOf, textOf, isNoAnswerReason } from "../../helpers/values";
 import { followTheme } from "../../helpers/theme";
 import { DcfHarnessAgentsService, type AgentWindowKind } from "../../services/agents.service";
 import { DcfHarnessAgentsBenchComponent } from "../bench/bench.component";
@@ -351,6 +351,25 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
       return this.state.fieldRefusal()?.message ?? "";
     const save = this.state.saveOf(agent.id);
     return save.field === field ? save.error : "";
+  }
+
+  /** Reason of a failed request in the language of the page: no answer is the translated sentence. */
+  protected noticeReason(message: string): string {
+    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
+  }
+
+  /** Retry of a failed save, at the end of its alert line. */
+  protected saveRetryButtons(agentId: string) {
+    return [
+      {
+        text: this.translate.instant("settings.retry"),
+        fill: "outline" as const,
+        handler: (): boolean => {
+          this.state.retry(agentId);
+          return false;
+        },
+      },
+    ];
   }
 
   /** Publish the draft. */

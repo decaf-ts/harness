@@ -87,12 +87,9 @@
           [closable]="false"
           [animated]="false"
           [translatable]="false"
-          [message]="'agents.saveError' | translate: { reason: message }"
-        >
-          <ngx-decaf-button type="button" fill="outline" color="danger" size="small" data-testid="agents-save-retry" (clickEvent)="state.retry(agent.id)">
-            {{ "settings.retry" | translate }}
-          </ngx-decaf-button>
-        </ngx-decaf-alert>
+          [message]="'agents.saveError' | translate: { reason: noticeReason(message) }"
+          [buttons]="saveRetryButtons(agent.id)"
+        ></ngx-decaf-alert>
       }
       @if (state.actionErrorOf(agent.id); as message) {
         <ngx-decaf-alert
@@ -101,7 +98,7 @@
           [closable]="false"
           [animated]="false"
           [translatable]="false"
-          [message]="message"
+          [message]="noticeReason(message)"
         ></ngx-decaf-alert>
       }
       @if (state.approvalPrompt(); as prompt) {

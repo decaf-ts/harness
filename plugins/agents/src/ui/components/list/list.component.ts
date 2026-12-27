@@ -26,6 +26,7 @@ import {
   generateRandomValue,
   mergeTheme,
 } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
@@ -33,7 +34,7 @@ import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { AgentsHeadingHandler } from "../../handlers/heading.handler";
 import { groupAgents, searchAgents, type AgentGroup } from "../../helpers/list";
 import { followTheme } from "../../helpers/theme";
-import { initialsOf, textOf } from "../../helpers/values";
+import { initialsOf, isNoAnswerReason, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsListTheme, type IHarnessAgentsListTheme } from "./theme";
 
@@ -79,6 +80,7 @@ export class DcfHarnessAgentsListComponent implements IDecafComponent, OnInit {
 
   protected readonly state = inject(DcfHarnessAgentsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly translate = inject(TranslateService);
 
   /** The agents that match the search, grouped by department, in the order of the list. */
   protected readonly groups = computed<readonly AgentGroup[]>(() =>
@@ -96,6 +98,23 @@ export class DcfHarnessAgentsListComponent implements IDecafComponent, OnInit {
   ngOnInit(): void {
     void this.state.load();
   }
+
+  /** Reason of the failed read, in the language of the page: no answer is the translated sentence. */
+  protected loadReason(message: string): string {
+    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
+  }
+
+  /** Retry at the end of the alert line (below the text when the line has no room). */
+  protected readonly retryButtons = computed(() => [
+    {
+      text: this.translate.instant("settings.retry"),
+      fill: "outline" as const,
+      handler: (): boolean => {
+        void this.state.load();
+        return false;
+      },
+    },
+  ]);
 
   /** Updates the search with what is typed. */
   protected onSearch(event: unknown): void {

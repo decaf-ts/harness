@@ -6,12 +6,10 @@
       [closable]="false"
       [animated]="false"
       [translatable]="false"
-      [message]="'agents.loadError' | translate: { reason: message }"
-    >
-      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-retry" (clickEvent)="state.load()">
-        {{ "settings.retry" | translate }}
-      </ngx-decaf-button>
-    </ngx-decaf-alert>
+      [message]="'agents.loadError' | translate: { reason: loadReason(message) }"
+      [buttons]="retryButtons()"
+      [className]="'flex-wrap [&>.alert-content]:min-w-[min(100%,14rem)]'"
+    ></ngx-decaf-alert>
   } @else if (state.loading() && !state.agents().length) {
     <div [class]="resolvedTheme().loading">
       <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-loading" [label]="'main.loading' | translate" />

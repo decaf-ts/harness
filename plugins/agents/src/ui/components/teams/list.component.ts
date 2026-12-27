@@ -18,6 +18,8 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { AgentHierarchyView } from "@decaf-ts/harness-core/ui/common";
+import { TranslateService } from "@ngx-translate/core";
+import { isNoAnswerReason } from "../../helpers/values";
 import { harnessAgentsListTheme } from "../list/theme";
 import { AgentsTeamHeadingHandler } from "../../handlers/team-heading.handler";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
@@ -61,6 +63,7 @@ export class DcfHarnessAgentsTeamListComponent implements IDecafComponent, OnIni
 
   protected readonly state = inject(DcfHarnessAgentsTeamsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly translate = inject(TranslateService);
   protected readonly classes = harnessAgentsListTheme;
 
   constructor() {
@@ -73,6 +76,23 @@ export class DcfHarnessAgentsTeamListComponent implements IDecafComponent, OnIni
 
   /** Teams on screen: the ones that match the search. */
   protected readonly teams = computed<readonly AgentHierarchyView[]>(() => this.state.visible());
+
+  /** Reason of the failed read, in the language of the page: no answer is the translated sentence. */
+  protected loadReason(message: string): string {
+    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
+  }
+
+  /** Retry at the end of the alert line (below the text when the line has no room). */
+  protected readonly retryButtons = computed(() => [
+    {
+      text: this.translate.instant("settings.retry"),
+      fill: "outline" as const,
+      handler: (): boolean => {
+        void this.state.ensureLoaded();
+        return false;
+      },
+    },
+  ]);
 
   /** Updates the search with what is typed. */
   protected onSearch(event: unknown): void {

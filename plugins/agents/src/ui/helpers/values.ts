@@ -42,3 +42,16 @@ export function initialsOf(name: string): string {
 export function reasonOf(error: unknown): string {
   return harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "");
 }
+
+/** What the browsers and the time limit say when the server did not answer. */
+const NO_ANSWER = /failed to fetch|networkerror|load failed|fetch failed|did not answer in \d+ seconds/i;
+
+/**
+ * @description Whether a reason means the server did not answer
+ * @param {string} reason - readable reason of a failed request.
+ * @return {boolean} true for the raw browser texts of no answer.
+ * @function isNoAnswerReason
+ */
+export function isNoAnswerReason(reason: string): boolean {
+  return NO_ANSWER.test(reason);
+}
