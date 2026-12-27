@@ -37,8 +37,10 @@ import { PermissionPresetError } from "./errors";
 import { PermissionSelection } from "./models";
 import {
   CUSTOM_PRESET,
+  PERMISSION_MODE_PRESETS,
   type PermissionCatalog,
   type PermissionCatalogOption,
+  type PermissionMode,
   type PermissionPresetSpec,
   type PermissionSelectionSnapshot,
   type PresetDecision,
@@ -228,6 +230,11 @@ const LINK_WRITE_TOOLS: ReadonlySet<string> = new Set([
   "fs_edit",
   "str_replace",
 ]);
+
+/** Whether a conversation is a copy that goes on by itself: a fork or a rewind. */
+function detachedFromParent(session: Session): boolean {
+  return session.origin === "fork" || session.origin === "rewind";
+}
 
 /** How wide one preset is; a higher number allows more without asking. */
 function rankOf(spec: PermissionPresetSpec): number {
@@ -472,10 +479,9 @@ export class PermissionPresetService extends Service {
       return clamp({ preset: own ?? this.defaultPreset, selected: !!own });
     }
     const parent = await this.effective(parentId, seen);
-    const detached = session.origin === "fork" || session.origin === "rewind";
     const keepOwn =
       own &&
-      (detached ||
+      (detachedFromParent(session) ||
         rankOf(this.resolve(own)) < rankOf(this.resolve(parent.preset)));
     return clamp(keepOwn ? { preset: own, selected: true } : parent);
   }
@@ -737,7 +743,7 @@ export class PermissionPresetService extends Service {
       .getSession(sessionId)
       .catch(() => undefined);
     const parentId = session?.parentSessionId;
-    if (!parentId || session.origin === "fork" || session.origin === "rewind") {
+    if (!parentId || detachedFromParent(session)) {
       return undefined;
     }
     const parent = await this.effective(parentId);
@@ -806,6 +812,40 @@ export class PermissionPresetService extends Service {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * @description Store the mode of an agent in the conversation born for it
+   * @summary Runs before a turn of a conversation that has an agent, and stores
+   * the mode once: a selection already there always stands. A fork or a rewind
+   * starts from the effective mode of its source, and a conversation that already
+   * had a turn keeps what it has; in both, a mode of the agent is stored only when
+   * nobody in the lineage chose one and it is not wider than what applies now.
+   * @param {string} sessionId - conversation about to run.
+   * @param {PermissionMode} mode - approval mode of its agent.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves once the mode of the conversation is settled.
+   * @method
+   * @memberOf PermissionPresetService
+   */
+  async startAgent(
+    sessionId: string,
+    mode: PermissionMode,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if ((await this.selection(sessionId, ...args)).updatedAt) return;
+    const preset = PERMISSION_MODE_PRESETS[mode];
+    const session = await this.sessions.getSession(sessionId, ...args);
+    const born =
+      !detachedFromParent(session) &&
+      !(await this.sessions.history(sessionId, ...args)).some(
+        (event) => event.type === "turn/start"
+      );
+    if (!born) {
+      const { selected } = await this.effective(sessionId);
+      if (selected || (await this.widens(sessionId, preset))) return;
+    }
+    await this.select(sessionId, preset, ...args);
   }
 
   async select(

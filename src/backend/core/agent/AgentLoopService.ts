@@ -41,7 +41,6 @@ import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
-import { PERMISSION_MODE_PRESETS } from "../interaction/types";
 import {
   AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
   agentOutputLimit,
@@ -932,17 +931,9 @@ export class AgentLoopService extends Service {
       );
     }
     if (agentRuntime?.approvalMode) {
-      const presets = tryService<PermissionPresetService>("harness-permissions");
-      if (presets) {
-        const current = await presets.selection(sessionId, ...args);
-        if (!current.updatedAt) {
-          await presets.select(
-            sessionId,
-            PERMISSION_MODE_PRESETS[agentRuntime.approvalMode],
-            ...args
-          );
-        }
-      }
+      await tryService<PermissionPresetService>(
+        "harness-permissions"
+      )?.startAgent(sessionId, agentRuntime.approvalMode, ...args);
     }
     // Without an override the turn runs where the session does: a resumed or
     // delegated turn must not move to the booted provider.

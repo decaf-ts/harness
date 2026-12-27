@@ -1132,6 +1132,115 @@ describe("agents plugin slice 1c: the callers", () => {
     });
   });
 
+  it("a fork and a rewind start in the mode of their source", async () => {
+    const wide = await createAgent(
+      {
+        name: "C28 source",
+        persona: "source",
+        provider: "palpha",
+        model: "palpha-model",
+        approvalMode: "full",
+      },
+      APPROVAL_HEADERS
+    );
+    const modeOf = async (sessionId: string): Promise<string> =>
+      (await ctx.presets.effective(sessionId)).preset;
+    const say = async (sessionId: string, text: string): Promise<void> => {
+      script("palpha", { text: `reply to ${text}`, finishReason: "stop" });
+      await ctx.loop.runTurn(sessionId, text);
+    };
+
+    // A delegated conversation held at "ask" by the one that called it.
+    const caller = await ctx.sessions.createSession({ title: "caller" });
+    await ctx.presets.select(caller.sessionId, "ask");
+    const held = await agentSession(wide.id, {
+      parentSessionId: caller.sessionId,
+      origin: "subagent",
+    });
+    await say(held, "one");
+    expect(await modeOf(held)).toBe("ask");
+    const forked = await postJson<{ sessionId: string }>(
+      `${base}/sessions/${encodeURIComponent(held)}/fork`,
+      {}
+    );
+    expect(forked.status, forked.text).toBe(200);
+    script(
+      "palpha",
+      {
+        toolCalls: [
+          {
+            id: "call-write-fork",
+            name: "fs_write",
+            arguments: JSON.stringify({ path: "fork-write.txt", content: "no" }),
+          },
+        ],
+        finishReason: "tool-calls",
+      },
+      { text: "not written", finishReason: "stop" }
+    );
+    const turn = ctx.loop.runTurn(forked.body.sessionId, "write it");
+    turn.catch(() => undefined);
+    const asked = await answerApproval(forked.body.sessionId, false);
+    expect(asked.tool).toBe("fs_write");
+    await turn;
+    expect(existsSync(join(workspaceRoot, "fork-write.txt"))).toBe(false);
+    expect(await modeOf(forked.body.sessionId)).toBe("ask");
+
+    // A conversation the person narrowed, then took back.
+    const narrowed = await agentSession(wide.id);
+    await say(narrowed, "one");
+    expect(await modeOf(narrowed)).toBe("danger-full-access");
+    await ctx.presets.select(narrowed, "ask");
+    await say(narrowed, "two");
+    const retracted = (await historyOf(narrowed))
+      .filter((event) => event.type === "user/message")
+      .at(-1)?.payload?.["id"];
+    const rewound = await ctx.sessions.forkBeforeMessage({
+      sourceSessionId: narrowed,
+      retractedUserMessageId: String(retracted),
+    });
+    await say(rewound.childSessionId, "again");
+    expect(await modeOf(rewound.childSessionId)).toBe("ask");
+
+    // The source was widened by a person: its fork starts there too.
+    const careful = await createAgent({
+      name: "C28 careful",
+      persona: "careful",
+      provider: "palpha",
+      model: "palpha-model",
+      approvalMode: "agent",
+    });
+    const widened = await agentSession(careful.id);
+    await say(widened, "one");
+    expect(await modeOf(widened)).toBe("ask");
+    await ctx.presets.select(widened, "auto");
+    const copy = await postJson<{ sessionId: string }>(
+      `${base}/sessions/${encodeURIComponent(widened)}/fork`,
+      {}
+    );
+    await say(copy.body.sessionId, "again");
+    expect(await modeOf(copy.body.sessionId)).toBe("auto");
+
+    // The mode is of the conversation at its birth, not of a later edit.
+    const plain = await createAgent({
+      name: "C28 plain",
+      persona: "plain",
+      provider: "palpha",
+      model: "palpha-model",
+    });
+    const older = await agentSession(plain.id);
+    await say(older, "one");
+    const before = await modeOf(older);
+    const edited = await request(`${base}/agents/${plain.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...APPROVAL_HEADERS },
+      body: JSON.stringify({ approvalMode: "full" }),
+    });
+    expect(edited.status, edited.text).toBe(200);
+    await say(older, "two");
+    expect(await modeOf(older)).toBe(before);
+  });
+
   it("the public route opens an ordinary conversation", async () => {
     const agent = await createAgent(
       {
