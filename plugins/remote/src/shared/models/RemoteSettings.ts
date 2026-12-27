@@ -8,6 +8,10 @@ import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { REMOTE_SETTINGS_TABLE } from "../constants/tables.js";
+import {
+  REMOTE_ACCESSES,
+  type RemoteAccess,
+} from "@decaf-ts/harness-plugin-sdk/shared";
 
 /** How the phone reaches this computer. */
 export const REMOTE_WAYS = ["tailscale", "cloudflare"] as const;
@@ -16,6 +20,7 @@ export const REMOTE_TUNNELS = ["quick", "named"] as const;
 
 export type RemoteWay = (typeof REMOTE_WAYS)[number];
 export type RemoteTunnel = (typeof REMOTE_TUNNELS)[number];
+export { REMOTE_ACCESSES, type RemoteAccess };
 
 /** Default of every field, with the fixed id of the only row. */
 export const DEFAULT_REMOTE_SETTINGS = {
@@ -27,6 +32,7 @@ export const DEFAULT_REMOTE_SETTINGS = {
   restore: true,
   open: false,
   terminal: false,
+  access: "full" as RemoteAccess,
 };
 
 /**
@@ -89,9 +95,19 @@ export class RemoteSettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", { label: "remote.settings.open", switcher: true })
   open!: boolean;
 
-  /** Whether an admitted device may use the terminal routes. */
+  /** Whether an admitted limited device may use the terminal routes. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "remote.settings.terminal", switcher: true })
   terminal!: boolean;
+
+  /** How much an admitted device may do: as the person at the computer, or limited. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "remote.settings.access",
+    type: "select",
+    startEmpty: false,
+  })
+  access!: RemoteAccess;
 }

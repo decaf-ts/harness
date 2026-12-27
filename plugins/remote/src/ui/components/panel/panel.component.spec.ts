@@ -20,7 +20,13 @@ afterEach(() => {
 function build(
   devices: unknown[] = [],
   requests: unknown[] = [],
-  options: { updates?: unknown; settings?: unknown; stateError?: unknown; settingsError?: unknown } = {}
+  options: {
+    updates?: unknown;
+    settings?: unknown;
+    state?: Record<string, unknown>;
+    stateError?: unknown;
+    settingsError?: unknown;
+  } = {}
 ) {
   const now = Date.now();
   const state = {
@@ -32,8 +38,11 @@ function build(
     reason: null,
     port: 3085,
     terminal: false,
+    access: "limited",
+    device: false,
     devices,
     requests,
+    ...(options.state ?? {}),
   };
   const settings = options.settings ?? {
     way: "tailscale",
@@ -42,6 +51,7 @@ function build(
     port: 3085,
     restore: true,
     terminal: false,
+    access: "limited",
   };
   const transport = {
     state: options.stateError !== undefined ? vi.fn().mockRejectedValue(options.stateError) : vi.fn().mockResolvedValue(state),
@@ -101,6 +111,35 @@ describe("DcfHarnessRemotePanelComponent", () => {
     (root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
     await until(() => expect(transport.start).toHaveBeenCalled());
     expect(root.querySelector('[data-testid="remote-leave"]')).toBeNull();
+  });
+
+  it("shows the access choice and its sentence, and hides the terminal switch under full", async () => {
+    const { root, until } = build([], [], {
+      state: { access: "full", device: true },
+      settings: {
+        way: "tailscale",
+        tunnel: "quick",
+        hostname: "",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "full",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-setting-access"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-access-help"]')!.textContent).toContain("controls this computer until");
+    expect(root.querySelector('[data-testid="remote-setting-terminal"]')).toBeNull();
+    // The phone still has the devices list and Leave under full access.
+    expect(root.querySelector('[data-testid="remote-leave"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-devices"]')).not.toBeNull();
+  });
+
+  it("shows the limited sentence and the terminal switch under limited", async () => {
+    const { root, until } = build();
+    await until(() => expect(root.querySelector('[data-testid="remote-settings"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-access-help"]')!.textContent).toContain("restricted list");
+    expect(root.querySelector('[data-testid="remote-setting-terminal"]')).not.toBeNull();
   });
 
   it("draws Leave on a device even when the remote state is refused", async () => {

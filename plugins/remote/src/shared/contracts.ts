@@ -2,7 +2,7 @@
  * @module harness-remote/shared/contracts
  * @description What the remote control screen and the server share.
  */
-import type { RemoteTunnel, RemoteWay } from "./models/RemoteSettings.js";
+import type { RemoteAccess, RemoteTunnel, RemoteWay } from "./models/RemoteSettings.js";
 
 /** State of the connection between the phone and this computer. */
 export type RemoteStatus =
@@ -74,6 +74,10 @@ export interface RemoteState {
   readonly reason: string | null;
   readonly port: number | null;
   readonly terminal: boolean;
+  /** How much admitted devices may do now. */
+  readonly access: RemoteAccess;
+  /** True when this answer is shown to an admitted device (the page offers Leave). */
+  readonly device: boolean;
   readonly devices: RemoteDeviceView[];
   readonly requests: RemoteRequestView[];
 }

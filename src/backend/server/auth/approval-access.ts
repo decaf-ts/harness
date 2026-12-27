@@ -8,6 +8,7 @@ import {
   approvalAccessConfigured,
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
+  remoteVisitorIsLimited,
   remoteVisitorOf,
   type ApprovalAccessGrant,
   type ApprovalAccessHeaders,
@@ -95,7 +96,8 @@ export class ApprovalAccessService extends Service {
    */
   async secret(headers?: ApprovalAccessHeaders): Promise<ApprovalSecret> {
     const config = resolveApprovalAccessConfig(process.env);
-    if (remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> }) !== undefined) {
+    const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
+    if (remoteVisitorIsLimited(visitor)) {
       if (approvalAccessConfigured(config)) return "token";
       if (await this.pinStore()?.pinEnabled()) return "pin";
       return null;
@@ -131,8 +133,13 @@ export class ApprovalAccessService extends Service {
   ): Promise<ApprovalAccessGrant> {
     const { log } = this.logCtx(withHarnessContext(args), this.verify);
     const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
-    if (visitor) return this.verifyDevice(visitor, headers, log);
-    const grant = this.grant(headers, log, (token) => this.consume(token));
+    if (remoteVisitorIsLimited(visitor)) return this.verifyDevice(visitor!, headers, log);
+    const grant = this.grant(
+      headers,
+      log,
+      (token) => this.consume(token),
+      visitor !== undefined
+    );
     await this.checkPin(grant, headers);
     log.debug("Authorized a human approval", { via: grant.via });
     return grant;
@@ -188,13 +195,18 @@ export class ApprovalAccessService extends Service {
   private grant(
     headers: ApprovalAccessHeaders | undefined,
     log: { warn(message: string, meta?: object): unknown },
-    consumeNonce?: (token: string) => { actor: string } | undefined
+    consumeNonce?: (token: string) => { actor: string } | undefined,
+    localDevice = false
   ): ApprovalAccessGrant {
     const config = resolveApprovalAccessConfig(process.env);
     const decision = verifyApprovalAccess(headers, { config, consumeNonce });
     if (decision.allowed) return decision;
     const configured = approvalAccessConfigured(config);
-    if (!configured && this.loopback && !forwardedFromElsewhere(headers)) {
+    if (
+      !configured &&
+      this.loopback &&
+      (localDevice || !forwardedFromElsewhere(headers))
+    ) {
       return { allowed: true, actor: config.actor, via: "loopback" };
     }
     log.warn("Rejected an approval access attempt", { status: decision.status });

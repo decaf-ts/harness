@@ -16,7 +16,8 @@ import {
   type LiveServerFrame,
   type LiveStreamLike,
 } from "../../../shared/live";
-import { DEVICE_LIVE_STREAMS } from "../../../shared/remote/device-routes";
+import { deviceMayOpenLiveStream } from "../../../shared/remote/device-routes";
+import { ComputerOnlyError } from "../../../shared/errors";
 
 /** Answers without a stream that may wait for a page that only asks and never reads. */
 const MAX_WAITING_ANSWERS = 1024;
@@ -93,6 +94,10 @@ class OpenStream implements LiveLinkLike {
 
   send(data: unknown, meta?: LiveItemMeta): boolean {
     if (this.closed) return false;
+    if (!this.owner.allowsStream(this.source.name)) {
+      this.fail(new ComputerOnlyError("This live stream is not open to a remote device"));
+      return false;
+    }
     this.opened();
     try {
       this.push({ t: "item", id: this.id, data, event: meta?.event, seq: meta?.seq });
@@ -314,6 +319,11 @@ export class LiveConnection {
     }
   }
 
+  /** Whether this connection may open or keep one live stream now. */
+  allowsStream(name: string): boolean {
+    return deviceMayOpenLiveStream(this.options.visitor, name);
+  }
+
   private receive(data: RawData, isBinary: boolean): void {
     if (this.ended) return;
     this.life();
@@ -356,7 +366,7 @@ export class LiveConnection {
         message: `A page may hold ${this.limits.streams} live streams`,
       });
     }
-    if (this.options.visitor && !DEVICE_LIVE_STREAMS.has(name)) {
+    if (!this.allowsStream(name)) {
       return this.answer({
         t: "error",
         id,

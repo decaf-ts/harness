@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import type { RemoteAccess, RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { RemoteDevice } from "../models/RemoteDevice.js";
 import {
   RemoteLimitError,
@@ -121,6 +121,18 @@ function cleanLabel(value: unknown): string {
   return clean;
 }
 
+interface MutableVisitor {
+  readonly id: string;
+  label: string;
+  terminal: boolean;
+  access: RemoteAccess;
+}
+
+/** Effective terminal permission of a visitor, from the access choice and its switch. */
+function effectiveTerminal(access: RemoteAccess, terminal: boolean): boolean {
+  return access === "full" ? true : terminal;
+}
+
 /**
  * @description Requests to enter and admitted devices of remote control
  * @summary A device is one row of `harness_remote_devices`, its cookie kept
@@ -135,6 +147,8 @@ export class RemoteDevicesService extends Service {
   private readonly requests = new Map<string, EnterRecord>();
   private readonly expiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly seenAt = new Map<string, number>();
+  /** One mutable visitor per admitted device: its access follows the owner's choice. */
+  private readonly visitors = new Map<string, MutableVisitor>();
   private reserved = 0;
   private loaded = false;
   private loading?: Promise<void>;
@@ -153,7 +167,8 @@ export class RemoteDevicesService extends Service {
   /**
    * @description The cookie of a device, read as a visitor
    * @param {string | undefined} cookie the device cookie value.
-   * @param {boolean} terminal whether "Terminal on devices" is on.
+   * @param {boolean} terminal whether "Terminal on devices" is on (limited choice).
+   * @param {RemoteAccess} [access="limited"] the access read at the door.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
    * @return {Promise<RemoteVisitor | undefined>} the visitor, or undefined when invalid or expired.
    * @method
@@ -161,6 +176,7 @@ export class RemoteDevicesService extends Service {
   async authenticate(
     cookie: string | undefined,
     terminal: boolean,
+    access: RemoteAccess = "limited",
     ...args: MaybeContextualArg<any>
   ): Promise<RemoteVisitor | undefined> {
     if (!cookie) return undefined;
@@ -179,7 +195,39 @@ export class RemoteDevicesService extends Service {
       this.seenAt.set(device.id, now);
       void this.persistUpdate(device, ...args).catch(() => undefined);
     }
-    return { id: device.id, label: device.label, terminal };
+    const effective = effectiveTerminal(access, terminal);
+    const existing = this.visitors.get(device.id);
+    if (existing) {
+      existing.label = device.label;
+      existing.terminal = effective;
+      existing.access = access;
+      return existing;
+    }
+    const visitor: MutableVisitor = {
+      id: device.id,
+      label: device.label,
+      terminal: effective,
+      access,
+    };
+    this.visitors.set(device.id, visitor);
+    return visitor;
+  }
+
+  /**
+   * @description Apply the owner's access choice to every admitted visitor now
+   * @summary The visitor objects of open connections are the same objects kept
+   * here, so changing the choice reaches them at once.
+   * @param {RemoteAccess} access the access now.
+   * @param {boolean} terminal whether "Terminal on devices" is on (limited choice).
+   * @return {void}
+   * @method
+   */
+  syncSettings(access: RemoteAccess, terminal: boolean): void {
+    const effective = effectiveTerminal(access, terminal);
+    for (const visitor of this.visitors.values()) {
+      visitor.access = access;
+      visitor.terminal = effective;
+    }
   }
 
   /**
@@ -392,6 +440,7 @@ export class RemoteDevicesService extends Service {
     const device = this.devices.get(id);
     if (!device) return false;
     this.devices.delete(id);
+    this.visitors.delete(id);
     this.clearTimer(id);
     // Cut the connections first: a failed delete must not leave them open.
     this.disconnect?.(id);
@@ -414,6 +463,7 @@ export class RemoteDevicesService extends Service {
     const ids = [...this.devices.keys()];
     for (const id of ids) {
       this.devices.delete(id);
+      this.visitors.delete(id);
       this.clearTimer(id);
       this.disconnect?.(id);
     }
@@ -441,6 +491,7 @@ export class RemoteDevicesService extends Service {
     const device = [...this.devices.values()].find((row) => row.tokenHash === hash);
     if (!device) return false;
     this.devices.delete(device.id);
+    this.visitors.delete(device.id);
     this.clearTimer(device.id);
     this.disconnect?.(device.id);
     try {
@@ -457,6 +508,7 @@ export class RemoteDevicesService extends Service {
     this.expiryTimers.clear();
     this.requests.clear();
     this.devices.clear();
+    this.visitors.clear();
     this.seenAt.clear();
     this.reserved = 0;
     this.loaded = false;
@@ -544,6 +596,7 @@ export class RemoteDevicesService extends Service {
   }
 
   private endDevice(id: string): void {
+    this.visitors.delete(id);
     this.clearTimer(id);
     this.disconnect?.(id);
   }

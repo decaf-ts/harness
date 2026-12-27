@@ -119,7 +119,7 @@ async function bootWith(enabledPlugins?: string[]): Promise<{
   };
   const start = async (): Promise<{ base: string; port: number; cookie: string }> => {
     const entryPort = await freePort();
-    expect((await main("PUT", "/remote/settings", { port: entryPort })).status).toBe(200);
+    expect((await main("PUT", "/remote/settings", { port: entryPort, access: "limited" })).status).toBe(200);
     const started = await main("POST", "/remote/start", { accepted: true });
     expect(started.status, started.text).toBe(200);
     let port = 0;

@@ -6,3 +6,4 @@ export * from "./time-context";
 export * from "./latest-reminder";
 export * from "./prompt-snapshot";
 export * from "./wiring";
+export * from "./remote-access";

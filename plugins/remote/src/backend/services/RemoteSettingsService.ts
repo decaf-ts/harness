@@ -4,6 +4,7 @@ import { BadRequestError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   DEFAULT_REMOTE_SETTINGS,
+  REMOTE_ACCESSES,
   REMOTE_TUNNELS,
   REMOTE_WAYS,
   RemoteSettings,
@@ -17,6 +18,10 @@ const RULES: Record<string, [accepts: (value: unknown) => boolean, rule: string]
   restore: [(value) => typeof value === "boolean", "must be true or false"],
   open: [(value) => typeof value === "boolean", "must be true or false"],
   terminal: [(value) => typeof value === "boolean", "must be true or false"],
+  access: [
+    (value) => (REMOTE_ACCESSES as readonly unknown[]).includes(value),
+    `must be one of ${REMOTE_ACCESSES.join(", ")}`,
+  ],
 };
 
 /** Reads and writes the one settings row of remote control. */

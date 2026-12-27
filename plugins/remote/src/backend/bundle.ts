@@ -22,7 +22,7 @@ interface RemoteBundleContext extends PluginContext {
 /** Server side of the remote control plugin: settings, devices, the Tailscale way and its routes. */
 export const remoteBundle = defineBundle({
   name: "remote",
-  register(context: PluginContext): void {
+  async register(context: PluginContext): Promise<void> {
     const ctx = context as RemoteBundleContext;
     if (typeof ctx.registerModel === "function") {
       ctx.effect(ctx.registerModel(RemoteSettings));
@@ -48,6 +48,7 @@ export const remoteBundle = defineBundle({
         : {}),
     });
     ctx.effect(() => service.shutdown());
+    await service.initializeAccess((context as any).context).catch(() => undefined);
     void service.restore((context as any).context).catch(() => undefined);
   },
 });

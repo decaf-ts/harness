@@ -195,6 +195,16 @@ export class RemoteService extends Service {
   }
 
   /**
+   * @description Read the settings once and hand the access choice to its owner
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves after the owner has the stored choice.
+   * @method
+   */
+  async initializeAccess(...args: MaybeContextualArg<any>): Promise<void> {
+    this.applySettings(await this.settingsService().get(...args));
+  }
+
+  /**
    * @description The state the screen reads; never a secret
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
    * @return {Promise<RemoteState>} the state now.
@@ -212,9 +222,26 @@ export class RemoteService extends Service {
       reason: this.reason,
       port: this.port,
       terminal: settings.terminal,
+      access: settings.access,
+      device: false,
       devices,
       requests: this.devices().waitingViews(),
     };
+  }
+
+  /** Keep the one access owner and the visitors of open connections in step with the saved row. */
+  private applySettings(settings: RemoteSettings): void {
+    this.settings = settings;
+    try {
+      Service.get<any>("harness-remote-access")?.set?.(settings.access);
+    } catch {
+      // the access owner is optional in a bare boot
+    }
+    try {
+      this.devices().syncSettings(settings.access, settings.terminal);
+    } catch {
+      // the devices service is optional in a bare boot
+    }
   }
 
   /**
@@ -227,8 +254,8 @@ export class RemoteService extends Service {
   async saveSettings(patch: unknown, ...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
     const before = await this.currentSettings(...args);
     const saved = await this.settingsService().update(patch, ...args);
-    this.settings = saved;
-    if (before.terminal && !saved.terminal) {
+    this.applySettings(saved);
+    if (saved.access === "limited" && before.terminal && !saved.terminal) {
       // Turning the terminal switch off cuts the open terminal/other device connections.
       const devices = await this.devices().views(...args);
       for (const device of devices) this.handle?.disconnect(device.id);
@@ -250,7 +277,7 @@ export class RemoteService extends Service {
   async start(body?: { accepted?: unknown }, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
     if (this.starting) return this.starting;
     const settings = await this.settingsService().get(...args);
-    this.settings = settings;
+    this.applySettings(settings);
     if (settings.way === "cloudflare") {
       throw new RemoteValidationError(
         "The Cloudflare address is not available in this version; choose Tailscale"
@@ -334,6 +361,7 @@ export class RemoteService extends Service {
     if (!this.configured) this.configure({});
     const generation = this.generation;
     const settings = await this.settingsService().get(...args);
+    this.applySettings(settings);
     if (generation !== this.generation || this.disposed) return;
     if (!settings.restore || !settings.open) return;
     try {
@@ -538,8 +566,8 @@ export class RemoteService extends Service {
   }
 
   private async currentSettings(...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
-    if (!this.settings) this.settings = await this.settingsService().get(...args);
-    return this.settings;
+    if (!this.settings) this.applySettings(await this.settingsService().get(...args));
+    return this.settings!;
   }
 
   private clientRoot(): string {
@@ -569,7 +597,7 @@ export class RemoteService extends Service {
     }
     const generation = this.generation;
     const settings = await this.settingsService().get(...args);
-    this.settings = settings;
+    this.applySettings(settings);
     this.missing = null;
     this.reason = null;
     if (!this.clientAvailable()) {
@@ -615,7 +643,11 @@ export class RemoteService extends Service {
           hosts: () => [hostname, `${hostname}:${publicPort}`],
           admit: async (request: any) => {
             const current = await this.currentSettings();
-            return this.devices().authenticate(parseDeviceCookie(request?.headers?.cookie), current.terminal);
+            return this.devices().authenticate(
+              parseDeviceCookie(request?.headers?.cookie),
+              current.terminal,
+              current.access
+            );
           },
           answer: (request: any, response: any) => this.answerSignIn(request, response),
           clientRoot: this.clientRoot(),

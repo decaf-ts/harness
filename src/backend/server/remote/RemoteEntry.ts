@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   createServer,
   type IncomingMessage,
@@ -91,7 +92,28 @@ export interface RemoteEntryHandle {
 
 interface Tracked {
   readonly visitorId?: string;
+  /** The response of an HTTP request, when one is being forwarded. */
+  readonly response?: ServerResponse;
   readonly destroy: () => void;
+}
+
+/** The response of the request whose handler runs now, if it came through the entry. */
+const currentResponse = new AsyncLocalStorage<ServerResponse>();
+
+/**
+ * Keep the response of the request that is revoking or closing the entry until
+ * it has been written; every other open connection is ended at once. The
+ * deferred socket closes with the response (`Connection: close`).
+ */
+function postponed(entry: Tracked, active: ServerResponse | undefined): boolean {
+  const response = entry.response;
+  if (!response || response !== active || response.headersSent || response.writableEnded) return false;
+  try {
+    response.setHeader("connection", "close");
+  } catch {
+    // headers already left; it will finish on its own
+  }
+  return true;
 }
 
 function canonicalHost(value: string): string {
@@ -467,6 +489,7 @@ export class RemoteEntry extends Service {
       response.once("close", clearSse);
       const untrack = track({
         ...(visitorId !== undefined ? { visitorId } : {}),
+        response,
         destroy: () => {
           response.destroy();
           request.destroy();
@@ -474,7 +497,7 @@ export class RemoteEntry extends Service {
       });
       response.once("close", untrack);
       response.once("finish", untrack);
-      app.request(request, response);
+      currentResponse.run(response, () => app.request(request, response));
     };
 
     const handler = async (
@@ -608,8 +631,10 @@ export class RemoteEntry extends Service {
     const handle: RemoteEntryHandle = {
       port,
       disconnect: (visitorId: string): void => {
+        const active = currentResponse.getStore();
         for (const entry of [...tracked]) {
           if (entry.visitorId !== visitorId) continue;
+          if (postponed(entry, active)) continue;
           tracked.delete(entry);
           try {
             entry.destroy();
@@ -622,7 +647,13 @@ export class RemoteEntry extends Service {
         if (closed) return Promise.resolve();
         closed = true;
         this.openHandles.delete(handle);
+        const active = currentResponse.getStore();
+        let deferred = false;
         for (const entry of [...tracked]) {
+          if (postponed(entry, active)) {
+            deferred = true;
+            continue;
+          }
           tracked.delete(entry);
           try {
             entry.destroy();
@@ -631,8 +662,21 @@ export class RemoteEntry extends Service {
           }
         }
         return new Promise<void>((resolve) => {
+          let done = false;
+          const finish = (): void => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          if (deferred) {
+            // Let the response of the request that closed the door finish first.
+            server.closeIdleConnections?.();
+            server.close(finish);
+            finish();
+            return;
+          }
           server.closeAllConnections?.();
-          server.close(() => resolve());
+          server.close(finish);
         });
       },
     };

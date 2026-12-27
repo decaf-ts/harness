@@ -159,6 +159,12 @@ Proof: run server | ✓ remote.test.ts C46
 **C47** - Sign-in limits count the door before whois, two for the confirmed address without a cookie, each sign-in request confirms its own address with no memory by connection or hint (a changed or failed confirmation is never replaced by an earlier one), never more than two whois at once, and an input that is not an address starts nothing (AC 10, 11)
 Proof: run server | ✓ remote.test.ts C47; run unit | ✓ ways.test.ts whois; devices.test.ts C14c/C14d
 
+**C60** - With `RemoteSettings.access` at its default `full`, an admitted device gets on every route of the running server with all plugins on the same answer the computer gets, while a stranger without a device gets 401 on all of them; a row stored before the field reads as `full` (AC 8)
+Proof: run server | ✓ remote-access.test.ts C60 and the default/old-row case
+
+**C61** - Both choices of `access` govern an approval, a write in a conversation in `full`, a settings write, the terminal and a WebSocket topic; changing the choice while a device is connected and with an open socket holds at once; a full device opens a conversation with no `deviceOrigin` mark or ceiling and the phone page shows Leave and the devices; the PIN question and configured credential stay as at the computer (AC 7, 8)
+Proof: run server | ✓ remote-access.test.ts C61; run unit | ✓ remote-policy.test.ts full visitor; devices.test.ts access visitor; frontend | ✓ panel.component.spec.ts access choice, full Leave and hidden terminal
+
 **C44** - The running server's routes (default plugins and all plugins, reads and writes, generated included) asked against the one default-deny device list: every route outside `DEVICE_ROUTES` answers 403 naming the route; every entry of `DEVICE_ROUTES` matches a running route (only the `/live` upgrade excepted); no `@ComputerOnly` mark remains (AC 6, door 6)
 Proof: run routes | ✓ remote-device-routes.test.ts C44 default and all plugins, C44b every entry matches; run policy | ✓ remote-policy.test.ts list and default deny
 

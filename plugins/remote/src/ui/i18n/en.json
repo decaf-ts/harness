@@ -2,7 +2,8 @@
   "remote": {
     "settings": {
       "title": "Remote control",
-      "description": "Use the harness of this computer from another device, through Tailscale or a tunnel."
+      "description": "Use the harness of this computer from another device, through Tailscale or a tunnel.",
+      "access": "Device access"
     },
     "panel": {
       "state": "Connection",
@@ -14,7 +15,7 @@
         "on": "On",
         "failed": "Failed"
       },
-      "notice": "An admitted device is a key to this computer: it can edit files that later run and allow what an agent asks. It cannot use the full mode, the terminal unless you turn it on, secrets, plugins, or add workspaces. For Tailscale HTTPS, the name of this machine goes to a public list of certificates.",
+      "notice": "An admitted device is a key to this computer: with full access it controls this computer until you put it out or it leaves; with limited access it cannot use the full mode, secrets, plugins or add workspaces, and the terminal only when you turn it on. For Tailscale HTTPS, the name of this machine goes to a public list of certificates.",
       "devices": "Devices",
       "empty": "No device has entered yet.",
       "requests": "Requests to enter",
@@ -72,6 +73,11 @@
         "status": "Tailscale did not answer.",
         "address": "Tailscale gave no address for this computer.",
         "failed": "The start failed."
+      },
+      "access": "Device access",
+      "accesses": {
+        "full": "Full access: whoever holds an admitted device controls this computer until the device is put out or leaves.",
+        "limited": "Limited access: the device stays in the restricted list; it cannot use the full mode, secrets, plugins or add workspaces, and may use the terminal only when you turn it on."
       }
     }
   },

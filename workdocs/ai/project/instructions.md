@@ -7,6 +7,15 @@ subject is `DECAF-895 <summary>`.
 
 ## Decisions
 
+- Remote control access (2026-12-26, owner). An admitted remote device has the same access as
+  the computer (`RemoteSettings.access = "full"`, the default) unless the person sets `limited`,
+  which keeps the S1 restrictions whole. One owner decides: `RemoteAccessService`
+  (`harness-remote-access`) is read once from the stored row where the remote plugin loads or
+  saves it; the visitor admitted at the door carries the access and every guard, route, update
+  topic, live stream, WebSocket, terminal, approval and conversation rule asks it. A full device
+  opens conversations with no `deviceOrigin` mark or ceiling; its approvals follow the computer's
+  PIN and configured credential; the phone page shows the devices list and Leave. A change of the
+  choice holds at once for open connections too. The entry itself is not loosened.
 - A plugin owns its UI (2026-12-21, replaces "every UI component lives in `src/ui`"). A
   component of a plugin's capability lives in `plugins/<id>/src/ui/components/<name>/`, next to
   that plugin's `src/shared` and `src/backend`, and is imported as `@decaf-ts/harness-<id>/ui`.

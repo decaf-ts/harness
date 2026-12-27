@@ -16,6 +16,10 @@ import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { EventBus } from "../events/EventBus";
 import {
+  DEVICE_MAX_RANK,
+  remoteRestrictionsActive,
+} from "../context/remote-access";
+import {
   PERMISSION_PRESET_CHANNEL,
   PERMISSION_PRESET_EVENT,
 } from "../events/interaction-events";
@@ -105,8 +109,7 @@ export const DEFAULT_PERMISSION_PRESET_CONFIG: Required<
   defaultPreset: "workspace-write",
 };
 
-/** Highest rank a remote device may use: `auto` (workspace-write, no full access). */
-export const DEVICE_MAX_RANK = 3;
+export { DEVICE_MAX_RANK };
 
 /** Message shown when a device asks for a mode above its ceiling. */
 export const DEVICE_MODE_REFUSAL =
@@ -185,6 +188,7 @@ export function approvalWidensPastDevice(
   args: unknown,
   presets: Record<string, PermissionPresetSpec> = DEFAULT_PERMISSION_PRESETS
 ): boolean {
+  if (!remoteRestrictionsActive()) return false;
   const name = typeof toolName === "string" ? toolName : "";
   if (!name) return true;
   if (name === "permission_preset") {

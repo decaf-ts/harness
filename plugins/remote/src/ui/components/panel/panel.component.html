@@ -69,6 +69,17 @@
         <h3 class="text-sm font-semibold">{{ "remote.panel.settings" | translate }}</h3>
         <div class="flex flex-wrap items-center gap-3">
           <ngx-decaf-select
+            name="remote-access"
+            [options]="accessOptions"
+            [value]="form.access ?? 'full'"
+            [translatable]="true"
+            [required]="true"
+            [clearInput]="false"
+            [ariaLabel]="'remote.panel.access' | translate"
+            data-testid="remote-setting-access"
+            (changeEvent)="updateSetting('access', inputValue($event))"
+          />
+          <ngx-decaf-select
             name="remote-way"
             [options]="wayOptions"
             [value]="form.way"
@@ -118,20 +129,25 @@
             />
             {{ "remote.panel.restore" | translate }}
           </label>
-          <label class="flex items-center gap-1 text-sm">
-            <ngx-decaf-checkbox
-              name="remote-terminal"
-              [switcher]="true"
-              [checked]="form.terminal ?? false"
-              data-testid="remote-setting-terminal"
-              (changeEvent)="toggleSetting('terminal', $event)"
-            />
-            {{ "remote.panel.terminal" | translate }}
-          </label>
+          @if (limited()) {
+            <label class="flex items-center gap-1 text-sm">
+              <ngx-decaf-checkbox
+                name="remote-terminal"
+                [switcher]="true"
+                [checked]="form.terminal ?? false"
+                data-testid="remote-setting-terminal"
+                (changeEvent)="toggleSetting('terminal', $event)"
+              />
+              {{ "remote.panel.terminal" | translate }}
+            </label>
+          }
           <ngx-decaf-button type="button" size="small" data-testid="remote-save-settings" (clickEvent)="saveSettings()">
             {{ "remote.panel.saveSettings" | translate }}
           </ngx-decaf-button>
         </div>
+        <p data-testid="remote-access-help" class="text-sm text-gray-600 dark:text-gray-300">
+          {{ "remote.panel.accesses." + (form.access ?? "full") | translate }}
+        </p>
       </div>
     }
 
@@ -200,9 +216,11 @@
 
 @if (onDevice()) {
   <section class="flex flex-col gap-2" aria-live="polite">
-    <p data-testid="remote-device-notice" class="text-sm text-gray-600 dark:text-gray-300">
-      {{ "remote.panel.deviceNotice" | translate }}
-    </p>
+    @if (!state()) {
+      <p data-testid="remote-device-notice" class="text-sm text-gray-600 dark:text-gray-300">
+        {{ "remote.panel.deviceNotice" | translate }}
+      </p>
+    }
     <div>
       <ngx-decaf-button type="button" size="small" fill="clear" data-testid="remote-leave" (clickEvent)="leave()">
         {{ "remote.panel.leave" | translate }}

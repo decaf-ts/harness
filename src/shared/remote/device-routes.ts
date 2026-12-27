@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { remoteVisitorIsLimited, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ComputerOnlyError } from "../errors";
 
 /** One route an admitted remote device may call, with the reason it is on the list. */
@@ -390,6 +390,9 @@ export function matchDeviceRoute(
   const verb = method.toUpperCase();
   const candidate = verb === "HEAD" ? "GET" : verb;
   const normalized = normalizePath(path);
+  if (!remoteVisitorIsLimited(visitor)) {
+    return { method: candidate, path: normalized, reason: "full access as the person at the computer" };
+  }
   for (const { rule, regexp } of COMPILED_RULES) {
     if (rule.method !== candidate && rule.method !== "ALL") continue;
     if (rule.method === "ALL" && candidate !== "GET") continue;
@@ -418,11 +421,22 @@ export function deviceRouteRuleFor(
 /** Whether a device may follow one updates topic. */
 export function deviceMayObserveTopic(visitor: RemoteVisitor | undefined, topic: unknown): boolean {
   if (!visitor) return true;
+  if (!remoteVisitorIsLimited(visitor)) return true;
   if (typeof topic !== "string") return false;
   const name = /^([A-Za-z]\w*)\./.exec(topic)?.[1];
   if (!name) return false;
   if (name === DEVICE_TERMINAL_UPDATE_SOURCE) return visitor.terminal;
   return DEVICE_UPDATE_SOURCES.has(name);
+}
+
+/** Whether a device may open one stream of the old live channel. */
+export function deviceMayOpenLiveStream(
+  visitor: RemoteVisitor | undefined,
+  name: string
+): boolean {
+  if (!visitor) return true;
+  if (!remoteVisitorIsLimited(visitor)) return true;
+  return DEVICE_LIVE_STREAMS.has(name);
 }
 
 /** Throws 403 plain words when the matched route or path is not on the one device list. */
@@ -432,6 +446,7 @@ export function assertDeviceRoute(
   path: string
 ): void {
   if (!visitor) return;
+  if (!remoteVisitorIsLimited(visitor)) return;
   const verb = method.toUpperCase();
   const candidate = verb === "HEAD" ? "GET" : verb;
   const normalized = normalizePath(path);

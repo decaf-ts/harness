@@ -39,6 +39,16 @@ flowchart LR
 
 **What a device may do**
 
+`RemoteSettings.access` decides between `full` (the default) and `limited`. The one owner
+`RemoteAccessService` holds the choice; it is read once from the stored row where the remote
+plugin loads or saves it, the visitor admitted at the door carries it, and every guard asks it.
+Under `full` an admitted device is the person at the computer: every route, update topic, live
+stream, WebSocket, terminal, approval and mode answers as on the computer, settings, plugins,
+providers and remote control included; a conversation it opens has no lower ceiling or
+`deviceOrigin` mark; local-only rules see the local peer; the phone page lists devices and offers
+Leave. Under `limited` the rows below stay whole. A change of the choice holds at once for open
+connections too.
+
 | Action | A device | How it is decided |
 | --- | --- | --- |
 | Read, talk, attach, stop a turn, answer a question, open and archive conversations | yes | a visitor counts as signed in; only the method and matched route in the one list `src/shared/remote/device-routes.ts` are open |
@@ -151,7 +161,7 @@ It ends when the phone, with Tailscale on, opens the address, asks to enter, is 
    - `GET /api/sessions` → 200; `POST /api/plugins/x/disable`, `PUT /api/workspace-settings/pin`, `GET /api/remote/state`, `GET /api/host/apps`, `POST /api/providers`, `POST /api/credentials`, `POST /api/workspaces`, `POST /api/jobs` → 403
 7. WHEN a device allows or denies a command THEN the system SHALL take it by `ApprovalAccessService` and record the name of the device
    - operator credential configured and not sent → 401, still waiting, and once sent it is enough; no credential and confirmation PIN on and not sent → 401; neither → accepted; `GET /approvals/access` tells the page of the device which of the three holds for it with `via: "device"`; the same check guards, on the computer, the routes marked * in Surface, so a program that calls them needs the PIN when it is on; a device cannot approve browser tools, worktree, goal or MCP tools or a widening past its ceiling, and the page says in plain words that the approval waits at the computer
-8. IF a device asks for the mode `full`, for a conversation or as the stored mode of new ones, THEN the system SHALL answer 403 and keep what was there; `edits` and `auto` SHALL follow criterion 7; a conversation created from a device request, a task route, schedule, fork, rewind or import SHALL record its device origin in one place and stay at the device ceiling; a device SHALL not write in a conversation that is in `full` (a message, command, goal, action, answer, resume, job or plugin session write) and SHALL be told so in plain words; a fork SHALL be allowed because its child starts within the device limit, and the refusal message SHALL say so
+8. The system SHALL answer as the computer does to an admitted device when `RemoteSettings.access` is `full` (the default) on every route, update topic, live stream, WebSocket, terminal, approval and mode, with the same PIN and configured credential questions, and SHALL keep the limited rules of the other criteria when the owner sets `limited`; a change of the choice SHALL hold at once for open connections too; under `limited`, IF a device asks for the mode `full`, for a conversation or as the stored mode of new ones, THEN the system SHALL answer 403 and keep what was there; `edits` and `auto` SHALL follow criterion 7; under `limited` a conversation created from a device request, a task route, schedule, fork, rewind or import SHALL record its device origin in one place and stay at the device ceiling, while one opened from a `full` device SHALL have no `deviceOrigin` mark or lower ceiling; under `limited` a device SHALL not write in a conversation that is in `full` (a message, command, goal, action, answer, resume, job or plugin session write) and SHALL be told so in plain words; a fork SHALL be allowed because its child starts within the device limit, and the refusal message SHALL say so
 9. IF a device calls a terminal route that reads or writes a terminal, or starts a job, while "Terminal on devices" is off THEN the system SHALL answer 403
 10. WHEN someone uses "Ask to enter" on the sign-in page THEN the system SHALL show on the computer the name given, the Tailscale name when known, the address when Tailscale confirms it or "address not known", the code shown on the phone and the time left, and the phone SHALL wait with that code
    - admitted → the page opens; denied → says so; 5 minutes → expired; name with `<b>` → shown as text; name of 41 characters → 400

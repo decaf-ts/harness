@@ -10,6 +10,7 @@ import {
 import { Service } from "@decaf-ts/core";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  remoteVisitorIsLimited,
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -69,7 +70,7 @@ export class ApprovalsController {
       secret === "pin"
         ? { secret, pinLength: await approvalAccess().pinLength() }
         : { secret };
-    return visitor ? { ...answer, via: "device" } : answer;
+    return remoteVisitorIsLimited(visitor) ? { ...answer, via: "device" } : answer;
   }
 
   /**

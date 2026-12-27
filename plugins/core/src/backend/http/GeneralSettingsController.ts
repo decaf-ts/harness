@@ -7,6 +7,7 @@ import { Body, Controller, Get, Headers, Put } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
+  remoteVisitorIsLimited,
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -41,12 +42,13 @@ export class GeneralSettingsController {
 
   /**
    * @description Save the fields of the body; the others keep their value
-   * @summary A device changes no setting of this computer: every settings write is refused
-   * in plain words, independently of the route list.
+   * @summary A limited device changes no setting of this computer: every settings
+   * write is refused in plain words, independently of the route list; a device
+   * with full access answers as the person at the computer.
    * @param {unknown} body - the fields to change.
    * @param {ApprovalAccessHeaders} [headers] - request headers; identifies an admitted device.
    * @return {Promise<GeneralSettingsValues>} every field after the save.
-   * @throws {InternalError} `ComputerOnlyError` (403) for a device.
+   * @throws {InternalError} `ComputerOnlyError` (403) for a limited device.
    * @method save
    */
   @Put()
@@ -55,7 +57,7 @@ export class GeneralSettingsController {
     @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<GeneralSettingsValues> {
     const visitor = remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> });
-    if (visitor) {
+    if (remoteVisitorIsLimited(visitor)) {
       throw new InternalError(
         "A device may not change the settings of the computer",
         "ComputerOnlyError",

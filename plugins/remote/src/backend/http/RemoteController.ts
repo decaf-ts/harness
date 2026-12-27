@@ -14,6 +14,7 @@ import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { RemoteState } from "../../shared/contracts.js";
@@ -50,8 +51,17 @@ export class RemoteController {
 
   /** The state, the address, what is missing, the devices and the requests; never a secret. */
   @Get("state")
-  state(): Promise<RemoteState> {
-    return this.service().state(this.context);
+  state(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().state(this.context), headers);
+  }
+
+  /** Tells a page on an admitted device that it may Leave, as full access also shows the state. */
+  private async shown(result: Promise<RemoteState>, headers?: ApprovalAccessHeaders): Promise<RemoteState> {
+    const state = await result;
+    const visitor = remoteVisitorOf({
+      headers: (headers ?? {}) as Record<string | symbol, unknown>,
+    });
+    return visitor ? { ...state, device: true } : state;
   }
 
   /** The settings row. */
@@ -78,14 +88,14 @@ export class RemoteController {
     @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<RemoteState> {
     await requireApproval(headers);
-    return this.service().start(body, this.context);
+    return this.shown(this.service().start(body, this.context), headers);
   }
 
   /** Stops remote control and leaves nothing behind. */
   @Post("stop")
   @HttpCode(200)
-  stop(): Promise<RemoteState> {
-    return this.service().stop(this.context);
+  stop(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().stop(this.context), headers);
   }
 
   /** Admits or denies a waiting request to enter. */
@@ -97,18 +107,21 @@ export class RemoteController {
     @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<RemoteState> {
     await requireApproval(headers);
-    return this.service().decide(id, body?.admit === true, this.context);
+    return this.shown(this.service().decide(id, body?.admit === true, this.context), headers);
   }
 
   /** Puts one device out. */
   @Delete("devices/:id")
-  removeDevice(@Param("id") id: string): Promise<RemoteState> {
-    return this.service().revokeDevice(id, this.context);
+  removeDevice(
+    @Param("id") id: string,
+    @Headers() headers: ApprovalAccessHeaders = {}
+  ): Promise<RemoteState> {
+    return this.shown(this.service().revokeDevice(id, this.context), headers);
   }
 
   /** Puts every device out. */
   @Delete("devices")
-  removeAll(): Promise<RemoteState> {
-    return this.service().revokeAll(this.context);
+  removeAll(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().revokeAll(this.context), headers);
   }
 }

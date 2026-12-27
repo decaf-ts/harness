@@ -151,8 +151,10 @@ export class WebSocketUpdates implements DoorEntry {
         clearTimeout(hello);
         const claim = subscriptions.claimConnection(page)!;
         release = () => claim.release();
-        const asked: ObserverFilter = (name, event, ...[id]) =>
-          subscriptions.matches(page, `${String(name)}.${String(event)}.${String(id)}`);
+        const asked: ObserverFilter = (name, event, ...[id]) => {
+          const topic = `${String(name)}.${String(event)}.${String(id)}`;
+          return deviceMayObserveTopic(visitor, topic) && subscriptions.matches(page, topic);
+        };
         adapter.observe(observer, asked);
       }
       const topics = message.topics.filter((topic) => deviceMayObserveTopic(visitor, topic));

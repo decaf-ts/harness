@@ -38,6 +38,8 @@ function answer(overrides: Record<string, unknown> = {}) {
     reason: null,
     port: 3085,
     terminal: false,
+    access: "limited",
+    device: false,
     devices: [
       { id: "d1", label: "Phone", way: "tailscale", host: "box.tail1234.ts.net", enteredBy: "owner", createdAt: now, lastSeenAt: now, expiresAt: now + 1000 },
     ],

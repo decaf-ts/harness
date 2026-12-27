@@ -140,7 +140,7 @@ async function boot(options: { token?: string; remote?: boolean; root?: string; 
   entryPort = 0;
   if (options.remote !== false && !options.keepPort) {
     const port = await freePort();
-    expect((await mainJson("PUT", "/remote/settings", { port })).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/settings", { port, access: "limited" })).status).toBe(200);
   }
 }
 

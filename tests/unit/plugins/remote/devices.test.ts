@@ -210,6 +210,21 @@ describe("RemoteDevicesService", () => {
     void againCookie;
   });
 
+  it("carries the access choice to the visitor and updates an open visitor at once", async () => {
+    const asked = await service.createRequest("Phone", "10.0.0.50");
+    await service.decide(asked.id, true, CONTEXT);
+    const cookie = cookieOf((await service.requestState(asked.id))!.setCookie!);
+    const visitor = await service.authenticate(cookie, false, "full");
+    expect(visitor).toMatchObject({ access: "full", terminal: true });
+    service.syncSettings("limited", false);
+    expect(visitor).toMatchObject({ access: "limited", terminal: false });
+    service.syncSettings("limited", true);
+    expect(visitor).toMatchObject({ access: "limited", terminal: true });
+    const again = await service.authenticate(cookie, false, "full");
+    expect(again).toBe(visitor);
+    expect(again).toMatchObject({ access: "full", terminal: true });
+  });
+
   it("C17 a device enters at 30 days minus 1 ms, not at 30 days, and its open stream ends", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);

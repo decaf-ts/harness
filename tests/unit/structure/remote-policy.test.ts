@@ -11,13 +11,16 @@ import {
   DEVICE_ROUTES,
   assertDeviceRoute,
   deviceMayObserveTopic,
+  deviceMayOpenLiveStream,
   deviceRouteRuleFor,
+  matchDeviceRoute,
 } from "../../../src/shared/remote/device-routes";
 import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 
 const ROOT = resolve(__dirname, "../../..");
 const PHONE: RemoteVisitor = { id: "d1", label: "Phone", terminal: false };
 const TERMINAL_PHONE: RemoteVisitor = { id: "d2", label: "Phone", terminal: true };
+const FULL_PHONE: RemoteVisitor = { id: "d3", label: "Phone", terminal: false, access: "full" };
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -135,6 +138,28 @@ describe("remote device route list (door 6)", () => {
       expect(deviceMayObserveTopic(visitor, "BrowserView.*.[%22v%22%2Cnull]")).toBe(false);
       expect(deviceMayObserveTopic(visitor, "BrowserInstall.*.all")).toBe(false);
     }
+  });
+
+  it("lets a full-access visitor answer as the person at the computer", () => {
+    for (const [method, path] of [
+      ["GET", "/general-settings"],
+      ["PUT", "/general-settings"],
+      ["PUT", "/workspace-settings"],
+      ["POST", "/plugins/x/disable"],
+      ["POST", "/providers"],
+      ["PUT", "/terminal/settings"],
+      ["POST", "/jobs"],
+      ["GET", "/remote/state"],
+      ["POST", "/brand-new/thing"],
+    ] as Array<[string, string]>) {
+      expect(() => assertDeviceRoute(FULL_PHONE, method, path), `${method} ${path}`).not.toThrow();
+      expect(matchDeviceRoute(method, path, FULL_PHONE), `${method} ${path}`).toBeDefined();
+    }
+    expect(deviceMayObserveTopic(FULL_PHONE, "Secret.*.x")).toBe(true);
+    expect(deviceMayOpenLiveStream(FULL_PHONE, "anything")).toBe(true);
+    expect(deviceMayOpenLiveStream(PHONE, "anything")).toBe(false);
+    // An access-less visitor stays under the limited rules.
+    expect(() => assertDeviceRoute(PHONE, "PUT", "/general-settings")).toThrow(/not open/);
   });
 
   it("has no @ComputerOnly mark left in controllers or plugins", () => {

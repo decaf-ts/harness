@@ -27,7 +27,10 @@ import {
   type SessionChange,
 } from "../events/EventBus";
 import { SESSION_TITLE_EVENT } from "./titles";
-import { currentRequestIsDevice } from "../context/device-origin";
+import {
+  currentRequestIsFullDevice,
+  currentRequestIsLimitedDevice,
+} from "../context/device-origin";
 import { assertDeviceMayWriteSession } from "../interaction/device-session-write";
 import { notifySessionLive } from "./liveState";
 import {
@@ -1898,8 +1901,9 @@ export class SessionLogService extends Service {
     const sessionId = input.sessionId ?? crypto.randomUUID();
     this.assertNotDeleted(sessionId);
     const deviceOrigin =
-      currentRequestIsDevice() ||
-      (!!input.parentSessionId && (await this.lineageIsDevice(input.parentSessionId)));
+      !currentRequestIsFullDevice() &&
+      (currentRequestIsLimitedDevice() ||
+        (!!input.parentSessionId && (await this.lineageIsDevice(input.parentSessionId))));
     const workspaceId = await this.workspaceIdForSession(input, ...args);
     const session = new Session({
       sessionId,

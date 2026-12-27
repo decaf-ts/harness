@@ -5,7 +5,7 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { ComputerOnlyError } from "../../../shared/errors";
-import { currentRequestIsDevice } from "../context/device-origin";
+import { currentRequestIsLimitedDevice } from "../context/device-origin";
 
 /** Plain message shown when a device tries to write in a conversation in full mode. */
 export const DEVICE_FULL_SESSION_WRITE_MESSAGE =
@@ -27,7 +27,7 @@ export async function assertDeviceMayWriteSession(
   sessionId: string,
   device = false
 ): Promise<void> {
-  if (!device && !currentRequestIsDevice()) return;
+  if (!currentRequestIsLimitedDevice(device)) return;
   let presets: any;
   try {
     presets = Service.get<any>("harness-permissions");

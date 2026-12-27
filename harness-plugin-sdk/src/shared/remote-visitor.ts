@@ -21,6 +21,12 @@ export const REMOTE_VISITOR = Symbol.for("decaf.harness.remote-visitor");
  */
 export const REMOTE_ENTRY = Symbol.for("decaf.harness.remote-entry");
 
+/** How much an admitted device may do: as the person at the computer, or the restricted device rules. */
+export const REMOTE_ACCESSES = ["full", "limited"] as const;
+
+/** Access choice of an admitted device. */
+export type RemoteAccess = (typeof REMOTE_ACCESSES)[number];
+
 /**
  * @description A device admitted by the owner, carried by every request it sends through the entry
  * @interface RemoteVisitor
@@ -32,8 +38,41 @@ export interface RemoteVisitor {
   readonly id: string;
   /** Name the owner saw when admitting the device. */
   readonly label: string;
-  /** Whether the device may use terminal and job routes (the one device list, terminal rules). */
+  /** Whether the device may use terminal and job routes (when access is limited). */
   readonly terminal: boolean;
+  /**
+   * How much this device may do, read once from the owner's setting where the
+   * visitor is admitted at the door. Missing on an old value reads as limited.
+   */
+  readonly access?: RemoteAccess;
+}
+
+/**
+ * @description Access of an admitted visitor
+ * @summary The one place every guard asks how much a visitor may do. A value
+ * without access reads as limited, so a stale object never gains full access.
+ * @param {{ readonly access?: RemoteAccess } | undefined} visitor - the admitted visitor.
+ * @return {RemoteAccess} `full` or `limited`.
+ * @function remoteAccessOf
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export function remoteAccessOf(
+  visitor: { readonly access?: RemoteAccess } | undefined
+): RemoteAccess {
+  return visitor?.access === "full" ? "full" : "limited";
+}
+
+/**
+ * @description Whether a visitor is under the limited device rules
+ * @param {RemoteVisitor | undefined} visitor - the admitted visitor.
+ * @return {boolean} true only for an admitted visitor whose access is limited.
+ * @function remoteVisitorIsLimited
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export function remoteVisitorIsLimited(visitor: RemoteVisitor | undefined): boolean {
+  return visitor !== undefined && remoteAccessOf(visitor) === "limited";
 }
 
 /**

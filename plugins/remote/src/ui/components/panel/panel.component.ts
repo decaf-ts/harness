@@ -61,6 +61,10 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     { value: "tailscale", text: "Tailscale" },
     { value: "cloudflare", text: "Cloudflare" },
   ];
+  protected readonly accessOptions = [
+    { value: "full", text: "remote.panel.accesses.full" },
+    { value: "limited", text: "remote.panel.accesses.limited" },
+  ];
   protected readonly tunnelOptions = [
     { value: "quick", text: "Quick" },
     { value: "named", text: "Named" },
@@ -91,7 +95,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   private applyState(result: PromiseSettledResult<RemoteState>): void {
     if (result.status === "fulfilled" && result.value) {
       this.state.set(result.value);
-      this.onDevice.set(false);
+      this.onDevice.set(result.value.device === true);
       this.error.set(undefined);
       return;
     }
@@ -198,6 +202,7 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
       port: Number(settings.port ?? 3085),
       restore: settings.restore ?? true,
       terminal: settings.terminal ?? false,
+      access: settings.access ?? "full",
     };
     return this.run(async (pin) => {
       this.settings.set(
@@ -226,6 +231,11 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
     if (typeof event === "string" || typeof event === "number") return String(event);
     const value = (event as { value?: unknown } | null)?.value;
     return value === undefined || value === null ? "" : String(value);
+  }
+
+  /** Whether the terminal switch applies: it is a field only of the limited choice. */
+  protected limited(): boolean {
+    return (this.settings()?.access ?? "full") === "limited";
   }
 
   protected secondsLeft(ms: number): number {

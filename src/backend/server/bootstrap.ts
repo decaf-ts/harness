@@ -2,6 +2,7 @@ import "reflect-metadata";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
   isRemoteEntryRequest,
+  remoteAccessOf,
   remoteVisitorOf,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { ApprovalAccessService } from "./auth/approval-access";
@@ -182,7 +183,11 @@ import { LiveDoor } from "./live/LiveDoor";
 import "./remote/RemoteEntry";
 import type { RemoteEntry } from "./remote/RemoteEntry";
 import { RemotePolicyGuard } from "./remote/policy";
-import { runWithDeviceOrigin } from "../core/context/device-origin";
+import { runWithRemoteVisitor } from "../core/context/device-origin";
+import {
+  REMOTE_ACCESS_SERVICE_KEY,
+  type RemoteAccessService,
+} from "../core/context/remote-access";
 import { listExpressRoutes, type ServerRoute } from "./remote/inventory";
 import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
@@ -1698,6 +1703,35 @@ function assertSafeResetTarget(root: string): string {
 }
 
 /**
+ * Presents a full-access visitor as this computer's local peer to the rules that
+ * only make sense on the machine itself; the underlying socket stays untouched.
+ * @param {any} req - the application request.
+ * @return {void}
+ * @function exposeLocalPeer
+ * @category Server
+ */
+function exposeLocalPeer(req: any): void {
+  const socket = req?.socket;
+  if (!socket || typeof socket !== "object") return;
+  try {
+    const proxied = new Proxy(socket, {
+      get(target, property) {
+        if (property === "remoteAddress") return "127.0.0.1";
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    Object.defineProperty(req, "socket", {
+      value: proxied,
+      configurable: true,
+      writable: true,
+    });
+  } catch {
+    // A request without a writable socket keeps its address and refuses local rules.
+  }
+}
+
+/**
  * @description Boot the harness server
  * @summary Orders boot exactly as the plan requires: the configured
  * persistence adapter is constructed and initialized first, then registered
@@ -1841,6 +1875,7 @@ export async function bootstrapHarnessServer(
 
   await Service.boot();
 
+  Service.get<RemoteAccessService>(REMOTE_ACCESS_SERVICE_KEY);
   const sessionsBase = Service.get<SessionLogService>("harness-sessions");
   await sessionsBase.initialize(
     {
@@ -2469,10 +2504,13 @@ export async function bootstrapHarnessServer(
     bodyParser: false,
   });
   app.useGlobalGuards(new RemotePolicyGuard());
-  // Mark every request of an admitted device so whatever creates a session (route, task,
-  // agentic run, fork, rewind) records that origin in the one place sessions are persisted.
+  // The one remote-access decision is applied at the door of every request: a full
+  // device is the person at this computer, so every guard and local-only rule sees
+  // the same visitor access; a limited device keeps the remote peer address.
   app.use((req: any, _res: any, next: (error?: unknown) => void) => {
-    runWithDeviceOrigin(remoteVisitorOf(req) !== undefined, () => next());
+    const visitor = remoteVisitorOf(req);
+    if (visitor && remoteAccessOf(visitor) === "full") exposeLocalPeer(req);
+    runWithRemoteVisitor(visitor, () => next());
   });
   // The attachment upload carries up to 20 MiB of file (about 27 MB of base64
   // JSON) and checks Host, Origin and authentication before the body is read;

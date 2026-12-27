@@ -2,7 +2,8 @@
   "remote": {
     "settings": {
       "title": "Controlo remoto",
-      "description": "Use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel."
+      "description": "Use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel.",
+      "access": "Acesso dos dispositivos"
     },
     "panel": {
       "state": "Ligação",
@@ -14,7 +15,7 @@
         "on": "Ligado",
         "failed": "Falhou"
       },
-      "notice": "Um dispositivo admitido é uma chave deste computador: pode editar ficheiros que depois correm e permitir o que um agente pede. Não pode usar o modo total, o terminal a não ser que o ligue, segredos, plugins, nem acrescentar áreas de trabalho. No HTTPS da Tailscale, o nome desta máquina vai para uma lista pública de certificados.",
+      "notice": "Um dispositivo admitido é uma chave deste computador: com acesso total controla este computador até ser posto fora ou sair; com acesso limitado não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e o terminal só quando o ligar. No HTTPS da Tailscale, o nome desta máquina vai para uma lista pública de certificados.",
       "devices": "Dispositivos",
       "empty": "Ainda não entrou nenhum dispositivo.",
       "requests": "Pedidos para entrar",
@@ -72,6 +73,11 @@
         "status": "A Tailscale não respondeu.",
         "address": "A Tailscale não deu endereço para este computador.",
         "failed": "O arranque falhou."
+      },
+      "access": "Acesso dos dispositivos",
+      "accesses": {
+        "full": "Acesso total: quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
+        "limited": "Acesso limitado: o dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
       }
     }
   },
