@@ -5,7 +5,7 @@ menu of the Workspace.
 
 ## API
 
-- `group` (`input.required<IHarnessSessionGroup>`) — the group whose folder is shown: the scoped workspace in
+- `sessionGroup` (`input.required<IHarnessSessionGroup>`) — the group whose folder is shown: the scoped workspace in
   one-workspace mode, or one group in all-workspaces mode.
 
 ## Behaviour

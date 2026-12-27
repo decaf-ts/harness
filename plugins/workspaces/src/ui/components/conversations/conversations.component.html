@@ -1,4 +1,4 @@
-@let current = group();
+@let group = sessionGroup();
 @if (store.scoped()) {
   <div [class]="theme.sectionHeader">
     <ngx-decaf-button
@@ -17,19 +17,19 @@
     </ngx-decaf-button>
   </div>
   @if (!store.foldedSessions()) {
-    @if (!store.sessionRowsFor(current).length) {
+    @if (!store.sessionRowsFor(group).length) {
       <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-sessions-empty">
         {{ 'harness.sessionsList.sessions.empty' | translate }}
       </p>
     } @else {
-      @let state = store.collapseState(current);
+      @let state = store.collapseState(group);
       <div
         role="list"
         [attr.aria-label]="'harness.sessionsList.section.sessions' | translate"
         data-testid="sessions-list-sessions"
       >
         @for (row of state.visible; track row.sessionId) {
-          <ngx-decaf-harness-workspaces-row [row]="row" />
+          <ngx-decaf-harness-workspaces-row [sessionRow]="row" />
         }
       </div>
       @if (state.canToggle) {
@@ -38,12 +38,12 @@
           [unstyled]="true"
           [class]="theme.hostFull"
           [className]="theme.overflowButton"
-          [ariaExpanded]="store.isGroupExpanded(current)"
+          [ariaExpanded]="store.isGroupExpanded(group)"
           data-testid="sessions-list-overflow"
-          (clickEvent)="store.handleToggleOverflow(current)"
+          (clickEvent)="store.handleToggleOverflow(group)"
         >
           {{
-            (store.isGroupExpanded(current)
+            (store.isGroupExpanded(group)
               ? 'harness.sessionsList.sessions.collapse'
               : 'harness.sessionsList.sessions.expand'
             ) | translate: { n: state.hiddenCount }
@@ -53,23 +53,23 @@
     }
   }
 } @else {
-  @if (!store.sessionRowsFor(current).length) {
+  @if (!store.sessionRowsFor(group).length) {
     <p
       [class]="theme.emptySection"
       role="status" aria-live="polite"
-      [attr.data-testid]="'sessions-list-group-empty-' + store.groupKey(current)"
+      [attr.data-testid]="'sessions-list-group-empty-' + store.groupKey(group)"
     >
       {{ 'harness.sessionsList.sessions.empty' | translate }}
     </p>
   } @else {
-    @let groupState = store.collapseState(current);
+    @let groupState = store.collapseState(group);
     <div
       role="list"
-      [attr.aria-label]="current.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : current.title"
-      [attr.data-testid]="'sessions-list-group-rows-' + store.groupKey(current)"
+      [attr.aria-label]="group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title"
+      [attr.data-testid]="'sessions-list-group-rows-' + store.groupKey(group)"
     >
       @for (row of groupState.visible; track row.sessionId) {
-        <ngx-decaf-harness-workspaces-row [row]="row" />
+        <ngx-decaf-harness-workspaces-row [sessionRow]="row" />
       }
     </div>
     @if (groupState.canToggle) {
@@ -78,12 +78,12 @@
         [unstyled]="true"
         [class]="theme.hostFull"
         [className]="theme.overflowButton"
-        [ariaExpanded]="store.isGroupExpanded(current)"
-        [attr.data-testid]="'sessions-list-group-overflow-' + store.groupKey(current)"
-        (clickEvent)="store.handleToggleOverflow(current)"
+        [ariaExpanded]="store.isGroupExpanded(group)"
+        [attr.data-testid]="'sessions-list-group-overflow-' + store.groupKey(group)"
+        (clickEvent)="store.handleToggleOverflow(group)"
       >
         {{
-          (store.isGroupExpanded(current)
+          (store.isGroupExpanded(group)
             ? 'harness.sessionsList.sessions.collapse'
             : 'harness.sessionsList.sessions.expand'
           ) | translate: { n: groupState.hiddenCount }

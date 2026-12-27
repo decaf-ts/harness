@@ -59,7 +59,7 @@ const many = (workspaceId: string) =>
 @Component({
   imports: [DcfHarnessWorkspacesConversationsComponent],
   template: `@for (group of groups(); track group.workspaceId) {
-    <ngx-decaf-harness-workspaces-conversations [group]="group" />
+    <ngx-decaf-harness-workspaces-conversations [sessionGroup]="group" />
   }`,
 })
 class ConversationsHostComponent {

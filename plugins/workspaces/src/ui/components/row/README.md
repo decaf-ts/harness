@@ -5,7 +5,7 @@ Workspace, and the same conversation as a search result.
 
 ## API
 
-- `row` (`input.required<IHarnessSessionRow>`) — the conversation row drawn: status (`running`, `waiting`),
+- `sessionRow` (`input.required<IHarnessSessionRow>`) — the conversation row drawn: status (`running`, `waiting`),
   fork mark and depth (indentation and `aria-level`), title (`New session` when blank), relative time, archived
   state and the `sessionSelected`/`rowMenuSessionId` marks.
 - `searchResult` (`input<boolean>`, default `false`) — draws the search-result shape: heading with status and

@@ -8,7 +8,7 @@
  * call the store. The host element is `contents`, so the row keeps the layout it had inside the
  * list.
  */
-import { NgClass, NgStyle } from "@angular/common";
+import { NgClass, NgStyle, NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, inject, input } from "@angular/core";
 import {
   DcfButtonComponent,
@@ -40,6 +40,7 @@ import type { IHarnessWorkspacesRowTheme } from "./theme";
     HarnessInnerAriaDirective,
     NgClass,
     NgStyle,
+    NgTemplateOutlet,
   ],
   templateUrl: "./row.component.html",
   host: { class: "contents" },
@@ -49,7 +50,7 @@ export class DcfHarnessWorkspacesRowComponent {
   /** Theme slots of one conversation row. */
   readonly theme: IHarnessWorkspacesRowTheme = harnessWorkspacesRowTheme;
   /** The conversation row drawn. */
-  readonly row = input.required<IHarnessSessionRow>();
+  readonly sessionRow = input.required<IHarnessSessionRow>();
   /** Draw the row as one search result. */
   readonly searchResult = input(false);
   /** State and actions of the list the row belongs to. */

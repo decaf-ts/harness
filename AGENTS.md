@@ -312,7 +312,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   voice/       microphone dictation for the chat composer, default off: capture in the browser (the server opens no microphone), settings row, `/voice` routes (install and repair answer only to the machine), local engines downloaded into `externals`, the light model of `@decaf-ts/for-os` (optional dependency, one import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
-  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page (`@decaf-ts/harness-workspaces/ui`)
+  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`, the rest `@decaf-ts/harness-workspaces/ui`), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src,
                src/ui and plugins/*/src/ui
@@ -404,8 +404,7 @@ Hard rules (from the library contract):
 - **Harness and core files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
   (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
-  `@decaf-ts/harness-chat/shared`, and from the core plugin only `@decaf-ts/harness-core/ui/markdown`, the Markdown reader, and the menu
-  `ngx-decaf-harness-menu` of `@decaf-ts/harness-core/ui/menu`, which `harness-workspace-sessions-list` still uses; and from the side panel plugin only
+  `@decaf-ts/harness-chat/shared`, and from the core plugin only `@decaf-ts/harness-core/ui/markdown`, the Markdown reader; and from the side panel plugin only
   `@decaf-ts/harness-side-panel/ui/registry`, which has nothing of `@harness/ui` at run time. The sources under `src/ui/harness`
   and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library). The

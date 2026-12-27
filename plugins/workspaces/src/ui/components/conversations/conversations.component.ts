@@ -43,7 +43,7 @@ export class DcfHarnessWorkspacesConversationsComponent {
   readonly theme: IHarnessWorkspacesConversationsTheme =
     harnessWorkspacesConversationsTheme;
   /** The group whose conversations are listed. */
-  readonly group = input.required<IHarnessSessionGroup>();
+  readonly sessionGroup = input.required<IHarnessSessionGroup>();
   /** State and actions of the list the section belongs to. */
   protected readonly store = inject(DcfHarnessWorkspacesListStore);
 }

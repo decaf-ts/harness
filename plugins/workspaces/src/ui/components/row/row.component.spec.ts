@@ -63,7 +63,7 @@ const row = (overrides: Partial<IHarnessSessionRow> = {}): IHarnessSessionRow =>
 
 @Component({
   imports: [DcfHarnessWorkspacesRowComponent],
-  template: `<ngx-decaf-harness-workspaces-row [row]="row()" [searchResult]="searchResult()" />`,
+  template: `<ngx-decaf-harness-workspaces-row [sessionRow]="row()" [searchResult]="searchResult()" />`,
 })
 class RowHostComponent {
   readonly row = signal<IHarnessSessionRow>(row());

@@ -27,6 +27,11 @@ and branch coordination live outside it.
 
 - **Session info** — an icon between the two buttons at the end of the top bar, off until a conversation with a first
   message is open, opens a floating box: environment, conversation, cost and what other plugins give.
+- **Side menu of the Workspace** — the left part of the Workspace page (`ngx-decaf-harness-workspaces-sidebar`): the
+  actions of the side menu (Home, Search, Refresh, New session and the overflow; `@decaf-ts/harness-workspaces/ui/menu`),
+  the folder selector or its name, the filter of archived rows, the search box, the Fixadas and Sessões sections, one
+  conversation row and the stop-and-archive question, put together by `ngx-decaf-harness-workspaces-list` in one
+  workspace or in all of them. The state is one store for each list (`src/ui/services/session-list.store.ts`).
 - **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: an action in the top
   bar after the new conversation button, the tabs of the right panel, the branch seat under the chat, the microphone seat
   of the composer, the bottom part and the two places of the session info box. `WorkspacesPlugin` (`src/ui/plugin.ts`)

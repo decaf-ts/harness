@@ -48,7 +48,7 @@ const SESSIONS = [
 
 @Component({
   imports: [DcfHarnessWorkspacesPinnedComponent],
-  template: `@if (group(); as group) { <ngx-decaf-harness-workspaces-pinned [group]="group" /> }`,
+  template: `@if (group(); as group) { <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" /> }`,
 })
 class PinnedHostComponent {
   readonly sessionSelected = output<{ sessionId: string; workspaceId?: string }>();

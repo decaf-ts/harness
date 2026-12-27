@@ -1,4 +1,4 @@
-@let current = group();
+@let group = sessionGroup();
 @if (store.archivedFilter() !== 'only') {
   <div [class]="theme.sectionHeader">
     <ngx-decaf-button
@@ -17,7 +17,7 @@
     </ngx-decaf-button>
   </div>
   @if (!store.foldedPinned()) {
-    @if (!current.pinnedRows.length) {
+    @if (!group.pinnedRows.length) {
       <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-pinned-empty">
         {{ 'harness.sessionsList.pinned.empty' | translate }}
       </p>
@@ -27,8 +27,8 @@
         [attr.aria-label]="'harness.sessionsList.section.pinned' | translate"
         data-testid="sessions-list-pinned-list"
       >
-        @for (row of current.pinnedRows; track row.sessionId) {
-          <ngx-decaf-harness-workspaces-row [row]="row" />
+        @for (row of group.pinnedRows; track row.sessionId) {
+          <ngx-decaf-harness-workspaces-row [sessionRow]="row" />
         }
       </div>
     }

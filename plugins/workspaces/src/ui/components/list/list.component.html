@@ -2,7 +2,7 @@
   [class]="elementClass()"
   role="region"
   [attr.aria-label]="'harness.sessionsList.aria' | translate"
-  [attr.aria-busy]="store.loading()"
+  [attr.aria-busy]="loading()"
   data-testid="sessions-list"
 >
   @if (store.error(); as message) {
@@ -24,7 +24,7 @@
   } @else {
     @if (store.scopedGroup(); as group) {
       <div [ngClass]="[theme.header, theme.headerFixed]" data-testid="sessions-list-header">
-        <ngx-decaf-harness-workspaces-folder [group]="group" />
+        <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" />
         @if (showOrchestration() && group.workspaceId) {
           <ngx-decaf-button
             type="button"
@@ -73,9 +73,9 @@
         } @else if (store.archivedFilter() === 'only' && !group.rows.length) {
           <ng-container [ngTemplateOutlet]="archivedEmpty" />
         } @else {
-          <ngx-decaf-harness-workspaces-pinned [group]="group" />
+          <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
 
-          <ngx-decaf-harness-workspaces-conversations [group]="group" />
+          <ngx-decaf-harness-workspaces-conversations [sessionGroup]="group" />
         }
       </div>
     } @else if (!store.groups().length) {
@@ -92,7 +92,7 @@
           @if (!store.searching() || first) {
             <div [class]="theme.group" [attr.data-testid]="'sessions-list-group-' + store.groupKey(group)">
               <div [class]="theme.groupHeader">
-                <ngx-decaf-harness-workspaces-folder [group]="group" />
+                <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" />
                 @if (showOrchestration() && group.workspaceId) {
                   <ngx-decaf-button
                     type="button"
@@ -152,7 +152,7 @@
               @if (first && store.searching()) {
                 <ng-container [ngTemplateOutlet]="searchResultsPanel" />
               } @else if (!store.isGroupFolded(group)) {
-                <ngx-decaf-harness-workspaces-conversations [group]="group" />
+                <ngx-decaf-harness-workspaces-conversations [sessionGroup]="group" />
               }
             </div>
           }
@@ -176,7 +176,7 @@
         data-testid="sessions-list-search-results"
       >
         @for (row of results.results; track row.sessionId) {
-          <ngx-decaf-harness-workspaces-row [row]="row" [searchResult]="true" />
+          <ngx-decaf-harness-workspaces-row [sessionRow]="row" [searchResult]="true" />
         }
       </div>
       @if (results.hasMore) {

@@ -60,7 +60,7 @@ export class DcfHarnessWorkspacesFolderComponent {
   /** Theme slots of the folder header. */
   readonly theme: IHarnessWorkspacesFolderTheme = harnessWorkspacesFolderTheme;
   /** The group whose folder is shown: the scoped workspace, or one group in all-workspaces mode. */
-  readonly group = input.required<IHarnessSessionGroup>();
+  readonly sessionGroup = input.required<IHarnessSessionGroup>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   /** State and actions of the list the folder belongs to. */

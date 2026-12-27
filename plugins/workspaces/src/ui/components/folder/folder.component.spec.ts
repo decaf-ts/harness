@@ -57,7 +57,7 @@ const OPTIONS: IHarnessWorkspaceOption[] = [
 
 @Component({
   imports: [DcfHarnessWorkspacesFolderComponent],
-  template: `@if (group(); as group) { <ngx-decaf-harness-workspaces-folder [group]="group" /> }`,
+  template: `@if (group(); as group) { <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" /> }`,
 })
 class FolderHostComponent {
   readonly workspaceId = signal<string | null>("ws-1");

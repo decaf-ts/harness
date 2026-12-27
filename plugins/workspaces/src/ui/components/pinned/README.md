@@ -5,7 +5,7 @@ menu of the Workspace, in one-workspace mode.
 
 ## API
 
-- `group` (`input.required<IHarnessSessionGroup>`) — the scoped workspace group; its `pinnedRows` are listed.
+- `sessionGroup` (`input.required<IHarnessSessionGroup>`) — the scoped workspace group; its `pinnedRows` are listed.
 
 ## Behaviour
 

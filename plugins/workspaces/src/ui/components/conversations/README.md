@@ -5,7 +5,7 @@ the side menu of the Workspace.
 
 ## API
 
-- `group` (`input.required<IHarnessSessionGroup>`) — the group whose conversations are listed.
+- `sessionGroup` (`input.required<IHarnessSessionGroup>`) — the group whose conversations are listed.
 
 ## Behaviour
 

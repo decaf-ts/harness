@@ -180,4 +180,36 @@ describe("ShellMenuActionsComponent", () => {
     expect(text.endsWith("ctrl+k")).toBe(true);
     expect(text.indexOf("ctrl+k")).toBeGreaterThan(text.indexOf("harness.sessionsList.search.sessions.aria"));
   });
+  describe("DcfHarnessWorkspacesActionsComponent", () => {
+    it("draws the same actions in icons, in a list and in the rail", () => {
+      register({ id: "search", labelKey: "harness.sessionsList.search.sessions.aria", icon: "ti-search", order: 1 });
+      register({ id: "refresh", labelKey: "harness.sessionsList.actions.refresh.aria", icon: "ti-refresh", order: 2 });
+      register({
+        id: "new-session",
+        labelKey: "harness.workspace.sidebar.newSession",
+        icon: "ti-message-circle-plus",
+        order: 3,
+      });
+      const expected = menuActions().map((action) => action.id);
+      expect(expected).toEqual(["home", "search", "refresh", "new-session"]);
+      const fixture = mount();
+      const root = fixture.nativeElement as HTMLElement;
+      const icons = (): string[] =>
+        [...root.querySelectorAll<HTMLElement>('ngx-decaf-button[data-testid^="shell-menu-action-"]')]
+          .filter((host) => !host.getAttribute("data-testid")!.startsWith("shell-menu-action-row-"))
+          .map((host) => host.getAttribute("data-testid")!.replace("shell-menu-action-", ""));
+      const rows = (): string[] =>
+        [...root.querySelectorAll<HTMLElement>('ngx-decaf-button[data-testid^="shell-menu-action-row-"]')].map((host) =>
+          host.getAttribute("data-testid")!.replace("shell-menu-action-row-", "")
+        );
+
+      expect(icons()).toEqual(expected);
+      workspace.set({ sidebarActions: "list" });
+      fixture.detectChanges();
+      expect(rows()).toEqual(expected);
+      fixture.componentRef.setInput("collapsed", true);
+      fixture.detectChanges();
+      expect(icons()).toEqual(expected);
+    });
+  });
 });

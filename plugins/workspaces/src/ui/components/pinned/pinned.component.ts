@@ -43,7 +43,7 @@ export class DcfHarnessWorkspacesPinnedComponent {
   /** Theme slots of the Fixadas section. */
   readonly theme: IHarnessWorkspacesPinnedTheme = harnessWorkspacesPinnedTheme;
   /** The scoped workspace group whose pinned conversations are listed. */
-  readonly group = input.required<IHarnessSessionGroup>();
+  readonly sessionGroup = input.required<IHarnessSessionGroup>();
   /** State and actions of the list the section belongs to. */
   protected readonly store = inject(DcfHarnessWorkspacesListStore);
 }

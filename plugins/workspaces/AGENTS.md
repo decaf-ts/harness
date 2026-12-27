@@ -22,6 +22,17 @@
   `ngx-decaf-harness-info-group` of `plugins/core`. `src/ui/transport/` reads the session info routes.
 - `src/ui/components/chat/`: `ngx-decaf-harness-workspaces-chat` places the chat of `plugins/chat` and binds it to the
   workspace (see its README). `components/approval-pin/` holds the PIN rows.
+- The side menu of the Workspace is this plugin's UI too: `components/actions/` (Home, Search, Refresh, New session and
+  the overflow; light entry `@decaf-ts/harness-workspaces/ui/menu`), `components/sidebar/` (the host of the page left
+  part: registers the three actions, gives the page to the list), `components/folder/`, `components/filter/`,
+  `components/pinned/`, `components/conversations/`, `components/row/`, `components/archive-dialog/` and
+  `components/list/` (puts the sections together in one workspace or in all). One store for each list,
+  `services/session-list.store.ts` (`DcfHarnessWorkspacesListStore`), holds load, notices, reads, archive and restore,
+  pins, query, folds and groups; the list provides it. The rows of the conversation menu live only in
+  `helpers/conversation-menu.ts`; the shared section classes in `helpers/session-list-theme.ts`; the notices of the
+  list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering, fork nesting and search in
+  `components/list/harness-session-list.model.ts`. `src/frontend` mounts the sidebar from
+  `@decaf-ts/harness-workspaces/ui`.
 - `src/ui/helpers/settings-section.ts` (`WORKSPACE_SECTION`): the group under the general settings. The plugin class has
   no settings section of its own. Its load asks the editors of this computer with `OpenInAppClient`
   (`@decaf-ts/harness-open-in-app/ui/shell`, optional peer); a failed or absent plugin gives an empty list.
@@ -29,8 +40,8 @@
 ## What stays outside
 
 - The workspace registry (`src/backend/core/workspace`) and the files API (`src/backend/server`, `plugins/files`).
-- The workspaces page, the sidebar, `WorkspaceService` and the hosts and registries the slots feed: `src/ui/harness/workspaces`
-  and `src/ui/harness`.
+- The workspaces page, `WorkspaceService` and the hosts and registries the slots feed: `src/ui/harness/workspaces`
+  and `src/ui/harness` (the side menu is no longer there: it is in this plugin's `src/ui/components`).
 - `src/frontend` mounts the chat on the page and the group in the settings (`plugin-settings.registry.ts`).
 
 ## Tests
