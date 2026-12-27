@@ -1,7 +1,7 @@
 Review step 2 - clean copy
-copy: /home/demerson/.claude/jobs/e1f4d22c/tmp/clean-1e84a649-QdkuM8
-real: /home/demerson/.claude/jobs/e1f4d22c/tmp/clean-1e84a649-QdkuM8
-node_modules before links: /home/demerson/.claude/jobs/e1f4d22c/tmp/clean-1e84a649-QdkuM8/node_modules
+copy: <temporary folder>/clean-1e84a649-QdkuM8
+real: <temporary folder>/clean-1e84a649-QdkuM8
+node_modules before links: <temporary folder>/clean-1e84a649-QdkuM8/node_modules
 git metadata added read-only later: git init + git fetch origin refactoring + git reset --mixed FETCH_HEAD; tests that call git lsfiles/ls-tree/ls-diff need it
 
 == tsc server ==
