@@ -513,6 +513,7 @@ describe("built-in first-party commands (unit)", () => {
       ),
       getSession: vi.fn(async (sessionId: string) => ({ sessionId })),
       history: vi.fn(async () => []),
+      assertDeviceMayWrite: vi.fn(async () => undefined),
     };
     const events: Array<{
       sessionId: string;
@@ -569,6 +570,7 @@ describe("built-in first-party commands (unit)", () => {
       kind: "success",
       text: "Feedback recorded for session session-1",
     });
+    expect(log.assertDeviceMayWrite).toHaveBeenCalledWith("session-1");
     const feedbackRecord = events.find(
       (event) => event.type === FEEDBACK_RECORD_EVENT
     );
