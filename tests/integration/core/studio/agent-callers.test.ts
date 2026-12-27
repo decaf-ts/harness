@@ -1316,6 +1316,201 @@ describe("agents plugin slice 1c: the callers", () => {
     ]);
   });
 
+  const editAgent = async (
+    agentId: string,
+    patch: Record<string, unknown>,
+    publish: boolean
+  ): Promise<void> => {
+    const edited = await request(`${base}/agents/${agentId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    expect(edited.status, edited.text).toBe(200);
+    if (!publish) return;
+    const published = await request(`${base}/agents/${agentId}/publish`, {
+      method: "POST",
+    });
+    expect(published.status, published.text).toBe(201);
+  };
+
+  it.each([
+    ["edited and published", true],
+    ["edited", false],
+  ])("a team run keeps an unpublished agent that is %s", async (_name, publish) => {
+    const child = await createAgent({
+      name: "C24 child",
+      description: "worker",
+      persona: "CHILD_V1",
+      provider: "pbravo",
+      model: "pbravo-model",
+      toolsMode: "only",
+      tools: ["fs_read"],
+    });
+    const root = await createAgent({
+      name: "C24 root",
+      persona: "ROOT_V1",
+      provider: "palpha",
+      model: "palpha-model",
+      settings: { delegates: [child.id] },
+    });
+    let enqueued = false;
+    disposers.push(
+      ctx.bus.register("agent/request", "waterfall", (llmRequest: LlmRequest) => {
+        const delegate = (llmRequest.tools ?? []).find((tool: any) =>
+          String(tool?.name).startsWith("agent_delegate_")
+        ) as { name: string } | undefined;
+        if (enqueued || !delegate) return undefined;
+        enqueued = true;
+        script(
+          "palpha",
+          {
+            before: () =>
+              editAgent(
+                child.id,
+                {
+                  persona: "CHILD_V2",
+                  provider: "pcharlie",
+                  model: "pcharlie-model",
+                  tools: ["fs_read", "fs_write"],
+                },
+                publish
+              ),
+            toolCalls: [
+              {
+                id: "call-child-v1",
+                name: delegate.name,
+                arguments: JSON.stringify({ agent: child.id, prompt: "work" }),
+              },
+            ],
+            finishReason: "tool-calls",
+          },
+          { text: "ROOT_FINAL", finishReason: "stop" }
+        );
+        return undefined;
+      })
+    );
+    const run = await ctx.agentic.start({
+      rootAgentId: root.id,
+      prompt: "delegate",
+      wait: true,
+    });
+    expect(run.status).toBe("done");
+    const childSessionId = run.sessions.find(
+      (session) => session.agentId === child.id
+    )!.sessionId;
+    // A later turn of the same conversation, whoever starts it, is the same agent.
+    await ctx.loop.runTurn(childSessionId, "go on");
+    const childCalls = calls.filter((call) => call.system.includes("CHILD_V"));
+    expect(childCalls).toHaveLength(2);
+    for (const call of childCalls) {
+      expect(call.system).toContain("CHILD_V1");
+      expect(call.provider).toBe("pbravo");
+      expect(call.tools).toContain("fs_read");
+      expect(call.tools).not.toContain("fs_write");
+    }
+
+    // What a run kept is not a version a person sees, reads or restores.
+    const versions = await request<any[]>(`${base}/agents/${child.id}/versions`);
+    expect(versions.body.map((version) => version.revision)).toEqual(
+      publish ? [1] : []
+    );
+    const kept = (await ctx.sessions.getSession(childSessionId)).agentRevision!;
+    await expect(ctx.profiles.getVersion(child.id, kept)).rejects.toMatchObject({
+      code: 404,
+    });
+    await expect(ctx.profiles.restore(child.id, kept)).rejects.toMatchObject({
+      code: 404,
+    });
+
+    // The next run has the agent as it is now.
+    calls.length = 0;
+    enqueued = true;
+    script("pcharlie", { text: "now", finishReason: "stop" });
+    await ctx.agentic.start({ rootAgentId: child.id, prompt: "again", wait: true });
+    expect(calls[0].system).toContain("CHILD_V2");
+  });
+
+  it.each([
+    ["published", true],
+    ["not published", false],
+  ])("a workflow that waits keeps an agent that is %s", async (_name, published) => {
+    const agent = await createAgent({
+      name: "C24 paused",
+      persona: "WF_V1",
+    });
+    if (published) {
+      await request(`${base}/agents/${agent.id}/publish`, { method: "POST" });
+    }
+    const workflow = await ctx.workflows.create({
+      name: "C24 paused workflow",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "first", kind: "agent", agentId: agent.id, prompt: "Work" },
+          { id: "gate", kind: "human", options: ["approve", "reject"] },
+          { id: "second", kind: "agent", agentId: agent.id, prompt: "Work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "first" },
+          { from: "first", to: "gate" },
+          { from: "gate", to: "second" },
+          { from: "second", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+    });
+    const paused = await ctx.workflows.run(workflow.id, { input: "go" });
+    expect(paused.status).toBe("awaiting_human");
+    await editAgent(agent.id, { persona: "WF_V2" }, true);
+    await ctx.selector.selectProvider("pbravo", { model: "pbravo-model" });
+    const resumed = await ctx.workflows.resume(paused.id, {
+      decision: "approve",
+    });
+    expect(resumed.status, JSON.stringify(resumed)).toBe("succeeded");
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call.system).toContain("WF_V1");
+      expect(call.provider).toBe("palpha");
+    }
+  });
+
+  it("a workflow whose agent is gone says so and does not start", async () => {
+    const agent = await createAgent({ name: "C24 gone", persona: "gone" });
+    const workflow = await ctx.workflows.create({
+      name: "C24 gone workflow",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "agent", kind: "agent", agentId: agent.id, prompt: "Work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "agent" },
+          { from: "agent", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+    });
+    await ctx.profiles.remove(agent.id);
+    await expect(
+      ctx.workflows.run(workflow.id, { input: "go" })
+    ).rejects.toThrow(agent.id);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a conversation of the draft stays with the draft", async () => {
+    const agent = await createAgent({ name: "C24 draft", persona: "DRAFT_V1" });
+    const sessionId = await agentSession(agent.id);
+    await ctx.loop.runTurn(sessionId, "one");
+    await request(`${base}/agents/${agent.id}/publish`, { method: "POST" });
+    await editAgent(agent.id, { persona: "DRAFT_V2" }, false);
+    await ctx.loop.runTurn(sessionId, "two");
+    expect(calls[0].system).toContain("DRAFT_V1");
+    expect(calls[1].system).toContain("DRAFT_V2");
+  });
+
   it("a skill named at the start of a message is loaded only when the agent has it", async () => {
     const names = ["skill-keep", "skill-other"];
     const invocation = { modelInvocable: true, userInvocable: true };

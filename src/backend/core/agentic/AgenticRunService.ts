@@ -582,9 +582,8 @@ export class AgenticRunService extends Service {
       ? undefined
       : this.normalizeChildIds(request?.childAgentIds, budget.maxChildren);
     const rootNode = hierarchy?.byAgent.get(rootAgentId);
-    const rootRuntime = await this.profiles.runtimeOf(
+    const rootRuntime = await this.profiles.runtimeForRun(
       rootAgentId,
-      undefined,
       rootNode?.instructions,
       ...args
     );
@@ -1049,9 +1048,8 @@ export class AgenticRunService extends Service {
       const runtime =
         profile.runtime ??
         state.runtimes.get(profile.agentId) ??
-        (await this.profiles.runtimeOf(
+        (await this.profiles.runtimeForRun(
           profile.agentId,
-          undefined,
           profile.instructions,
           ...args
         ));
@@ -1082,6 +1080,15 @@ export class AgenticRunService extends Service {
         toolLimits: { maxConcurrent: 1 },
         ...(systemPrompt ? { systemPrompt } : {}),
         maxTokens: this.outputLimitFor(state, runtime),
+        // The default of the application is the one of the start of the run.
+        ...(runtime.route.model
+          ? {
+              model: {
+                provider: runtime.route.provider || undefined,
+                model: runtime.route.model,
+              },
+            }
+          : {}),
         llm: state.baseLlm as LlmServiceLike,
         wrapClient: (client) => new BudgetedLlm(client, state, cap),
       };
@@ -1375,9 +1382,8 @@ export class AgenticRunService extends Service {
       const cached = state.runtimes.get(agentId);
       if (cached) return cached;
       try {
-        const runtime = await this.profiles.runtimeOf(
+        const runtime = await this.profiles.runtimeForRun(
           agentId,
-          undefined,
           instructions,
           ...args
         );
@@ -1474,7 +1480,7 @@ export class AgenticRunService extends Service {
         let runtime = state.runtimes.get(child.agentProfileId);
         if (!runtime) {
           runtime = await this.profiles
-            .runtimeOf(child.agentProfileId, undefined, child.instructions, ...args)
+            .runtimeForRun(child.agentProfileId, child.instructions, ...args)
             .catch(() => undefined);
           if (runtime) state.runtimes.set(child.agentProfileId, runtime);
         }
@@ -1498,7 +1504,11 @@ export class AgenticRunService extends Service {
       let childRuntime = state.runtimes.get(agentId);
       if (!childRuntime) {
         try {
-          childRuntime = await this.profiles.runtimeOf(agentId, undefined, undefined, ...args);
+          childRuntime = await this.profiles.runtimeForRun(
+            agentId,
+            undefined,
+            ...args
+          );
           state.runtimes.set(agentId, childRuntime);
         } catch (error: unknown) {
           const message =

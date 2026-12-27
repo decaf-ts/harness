@@ -111,7 +111,7 @@ describe("AgenticRunService per-request credential scope (RAM session log)", () 
       async get(id: string) {
         return getProfile(id);
       },
-      async runtimeOf(id: string) {
+      async runtimeForRun(id: string) {
         return runtimeOfProfile(await getProfile(id));
       },
     };

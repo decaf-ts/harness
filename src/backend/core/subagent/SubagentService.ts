@@ -12,8 +12,6 @@ import type {
 import type { LlmResponse } from "../llm/LlmService";
 import type { Session } from "../../../shared/session/models";
 import type { AgentRuntime } from "../../../shared/agents";
-import { PERMISSION_MODE_PRESETS } from "../interaction/types";
-import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { SubagentError } from "./errors";
 import {
@@ -385,9 +383,8 @@ export class SubagentService extends Service {
         );
       }
       try {
-        agentRuntime = await profiles.runtimeOf(
+        agentRuntime = await profiles.runtimeForRun(
           agentProfileId,
-          undefined,
           undefined,
           ...args
         );
@@ -448,18 +445,6 @@ export class SubagentService extends Service {
         },
         ...args
       );
-      if (agentRuntime?.approvalMode) {
-        const presets = tryService<PermissionPresetService>(
-          "harness-permissions"
-        );
-        if (presets) {
-          await presets.select(
-            childSessionId,
-            PERMISSION_MODE_PRESETS[agentRuntime.approvalMode],
-            ...args
-          );
-        }
-      }
       await this.sessionLog.append(
         childSessionId,
         SUBAGENT_DESCRIPTOR_EVENT_TYPE,

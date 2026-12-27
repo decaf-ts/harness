@@ -923,12 +923,7 @@ export class AgentLoopService extends Service {
           503
         );
       }
-      agentRuntime = await profiles.runtimeOf(
-        session.agentProfileId,
-        session.agentRevision,
-        undefined,
-        ...args
-      );
+      agentRuntime = await profiles.runtimeOfSession(session, ...args);
     }
     if (agentRuntime?.approvalMode) {
       await tryService<PermissionPresetService>(

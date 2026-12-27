@@ -8,6 +8,7 @@ import {
   model,
   required,
 } from "@decaf-ts/decorator-validation";
+import type { WorkflowAgentSelection } from "./executor";
 import type {
   WorkflowBlockResult,
   WorkflowBlockStatus,
@@ -205,6 +206,14 @@ export class WorkflowRun extends Model {
     results: Record<string, WorkflowBlockResult>;
     takenEdges: string[];
   };
+
+  /**
+   * @description What each agent of the document was when the run started, by id.
+   * @summary Kept while the run waits, so its next blocks run the same agents;
+   * not part of the public view.
+   */
+  @column("agents")
+  agents?: Record<string, WorkflowAgentSelection>;
 
   @list(() => Object)
   @column("block_results")

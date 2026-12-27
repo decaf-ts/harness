@@ -31,13 +31,14 @@ describe("the token count of an agentic run", () => {
       sessions,
       agents: {
         async runTurn(_sessionId: string, _prompt: string, options: AgentTurnOptions = {}) {
-          return { response: await options.llm!.stream({ messages: [] } as unknown as LlmRequest, () => {}) };
+          return { response: await options.wrapClient!(options.llm!).stream({ messages: [] } as unknown as LlmRequest, () => {}) };
         },
       } as any,
       profiles: {
-        get: async (id: string) => ({
-          id, name: "Root", persona: "root", model: "fake", tools: [], settings: {},
-          revision: 1, createdAt: 1, updatedAt: 1,
+        runtimeForRun: async (agentId: string) => ({
+          agentId, name: "Root", systemPrompt: "root", revision: 1,
+          route: { provider: "fake", model: "fake" }, reserves: [],
+          toolsMode: "all", tools: [], skills: [], useMemory: true, projectInstructions: true,
         }),
       } as any,
       hierarchies: { resolve: async () => undefined, resolveByRoot: async () => undefined } as any,

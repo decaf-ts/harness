@@ -35,7 +35,7 @@ import {
   type WorkflowExecutionResult,
   type WorkflowRoutingLike,
 } from "./executor";
-import type { AgentRuntime } from "../../../shared/agents";
+import type { AgentProfileService } from "../studio/AgentProfileService";
 import { validateWorkflowDocument } from "./validation";
 import type {
   BlockMix,
@@ -1335,6 +1335,51 @@ export class WorkflowService extends Service {
     await this.flushRunEvents(run.id);
   }
 
+  /**
+   * @description What each agent of a document is, for a whole run
+   * @summary Asks `AgentProfileService.runtimeOf` once for each agent, when the
+   * run starts. The run keeps the answers, so a block after a pause, or after a
+   * restart, has the same agent and the same default model as the first one. A
+   * block that already ran is not asked for.
+   * @param {WorkflowRun} run - the run about to go on.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<Record<string, WorkflowAgentSelection>>} the agents by id.
+   * @throws {AgentProfileNotFoundError} when an agent of the document is gone.
+   */
+  private async agentsOf(
+    run: WorkflowRun,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Record<string, WorkflowAgentSelection>> {
+    const profiles = tryService<Pick<AgentProfileService, "runtimeOf">>(
+      "harness-agent-profiles"
+    );
+    const agents: Record<string, WorkflowAgentSelection> = {};
+    if (!profiles) return agents;
+    for (const node of run.document.nodes ?? []) {
+      if (node.kind !== "agent" || !node.agentId || agents[node.agentId]) continue;
+      if (run.state?.results?.[node.id]?.status === "succeeded") continue;
+      const runtime = await profiles.runtimeOf(
+        node.agentId,
+        undefined,
+        undefined,
+        ...args
+      );
+      agents[node.agentId] = {
+        id: runtime.agentId,
+        persona: runtime.persona,
+        provider: runtime.route.provider,
+        model: runtime.route.model,
+        cheapModel: runtime.reserves[0]?.model,
+        fallbackModel: runtime.reserves[1]?.model,
+        systemPrompt: runtime.systemPrompt,
+        reserves: runtime.reserves,
+        effort: runtime.effort,
+        maxTokens: runtime.maxTokens,
+      };
+    }
+    return agents;
+  }
+
   private async execute(
     run: WorkflowRun,
     request: RunWorkflowRequest,
@@ -1346,39 +1391,6 @@ export class WorkflowService extends Service {
     const llm = overrides.llm ?? (await this.defaultLlm());
     const cost = overrides.cost ?? tryService<WorkflowCostSink>("harness-cost");
     const routing = tryService<WorkflowRoutingLike>("harness-ai-routing");
-    const agentService = tryService<{
-      runtimeOf(id: string, revision?: number, placeInstructions?: string): Promise<AgentRuntime>;
-    }>("harness-agent-profiles");
-    const resolvedAgents = new Map<string, WorkflowAgentSelection>();
-    if (!overrides.resolveAgent && agentService?.runtimeOf) {
-      const agentIds = new Set(
-        (run.document.nodes ?? [])
-          .filter((node) => node.kind === "agent" && node.agentId)
-          .map((node) => node.agentId as string)
-      );
-      for (const agentId of agentIds) {
-        try {
-          const runtime = await agentService.runtimeOf(agentId);
-          resolvedAgents.set(agentId, {
-            id: runtime.agentId,
-            persona: runtime.persona,
-            provider: runtime.route.provider,
-            model: runtime.route.model,
-            cheapModel: runtime.reserves[0]?.model,
-            fallbackModel: runtime.reserves[1]?.model,
-            systemPrompt: runtime.systemPrompt,
-            reserves: runtime.reserves,
-            effort: runtime.effort,
-            maxTokens: runtime.maxTokens,
-          });
-        } catch {
-          // A missing agent leaves the node's own provider and prompt.
-        }
-      }
-    }
-    const resolveAgent =
-      overrides.resolveAgent ??
-      ((agentId: string) => resolvedAgents.get(agentId));
     const bus = tryService<EventBus>("harness-event-bus");
     let seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
     const emit = (type: string, payload: Record<string, any>): void => {
@@ -1391,6 +1403,9 @@ export class WorkflowService extends Service {
 
     let execution: WorkflowExecutionResult;
     try {
+      if (!overrides.resolveAgent) {
+        run.agents ??= await this.agentsOf(run, ...args);
+      }
       execution = await executeWorkflow(run.document, {
         input: run.input,
         variables: run.state?.variables ?? {},
@@ -1405,7 +1420,8 @@ export class WorkflowService extends Service {
         routing,
         cost,
         commands: overrides.commands,
-        resolveAgent,
+        resolveAgent:
+          overrides.resolveAgent ?? ((agentId) => run.agents?.[agentId]),
         signal: active?.controller.signal,
         emit,
       });
@@ -1447,6 +1463,8 @@ export class WorkflowService extends Service {
         ? active?.reason ?? execution.error ?? "Workflow cancelled"
         : execution.error,
       state: execution.state,
+      // Only a run that goes on needs what its agents were.
+      agents: finished ? undefined : run.agents,
       blockResults: Object.values(execution.state.results).map((result) => ({
         nodeId: result.nodeId,
         kind: result.kind,

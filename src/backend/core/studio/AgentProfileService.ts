@@ -378,6 +378,9 @@ function redactSettings(
 
 const TEST_BENCH_WINDOW_MS = 60_000;
 
+/** The revision that names the draft of now; a published one starts at 1. */
+const AGENT_DRAFT_REVISION = 0;
+
 const TEST_BENCH_MAX_CALLS = agentsSettingCeiling("testCalls");
 
 const TEST_BENCH_MAX_SPEND = agentsSettingCeiling("testSpend");
@@ -1238,7 +1241,10 @@ export class AgentProfileService extends Service {
   ): Promise<AgentProfileView> {
     return this.withAgentLock(id, async () => {
       const current = await this.row(id, ...args);
-      const version = await this.readVersionRow(id, revision, ...args);
+      const version =
+        revision > 0
+          ? await this.readVersionRow(id, revision, ...args)
+          : undefined;
       if (!version) {
         throw new AgentProfileVersionNotFoundError(
           `Agent "${id}" has no published revision ${revision}`
@@ -1290,11 +1296,8 @@ export class AgentProfileService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileVersionView[]> {
     await this.row(id, ...args);
-    const rows = (await this.versions()
-      .select()
-      .execute(...args)) as AgentProfileVersion[];
-    return rows
-      .filter((row) => row.agentProfileId === id)
+    return (await this.versionRowsOf(id, ...args))
+      .filter((row) => row.revision > 0)
       .sort((left, right) => right.revision - left.revision)
       .map((row) => this.versionView(row));
   }
@@ -1313,7 +1316,10 @@ export class AgentProfileService extends Service {
     revision: number,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileVersionView> {
-    const row = await this.readVersionRow(id, revision, ...args);
+    const row =
+      revision > 0
+        ? await this.readVersionRow(id, revision, ...args)
+        : undefined;
     if (!row) {
       throw new AgentProfileVersionNotFoundError(
         `Agent "${id}" has no published revision ${revision}`
@@ -1325,7 +1331,8 @@ export class AgentProfileService extends Service {
   /**
    * @description Resolve an agent into what it is when it runs.
    * @summary The one place that says what an agent is at run time: the revision
-   * asked, else the published version, else the draft. An older row is filled by
+   * asked (`0` is the draft of now), else the published
+   * version, else the draft. An older row is filled by
    * the rules of the switch of source; an empty provider/model pair becomes the
    * default route of the application at that moment. `placeInstructions` is the
    * text of the place in a team, placed between the reply style and the notes.
@@ -1348,7 +1355,9 @@ export class AgentProfileService extends Service {
     const row = await this.row(id, ...args);
     let source: AgentProfileFillInput = row;
     let contentRevision: number | undefined;
-    if (revision !== undefined && revision !== null) {
+    if (revision === AGENT_DRAFT_REVISION) {
+      // The draft as it is now, also when a version is published.
+    } else if (revision !== undefined && revision !== null) {
       const version = await this.readVersionRow(id, revision, ...args);
       if (!version) {
         throw new AgentProfileVersionNotFoundError(
@@ -1378,9 +1387,95 @@ export class AgentProfileService extends Service {
   }
 
   /**
+   * @description Resolve the agent of a conversation, at any turn of it
+   * @summary Asks {@link runtimeOf} for the revision the conversation keeps. A
+   * conversation that keeps none is one of the draft, and stays with the draft
+   * after a version is published.
+   * @param {object} session - the conversation.
+   * @param {string} [session.agentProfileId] - agent whose conversation it is.
+   * @param {number} [session.agentRevision] - revision it keeps.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentRuntime>} the runtime description.
+   * @throws {AgentProfileNotFoundError} when the agent is gone.
+   * @throws {AgentProfileVersionNotFoundError} when the revision is gone.
+   * @category Studio
+   */
+  async runtimeOfSession(
+    session: { agentProfileId?: string; agentRevision?: number },
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentRuntime> {
+    return this.runtimeOf(
+      session.agentProfileId ?? "",
+      session.agentRevision ?? AGENT_DRAFT_REVISION,
+      undefined,
+      ...args
+    );
+  }
+
+  /**
+   * @description Resolve an agent for a whole run
+   * @summary What {@link runtimeOf} answers with no revision, always with a
+   * revision the run can keep in its conversations. The content of an agent never
+   * published is kept in a version of its own, numbered below zero: a run, a
+   * restart and a later turn read the agent as it was when the run started, while
+   * the draft goes on changing. Such a version is not a published one: it is not
+   * listed, read, restored nor counted. The same content is kept once.
+   * @param {string} id - the agent profile id.
+   * @param {string} [placeInstructions] - instructions of the place in a team.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentRuntime>} the runtime description, with its revision.
+   * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @throws {AgentProfileVersionNotFoundError} when the published revision is missing.
+   * @category Studio
+   */
+  async runtimeForRun(
+    id: string,
+    placeInstructions?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentRuntime> {
+    const revision = await this.withAgentLock(id, async () => {
+      const row = await this.row(id, ...args);
+      if (row.publishedRevision) return row.publishedRevision;
+      const snapshot = this.contentOf(row);
+      const kept = (await this.versionRowsOf(id, ...args)).filter(
+        (version) => version.revision < 0
+      );
+      const same = kept.find((version) =>
+        sameContent(this.contentOf(version.snapshot), snapshot)
+      );
+      if (same) return same.revision;
+      const next = Math.min(0, ...kept.map((version) => version.revision)) - 1;
+      await this.versions().create(
+        new AgentProfileVersion({
+          id: `${id}:v${next}`,
+          agentProfileId: id,
+          revision: next,
+          contentHash: hashProfile(snapshot),
+          snapshot,
+          createdAt: Date.now(),
+        }),
+        ...args
+      );
+      return next;
+    });
+    return this.runtimeOf(id, revision, placeInstructions, ...args);
+  }
+
+  /** Every stored version of a profile, the ones kept for runs included. */
+  private async versionRowsOf(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileVersion[]> {
+    const rows = (await this.versions()
+      .select()
+      .execute(...args)) as AgentProfileVersion[];
+    return rows.filter((row) => row.agentProfileId === id);
+  }
+
+  /**
    * @description The chosen skills of the agent of a conversation, when it has one
    * @summary Reads the conversation's `agentProfileId` and `agentRevision` and
-   * asks {@link runtimeOf}, so the skill catalogue and the `skill` tool use the
+   * asks {@link runtimeOfSession}, so the skill catalogue and the `skill` tool use the
    * same list. `undefined` means every skill is available: the conversation has
    * no agent, or its agent named no skill.
    * @param {string} sessionId - the conversation id.
@@ -1409,12 +1504,7 @@ export class AgentProfileService extends Service {
         throw error;
       });
     if (!session?.agentProfileId) return undefined;
-    const runtime = await this.runtimeOf(
-      session.agentProfileId,
-      session.agentRevision,
-      undefined,
-      ...args
-    );
+    const runtime = await this.runtimeOfSession(session, ...args);
     return runtime.skills.length > 0 ? [...runtime.skills] : undefined;
   }
 

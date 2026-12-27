@@ -262,13 +262,8 @@ export class SessionInfoService extends Service {
       } catch {
         profiles = undefined;
       }
-      if (profiles && typeof profiles.runtimeOf === "function") {
-        const runtime = await profiles.runtimeOf(
-          session.agentProfileId,
-          session.agentRevision,
-          undefined,
-          ...args
-        );
+      if (profiles && typeof profiles.runtimeOfSession === "function") {
+        const runtime = await profiles.runtimeOfSession(session, ...args);
         if (runtime.projectInstructions === false) return { files: [] };
       }
     }
