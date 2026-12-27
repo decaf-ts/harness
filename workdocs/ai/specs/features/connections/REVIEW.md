@@ -360,3 +360,11 @@ Tokens of the reviewer: not available.
 REJECTED
 
 STATUS: DONE
+
+## Step 3B
+
+APPROVED at `b8f4e6ef`, after two rounds of fixes (`84a9baf2`, `b8f4e6ef`).
+
+## Step 4, second review
+
+APPROVED at `8e1737ef`: the three findings of the first review are closed.

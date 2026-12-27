@@ -1,0 +1,212 @@
+Review step 3B, second round - probes in a clean copy of bc3693b1
+PROBE A sse {"log":[1,2],"page":[1,2]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > A failed read, then a live event 5318ms
+PROBE B sse {"tabOpenSinceTheStart":["one ","one two ","one two three"],"reloadedTab":["one ","one two ","one two three"]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > B opened before the first piece 2541ms
+PROBE C sse {"log":[["assistant/message","[{\"type\":\"text\",\"text\":\"half and the rest\"}]"],["turn/end","done"]],"page":[["workflow.completed",null]],"shown":["half "]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > C the link is down while the turn ends 5538ms
+PROBE D sse {"getSessionIn5s":0}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > D requests during a quiet turn 6095ms
+PROBE E sse {"looks":1,"unusedFailure":0,"terminals":[]}
+ × tests/integration/frontend/review-probe.test.ts > probe sse > E one failed look at the session after a restart 20786ms
+PROBE F sse {"bad":0,"samples":[]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > F cuts in a fast text 6994ms
+PROBE A websocket {"log":[1,2],"page":[1,2]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > A failed read, then a live event 5147ms
+PROBE B websocket {"tabOpenSinceTheStart":["one ","one two ","one two three"],"reloadedTab":["one ","one two ","one two three"]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > B opened before the first piece 2537ms
+PROBE C websocket {"log":[["assistant/message","[{\"type\":\"text\",\"text\":\"half and the rest\"}]"],["turn/end","done"]],"page":[["workflow.completed",null]],"shown":["half "]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > C the link is down while the turn ends 3434ms
+PROBE D websocket {"getSessionIn5s":0}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > D requests during a quiet turn 6095ms
+PROBE E websocket {"looks":1,"unusedFailure":0,"terminals":[]}
+ × tests/integration/frontend/review-probe.test.ts > probe websocket > E one failed look at the session after a restart 20836ms
+PROBE F websocket {"bad":0,"samples":[]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > F cuts in a fast text 7151ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 10 passed (12)
+
+== Probe E with the follower and transport of dbf5c0b8 ==
+PROBE E sse {"looks":3,"unusedFailure":0,"terminals":["workflow.failed"]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > E one failed look at the session after a restart 21215ms
+PROBE E websocket {"looks":3,"unusedFailure":0,"terminals":["workflow.failed"]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > E one failed look at the session after a restart 20842ms
+      Tests  2 passed | 10 skipped (12)
+
+== New cases with the follower and transport of dbf5c0b8 ==
+ × tests/integration/frontend/session-follow.test.ts > session follower on sse > a failed read does not let a live event pass the ones it missed 5262ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on sse > a tab opened before the first piece of a step shows its text 2541ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on sse > the link is down while the turn ends 4426ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on sse > Stop shows the end of the log when the turn ended while the link is down 410ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on sse > asks the session once per read and reads the log before judging a turn gone 6073ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on websocket > a failed read does not let a live event pass the ones it missed 5162ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on websocket > a tab opened before the first piece of a step shows its text 2536ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on websocket > the link is down while the turn ends 3411ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on websocket > Stop shows the end of the log when the turn ended while the link is down 403ms
+ × tests/integration/frontend/session-follow.test.ts > session follower on websocket > asks the session once per read and reads the log before judging a turn gone 6072ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 36 skipped (46)
+
+== Source of the probes ==
+const say = (name: string, value: unknown) => console.log(`PROBE ${name} ${JSON.stringify(value)}`);
+describe.each(["sse", "websocket"] as const)("probe %s", (transport) => {
+  it("A failed read, then a live event", async () => {
+    // One /history answer fails (502) after a cut, as behind a proxy or during a busy moment.
+    let failing = 0;
+    const inner = globalThis.fetch;
+    globalThis.fetch = (async (input: any, init: any) => {
+      const url = typeof input === "string" ? input : input.href ?? input.url;
+      if (failing > 0 && url.includes("/history")) { failing -= 1; return new Response("busy", { status: 502 }); }
+      return inner(input, init);
+    }) as typeof fetch;
+    try {
+      const sessionId = await createSession(`probe A ${transport}`);
+      await sessions.append(sessionId, "user/message", { id: "u0", role: "user", content: "zero" });
+      const state = await follow(baseUrl, transport, sessionId);
+      await until(() => state.reads.length >= 2);
+      const start = state.durable.at(-1)!.seq;
+      // The link falls; one event is written during the cut.
+      const opened = transport === "sse" ? () => sseConnections.length : () => sockets.filter((s) => s.readyState === 1).length;
+      failing = 1;
+      if (transport === "sse") for (const cut of [...sseConnections]) cut();
+      else for (const s of sockets) (s as any).cut();
+      await sessions.append(sessionId, "user/message", { id: "u1", role: "user", content: "written during the cut" });
+      await until(() => failing === 0 && opened() > 0, 20_000);
+      await pause(50);
+      await sessions.append(sessionId, "user/message", { id: "u2", role: "user", content: "written after it" });
+      await pause(4_000);
+      const log = (await request<any>(`${baseUrl}/sessions/${sessionId}/history?after=${start}`, { headers: auth() })).body.records.map((r: any) => r.seq);
+      const page = state.durable.map((e) => e.seq).filter((n) => n > start);
+      say(`A ${transport}`, { log, page });
+      expect(page).toEqual(log);
+    } finally { globalThis.fetch = inner; }
+  });
+
+  it("B opened before the first piece", async () => {
+    const gate = deferred(); const end = deferred();
+    scriptStep({ parts: [{ text: "one ", wait: gate.promise }, { text: "two " }, { text: "three" }], finishWait: end.promise, finishReason: "stop" });
+    const sessionId = await createSession(`probe B ${transport}`);
+    const first = await follow(baseUrl, transport, sessionId);
+    await startMessage(sessionId, "go");
+    await until(() => first.durable.some((e) => e.type === "step/start"));
+    await pause(200);
+    // What the screen does on a reload: replay() of the open turn.
+    const page = openPage(baseUrl, transport); const seen = collector();
+    await page.transport.replay({ runId: "r", eventsUrl: `/events/stream?sessionId=${sessionId}&after=-1` } as never, seen.handlers);
+    await pause(700);
+    gate.resolve();
+    await until(() => streamingText(first, "one two three"));
+    await pause(1_500);
+    const during = shownOf(seen.events);
+    say(`B ${transport}`, { tabOpenSinceTheStart: streamingResponses(first), reloadedTab: during });
+    end.resolve();
+    await until(() => seen.terminals.length === 1);
+    expect(during.at(-1)).toBe("one two three");
+  });
+
+  it("C the link is down while the turn ends", async () => {
+    const gate = await entryGate(baseUrl);
+    try {
+      gate.open();
+      const wait = deferred();
+      scriptStep({ parts: [{ text: "half " }, { text: "and the rest", wait: wait.promise }], finishReason: "stop" });
+      const page = openPage(gate.url, transport); const seen = collector();
+      const sessionId = `probe-c-${randomUUID()}`;
+      await page.transport.send(sendRequest(sessionId), seen.handlers);
+      await until(() => shownOf(seen.events).includes("half "));
+      await pause(300);
+      // Only the connection of the updates falls, for 3 s; REST answers. (gate.close would stop REST.)
+      const real = globalThis.fetch; let down = true;
+      const RealSocket = globalThis.WebSocket;
+      if (transport === "sse") {
+        globalThis.fetch = (async (i: any, n: any) => {
+          const u = typeof i === "string" ? i : i.href ?? i.url;
+          if (down && new URL(u).pathname === "/updates") throw new TypeError("network");
+          return real(i, n);
+        }) as typeof fetch;
+        for (const cut of [...sseConnections]) cut();
+      } else {
+        for (const s of sockets) (s as any).cut();
+        vi.stubGlobal("WebSocket", class extends TrackedWebSocket { constructor(u: any) { super(down ? "ws://127.0.0.1:9/updates" : u); } });
+      }
+      wait.resolve();
+      await pause(3_000); down = false;
+      await until(() => seen.terminals.length === 1, 25_000);
+      const log = (await request<any>(`${baseUrl}/sessions/${sessionId}/history`, { headers: auth() })).body.records;
+      say(`C ${transport}`, { log: log.filter((r: any) => /assistant|turn\/end/.test(r.type)).map((r: any) => [r.type, r.payload.status ?? JSON.stringify(r.payload.message?.content)]), page: seen.terminals.map((t) => [t.type, (t.payload as any).message]), shown: shownOf(seen.events) });
+      globalThis.fetch = real; vi.stubGlobal("WebSocket", RealSocket);
+      expect(seen.terminals[0]!.type).toBe(GraphExecutionEventType.WORKFLOW_COMPLETED);
+    } finally { await gate.close(); }
+  });
+
+  it("D requests during a quiet turn", async () => {
+    const wait = deferred();
+    scriptStep({ parts: [{ text: "a", wait: wait.promise }], finishReason: "stop" });
+    const page = openPage(baseUrl, transport); const seen = collector();
+    const sessionId = `probe-d-${randomUUID()}`;
+    await page.transport.send(sendRequest(sessionId), seen.handlers);
+    await pause(1_000); requests.length = 0;
+    await pause(5_000);
+    const asked = requests.filter((r) => r.method === "GET" && r.path === `/sessions/${sessionId}`).length;
+    say(`D ${transport}`, { getSessionIn5s: asked });
+    wait.resolve(); await until(() => seen.terminals.length === 1);
+    expect(asked).toBeLessThan(5);
+  });
+
+  it("E one failed look at the session after a restart", async () => {
+    const real = globalThis.fetch; const page = openPage(baseUrl, transport); const wait = deferred();
+    scriptStep({ parts: [{ text: "before " }, { text: "x", wait: wait.promise }], finishReason: "stop" });
+    const sessionId = `probe-e-${randomUUID()}`; const seen = collector();
+    await page.transport.send(sendRequest(sessionId), seen.handlers);
+    await until(() => shownOf(seen.events).includes("before ")); await pause(300);
+    let failing = 1; let looks = 0;
+    globalThis.fetch = (async (i: any, n: any) => {
+      const u = new URL(typeof i === "string" ? i : i.href ?? i.url);
+      if (u.pathname === `/sessions/${sessionId}`) { looks += 1; if (failing > 0) { failing -= 1; return new Response("starting", { status: 503 }); } }
+      return real(i, n);
+    }) as typeof fetch;
+    try {
+      for (const dispose of disposeTools.splice(0)) { try { dispose(); } catch { /* gone */ } }
+      failing = 0; await server.close(); resetHarnessProcessState(); failing = 1; looks = 0;
+      await boot(port); (globalThis as any)["HARNESS_API_BASE_URL"] = baseUrl;
+      await pause(20_000);
+      say(`E ${transport}`, { looks, unusedFailure: failing, terminals: seen.terminals.map((t) => t.type) });
+      expect(seen.terminals).toHaveLength(1);
+    } finally { globalThis.fetch = real; }
+  });
+
+  it("F cuts in a fast text", async () => {
+    const chunks = Array.from({ length: 400 }, (_, i) => `w${i} `); const full = chunks.join("");
+    let bad = 0; const samples: string[] = [];
+    for (let round = 0; round < 4; round += 1) {
+      const slow = (ms: number) => ({ then: (ok: any) => setTimeout(ok, ms) }) as unknown as Promise<void>;
+      scriptStep({ parts: chunks.map((text) => ({ get wait() { return pause(4); }, text })), finishReason: "stop" });
+      void slow;
+      const sessionId = `probe-f-${randomUUID()}`; const page = openPage(baseUrl, transport); const seen = collector();
+      await page.transport.send(sendRequest(sessionId), seen.handlers);
+      await until(() => shownOf(seen.events).length > 3);
+      const other = openPage(baseUrl, transport); const watching = collector();
+      await other.transport.replay({ runId: "r", eventsUrl: `/x?sessionId=${sessionId}&after=-1` } as never, watching.handlers);
+      for (let cutNo = 0; cutNo < 3 && !seen.terminals.length; cutNo += 1) {
+        await pause(250 + 70 * round);
+        if (transport === "sse") for (const cut of [...sseConnections]) cut(); else for (const s of sockets) (s as any).cut();
+      }
+      await until(() => seen.terminals.length === 1 && watching.terminals.length === 1, 30_000);
+      for (const [name, got] of [["send", seen], ["replay", watching]] as const) {
+        const shown = shownOf(got.events);
+        const wrong = shown.filter((t) => !full.startsWith(t));
+        bad += wrong.length; if (wrong[0]) samples.push(`${name}: ...${wrong[0].slice(-60)}`);
+        if (got.terminals[0]!.type !== GraphExecutionEventType.WORKFLOW_COMPLETED || !JSON.stringify(got.events).includes("w399 ")) { bad += 1; samples.push(`${name} end ${got.terminals[0]!.type}`); }
+      }
+    }
+    say(`F ${transport}`, { bad, samples: samples.slice(0, 4) });
+    expect(bad).toBe(0);
+  });
+});
+
+== Third round, clean copy of b8f4e6ef: probe E ==
+PROBE E sse {"looks":3,"unusedFailure":0,"terminals":["workflow.failed"]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe sse > E one failed look at the session after a restart 20943ms
+PROBE E websocket {"looks":3,"unusedFailure":0,"terminals":["workflow.failed"]}
+ ✓ tests/integration/frontend/review-probe.test.ts > probe websocket > E one failed look at the session after a restart 20940ms
+      Tests  2 passed | 10 skipped (12)
