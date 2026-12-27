@@ -172,10 +172,12 @@ export class DcfHarnessAgentsTeamsService {
     if (!current || !node) return false;
     const typed = this.labelDraft().trim();
     const agentName = this.agentName(node.agentProfileId).trim();
-    // An empty label, or the agent name typed, is the name in use: no label of its own.
+    // An empty label, or the agent name, is the name in use: no label of its own.
     const label = typed && typed !== agentName ? typed : "";
+    const storedRaw = (node.label ?? "").trim();
+    const stored = storedRaw && storedRaw !== agentName ? storedRaw : "";
     return (
-      label !== (node.label ?? "").trim() ||
+      label !== stored ||
       this.instructionsDraft().trim() !== (node.instructions ?? "").trim()
     );
   });
@@ -218,6 +220,7 @@ export class DcfHarnessAgentsTeamsService {
       await this.selectTeam(target.id);
       return;
     }
+    if (this.agentsError()) await this.agentsOwner.load();
     await this.reload();
   }
 
@@ -271,6 +274,7 @@ export class DcfHarnessAgentsTeamsService {
     const turn = ++this.selectSeq;
     this.loadError.set(undefined);
     this.readTarget.set(null);
+    this.keepAgentsError();
     this.resetFeedback();
     this.selected.set(undefined);
     this.resolved.set(undefined);
@@ -283,6 +287,7 @@ export class DcfHarnessAgentsTeamsService {
       this.selected.set(hierarchy);
       this.upsert(hierarchy);
       this.fillForm(hierarchy);
+      this.keepAgentsError();
       this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
       void this.resolveSelected();
     } catch (error: unknown) {
@@ -337,6 +342,9 @@ export class DcfHarnessAgentsTeamsService {
       this.closeNewTeam();
       this.upsert(hierarchy);
       if (this.selected()?.id === shown) {
+        // The new team is on screen: an old read error and its Retry belong to a team that is gone.
+        this.loadError.set(undefined);
+        this.readTarget.set(null);
         this.selected.set(hierarchy);
         this.fillForm(hierarchy);
         this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
@@ -536,9 +544,20 @@ export class DcfHarnessAgentsTeamsService {
   }
 
   private fillNodeDraft(node: AgentHierarchyNodeView | undefined): void {
-    // The label stays empty while the place has no label of its own; the field shows the agent name.
-    this.labelDraft.set(node?.label ?? "");
+    // A label equal to the agent name is no label of its own; the field shows the agent name.
+    const stored = node?.label ?? "";
+    const agentName = node ? this.agentName(node.agentProfileId) : "";
+    this.labelDraft.set(stored && stored !== agentName ? stored : "");
     this.instructionsDraft.set(node?.instructions ?? "");
+  }
+
+  /** Keeps the agents read error in view while teams are read or chosen. */
+  private keepAgentsError(): void {
+    const problem = this.agentsError();
+    if (problem) {
+      this.loadError.set(problem);
+      this.readTarget.set({ kind: "agents" });
+    }
   }
 
   private fail(error: unknown): void {

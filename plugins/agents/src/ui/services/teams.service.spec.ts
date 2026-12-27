@@ -263,4 +263,63 @@ describe("DcfHarnessAgentsTeamsService", () => {
     expect(state.labelDraft()).toBe("");
     expect(state.nodeDirty()).toBe(false);
   });
+
+  it("T1 reads the agents again on Retry when their read failed after an earlier load", async () => {
+    const { state, transport, agentsService } = await mount();
+    await agentsService.load();
+    transport["list"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await agentsService.load();
+    expect(agentsService.loadError()).toBe("The server did not answer.");
+    await state.ensureLoaded();
+    expect(state.loadError()).toBe("The server did not answer.");
+    expect(state.loadErrorKey()).toBe("agents.loadError");
+    const calls = transport["list"].mock.calls.length;
+    transport["list"].mockResolvedValueOnce([teamAgent("a1", "Arquiteto"), teamAgent("a2", "Redator")]);
+    await state.retryRead();
+    expect(transport["list"].mock.calls.length).toBe(calls + 1);
+    expect(state.loadError()).toBeUndefined();
+    expect(agentsService.loadError()).toBe("");
+  });
+
+  it("T2 clears the old read error and its Retry when a new team is created and shown", async () => {
+    const { state, transport } = await mount();
+    transport["hierarchy"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await state.ensureLoaded();
+    expect(state.loadError()).toBe("The server did not answer.");
+    expect(state.loadErrorKey()).toBe("agents.tree.loadError");
+    const created = await state.createHierarchy({ name: "Novo time", rootAgentId: "a1", maxDepth: 3, maxNodes: 32 });
+    expect(created).toBeDefined();
+    expect(state.selected()?.name).toBe("Novo time");
+    expect(state.loadError()).toBeUndefined();
+    await state.retryRead();
+    expect(state.selected()?.name).toBe("Novo time");
+    expect(state.loadError()).toBeUndefined();
+  });
+
+  it("note 4 keeps the agents read error in view when another team is chosen", async () => {
+    const { state, transport, agentsService } = await mount();
+    await state.ensureLoaded();
+    expect(state.selected()?.id).toBe("t1");
+    transport["list"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await agentsService.load();
+    await state.reload();
+    expect(state.loadError()).toBe("The server did not answer.");
+    expect(state.loadErrorKey()).toBe("agents.loadError");
+    await state.selectTeam("t2");
+    expect(state.selected()?.id).toBe("t2");
+    expect(state.loadError()).toBe("The server did not answer.");
+    expect(state.loadErrorKey()).toBe("agents.loadError");
+  });
+
+  it("note 2 does not open a place whose stored label equals the agent name as changed", async () => {
+    const team = sampleTeam();
+    team.nodes[1].label = "Redator";
+    const { state } = await mount([team]);
+    await state.ensureLoaded();
+    await vi.waitFor(() => expect(state.busy()).toBe(false));
+    state.chooseNode("n-child");
+    expect(state.labelDraft()).toBe("");
+    expect(state.nodeDirty()).toBe(false);
+    expect(state.dirty()).toBe(false);
+  });
 });

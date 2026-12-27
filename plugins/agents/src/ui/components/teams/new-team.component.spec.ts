@@ -8,6 +8,7 @@ import { TranslateService, provideTranslateParser, provideTranslateService } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { fakeTeamsTransport } from "../../testing/teams-transport";
 import { DcfHarnessAgentsTeamNewComponent } from "./new-team.component";
@@ -141,5 +142,21 @@ describe("DcfHarnessAgentsTeamNewComponent", () => {
     });
     expect(transport.list).toHaveBeenCalledTimes(2);
     expect(byId("hierarchy-new-no-agents")).not.toBeNull();
+  });
+
+  it("T1 keeps the agent select when the agents are known but their later read failed", async () => {
+    const transport = await mount();
+    const agents = TestBed.inject(DcfHarnessAgentsService);
+    transport.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await agents.load();
+    const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+    await state.reload();
+    state.openNewTeam();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-root")).not.toBeNull();
+    });
+    expect(byId("hierarchy-new-agents-error")).not.toBeNull();
+    expect(byId("hierarchy-new-no-agents")).toBeNull();
   });
 });

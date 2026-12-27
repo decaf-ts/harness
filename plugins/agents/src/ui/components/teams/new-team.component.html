@@ -51,7 +51,8 @@
           [message]="'agents.loadError' | translate: { reason: message }"
           [buttons]="agentsRetryButtons()"
         ></ngx-decaf-alert>
-      } @else if (hasAgents()) {
+      }
+      @if (hasAgents()) {
         <ngx-decaf-select
           [for]="uid() + '-root'"
           [name]="'root'"
@@ -64,7 +65,7 @@
           (changeEvent)="rootAgentId.set(textOf($event))"
         ></ngx-decaf-select>
         <p class="m-0 text-xs leading-4 text-[var(--dcf-harness-fg-muted)]">{{ "agents.tree.field.rootHelp" | translate }}</p>
-      } @else {
+      } @else if (!state.agentsError()) {
         <p class="m-0 text-sm text-[var(--dcf-harness-fg-muted)]" role="status" data-testid="hierarchy-new-no-agents">
           {{ "agents.tree.noAgents" | translate }}
         </p>
