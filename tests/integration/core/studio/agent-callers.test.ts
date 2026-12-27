@@ -1845,6 +1845,93 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
   });
 });
 
+describe("agents plugin slice 1c: a run and a restart", () => {
+  it("the agents of a run are the same after a restart", async () => {
+    const root = mkdtempSync(join(tmpdir(), "harness-agent-callers-run-"));
+    const persistence = {
+      adapter: "fs" as const,
+      root,
+      alias: `agent-callers-run-${randomUUID()}`,
+    };
+    let booted = await bootSource({ persistence });
+    try {
+      registerProviders(booted.selector);
+      await booted.selector.selectProvider("palpha", { model: "palpha-model" });
+      scripts.clear();
+      const agent = await booted.profiles.create({
+        name: "C24 restart",
+        persona: "RESTART_V1",
+      });
+      const run = await booted.agentic.start({
+        rootAgentId: agent.id,
+        prompt: "go",
+        wait: true,
+      });
+      expect(run.status).toBe("done");
+      const workflow = await booted.workflows.create({
+        name: "C24 restart workflow",
+        document: {
+          nodes: [
+            { id: "trigger", kind: "trigger" },
+            { id: "first", kind: "agent", agentId: agent.id, prompt: "Work" },
+            { id: "gate", kind: "human", options: ["approve", "reject"] },
+            { id: "second", kind: "agent", agentId: agent.id, prompt: "Work" },
+            { id: "notify", kind: "notify", message: "{{last}}" },
+          ],
+          edges: [
+            { from: "trigger", to: "first" },
+            { from: "first", to: "gate" },
+            { from: "gate", to: "second" },
+            { from: "second", to: "notify" },
+          ],
+          entry: "trigger",
+        },
+      });
+      const paused = await booted.workflows.run(workflow.id, { input: "go" });
+      expect(paused.status).toBe("awaiting_human");
+      await booted.profiles.update(agent.id, {
+        persona: "RESTART_V2",
+        toolsMode: "only",
+        tools: ["fs_read"],
+      });
+      await booted.profiles.publish(agent.id);
+      await booted.server.close();
+      resetHarnessProcessState();
+
+      booted = await bootSource({ persistence });
+      registerProviders(booted.selector);
+      await booted.selector.selectProvider("pbravo", { model: "pbravo-model" });
+      calls.length = 0;
+      const resumed = await booted.workflows.resume(paused.id, {
+        decision: "approve",
+      });
+      expect(resumed.status, JSON.stringify(resumed)).toBe("succeeded");
+      expect(calls).toHaveLength(1);
+      expect(calls[0].system).toContain("RESTART_V1");
+      expect(calls[0].provider).toBe("palpha");
+
+      calls.length = 0;
+      await booted.loop.runTurn(run.rootSessionId, "go on");
+      expect(calls[0].system).toContain("RESTART_V1");
+      expect(calls[0].tools).toContain("fs_write");
+
+      // A run that ended keeps no copy of its agents.
+      const rows = (await (
+        booted.workflows as unknown as {
+          runs(): { read(id: string): Promise<{ agents?: unknown }> };
+        }
+      )
+        .runs()
+        .read(paused.id)) as { agents?: unknown };
+      expect(rows.agents ?? undefined).toBeUndefined();
+    } finally {
+      await booted.server.close().catch(() => undefined);
+      resetHarnessProcessState();
+      await removeDir(root);
+    }
+  });
+});
+
 describe("agents plugin slice 1c: memory of an agent", () => {
   it("no memory for who asked for none", async () => {
     const memoryPlugin = "@decaf-ts/harness-memory";

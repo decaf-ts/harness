@@ -1233,6 +1233,7 @@ export class WorkflowService extends Service {
       ...run,
       status: "cancelled",
       error: reason,
+      agents: undefined,
       pendingNodeId: undefined,
       pendingOptions: undefined,
       version: observedVersion + 1,
@@ -1436,6 +1437,7 @@ export class WorkflowService extends Service {
         ...run,
         status,
         error: detail,
+        agents: undefined,
         updatedAt: Date.now(),
         finishedAt: Date.now(),
       });
