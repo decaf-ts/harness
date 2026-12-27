@@ -7,7 +7,7 @@
       [unstyled]="true"
       [className]="t.rowButton"
       [harnessInnerAria]="{ 'data-slot': 'trigger' }"
-      [ariaLabel]="name() + (rowTarget() ? ' ' + rowTarget() : '')"
+      [ariaLabel]="rowAriaLabel()"
       [ariaExpanded]="expanded()"
       [ariaControls]="contentId()"
       (clickEvent)="handleToggle()"

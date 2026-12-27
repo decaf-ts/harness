@@ -25,7 +25,9 @@ describe('DcfHarnessChatAtFilePickerComponent', () => {
       providers: [provideTranslateParser(I18nParser)],
     });
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', JSON.parse(readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8')));
+    const app = JSON.parse(readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8'));
+    const chat = JSON.parse(readFileSync(join(process.cwd(), '../../plugins/chat/src/ui/i18n/en.json'), 'utf8'));
+    translate.setTranslation('en', { ...app, agents: chat.agents });
     translate.use('en');
     const fixture = TestBed.createComponent(DcfHarnessChatAtFilePickerComponent);
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
@@ -54,6 +56,39 @@ describe('DcfHarnessChatAtFilePickerComponent', () => {
     const none = mount({ candidates: [], activeIndex: 9 });
     expect(none.rows()).toHaveLength(0);
     expect(none.root.querySelector('[aria-activedescendant]')).toBeNull();
+  });
+
+  it('C66 groups the agents above the files with initials, name and description', () => {
+    vi.useFakeTimers();
+    const candidate = {
+      kind: 'agent' as const,
+      callName: 'reviewer',
+      name: 'Code Reviewer',
+      description: 'Reviews changes',
+    };
+    const { root, rows, pick } = mount({
+      candidates: [candidate, ...CANDIDATES],
+      activeIndex: 1,
+    });
+    const listbox = root.querySelector('[role="listbox"]')!;
+    const groups = Array.from(listbox.querySelectorAll<HTMLElement>(':scope > [role="group"]'));
+    expect(groups).toHaveLength(2);
+    expect(groups[0]!.querySelector('[data-testid="harness-at-file-picker-agents-heading"]')?.textContent?.trim()).toBe('Agents');
+    expect(groups[1]!.querySelector('[data-testid="harness-at-file-picker-files-heading"]')?.textContent?.trim()).toBe('Files');
+    expect(rows().map((row) => row.getAttribute('data-kind'))).toEqual(['agent', 'dir', 'file', 'file']);
+    const agent = rows()[0]!;
+    expect(agent.textContent).toContain('CR');
+    expect(agent.textContent).toContain('Code Reviewer');
+    expect(agent.textContent).toContain('Reviews changes');
+    expect(agent.getAttribute('aria-selected')).toBe('false');
+    expect(rows()[1]!.getAttribute('aria-selected')).toBe('true');
+    agent.click();
+    vi.advanceTimersByTime(100);
+    expect(pick).toHaveBeenCalledWith(candidate);
+
+    const filesOnly = mount({ candidates: CANDIDATES });
+    expect(filesOnly.root.querySelector('[role="listbox"] [role="group"]')).toBeNull();
+    expect(filesOnly.root.querySelector('[data-testid^="harness-at-file-picker-agents-heading"]')).toBeNull();
   });
 
   it('C47 emits one terminal event after the leave, and navigates folders only', () => {

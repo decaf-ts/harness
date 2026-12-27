@@ -9,11 +9,13 @@ const known = knownPathMap([
   { relative: "README.md", kind: "file" },
   { relative: "src/wiki", kind: "dir" },
 ]);
+const pathOf = (mention: { readonly kind: string; readonly relative?: string }): string =>
+  mention.kind === "agent" ? "" : (mention.relative ?? "");
 
 describe("draft mentions", () => {
   it("marks only known workspace paths and ignores unknown ones", () => {
     const mentions = scanDraftMentions("Explica @README.md e @missing.md e @src/wiki/", known);
-    expect(mentions.map((mention) => [mention.relative, mention.kind, mention.raw])).toEqual([
+    expect(mentions.map((mention) => [pathOf(mention), mention.kind, mention.raw])).toEqual([
       ["README.md", "file", "@README.md"],
       ["src/wiki", "dir", "@src/wiki/"],
     ]);
@@ -32,7 +34,7 @@ describe("draft mentions", () => {
       " e ",
       "@src/wiki/",
     ]);
-    expect(segments.filter((segment) => segment.mention).map((segment) => segment.mention?.relative)).toEqual([
+    expect(segments.filter((segment) => segment.mention).map((segment) => pathOf(segment.mention!))).toEqual([
       "README.md",
       "src/wiki",
     ]);
@@ -45,7 +47,7 @@ describe("draft mentions", () => {
     ]);
     const text = 'veja @"my docs/" e @"space file.md"';
     const mentions = scanDraftMentions(text, spaces);
-    expect(mentions.map((mention) => [mention.relative, mention.kind, mention.raw])).toEqual([
+    expect(mentions.map((mention) => [pathOf(mention), mention.kind, mention.raw])).toEqual([
       ["my docs", "dir", '@"my docs/"'],
       ["space file.md", "file", '@"space file.md"'],
     ]);
@@ -61,6 +63,22 @@ describe("draft mentions", () => {
     expect(scanDraftMentions("@\u2060README.md", known)).toEqual([]);
   });
 
+  it("marks a known agent token and leaves unknown and pasted ones plain", () => {
+    const agents = new Map([
+      ["reviewer", { callName: "reviewer", name: "Code Reviewer" }],
+    ]);
+    const text = "Ask @agent:reviewer and @agent:gone and @\u2060agent:reviewer";
+    const mentions = scanDraftMentions(text, known, agents);
+    expect(mentions).toHaveLength(1);
+    expect(mentions[0]).toMatchObject({
+      kind: "agent",
+      callName: "reviewer",
+      name: "Code Reviewer",
+      raw: "@agent:reviewer",
+    });
+    expect(text.slice(mentions[0]!.start, mentions[0]!.end)).toBe("@agent:reviewer");
+  });
+
   it('prefers a known path that ends in punctuation and falls back without trailing punctuation', () => {
     const paths = knownPathMap([
       { relative: 'notes(1)', kind: 'file' },
@@ -72,7 +90,7 @@ describe("draft mentions", () => {
     ]);
     const text = 'see @notes(1) and @notes.md. and @a.ts, and @a.ts? and @close] and @brace} and @bang! now';
     const mentions = scanDraftMentions(text, paths);
-    expect(mentions.map((mention) => [mention.relative, mention.raw, text.slice(mention.start, mention.end)])).toEqual([
+    expect(mentions.map((mention) => [pathOf(mention), mention.raw, text.slice(mention.start, mention.end)])).toEqual([
       ['notes(1)', '@notes(1)', '@notes(1)'],
       ['notes.md', '@notes.md', '@notes.md'],
       ['a.ts', '@a.ts', '@a.ts'],
@@ -87,14 +105,14 @@ describe("draft mentions", () => {
   it('resolves a quoted name that ends in punctuation and closes the quote', () => {
     const paths = knownPathMap([{ relative: 'notes(1)', kind: 'file' }]);
     const text = 'veja @"notes(1)" agora';
-    expect(scanDraftMentions(text, paths).map((mention) => [mention.relative, mention.raw])).toEqual([
+    expect(scanDraftMentions(text, paths).map((mention) => [pathOf(mention), mention.raw])).toEqual([
       ['notes(1)', '@"notes(1)"'],
     ]);
   });
 
   it('ignores a quoted spelling in the middle of a sentence and keeps the later mention', () => {
     const text = 'replace "@" with @README.md';
-    expect(scanDraftMentions(text, known).map((mention) => [mention.relative, mention.raw])).toEqual([
+    expect(scanDraftMentions(text, known).map((mention) => [pathOf(mention), mention.raw])).toEqual([
       ['README.md', '@README.md'],
     ]);
   });

@@ -34,6 +34,14 @@
           />
         </span>
       }
+    } @else if (asReference(token).reference === 'agent') {
+      <span
+        [class]="theme.link"
+        data-slot="link"
+        data-reference-kind="agent"
+        [attr.data-agent-call-name]="asReference(token).value"
+        [attr.title]="asReference(token).raw"
+      >{{ asReference(token).label }}</span>
     } @else if (asReference(token).reference === 'file') {
       <ngx-decaf-button
         type="button"

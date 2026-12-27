@@ -395,6 +395,21 @@ describe('DcfHarnessChatToolComponent', () => {
     expect(failed.querySelector('[data-slot="failed"]')?.textContent).toContain('harness.workspace.tools.status.failed');
   });
 
+  it('C67 takes the name of the called agent from the result of the tool', () => {
+    const fixture = row(
+      'subagent_spawn',
+      { agent: 'reviewer', prompt: 'Check the diff' },
+      {
+        toolOutput:
+          'child session: s-1\nprovider: spawn; depth: 1; label: Code Reviewer\nfinish: stop; steps=1; cancelled=false\n\nDone',
+      }
+    );
+    const button = trigger(fixture);
+    expect(button.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Code Reviewer');
+    expect(button.querySelector('[data-slot="target"]')?.textContent?.trim()).toBe('Check the diff');
+    expect(button.getAttribute('aria-label')).toContain('Code Reviewer');
+  });
+
   it('draws no template whitespace in the title of the opened tool card', () => {
     const fixture = row('fs_read', { path: 'a.ts' }, { toolOutput: 'x', open: true });
     const title = element(fixture).querySelector('[data-slot="title"]')!;

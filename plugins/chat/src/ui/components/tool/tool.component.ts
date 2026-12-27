@@ -234,6 +234,26 @@ function outputText(value: unknown): string {
   }
 }
 
+/** Label of a settled delegation result, which carries the called agent's name. */
+function subagentResultName(value: unknown): string {
+  if (typeof value === 'string') {
+    const match = value.match(/^provider:\s*[^\n]*;\s*depth:\s*\d+;\s*label:\s*(.+)$/m);
+    return match?.[1]?.trim() ?? '';
+  }
+  if (isRecord(value)) {
+    const label = stringField(value, 'label');
+    if (label) return label;
+    const meta = value['meta'];
+    if (isRecord(meta)) {
+      const nested = stringField(meta, 'label');
+      if (nested) return nested;
+    }
+    const content = stringField(value, 'content');
+    if (content) return subagentResultName(content);
+  }
+  return '';
+}
+
 /**
  * Collapsible tool-call card or inline conversation row showing the tool name, lifecycle state, and input/output/error payloads.
  * The row is the borderless line of the chat (`ui/theme/line.ts`) that opens an `ngx-decaf-card`.
@@ -363,8 +383,10 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
       ? chatPlanSteps(this.name(), parsedInput(this.toolInput()), parsedInput(this.toolOutput()))
       : null
   );
-  /** Agent name shown by a subagent row. */
+  /** Agent name shown by a subagent row, taken from the result when it names one. */
   readonly subagentName = computed<string>(() => {
+    const fromResult = subagentResultName(this.toolOutput());
+    if (fromResult) return fromResult;
     const record = parsedInput(this.toolInput());
     return stringField(record, 'label') || this.name();
   });
@@ -372,6 +394,13 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   readonly subagentTask = computed<string>(() => {
     const record = parsedInput(this.toolInput());
     return stringField(record, 'prompt');
+  });
+  /** Accessible name of the row trigger; a subagent row names the agent and its task. */
+  readonly rowAriaLabel = computed<string>(() => {
+    if (this.rowKind() === 'subagent') {
+      return [this.subagentName(), this.subagentTask()].filter(Boolean).join(' ');
+    }
+    return this.name() + (this.rowTarget() ? ' ' + this.rowTarget() : '');
   });
   /** Translation key of the subagent row status. */
   readonly subagentStatusKey = computed<string>(() => {

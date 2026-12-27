@@ -15,9 +15,14 @@ import type { HarnessAtFileCandidate } from './at-file-picker.component';
  * @property {string} header - Header row holding the small `at-file` label.
  * @property {string} title - Small muted header label.
  * @property {string} list - Scrollable listbox reset.
+ * @property {string} group - One group wrapper inside the listbox.
+ * @property {string} groupHeading - Small muted heading of one group.
  * @property {string} row - Default candidate row surface and hover.
  * @property {string} rowActive - Active candidate row, a complete alternative to `row`.
  * @property {string} icon - Leading folder/file icon tone.
+ * @property {string} initials - Initials badge of an agent row.
+ * @property {string} agentText - Stacked name and description of an agent row.
+ * @property {string} description - One-line description under an agent name.
  * @property {string} name - Candidate name text.
  * @property {string} trailing - Folder row trailing group with the Tab hint and browse button.
  * @property {string} drillHintText - Hint naming the Tab action on the highlighted folder row.
@@ -38,9 +43,14 @@ export interface IHarnessAtFilePickerTheme {
   readonly header: string;
   readonly title: string;
   readonly list: string;
+  readonly group: string;
+  readonly groupHeading: string;
   readonly row: string;
   readonly rowActive: string;
   readonly icon: string;
+  readonly initials: string;
+  readonly agentText: string;
+  readonly description: string;
   readonly name: string;
   readonly trailing: string;
   readonly drillHintText: string;
@@ -68,10 +78,18 @@ export const harnessAtFilePickerTheme = {
   header: 'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5',
   title: 'text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] tracking-[0.02em] text-[var(--dcf-harness-fg-muted)]',
   list: 'm-0 flex list-none flex-col overflow-y-auto p-1',
+  group: 'flex flex-col',
+  groupHeading:
+    'px-2 pt-1.5 pb-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-[var(--dcf-harness-fg-muted)]',
   row: 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
     'flex cursor-pointer items-center gap-2 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
   icon: 'shrink-0 text-[var(--dcf-harness-fg-muted)]',
+  initials:
+    'inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-[var(--dcf-harness-fg)]',
+  agentText: 'flex min-w-0 flex-1 flex-col',
+  description:
+    'min-w-0 truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
   name: 'min-w-0 truncate',
   trailing: 'ml-auto inline-flex shrink-0 items-center gap-[3px]',
   drillHintText:

@@ -66,6 +66,7 @@ export * from "./components/thinking-message/thinking-message.component";
 export * from "./components/tool/theme";
 export * from "./components/tool/tool.component";
 export * from "./tokens/agent-chat.tokens";
+export * from "./tokens/agent-mentions.tokens";
 export * from "./tokens/agent-skill.tokens";
 export * from "./services/AgentChatLegacyChatTransportAdapter";
 export * from "./services/AgentChatService";

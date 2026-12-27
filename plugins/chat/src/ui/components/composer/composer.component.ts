@@ -36,8 +36,9 @@ import type {
   IChatComposerTheme,
 } from './theme';
 import { activeAtQuery, mentionToken } from '@decaf-ts/harness-core/ui/common';
-import { draftSegments, knownPathMap, scanDraftMentions } from '../../helpers/draft-mentions';
+import { draftSegments, knownAgentMap, knownPathMap, scanDraftMentions } from '../../helpers/draft-mentions';
 import type { DraftMention, DraftSegment, KnownDraftPath } from '../../helpers/draft-mentions';
+import { HARNESS_CHAT_AGENTS } from '../../tokens/agent-mentions.tokens';
 
 /** Prompt composer for an agent chat, including keyboard submission and stop actions. */
 @Dynamic()
@@ -55,6 +56,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly textArea = viewChild(DcfTextAreaComponent);
   private readonly mentionLayer = viewChild<ElementRef<HTMLElement>>('mentionLayer');
+  private readonly agentSource = inject(HARNESS_CHAT_AGENTS, { optional: true });
   protected readonly mentionTheme: IChatComposerMentionTheme = chatComposerMentionTheme;
   protected readonly hoveredMention = signal<string | null>(null);
   protected readonly composing = signal(false);
@@ -95,9 +97,9 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   readonly stop = output<void>();
   readonly valueChange = output<string>();
   readonly slashQuery = output<string | null>();
-  /** Whether the host has an `@path` picker wired to this composer. */
+  /** Whether the host has an `@` picker wired to this composer (paths, agents, or both). */
   readonly atFileEnabled = input(false);
-  /** Emits the active `@path` query (without the leading `@`) or `null`. */
+  /** Emits the active `@` query (without the leading `@`) or `null`. */
   readonly atQuery = output<string | null>();
   /** Emits `1`/`-1` when the host should move the `@path` picker selection. */
   readonly atNavigate = output<number>();
@@ -138,8 +140,11 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   );
   readonly draft = linkedSignal(() => this.value());
   private readonly knownMap = computed(() => knownPathMap(this.knownPaths()));
-  /** All known `@path` occurrences in the draft, including duplicates. */
-  readonly mentions = computed<DraftMention[]>(() => scanDraftMentions(this.draft(), this.knownMap()));
+  private readonly knownAgents = computed(() => knownAgentMap(this.agentSource?.agents() ?? []));
+  /** All known `@path` and `@agent:` occurrences in the draft, including duplicates. */
+  readonly mentions = computed<DraftMention[]>(() =>
+    scanDraftMentions(this.draft(), this.knownMap(), this.knownAgents())
+  );
   /** Layer segments: plain text runs and highlighted mention tokens. */
   protected readonly layerSegments = computed<DraftSegment[]>(() =>
     draftSegments(this.draft(), this.mentions())
@@ -185,6 +190,19 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       this.atMenuId();
       this.atActiveDescendant();
       untracked(() => this.syncSlashMenuAttributes());
+    });
+    effect(() => {
+      const enabled = this.atFileEnabled();
+      untracked(() => {
+        if (!enabled) {
+          if (this.atToken) this.clearAtQuery();
+          return;
+        }
+        this.updateAtQuery(
+          this.draft(),
+          this.textareaElement()?.selectionStart ?? this.draft().length
+        );
+      });
     });
     effect(() => {
       if (!this.hasMentions()) return;
@@ -336,6 +354,19 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   acceptAtFileReference(relative: string, kind: 'file' | 'dir'): void {
     if (this.disabled()) return;
     const token = `${mentionToken(relative, kind)} `;
+    const span = this.atToken ?? { start: this.draft().length, end: this.draft().length };
+    this.replaceRange(span.start, span.end, token);
+    this.scheduleFocus();
+  }
+
+  /**
+   * Replace the active `@` token with an agent call name (`@agent:<call name>`) and a space.
+   * The replacement uses the browser's insertText command over the token range so undo history
+   * stays single. No-op when disabled.
+   */
+  acceptAtAgentReference(callName: string): void {
+    if (this.disabled()) return;
+    const token = `@agent:${callName} `;
     const span = this.atToken ?? { start: this.draft().length, end: this.draft().length };
     this.replaceRange(span.start, span.end, token);
     this.scheduleFocus();

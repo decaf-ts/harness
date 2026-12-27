@@ -1,12 +1,13 @@
 /**
  * @description Kind of reference recognized in user-authored message text
  * @summary Mirrors the upstream user-text reference rules: `@relative` tokens
- * are workspace file references, a trailing slash marks a folder, and a leading
- * `/name` token references a skill.
- * @typedef {"file" | "folder" | "skill"} ReferenceTokenKind
+ * are workspace file references, a trailing slash marks a folder, a leading
+ * `/name` token references a skill, and `@agent:<call name>` references a
+ * registered agent.
+ * @typedef {"file" | "folder" | "skill" | "agent"} ReferenceTokenKind
  * @memberOf module:for-angular.agent
  */
-export type ReferenceTokenKind = 'file' | 'folder' | 'skill';
+export type ReferenceTokenKind = 'file' | 'folder' | 'skill' | 'agent';
 
 /**
  * @description A plain text run between reference chips
@@ -229,6 +230,21 @@ export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
       path = stripped;
     }
     if (path === '') continue;
+    if (path.startsWith('agent:')) {
+      const callName = path.slice('agent:'.length);
+      if (callName === '') continue;
+      const raw = `@${path}`;
+      tokens.push({
+        kind: 'reference',
+        reference: 'agent',
+        value: callName,
+        label: raw,
+        raw,
+        start: lexeme.start,
+        end: lexeme.start + raw.length,
+      });
+      continue;
+    }
     const folder = path.endsWith('/');
     const value = folder ? path.slice(0, -1) : path;
     const raw = `@${path}`;
@@ -243,6 +259,33 @@ export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
     });
   }
   return tokens;
+}
+
+/**
+ * @description Resolve `@agent:` reference tokens against the known agents
+ * @summary A known agent shows its display name; an unknown one (for example an old
+ * message whose agent was removed) stays the raw text.
+ * @param {readonly ReferenceToken[]} tokens - Parsed tokens in source order.
+ * @param {ReadonlyMap<string, { readonly name: string }>} agents - Known agents by call name.
+ * @returns {ReferenceToken[]} Tokens with agent references resolved.
+ * @function resolveAgentReferences
+ * @memberOf module:for-angular.agent
+ */
+export function resolveAgentReferences(
+  tokens: readonly ReferenceToken[],
+  agents: ReadonlyMap<string, { readonly name: string }>
+): ReferenceToken[] {
+  const out: ReferenceToken[] = [];
+  for (const token of tokens) {
+    if (token.kind === 'reference' && token.reference === 'agent') {
+      const agent = agents.get(token.value);
+      if (agent) out.push({ ...token, label: agent.name });
+      else out.push({ kind: 'text', value: token.raw });
+      continue;
+    }
+    out.push(token);
+  }
+  return out;
 }
 
 /**

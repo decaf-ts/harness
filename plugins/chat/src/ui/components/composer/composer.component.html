@@ -30,11 +30,20 @@
         <div [class]="resolvedTheme().input + ' ' + mentionTheme.text">
           @for (segment of layerSegments(); track $index) {
             @if (segment.mention; as mention) {
-              <span
-                [class]="mentionTheme.mention"
-                [attr.data-mention-path]="mention.relative"
-                [attr.data-hover]="mention.relative === hoveredMention() ? 'true' : null"
-              >{{ segment.text }}</span>
+              @if (mention.kind === 'agent') {
+                <span
+                  [class]="mentionTheme.mention"
+                  [attr.data-mention-agent]="mention.callName"
+                  [attr.data-agent-name]="mention.name"
+                  [attr.title]="mention.name"
+                >{{ segment.text }}</span>
+              } @else {
+                <span
+                  [class]="mentionTheme.mention"
+                  [attr.data-mention-path]="mention.relative"
+                  [attr.data-hover]="mention.relative === hoveredMention() ? 'true' : null"
+                >{{ segment.text }}</span>
+              }
             } @else {
               <span>{{ segment.text }}</span>
             }

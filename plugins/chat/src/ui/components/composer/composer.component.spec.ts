@@ -10,6 +10,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 
 import { DcfHarnessChatComposerComponent } from './composer.component';
 import { chatComposerMentionTheme, chatComposerTheme } from './theme';
+import { HARNESS_CHAT_AGENTS } from '../../tokens/agent-mentions.tokens';
 import { hasUtility } from '@harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
@@ -772,6 +773,25 @@ describe('DcfHarnessChatComposerComponent', () => {
       ]);
       expect(tokens[0]!.className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
       expect(textareaOf(fixture).className).toContain('text-transparent!');
+    });
+
+    it('marks a known agent token in the draft and shows its name', async () => {
+      const source = TestBed.inject(HARNESS_CHAT_AGENTS);
+      const dispose = source.bind(async () => [{ callName: 'reviewer', name: 'Code Reviewer' }]);
+      await source.load();
+      try {
+        const fixture = mount({ value: 'Ask @agent:reviewer and @agent:gone' });
+        const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+        expect(layer).not.toBeNull();
+        const agents = Array.from(layer.querySelectorAll<HTMLElement>('[data-mention-agent]'));
+        expect(agents.map((token) => [token.dataset['mentionAgent'], token.dataset['agentName'], token.textContent])).toEqual([
+          ['reviewer', 'Code Reviewer', '@agent:reviewer'],
+        ]);
+        expect(agents[0]!.className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
+        expect(layer.textContent).toContain('@agent:gone');
+      } finally {
+        dispose();
+      }
     });
 
     it('keeps the native selection highlight visible over the transparent textarea', () => {

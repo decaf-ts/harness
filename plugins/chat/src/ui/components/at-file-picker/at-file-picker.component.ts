@@ -1,10 +1,11 @@
 /**
  * @module harness-chat/ui/components/at-file-picker/at-file-picker.component
- * @description Presentational `@` workspace path picker for the chat composer.
- * @summary Renders the ranked candidate list above the composer with the small `at-file` header,
- * folder/file icons, active row highlight and loading/error/empty/truncated states. The host owns
+ * @description Presentational `@` workspace path and agent picker for the chat composer.
+ * @summary Renders the ranked candidates above the composer with the small `at-file` header,
+ * agent groups, folder/file icons, active row highlight and loading/error/empty/truncated states. The host owns
  * the index, ranking, active index and keyboard forwarding.
  */
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -46,12 +47,38 @@ export interface HarnessAtFileCandidate {
 }
 
 /**
- * @description `@` workspace path picker (`ngx-decaf-harness-chat-at-file-picker`).
+ * @description One agent candidate row shown by the `@` picker.
+ * @interface HarnessAtAgentCandidate
+ * @memberOf module:harness-chat/ui/components/at-file-picker/at-file-picker.component
+ */
+export interface HarnessAtAgentCandidate {
+  readonly kind: "agent";
+  readonly callName: string;
+  readonly name: string;
+  readonly description?: string;
+}
+
+/** One candidate row of the `@` picker: an agent or a workspace path. */
+export type HarnessAtMentionCandidate =
+  | HarnessAtFileCandidate
+  | HarnessAtAgentCandidate;
+
+interface PickerGroup {
+  readonly key: "agents" | "files";
+  readonly headingKey: string | null;
+  readonly offset: number;
+  readonly items: readonly HarnessAtMentionCandidate[];
+}
+
+/**
+ * @description `@` workspace path and agent picker (`ngx-decaf-harness-chat-at-file-picker`).
  * @summary Presentational panel mounted above the workspace composer while an `@` query is
- * active. Rows render a library folder/file icon and the candidate name; folders and files are
- * already ordered by the host's workspace path ranking. A folder row ends with a Browse folder
- * button that enters it without picking the row; the highlighted folder row also shows the Tab
- * hint. The component owns no I/O and emits `pick`, `navigate` (folders) and `dismiss`.
+ * active. Rows render an agent with initials, name and description, or a library folder/file
+ * icon and the candidate name; folders and files are already ordered by the host's workspace
+ * path ranking. When agents are present they form a group above the files, each with its own
+ * heading; without agents the menu stays the file list of today. A folder row ends with a Browse
+ * folder button that enters it without picking the row; the highlighted folder row also shows
+ * the Tab hint. The component owns no I/O and emits `pick`, `navigate` (folders) and `dismiss`.
  * @class DcfHarnessChatAtFilePickerComponent
  * @category HarnessChat
  */
@@ -60,7 +87,7 @@ export interface HarnessAtFileCandidate {
   selector: "ngx-decaf-harness-chat-at-file-picker",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfIconComponent, DcfTranslatePipe],
+  imports: [DcfIconComponent, DcfTranslatePipe, NgTemplateOutlet],
   templateUrl: "./at-file-picker.component.html",
   styleUrl: "./at-file-picker.component.scss",
 })
@@ -83,8 +110,8 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  /** Ranked candidate rows supplied by the host. */
-  readonly candidates = input<readonly HarnessAtFileCandidate[]>([]);
+  /** Ranked candidate rows supplied by the host; agents show first. */
+  readonly candidates = input<readonly HarnessAtMentionCandidate[]>([]);
   /** Index of the keyboard-active row. */
   readonly activeIndex = input<number>(0);
   /** Whether the workspace index is still loading. */
@@ -95,7 +122,7 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   readonly truncated = input<boolean>(false);
 
   /** Emits the candidate the user accepted. */
-  readonly pick = output<HarnessAtFileCandidate>();
+  readonly pick = output<HarnessAtMentionCandidate>();
   /** Emits the folder the user chose to navigate into. */
   readonly navigate = output<HarnessAtFileCandidate>();
   /** Emits when the user dismisses the picker. */
@@ -105,9 +132,50 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   readonly elementClass = computed(() =>
     `${this.theme.root} ${this.className()}`.trim()
   );
+  /** Agent rows, shown above the files when any exist. */
+  protected readonly agentCandidates = computed<readonly HarnessAtAgentCandidate[]>(() =>
+    this.candidates().filter(
+      (candidate): candidate is HarnessAtAgentCandidate =>
+        candidate.kind === "agent"
+    )
+  );
+  /** Workspace path rows, below the agents. */
+  protected readonly fileCandidates = computed<readonly HarnessAtFileCandidate[]>(() =>
+    this.candidates().filter(
+      (candidate): candidate is HarnessAtFileCandidate =>
+        candidate.kind !== "agent"
+    )
+  );
+  /** Groups rendered inside the listbox; files stay a plain list when there are no agents. */
+  protected readonly groups = computed<readonly PickerGroup[]>(() => {
+    const agents = this.agentCandidates();
+    const files = this.fileCandidates();
+    const groups: PickerGroup[] = [];
+    if (agents.length > 0) {
+      groups.push({
+        key: "agents",
+        headingKey: "agents.call.group",
+        offset: 0,
+        items: agents,
+      });
+    }
+    if (files.length > 0) {
+      groups.push({
+        key: "files",
+        headingKey: agents.length > 0 ? "agents.call.files" : null,
+        offset: agents.length,
+        items: files,
+      });
+    }
+    return groups;
+  });
+  /** Whether the groups carry headings and role=group wrappers. */
+  protected readonly hasAgentGroups = computed(
+    () => this.agentCandidates().length > 0
+  );
   /** Active row index clamped to the current candidate list, or `-1` when empty. */
   protected readonly safeActiveIndex = computed(() => {
-    const length = this.candidates().length;
+    const length = this.agentCandidates().length + this.fileCandidates().length;
     if (length === 0) return -1;
     return Math.min(Math.max(this.activeIndex(), 0), length - 1);
   });
@@ -143,7 +211,7 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
    * @returns {void}
    */
   pickActive(): void {
-    const candidate = this.candidates()[this.safeActiveIndex()];
+    const candidate = this.orderedCandidates()[this.safeActiveIndex()];
     if (candidate) this.choose(candidate);
   }
 
@@ -152,26 +220,26 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
    * @returns {void}
    */
   navigateActive(): void {
-    const candidate = this.candidates()[this.safeActiveIndex()];
+    const candidate = this.orderedCandidates()[this.safeActiveIndex()];
     if (candidate) this.navigateCandidate(candidate);
   }
 
   /**
    * @description Emit the accepted candidate after the panel's leave animation.
-   * @param {HarnessAtFileCandidate} candidate - the selected row.
+   * @param {HarnessAtMentionCandidate} candidate - the selected row.
    * @returns {void}
    */
-  choose(candidate: HarnessAtFileCandidate): void {
+  choose(candidate: HarnessAtMentionCandidate): void {
     this.finish(() => this.pick.emit(candidate));
   }
 
   /**
    * @description Accept a row on a single click; repeated clicks of a double click are ignored.
    * @param {MouseEvent} event - the row click event.
-   * @param {HarnessAtFileCandidate} candidate - the selected row.
+   * @param {HarnessAtMentionCandidate} candidate - the selected row.
    * @returns {void}
    */
-  rowClicked(event: MouseEvent, candidate: HarnessAtFileCandidate): void {
+  rowClicked(event: MouseEvent, candidate: HarnessAtMentionCandidate): void {
     if (event.detail > 1) return;
     this.choose(candidate);
   }
@@ -210,12 +278,36 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
 
   /**
    * @description Emit folder navigation for a directory candidate.
-   * @param {HarnessAtFileCandidate} candidate - the directory row.
+   * @param {HarnessAtMentionCandidate} candidate - the directory row.
    * @returns {void}
    */
-  navigateCandidate(candidate: HarnessAtFileCandidate): void {
+  navigateCandidate(candidate: HarnessAtMentionCandidate): void {
     if (candidate.kind !== "dir" || this.leaving()) return;
     this.navigate.emit(candidate);
+  }
+
+  /**
+   * @description Initials shown for an agent candidate.
+   * @param {string} name - Display name of the agent.
+   * @return {string} One or two uppercase initials.
+   */
+  protected initialsOf(name: string): string {
+    const words = name
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!words.length) return "–";
+    if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+    return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+  }
+
+  /**
+   * @description DOM id of a group heading.
+   * @param {string} key - Group key.
+   * @return {string} Per-instance heading id.
+   */
+  protected groupHeadingId(key: string): string {
+    return `${this.uid()}-${key}-heading`;
   }
 
   /**
@@ -236,5 +328,10 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
    */
   protected optionId(index: number): string {
     return `${this.uid()}-option-${index}`;
+  }
+
+  /** All rows in display order: agents first, then files and folders. */
+  private orderedCandidates(): readonly HarnessAtMentionCandidate[] {
+    return [...this.agentCandidates(), ...this.fileCandidates()];
   }
 }

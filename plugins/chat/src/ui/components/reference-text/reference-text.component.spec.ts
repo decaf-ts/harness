@@ -16,6 +16,7 @@ import {
 import type { ReferenceChipToken } from './reference-tokens';
 import { chatReferenceTextTheme } from './theme';
 import { AGENT_SKILL_PREVIEW_OPENER, AGENT_SKILL_TRANSPORT } from '../../tokens/agent-skill.tokens';
+import { HARNESS_CHAT_AGENTS, type HarnessChatAgentsSource } from '../../tokens/agent-mentions.tokens';
 import type { SkillCatalogEntry, SkillTransport } from '@decaf-ts/harness/shared';
 
 let dark = signal(false);
@@ -253,6 +254,44 @@ describe('DcfHarnessChatReferenceTextComponent', () => {
     const host = element(fixture);
     for (const slot of ['root', 'run', 'link', 'linkAction', 'chip', 'skill', 'label'] as const)
       expectSlotRendered(host, chatReferenceTextTheme[slot], slot);
+  });
+
+  it('C67 marks a known agent in the message and leaves an unknown one as text', async () => {
+    const source: HarnessChatAgentsSource = {
+      agents: signal([{ callName: 'reviewer', name: 'Code Reviewer', description: 'Reviews changes' }]).asReadonly(),
+      loaded: signal(true).asReadonly(),
+      load: vi.fn(async () => [{ callName: 'reviewer', name: 'Code Reviewer', description: 'Reviews changes' }]),
+      bind: vi.fn(() => () => undefined),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessChatReferenceTextComponent],
+      providers: [
+        provideTranslateService(),
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: dark,
+            toggleClass: (host: ElementRef<HTMLElement>, name: string, value: boolean) =>
+              host.nativeElement.classList.toggle(name, value),
+          },
+        },
+        { provide: HARNESS_CHAT_AGENTS, useValue: source },
+      ],
+    });
+    const fixture = mount({ text: 'Ask @agent:reviewer and @agent:gone.' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('[data-reference-kind="agent"]')).not.toBeNull();
+    });
+    const host = element(fixture);
+    const known = host.querySelector<HTMLElement>('[data-reference-kind="agent"]')!;
+    expect(known.textContent?.trim()).toBe('Code Reviewer');
+    expect(known.getAttribute('title')).toBe('@agent:reviewer');
+    expect(known.getAttribute('data-agent-call-name')).toBe('reviewer');
+    expect(host.querySelector('[data-agent-call-name="gone"]')).toBeNull();
+    expect(host.textContent).toContain('@agent:gone');
+    expect(host.textContent).toContain('Code Reviewer');
   });
 
   it('[C18] makes a known skill with a path a button that asks the opener for the preview', async () => {

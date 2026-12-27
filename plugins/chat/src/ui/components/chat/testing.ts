@@ -3,7 +3,7 @@
  * @description A chat on the screen with a host written for the tests of the chat plugin.
  * @summary Imported only by specs: it takes the `vi` of the running test, so it holds no test dependency.
  */
-import { computed, ElementRef, signal } from '@angular/core';
+import { computed, ElementRef, signal, type Provider } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -70,7 +70,7 @@ export function fakeHost(fn: typeof Vi.fn) {
 }
 
 /** Configures the test module and renders one chat bound to a {@link fakeHost}. */
-export async function setupChat(options: { fn: typeof Vi.fn; host?: (host: ReturnType<typeof fakeHost>) => void; commands?: any[] }) {
+export async function setupChat(options: { fn: typeof Vi.fn; host?: (host: ReturnType<typeof fakeHost>) => void; commands?: any[]; providers?: readonly Provider[] }) {
   const { fn } = options;
   const host = fakeHost(fn);
   options.host?.(host);
@@ -116,6 +116,7 @@ export async function setupChat(options: { fn: typeof Vi.fn; host?: (host: Retur
             element.nativeElement.classList.toggle(name, enabled),
         },
       },
+      ...(options.providers ?? []),
     ],
   });
   const fixtures: ComponentFixture<DcfHarnessChatComponent>[] = [];

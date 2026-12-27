@@ -47,7 +47,8 @@ kind icon, label, target and, right after the text, a chevron that rotates when 
 `ngx-decaf-card` named by `aria-controls`, with the title on top and monospace text blocks (`chatBlock`) that
 scroll inside a bounded height, chosen by `chatToolKind`: shell commands show the command and then the output,
 edit tools show the path and `+N -M` counts and then the removed and added lines, and every other tool (subagent
-calls included, whose line shows agent name, task and status) shows formatted `Arguments` and then `Result` JSON
+calls included, whose line shows the agent name from the tool result when present, else the input label, then
+the task and status) shows formatted `Arguments` and then `Result` JSON
 through `formatToolValue`. A `todo_write` or `todo_read` call that ended well shows its list as a table
 (`../plan-table`) in place of the title and the JSON; while it runs, when it fails or when the list cannot be read
 whole, the JSON stays. A failed call shows its error in the danger colour at the bottom of the card. Edit

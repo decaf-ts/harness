@@ -23,8 +23,8 @@
     </p>
   }
 
-  @if (candidates().length) {
-    <ul
+  @if (safeActiveIndex() >= 0) {
+    <div
       [id]="listId()"
       [class]="theme.list"
       role="listbox"
@@ -32,48 +32,39 @@
       [attr.aria-label]="'harness.atFile.aria' | translate"
       [attr.aria-activedescendant]="activeOptionId()"
     >
-      @for (candidate of candidates(); track candidate.relative; let index = $index) {
-        <li
-          [id]="optionId(index)"
-          [class]="rowClass(index)"
-          role="option"
-          [attr.aria-selected]="index === safeActiveIndex()"
-          tabindex="-1"
-          [attr.data-testid]="'harness-at-file-picker-option-' + index"
-          [attr.data-kind]="candidate.kind"
-          [attr.title]="candidate.description || candidate.relative"
-          (mousedown)="$event.preventDefault()"
-          (click)="rowClicked($event, candidate)"
-        >
-          <ngx-decaf-icon
-            [class]="theme.icon"
-            [name]="candidate.kind === 'dir' ? 'folder' : 'file'"
-            [size]="14"
+      @if (hasAgentGroups()) {
+        @for (group of groups(); track group.key) {
+          <div
+            [class]="theme.group"
+            role="group"
+            [attr.aria-labelledby]="groupHeadingId(group.key)"
+            [attr.data-testid]="'harness-at-file-picker-' + group.key + '-group'"
+          >
+            @if (group.headingKey) {
+              <div
+                [id]="groupHeadingId(group.key)"
+                [class]="theme.groupHeading"
+                role="presentation"
+                [attr.data-testid]="'harness-at-file-picker-' + group.key + '-heading'"
+              >{{ group.headingKey | translate }}</div>
+            }
+            @for (candidate of group.items; track $index; let i = $index) {
+              <ng-container
+                [ngTemplateOutlet]="row"
+                [ngTemplateOutletContext]="{ $implicit: candidate, index: group.offset + i }"
+              />
+            }
+          </div>
+        }
+      } @else {
+        @for (candidate of fileCandidates(); track $index; let index = $index) {
+          <ng-container
+            [ngTemplateOutlet]="row"
+            [ngTemplateOutletContext]="{ $implicit: candidate, index: index }"
           />
-          <span [class]="theme.name">{{ candidate.name }}</span>
-          @if (candidate.kind === 'dir') {
-            <span [class]="theme.trailing">
-              @if (index === safeActiveIndex()) {
-                <span [class]="theme.drillHintText" aria-hidden="true">{{ 'harness.atFile.drill.hint' | translate }}</span>
-                <kbd [class]="theme.drillHint" aria-hidden="true">{{ 'harness.atFile.drill.key' | translate }}</kbd>
-              }
-              <button
-                type="button"
-                [class]="theme.drill"
-                [attr.aria-label]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
-                [attr.title]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
-                tabindex="-1"
-                [attr.data-testid]="'harness-at-file-picker-browse-' + index"
-                (mousedown)="$event.preventDefault(); $event.stopPropagation()"
-                (click)="browse(candidate, $event)"
-              >
-                <ngx-decaf-icon name="chevron-right" [size]="12" aria-hidden="true" />
-              </button>
-            </span>
-          }
-        </li>
+        }
       }
-    </ul>
+    </div>
   } @else if (!loading() && !error()) {
     <p [class]="theme.empty" role="status" data-testid="harness-at-file-picker-empty" [animate.enter]="theme.stateEnter">
       {{ 'harness.atFile.empty' | translate }}
@@ -85,5 +76,57 @@
       {{ 'harness.atFile.truncated' | translate }}
     </p>
   }
+
+  <ng-template #row let-candidate let-index="index">
+    <div
+      [id]="optionId(index)"
+      [class]="rowClass(index)"
+      role="option"
+      [attr.aria-selected]="index === safeActiveIndex()"
+      tabindex="-1"
+      [attr.data-testid]="'harness-at-file-picker-option-' + index"
+      [attr.data-kind]="candidate.kind"
+      [attr.title]="candidate.description || (candidate.kind === 'agent' ? candidate.name : candidate.relative)"
+      (mousedown)="$event.preventDefault()"
+      (click)="rowClicked($event, candidate)"
+    >
+      @if (candidate.kind === 'agent') {
+        <span [class]="theme.initials" aria-hidden="true">{{ initialsOf(candidate.name) }}</span>
+        <span [class]="theme.agentText">
+          <span [class]="theme.name" data-slot="name">{{ candidate.name }}</span>
+          @if (candidate.description) {
+            <span [class]="theme.description" data-slot="description">{{ candidate.description }}</span>
+          }
+        </span>
+      } @else {
+        <ngx-decaf-icon
+          [class]="theme.icon"
+          [name]="candidate.kind === 'dir' ? 'folder' : 'file'"
+          [size]="14"
+        />
+        <span [class]="theme.name">{{ candidate.name }}</span>
+        @if (candidate.kind === 'dir') {
+          <span [class]="theme.trailing">
+            @if (index === safeActiveIndex()) {
+              <span [class]="theme.drillHintText" aria-hidden="true">{{ 'harness.atFile.drill.hint' | translate }}</span>
+              <kbd [class]="theme.drillHint" aria-hidden="true">{{ 'harness.atFile.drill.key' | translate }}</kbd>
+            }
+            <button
+              type="button"
+              [class]="theme.drill"
+              [attr.aria-label]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
+              [attr.title]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
+              tabindex="-1"
+              [attr.data-testid]="'harness-at-file-picker-browse-' + index"
+              (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+              (click)="browse(candidate, $event)"
+            >
+              <ngx-decaf-icon name="chevron-right" [size]="12" aria-hidden="true" />
+            </button>
+          </span>
+        }
+      }
+    </div>
+  </ng-template>
 </section>
 }

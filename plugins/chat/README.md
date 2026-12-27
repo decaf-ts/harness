@@ -6,7 +6,8 @@ The chat of the harness. Always on: with it off the Workspace page is empty, so 
 - `src/backend/` - the catalogue entry of the skill source panel only: the plugin keeps nothing on the server and serves no route.
 - `src/ui/` - the Angular side: the chat (`ngx-decaf-harness-chat`, `components/chat/README.md`), its parts, services
   and tokens. `@decaf-ts/harness-chat/ui` for the components, `.../ui/shell` for what the application needs at start
-  (`ChatPlugin`, `provideHarnessChat`).
+  (`ChatPlugin`, `provideHarnessChat`, `HARNESS_CHAT_AGENTS`). The agents plugin binds its callable agents to the
+  `HARNESS_CHAT_AGENTS` source; without a bound loader the source stays empty.
 
 ## Manifest
 

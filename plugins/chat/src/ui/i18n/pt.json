@@ -91,6 +91,12 @@
       }
     }
   },
+  "agents": {
+    "call": {
+      "group": "Agentes",
+      "files": "Ficheiros"
+    }
+  },
   "harness": {
     "chat": {
       "plan": {

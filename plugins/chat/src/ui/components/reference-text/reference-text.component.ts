@@ -23,17 +23,19 @@ import type { IChatReferenceTextTheme } from './theme';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessSkillPreviewService } from '../../services/harness-skill-preview.service';
 import { DcfHarnessComposerInsertService, HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
-import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } from './reference-tokens';
+import { parseReferenceTokens, resolveAgentReferences, type ReferenceChipToken, type ReferenceToken } from './reference-tokens';
+import { HARNESS_CHAT_AGENTS } from '../../tokens/agent-mentions.tokens';
 
 /**
- * @description Render user-authored text with inline file, folder and skill references
+ * @description Render user-authored text with inline file, folder, agent and skill references
  * @summary Splits a user message into plain text runs and reference links. A
  * `@relative/path` or `@folder/` mention is drawn as the typed coloured link (quoted
  * `@"my docs/a.md"` keeps its quotes), in the message font and the brand-primary shade
- * token, with no pill, border or icon; a long path wraps. A file mention is a library
- * button that opens the file in the Files tab through the composer insert service,
- * with hover underline and a visible focus ring; Enter and Space open it once (the native
- * click is cancelled); a folder mention stays coloured text.
+ * token, with no pill, border or icon; a long path wraps. A known `@agent:<call name>`
+ * from `HARNESS_CHAT_AGENTS` shows the agent display name; an unknown agent stays raw
+ * text. A file mention is a library button that opens the file in the Files tab through
+ * the composer insert service, with hover underline and a visible focus ring; Enter and
+ * Space open it once (the native click is cancelled); a folder mention stays coloured text.
  * A `/skill` token keeps the existing pill: a skill whose exact name is a catalog skill
  * with a path, when the `AGENT_SKILL_TRANSPORT` and `AGENT_SKILL_PREVIEW_OPENER` tokens
  * are provided, is an `ngx-decaf-button` (a native button) that asks the shell to open
@@ -62,6 +64,7 @@ export class DcfHarnessChatReferenceTextComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly skillPreview = inject(DcfHarnessSkillPreviewService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService, { optional: true });
+  private readonly agentSource = inject(HARNESS_CHAT_AGENTS, { optional: true });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -88,13 +91,23 @@ export class DcfHarnessChatReferenceTextComponent implements IDecafComponent {
         }
       }
     });
+    effect(() => {
+      const text = this.text();
+      if (!text.includes('@agent:') || !this.agentSource || this.agentSource.loaded()) return;
+      void this.agentSource.load().catch(() => undefined);
+    });
   }
 
   /** User-authored text to split into text runs and reference chips. */
   readonly text = input<string>('');
 
-  /** Parsed text/reference segments. */
-  readonly tokens = computed<ReferenceToken[]>(() => parseReferenceTokens(this.text()));
+  /** Parsed text/reference segments with known agents resolved to their display names. */
+  readonly tokens = computed<ReferenceToken[]>(() => {
+    const agents = new Map(
+      (this.agentSource?.agents() ?? []).map((agent) => [agent.callName, agent])
+    );
+    return resolveAgentReferences(parseReferenceTokens(this.text()), agents);
+  });
 
   /** Narrows a token to its chip shape for the template. */
   asReference(token: ReferenceToken): ReferenceChipToken {

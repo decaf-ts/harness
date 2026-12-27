@@ -269,6 +269,16 @@ the Files tab Add to chat action, the draft parser and the server mention expans
 quote or a control character are left out of the `@` menu (`canMentionPath`). The picker host spans
 the chat column (`w-full max-w-[var(--dcf-chat-width,768px)]`) so Browse stays reachable at 390 px.
 
+The same `@` menu shows the callable agents above the files, filtered by call name, name and
+description, under the heading Agents (`agents.call.group`) and the heading Files (`agents.call.files`);
+with no agents or a failed list the menu is the files list of today, and with Files off the agents stay.
+Agents come from `HARNESS_CHAT_AGENTS`, whose root source the agents plugin binds while it is on; without
+it the source is empty. Choosing an agent writes `@agent:<call name> `; the known token is marked in the
+draft and sent message with the agent name (an unknown or removed agent stays plain text), and a delegated
+`subagent_spawn` row takes the agent name from the tool result when present. In a conversation whose
+selected model belongs to a provider with `ownTools: true` (`GET /ai/providers`), the Agents group is left
+out. Pasting an `@agent:` token carries the pasted-mention marker and stays plain, as a pasted path does.
+
 Chips in the composer row are only attachments: files and images of the + button, paste and drop,
 Files tab Add to chat and quotes (`ComposerReference`). A chip's X removes only that attachment and
 never changes the text; the text never creates, removes or renames a chip. The same file can be

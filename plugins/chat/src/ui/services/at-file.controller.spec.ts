@@ -2,9 +2,32 @@
  * @module harness-chat/ui/services/at-file.controller.spec
  * @summary The `@` file search of the composer on a chat with a host written in the test.
  */
+import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessComposerInsertService, HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
 import { setupChat } from '../components/chat/testing';
+import { HARNESS_CHAT_AGENTS, type HarnessChatAgent, type HarnessChatAgentsSource } from '../tokens/agent-mentions.tokens';
+
+const agents: HarnessChatAgent[] = [
+  { callName: 'reviewer', name: 'Reviewer', description: 'Reviews changes' },
+  { callName: 'ops-helper', name: 'Ops Helper', description: 'Handles operations' },
+];
+
+function agentSource(list: readonly HarnessChatAgent[] = agents, fails = false): HarnessChatAgentsSource {
+  const current = signal<readonly HarnessChatAgent[]>([]);
+  const loaded = signal(false);
+  return {
+    agents: current.asReadonly(),
+    loaded: loaded.asReadonly(),
+    load: vi.fn(async () => {
+      if (fails) throw new Error('agents unavailable');
+      current.set(list);
+      loaded.set(true);
+      return list;
+    }),
+    bind: vi.fn(() => () => undefined),
+  };
+}
 
 describe('DcfHarnessChatAtFileController', () => {
   let chat: Awaited<ReturnType<typeof setupChat>>;
@@ -30,6 +53,150 @@ describe('DcfHarnessChatAtFileController', () => {
   });
 
   afterEach(() => chat.destroy());
+
+  it('C66 offers the agents above the files', async () => {
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: agentSource() }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [
+            { relative: 'a.ts', kind: 'file', name: 'a.ts' },
+            { relative: 'ops.ts', kind: 'file', name: 'ops.ts' },
+          ],
+          truncated: false,
+        });
+      },
+    });
+    const rows = () =>
+      Array.from(chat.root().querySelectorAll<HTMLElement>('[role="option"]')).map((row) => ({
+        kind: row.dataset['kind'],
+        name: row.textContent?.trim() ?? '',
+      }));
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(rows().length).toBeGreaterThan(0);
+    });
+    expect(rows().slice(0, 2).map((row) => row.kind)).toEqual(['agent', 'agent']);
+    expect(rows().slice(2).every((row) => row.kind !== 'agent')).toBe(true);
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker-agents-heading"]')).not.toBeNull();
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker-files-heading"]')).not.toBeNull();
+
+    chat.type('@rev');
+    await chat.flush();
+    await chat.flush();
+    expect(rows().map((row) => row.kind)).toEqual(['agent']);
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@agent:reviewer ');
+    });
+
+    chat.type('@ops');
+    await chat.flush();
+    await chat.flush();
+    chat.key('Tab');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@agent:ops-helper ');
+    });
+
+    chat.type('@rev');
+    await chat.flush();
+    await chat.flush();
+    chat.root().querySelector<HTMLElement>('[role="option"][data-kind="agent"]')!.click();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@agent:reviewer ');
+    });
+  });
+
+  it('C66 keeps the agents when the files are off and keeps files alone without agents', async () => {
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: agentSource() }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: false });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.root().querySelector('[data-testid="harness-at-file-picker-agents-heading"]')).not.toBeNull();
+    });
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker-files-heading"]')).toBeNull();
+    expect(chat.host.loadFileIndex).not.toHaveBeenCalled();
+
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [{ provide: HARNESS_CHAT_AGENTS, useValue: agentSource(agents, true) }],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [{ relative: 'a.ts', kind: 'file', name: 'a.ts' }],
+          truncated: false,
+        });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.root().querySelector('[data-kind="file"]')).not.toBeNull();
+    });
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker-agents-heading"]')).toBeNull();
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker-files-heading"]')).toBeNull();
+    expect(chat.root().querySelector('[data-kind="agent"]')).toBeNull();
+  });
+
+  it('C68 no agents for a program with its own tools', async () => {
+    chat.destroy();
+    chat = await setupChat({
+      fn: vi.fn,
+      providers: [
+        { provide: HARNESS_CHAT_AGENTS, useValue: agentSource() },
+        {
+          provide: HARNESS_PROVIDERS_API,
+          useValue: {
+            aiProviders: vi.fn(async () => [
+              { id: 'claude-cli', label: 'Claude Code', models: ['model'], ownTools: true },
+            ]),
+            providerDefault: vi.fn(async () => null),
+            setProviderDefault: vi.fn(),
+          },
+        },
+      ],
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockResolvedValue({
+          files: [{ relative: 'a.ts', kind: 'file', name: 'a.ts' }],
+          truncated: false,
+        });
+        host.selectedModel.set({ id: 'model', name: 'model', providerId: 'claude-cli', provider: 'Claude Code' });
+      },
+    });
+    await chat.flush();
+    await chat.flush();
+    chat.type('@');
+    await chat.flush();
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.root().querySelector('[data-kind="file"]')).not.toBeNull();
+    });
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker-agents-heading"]')).toBeNull();
+    expect(chat.root().querySelector('[data-kind="agent"]')).toBeNull();
+  });
 
   it('C30 the file search works with the keyboard', async () => {
     chat.type('@');

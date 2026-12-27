@@ -1,12 +1,24 @@
 /**
  * @module harness-chat/ui/services/at-file.controller
- * @description The `@path` mentions of the composer: the file search, its keys and the pasted tokens.
+ * @description The `@` mentions of the composer: the agents above the files, their keys and the pasted tokens.
  */
-import { ElementRef, computed, effect, inject, signal, type WritableSignal } from "@angular/core";
+import { ElementRef, computed, effect, inject, signal, untracked, type WritableSignal } from "@angular/core";
 import { DcfHarnessChatComposerComponent } from "../components/composer/composer.component";
-import { MAX_CANDIDATES, activeAtQuery, candidateRows, mentionDrillToken, protectPastedMentions, rankEntries } from "@decaf-ts/harness-core/ui/common";
+import {
+  HARNESS_PROVIDERS_API,
+  MAX_CANDIDATES,
+  activeAtQuery,
+  candidateRows,
+  mentionDrillToken,
+  protectPastedMentions,
+  rankEntries,
+} from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessChatAtFilePickerComponent } from "../components/at-file-picker/at-file-picker.component";
-import type { HarnessAtFileCandidate } from "../components/at-file-picker/at-file-picker.component";
+import type {
+  HarnessAtAgentCandidate,
+  HarnessAtFileCandidate,
+  HarnessAtMentionCandidate,
+} from "../components/at-file-picker/at-file-picker.component";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "@decaf-ts/harness-core/ui/common";
 import { errorMessageOf } from "../helpers/error-message";
 import {
@@ -16,6 +28,10 @@ import {
 } from "../helpers/draft-mentions";
 import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessChatHost } from "../components/chat/host";
+import {
+  HARNESS_CHAT_AGENTS,
+  type HarnessChatAgent,
+} from "../tokens/agent-mentions.tokens";
 
 /** The parts of the chat the file mentions read and write. */
 export interface AtFileView {
@@ -28,11 +44,13 @@ export interface AtFileView {
 }
 
 /**
- * @description State and actions of the `@` file search of one chat
+ * @description State and actions of the `@` menu of one chat: the agents above the files, their keys and pasted tokens
  * @class DcfHarnessChatAtFileController
  */
 export class DcfHarnessChatAtFileController {
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private readonly agentSource = inject(HARNESS_CHAT_AGENTS, { optional: true });
+  private readonly providersApi = inject(HARNESS_PROVIDERS_API, { optional: true });
   private readonly host = () => this.view.host();
   private readonly composer = () => this.view.composer();
   private readonly picker = () => this.view.picker();
@@ -44,7 +62,22 @@ export class DcfHarnessChatAtFileController {
   }
 
   /** Whether the Files plugin is enabled and its settings allow `@path` mentions. */
-  readonly atFileEnabled = signal(false);
+  private readonly filesEnabled = signal(false);
+  /** Callable agents from the chat source; empty until the agents plugin binds and loads one. */
+  private readonly agents = computed<readonly HarnessChatAgent[]>(
+    () => this.agentSource?.agents() ?? []
+  );
+  private agentsPending: Promise<void> | null = null;
+  /** Providers whose models run their own tools; the Agents group stays out there. */
+  private readonly ownToolsProviders = signal<ReadonlySet<string>>(new Set());
+  private readonly ownTools = computed(() => {
+    const providerId = this.host().selectedModel()?.providerId;
+    return !!providerId && this.ownToolsProviders().has(providerId);
+  });
+  /** Whether the `@` menu has paths or agents to offer. */
+  readonly atFileEnabled = computed(
+    () => this.filesEnabled() || (!this.ownTools() && this.agents().length > 0)
+  );
   /** Whether pasted `@` tokens stay plain text. */
   readonly ignorePastedMentions = signal(true);
   /** Active `@` query without the leading `@`, or `null` when the picker is closed. */
@@ -63,25 +96,49 @@ export class DcfHarnessChatAtFileController {
   readonly pickerListId = computed(() => this.picker()?.listId() ?? null);
   /** Id of the active picker option while it is mounted. */
   readonly activeOptionId = computed(() => this.picker()?.activeOptionId() ?? null);
-  /** Ranked and display-ready candidates for the active query. */
-  readonly atCandidates = computed<readonly HarnessAtFileCandidate[]>(
-    () => {
-      const query = this.atQuery();
-      if (query === null) return [];
-      return candidateRows(
-        rankEntries(
-          this.atEntries().filter((entry) => canMentionPath(entry.relative)),
-          query,
-          MAX_CANDIDATES
-        )
-      ).map((row) => ({
-        relative: row.entry.relative,
-        kind: row.kind,
-        name: row.name,
-        ...(row.description ? { description: row.description } : {}),
+  /** Agent candidates matching the active query, above the files. */
+  private readonly agentCandidates = computed<readonly HarnessAtAgentCandidate[]>(() => {
+    const query = this.atQuery();
+    if (query === null || this.ownTools()) return [];
+    const needle = query.trim().toLowerCase().replace(/^agent:/, "");
+    return this.agents()
+      .filter((agent) => {
+        if (!needle) return true;
+        return (
+          agent.callName.toLowerCase().includes(needle) ||
+          agent.name.toLowerCase().includes(needle) ||
+          (agent.description ?? "").toLowerCase().includes(needle)
+        );
+      })
+      .map((agent) => ({
+        kind: "agent" as const,
+        callName: agent.callName,
+        name: agent.name,
+        ...(agent.description ? { description: agent.description } : {}),
       }));
-    }
-  );
+  });
+  /** File and folder candidates matching the active query. */
+  private readonly fileCandidates = computed<readonly HarnessAtFileCandidate[]>(() => {
+    const query = this.atQuery();
+    if (query === null || !this.filesEnabled()) return [];
+    return candidateRows(
+      rankEntries(
+        this.atEntries().filter((entry) => canMentionPath(entry.relative)),
+        query,
+        MAX_CANDIDATES
+      )
+    ).map((row) => ({
+      relative: row.entry.relative,
+      kind: row.kind,
+      name: row.name,
+      ...(row.description ? { description: row.description } : {}),
+    }));
+  });
+  /** Ranked and display-ready candidates for the active query, agents above files. */
+  readonly atCandidates = computed<readonly HarnessAtMentionCandidate[]>(() => [
+    ...this.agentCandidates(),
+    ...this.fileCandidates(),
+  ]);
   /** Paths picked or entered from the `@` menu, kept when the index is truncated. */
   private readonly picked = signal<ReadonlyMap<string, "file" | "dir">>(new Map());
   /** Known workspace paths, from the loaded index and the menu picks. */
@@ -96,12 +153,13 @@ export class DcfHarnessChatAtFileController {
   private loadedIndexKey: string | null = null;
   private pendingIndexKey: string | null = null;
   private indexPromise: Promise<void> | null = null;
-  /** Tracks the active `@` query and lazily loads the workspace index. */
+  /** Tracks the active `@` query and lazily loads the agents and the workspace index. */
   handleAtQuery(query: string | null): void {
     this.atQuery.set(query);
     this.atActiveIndex.set(0);
-    if (query !== null && this.atFileEnabled()) {
-      void this.loadIndex();
+    if (query !== null) {
+      if (this.filesEnabled()) void this.loadIndex();
+      if (this.agentSource && !this.agentSource.loaded()) void this.loadAgents();
     }
   }
   /** Moves the active picker row with wrap-around. */
@@ -120,15 +178,19 @@ export class DcfHarnessChatAtFileController {
     this.atQuery.set(null);
     this.atActiveIndex.set(0);
   }
-  /** Inserts the picked reference into the composer draft and closes the picker. */
-  handlePick(candidate: HarnessAtFileCandidate): void {
-    this.rememberPick(candidate);
-    this.composer()?.acceptAtFileReference(candidate.relative, candidate.kind);
+  /** Inserts the picked agent or reference into the composer draft and closes the picker. */
+  handlePick(candidate: HarnessAtMentionCandidate): void {
+    if (candidate.kind === "agent") {
+      this.composer()?.acceptAtAgentReference(candidate.callName);
+    } else {
+      this.rememberPick(candidate);
+      this.composer()?.acceptAtFileReference(candidate.relative, candidate.kind);
+    }
     this.atQuery.set(null);
     this.atActiveIndex.set(0);
   }
   /** Replaces the active token with the drilled folder spelling (`@relative/`, or `@"relative/` with the quote left open while typing inside) and keeps the picker open. */
-  handleNavigate(candidate: HarnessAtFileCandidate): void {
+  handleNavigate(candidate: HarnessAtMentionCandidate): void {
     if (candidate.kind !== "dir") return;
     this.rememberPick(candidate);
     const textarea = this.textareaElement();
@@ -225,19 +287,58 @@ export class DcfHarnessChatAtFileController {
     event.preventDefault();
     this.composer()?.insertAtCursor(protectedText);
   }
-  /** Resolves plugin availability and the files settings enabled flag. */
+  /** Resolves the files availability and the files settings enabled flag. */
   async loadAtFileAvailability(): Promise<void> {
+    await Promise.all([
+      this.loadFileAvailability(),
+      this.loadAgents(),
+      this.loadOwnToolsProviders(),
+    ]);
+  }
+  private async loadFileAvailability(): Promise<void> {
     try {
       const settings = await this.host().loadFileSettings();
       const enabled = settings !== null && settings.enabled !== false;
       this.ignorePastedMentions.set(settings?.ignorePastedMentions !== false);
-      this.atFileEnabled.set(enabled);
-      if (!enabled) {
+      this.filesEnabled.set(enabled);
+      if (!enabled && !this.atFileEnabled()) {
         this.atQuery.set(null);
         this.atActiveIndex.set(0);
       }
     } catch {
-      this.atFileEnabled.set(false);
+      this.filesEnabled.set(false);
+    }
+  }
+  /** Loads the callable agents through the source the agents plugin binds. */
+  private loadAgents(): Promise<void> {
+    const source = this.agentSource;
+    if (!source || source.loaded()) return Promise.resolve();
+    if (this.agentsPending) return this.agentsPending;
+    const pending = source
+      .load()
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.agentsPending === pending) this.agentsPending = null;
+      });
+    this.agentsPending = pending;
+    return pending;
+  }
+  /** Reads which providers run their own tools, so their conversations hide the Agents group. */
+  private async loadOwnToolsProviders(): Promise<void> {
+    const api = this.providersApi;
+    if (!api) return;
+    try {
+      const providers = await api.aiProviders();
+      this.ownToolsProviders.set(
+        new Set(
+          providers
+            .filter((provider) => provider.ownTools === true)
+            .map((provider) => provider.id)
+        )
+      );
+    } catch {
+      this.ownToolsProviders.set(new Set());
     }
   }
   /** Loads the workspace index once per session and retries after a failed request. */
@@ -285,7 +386,7 @@ export class DcfHarnessChatAtFileController {
       return this.host().loadFileIndex();
     }
   }
-  private activeCandidate(): HarnessAtFileCandidate | null {
+  private activeCandidate(): HarnessAtMentionCandidate | null {
     const candidates = this.atCandidates();
     if (candidates.length === 0) return null;
     const index = Math.min(
@@ -303,12 +404,16 @@ export class DcfHarnessChatAtFileController {
   /** @param {AtFileView} view - the parts of the chat the mentions read and write. */
   constructor(private readonly view: AtFileView) {
     effect(() => {
-      const enabled = this.atFileEnabled();
+      const source = this.agentSource;
+      const loaded = source?.loaded() ?? true;
       const draft = this.draft();
-      const key = this.sessionKey();
-      if (!enabled || !draft.includes("@")) return;
-      if (this.loadedIndexKey === key) return;
-      void this.loadIndex();
+      untracked(() => {
+        if (source && !loaded) void this.loadAgents();
+        if (!draft.includes("@") || !this.filesEnabled()) return;
+        const key = this.sessionKey();
+        if (this.loadedIndexKey === key) return;
+        void this.loadIndex();
+      });
     });
   }
 }

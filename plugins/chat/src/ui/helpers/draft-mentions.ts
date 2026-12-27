@@ -19,8 +19,16 @@ export interface KnownDraftPath {
   readonly kind: "file" | "dir";
 }
 
+/** One known agent that can be mentioned by its call name. */
+export interface KnownDraftAgent {
+  /** Call name written after `@agent:`. */
+  readonly callName: string;
+  /** Display name shown in the picker and the message. */
+  readonly name: string;
+}
+
 /** One `@path` token of the draft that resolves to a known workspace path. */
-export interface DraftMention {
+export interface DraftPathMention {
   /** Workspace-relative path without the leading `@` or trailing slash. */
   readonly relative: string;
   /** Kind of the known path. */
@@ -33,11 +41,30 @@ export interface DraftMention {
   readonly raw: string;
 }
 
+/** One `@agent:` token of the draft that resolves to a known agent. */
+export interface DraftAgentMention {
+  /** Call name after `@agent:`. */
+  readonly callName: string;
+  /** Display name of the agent. */
+  readonly name: string;
+  /** Discriminator of an agent mention. */
+  readonly kind: "agent";
+  /** Inclusive start offset of the token in the draft. */
+  readonly start: number;
+  /** Exclusive end offset of the token in the draft. */
+  readonly end: number;
+  /** Original spelling, `@agent:<call name>`. */
+  readonly raw: string;
+}
+
+/** One known mention of a draft: a path or an agent. */
+export type DraftMention = DraftPathMention | DraftAgentMention;
+
 /** One segment of the draft rendered in the highlight layer. */
 export interface DraftSegment {
   /** Literal text of the segment. */
   readonly text: string;
-  /** Known path when the segment is a mention; absent for plain text. */
+  /** Known mention when the segment is highlighted; absent for plain text. */
   readonly mention?: DraftMention;
 }
 
@@ -63,22 +90,48 @@ export function knownPathMap(entries: readonly KnownDraftPath[]): ReadonlyMap<st
   return new Map(entries.map((entry) => [entry.relative, entry.kind]));
 }
 
+/** Build a lookup map from known agents by call name. */
+export function knownAgentMap(entries: readonly KnownDraftAgent[]): ReadonlyMap<string, KnownDraftAgent> {
+  return new Map(entries.map((entry) => [entry.callName, entry]));
+}
+
 /**
- * @description Find every draft `@path` token that resolves to a known workspace path
+ * @description Find every draft `@path` or `@agent:` token that resolves to a known target
  * @summary Keeps duplicate occurrences so a removal can drop every mention of one path. A token
  * with a trailing slash resolves only to a folder; a token without one resolves to a file or folder.
- * `@path` tokens typed by hand to an unknown path are left as plain text.
+ * `@agent:<call name>` resolves only to a known agent; an unknown or pasted token stays plain text.
  * @param {string} text - Draft or message text.
  * @param {ReadonlyMap<string, "file" | "dir">} known - Workspace-relative paths available.
+ * @param {ReadonlyMap<string, KnownDraftAgent>} [agents] - Agents available by call name.
  * @returns {DraftMention[]} Mentions in source order, including duplicates.
  * @function scanDraftMentions
  */
 export function scanDraftMentions(
   text: string,
-  known: ReadonlyMap<string, "file" | "dir">
+  known: ReadonlyMap<string, "file" | "dir">,
+  agents?: ReadonlyMap<string, KnownDraftAgent>
 ): DraftMention[] {
   const out: DraftMention[] = [];
   for (const lexeme of scanMentionLexemes(text)) {
+    if (!lexeme.quoted && agents) {
+      const value = stripMentionPunctuation(lexeme.value);
+      if (value.startsWith("agent:")) {
+        const callName = value.slice("agent:".length);
+        const agent = callName.length > 0 ? agents.get(callName) : undefined;
+        if (agent) {
+          const raw = `@agent:${callName}`;
+          out.push({
+            callName,
+            name: agent.name,
+            kind: "agent",
+            start: lexeme.start,
+            end: lexeme.start + raw.length,
+            raw,
+          });
+          continue;
+        }
+      }
+    }
     for (const candidate of draftMentionCandidates(lexeme)) {
       const kind = known.get(candidate.relative);
       if (kind === undefined) continue;

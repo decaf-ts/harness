@@ -3,9 +3,9 @@
 ## What it is
 
 `DcfHarnessChatReferenceTextComponent` (`ngx-decaf-harness-chat-reference-text`) renders user-authored text with
-inline file, folder and skill references: `@relative/path` and `@folder/` become the typed coloured
+inline file, folder, agent and skill references: `@relative/path` and `@folder/` become the typed coloured
 link (the same `@path` spelling the message box draws, quoted `@"my docs/a.md"` with its quotes),
-and `/skill` stays a skill pill, while the surrounding prose stays as plain text runs. A file link
+`@agent:<call name>` of a known agent shows its display name, and `/skill` stays a skill pill, while the surrounding prose stays as plain text runs. A file link
 uses `--dcf-harness-color-brand-primary-shade` in the message font, with no box, border, padding,
 icon or monospace type; a long path breaks and wraps. A folder mention stays coloured text. A file
 mention is a library button (`ngx-decaf-button`, native `<button>` inside): click and keyboard open the file in the Files tab through the file
@@ -13,7 +13,8 @@ opener registered on `DcfHarnessComposerInsertService` (optional; no opener make
 hover underline and a visible focus ring. A skill pill whose exact name is a catalog skill with a
 source path, when the `AGENT_SKILL_TRANSPORT` and `AGENT_SKILL_PREVIEW_OPENER` tokens are provided,
 is a real button that opens the skill source preview; every other skill pill is a plain label. The
-module is part of `@decaf-ts/harness-chat/ui` and is the renderer used by the chat message and the
+known agents come from `HARNESS_CHAT_AGENTS` (the agents plugin binds it); an old message whose agent
+is gone renders the raw `@agent:<call name>` text. The module is part of `@decaf-ts/harness-chat/ui` and is the renderer used by the chat message and the
 queued-message row for user text.
 
 ## Consumer API
@@ -46,8 +47,12 @@ the `ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChip
 - A reference is recognized only at text start or after whitespace. `a@b.com` and a mid-path slash
   stay plain text.
 - `@path` yields a `file` token with `value` without the `@`, `label` set to the basename and
-  `raw` kept as the original spelling; a trailing slash marks a `folder` token; a leading `/name`
-  marks a `skill` token.
+  `raw` kept as the original spelling; a trailing slash marks a `folder` token; `@agent:<call name>`
+  marks an `agent` token; a leading `/name` marks a `skill` token.
+- A known agent token (`HARNESS_CHAT_AGENTS`) renders as `data-reference-kind="agent"` with the
+  agent display name in `data-slot="link"`, `data-agent-call-name` and the raw spelling in `title`;
+  the component loads the agent source when the text has `@agent:` and the source is not loaded yet.
+  An unknown agent (for example a deleted one in an old message) stays plain text with its raw spelling.
 - Trailing punctuation is stripped from an unquoted `@mention` before it becomes a token; the
   punctuation stays in the following text run. A quoted `@"..."` token keeps its exact path and
   punctuation (so a picked name ending in `)`, `]`, `}` or `!` displays exactly). The parser is
@@ -86,9 +91,10 @@ the `ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChip
 
 - Do not regress the `data-slot="link"`, `data-slot="chip"`, `data-slot="run"` and
   `data-slot="label"` hooks: the chat message spec and this spec select them.
-- The parser is delivered behavior and stays byte-identical: `parseReferenceTokens('run /skill.')`
+- The skill rule of the parser stays as delivered: `parseReferenceTokens('run /skill.')`
   keeps the trailing dot inside the skill token (`/skill.`), because punctuation stripping applies
   to `@` mentions only. Do not "fix" it here; the chip `title` shows the raw spelling either way.
+  `@agent:<call name>` is the one added reference kind; unknown agents resolve back to their raw text.
 - `referenceBasename('src/agent/')` is `''`; only folder values from the parser are trimmed of the
   trailing slash before the label is derived.
 - The parser is stateful through its regular expression (`lastIndex` is reset per call); never call
