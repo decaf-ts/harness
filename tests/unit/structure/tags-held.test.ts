@@ -4,8 +4,8 @@
  * package with `"sideEffects": false`, as the core, the production build drops a class nobody imports and reports nothing.
  * The test walks the imports as the bundler does, from `main.ts` (the first load) and from each `import()` (an entry that
  * arrives later), and asks that the class of every written tag is kept by the first load or by an entry that has the file
- * where the tag is written. In a package with the flag only a name that is used keeps a class: a re-export, a bare import
- * and `import type` do not. Files the application never reaches draw nothing and are not judged.
+ * where the tag is written. A class of a package with the flag is kept only by a name that is used, whoever imports it: a
+ * re-export, a bare import, an unused import and `import type` do not. Files the application never reaches draw nothing and are not judged.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -172,13 +172,13 @@ function load(entry: string, overrides: Sources) {
     const module = parse(path, overrides);
     module.lazy.forEach((to) => lazy.add(to));
     for (const [local, { from, name }] of module.imports)
-      if (!droppable(path) || module.used.has(local)) keep(from, name);
+      if (module.used.has(local)) keep(from, name);
     for (const { name } of module.components) if (module.used.has(name)) names.add(`${path}#${name}`);
     if (!droppable(path)) {
-      // Without the flag, whatever is imported or re-exported runs, and keeps all it declares.
+      // Without the flag, a file that runs keeps all it declares, and runs what it re-exports. What it takes from a
+      // package with the flag is still kept only by a name that is used.
       module.components.forEach(({ name }) => names.add(`${path}#${name}`));
-      [...module.bare, ...module.stars].forEach(file);
-      module.reexports.forEach(({ from, name }) => keep(from, name));
+      [...module.bare, ...module.stars, ...module.reexports.map((one) => one.from)].filter((to) => !droppable(to)).forEach(file);
     }
   };
 
@@ -277,6 +277,14 @@ describe("a component drawn by its tag is taken by its class", () => {
       .replace(/\bDcfHarnessSettingsSectionComponent\b,?/g, "");
     expect(broken).not.toBe(source);
     expect(unheld(new Map([[form, broken]])).found.join("\n")).toContain(section);
+  });
+
+  it("asks a file outside the core to use what it imports from it", () => {
+    const page = "src/frontend/src/app/pages/settings/SettingsPageModel.ts";
+    const source = readFileSync(join(ROOT, page), "utf8");
+    const broken = source.replace(/(?<!import[^;]*)\bHarnessBrandingAssetRowComponent\b,?/g, "");
+    expect(broken).not.toBe(source);
+    expect(unheld(new Map([[page, broken]])).found.join("\n")).toContain("ngx-decaf-harness-branding-asset-row");
   });
 
   it("does not take a re-export for an import", () => {
