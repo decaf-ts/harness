@@ -7,7 +7,9 @@
  * - `setExpanded(boolean)`, `copy()`, `retry()`, `close()` ask the shell.
  *
  * The bridge is `window.splashBridge` when present (tests), else the Tauri one
- * built from `window.__TAURI__`. Unknown events are ignored.
+ * built from `window.__TAURI__`. The Tauri bridge invokes `splash_ready` once
+ * its listener is registered, so the shell can send the state it already
+ * recorded. Unknown events are ignored.
  */
 import { texts } from "./texts.js";
 
@@ -218,6 +220,10 @@ function request(method, ...args) {
   return bridge[method](...args);
 }
 
+/**
+ * Builds the bridge: `window.splashBridge` when present (tests), else the Tauri
+ * bindings; the Tauri listener invokes `splash_ready` once it is registered.
+ */
 function createBridge() {
   if (window.splashBridge) return window.splashBridge;
   const tauri = window.__TAURI__;
