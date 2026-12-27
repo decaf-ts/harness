@@ -868,6 +868,34 @@ export class PermissionPresetService extends Service {
     await this.select(sessionId, preset, ...args);
   }
 
+  /**
+   * @description Select the preset of a conversation for a person
+   * @summary The one way a person changes a mode, whatever route or call brings
+   * the choice: the device ceiling first, then `verify` when the preset allows
+   * more than what applies now, then the selection. Narrowing is free.
+   * @param {string} sessionId - conversation to change.
+   * @param {string} preset - preset to select.
+   * @param {object} person - who chooses.
+   * @param {boolean} person.device - true when an admitted device asks.
+   * @param {function(): Promise<unknown>} person.verify - the human check; it
+   * throws when the person did not pass it.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PermissionSelectionSnapshot>} the stored selection.
+   * @throws {PermissionPresetError} status 403 above the device ceiling.
+   * @method
+   * @memberOf PermissionPresetService
+   */
+  async selectForPerson(
+    sessionId: string,
+    preset: string,
+    person: { device: boolean; verify: () => Promise<unknown> },
+    ...args: MaybeContextualArg<any>
+  ): Promise<PermissionSelectionSnapshot> {
+    await this.assertDeviceAllowed(sessionId, preset, person.device);
+    if (await this.widens(sessionId, preset)) await person.verify();
+    return this.selectBy(sessionId, preset, person.device, ...args);
+  }
+
   async select(
     sessionId: string,
     preset: string,

@@ -328,13 +328,13 @@ export class SessionsController {
     const preset = PERMISSION_MODE_PRESETS[mode];
     const device =
       remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> }) !== undefined;
-    await presets.assertDeviceAllowed(id, preset, device);
-    if (await presets.widens(id, preset)) {
-      await CoreService.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
-        headers ?? {}
-      );
-    }
-    await presets.selectBy(id, preset, device);
+    await presets.selectForPerson(id, preset, {
+      device,
+      verify: async () =>
+        CoreService.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
+          headers ?? {}
+        ),
+    });
     return this.permission(id);
   }
 
