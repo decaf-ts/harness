@@ -47,3 +47,29 @@ export class RemoteValidationError extends RemoteError {
     super(msg, "RemoteValidationError", 400);
   }
 }
+
+/**
+ * @description Raised when an entry code or PIN is not valid (401)
+ * @param {string} msg - the reason.
+ * @class RemoteUnauthorizedError
+ * @extends RemoteError
+ * @category Plugins
+ */
+export class RemoteUnauthorizedError extends RemoteError {
+  constructor(msg: string = "The entry code or PIN is not valid") {
+    super(msg, "RemoteUnauthorizedError", 401);
+  }
+}
+
+/**
+ * @description Raised when a remote action conflicts with the current state (409)
+ * @param {string} msg - the reason.
+ * @class RemoteConflictError
+ * @extends RemoteError
+ * @category Plugins
+ */
+export class RemoteConflictError extends RemoteError {
+  constructor(msg: string) {
+    super(msg, "RemoteConflictError", 409);
+  }
+}

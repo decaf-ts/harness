@@ -49,7 +49,7 @@ providers and remote control included; a conversation it opens has no lower ceil
 Leave. Under `limited` the rows below stay whole. A change of the choice holds at once for open
 connections too.
 
-| Action | A device | How it is decided |
+| Action | A device under `limited` | How it is decided |
 | --- | --- | --- |
 | Read, talk, attach, stop a turn, answer a question, open and archive conversations | yes | a visitor counts as signed in; only the method and matched route in the one list `src/shared/remote/device-routes.ts` are open |
 | Edit, create and delete files of a workspace; change agents, workflows, commands, evals and other product data | yes | the same |
@@ -63,9 +63,9 @@ connections too.
 | Add, move or remove a workspace; import skills and commands from a folder of the computer | no | the one device list: it would open any folder of the user |
 | What acts on the computer itself (open an application, folder window, install an engine, hooks, webhooks) | no | the one device list; a visitor is never this computer |
 | Any other server, generated, plugin or future route | no | default-deny in `src/shared/remote/device-routes.ts`; the runtime route test asks every route of the running server, fails on an escape and fails on a list entry that matches no running route (except the `/live` upgrade) |
-| Commit, branch, worktree (Changes tab) | no in S1, yes from S5 | `requireLocal` of the git plugin learns to accept a visitor |
+| Commit, branch, worktree (Changes tab) | yes under `full` as the computer; no under `limited` in S1, yes from S5 | a `full` device is the local peer; under `limited`, `requireLocal` of the git plugin learns to accept a visitor in S5 |
 
-An admitted device is a key to this computer: it can edit a file that later runs, and it can allow what an agent asks, with no other confirmation when the PIN is off. The refusals above keep out what would make a lost phone permanent or wider; they do not make a device harmless. The page says this in plain words.
+Under `limited`, an admitted device is a key to this computer: it can edit a file that later runs, and it can allow what an agent asks, with no other confirmation when the PIN is off. The refusals above keep out what would make a lost phone permanent or wider; they do not make a device harmless. The page says this in plain words.
 
 **Changes underneath**
 
@@ -114,19 +114,19 @@ At the entry, seen by the phone. Everything else there needs a device: `401` as 
 | `POST /sign-in/pin` (S2) | `pin` | the cookie | `200`, `401`, `429` | anyone, counted |
 | `POST /sign-in/leave` | - | the device is gone | `204`, `401` | the device |
 
-On this computer. All answer `403` to a device and to another computer; the ones marked * also pass `ApprovalAccessService`.
+On this computer. To a `limited` device all answer `403` and to another computer; a `full` device answers as the computer. The ones marked * also pass `ApprovalAccessService`.
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
 | `GET /remote/state` | - | state, address, what is missing, devices, requests; never a secret | `200`, `403` | this computer |
 | `GET /remote/settings`, `PUT /remote/settings` * | the settings model | the same | `200`, `400`, `401`, `403` | this computer |
 | `POST /remote/start` *, `POST /remote/stop` | `{ accepted: true }` for a public address | state | `200`, `400`, `401`, `403`, `409` | this computer |
-| `POST /remote/requests/:id` * | `{ admit }` | state | `200`, `401`, `403`, `404` | this computer |
+| `POST /remote/requests/:id` * | `{ admit }`; `{ admit, code }` for a Cloudflare address | state | `200`, `400`, `401`, `403`, `404` | this computer |
 | `DELETE /remote/devices/:id`, `DELETE /remote/devices` | - | state | `200`, `403`, `404` | this computer |
 | `POST /remote/qr` *, `DELETE /remote/qr` (S2) | - | the link, once, and when it ends | `200`, `401`, `403`, `409` | this computer |
-| `PUT /remote/pin` * (S2) | `{ on }` | a new PIN, once | `200`, `401`, `403` | this computer |
+| `PUT /remote/pin` * (S2) | `{ on }` | a new PIN, once | `200`, `400`, `401`, `403` | this computer |
 | `PUT /remote/tunnel-token` * (S3) | `token` | `{ saved }` | `200`, `400`, `401`, `403` | this computer |
-| `POST /remote/cloudflared` *, `DELETE /remote/cloudflared` (S3) | - | state of the download, or its cancel | `202`, `200`, `401`, `403`, `409` | this computer |
+| `POST /remote/cloudflared` *, `DELETE /remote/cloudflared` (S3) | `{ accepted: true }` for start; - for cancel | state of the download, or its cancel | `202`, `400`, `200`, `401`, `403`, `409` | this computer |
 
 ## Landing
 
@@ -193,7 +193,7 @@ It ends when the phone enters by pointing its camera at the screen, or by typing
 26. The code of entry SHALL have 256 random bits, travel only in the fragment of the link, leave the address bar as soon as it is read, and be kept only as a hash
 27. WHEN the owner turns the PIN on THEN the system SHALL make 8 random digits, show them once, keep only their hash, and let a phone enter by typing them until the PIN is turned off or changed
    - a new installation → no PIN; PIN changed → the old one is 401, devices already in stay
-28. IF 5 wrong codes or PINs come from one address in 60 s, THEN the system SHALL answer 429 to that address for 60 s, before it looks at what was sent; 50 wrong PINs from all addresses SHALL pause only the PIN for 60 s, so nobody outside can lock the QR code of the owner
+28. IF 5 wrong codes or PINs come from one address in 60 s, THEN the system SHALL answer 429 to that address for 60 s, before it looks at what was sent (a right code is not spent); the key is the address `tailscale whois` confirms for this very request (under Cloudflare, `CF-Connecting-IP` only as a counter), never the peer address and never another client header; with no confirmed address the PIN uses one shared key and the QR code has no limit by address; 50 wrong PINs from all addresses SHALL pause only the PIN, first for 60 s, and each next pause while no PIN entered with success and none was changed SHALL double, up to 60 min, so nobody outside can lock the QR code of the owner
 29. The system SHALL never write a code, a PIN or a cookie in a log, a state answer or the address sent to the server
 
 ### S3: an address of my own on the internet, by Cloudflare (P2)
@@ -227,9 +227,9 @@ It ends when commit works from the phone and the line of the session info turns 
 
 **Acceptance Criteria**
 
-40. WHEN a device commits, or creates or changes a branch or worktree, THEN the git plugin SHALL accept it as on the computer; from another computer without a device it SHALL still answer 403
+40. WHEN a `full` device commits, or creates or changes a branch or worktree, THEN the git plugin SHALL accept it as on the computer; a `limited` device SHALL be refused by the closed list; from another computer without a device it SHALL still answer 403
 41. WHEN a device asks for text, JSON or script above 1 KiB and accepts compression THEN the entry SHALL send it compressed; an event stream SHALL never be compressed
-42. WHERE the plugin is on, the floating box of the session info SHALL have its line, with the state and a switch, by a `@panel` in the slot `workspace.info.environment` of that box, with no name of this plugin written there; at a device, or with the plugin off, there is no line
+42. WHERE the plugin is on, the floating box of the session info SHALL have its line, with the state and a switch, by a `@panel` in the slot `workspace.info.environment` of that box, with no name of this plugin written there; at a `limited` device, or with the plugin off, there is no line; a `full` device sees and uses it
 43. WHEN the switch of that line is used for a public address THEN the system SHALL ask the same notice of criterion 31
 
 ## Parity with the reference
@@ -271,9 +271,9 @@ It ends when commit works from the phone and the line of the session info turns 
 | SSE | the proxy is part of the program; to confirm in the test on a phone | `cloudflared` sends each event at once; the 125 s limit without an answer is why criterion 23 exists | not supported, by the documentation |
 | WebSocket | to confirm in the test on a phone | yes; closed when idle, and the server pings every 15 s | yes |
 | Limits | - | the program may be restarted at the edge: the page connects again | 200 requests at once; no promise of uptime |
-| Address of the visitor | the peer address of the connection, never a header | the peer address of the connection, never a header | the peer address of the connection, never a header |
+| Address of the visitor | the address `tailscale whois` proves for this very request, never a client header | `CF-Connecting-IP` when it is one valid address, only as the counter of the limits; else the shared key | the same as the own domain |
 
-The address of the visitor is only a label and the key of the limits: the peer address of the connection, never `x-forwarded-for` or another client header. `Tailscale-User-Login` is shown beside a request to enter; it does not admit anybody, because a tagged machine has none and a shared machine has the one of another person.
+The peer address of the connection is always the program of the way on this computer, so it is not a key of any limit. Under Tailscale the address is confirmed for each request by its own `tailscale whois` (never remembered, two lookups at once), never `x-forwarded-for` or another client header; under Cloudflare `CF-Connecting-IP` is a valid address used only as the counter, never shown or logged, and anything else uses the shared key. `Tailscale-User-Login` is shown beside a request to enter; it does not admit anybody, because a tagged machine has none and a shared machine has the one of another person.
 
 **Public exposure by Tailscale (`funnel`)** is not offered: Cloudflare already is the public way, and funnel is in beta.
 

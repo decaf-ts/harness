@@ -165,6 +165,45 @@ export class RemoteDevicesService extends Service {
   }
 
   /**
+   * @description Create the one row of an admitted device and give its cookie
+   * @summary The single place that creates a device; `decide` and the entry code
+   * and PIN routes all go through it. Only the SHA-256 of the cookie is stored.
+   * @param {string} label - the name the owner sees.
+   * @param {RemoteWay} way - the way that admitted it.
+   * @param {string} host - the host of the entry.
+   * @param {string} enteredBy - how it entered (`owner`, `qr` or `pin`).
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<string>} the plain cookie value, given to the phone once.
+   * @method
+   */
+  async createDevice(
+    label: string,
+    way: RemoteWay,
+    host: string,
+    enteredBy: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    await this.ensureLoaded(...args);
+    const now = Date.now();
+    const cookie = randomBytes(32).toString("base64url");
+    const device = new RemoteDevice({
+      id: randomUUID(),
+      label,
+      tokenHash: hashDeviceToken(cookie),
+      way,
+      host,
+      enteredBy,
+      createdAt: now,
+      lastSeenAt: now,
+      expiresAt: now + DEVICE_TTL_MS,
+    });
+    await this.repo().create(device, ...args);
+    this.devices.set(device.id, device);
+    this.scheduleExpiry(device);
+    return cookie;
+  }
+
+  /**
    * @description The cookie of a device, read as a visitor
    * @param {string | undefined} cookie the device cookie value.
    * @param {boolean} terminal whether "Terminal on devices" is on (limited choice).
@@ -360,22 +399,13 @@ export class RemoteDevicesService extends Service {
     const work = (async (): Promise<boolean> => {
       await this.ensureLoaded(...args);
       if (record.state !== "waiting") return true;
-      const now = Date.now();
-      const cookie = randomBytes(32).toString("base64url");
-      const device = new RemoteDevice({
-        id: randomUUID(),
-        label: record.label,
-        tokenHash: hashDeviceToken(cookie),
-        way: context.way,
-        host: context.host,
-        enteredBy: context.enteredBy ?? "owner",
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt: now + DEVICE_TTL_MS,
-      });
-      await this.repo().create(device, ...args);
-      this.devices.set(device.id, device);
-      this.scheduleExpiry(device);
+      const cookie = await this.createDevice(
+        record.label,
+        context.way,
+        context.host,
+        context.enteredBy ?? "owner",
+        ...args
+      );
       record.state = "admitted";
       record.cookie = cookie;
       const { log } = (await this.logCtx(args, "decide", true)).for(this.decide);

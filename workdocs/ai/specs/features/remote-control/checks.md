@@ -120,7 +120,7 @@ Proof: run server | ✓ remote.test.ts C32 secrets stay out
 **C33** - No PIN in a new installation; turned on it has 8 digits, comes in one answer only and enters; changed, the old one is 401 and the device already in stays (AC 27)
 Proof: run server | ✓ remote.test.ts C33 the PIN
 
-**C34** - The sixth wrong try of an address in 60 s is 429, also with a right code, which is not spent; after 50 wrong PINs of all the PIN is 429 and a right QR code still enters (AC 28)
+**C34** - Limits are decided before what was sent is looked at and a right try gives its count back: 5 wrong codes or PINs of one confirmed address in 60 s answer 429 from that address for 60 s, also for a right code, which is not spent; no confirmed address uses one shared key for the PIN and no address limit for QR; 50 wrong PINs of everybody pause only the PIN, first 60 s and each next pause without a successful PIN or a change doubles up to 60 min, while a right QR code still enters (AC 28)
 Proof: run devices | ✓ devices.test.ts C34 wrong tries
 
 **C35** - The camera of a phone enters with the code on the screen (AC 25)
@@ -128,7 +128,7 @@ Proof: walk - point the camera at the code, then open the same link again
 
 ### S3 - own domain by Cloudflare
 
-**C36** - Start without the acceptance is 400 and no child; with it, the token is in the environment of the child, not in its arguments, nor in a state, a log or the error shown; an empty field keeps it (AC 30, 31, 32)
+**C36** - Start without the acceptance is 400 and no child; with it, the token is in the environment of the child, not in its arguments, nor in a state, a log or the error shown; an empty field keeps it; changing way, tunnel or domain closes the stored open flag and a restart opens nothing without a new acceptance (AC 30, 31, 32, 36)
 Proof: run ways | ✓ ways.test.ts C36 named tunnel
 
 **C37** - Not found: the state has version, source and size, and nothing is asked from the network before `POST /remote/cloudflared`; the file is executable; a wrong hash and `DELETE /remote/cloudflared` leave no file; macOS gives the instruction (AC 33, 34)
@@ -147,7 +147,7 @@ Proof: run server | ✓ remote.test.ts C40 a temporary address ends
 
 ### All slices - each one adds its rows
 
-**C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (the ask answer carries `code`; limits use the entrant cookie) (AC 3, 10, 12, 13, 27, 31, 32, 33)
+**C43** - A table of every route of Surface and every status it lists: each pair is asked once and answers that status, with the headers and the body shape written there (the ask answer carries `code`; limits use the entrant cookie; `400` for `{}` in `PUT /remote/pin` and `POST /remote/cloudflared`) (AC 3, 10, 12, 13, 27, 31, 32, 33)
 Proof: run server | ✓ remote.test.ts C43 every status of the surface (409 included)
 
 **C45** - A device approves only ordinary tools and preset widening within the configured ceiling; plugins, schedules, creator, runners, commands, settings, browser, worktree, goal and MCP tools wait for the person at the computer and the page says so; the device origin and ceiling cover task route, fork and server default (AC 7, 8)
@@ -170,10 +170,10 @@ Proof: run routes | ✓ remote-device-routes.test.ts C44 default and all plugins
 
 ### S5 - every day
 
-**C41** - A device commits with 200, another computer without a device gets 403; JSON of 1 KiB or more is compressed and an event stream never (AC 40, 41)
-Proof: run server | ✓ remote.test.ts C41 changes and size
+**C41** - A `full` device commits with 200 and a `limited` device gets 403; another computer without a device gets 403; JSON of 1 KiB or more is compressed and an event stream never (AC 40, 41)
+Proof: run server | ✓ remote-access.test.ts C41 commits; compression.test.ts
 
-**C42** - The line of the box shows the state and the switch, asks the notice for a public address, and does not exist on a device or with the plugin off; no file outside `plugins/remote` names the plugin, but the generated list (AC 42, 43)
+**C42** - The line of the box shows the state and the switch, asks the notice for a public address, and does not exist on a `limited` device or with the plugin off; a `full` device sees and uses it; no file outside `plugins/remote` names the plugin, but the generated list (AC 42, 43)
 Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/components/line/line.component.spec.ts'`
 
 ## Coverage
@@ -196,9 +196,9 @@ Proof: `npm run test:frontend -- '../../../plugins/remote/src/ui/components/line
 | `POST /remote/requests/:id` statuses (4) | 200 C43 · 401 C43 · 403 C43 · 404 C43 | - |
 | `DELETE /remote/devices/:id`, `DELETE /remote/devices` statuses (3) | 200 C43 · 403 C43 · 404 C43 | - |
 | `POST /remote/qr`, `DELETE /remote/qr` statuses (4) | 200 C43 · 401 C43 · 403 C43 · 409 C43 | - |
-| `PUT /remote/pin` statuses (3) | 200 C43 · 401 C43 · 403 C43 | - |
+| `PUT /remote/pin` statuses (4) | 200 C43 · 400 C43 · 401 C43 · 403 C43 | - |
 | `PUT /remote/tunnel-token` statuses (4) | 200 C43 · 400 C43 · 401 C43 · 403 C43 | - |
-| `POST /remote/cloudflared`, `DELETE /remote/cloudflared` statuses (5) | 202 C43 · 200 C43 · 401 C43 · 403 C43 · 409 C43 | - |
+| `POST /remote/cloudflared`, `DELETE /remote/cloudflared` statuses (6) | 202 C43 · 400 C43 · 200 C43 · 401 C43 · 403 C43 · 409 C43 | - |
 | states of the connection (7) | off C3 · missing C19 · starting C18 · consent C19 · on C18 · failed C23 · off again C22 | - |
 | what Tailscale can miss, AC 16 (5) | command C19 · `NeedsLogin` C19 · stopped C19 · HTTPS C19 · permission C19 | - |
 | one-way doors (7) | 1 C6 · 2 C6 · 3 C15 · 4 C27 · 5 C29 · 6 C44 runtime default-deny list · 7 C35 | - |

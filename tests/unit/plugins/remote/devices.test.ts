@@ -16,6 +16,7 @@ import {
   deviceCookieHeader,
   parseDeviceCookie,
 } from "../../../../plugins/remote/src/backend/services/RemoteDevicesService";
+import { RemoteCodesService } from "../../../../plugins/remote/src/backend/services/RemoteCodesService";
 import { RemoteLimitError, RemoteValidationError } from "../../../../plugins/remote/src/shared/errors";
 
 const T0 = new Date("2026-01-01T00:00:00.000Z").getTime();
@@ -250,5 +251,147 @@ describe("RemoteDevicesService", () => {
     disconnects.length = 0;
     await vi.advanceTimersByTimeAsync(DEVICE_TTL_MS + 1);
     expect(disconnects).toContain(secondDevice.id);
+  });
+});
+
+
+function memorySecrets() {
+  const values = new Map<string, string>();
+  return {
+    values,
+    store: async (name: string, value: string) => {
+      values.set(name, value);
+    },
+    retrieve: async (name: string) => {
+      const value = values.get(name);
+      if (value === undefined) throw new Error("missing secret");
+      return value;
+    },
+    exists: async (name: string) => values.has(name),
+    delete: async (name: string) => {
+      values.delete(name);
+    },
+  };
+}
+
+const QR_CONTEXT = { label: "iPhone", way: "tailscale" as const, host: "box.tail1234.ts.net", enteredBy: "qr" };
+const PIN_CONTEXT = { label: "iPhone", way: "tailscale" as const, host: "box.tail1234.ts.net", enteredBy: "pin" };
+
+function codesService(devices: RemoteDevicesService, secrets = memorySecrets()) {
+  const codes = new RemoteCodesService();
+  codes.attachDevices(devices);
+  codes.attachSecrets(secrets);
+  return { codes, secrets };
+}
+
+describe("RemoteCodesService", () => {
+  it("C31 one code enters once, ends by time, a new one or Cancel", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const { codes } = codesService(service);
+    const first = codes.createCode();
+    expect(first.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(first.expiresAt).toBe(T0 + 120_000);
+    vi.setSystemTime(T0 + 119_000);
+    const cookie = await codes.enterByCode(first.code, QR_CONTEXT);
+    expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(await service.views()).toHaveLength(1);
+    await expect(codes.enterByCode(first.code, QR_CONTEXT)).rejects.toMatchObject({ code: 401 });
+    expect(await service.views()).toHaveLength(1);
+
+    const replaced = codes.createCode();
+    const newest = codes.createCode();
+    await expect(codes.enterByCode(replaced.code, QR_CONTEXT)).rejects.toMatchObject({ code: 401 });
+    codes.clearCode();
+    await expect(codes.enterByCode(newest.code, QR_CONTEXT)).rejects.toMatchObject({ code: 401 });
+    expect(await service.views()).toHaveLength(1);
+
+    vi.setSystemTime(T0 + 300_000);
+    const old = codes.createCode();
+    vi.setSystemTime(T0 + 300_000 + 121_000);
+    await expect(codes.enterByCode(old.code, QR_CONTEXT)).rejects.toMatchObject({ code: 401 });
+    expect(await service.views()).toHaveLength(1);
+  });
+
+  it("C34 limits wrong tries before looking at them, blocks a right code and lets it live after the block", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const { codes } = codesService(service);
+    const confirmed = async () => "100.64.10.1";
+    const right = codes.createCode();
+    for (let index = 0; index < 5; index += 1) {
+      await expect(codes.enterByCode("wrong-code", QR_CONTEXT, confirmed)).rejects.toMatchObject({ code: 401 });
+    }
+    await expect(codes.enterByCode(right.code, QR_CONTEXT, confirmed)).rejects.toMatchObject({ code: 429 });
+    expect(await service.views()).toHaveLength(0);
+    vi.setSystemTime(T0 + 60_001);
+    const cookie = await codes.enterByCode(right.code, QR_CONTEXT, confirmed);
+    expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(await service.views()).toHaveLength(1);
+  });
+
+  it("C34 uses one shared PIN key without a confirmed address and never limits QR by address", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const { codes } = codesService(service);
+    const pin = await codes.createPin();
+    for (let index = 0; index < 5; index += 1) {
+      await expect(codes.enterByPin("00000000", PIN_CONTEXT, async () => null)).rejects.toMatchObject({ code: 401 });
+    }
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, async () => null)).rejects.toMatchObject({ code: 429 });
+    const qr = codes.createCode();
+    const cookie = await codes.enterByCode(qr.code, QR_CONTEXT, async () => null);
+    expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("C34 pauses only the PIN after 50 wrong PINs and doubles each next pause until a right PIN", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const { codes } = codesService(service);
+    const pin = await codes.createPin();
+    let next = 0;
+    const distinct = async () => `100.64.11.${++next}`;
+    const wrong = async () => {
+      for (let batch = 0; batch < 10; batch += 1) {
+        await Promise.all(
+          Array.from({ length: 5 }, () =>
+            codes.enterByPin("00000000", PIN_CONTEXT, distinct).catch((error: unknown) => error)
+          )
+        );
+      }
+    };
+    await wrong();
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 429 });
+    const qr = codes.createCode();
+    expect(await codes.enterByCode(qr.code, QR_CONTEXT, async () => null)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    vi.setSystemTime(T0 + 60_001);
+    await wrong();
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 429 });
+    vi.setSystemTime(T0 + 120_002);
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 429 });
+    vi.setSystemTime(T0 + 180_002);
+    const cookie = await codes.enterByPin(pin, PIN_CONTEXT, distinct);
+    expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(await service.views()).toHaveLength(2);
+  });
+
+  it("C34 allows at most five tries to wait for an address lookup and starts none for the sixth", async () => {
+    const { codes } = codesService(service);
+    const waiting: Array<(value: string | null) => void> = [];
+    let lookups = 0;
+    const hold = () => {
+      lookups += 1;
+      return new Promise<string | null>((resolve) => waiting.push(resolve));
+    };
+    const pending = Array.from({ length: 5 }, () =>
+      codes.enterByCode("wrong-code", QR_CONTEXT, hold).catch((error: unknown) => error)
+    );
+    for (let index = 0; index < 5; index += 1) await Promise.resolve();
+    await expect(codes.enterByCode("wrong-code", QR_CONTEXT, async () => "100.64.9.9")).rejects.toMatchObject({ code: 429 });
+    expect(lookups).toBe(5);
+    for (const resolve of waiting) resolve(null);
+    const answers = await Promise.all(pending);
+    expect(answers.every((answer: any) => answer?.code === 401)).toBe(true);
   });
 });
