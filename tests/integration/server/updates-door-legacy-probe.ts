@@ -1,12 +1,12 @@
 /**
- * @module harness/tests/integration/server/live-door-legacy-probe
- * @summary Run by `live-door.test.ts` under a Node without `shouldUpgradeCallback`: the door must
+ * @module harness/tests/integration/server/updates-door-legacy-probe
+ * @summary Run by `updates-door.test.ts` under a Node without `shouldUpgradeCallback`: the door must
  * attach nothing, and a program that offers `h2c` must get normal REST answers, bodies included.
  */
 import assert from "node:assert/strict";
 import { createServer, request, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
-import { LiveDoor } from "../../../src/backend/server/live/LiveDoor";
+import { UpdatesDoor } from "../../../src/backend/server/updates/UpdatesDoor";
 
 function plain(
   port: number,
@@ -49,11 +49,9 @@ async function main(): Promise<void> {
   });
   const carrier = server as { shouldUpgradeCallback?: unknown };
   assert.equal(carrier.shouldUpgradeCallback, undefined, "this Node has the upgrade callback");
-  const door = new LiveDoor({
-    live: {} as never,
+  const door = new UpdatesDoor({
     hostAllowed: () => true,
     originAllowed: () => true,
-    tokenAllowed: () => true,
   });
   door.attach(server);
   assert.equal(server.listenerCount("upgrade"), 0, "the door listened to upgrades");

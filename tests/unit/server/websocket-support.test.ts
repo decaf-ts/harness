@@ -18,9 +18,8 @@ vi.mock("@decaf-ts/harness-plugin-sdk/backend", async (importOriginal) => {
 });
 
 import { Service } from "@decaf-ts/core";
-import { LiveDoor } from "../../../src/backend/server/live/LiveDoor";
-import { LiveService } from "../../../src/backend/core/live/LiveService";
-import { createSourceRules, createTokenRule } from "../../../src/backend/server/bootstrap";
+import { UpdatesDoor } from "../../../src/backend/server/updates/UpdatesDoor";
+import { createSourceRules } from "../../../src/backend/server/bootstrap";
 import { TerminalLiveService } from "../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import { TerminalSettingsService } from "../../../plugins/terminal/src/backend/services/TerminalSettingsService";
 import { BrowserController } from "../../../plugins/browser/src/backend/http/BrowserController";
@@ -50,11 +49,9 @@ describe("WebSocket support of this Node", () => {
       const reason = websocketSupport(plain)!;
       mocked.reason = reason;
       const rules = createSourceRules("127.0.0.1");
-      const door = new LiveDoor({
-        live: new LiveService(),
+      const door = new UpdatesDoor({
         hostAllowed: rules.host,
         originAllowed: rules.origin,
-        tokenAllowed: createTokenRule("127.0.0.1", ""),
       });
       door.attach(plain);
       expect(plain.listenerCount("upgrade")).toBe(0);

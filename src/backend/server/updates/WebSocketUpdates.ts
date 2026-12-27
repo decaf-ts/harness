@@ -8,7 +8,6 @@ import { WebSocketServer, type ServerOptions, type WebSocket } from "ws";
 import { describeError } from "../../../shared/errors";
 import { UPDATES_CODE, UPDATES_LIMITS, UPDATES_PATH, updatePiece } from "../../../shared/updates";
 import type { UpdateSourceService } from "../../core/updates/UpdateSourceService";
-import type { DoorEntry } from "../live/LiveDoor";
 import type { UpdateSubscriptions } from "./UpdateSubscriptions";
 import { deviceMayObserveTopic } from "../../../shared/remote/device-routes";
 
@@ -37,7 +36,7 @@ function readMessage(text: string): { token?: string; topics: unknown[] } | unde
 
 /**
  * @description The updates entry over one WebSocket
- * @summary `GET /updates` (upgrade). `LiveDoor` judges the Host and the Origin before it. The page
+ * @summary `GET /updates` (upgrade). {@link UpdatesDoor} judges the Host and the Origin before it. The page
  * sends `{ token?, topics }`, later `{ topics }`, and receives `[name, "update", id]`, with
  * `{ data }` in the fourth place when the update carried a piece. The token is never in the
  * address, and no message is logged. A page more than `behindBytes` behind is dropped before a
@@ -45,7 +44,7 @@ function readMessage(text: string): { token?: string; topics: unknown[] } | unde
  * @class WebSocketUpdates
  * @category Server
  */
-export class WebSocketUpdates implements DoorEntry {
+export class WebSocketUpdates {
   readonly path = UPDATES_PATH;
   private readonly sockets = new Set<WebSocket>();
   private readonly server = new WebSocketServer({

@@ -179,7 +179,9 @@ import {
 } from "../core/agent/agent-default-model";
 import { SseBridgeService } from "./events/sse";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
-import { LiveDoor } from "./live/LiveDoor";
+import { UpdatesDoor } from "./updates/UpdatesDoor";
+import type { LiveService } from "../core/live/LiveService";
+import type { LiveStreamLike } from "../../shared/live";
 import "./remote/RemoteEntry";
 import type { RemoteEntry } from "./remote/RemoteEntry";
 import { RemotePolicyGuard } from "./remote/policy";
@@ -196,8 +198,6 @@ import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
 import type { WorkflowService } from "../core/workflow/WorkflowService";
-import type { LiveService } from "../core/live/LiveService";
-import type { LiveStreamLike } from "../../shared/live";
 import { sessionEventTypes } from "../../shared/session/models";
 import { HarnessExceptionFilter } from "./exception-filter";
 import {
@@ -2625,16 +2625,13 @@ export async function bootstrapHarnessServer(
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
   const sources = createSourceRules(host, corsOrigins);
-  const door = new LiveDoor({
-    live,
+  const door = new UpdatesDoor({
+    updates: includesWebSurface(profile)
+      ? new WebSocketUpdates({ sources: updateSources, subscriptions, tokenAllowed: createTokenRule(host, authToken) })
+      : undefined,
     hostAllowed: sources.host,
     originAllowed: sources.origin,
-    tokenAllowed: createTokenRule(host, authToken),
     visitorOf: (request) => remoteVisitorOf(request),
-    args: [context],
-    others: includesWebSurface(profile)
-      ? [new WebSocketUpdates({ sources: updateSources, subscriptions, tokenAllowed: createTokenRule(host, authToken) })]
-      : [],
   });
   door.attach(app.getHttpServer());
   // No `enableShutdownHooks()`: its signal handler kills the process as soon as
