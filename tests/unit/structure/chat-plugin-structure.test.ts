@@ -79,8 +79,11 @@ describe("chat plugin structure", () => {
       })
     ));
 
-  it("C2 src/ui/harness names no chat service nor chat screen class", () => {
-    const files = sources("src/ui/harness");
+  it("C2 src/ui/harness and the other plugins name no chat service nor chat screen class", () => {
+    const others = uiFolders().filter((folder) => folder !== "src/ui" && folder !== "plugins/chat/src/ui");
+    // The Workspace binding of the chat is the one place that drives it.
+    const binding = /^plugins\/workspaces\/src\/ui\/components\/chat\/chat\.component(\.spec)?\.ts$/;
+    const files = ["src/ui/harness", ...others].flatMap((folder) => sources(folder)).filter((file) => !binding.test(file));
     expect(files.length).toBeGreaterThan(100);
     expect(files.filter((file) => /AgentChatService|DcfAgentChatComponent/.test(read(file)))).toEqual([]);
   });

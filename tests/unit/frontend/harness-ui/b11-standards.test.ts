@@ -349,7 +349,8 @@ describe("batch B11 rename and standards", () => {
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
       ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
-      ...walk("src/ui/agent").filter((file) => file.endsWith(".ts") || file.endsWith(".html") || file.endsWith(".md") || file.endsWith(".scss")),
+      // The chat components left `src/ui/agent` for the chat plugin.
+      ...["src/ui/agent", "plugins/chat/src"].flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".ts") || file.endsWith(".html") || file.endsWith(".md") || file.endsWith(".scss")),
       ...walk("src/frontend/src/assets/i18n").filter((file) => file.endsWith(".json")),
     ];
     for (const file of files) {
