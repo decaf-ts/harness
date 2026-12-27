@@ -1132,7 +1132,7 @@ export function createStreamAuthGuard(
 }
 
 /**
- * @description The token rule of the REST routes and of the live channel
+ * @description The token rule of the REST routes and of the updates WebSocket
  * @summary A configured token must match; without one only a server bound to
  * this computer accepts.
  * @param {string} configuredHost - the bound host.
@@ -2576,7 +2576,7 @@ export async function bootstrapHarnessServer(
     );
   }
   // The remote entry forwards to this application in the same process: REST requests
-  // straight into the Nest handler, upgrades into the live door of the HTTP server.
+  // straight into the Nest handler, upgrades into the updates door of the HTTP server.
   const remoteEntry = Service.get<RemoteEntry>("harness-remote-entry");
   const expressApp = app.getHttpAdapter().getInstance();
   const mainHttpServer = app.getHttpServer();

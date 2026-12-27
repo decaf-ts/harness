@@ -45,7 +45,7 @@ const FUNNEL_HEADER = "tailscale-funnel-request";
 export interface RemoteEntryApp {
   /** Serves one HTTP request whose `url` already carries no `/api` prefix. */
   request(request: IncomingMessage, response: ServerResponse): void;
-  /** Hands one upgrade to the live door of the application. */
+  /** Hands one upgrade to the updates door of the application. */
   upgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void;
 }
 
