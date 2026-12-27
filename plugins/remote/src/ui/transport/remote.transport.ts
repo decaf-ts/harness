@@ -4,7 +4,7 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import type { RemoteState } from "../../shared/contracts";
+import type { RemoteQrView, RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
 
 /** Error of one remote control call, with the HTTP status and error name of the answer. */
@@ -18,6 +18,12 @@ export class RemoteClientError extends Error {
   }
 }
 
+/** One action the panel runs, with the confirmation PIN when its dialog collected one. */
+export type RemoteAction = (pin?: string) => Promise<void>;
+
+/** Runs an action through the panel's one handler, which opens the confirmation PIN on 401. */
+export type RemoteActionRunner = (action: RemoteAction, pin?: string) => Promise<void>;
+
 /** The requests of the remote control screen. */
 export interface RemoteTransport {
   state(): Promise<RemoteState>;
@@ -28,6 +34,9 @@ export interface RemoteTransport {
   decide(id: string, admit: boolean, pin?: string): Promise<RemoteState>;
   revokeDevice(id: string): Promise<RemoteState>;
   revokeAll(): Promise<RemoteState>;
+  showQr(pin?: string): Promise<RemoteQrView>;
+  cancelQr(): Promise<RemoteState>;
+  setPin(on: boolean, pin?: string): Promise<{ pin?: string }>;
   leave(): Promise<void>;
 }
 
@@ -71,6 +80,18 @@ export class RemoteClient implements RemoteTransport {
 
   revokeAll(): Promise<RemoteState> {
     return this.call("DELETE", "/remote/devices");
+  }
+
+  showQr(pin?: string): Promise<RemoteQrView> {
+    return this.call("POST", "/remote/qr", {}, pin);
+  }
+
+  cancelQr(): Promise<RemoteState> {
+    return this.call("DELETE", "/remote/qr");
+  }
+
+  setPin(on: boolean, pin?: string): Promise<{ pin?: string }> {
+    return this.call("PUT", "/remote/pin", { on }, pin);
   }
 
   async leave(): Promise<void> {

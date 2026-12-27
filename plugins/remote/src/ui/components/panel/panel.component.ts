@@ -15,9 +15,14 @@ import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { RemoteState } from "../../../shared/contracts";
 import type { RemoteSettings } from "../../../shared/models/RemoteSettings";
-import { REMOTE_TRANSPORT, type RemoteTransport } from "../../transport/remote.transport";
-
-type RemoteAction = (pin?: string) => Promise<void>;
+import {
+  REMOTE_TRANSPORT,
+  type RemoteAction,
+  type RemoteActionRunner,
+  type RemoteTransport,
+} from "../../transport/remote.transport";
+import { DcfHarnessRemoteEntryPinComponent } from "../entry-pin/entry-pin.component";
+import { DcfHarnessRemoteQrComponent } from "../qr/qr.component";
 
 @Dynamic()
 @Component({
@@ -30,6 +35,8 @@ type RemoteAction = (pin?: string) => Promise<void>;
     DcfInputFieldComponent,
     DcfSelectComponent,
     DcfHarnessPinComponent,
+    DcfHarnessRemoteQrComponent,
+    DcfHarnessRemoteEntryPinComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./panel.component.html",
@@ -56,6 +63,9 @@ export class DcfHarnessRemotePanelComponent implements OnInit {
   protected readonly pinError = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
   private pending?: RemoteAction;
+
+  /** Passed to the QR and entry-PIN children so their requests use this panel's run(...). */
+  protected readonly runAction: RemoteActionRunner = (action, pin) => this.run(action, pin);
 
   protected readonly wayOptions = [
     { value: "tailscale", text: "Tailscale" },

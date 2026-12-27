@@ -81,6 +81,24 @@
         "full": "Acesso total: quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
         "limited": "Acesso limitado: o dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
       }
+    },
+    "qr": {
+      "show": "Mostrar código QR",
+      "label": "Código QR para entrar neste computador",
+      "timeLeft": "{{seconds}} s restantes",
+      "copy": "Copiar ligação",
+      "copied": "Ligação copiada",
+      "cancel": "Cancelar"
+    },
+    "entryPin": {
+      "title": "PIN de entrada",
+      "on": "O PIN de entrada está ligado. Escreva-o na página de entrada para entrar.",
+      "off": "O PIN de entrada está desligado.",
+      "enable": "Ligar o PIN de entrada",
+      "new": "Novo PIN de entrada",
+      "disable": "Desligar o PIN de entrada",
+      "shown": "PIN de entrada: {{pin}}",
+      "written": "Anotei-o"
     }
   },
   "settings": {

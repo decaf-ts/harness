@@ -46,6 +46,11 @@
 
     <p data-testid="remote-notice" class="text-sm text-gray-600 dark:text-gray-300">{{ "remote.panel.notice" | translate }}</p>
 
+    <div class="flex flex-col gap-3">
+      <ngx-decaf-harness-remote-qr [state]="current" [run]="runAction" (changed)="reloadState()" />
+      <ngx-decaf-harness-remote-entry-pin [state]="current" [run]="runAction" (changed)="reloadState()" />
+    </div>
+
     @if (current.missing; as missing) {
       <div data-testid="remote-missing" class="rounded border border-amber-300 p-3 text-sm dark:border-amber-700">
         <p class="font-medium">{{ "remote.panel.missing" | translate }}: {{ "remote.panel.missingCodes." + missing.code | translate }}</p>

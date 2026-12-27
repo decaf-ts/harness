@@ -81,6 +81,24 @@
         "full": "Full access: whoever holds an admitted device controls this computer until the device is put out or leaves.",
         "limited": "Limited access: the device stays in the restricted list; it cannot use the full mode, secrets, plugins or add workspaces, and may use the terminal only when you turn it on."
       }
+    },
+    "qr": {
+      "show": "Show QR code",
+      "label": "QR code to enter this computer",
+      "timeLeft": "{{seconds}} s left",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "cancel": "Cancel"
+    },
+    "entryPin": {
+      "title": "Entry PIN",
+      "on": "The entry PIN is on. Type it on the sign-in page to enter.",
+      "off": "The entry PIN is off.",
+      "enable": "Turn on entry PIN",
+      "new": "New entry PIN",
+      "disable": "Turn off entry PIN",
+      "shown": "Entry PIN: {{pin}}",
+      "written": "I wrote it down"
     }
   },
   "settings": {

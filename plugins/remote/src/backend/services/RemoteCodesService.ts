@@ -20,7 +20,16 @@ import {
 import type { RemoteDevicesService } from "./RemoteDevicesService.js";
 
 /** Name of the vault secret that holds the entry PIN; its presence means on. */
-export const ENTRY_PIN_SECRET = "remote-entry-pin";
+export const ENTRY_PIN_SECRET = "remote.entry-pin";
+
+/** Vault-safe fallback for stores whose secret-name rule refuses a dot. */
+export const ENTRY_PIN_VAULT_FALLBACK = "remote-entry-pin";
+
+function invalidSecretName(error: unknown): boolean {
+  const code = String((error as { code?: unknown })?.code ?? "");
+  const message = String((error as { message?: unknown })?.message ?? "");
+  return code === "SECRET_INVALID_NAME" || /invalid secret name/i.test(message);
+}
 
 /** Lifetime of one entry code in milliseconds. */
 export const CODE_TTL_MS = 120_000;
@@ -110,6 +119,7 @@ export class RemoteCodesService extends Service {
   private devices?: RemoteDevicesService;
   private pendingLookups = 0;
   private readonly addresses = new Map<string, AddressRecord>();
+  private pinSecret?: string;
   private pinWrongs: number[] = [];
   private pinPausedUntil = 0;
   private pinPauseMs = PIN_PAUSE_BASE_MS;
@@ -182,11 +192,7 @@ export class RemoteCodesService extends Service {
     void args;
     const secrets = this.secrets;
     if (!secrets) return false;
-    try {
-      return await secrets.exists(ENTRY_PIN_SECRET);
-    } catch {
-      return false;
-    }
+    return !!(await this.pinVaultName(secrets));
   }
 
   /**
@@ -198,7 +204,7 @@ export class RemoteCodesService extends Service {
    * @method
    */
   async createPin(...args: MaybeContextualArg<any>): Promise<string> {
-    void args;
+    const { log } = (await this.logCtx(args, "createPin", true)).for(this.createPin);
     const secrets = this.secrets;
     if (!secrets) {
       throw new RemoteError("The secret vault is not available", "RemoteVaultError", 503);
@@ -206,11 +212,17 @@ export class RemoteCodesService extends Service {
     const pin = String(randomInt(0, 100_000_000)).padStart(8, "0");
     const salt = randomBytes(SCRYPT_SALT_BYTES);
     const hash = await scryptAsync(pin, salt, SCRYPT_KEY_BYTES);
-    await secrets.store(
-      ENTRY_PIN_SECRET,
-      `${salt.toString("base64url")}:${hash.toString("base64url")}`
-    );
+    const value = `${salt.toString("base64url")}:${hash.toString("base64url")}`;
+    try {
+      await secrets.store(ENTRY_PIN_SECRET, value);
+      this.pinSecret = ENTRY_PIN_SECRET;
+    } catch (error: unknown) {
+      if (!invalidSecretName(error)) throw error;
+      await secrets.store(ENTRY_PIN_VAULT_FALLBACK, value);
+      this.pinSecret = ENTRY_PIN_VAULT_FALLBACK;
+    }
     this.resetPinPause();
+    log.info("Enabled the entry PIN");
     return pin;
   }
 
@@ -221,13 +233,15 @@ export class RemoteCodesService extends Service {
    * @method
    */
   async clearPin(...args: MaybeContextualArg<any>): Promise<void> {
-    void args;
+    const { log } = (await this.logCtx(args, "clearPin", true)).for(this.clearPin);
     this.resetPinPause();
     const secrets = this.secrets;
-    if (!secrets) return;
-    if (await secrets.exists(ENTRY_PIN_SECRET).catch(() => false)) {
-      await secrets.delete(ENTRY_PIN_SECRET);
+    const name = secrets ? await this.pinVaultName(secrets) : undefined;
+    if (secrets && name) {
+      await secrets.delete(name).catch(() => undefined);
     }
+    this.pinSecret = undefined;
+    log.info("Turned the entry PIN off");
   }
 
   /**
@@ -245,6 +259,7 @@ export class RemoteCodesService extends Service {
     lookup?: () => Promise<string | null>,
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
+    const { log } = (await this.logCtx(args, "enterByCode", true)).for(this.enterByCode);
     const address = await this.lookup(lookup);
     const now = Date.now();
     const key = address ? this.addressKey(address) : undefined;
@@ -258,13 +273,15 @@ export class RemoteCodesService extends Service {
     if (key && stamp !== undefined) this.removeAddressTry(key, stamp);
     // Take the code out in this same turn, before any await: two phones make one device.
     this.code = undefined;
-    return this.devicesService().createDevice(
+    const cookie = await this.devicesService().createDevice(
       context.label,
       context.way,
       context.host,
       context.enteredBy,
       ...args
     );
+    log.info("A device entered by QR code");
+    return cookie;
   }
 
   /**
@@ -282,6 +299,7 @@ export class RemoteCodesService extends Service {
     lookup?: () => Promise<string | null>,
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
+    const { log } = (await this.logCtx(args, "enterByPin", true)).for(this.enterByPin);
     this.assertPinNotPaused(Date.now());
     const address = await this.lookup(lookup);
     const now = Date.now();
@@ -305,13 +323,15 @@ export class RemoteCodesService extends Service {
     this.removeAddressTry(key, stamp);
     this.removePinTry(pinStamp);
     this.resetPinPause();
-    return this.devicesService().createDevice(
+    const cookie = await this.devicesService().createDevice(
       context.label,
       context.way,
       context.host,
       context.enteredBy,
       ...args
     );
+    log.info("A device entered by the entry PIN");
+    return cookie;
   }
 
   private lookup(lookup?: () => Promise<string | null>): Promise<string | null> {
@@ -431,12 +451,28 @@ export class RemoteCodesService extends Service {
     this.pinWrongs = [];
   }
 
+  private async pinVaultName(secrets: RemoteSecretStoreLike): Promise<string | undefined> {
+    if (this.pinSecret) return this.pinSecret;
+    for (const name of [ENTRY_PIN_SECRET, ENTRY_PIN_VAULT_FALLBACK]) {
+      try {
+        if (await secrets.exists(name)) {
+          this.pinSecret = name;
+          return name;
+        }
+      } catch (error: unknown) {
+        if (!invalidSecretName(error)) return undefined;
+      }
+    }
+    return undefined;
+  }
+
   private async readPin(): Promise<string | undefined> {
     const secrets = this.secrets;
     if (!secrets) return undefined;
+    const name = await this.pinVaultName(secrets);
+    if (!name) return undefined;
     try {
-      if (!(await secrets.exists(ENTRY_PIN_SECRET))) return undefined;
-      return await secrets.retrieve(ENTRY_PIN_SECRET);
+      return await secrets.retrieve(name);
     } catch {
       return undefined;
     }

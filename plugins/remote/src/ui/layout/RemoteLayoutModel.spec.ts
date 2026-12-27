@@ -38,6 +38,8 @@ function answer(overrides: Record<string, unknown> = {}) {
     reason: null,
     port: 3085,
     terminal: false,
+    pin: false,
+    qrExpiresAt: null,
     access: "limited",
     device: false,
     devices: [
@@ -60,6 +62,9 @@ function transport(initial: Record<string, unknown>): any {
     decide: vi.fn().mockResolvedValue(answer({ requests: [] })),
     revokeDevice: vi.fn().mockResolvedValue(answer({ devices: [] })),
     revokeAll: vi.fn().mockResolvedValue(answer({ devices: [] })),
+    showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: Date.now() + 120000 }),
+    cancelQr: vi.fn().mockResolvedValue(answer({ qrExpiresAt: null })),
+    setPin: vi.fn().mockResolvedValue({ pin: "12345678" }),
   };
 }
 

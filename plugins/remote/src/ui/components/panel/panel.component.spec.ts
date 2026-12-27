@@ -38,6 +38,8 @@ function build(
     reason: null,
     port: 3085,
     terminal: false,
+    pin: false,
+    qrExpiresAt: null,
     access: "limited",
     device: false,
     devices,
@@ -62,6 +64,9 @@ function build(
     decide: vi.fn().mockResolvedValue({ ...state, requests: [] }),
     revokeDevice: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
+    showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
+    cancelQr: vi.fn().mockResolvedValue({ ...state, qrExpiresAt: null }),
+    setPin: vi.fn().mockResolvedValue({ pin: "12345678" }),
     leave: vi.fn().mockResolvedValue(undefined),
   };
   TestBed.configureTestingModule({
@@ -94,6 +99,8 @@ describe("DcfHarnessRemotePanelComponent", () => {
     );
     await until(() => expect(root.querySelector('[data-testid="remote-state"]')).not.toBeNull());
     expect(root.querySelector('[data-testid="remote-notice"]')!.textContent).toContain("An admitted device is a key");
+    expect(root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="remote-entry-pin"]')).not.toBeNull();
     expect(root.querySelectorAll('[data-testid="remote-device"]')).toHaveLength(1);
     expect(root.querySelectorAll('[data-testid="remote-request"]')).toHaveLength(1);
     expect(root.querySelector('[data-testid="remote-request-address"]')!.textContent).toContain("address not known");

@@ -5,3 +5,5 @@
 export { RemoteLayoutModel } from "./layout/RemoteLayoutModel";
 export { DcfHarnessRemotePanelComponent } from "./components/panel/panel.component";
 export { REMOTE_TRANSPORT } from "./transport/remote.transport";
+export { DcfHarnessRemoteQrComponent } from "./components/qr/qr.component";
+export { DcfHarnessRemoteEntryPinComponent } from "./components/entry-pin/entry-pin.component";

@@ -333,8 +333,11 @@ describe("RemoteCodesService", () => {
   it("C34 uses one shared PIN key without a confirmed address and never limits QR by address", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
-    const { codes } = codesService(service);
+    const { codes, secrets } = codesService(service);
     const pin = await codes.createPin();
+    expect([...secrets.values.keys()]).toContain("remote.entry-pin");
+    expect(secrets.values.get("remote.entry-pin")).toBeTruthy();
+    expect(secrets.values.get("remote.entry-pin")).not.toContain(pin);
     for (let index = 0; index < 5; index += 1) {
       await expect(codes.enterByPin("00000000", PIN_CONTEXT, async () => null)).rejects.toMatchObject({ code: 401 });
     }
