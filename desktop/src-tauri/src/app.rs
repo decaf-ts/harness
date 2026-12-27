@@ -21,9 +21,10 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PermissionKind, PermissionResponse};
+use tauri::window::Color;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, Theme, Url, WebviewUrl, WebviewWindowBuilder,
-    Window, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, Url, WebviewUrl, WebviewWindowBuilder, Window,
+    WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -31,6 +32,15 @@ const READY_TIMEOUT: Duration = Duration::from_secs(60);
 const SPLASH_WIDTH: f64 = 440.0;
 const SPLASH_HEIGHT: f64 = 300.0;
 const SPLASH_HEIGHT_EXPANDED: f64 = 500.0;
+/// Dark page background of the kit (dark `--dcf-harness-bg`, `#18191a`): the
+/// window paints it before its page is drawn, so no white flash shows.
+/// The shell cannot know the theme the person chose before the page is drawn
+/// (the choice lives in the page storage), so the main window is always dark.
+const PAGE_DARK: Color = Color(24, 25, 26, 255);
+/// The same dark colour with zero alpha for the opening window: GTK paints no
+/// default white behind it, and the transparent corners of the window keep
+/// following the radius of the card.
+const SPLASH_BACKGROUND: Color = Color(24, 25, 26, 0);
 
 /// Folders and files the app was packaged with.
 #[derive(Debug, Clone)]
@@ -95,7 +105,6 @@ struct Inner {
     step: &'static str,
     progress: f32,
     locale_pt: bool,
-    dark: bool,
     close_to_tray: bool,
     start_with_computer: bool,
     tray_present: bool,
@@ -173,7 +182,7 @@ fn build_splash_window(app: &AppHandle, folders: &Folders) -> tauri::Result<()> 
     if app.get_webview_window("splash").is_some() {
         return Ok(());
     }
-    let window = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html".into()))
+    WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html".into()))
         .title("Decaf Harness")
         .inner_size(SPLASH_WIDTH, SPLASH_HEIGHT)
         .resizable(false)
@@ -181,26 +190,20 @@ fn build_splash_window(app: &AppHandle, folders: &Folders) -> tauri::Result<()> 
         .minimizable(false)
         .decorations(false)
         .transparent(true)
+        .background_color(SPLASH_BACKGROUND)
         .center()
         .data_directory(folders.webview.clone())
         .build()?;
-    let dark = window.theme().map(|theme| theme == Theme::Dark).unwrap_or(false);
-    {
-        let state = window.app_handle().state::<AppState>();
-        let mut inner = state.inner.lock().unwrap();
-        inner.dark = dark;
-    }
     Ok(())
 }
 
 /// Sends the whole current state to a freshly loaded opening window.
 fn emit_snapshot(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let (locale_pt, dark, prepares, step, progress, phase, reason) = {
+    let (locale_pt, prepares, step, progress, phase, reason) = {
         let inner = state.inner.lock().unwrap();
         (
             inner.locale_pt,
-            inner.dark,
             inner.prepares,
             inner.step,
             inner.progress,
@@ -212,7 +215,7 @@ fn emit_snapshot(app: &AppHandle) {
     let locale = if locale_pt { "pt" } else { "en" };
     emit_splash(
         app,
-        json!({"type": "start", "locale": locale, "dark": dark, "prepares": prepares}),
+        json!({"type": "start", "locale": locale, "prepares": prepares}),
     );
     emit_splash(app, json!({"type": "step", "step": step}));
     if prepares && !lines.is_empty() {
@@ -278,16 +281,12 @@ fn start_pipeline(app: AppHandle) {
         inner.prepares = prepares;
         (generation, prepares)
     };
-    let (locale_pt, dark) = {
-        let inner = state.inner.lock().unwrap();
-        (inner.locale_pt, inner.dark)
-    };
+    let locale_pt = state.inner.lock().unwrap().locale_pt;
     emit_splash(
         &app,
         json!({
             "type": "start",
             "locale": if locale_pt { "pt" } else { "en" },
-            "dark": dark,
             "prepares": prepares,
         }),
     );
@@ -579,6 +578,7 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
         .min_inner_size(640.0, 480.0)
         .center()
         .visible(false)
+        .background_color(PAGE_DARK)
         .data_directory(folders.webview.clone())
         .on_navigation(move |url| match window::navigation_decision(url, &origin_nav) {
             NavDecision::Allow => true,
@@ -815,7 +815,6 @@ pub fn setup(app: &mut tauri::App, session_bus: bool) -> Result<(), Box<dyn std:
             step: "preparing",
             progress: 0.0,
             locale_pt,
-            dark: false,
             close_to_tray: true,
             start_with_computer: false,
             tray_present,

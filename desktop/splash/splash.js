@@ -10,6 +10,10 @@
  * built from `window.__TAURI__`. The Tauri bridge invokes `splash_ready` once
  * its listener is registered, so the shell can send the state it already
  * recorded. Unknown events are ignored.
+ *
+ * The card is always dark: the page carries `.dcf-palette-dark` from the first
+ * paint, and a `dark` field in `start` is ignored on purpose (the window has
+ * one palette, whatever the system theme).
  */
 import { texts } from "./texts.js";
 
@@ -34,7 +38,6 @@ const logLinesEl = document.querySelector('[data-testid="log-lines"]');
 
 const state = {
   locale: "en",
-  dark: false,
   expanded: false,
   prepares: false,
   failed: false,
@@ -145,7 +148,6 @@ function expandTo(expanded) {
 
 function handleStart(event) {
   state.locale = normalizeLocale(event.locale);
-  state.dark = Boolean(event.dark);
   state.prepares = Boolean(event.prepares);
   state.failed = false;
   state.reason = "";
@@ -156,7 +158,6 @@ function handleStart(event) {
   card.classList.remove("dcf-splash-failed");
   actionsEl.hidden = true;
   spinnerEl.hidden = false;
-  document.documentElement.classList.toggle("dcf-palette-dark", state.dark);
   renderProgress();
   renderProgressVisibility();
   updateTexts();

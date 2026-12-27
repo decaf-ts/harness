@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
@@ -137,6 +138,7 @@ async function openSplash(
   });
   await page.goto(baseUrl);
   await page.waitForFunction(() => Boolean((window as any).__splash?.handler));
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   return {
     context,
     page,
@@ -161,49 +163,165 @@ async function textColor(page: Page, selector: string): Promise<string> {
   return page.evaluate((sel) => getComputedStyle(document.querySelector(sel) as Element).color, selector);
 }
 
-type ContrastPair = { name: string; selector: string; backgroundToken: string };
+type Rgb01 = [number, number, number];
 
-async function measureContrast(page: Page, pairs: ContrastPair[]) {
-  return page.evaluate((input) => {
+type TextTarget = { name: string; selector: string };
+
+/** Decodes an 8-bit non-interlaced RGB/RGBA PNG into a pixel reader. */
+function decodePng(buffer: Buffer): { width: number; height: number; at: (x: number, y: number) => Rgb01 } {
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let i = 0; i < signature.length; i++) if (buffer[i] !== signature[i]) throw new Error("not a PNG");
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 0;
+  const idat: Buffer[] = [];
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString("ascii", offset + 4, offset + 8);
+    const data = buffer.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[12] !== 0) throw new Error("unsupported PNG");
+      colorType = data[9];
+      if (colorType !== 2 && colorType !== 6) throw new Error("unsupported PNG colour type");
+    } else if (type === "IDAT") {
+      idat.push(data);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset += 12 + length;
+  }
+  const channels = colorType === 6 ? 4 : 3;
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const pixels = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x++) {
+      const left = x >= channels ? pixels[y * stride + x - channels] : 0;
+      const up = y > 0 ? pixels[(y - 1) * stride + x] : 0;
+      const upLeft = x >= channels && y > 0 ? pixels[(y - 1) * stride + x - channels] : 0;
+      let value = row[x];
+      if (filter === 1) value = (value + left) & 0xff;
+      else if (filter === 2) value = (value + up) & 0xff;
+      else if (filter === 3) value = (value + ((left + up) >> 1)) & 0xff;
+      else if (filter === 4) {
+        const estimate = left + up - upLeft;
+        const pa = Math.abs(estimate - left);
+        const pb = Math.abs(estimate - up);
+        const pc = Math.abs(estimate - upLeft);
+        const predictor = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+        value = (value + predictor) & 0xff;
+      }
+      pixels[y * stride + x] = value;
+    }
+  }
+  return {
+    width,
+    height,
+    at: (x, y) => {
+      const i = y * stride + x * channels;
+      return [pixels[i] / 255, pixels[i + 1] / 255, pixels[i + 2] / 255];
+    },
+  };
+}
+
+/** WCAG relative luminance of an sRGB colour. */
+function luminance([r, g, b]: Rgb01): number {
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+/** WCAG contrast ratio between two sRGB colours. */
+function contrastRatio(a: Rgb01, b: Rgb01): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Computes a CSS colour to sRGB channels through the browser canvas (resolves oklch/color-mix). */
+async function cssColourToRgb(page: Page, css: string): Promise<Rgb01> {
+  return page.evaluate((value) => {
     const canvas = document.createElement("canvas");
     canvas.width = 1;
     canvas.height = 1;
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-    const rgb = (css: string): number[] => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = "#000000";
-      ctx.fillStyle = css;
-      ctx.fillRect(0, 0, 1, 1);
-      const data = ctx.getImageData(0, 0, 1, 1).data;
-      return [data[0] / 255, data[1] / 255, data[2] / 255];
-    };
-    const luminance = (channels: number[]): number => {
-      const linear = channels.map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
-      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-    };
-    const ratio = (a: string, b: string): number => {
-      const la = luminance(rgb(a));
-      const lb = luminance(rgb(b));
-      const hi = Math.max(la, lb);
-      const lo = Math.min(la, lb);
-      return (hi + 0.05) / (lo + 0.05);
-    };
-    const probe = (value: string): string => {
-      const el = document.createElement("span");
-      el.style.color = value;
-      document.body.appendChild(el);
-      const computed = getComputedStyle(el).color;
-      el.remove();
-      return computed;
-    };
-    return input.map(({ name, selector, backgroundToken }) => {
-      const element = document.querySelector(selector);
-      if (!element) return { name, selector, backgroundToken, ratio: 0, missing: true };
-      const fg = getComputedStyle(element).color;
-      const bg = probe(`var(${backgroundToken})`);
-      return { name, selector, backgroundToken, ratio: ratio(fg, bg), fg, bg };
+    ctx.fillStyle = "#000000";
+    ctx.fillStyle = value;
+    ctx.fillRect(0, 0, 1, 1);
+    const data = ctx.getImageData(0, 0, 1, 1).data;
+    return [data[0] / 255, data[1] / 255, data[2] / 255] as [number, number, number];
+  }, css);
+}
+
+/**
+ * Measures the contrast of each text against the background it is painted on
+ * (the glow included): it hides the text colour, takes a screenshot of the
+ * page and compares each text colour with the worst pixel under its text box.
+ */
+async function measurePaintedContrast(page: Page, targets: TextTarget[]) {
+  const fg = [];
+  for (const target of targets) {
+    const colour = await page.evaluate((sel) => getComputedStyle(document.querySelector(sel) as Element).color, target.selector);
+    fg.push(await cssColourToRgb(page, colour));
+  }
+  const boxes = await page.evaluate((list) => {
+    return list.map(({ selector }) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+      if (rects.length === 0) {
+        const b = el.getBoundingClientRect();
+        return { x: b.x, y: b.y, width: b.width, height: b.height };
+      }
+      const x = Math.min(...rects.map((r) => r.left));
+      const y = Math.min(...rects.map((r) => r.top));
+      const right = Math.max(...rects.map((r) => r.right));
+      const bottom = Math.max(...rects.map((r) => r.bottom));
+      return { x, y, width: right - x, height: bottom - y };
     });
-  }, pairs);
+  }, targets);
+  await page.evaluate(() => {
+    for (const el of Array.from(document.querySelectorAll(".dcf-splash-card, .dcf-splash-card *"))) {
+      (el as HTMLElement).style.color = "transparent";
+    }
+  });
+  await page.mouse.move(0, 0);
+  const shot = decodePng(await page.screenshot({ scale: "device" }));
+  const cssWidth = await page.evaluate(() => window.innerWidth);
+  const scale = shot.width / cssWidth;
+  await page.evaluate(() => {
+    for (const el of Array.from(document.querySelectorAll(".dcf-splash-card, .dcf-splash-card *"))) {
+      (el as HTMLElement).style.color = "";
+    }
+  });
+  return targets.map((target, index) => {
+    const box = boxes[index];
+    const text = fg[index];
+    if (!box) return { name: target.name, ratio: 0, fg: text, bg: [0, 0, 0] as Rgb01, missing: true };
+    let worst = Number.POSITIVE_INFINITY;
+    let worstBg: Rgb01 = [0, 0, 0];
+    const x0 = Math.max(0, Math.floor(box.x * scale));
+    const y0 = Math.max(0, Math.floor(box.y * scale));
+    const x1 = Math.min(shot.width - 1, Math.ceil((box.x + box.width) * scale) - 1);
+    const y1 = Math.min(shot.height - 1, Math.ceil((box.y + box.height) * scale) - 1);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const bg = shot.at(x, y);
+        const ratio = contrastRatio(text, bg);
+        if (ratio < worst) {
+          worst = ratio;
+          worstBg = bg;
+        }
+      }
+    }
+    return { name: target.name, ratio: worst, fg: text, bg: worstBg, missing: false };
+  });
 }
 
 async function openDetails(splash: Splash) {
@@ -211,24 +329,55 @@ async function openDetails(splash: Splash) {
   await splash.page.getByTestId("details-toggle").click();
 }
 
-test("card in two languages and two themes", async ({ browser }) => {
-  const splash = await openSplash(browser, { darkScheme: true });
-  const { page, emit } = splash;
+test("card in two languages on the dark palette", async ({ browser }) => {
+  const lightSystem = await openSplash(browser, { darkScheme: false });
+  const darkSystem = await openSplash(browser, { darkScheme: true });
+  const { page, emit } = lightSystem;
 
-  // Portuguese card, light palette even though the system prefers dark: the
-  // bridge decides, never a media query.
-  await emit({ type: "start", locale: "pt", dark: false, prepares: false });
-  await emit({ type: "step", step: "server" });
+  // The dark class is in the markup: dark from the first paint, before any
+  // event, whatever the theme of the system.
+  for (const splash of [lightSystem, darkSystem]) {
+    const className = await splash.page.evaluate(() => document.documentElement.className);
+    expect(className).toContain("dcf-palette-dark");
+  }
 
-  await expect(page.getByTestId("name")).toHaveText(PT.name);
-  await expect(page.getByTestId("status")).toHaveText(PT.steps.server);
-  await expect(page.getByTestId("spinner")).toBeVisible();
-  await expect(page.getByTestId("details-toggle")).toHaveText(PT.showDetails);
-  await expect(page.getByTestId("close-window")).toHaveAccessibleName(PT.close);
-  await expect(page.getByTestId("log-box")).toBeHidden();
+  // A `dark` field in `start` (absent, false or true) changes nothing: the
+  // card has one palette, always dark.
+  for (const dark of [undefined, false, true] as const) {
+    const start: Record<string, unknown> = { type: "start", locale: "pt", prepares: false };
+    if (dark !== undefined) start.dark = dark;
+    await emit(start);
+    await emit({ type: "step", step: "server" });
+    expect(await page.evaluate(() => document.documentElement.classList.contains("dcf-palette-dark"))).toBe(true);
+    await expect(page.getByTestId("name")).toHaveText(PT.name);
+    await expect(page.getByTestId("status")).toHaveText(PT.steps.server);
+    await expect(page.getByTestId("spinner")).toBeVisible();
+    await expect(page.getByTestId("details-toggle")).toHaveText(PT.showDetails);
+    await expect(page.getByTestId("close-window")).toHaveAccessibleName(PT.close);
+    await expect(page.getByTestId("log-box")).toBeHidden();
+  }
 
-  const html = await page.evaluate(() => document.documentElement.className);
-  expect(html).not.toContain("dcf-palette-dark");
+  // The same dark palette in both system themes, with the dark tokens in effect.
+  await darkSystem.emit({ type: "start", locale: "pt", prepares: false });
+  await darkSystem.emit({ type: "step", step: "server" });
+  const colours = async (splash: Splash) => ({
+    name: await textColor(splash.page, '[data-testid="name"]'),
+    status: await textColor(splash.page, '[data-testid="status"]'),
+    cardBackground: await splash.page.evaluate(
+      () => getComputedStyle(document.querySelector('[data-testid="card"]') as Element).backgroundImage
+    ),
+    pageBackground: await splash.page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--dcf-harness-bg").trim()
+    ),
+  });
+  const lightColours = await colours(lightSystem);
+  const darkColours = await colours(darkSystem);
+  expect(darkColours).toEqual(lightColours);
+  expect(lightColours.name).toBe(await tokenColor(page, "--dcf-harness-card-foreground"));
+  expect(lightColours.pageBackground.toLowerCase()).toBe("#18191a");
+  expect(lightColours.cardBackground).not.toBe("none");
+  expect(lightColours.cardBackground).toContain(await tokenColor(page, "--dcf-harness-bg-1"));
+  await darkSystem.context.close();
 
   // Logo: present, loaded, and the file in dist equals the frontend file.
   const logo = page.getByTestId("logo");
@@ -238,25 +387,115 @@ test("card in two languages and two themes", async ({ browser }) => {
   expect(await readFile(path.join(distDir, "decaf.svg"))).toEqual(await readFile(sourceLogo));
 
   // Tokens: dist tokens equal the source file, the page takes colours from
-  // them, and the stylesheet carries no literal colour.
+  // them, and the stylesheet carries no literal colour and no px radius.
   expect(await readFile(path.join(distDir, "tokens.css"))).toEqual(await readFile(sourceTokens));
   const css = await readFile(path.join(splashDir, "splash.css"), "utf8");
   expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   expect(css).not.toMatch(/\b(?:rgb|rgba|hsl|hsla|oklch|oklab)\s*\(/);
   expect(css).not.toContain("prefers-color-scheme");
+  const radii = css.match(/border-radius:\s*[^;]+/g) ?? [];
+  expect(radii.length).toBeGreaterThanOrEqual(8);
+  for (const value of radii) {
+    expect(value).toMatch(/^border-radius:\s*(?:var\(--dcf-harness-radius-[a-z]+\)|50%)$/);
+  }
 
-  const lightName = await textColor(page, '[data-testid="name"]');
-  expect(lightName).toBe(await tokenColor(page, "--dcf-harness-card-foreground"));
-  const lightBackground = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="card"]') as Element).backgroundImage);
-  expect(lightBackground).not.toBe("none");
-  expect(lightBackground).toContain(await tokenColor(page, "--dcf-harness-bg-1"));
+  // Approved look: glow of the brand token behind the brand block (still, no
+  // shadow on the logo), kit corners and borders, only the spinner in the
+  // brand colour, the bar in the primary (white) token.
+  const look = await page.evaluate(() => {
+    const token = (name: string) => {
+      const probe = document.createElement("span");
+      probe.style.borderRadius = `var(${name})`;
+      probe.style.color = `var(${name})`;
+      probe.style.backgroundColor = `var(${name})`;
+      document.body.appendChild(probe);
+      const computed = getComputedStyle(probe);
+      const out = { radius: computed.borderRadius, color: computed.color, bg: computed.backgroundColor };
+      probe.remove();
+      return out;
+    };
+    const style = (selector: string) => {
+      const computed = getComputedStyle(document.querySelector(selector) as Element);
+      return {
+        borderRadius: computed.borderRadius,
+        borderTopColor: computed.borderTopColor,
+        backgroundColor: computed.backgroundColor,
+        isolation: computed.isolation,
+        position: computed.position,
+      };
+    };
+    const brand = document.querySelector(".dcf-splash-brand") as Element;
+    const glow = getComputedStyle(brand, "::before");
+    const logoStyle = getComputedStyle(document.querySelector('[data-testid="logo"]') as Element);
+    return {
+      tokens: {
+        radiusXl: token("--dcf-harness-radius-xl").radius,
+        radiusLg: token("--dcf-harness-radius-lg").radius,
+        radiusSm: token("--dcf-harness-radius-sm").radius,
+        border: token("--dcf-harness-color-border").color,
+        brand: token("--dcf-harness-color-brand-primary").color,
+        primary: token("--dcf-harness-color-primary").color,
+        bg2: token("--dcf-harness-bg-2").color,
+      },
+      card: style('[data-testid="card"]'),
+      closeWindow: style('[data-testid="close-window"]'),
+      retry: style('[data-testid="retry"]'),
+      closeApp: style('[data-testid="close-app"]'),
+      link: style('[data-testid="details-toggle"]'),
+      logBox: style('[data-testid="log-box"]'),
+      copy: style('[data-testid="copy"]'),
+      spinner: style('[data-testid="spinner"]'),
+      progress: style('[data-testid="progress"]'),
+      progressFill: style('[data-testid="progress-fill"]'),
+      brand: style(".dcf-splash-brand"),
+      glow: {
+        content: glow.content,
+        position: glow.position,
+        zIndex: glow.zIndex,
+        pointerEvents: glow.pointerEvents,
+        backgroundImage: glow.backgroundImage,
+        animationName: glow.animationName,
+      },
+      logo: { filter: logoStyle.filter, boxShadow: logoStyle.boxShadow, textShadow: logoStyle.textShadow },
+    };
+  });
+  expect(look.card.borderRadius).toBe(look.tokens.radiusXl);
+  expect(look.card.borderTopColor).toBe(look.tokens.border);
+  expect(look.card.isolation).toBe("isolate");
+  for (const entry of [look.closeWindow, look.retry, look.closeApp, look.link, look.logBox]) {
+    expect(entry.borderRadius).toBe(look.tokens.radiusLg);
+  }
+  expect(look.copy.borderRadius).toBe(look.tokens.radiusSm);
+  expect(look.progress.borderRadius).toBe(look.tokens.radiusSm);
+  expect(look.progress.backgroundColor).toBe(look.tokens.bg2);
+  expect(look.progressFill.backgroundColor).toBe(look.tokens.primary);
+  expect(look.progressFill.backgroundColor).not.toBe(look.tokens.brand);
+  expect(look.spinner.borderRadius).toBe("50%");
+  expect(look.spinner.borderTopColor).toBe(look.tokens.brand);
+  expect(look.brand.position).toBe("relative");
+  expect(look.brand.isolation).toBe("isolate");
+  expect(look.glow.content).toBe('""');
+  expect(look.glow.position).toBe("absolute");
+  expect(look.glow.zIndex).toBe("-1");
+  expect(look.glow.pointerEvents).toBe("none");
+  expect(look.glow.animationName).toBe("none");
+  expect(look.glow.backgroundImage).toContain("52% 66% at 50% 34%");
+  expect(look.glow.backgroundImage).toContain("76%");
+  expect(look.glow.backgroundImage).toContain("80% 90% at 50% 38%");
+  expect(look.glow.backgroundImage).toContain("82%");
+  expect(look.glow.backgroundImage).toContain("0.16");
+  expect(look.glow.backgroundImage).toContain("0.06");
+  expect(look.glow.backgroundImage.match(/radial-gradient\(/g)?.length).toBe(2);
+  expect(look.logo.filter).toBe("none");
+  expect(look.logo.boxShadow).toBe("none");
+  expect(look.logo.textShadow).toBe("none");
 
   // Every step has its text in both languages.
   for (const step of ["preparing", "node", "packages", "server", "opening"] as const) {
-    await emit({ type: "start", locale: "pt", dark: false, prepares: false });
+    await emit({ type: "start", locale: "pt", prepares: false });
     await emit({ type: "step", step });
     await expect(page.getByTestId("status")).toHaveText(PT.steps[step]);
-    await emit({ type: "start", locale: "en", dark: false, prepares: false });
+    await emit({ type: "start", locale: "en", prepares: false });
     await emit({ type: "step", step });
     await expect(page.getByTestId("status")).toHaveText(EN.steps[step]);
   }
@@ -266,26 +505,16 @@ test("card in two languages and two themes", async ({ browser }) => {
   expect(new Set(enTexts).size).toBe(5);
   for (const text of [...ptTexts, ...enTexts]) expect(text.trim().length).toBeGreaterThan(0);
 
-  await emit({ type: "start", locale: "pt", dark: false, prepares: false });
+  await emit({ type: "start", locale: "pt", prepares: false });
   await expect(page.getByTestId("details-toggle")).toHaveText(PT.showDetails);
   await expect(page.getByTestId("close-window")).toHaveAccessibleName(PT.close);
-  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "start", locale: "en", prepares: false });
   await expect(page.getByTestId("details-toggle")).toHaveText(EN.showDetails);
   await expect(page.getByTestId("close-window")).toHaveAccessibleName(EN.close);
   await expect(page.getByTestId("name")).toHaveText(EN.name);
 
-  // Dark palette comes from the class and takes the dark tokens.
-  await emit({ type: "start", locale: "en", dark: true, prepares: false });
-  await emit({ type: "step", step: "server" });
-  expect(await page.evaluate(() => document.documentElement.classList.contains("dcf-palette-dark"))).toBe(true);
-  const darkName = await textColor(page, '[data-testid="name"]');
-  expect(darkName).toBe(await tokenColor(page, "--dcf-harness-card-foreground"));
-  expect(darkName).not.toBe(lightName);
-  const darkBackground = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="card"]') as Element).backgroundImage);
-  expect(darkBackground).not.toBe(lightBackground);
-  expect(darkBackground).toContain(await tokenColor(page, "--dcf-harness-bg-1"));
-
   // Unknown events are ignored; a strict CSP with no inline script or network.
+  await emit({ type: "step", step: "server" });
   const before = await page.getByTestId("status").textContent();
   await emit({ type: "unknown-future-event", value: 42 });
   await expect(page.getByTestId("status")).toHaveText(before ?? "");
@@ -300,16 +529,16 @@ test("card in two languages and two themes", async ({ browser }) => {
     Array.from(document.querySelectorAll("*")).flatMap((el) => Array.from(el.attributes).filter((a) => a.name.toLowerCase().startsWith("on")).map((a) => a.name))
   );
   expect(inlineHandlers).toEqual([]);
-  for (const url of splash.requests()) expect(url.startsWith(`http://127.0.0.1:${new URL(baseUrl).port}/`)).toBe(true);
+  for (const url of lightSystem.requests()) expect(url.startsWith(`http://127.0.0.1:${new URL(baseUrl).port}/`)).toBe(true);
 
-  await splash.context.close();
+  await lightSystem.context.close();
 });
 
 test("progress only when preparing", async ({ browser }) => {
   const splash = await openSplash(browser);
   const { page, emit } = splash;
 
-  await emit({ type: "start", locale: "en", dark: false, prepares: true });
+  await emit({ type: "start", locale: "en", prepares: true });
   await emit({ type: "step", step: "preparing" });
   const progress = page.getByTestId("progress");
   await expect(progress).toBeVisible();
@@ -347,7 +576,7 @@ test("progress only when preparing", async ({ browser }) => {
 
   // Any other start has no bar, even if the shell sends progress.
   const later = await openSplash(browser);
-  await later.emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await later.emit({ type: "start", locale: "en", prepares: false });
   await later.emit({ type: "step", step: "server" });
   await later.emit({ type: "progress", value: 0.5 });
   await expect(later.page.getByTestId("progress")).toBeHidden();
@@ -359,7 +588,7 @@ test("details open and close", async ({ browser }) => {
   const splash = await openSplash(browser);
   const { page, emit, calls } = splash;
 
-  await emit({ type: "start", locale: "pt", dark: false, prepares: false });
+  await emit({ type: "start", locale: "pt", prepares: false });
   await emit({ type: "step", step: "server" });
   await emit({ type: "log", lines: [{ text: "primeira linha", level: "info" }, { text: "segunda linha", level: "info" }] });
   await expect(page.getByTestId("log-box")).toBeHidden();
@@ -387,7 +616,7 @@ test("details open and close", async ({ browser }) => {
 test("log follows, stops and is bounded", async ({ browser }) => {
   const splash = await openSplash(browser);
   const { page, emit } = splash;
-  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "start", locale: "en", prepares: false });
   await emit({ type: "step", step: "server" });
   await openDetails(splash);
 
@@ -441,8 +670,9 @@ test("failure state and its buttons", async ({ browser }) => {
   const splash = await openSplash(browser);
   const { page, emit, calls } = splash;
 
-  await emit({ type: "start", locale: "en", dark: false, prepares: true });
+  await emit({ type: "start", locale: "en", prepares: true });
   await emit({ type: "step", step: "preparing" });
+  const brandBefore = await page.evaluate(() => (document.querySelector(".dcf-splash-brand") as Element).getBoundingClientRect().y);
   await emit({
     type: "log",
     lines: [
@@ -455,6 +685,17 @@ test("failure state and its buttons", async ({ browser }) => {
 
   await expect(page.getByTestId("status")).toHaveText(reason);
   expect(await textColor(page, '[data-testid="status"]')).toBe(await tokenColor(page, "--dcf-harness-color-text-danger"));
+  // The logo moves up in the failure state and the glow, a pseudo-element of
+  // the brand block, follows it.
+  const brand = await page.evaluate(() => {
+    const el = document.querySelector(".dcf-splash-brand") as Element;
+    const rect = el.getBoundingClientRect();
+    const glow = getComputedStyle(el, "::before");
+    return { y: rect.y, position: glow.position, zIndex: glow.zIndex };
+  });
+  expect(brand.y).toBeLessThan(brandBefore);
+  expect(brand.position).toBe("absolute");
+  expect(brand.zIndex).toBe("-1");
   await expect(page.getByTestId("spinner")).toBeHidden();
   await expect(page.getByTestId("progress")).toBeHidden();
   await expect(page.getByTestId("log-box")).toBeVisible();
@@ -507,7 +748,7 @@ test("failure state and its buttons", async ({ browser }) => {
   await expect(retry).toBeDisabled();
 
   // A new start clears the failure and the log stays.
-  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "start", locale: "en", prepares: false });
   await emit({ type: "step", step: "server" });
   await expect(page.getByTestId("spinner")).toBeVisible();
   await expect(page.getByTestId("retry")).toBeHidden();
@@ -520,7 +761,7 @@ test("failure state and its buttons", async ({ browser }) => {
 test("the log box takes keyboard focus, the toggle says its state and a rejected retry enables again", async ({ browser }) => {
   const splash = await openSplash(browser);
   const { page, emit } = splash;
-  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "start", locale: "en", prepares: false });
   await emit({ type: "step", step: "server" });
   expect(await page.getByTestId("log-lines").getAttribute("tabindex")).toBe("0");
   const toggle = page.getByTestId("details-toggle");
@@ -530,7 +771,7 @@ test("the log box takes keyboard focus, the toggle says its state and a rejected
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "start", locale: "en", prepares: false });
   await emit({ type: "failed", reason: "boom" });
   await page.evaluate(() => {
     (window as any).splashBridge.retry = () => {
@@ -550,7 +791,7 @@ test("keyboard, contrast and motion", async ({ browser }) => {
   // Keyboard reaches every button with a visible focus; the status is announced.
   const keyboard = await openSplash(browser);
   const { page, emit } = keyboard;
-  await emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await emit({ type: "start", locale: "en", prepares: false });
   await emit({ type: "step", step: "server" });
   const announced = await page.evaluate(() => {
     const status = document.querySelector('[data-testid="status"]') as HTMLElement;
@@ -585,7 +826,7 @@ test("keyboard, contrast and motion", async ({ browser }) => {
 
   // Failure: Copy, Try again, Close and the details toggle are reached too.
   const failureKeyboard = await openSplash(browser, { viewport: { width: 440, height: 500 } });
-  await failureKeyboard.emit({ type: "start", locale: "en", dark: false, prepares: true });
+  await failureKeyboard.emit({ type: "start", locale: "en", prepares: true });
   await failureKeyboard.emit({ type: "step", step: "preparing" });
   await failureKeyboard.emit({ type: "log", lines: [{ text: "failed line", level: "error" }] });
   await failureKeyboard.emit({ type: "failed", reason: "Something failed." });
@@ -610,67 +851,71 @@ test("keyboard, contrast and motion", async ({ browser }) => {
   for (const id of ["close-window", "details-toggle", "copy", "retry", "close-app"]) expect(failureSeen).toContain(id);
   await failureKeyboard.context.close();
 
-  // Contrast: every text is at least 4.5:1 in both themes.
-  for (const dark of [false, true]) {
-    const themed = await openSplash(browser, { viewport: { width: 440, height: 500 } });
-    await themed.emit({ type: "start", locale: "en", dark, prepares: true });
-    await themed.emit({ type: "step", step: "node" });
-    await openDetails(themed);
-    await themed.page.mouse.move(0, 0);
-    await themed.emit({
+  // Contrast: every text is at least 4.5:1 over the background it is painted
+  // on (the brand glow included), the same dark palette in both system themes.
+  const printed: Record<string, number>[] = [];
+  for (const darkScheme of [false, true]) {
+    const loading = await openSplash(browser, { darkScheme });
+    await loading.emit({ type: "start", locale: "en", prepares: true });
+    await loading.emit({ type: "step", step: "packages" });
+    await loading.emit({ type: "progress", value: 0.62 });
+    const loadingRows = await measurePaintedContrast(loading.page, [
+      { name: "name", selector: '[data-testid="name"]' },
+      { name: "status", selector: '[data-testid="status"]' },
+      { name: "details-toggle", selector: '[data-testid="details-toggle"]' },
+      { name: "close-window", selector: '[data-testid="close-window"]' },
+    ]);
+    for (const row of loadingRows) {
+      expect(row.missing, `${row.name} (darkScheme=${darkScheme})`).toBeFalsy();
+      expect(row.ratio, `${row.name} (darkScheme=${darkScheme})`).toBeGreaterThanOrEqual(4.5);
+    }
+    printed.push(Object.fromEntries(loadingRows.map((row) => [row.name, Number(row.ratio.toFixed(2))])));
+    await loading.context.close();
+
+    const failed = await openSplash(browser, { darkScheme, viewport: { width: 440, height: 500 } });
+    await failed.emit({ type: "start", locale: "en", prepares: true });
+    await failed.emit({ type: "step", step: "node" });
+    await failed.emit({
       type: "log",
       lines: [
         { text: "info line", level: "info" },
         { text: "error line", level: "error" },
       ],
     });
-    const normalPairs: ContrastPair[] = [
-      { name: "name", selector: '[data-testid="name"]', backgroundToken: "--dcf-harness-bg-1" },
-      { name: "name", selector: '[data-testid="name"]', backgroundToken: "--dcf-harness-bg" },
-      { name: "status", selector: '[data-testid="status"]', backgroundToken: "--dcf-harness-bg-1" },
-      { name: "status", selector: '[data-testid="status"]', backgroundToken: "--dcf-harness-bg" },
-      { name: "details-toggle", selector: '[data-testid="details-toggle"]', backgroundToken: "--dcf-harness-bg-1" },
-      { name: "details-toggle", selector: '[data-testid="details-toggle"]', backgroundToken: "--dcf-harness-bg" },
-      { name: "close-window", selector: '[data-testid="close-window"]', backgroundToken: "--dcf-harness-bg-1" },
-      { name: "close-window", selector: '[data-testid="close-window"]', backgroundToken: "--dcf-harness-bg" },
-      { name: "log-heading", selector: '[data-testid="log-heading"]', backgroundToken: "--dcf-harness-alias-code-bg" },
-      { name: "copy", selector: '[data-testid="copy"]', backgroundToken: "--dcf-harness-alias-code-bg" },
-      { name: "log-line", selector: '.log-line[data-level="info"]', backgroundToken: "--dcf-harness-alias-code-bg" },
-      { name: "log-line-error", selector: '.log-line[data-level="error"]', backgroundToken: "--dcf-harness-alias-code-bg" },
-    ];
-    const normal = await measureContrast(themed.page, normalPairs);
-    for (const row of normal) {
-      expect(row.missing, `${row.name} on ${row.backgroundToken}`).toBeFalsy();
-      expect(row.ratio, `${row.name} on ${row.backgroundToken} (dark=${dark})`).toBeGreaterThanOrEqual(4.5);
+    await failed.emit({ type: "failed", reason: "The first start needs internet." });
+    const failureRows = await measurePaintedContrast(failed.page, [
+      { name: "status-failure", selector: '[data-testid="status"]' },
+      { name: "details-toggle-failure", selector: '[data-testid="details-toggle"]' },
+      { name: "retry", selector: '[data-testid="retry"]' },
+      { name: "close-app", selector: '[data-testid="close-app"]' },
+      { name: "close-window-failure", selector: '[data-testid="close-window"]' },
+      { name: "log-heading", selector: '[data-testid="log-heading"]' },
+      { name: "copy", selector: '[data-testid="copy"]' },
+      { name: "log-line", selector: '.log-line[data-level="info"]' },
+      { name: "log-line-error", selector: '.log-line[data-level="error"]' },
+    ]);
+    for (const row of failureRows) {
+      expect(row.missing, `${row.name} (darkScheme=${darkScheme})`).toBeFalsy();
+      expect(row.ratio, `${row.name} (darkScheme=${darkScheme})`).toBeGreaterThanOrEqual(4.5);
     }
-    await themed.emit({ type: "failed", reason: "The first start needs internet." });
-    await themed.page.mouse.move(0, 0);
-    const failurePairs: ContrastPair[] = [
-      { name: "status-failure", selector: '[data-testid="status"]', backgroundToken: "--dcf-harness-bg-1" },
-      { name: "status-failure", selector: '[data-testid="status"]', backgroundToken: "--dcf-harness-bg" },
-      { name: "retry", selector: '[data-testid="retry"]', backgroundToken: "--dcf-harness-color-primary" },
-      { name: "close-app", selector: '[data-testid="close-app"]', backgroundToken: "--dcf-harness-bg-1" },
-      { name: "close-app", selector: '[data-testid="close-app"]', backgroundToken: "--dcf-harness-bg" },
-    ];
-    const failure = await measureContrast(themed.page, failurePairs);
-    for (const row of failure) {
-      expect(row.missing, `${row.name} on ${row.backgroundToken}`).toBeFalsy();
-      expect(row.ratio, `${row.name} on ${row.backgroundToken} (dark=${dark})`).toBeGreaterThanOrEqual(4.5);
-    }
-    console.log(`contrast dark=${dark} ${JSON.stringify([...normal, ...failure].map((row) => ({ name: row.name, bg: row.backgroundToken, ratio: Number(row.ratio.toFixed(2)) })))}`);
-    await themed.context.close();
+    printed.push(Object.fromEntries(failureRows.map((row) => [row.name, Number(row.ratio.toFixed(2))])));
+    await failed.context.close();
   }
+  expect(printed).toHaveLength(4);
+  expect(printed[2]).toEqual(printed[0]);
+  expect(printed[3]).toEqual(printed[1]);
+  console.log(`contrast ${JSON.stringify(printed)}`);
 
   // Reduced motion: the spinner does not turn.
   const calm = await openSplash(browser, { reducedMotion: "reduce" });
-  await calm.emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await calm.emit({ type: "start", locale: "en", prepares: false });
   await calm.emit({ type: "step", step: "server" });
   await expect(calm.page.getByTestId("spinner")).toBeVisible();
   expect(await calm.page.getByTestId("spinner").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await calm.context.close();
 
   const moving = await openSplash(browser, { reducedMotion: "no-preference" });
-  await moving.emit({ type: "start", locale: "en", dark: false, prepares: false });
+  await moving.emit({ type: "start", locale: "en", prepares: false });
   await moving.emit({ type: "step", step: "server" });
   expect(await moving.page.getByTestId("spinner").evaluate((el) => getComputedStyle(el).animationName)).not.toBe("none");
   await moving.context.close();
