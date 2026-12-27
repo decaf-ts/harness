@@ -145,6 +145,7 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     await until(() => expect(find('[data-testid="providers-onboarding"]')).not.toBeNull());
     expect(api.models).not.toHaveBeenCalled();
     expect(find('[data-testid="connect-name"] input')!.getAttribute('aria-invalid')).toBe('true');
+    expect(find('[data-testid="connect-name"] input')!.getAttribute('aria-required')).toBe('true');
     expect(fixture.nativeElement.textContent).toContain('Give it a name.');
     expect(fixture.nativeElement.textContent).toContain('Type the address.');
     expect(fixture.nativeElement.textContent).toContain('Paste the API key.');
@@ -231,8 +232,9 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     expect(document.activeElement).toBe(keyCard);
 
     summaries = [summary({ on: false })];
-    await service.checkAgain();
-    await settle();
+    find('[data-testid="connect-check-claude"] button')!.click();
+    await until(() => expect(service.choice()).toBe('claude'));
+    await until(() => expect(document.activeElement).toBe(cliCard));
     fixture.detectChanges();
     expect(service.choice()).toBe('claude');
     expect(cliCard.getAttribute('aria-disabled')).toBeNull();

@@ -189,6 +189,20 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
     void this.state.open();
   }
 
+  /**
+   * Classes of the host of a card radio
+   * @summary With a command under it the radio narrows at 390, so "Check again" goes under
+   * the name as the drawing has it.
+   * @param {string} [command] - the command the card shows, when it has one.
+   * @return {string} the classes of the host of the radio button.
+   * @method
+   */
+  protected radioClass(command?: string): string {
+    return command
+      ? "block min-w-0 flex-1 max-sm:basis-[calc(60%_+_3rem)] max-sm:grow-0"
+      : "block min-w-0 flex-1";
+  }
+
   /** The mark the chat shows for the same program. */
   protected markOf(id: string): ReturnType<typeof resolveProviderMark> {
     return resolveProviderMark(cliProviderId(id));
@@ -225,6 +239,24 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
     const value = this.valueOf(event);
     if (this.state.choice() === KEY_CHOICE) this.state.setModel(value);
     else this.state.setCliModel(value);
+  }
+
+  /**
+   * Asks the state of a program again
+   * @summary The focus stays on "Check again"; when the program is ready and the button goes
+   * away, it goes to the card of the program.
+   * @param {string} id - id of the CLI.
+   * @return {Promise<void>} resolves after the new state is applied.
+   * @method
+   */
+  protected async checkAgain(id: string): Promise<void> {
+    await this.state.checkAgain();
+    setTimeout(() => {
+      const card = this.state.clis().find((entry) => entry.id === id);
+      const selector =
+        card?.state === "ready" ? `[data-testid="connect-${id}"] button` : `[data-testid="connect-check-${id}"] button`;
+      this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+    });
   }
 
   /**

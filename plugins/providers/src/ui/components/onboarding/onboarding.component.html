@@ -11,7 +11,7 @@
       <div [class]="t.card + (chosen ? ' ' + t.cardChosen : '')" [attr.data-testid]="'connect-card-' + card.id">
         <div [class]="t.cardRow">
           <ngx-decaf-button
-            class="block min-w-0 flex-1"
+            [class]="radioClass(card.command)"
             type="button"
             [unstyled]="true"
             [className]="t.radio + (canChoose ? ' cursor-pointer' : ' cursor-default')"
@@ -33,7 +33,7 @@
                 <ngx-decaf-icon [name]="mark.name" [size]="20" aria-hidden="true" />
               }
             </span>
-            <span [class]="card.command ? t.textsWithCommand : t.texts">
+            <span [class]="t.texts">
               <span [class]="t.name">{{ card.label }}</span>
               <span [class]="t.description">{{ card.textKey | translate }}</span>
             </span>
@@ -51,7 +51,7 @@
               size="small"
               className="normal-case!"
               [attr.data-testid]="'connect-check-' + card.id"
-              (clickEvent)="state.checkAgain()"
+              (clickEvent)="checkAgain(card.id)"
               >{{ "onboarding.provider.checkAgain" | translate }}</ngx-decaf-button
             >
           }
@@ -117,6 +117,7 @@
           [value]="state.label()"
           [error]="marked('name')"
           [ariaDescribedBy]="describedBy('name')"
+          [harnessInnerAria]="{ 'aria-required': 'true' }"
           data-testid="connect-name"
           (inputEvent)="state.setLabel(valueOf($event))"
           (keydown.enter)="nextOnEnter($event)"
@@ -148,6 +149,7 @@
           [value]="state.address()"
           [error]="marked('address')"
           [ariaDescribedBy]="describedBy('address')"
+          [harnessInnerAria]="{ 'aria-required': 'true' }"
           data-testid="connect-address"
           (inputEvent)="state.setAddress(valueOf($event))"
           (keydown.enter)="nextOnEnter($event)"
@@ -166,6 +168,7 @@
           [error]="marked('key')"
           [helperText]="state.hasKey() ? 'onboarding.provider.keyKept' : ''"
           [ariaDescribedBy]="describedBy('key')"
+          [harnessInnerAria]="{ 'aria-required': 'true' }"
           data-testid="connect-key-field"
           (inputEvent)="keyTyped($event)"
           (keydown.enter)="nextOnEnter($event)"
@@ -206,6 +209,7 @@
             [helperText]="'onboarding.provider.noList'"
             [error]="marked('model')"
             [ariaDescribedBy]="describedBy('model')"
+            [harnessInnerAria]="{ 'aria-required': 'true' }"
             data-testid="connect-model-id"
             (inputEvent)="state.setModel(valueOf($event))"
             (keydown.enter)="nextOnEnter($event)"
