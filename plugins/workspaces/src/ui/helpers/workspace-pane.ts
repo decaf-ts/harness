@@ -23,6 +23,23 @@ export interface DcfHarnessPane {
    * @return {void}
    */
   workspaceChanged(workspaceId: string | null): void;
+  /**
+   * Whether this pane may hold the unstarted draft of a workspace; only the first pane may.
+   * @return {boolean} `true` for the first pane, `false` for another one.
+   */
+  mayHoldDraft?(): boolean;
+  /**
+   * Reports that a conversation of this pane was archived or deleted.
+   * @param {string} sessionId - conversation that is gone.
+   * @return {boolean} `true` when another pane closed this one.
+   */
+  sessionGone?(sessionId: string): boolean;
+  /**
+   * Reports that a workspace was removed.
+   * @param {string} workspaceId - workspace that is gone.
+   * @return {boolean} `true` when another pane stays and the page is kept.
+   */
+  workspaceGone?(workspaceId: string): boolean;
 }
 
 /** The pane of one conversation, provided in the injector of the pane. */

@@ -12,6 +12,7 @@ import { HARNESS_CHAT_ENGINE, provideHarnessChat } from '@decaf-ts/harness-chat/
 import { HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
+import { registerRightPanelLeaveGuard } from '@decaf-ts/harness-side-panel/ui/registry';
 import { WorkspaceService } from './workspace.service';
 import { DcfHarnessPanesService } from './panes.service';
 import {
@@ -595,5 +596,156 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     expect(navigateByUrl).not.toHaveBeenCalled();
     window.dispatchEvent(new Event('pagehide'));
     expect(read('ws-1', 'source')).toContain('safe draft');
+  });
+
+  it('C12 opens in the second pane, and never makes a third', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    const navigate = TestBed.inject(Router).navigate as unknown as ReturnType<typeof vi.fn>;
+    await panes.openSplit('child', undefined, 'ws-1');
+    expect(panes.count()).toBe(2);
+    expect(panes.focusedIndex()).toBe(1);
+    expect(panes.focused().activeSessionId()).toBe('child');
+    expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-1'], {
+      queryParams: { sessionId: 'source', split: 'child' },
+    });
+    await panes.openSplit('third', undefined, 'ws-1');
+    expect(panes.count()).toBe(2);
+    expect(panes.paneInfos().map((pane) => pane.sessionId)).toContain('third');
+    expect(panes.paneInfos().map((pane) => pane.sessionId)).toContain('child');
+    expect(panes.paneInfos().map((pane) => pane.sessionId)).not.toContain('source');
+    expect(panes.paneInfos().filter((pane) => pane.focused)).toHaveLength(1);
+  });
+
+  it('C13 never shows a conversation twice', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    await panes.openSplit('child', undefined, 'ws-1');
+    await panes.openSplit('source', undefined, 'ws-1');
+    expect(panes.count()).toBe(2);
+    expect(panes.focusedIndex()).toBe(0);
+    await panes.applyAddress({ workspaceId: 'ws-1', sessionId: 'source', split: 'source' });
+    expect(panes.count()).toBe(1);
+    const navigate = TestBed.inject(Router).navigate as unknown as ReturnType<typeof vi.fn>;
+    expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 'source' } });
+  });
+
+  it('C14 opens in the pane with the focus', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    await panes.openSplit('child', undefined, 'ws-1');
+    const first = panes.conversationAt(0);
+    const second = panes.focused();
+    await page.selectWorkspace('ws-2');
+    expect(second.activeWorkspaceId()).toBe('ws-2');
+    expect(second.activeSessionId()).toBeTruthy();
+    expect(second.activeSessionId()).not.toBe(second.draftSessionId());
+    expect(second.draftSessionId()).toBeNull();
+    expect(first.activeWorkspaceId()).toBe('ws-1');
+    expect(first.activeSessionId()).toBe('source');
+    expect(panes.focusedIndex()).toBe(1);
+  });
+
+  it('C15 gives back the two panes of an address', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    await panes.openSplit('child', undefined, 'ws-1');
+    await panes.applyAddress({
+      workspaceId: 'ws-1',
+      sessionId: 'source',
+      split: 'child',
+      splitWorkspace: 'ws-2',
+    });
+    expect(panes.count()).toBe(2);
+    expect(panes.focusedIndex()).toBe(0);
+    expect(panes.paneInfos()[1]).toMatchObject({ workspaceId: 'ws-2', sessionId: 'child' });
+    await panes.focusPane(1);
+    expect(panes.focused().activeWorkspaceId()).toBe('ws-2');
+    build('ws-1', 'source');
+    const secondRun = TestBed.inject(DcfHarnessPanesService);
+    await secondRun.openSplit('child', undefined, 'ws-1');
+    await secondRun.focusPane(1);
+    const navigate = TestBed.inject(Router).navigate as unknown as ReturnType<typeof vi.fn>;
+    navigate.mockClear();
+    await page.selectWorkspace('ws-2');
+    const created = secondRun.focused().activeSessionId();
+    expect(created).toBeTruthy();
+    expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-1'], {
+      queryParams: { sessionId: 'source', split: created, splitWorkspace: 'ws-2' },
+    });
+  });
+
+  it('C16 follows the history of the browser', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    await panes.applyAddress({ workspaceId: 'ws-1', sessionId: 'source', split: 'child' });
+    expect(panes.count()).toBe(2);
+    await panes.applyAddress({ workspaceId: 'ws-1', sessionId: 'source' });
+    expect(panes.count()).toBe(1);
+    await panes.applyAddress({ workspaceId: 'ws-1', sessionId: 'source', split: 'child' });
+    expect(panes.count()).toBe(2);
+  });
+
+  it('C18 closes a pane and stops nothing', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    const navigate = TestBed.inject(Router).navigate as unknown as ReturnType<typeof vi.fn>;
+    await panes.openSplit('child', undefined, 'ws-1');
+    const first = panes.conversationAt(0);
+    engine.running.set(true);
+    await page.closePane(1);
+    expect(panes.count()).toBe(1);
+    expect(panes.focused()).toBe(first);
+    expect(panes.focused().activeSessionId()).toBe('source');
+    expect(engine.running()).toBe(true);
+    expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 'source' } });
+
+    await panes.openSplit('child', undefined, 'ws-1');
+    const second = panes.focused();
+    await page.closePane(0);
+    expect(panes.count()).toBe(1);
+    expect(panes.focused()).toBe(second);
+    expect(second.activeSessionId()).toBe('child');
+    expect(engine.running()).toBe(true);
+    expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 'child' } });
+  });
+
+  it('C19 a conversation that is gone closes its pane', async () => {
+    build('ws-1', 'source');
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    await panes.openSplit('child', undefined, 'ws-1');
+    const first = panes.conversationAt(0);
+    first.forgetArchivedSession('source');
+    expect(panes.count()).toBe(1);
+    expect(panes.focused().activeSessionId()).toBe('child');
+    await panes.openSplit('source', undefined, 'ws-1');
+    notify({ type: 'workspace-removed', workspaceId: 'ws-1' });
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
+    expect(page.activeWorkspaceId()).toBeNull();
+  });
+
+  it('C20 asks about unsaved files once', async () => {
+    const guard = vi.fn(async () => true);
+    const stop = registerRightPanelLeaveGuard(guard);
+    try {
+      build('ws-1', 'source');
+      const panes = TestBed.inject(DcfHarnessPanesService);
+      await page.selectWorkspace('ws-2');
+      expect(guard).toHaveBeenCalledTimes(1);
+      guard.mockClear();
+      await panes.openSplit('child', undefined, 'ws-2');
+      await panes.focusPane(0);
+      await panes.focusPane(1);
+      await panes.applyAddress({
+        workspaceId: 'ws-2',
+        sessionId: 'child',
+        split: 'other',
+        splitWorkspace: 'ws-1',
+      });
+      expect(guard).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
   });
 });

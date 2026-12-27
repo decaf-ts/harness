@@ -257,22 +257,25 @@ export class WorkspaceService implements HarnessWorkspacePage {
       });
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
-      if (notice.type === 'session-removed') this.panes.focused().forgetArchivedSession(notice.sessionId);
-      if (notice.type === 'session-deleted') this.panes.focused().forgetDeletedSession(notice.sessionId);
+      const conversations = this.panes.liveConversations();
+      const all = conversations.length ? conversations : [this.panes.focused()];
+      if (notice.type === 'session-removed') for (const entry of all) entry.forgetArchivedSession(notice.sessionId);
+      if (notice.type === 'session-deleted') for (const entry of [...all]) entry.forgetDeletedSession(notice.sessionId);
       if (notice.type === 'session-title') void this.refreshSessionTitle(notice.sessionId);
-      if (notice.type === 'workspace-removed') this.panes.focused().handleWorkspaceRemoved(notice.workspaceId);
-      if (notice.type === 'session-live' && notice.running) this.panes.focused().turnBeganElsewhere(notice.sessionId);
+      if (notice.type === 'workspace-removed') for (const entry of [...all]) entry.handleWorkspaceRemoved(notice.workspaceId);
+      if (notice.type === 'session-live' && notice.running) for (const entry of all) entry.turnBeganElsewhere(notice.sessionId);
       if (notice.type === 'session-goal' && notice.sessionId === this.activeSessionId()) {
         void this.panes.focused().refreshGoal(notice.sessionId);
       }
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
     const stopConnected = notices?.onConnected(() => {
-      const conversation = this.panes.focused();
-      const sessionId = this.activeSessionId();
-      conversation.turnBeganElsewhere(sessionId);
-      void conversation.refreshGoal();
-      if (sessionId) void conversation.dropGoneSession(sessionId);
+      for (const conversation of this.panes.liveConversations()) {
+        const sessionId = conversation.activeSessionId();
+        conversation.turnBeganElsewhere(sessionId);
+        void conversation.refreshGoal();
+        if (sessionId) void conversation.dropGoneSession(sessionId);
+      }
     });
     destroyRef.onDestroy(() => {
       stopNotices?.();
@@ -295,17 +298,37 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   /** Switches the active workspace of the focused pane. */
   async selectWorkspace(workspaceId: string, moveDraft = false): Promise<void> {
-    await this.panes.focused().selectWorkspace(workspaceId, moveDraft);
+    await this.panes.selectWorkspace(workspaceId, moveDraft);
   }
 
   /** Starts a fresh session in the focused pane. */
   async newSession(): Promise<void> {
-    await this.panes.focused().newSession();
+    await this.panes.newSession();
   }
 
-  /** Opens a session in the focused pane. */
+  /** Opens a session in the focused pane, or focuses the pane that already shows it. */
   async openSession(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
-    await this.panes.focused().openSession(sessionId, title, workspaceId);
+    await this.panes.openSession(sessionId, title, workspaceId);
+  }
+
+  /** Opens a conversation in the second pane, with the focus. */
+  async openSplit(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
+    await this.panes.openSplit(sessionId, title, workspaceId);
+  }
+
+  /** Closes the focused pane, or the one named; the other pane survives. */
+  async closePane(index?: number): Promise<boolean> {
+    return this.panes.closePane(index);
+  }
+
+  /** Gives a pane the focus without changing the address. */
+  async focusPane(index: number): Promise<void> {
+    await this.panes.focusPane(index);
+  }
+
+  /** Whether a conversation is an unstarted conversation begun in this page. */
+  isUnstartedConversation(sessionId: string): boolean {
+    return this.drafts.hasUnstarted(sessionId);
   }
 
   /** Drops what an archived conversation leaves behind in this page. */
@@ -621,7 +644,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
       await this.redirectUnknownWorkspace(workspaceId);
       return;
     }
-    await this.panes.focused().applyRoute(workspaceId, sessionId);
+    await this.panes.applyAddress({ ...(this.routeSelection() as Record<string, unknown>), workspaceId, sessionId } as never);
   }
 
   private async redirectUnknownWorkspace(workspaceId: string): Promise<void> {
@@ -648,12 +671,24 @@ export class WorkspaceService implements HarnessWorkspacePage {
   }
 
   /** Current route workspace parameter and `sessionId` query parameter. */
-  routeSelection(): { workspaceId: string | null; sessionId: string | null } {
+  routeSelection(): {
+    workspaceId: string | null;
+    sessionId: string | null;
+    split: string | null;
+    splitWorkspace: string | null;
+  } {
     const tree = this.router.parseUrl(this.router.url);
     const params = tree.queryParams ?? {};
-    const value = params['sessionId'];
-    const sessionId = typeof value === 'string' && value.length > 0 ? value : null;
-    return { workspaceId: this.routeWorkspaceId(), sessionId };
+    const text = (name: string): string | null => {
+      const value = params[name];
+      return typeof value === 'string' && value.length > 0 ? value : null;
+    };
+    return {
+      workspaceId: this.routeWorkspaceId(),
+      sessionId: text('sessionId'),
+      split: text('split'),
+      splitWorkspace: text('splitWorkspace'),
+    };
   }
 
   /** Reads `workspaceId` from the activated route tree. */

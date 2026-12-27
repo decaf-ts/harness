@@ -1309,10 +1309,15 @@ export class DcfHarnessConversationService {
    */
   forgetArchivedSession(sessionId: string): void {
     if (!sessionId) return;
+    const closed = this.pane.sessionGone?.(sessionId) === true;
     const open = this.activeSessionId() === sessionId;
     const unsent = open ? this.unsentOf(sessionId) : null;
     const chips = open ? this.drafts.takeChips(sessionId) : [];
     this.forgetSessionScreen(sessionId);
+    if (closed) {
+      if (open) this.leaveOpenConversation(false);
+      return;
+    }
     if (!open) return;
     const workspaceId = this.activeWorkspaceId();
     this.leaveOpenConversation(false);
@@ -1347,10 +1352,13 @@ export class DcfHarnessConversationService {
     this.drafts.forgetWorkspaceDrafts(workspaceId, this.draftContext());
     this.workspaces.dropWorkspace(workspaceId);
     if (onScreen) {
-      void this.workspaces.redirectUnavailableWorkspace(
-        workspaceId,
-        'harness.workspace.route.removedWorkspace'
-      );
+      const kept = this.pane.workspaceGone?.(workspaceId) === true;
+      if (!kept) {
+        void this.workspaces.redirectUnavailableWorkspace(
+          workspaceId,
+          'harness.workspace.route.removedWorkspace'
+        );
+      }
     }
   }
 
@@ -2448,12 +2456,35 @@ export class DcfHarnessConversationService {
    */
   private startDraft(workspaceId: string): void {
     this.abandonFirstMessage();
+    if (this.pane.mayHoldDraft?.() === false) {
+      // Another pane always has a conversation with an id, never the draft of the workspace.
+      const sessionId = freshSessionId();
+      this.drafts.markUntouched(sessionId);
+      this.drafts.setHome(sessionId, workspaceId);
+      this.activeSessionId.set(sessionId);
+      this.markFreshConversation(sessionId);
+      this.draftSessionId.set(null);
+      this.workspaces.addTab({ sessionId, title: '' });
+      this.chat.configure({ sessionId });
+      return;
+    }
     const sessionId = this.drafts.startDraft(workspaceId);
     this.draftSessionId.set(sessionId);
     this.markFreshConversation(sessionId);
     // The composer files what is written for the unstarted conversation under the same id.
     this.composerInsert.nameDraft(workspaceId, sessionId);
     this.chat.configure({ sessionId });
+  }
+
+  /**
+   * @description Keeps what this pane holds before the pane rests or closes
+   * @summary The unsent text of the registered composer is written; the stored queue and draft
+   * stay where they are for the next open. Called by {@link DcfHarnessPanesService}.
+   * @return {void}
+   */
+  suspend(): void {
+    this.keepComposerDraft();
+    this.drafts.flushDraftWrites();
   }
 
   /** The conversation that had this draft id is saved now. */
