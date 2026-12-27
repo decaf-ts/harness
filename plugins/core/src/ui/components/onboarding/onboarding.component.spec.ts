@@ -6,8 +6,9 @@ import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { provideTranslateParser, provideTranslateService, TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessPreferencesService } from "../../preferences/harness-preferences.service";
+import { HARNESS_PROVIDERS_API } from "../../preferences/harness-providers-api";
 import { DcfHarnessNoticesService } from "../../services/notices.service";
-import { ThemeModeService } from "../../theme/theme-mode.service";
+import { DcfHarnessOnboardingService } from "../../onboarding/onboarding.service";
 import { registerOnboardingStep } from "../../onboarding/registry";
 import { ONBOARDING_STEP_SLOT } from "../../onboarding/slot";
 import type { OnboardingStepHooks } from "../../onboarding/types";
@@ -22,6 +23,8 @@ const EN = {
   onboarding: {
     skip: "Skip for now",
     language: { label: "Language" },
+    reopened: { back: "Back to Settings" },
+    end: { error: "It could not be saved. Try again." },
     wizard: { previous: "Back", next: "Next", submit: "Create and start", saving: "Saving…" },
   },
   harness: {
@@ -40,6 +43,8 @@ const PT = {
   onboarding: {
     skip: "Pular por enquanto",
     language: { label: "Idioma" },
+    reopened: { back: "Voltar às Configurações" },
+    end: { error: "Não foi possível salvar. Tente de novo." },
     wizard: { previous: "Voltar", next: "Próximo", submit: "Criar e começar", saving: "Salvando…" },
   },
   harness: {
@@ -121,6 +126,10 @@ function deferred<T>(): {
 interface Options {
   language?: "en" | "pt";
   onboarding?: string;
+  generalRead?: boolean;
+  providers?: () => Promise<unknown[]>;
+  trace?: string[];
+  beforeSave?: (values: Record<string, unknown>) => void | Promise<void>;
   setPluginEnabled?: ReturnType<typeof vi.fn>;
 }
 
@@ -132,7 +141,10 @@ async function create(options: Options = {}): Promise<{
   navigate: ReturnType<typeof vi.fn>;
 }> {
   const general = signal({ language: options.language ?? "en", onboarding: options.onboarding ?? "" });
+  const trace = options.trace;
   const saveGeneral = vi.fn(async (values: Record<string, unknown>) => {
+    if (trace && "onboarding" in values) trace.push(`save:${String(values["onboarding"])}`);
+    if (options.beforeSave) await options.beforeSave(values);
     general.set({ ...general(), ...(values as object) });
     const language = String(values["language"] ?? "");
     if (language === "en" || language === "pt") TestBed.inject(TranslateService).use(language);
@@ -140,6 +152,7 @@ async function create(options: Options = {}): Promise<{
   });
   const preferences: Record<string, any> = {
     general,
+    generalLoaded: signal(options.generalRead ?? true),
     branding: signal({ harnessName: "" }),
     logoUrl: signal(null),
     loaded: Promise.resolve(),
@@ -152,13 +165,24 @@ async function create(options: Options = {}): Promise<{
       provideRouter([]),
       { provide: HarnessPreferencesService, useValue: preferences },
       {
+        provide: HARNESS_PROVIDERS_API,
+        useValue: {
+          aiProviders: options.providers ?? (async () => []),
+          providerDefault: async () => null,
+          setProviderDefault: async (provider: string, model: string) => ({ provider, model }),
+        },
+      },
+      {
         provide: DcfHarnessNoticesService,
         useValue: { statuses: signal([]), ready: Promise.resolve(), setPluginEnabled: options.setPluginEnabled ?? vi.fn() },
       },
     ],
   });
   while (pending.length) pending.shift()!();
-  const navigate = vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+  const navigate = vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockImplementation(((url: unknown) => {
+    trace?.push(`navigate:${String(url)}`);
+    return Promise.resolve(true);
+  }) as never);
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation("en", EN);
   translate.setTranslation("pt", PT);
@@ -324,17 +348,209 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(root.querySelector<HTMLInputElement>('[data-testid="typed"]')?.value).toBe("typed");
   });
 
-  it("C11 theme applies at once", async () => {
+  it("C11 the window is always dark, with no theme selector", async () => {
     addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
     const { fixture, root } = await create();
     await settle(fixture);
-    const theme = TestBed.inject(ThemeModeService);
-    const spy = vi.spyOn(theme, "setMode");
-    root.querySelector<HTMLButtonElement>('[data-testid="onboarding-theme"] button')!.click();
-    fixture.detectChanges();
-    document.querySelector<HTMLElement>('[data-testid="onboarding-theme-dark"]')!.click();
+    // The page stays light; the window paints itself dark.
+    expect(document.documentElement.classList.contains("dcf-palette-dark")).toBe(false);
+    const window = root.querySelector('[data-testid="onboarding-window"]')!;
+    expect(window.classList.contains("dcf-palette-dark")).toBe(true);
+    expect(root.querySelector('[data-testid="onboarding-theme"]')).toBeNull();
+    expect(root.querySelector('[data-testid="onboarding-language"]')).not.toBeNull();
+  });
+
+  it("C53 where it continues and what it stores: starts at the stored step, stores each next id and none by Back", async () => {
+    addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
+    addStep("second", 20, "test.titles.two", { hooks: { complete: async () => true } });
+    addStep("third", 30, "test.titles.three", { hooks: { complete: async () => true } });
+    const { fixture, root, saveGeneral } = await create({ onboarding: "second" });
     await settle(fixture);
-    expect(spy).toHaveBeenCalledWith("dark");
-    expect(document.documentElement.classList.contains("dcf-palette-dark")).toBe(true);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    expect(root.querySelector('[data-testid="onboarding-back-to-settings"]')).toBeNull();
+    expect(saveGeneral).not.toHaveBeenCalled();
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step three title");
+    expect(saveGeneral).toHaveBeenCalledWith({ onboarding: "third" });
+    const calls = saveGeneral.mock.calls.length;
+    backButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    expect(saveGeneral.mock.calls.length).toBe(calls);
+  });
+
+  it("C53 where it continues and what it stores: stores the first id before complete and opens the first step for an unknown id", async () => {
+    const trace: string[] = [];
+    addStep("first", 10, "test.titles.one", {
+      hooks: {
+        complete: async () => {
+          trace.push("complete:first");
+          return true;
+        },
+      },
+    });
+    addStep("second", 20, "test.titles.two", { hooks: { complete: async () => true } });
+    const { fixture, root } = await create({ onboarding: "no.such.step", trace });
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step one title");
+    nextButton(root).click();
+    await settle(fixture);
+    expect(trace).toEqual(["save:first", "complete:first", "save:second"]);
+  });
+
+  it("C54 never holds a person who cannot store", async () => {
+    addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
+    const { fixture, root, navigate, saveGeneral } = await create({
+      onboarding: "",
+      beforeSave: (values) => {
+        if ("onboarding" in values) throw Object.assign(new Error("refused"), { status: 403 });
+      },
+    });
+    await settle(fixture);
+    expect(saveGeneral).toHaveBeenCalledWith({ onboarding: "first" });
+    expect(navigate).toHaveBeenCalledWith("/home");
+    expect(root.querySelector("h2")).toBeNull();
+    const service = TestBed.inject(DcfHarnessOnboardingService);
+    expect(await service.homeEntry()).toBe("home");
+  });
+
+  it("C55 done is stored before leaving", async () => {
+    const trace: string[] = [];
+    let refuseDone = true;
+    const completeSecond = vi.fn(async () => {
+      trace.push("complete:second");
+      return true;
+    });
+    const leave = vi.fn(async () => {
+      trace.push("leave");
+      return "/workspace/w1";
+    });
+    addStep("first", 10, "test.titles.one", {
+      hooks: {
+        complete: async () => {
+          trace.push("complete:first");
+          return true;
+        },
+      },
+    });
+    addStep("second", 20, "test.titles.two", {
+      props: { skippable: true },
+      hooks: { complete: completeSecond, leave },
+    });
+    const { fixture, root, navigate, saveGeneral } = await create({
+      onboarding: "",
+      trace,
+      beforeSave: (values) => {
+        if (values["onboarding"] === "done" && refuseDone) throw Object.assign(new Error("refused"), { status: 403 });
+      },
+    });
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step one title");
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    const before = completeSecond.mock.calls.length;
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    expect(root.querySelector('[data-testid="onboarding-end-error"]')?.textContent?.trim()).toBe("It could not be saved. Try again.");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(completeSecond).toHaveBeenCalledTimes(before + 1);
+    refuseDone = false;
+    nextButton(root).click();
+    await settle(fixture);
+    expect(completeSecond).toHaveBeenCalledTimes(before + 1);
+    expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
+    expect(navigate).toHaveBeenCalledWith("/workspace/w1");
+    const completeAt = trace.lastIndexOf("complete:second");
+    const doneAt = trace.lastIndexOf("save:done");
+    const leaveAt = trace.lastIndexOf("leave");
+    const navigateAt = trace.lastIndexOf("navigate:/workspace/w1");
+    expect(completeAt).toBeGreaterThanOrEqual(0);
+    expect(doneAt).toBeGreaterThan(completeAt);
+    expect(leaveAt).toBeGreaterThan(doneAt);
+    expect(navigateAt).toBeGreaterThan(leaveAt);
+  });
+
+  it("C55 done is stored before leaving: skipping stores done too and creates nothing", async () => {
+    const trace: string[] = [];
+    let refuseDone = true;
+    const completeSecond = vi.fn(async () => true);
+    addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
+    addStep("second", 20, "test.titles.two", {
+      props: { skippable: true },
+      hooks: {
+        complete: completeSecond,
+        leave: async () => {
+          trace.push("leave");
+          return "/workspace/active";
+        },
+      },
+    });
+    const { fixture, root, navigate, saveGeneral } = await create({
+      onboarding: "",
+      trace,
+      beforeSave: (values) => {
+        if (values["onboarding"] === "done" && refuseDone) throw Object.assign(new Error("refused"), { status: 403 });
+      },
+    });
+    await settle(fixture);
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    const skip = root.querySelector<HTMLButtonElement>('[data-testid="onboarding-skip"] button')!;
+    skip.click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    expect(root.querySelector('[data-testid="onboarding-end-error"]')?.textContent?.trim()).toBe("It could not be saved. Try again.");
+    expect(navigate).not.toHaveBeenCalled();
+    refuseDone = false;
+    skip.click();
+    await settle(fixture);
+    expect(completeSecond).not.toHaveBeenCalled();
+    expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
+    expect(navigate).toHaveBeenCalledWith("/workspace/active");
+    expect(trace.lastIndexOf("save:done")).toBeLessThan(trace.lastIndexOf("navigate:/workspace/active"));
+  });
+
+  it("C56 the reopened window leaves by Back to Settings, calling closed of each step and storing nothing", async () => {
+    const closedFirst = vi.fn();
+    const closedSecond = vi.fn();
+    addStep("first", 10, "test.titles.one", {
+      props: { required: true },
+      hooks: { complete: async () => true, closed: closedFirst },
+    });
+    addStep("second", 20, "test.titles.two", { hooks: { complete: async () => true, closed: closedSecond } });
+    const { fixture, root, saveGeneral, navigate } = await create({ onboarding: "done" });
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step one title");
+    expect(saveGeneral).not.toHaveBeenCalled();
+    const back = root.querySelector<HTMLButtonElement>('[data-testid="onboarding-back-to-settings"] button');
+    expect(back).not.toBeNull();
+    back!.click();
+    await settle(fixture);
+    expect(closedFirst).toHaveBeenCalledTimes(1);
+    expect(closedSecond).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/settings/general");
+    expect(saveGeneral).not.toHaveBeenCalled();
+  });
+
+  it("C56 the reopened window finishes without storing progress", async () => {
+    const closedSecond = vi.fn();
+    const leave = vi.fn(async () => "/workspace/w2");
+    addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
+    addStep("second", 20, "test.titles.two", { hooks: { complete: async () => true, leave, closed: closedSecond } });
+    const { fixture, root, saveGeneral, navigate } = await create({ onboarding: "done" });
+    await settle(fixture);
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    nextButton(root).click();
+    await settle(fixture);
+    expect(saveGeneral).not.toHaveBeenCalled();
+    expect(closedSecond).toHaveBeenCalledTimes(1);
+    expect(leave).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/workspace/w2");
   });
 });

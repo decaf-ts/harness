@@ -25,6 +25,17 @@
         "on": "It could not be turned on. Try again, or untick it to go on.",
         "off": "It could not be turned off. Try again, or tick it to go on."
       }
+    },
+    "settings": {
+      "label": "First-run setup",
+      "description": "Opens the three steps of the first start again.",
+      "open": "Open"
+    },
+    "reopened": {
+      "back": "Back to Settings"
+    },
+    "end": {
+      "error": "It could not be saved. Try again."
     }
   }
 }

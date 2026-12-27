@@ -1,11 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dcf-palette-dark has-dark-mode">
   <head>
     <meta charset="utf-8" />
     <title>Decaf Harness</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <style>
+      /* Dark is the default theme: paint the page dark before the stylesheets and Angular boot. */
+      html, body { background: var(--dcf-harness-bg, #18191a); color-scheme: dark; }
+    </style>
     <script>
       globalThis.ENV = globalThis.ENV || { NODE_ENV: "development" };
       if (!globalThis.process) globalThis.process = { env: globalThis.ENV };

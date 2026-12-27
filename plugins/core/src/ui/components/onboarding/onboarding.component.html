@@ -9,7 +9,7 @@
       <ngx-decaf-crud-wizard
         [pages]="titles().length"
         [pageTitles]="titles()"
-        [startPage]="1"
+        [startPage]="page()"
         [locale]="'onboarding.wizard'"
         [theme]="wizardTheme()"
         [handlers]="handlers()"
@@ -27,6 +27,9 @@
               data-testid="onboarding-action"
               (clickEvent)="extra.run()"
             >
+              @if (extra.busy) {
+                <ngx-decaf-spinner [size]="16" [label]="'main.loading' | translate" />
+              }
               {{ extra.label }}
             </ngx-decaf-button>
           }
@@ -57,6 +60,18 @@
           }
         </div>
       </ngx-decaf-crud-wizard>
+      @if (endError()) {
+        <div [class]="resolvedTheme().endError">
+          <ngx-decaf-alert
+            color="danger"
+            [closable]="false"
+            [animated]="false"
+            [translatable]="false"
+            [message]="'onboarding.end.error' | translate"
+            data-testid="onboarding-end-error"
+          />
+        </div>
+      }
     }
   </section>
   <footer [class]="resolvedTheme().footer" data-testid="onboarding-footer">
@@ -86,32 +101,18 @@
         (closeEvent)="openMenu.set(null)"
       />
     </span>
-    <span #themeAnchor class="inline-flex">
+
+    @if (reopened()) {
       <ngx-decaf-button
         [unstyled]="true"
         type="button"
         [className]="resolvedTheme().footerButton"
-        [ariaLabel]="('harness.theme.' + themeMode.mode()) | translate"
-        [ariaExpanded]="openMenu() === 'theme'"
-        ariaHasPopup="menu"
-        ariaControls="onboarding-theme-menu"
-        data-testid="onboarding-theme"
-        (clickEvent)="toggleMenu('theme')"
+        data-testid="onboarding-back-to-settings"
+        (clickEvent)="backToSettings()"
       >
-        {{ ("harness.theme." + themeMode.mode()) | translate }}
-        <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
+        {{ "onboarding.reopened.back" | translate }}
       </ngx-decaf-button>
-      <ngx-decaf-harness-menu
-        [open]="openMenu() === 'theme'"
-        [anchor]="themeAnchor"
-        uid="onboarding-theme-menu"
-        testId="onboarding-theme"
-        label="harness.theme.toggle"
-        [items]="themeItems()"
-        (selectEvent)="chooseTheme($event)"
-        (closeEvent)="openMenu.set(null)"
-      />
-    </span>
+    }
   </footer>
   </div>
 </main>

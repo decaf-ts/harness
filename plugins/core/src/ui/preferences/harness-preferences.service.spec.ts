@@ -53,6 +53,17 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(saveGeneralSettings).not.toHaveBeenCalled();
   });
 
+  it("tells an unread general settings row from an empty one", async () => {
+    const read = await start({ onboarding: "core.onboarding" });
+    expect(read.generalLoaded()).toBe(true);
+    expect(read.general().onboarding).toBe("core.onboarding");
+    TestBed.resetTestingModule();
+    generalSettings.mockRejectedValueOnce(new Error("offline"));
+    const unread = await start({ onboarding: "core.onboarding" });
+    expect(unread.generalLoaded()).toBe(false);
+    expect(unread.general().onboarding).toBe("");
+  });
+
   it("follows the browser when the language is empty, without storing a choice", async () => {
     const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR", "pt-BR", "en"]);
     const service = await start({});

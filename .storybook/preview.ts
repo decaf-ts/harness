@@ -22,7 +22,7 @@ const preview: Preview = {
     colorScheme: {
       name: 'Theme',
       description: 'Component palette: light or dark (dcf-palette-dark)',
-      defaultValue: 'light',
+      defaultValue: 'dark',
       toolbar: {
         icon: 'mirror',
         items: [

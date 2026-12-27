@@ -245,11 +245,13 @@ export class GeneralSettings extends Model {
 
   /**
    * Progress of the first-run onboarding: empty never opened, `done` finished, else the id of the
-   * panel of the step to continue at. Hidden from the settings form until the row that reopens the
-   * window draws it.
+   * panel of the step to continue at. The General settings page draws the row that reopens the window.
    */
   @prop()
-  @hidden()
+  @uielement("ngx-decaf-harness-onboarding-row", {
+    label: "onboarding.settings.label",
+    helperText: "onboarding.settings.description",
+  })
   onboarding!: string;
 
   /** Millisecond timestamp of the last save. */

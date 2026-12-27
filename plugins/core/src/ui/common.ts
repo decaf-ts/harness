@@ -217,7 +217,7 @@ export type {
 export { DEFAULT_DOCUMENT_TITLE, HarnessPreferencesService } from "./preferences/harness-preferences.service";
 export { HARNESS_PROVIDERS_API } from "./preferences/harness-providers-api";
 export type { HarnessProvidersApi } from "./preferences/harness-providers-api";
-export { ThemeModeService } from "./theme/theme-mode.service";
+export { DEFAULT_THEME_MODE, ThemeModeService } from "./theme/theme-mode.service";
 export type { ThemeMode } from "./theme/theme-mode.service";
 export { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY, ThemePaletteService, buildPaletteStylesheet } from "./theme/theme-palette.service";
 export { DcfHarnessComposerInsertService } from "./workspace/composer-insert.service";

@@ -99,7 +99,14 @@ export class HarnessPreferencesService {
   });
 
   /** The server answered: from here on a language change is a choice of the user. */
-  private generalLoaded = false;
+  private readonly generalRead = signal(false);
+  /**
+   * Whether the general settings were read from the server.
+   * @summary `false` while the read is in flight and when it failed: the values of {@link general} are
+   * then only the defaults, so an unread setting is not mistaken for an empty one. A first-start rule
+   * that depends on an empty `onboarding` waits for this flag.
+   */
+  readonly generalLoaded = this.generalRead.asReadonly();
   /** Settles with the first load, so a reader can wait for the stored values. */
   readonly loaded: Promise<void>;
   private loadPromise: Promise<void> | null = null;
@@ -114,7 +121,7 @@ export class HarnessPreferencesService {
     effect(() => {
       const { language } = this.general();
       // Before the server answers, an empty language is not yet the choice of following the browser.
-      if (language || this.generalLoaded)
+      if (language || this.generalLoaded())
         untracked(() => this.applyLanguage(language || browserLanguage()));
     });
     effect(() => {
@@ -123,7 +130,7 @@ export class HarnessPreferencesService {
     });
     // The language button of the sidebar changes the same preference.
     const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
-      if (!this.generalLoaded || lang === (this.general().language || browserLanguage())) return;
+      if (!this.generalLoaded() || lang === (this.general().language || browserLanguage())) return;
       if (lang !== "en" && lang !== "pt") return;
       void this.saveGeneral({ language: lang }).catch(
         () => undefined
@@ -179,7 +186,7 @@ export class HarnessPreferencesService {
     }
     try {
       const general = await this.api.generalSettings();
-      this.generalLoaded = true;
+      this.generalRead.set(true);
       this.general.set(general);
     } catch {
       // The core plugin is off: keep the defaults.

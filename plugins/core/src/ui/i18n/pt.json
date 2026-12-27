@@ -25,6 +25,17 @@
         "on": "Não foi possível ligar. Tente de novo ou desmarque para seguir.",
         "off": "Não foi possível desligar. Tente de novo ou marque para seguir."
       }
+    },
+    "settings": {
+      "label": "Configuração inicial",
+      "description": "Abre de novo os três passos do primeiro uso.",
+      "open": "Abrir"
+    },
+    "reopened": {
+      "back": "Voltar às Configurações"
+    },
+    "end": {
+      "error": "Não foi possível salvar. Tente de novo."
     }
   }
 }
