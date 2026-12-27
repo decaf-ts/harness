@@ -1703,8 +1703,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
   /**
    * @description Reads a renamed conversation again so its row and open tab take the new title at once
    * @summary A `session-title` notice names only the conversation; one read updates `sessions` and
-   * `openTabs`, so the list row, the topbar tab and the page title follow together. A refusal
-   * changes nothing.
+   * `openTabs`, so the list row, the topbar tab and the page title follow together. The signals
+   * keep the same array when the title did not change. A refusal changes nothing.
    * @param {string} sessionId - the renamed conversation.
    * @return {Promise<void>}
    */
@@ -1714,16 +1714,20 @@ export class WorkspaceService implements HarnessWorkspacePage {
       const session = await this.api.getSession(sessionId);
       const title = session?.title;
       if (typeof title !== 'string') return;
-      this.sessions.update((list) =>
-        list.map((entry) =>
-          entry.sessionId === sessionId && entry.title !== title ? { ...entry, title } : entry
-        )
-      );
-      this.openTabs.update((tabs) =>
-        tabs.map((tab) =>
-          tab.sessionId === sessionId && tab.title !== title ? { ...tab, title } : tab
-        )
-      );
+      const sessions = this.sessions();
+      const sessionAt = sessions.findIndex((entry) => entry.sessionId === sessionId);
+      if (sessionAt >= 0 && sessions[sessionAt].title !== title) {
+        const next = sessions.slice();
+        next[sessionAt] = { ...sessions[sessionAt], title };
+        this.sessions.set(next);
+      }
+      const tabs = this.openTabs();
+      const tabAt = tabs.findIndex((tab) => tab.sessionId === sessionId);
+      if (tabAt >= 0 && tabs[tabAt].title !== title) {
+        const next = tabs.slice();
+        next[tabAt] = { ...tabs[tabAt], title };
+        this.openTabs.set(next);
+      }
     } catch {
       // A later notice or the next list load brings the title.
     }

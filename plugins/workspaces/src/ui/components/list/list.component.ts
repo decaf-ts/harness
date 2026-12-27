@@ -335,16 +335,17 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
 
   /**
    * Gives the focus after a row moved or left: its own row when it is still shown, else the row
-   * after it, else the section toggle. Never steals the focus from outside the list.
+   * after it, else the section toggle. Only when the focus was really lost (on `body` or on an
+   * element that left the page), never out of an open window or a field.
    * @param {IHarnessRowFocusRequest} request - the row focus asked by the store.
    * @return {void}
    */
   private restoreRowFocus(request: IHarnessRowFocusRequest): void {
     const root = this.host.nativeElement as HTMLElement;
     const active = document.activeElement as HTMLElement | null;
-    if (active && active !== document.body && active.isConnected && !root.contains(active)) {
-      return;
-    }
+    const focusLost =
+      !active || active === document.body || active === document.documentElement || !active.isConnected;
+    if (!focusLost) return;
     const target =
       this.rowButton(root, request.sessionId) ??
       (request.nextSessionId ? this.rowButton(root, request.nextSessionId) : null) ??

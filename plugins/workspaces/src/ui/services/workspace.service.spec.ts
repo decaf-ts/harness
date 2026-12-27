@@ -2648,6 +2648,33 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(read('ws-1', id)).toContain('typed before the notice');
   });
 
+  it('C21 a session-title notice that changes nothing leaves the sessions and tabs signals as they are', async () => {
+    build('ws-1', 'source');
+    service.sessions.set([row('source', 'Same')] as never);
+    service.openTabs.set([{ sessionId: 'source', title: 'Same' }]);
+    TestBed.tick();
+    const sessions = service.sessions();
+    const tabs = service.openTabs();
+    api.getSession.mockResolvedValue({
+      ...row('source', 'Same'),
+      running: false,
+      pendingMessages: [],
+    } as never);
+    notify({ type: 'session-title', sessionId: 'source' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(service.sessions()).toBe(sessions);
+    expect(service.openTabs()).toBe(tabs);
+    api.getSession.mockResolvedValue({
+      ...row('other', 'Other'),
+      running: false,
+      pendingMessages: [],
+    } as never);
+    notify({ type: 'session-title', sessionId: 'other' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(service.sessions()).toBe(sessions);
+    expect(service.openTabs()).toBe(tabs);
+  });
+
   it('says once that draft attachments were lost after a reload', async () => {
     build('ws-1', 'source');
     service.noteComposerDraft({ text: 'with a file', attachments: [] });

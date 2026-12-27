@@ -2108,7 +2108,7 @@ describe('conversation marks, rename and delete', () => {
     expect(activeTestId()).toBe('sessions-list-session-s2');
   });
 
-  it('C19 gives the focus back to the row after an unarchive moves it', async () => {
+  it('C19 keeps the focus on the row button when an unarchive moves it', async () => {
     api.workspaceBaseline.mockReturnValue(of(marks({ archivedSessionIds: ['s1'] })));
     api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
     const fixture = mount();
@@ -2119,7 +2119,7 @@ describe('conversation marks, rename and delete', () => {
     clickTestId(fixture, 'sessions-list-session-unarchive');
     await settle(fixture);
     await settle(fixture);
-    expect(activeTestId()).toBe('sessions-list-session-s1');
+    expect(activeTestId()).toBe('sessions-list-session-menu-s1');
   });
 
   for (const [name, conflict] of [['plain', false], ['409', true]] as const) {
@@ -2178,5 +2178,87 @@ describe('conversation marks, rename and delete', () => {
     expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
     expect(deleted).toEqual([{ sessionId: 's1' }]);
     expect(activeTestId()).toBe('sessions-list-session-s2');
+  });
+
+  it('C19 a late pin refusal leaves the focus in the rename field of another row', async () => {
+    const late = new Subject<{ pinnedSessionIds: string[] }>();
+    api.pinSession.mockReturnValueOnce(late.asObservable());
+    vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-pin');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-rename');
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-rename-input');
+    late.error({ status: 500, error: 'late' });
+    await settle(fixture);
+    await settle(fixture);
+    expect(dialogRoot(fixture, 'sessions-list-rename-dialog')).not.toBeNull();
+    expect(activeTestId()).toBe('sessions-list-rename-input');
+  });
+
+  it('C19 a late archive leaves the focus in the rename field of another row', async () => {
+    const late = new Subject<{ archivedSessionIds: string[] }>();
+    api.archiveWorkspaceSession.mockReturnValueOnce(late.asObservable());
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-archive');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-rename');
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-rename-input');
+    late.next({ archivedSessionIds: ['s1'] });
+    late.complete();
+    await settle(fixture);
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-rename-input');
+  });
+
+  it('C24 a late pin refusal never takes the focus out of the open delete question', async () => {
+    preferences.set({ deleteConversations: true });
+    const late = new Subject<{ pinnedSessionIds: string[] }>();
+    api.pinSession.mockReturnValueOnce(late.asObservable());
+    vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-pin');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-delete-cancel');
+    late.error({ status: 500, error: 'late' });
+    await settle(fixture);
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-delete-cancel');
+  });
+
+  it('C19 a late pin refusal leaves the focus in the open search field', async () => {
+    const late = new Subject<{ pinnedSessionIds: string[] }>();
+    api.pinSession.mockReturnValueOnce(late.asObservable());
+    vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-pin');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-search');
+    await settle(fixture);
+    const input = searchInput(fixture);
+    input.focus();
+    expect(activeTestId()).toBe('sessions-list-search-input');
+    late.error({ status: 500, error: 'late' });
+    await settle(fixture);
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-search-input');
   });
 });

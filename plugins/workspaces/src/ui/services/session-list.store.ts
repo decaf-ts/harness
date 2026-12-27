@@ -418,14 +418,6 @@ export class DcfHarnessWorkspacesListStore {
   }
 
   /**
-   * @description Gives the store the signals of the inputs and the outputs of its list.
-   * @summary Called once by the list when it is created; the store reads the very signals of the
-   * inputs (no copy) and emits the outputs of the list through the emitters.
-   * @param {IHarnessWorkspacesListScope} scope - the signals of the list inputs.
-   * @param {IHarnessWorkspacesListOutputs} outputs - the outputs of the list.
-   * @return {void}
-   */
-  /**
    * @description Gives the store the reader of the row that follows another one on the screen, for focus.
    * @param {function} reader - returns the session id of the next row in the list on screen, or `null`.
    * @return {void}
@@ -434,6 +426,14 @@ export class DcfHarnessWorkspacesListStore {
     this.rowNeighbor = reader;
   }
 
+  /**
+   * @description Gives the store the signals of the inputs and the outputs of its list.
+   * @summary Called once by the list when it is created; the store reads the very signals of the
+   * inputs (no copy) and emits the outputs of the list through the emitters.
+   * @param {IHarnessWorkspacesListScope} scope - the signals of the list inputs.
+   * @param {IHarnessWorkspacesListOutputs} outputs - the outputs of the list.
+   * @return {void}
+   */
   connect(scope: IHarnessWorkspacesListScope, outputs: IHarnessWorkspacesListOutputs): void {
     this.workspaceId = scope.workspaceId;
     this.workspaceOptions = scope.workspaceOptions;

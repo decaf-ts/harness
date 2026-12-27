@@ -40,7 +40,9 @@ and branch coordination live outside it.
   re-reads the marks once for a burst of notices, `session-deleted` removes the row for good and `session-removed`
   stays an archive. A conversation that is gone goes through one path in `WorkspaceService`
   (`forgetDeletedSession`): the notice, the list's `sessionDeleted` answer and a `404` of the open conversation
-  when the connection comes back; a `session-title` notice updates the list and the open tab at once.
+  when the connection comes back, for a conversation the server has already had (an unstarted one or one whose
+  first message is on its way keeps its draft, queue, tab and attachments); a `session-title` notice updates the
+  list and the open tab at once, keeping the same signals when the title does not change.
 - **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state),
   the top bar host and its tab bar, the bottom part and the new-workspace dialog, the approval selector, and the lists of
   workspaces on the Home page with their card. The undrawn `harness-workspaces-page` and `harness-workspace-session`

@@ -31,7 +31,8 @@ in all of them.
   element: the palette class, the search focus, the click blocked while the stop-and-archive dialog is busy,
   the reader of the row after a row (`setRowNeighbor`) and one focus helper (`restoreRowFocus`) that gives the
   focus after a row moves or leaves (pin, unpin, archive, unarchive and delete): its row when still shown, else
-  the row after it, else the section toggle.
+  the row after it, else the section toggle, and only when the focus was lost (on `body` or on an element that
+  left the page), never out of an open window or a field.
 - `ngx-decaf-harness-workspaces-folder`: the folder selector, or the folder name with one choice, and the group
   fold button of all-workspaces mode.
 - `ngx-decaf-harness-workspaces-filter`: the view options button and menu of archived rows, the search toggle and
