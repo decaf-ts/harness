@@ -364,4 +364,87 @@ describe("DcfHarnessFileEditorComponent", () => {
     fixture.destroy();
   });
 
+
+  it("B1 keeps the height and scroll of a long file, and the height of a preview", async () => {
+    const { fixture } = await mount(true, { file: { content: "line\n".repeat(300), version: "v1", writable: true } });
+    const root = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-files-editor"]')!;
+    expect(root.className).toContain("flex-col");
+    expect(root.className).toContain("flex-1");
+    const frame = root.querySelector('[class*="flex-col"]');
+    expect(frame).not.toBeNull();
+    const theme = (fixture.componentInstance as unknown as { theme: { textEditor: { root: string; frame: string } } }).theme;
+    expect(theme.textEditor.root).toContain("flex");
+    expect(theme.textEditor.root).toContain("flex-col");
+    expect(theme.textEditor.frame).toContain("flex-col");
+    fixture.destroy();
+  });
+
+  it("B2 hands over undo history, cursor and scroll before the editor closes", async () => {
+    const first = await mount(true);
+    first.type("mine");
+    const scroller = (first.fixture.nativeElement as HTMLElement).querySelector(".cm-scroller") as HTMLElement;
+    scroller.scrollTop = 42;
+    first.fixture.destroy();
+    const kept = fileBuffer("/r::a.ts");
+    expect(kept?.state?.doc).toBe("mine");
+    expect((kept?.state as { selection?: unknown } | undefined)?.selection).toBeDefined();
+    const again = await mount(true);
+    await vi.waitFor(() => {
+      first.fixture.detectChanges();
+      const box = (again.fixture.nativeElement as HTMLElement).querySelector(".cm-scroller") as HTMLElement;
+      expect(box.scrollTop).toBe(42);
+    });
+    again.fixture.destroy();
+  });
+
+  it("B3 does not put an older draft over newer text kept in memory", async () => {
+    const first = await mount(true);
+    first.type("newer in memory");
+    first.fixture.destroy();
+    // A draft from an earlier session sits in browser storage with the same key.
+    writeDraft("/r::a.ts", "older draft", "v0");
+    transport.settings.mockResolvedValue({ askUnsaved: true });
+    const again = await mount(true);
+    await vi.waitFor(() => expect(again.component.text()).toBe("newer in memory"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    again.fixture.detectChanges();
+    expect(again.component.text()).toBe("newer in memory");
+    expect(again.ask).not.toHaveBeenCalled();
+    again.fixture.destroy();
+  });
+
+  it("B4 draws line numbers", async () => {
+    const { fixture } = await mount(true);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector(".cm-lineNumbers")).not.toBeNull();
+    expect(element.querySelector(".cm-gutters")).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it("B5 names the editable content by the file path", async () => {
+    const { fixture } = await mount(true);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector(".cm-content")!.getAttribute("aria-label")).toBe("a.ts");
+    fixture.destroy();
+  });
+
+  it("S2 does not jump to Preview when the extras answer after typing", async () => {
+    let answer!: (list: unknown[]) => void;
+    const extras = {
+      list: vi.fn(() => new Promise<unknown[]>((resolve) => (answer = resolve))),
+      file: vi.fn(),
+      events: vi.fn(),
+    };
+    const { fixture, component, type } = await mount(true, { path: "a.csv" }, extras);
+    expect(component["previewing"]()).toBe(false);
+    type("a,b\n1,2");
+    answer([{ id: "sheets", state: "installed" }]);
+    await vi.waitFor(() => expect(extras.list).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(component["previewing"]()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-files-editor-editor"]')).not.toBeNull();
+    fixture.destroy();
+  });
+
 });

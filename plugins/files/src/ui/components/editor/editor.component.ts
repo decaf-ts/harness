@@ -177,6 +177,8 @@ export class DcfHarnessFileEditorComponent implements OnInit {
   private restoredFromBuffer = false;
   /** Whether the editor of the file was mounted and its first steps ran. */
   private started = false;
+  /** Whether the extras list answered, so the preview kind is final. */
+  private readonly extrasKnown = signal(false);
   /** Fixed at start: the inputs may already name another file when this one is destroyed. */
   private key = "";
   /** Key of the buffer once the file is mounted. */
@@ -192,7 +194,9 @@ export class DcfHarnessFileEditorComponent implements OnInit {
 
   /** The editor view, or `null` until it is mounted. */
   protected get editor(): FileEditorView | null {
-    return this.started && this.textEditor()?.hasEditor() ? this.view : null;
+    // `ready()` stays true after the editor is destroyed, so the snapshot and scroll it handed
+    // over before destroying are still read here.
+    return this.started && this.textEditor()?.ready() ? this.view : null;
   }
 
   constructor() {
@@ -237,12 +241,13 @@ export class DcfHarnessFileEditorComponent implements OnInit {
       const lines = this.reveal();
       if (lines) untracked(() => this.showLines(lines));
     });
-    // A file that previews opens in Preview, once the extras say what previews; never a change of the person.
+    // A file that previews opens in Preview once the extras said what previews; never over a
+    // revealed line, a restored draft or a change of the person.
     effect(() => {
-      if (this.previewKind() === null || !this.firstPreview) return;
+      if (!this.extrasKnown() || !this.firstPreview) return;
       this.firstPreview = false;
       untracked(() => {
-        if (!this.restoredFromBuffer) this.previewing.set(true);
+        if (!this.restoredFromBuffer && this.previewKind() !== null) this.previewing.set(true);
       });
     });
     // Once CodeMirror of the shared editor is mounted: scroll, reveal and the draft of the file.
@@ -281,7 +286,7 @@ export class DcfHarnessFileEditorComponent implements OnInit {
     this.restoreScroll();
     const lines = this.reveal();
     if (lines) this.showLines(lines);
-    void this.offerDraft();
+    if (!this.restoredFromBuffer) void this.offerDraft();
   }
 
   private offered = false;
@@ -351,7 +356,10 @@ export class DcfHarnessFileEditorComponent implements OnInit {
 
   /** Reads whether the sheets extra is installed. */
   private async loadExtrasState(): Promise<void> {
-    if (typeof this.extras.list !== "function") return;
+    if (typeof this.extras.list !== "function") {
+      this.extrasKnown.set(true);
+      return;
+    }
     try {
       const list = await this.extras.list();
       this.sheetsInstalled.set(
@@ -359,6 +367,8 @@ export class DcfHarnessFileEditorComponent implements OnInit {
       );
     } catch {
       this.sheetsInstalled.set(false);
+    } finally {
+      this.extrasKnown.set(true);
     }
   }
 
@@ -427,6 +437,7 @@ export class DcfHarnessFileEditorComponent implements OnInit {
 
   private showLines(lines: QuoteLines): void {
     if (!this.editor) return;
+    this.firstPreview = false;
     this.previewing.set(false);
     this.editor.reveal(lines.start, lines.end);
   }
@@ -491,6 +502,7 @@ export class DcfHarnessFileEditorComponent implements OnInit {
       clearDraft(this.draftKey());
       return;
     }
+    this.firstPreview = false;
     this.previewing.set(false);
     // The save must go against the version the draft was typed over, so a change on disk is asked;
     // a draft without one never matches.
@@ -528,6 +540,7 @@ export class DcfHarnessFileEditorComponent implements OnInit {
 
   protected handleChange(text: string): void {
     const changed = text !== this.text();
+    this.firstPreview = false;
     this.text.set(text);
     if (changed && this.key) this.keep();
     if (this.status() !== "saving") this.status.set("");

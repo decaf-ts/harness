@@ -5,9 +5,9 @@
 Inputs: `workspaceId`, `path`, `root` (keys the draft), `file` (`content`, `version`, `writable`).
 Public: `dirty()`, `save()`, `confirmDiscard()`.
 
-`DcfCodeEditorComponent` of `@decaf-ts/for-angular` takes no extensions (no wrapping, search,
-save key or line marks) and keeps its view private, so the view is built in
-`helpers/editor-setup.ts` from the same packages. Confirmations are `presentModalConfirm`.
+CodeMirror is built in the shared `ngx-decaf-harness-text-editor` of the core plugin; this editor
+adds the file's line numbers, height `fill`, the path as accessible name and the undoable `setText`.
+Confirmations are `presentModalConfirm`.
 
 Unsaved text stays with its file in the memory of the page (`helpers/buffers.ts`), keyed by
 `<root>::<path>`, with cursor and undo history: a change of tab, session, workspace or route loses

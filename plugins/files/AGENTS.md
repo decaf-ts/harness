@@ -38,7 +38,7 @@ allowlist.
   (`components/frame/`, `sandbox="allow-scripts"` document frame
   for Word, PowerPoint, spreadsheets and rich PDF), `DcfHarnessFilesExtrasComponent`
   (`components/extras/`, the extras list shown under the Files
-  settings form), pure helpers (`helpers/`: tree, editor setup and grammars,
+  settings form), pure helpers (`helpers/`: tree and grammars,
   document frame protocol, drafts, uploads, markdown media, search preferences)
   and the transport seams (`transport/`: `WORKSPACE_FILES_TRANSPORT`,
   `WORKSPACE_FILES_EXTRAS`, optional `WORKSPACE_FILES_CHAT` and
