@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/composer-insert
+ * @module harness-core/ui/workspace/composer-insert
  * @description Root bridge that inserts text into the Workspace chat composer.
  * @summary Consumers outside the chat component (for example the files tab `Add to chat`
  * action) publish one insertion request through {@link DcfHarnessComposerInsertService}; the
@@ -14,7 +14,7 @@ import { mentionToken } from "../mentions/utils";
 /**
  * One text insertion request published to the Workspace chat composer.
  * @interface ComposerInsertRequest
- * @memberOf module:harness-ui/workspaces/composer-insert
+ * @memberOf module:harness-core/ui/workspace/composer-insert
  */
 export interface ComposerInsertRequest {
   /** Monotonic request id, so repeated identical texts still insert once each. */
@@ -29,7 +29,7 @@ export interface ComposerInsertRequest {
  * Where a text that arrives later has to go: the caret of one conversation's draft at the moment
  * the point was taken.
  * @interface ComposerInsertionPoint
- * @memberOf module:harness-ui/workspaces/composer-insert
+ * @memberOf module:harness-core/ui/workspace/composer-insert
  */
 export interface ComposerInsertionPoint {
   /** Conversation of the draft; the key of its chips, so unstarted conversations differ by workspace. */
@@ -46,7 +46,7 @@ export interface ComposerInsertionPoint {
  * One reference chip of a conversation's composer: its list is shown over the composer and
  * {@link ComposerReference.text} goes with the next message.
  * @interface ComposerReference
- * @memberOf module:harness-ui/workspaces/composer-insert
+ * @memberOf module:harness-core/ui/workspace/composer-insert
  */
 export interface ComposerReference {
   /** Chip label, already translated. */
@@ -76,7 +76,7 @@ export interface ComposerReference {
  * passes it to `insert(text, at)`. `addReference(path)` wraps a workspace-relative path as `@path ` for the files tab
  * `Add to chat` action.
  * @class DcfHarnessComposerInsertService
- * @memberOf module:harness-ui/workspaces/composer-insert
+ * @memberOf module:harness-core/ui/workspace/composer-insert
  */
 @Injectable({ providedIn: "root" })
 export class DcfHarnessComposerInsertService {

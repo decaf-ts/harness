@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/modal-layer-stack.spec
+ * @module harness-core/ui/components/harness-modal/modal-layer-stack.spec
  * @summary Order, removal and focus hand-over of the modal layer stack.
  */
 import { beforeEach, describe, expect, it } from 'vitest';

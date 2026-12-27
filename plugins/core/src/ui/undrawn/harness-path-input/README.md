@@ -7,7 +7,7 @@ component internals.
 
 A text field for a path, with a list under it to navigate folders and choose a folder or a file. The
 component stores nothing and knows no endpoint: the caller passes the sources. Exported from
-`@harness/ui`, with the types `IPathInputListing`, `IPathInputEntry`, `PathInputTarget` and
+`@decaf-ts/harness-core/ui`, with the types `IPathInputListing`, `IPathInputEntry`, `PathInputTarget` and
 `PathInputPickMode`.
 
 ## Consumer API
@@ -81,7 +81,7 @@ Keys, owned by the app catalogue: `harness.pathInput.browse`, `loading`, `empty`
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/harness/path-input/**/*.spec.ts'
+npm run test:frontend -- '../harness-core/ui/path-input/**/*.spec.ts'
 ```
 
 `path-input-path.spec.ts` covers the path rules, `harness-path-input.component.spec.ts` the component.

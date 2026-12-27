@@ -1,5 +1,5 @@
 /**
- * @module for-angular/harness-ui/memory
+ * @module harness-core/ui/api/harness-memory.types
  * @description Front-end wire contract and pure helpers for the `memory`
  * plugin's skill-management surface (upstream port P2-3)
  * @summary Mirrors the B6 `plugins/memory` skill-lifecycle contract

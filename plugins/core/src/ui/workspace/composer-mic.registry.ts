@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/composer-mic.registry
+ * @module harness-core/ui/workspace/composer-mic.registry
  * @description Workspace chat composer microphone seat registry.
  * @summary Module-level registry of the one component drawn in place of the disabled
  * microphone button of the composer (`chat-region.composer.microphone`): the voice plugin

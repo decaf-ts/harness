@@ -1,5 +1,5 @@
 /**
- * @module for-angular/harness-ui/memory/harness-memory.types.spec
+ * @module harness-core/ui/api/harness-memory.types/harness-memory.types.spec
  * @summary Unit coverage for the browser-safe memory-skill management contract
  * (SAA-4365 / SAA-4394): link rewriting, rewrite diffing, the rename and merge
  * previews, the confirmation gate, and custom-root validation. These helpers

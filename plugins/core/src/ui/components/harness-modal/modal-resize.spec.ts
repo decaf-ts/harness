@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/modal-resize.spec
+ * @module harness-core/ui/components/harness-modal/modal-resize.spec
  * @summary Clamp rules of the modal resize.
  */
 import { describe, expect, it } from 'vitest';

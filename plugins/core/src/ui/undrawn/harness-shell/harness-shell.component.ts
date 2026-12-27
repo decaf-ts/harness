@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-shell/harness-shell.component
+ * @module harness-core/ui/undrawn/harness-shell/harness-shell.component
  * @description Responsive application shell with rail, topbar, sidebar, main, inspector, and
  * dock regions.
  * @summary Projects content into named slots (`harnessRail`, `harnessTopbar`, `harnessSidebar`,

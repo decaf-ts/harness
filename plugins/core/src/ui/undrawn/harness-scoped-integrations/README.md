@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Scoped integration bindings panel of the harness project/workspace screens (`src/harness-ui`,
-entry `@decaf-ts/for-angular/harness-ui`). It lists, adds, overrides and removes provider
+Scoped integration bindings panel of the harness project/workspace screens (`plugins/core/src/ui`,
+entry `@decaf-ts/harness-core/ui`). It lists, adds, overrides and removes provider
 integration bindings at a project or workspace scope through the P9-N scoping API
 (`HarnessUiApi`), and shows each provider's effective runtime source (project override, inherited
 workspace, inherited organization, or `unresolved`) plus the credential reference it uses. The

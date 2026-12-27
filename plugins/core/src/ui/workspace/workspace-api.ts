@@ -1,8 +1,8 @@
 /**
- * @module harness-ui/workspaces/workspace-api
+ * @module harness-core/ui/workspace/workspace-api
  * @description Narrow API contract consumed by the Workspace page components.
  * @summary Declares the subset of harness REST calls and the pure view types the Workspace page
- * pieces use, so `src/ui/harness` never imports the app's `HarnessApiClient`. The host application
+ * pieces use, so `plugins/core/src/ui` never imports the app's `HarnessApiClient`. The host application
  * provides {@link HARNESS_WORKSPACE_API} bound to its own client (for example with `useExisting`).
  */
 import type { ILastUsedModels } from '@decaf-ts/harness/shared';
@@ -172,7 +172,7 @@ export interface HarnessWorkspaceIndex {
  * @summary Methods return promises and mirror the signatures of the app's `HarnessApiClient`
  * subset; the host binds the token to that client or to an adapter.
  * @interface HarnessWorkspaceApi
- * @memberOf module:harness-ui/workspaces/workspace-api
+ * @memberOf module:harness-core/ui/workspace/workspace-api
  */
 export interface HarnessWorkspaceApi {
   /** List registered workspaces. */

@@ -1,5 +1,5 @@
 /**
- * @module components/root-shell/resize-handle/theme
+ * @module harness-core/ui/components/harness-resize-handle/theme
  * @description Theme of the shell resize handle.
  */
 /** Edge of a region a resize handle sits on. */
@@ -15,7 +15,7 @@ export type ShellResizeEdge = 'start' | 'end' | 'top' | 'bottom' | 'corner';
  * @property {string} glow - Added to a `start`/`end` handle with `glow`: a 2px bar centred in the hit area, a primary
  * gradient 72px long around `--dcf-resize-glow-y` (the pointer height; the middle without a pointer), shown on hover, drag and keyboard focus.
  * @interface IShellResizeHandleTheme
- * @memberOf module:components/root-shell/resize-handle/theme
+ * @memberOf module:harness-core/ui/components/harness-resize-handle/theme
  */
 export interface IShellResizeHandleTheme {
   readonly edge: Readonly<Record<ShellResizeEdge, string>>;
@@ -30,7 +30,7 @@ const base =
  * both palettes, same width) while the handle of that side is hovered, keyboard focused or dragged.
  * @const shellResizeBorder
  * @type {string}
- * @memberOf module:components/root-shell/resize-handle/theme
+ * @memberOf module:harness-core/ui/components/harness-resize-handle/theme
  */
 export const shellResizeBorder =
   'has-[>ngx-decaf-harness-resize-handle>[data-edge=start]:is(:hover,:focus-visible,:active)]:border-l-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=end]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=top]:is(:hover,:focus-visible,:active)]:border-t-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=bottom]:is(:hover,:focus-visible,:active)]:border-b-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>ngx-decaf-harness-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-b-primary-500';
@@ -39,7 +39,7 @@ export const shellResizeBorder =
  * @description Theme of the shell resize handle.
  * @const shellResizeHandleTheme
  * @type {IShellResizeHandleTheme}
- * @memberOf module:components/root-shell/resize-handle/theme
+ * @memberOf module:harness-core/ui/components/harness-resize-handle/theme
  */
 export const shellResizeHandleTheme = {
   edge: {

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-composer
+ * @module harness-chat/ui/services/workspace-composer
  * @description What the composer of the chat and the page that places it say to each other.
  */
 import type { AgentChatStagedAttachment } from "@decaf-ts/harness-chat/shared";

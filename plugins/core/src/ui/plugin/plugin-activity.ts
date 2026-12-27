@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/plugins/plugin-activity
+ * @module harness-core/ui/plugin/plugin-activity
  * @description What the application knows about its plugins: which ones are active and the texts they bring.
  * @summary One application-wide signal, fed from `GET /plugins` by the shell, that the right panel and
  * other plugin seats read to know whether an entry may open. `null` means the list has not been read

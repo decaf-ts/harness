@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Scoped credential bindings panel of the harness project/workspace screens (`src/harness-ui`,
-entry `@decaf-ts/for-angular/harness-ui`). It lists, adds, overrides and removes credential
+Scoped credential bindings panel of the harness project/workspace screens (`plugins/core/src/ui`,
+entry `@decaf-ts/harness-core/ui`). It lists, adds, overrides and removes credential
 bindings at a project or workspace scope through the P9-N scoping API (`HarnessUiApi`), and shows
 each key's effective runtime source: a project override, an inherited workspace binding, an
 inherited organization binding, or `unresolved` when the effective lookup returns null. Secret

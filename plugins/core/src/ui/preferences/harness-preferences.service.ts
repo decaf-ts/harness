@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/settings/harness-preferences.service
+ * @module harness-core/ui/preferences/harness-preferences.service
  * @description Root preferences store for the general, workspace and branding settings.
  * @summary Loads the asset versions from `GET /settings`, the workspace settings from the workspaces
  * plugin and the general settings from the core plugin once at boot, saves them, stores the default
@@ -62,7 +62,7 @@ function browserLanguage(): "en" | "pt" {
 /**
  * @description Shared preferences and branding state of the harness client.
  * @class HarnessPreferencesService
- * @memberOf module:harness-ui/settings/harness-preferences.service
+ * @memberOf module:harness-core/ui/preferences/harness-preferences.service
  */
 @Injectable({ providedIn: "root" })
 export class HarnessPreferencesService {

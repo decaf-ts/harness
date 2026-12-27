@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/path-input/harness-path-input/harness-path-input.component.spec
+ * @module harness-core/ui/undrawn/harness-path-input/harness-path-input.component.spec
  * @summary Contract coverage for {@link DcfHarnessPathInputComponent}. Titles carry the check id of
  * the `harness-path-input` spec they prove.
  */

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-rail/harness-rail.component.spec
+ * @module harness-core/ui/undrawn/harness-rail/harness-rail.component.spec
  * @summary Unit and contract coverage for {@link HarnessRailComponent}: one button per item with
  * glyph and badge, the nav label, the active slot, one emission per click, the disabled guard,
  * every `theme.ts` slot through the rendered DOM, the `IDecafComponent` surface and the dark

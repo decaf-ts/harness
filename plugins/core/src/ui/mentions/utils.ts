@@ -90,7 +90,7 @@ export function scanMentionLexemes(text: string): MentionLexeme[] {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { mentionToken } from "@harness/files";
+ * import { mentionToken } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(mentionToken("my docs", "dir")); // '@"my docs/"'
  * ```
@@ -112,7 +112,7 @@ export function mentionToken(relative: string, kind: 'file' | 'dir' = 'file'): s
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { mentionDrillToken } from "@harness/files";
+ * import { mentionDrillToken } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(mentionDrillToken("my docs")); // '@"my docs/'
  * ```
@@ -131,7 +131,7 @@ export function mentionDrillToken(relative: string): string {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { basenameOf } from "@harness/files";
+ * import { basenameOf } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(basenameOf("src/index.ts")); // "index.ts"
  * ```
@@ -149,7 +149,7 @@ export function basenameOf(relative: string): string {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { dirnameOf } from "@harness/files";
+ * import { dirnameOf } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(dirnameOf("src/index.ts")); // "src"
  * ```
@@ -172,7 +172,7 @@ export function dirnameOf(relative: string): string {
  * import {
  *   protectPastedMentions,
  *   PASTED_MENTION_MARKER,
- * } from "@harness/files";
+ * } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(protectPastedMentions("@src").includes(PASTED_MENTION_MARKER)); // true
  * ```
@@ -216,7 +216,7 @@ export function stripPastedMentionMarkers(text: string): string {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { activeAtQuery } from "@harness/files";
+ * import { activeAtQuery } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(activeAtQuery("see @src/in", 11));
  * // { query: "src/in", start: 4, end: 11 }
@@ -262,7 +262,7 @@ export function activeAtQuery(text: string, caret: number = text.length): AtFile
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { scanMentions } from "@harness/files";
+ * import { scanMentions } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(scanMentions("@src/index.ts and @src/index.ts"));
  * // ["src/index.ts"]
@@ -294,7 +294,7 @@ export function scanMentions(text: string): readonly string[] {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { draftMentions } from "@harness/files";
+ * import { draftMentions } from "@decaf-ts/harness-core/ui/common";
  *
  * const mentions = draftMentions("see @src/index.ts", new Set(["src/index.ts"]));
  * console.log(mentions[0]?.relative); // "src/index.ts"
@@ -348,7 +348,7 @@ export function withoutToken(draft: string, start: number, end: number): string 
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { insertReference } from "@harness/files";
+ * import { insertReference } from "@decaf-ts/harness-core/ui/common";
  *
  * const next = insertReference("see @sr", { query: "sr", start: 4, end: 7 }, "src", "dir");
  * console.log(next.text); // "see @src/ "
@@ -376,7 +376,7 @@ export function insertReference(
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { candidateRows } from "@harness/files";
+ * import { candidateRows } from "@decaf-ts/harness-core/ui/common";
  *
  * const rows = candidateRows([
  *   { path: "/w/a/index.ts", relative: "a/index.ts", kind: "file" },
@@ -420,7 +420,7 @@ export function candidateRows(files: readonly AtFileEntry[]): readonly AtFileCan
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { rankEntries } from "@harness/files";
+ * import { rankEntries } from "@decaf-ts/harness-core/ui/common";
  *
  * const best = rankEntries(
  *   [{ path: "/w/src/index.ts", relative: "src/index.ts", kind: "file" }],
@@ -522,7 +522,7 @@ function scoreName(name: string, query: string): number {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { toIgnoreRule } from "@harness/files";
+ * import { toIgnoreRule } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(toIgnoreRule("Thumbs.db"));
  * // { kind: "exact", pattern: "Thumbs.db", caseSensitive: false }
@@ -541,7 +541,7 @@ export function toIgnoreRule(input: AtFileIgnoreRuleInput): AtFileIgnoreRule {
  * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { ignoreRuleKey } from "@harness/files";
+ * import { ignoreRuleKey } from "@decaf-ts/harness-core/ui/common";
  *
  * console.log(ignoreRuleKey("Thumbs.db") === ignoreRuleKey("thumbs.db")); // true
  * ```

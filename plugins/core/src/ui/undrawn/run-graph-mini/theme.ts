@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/graph/run-graph-mini/theme
+ * @module harness-core/ui/undrawn/run-graph-mini/theme
  * @description Tailwind class slots of the compact run graph miniature.
  * @summary Holds the class strings rendered by {@link RunGraphMini}. Every slot is
  * a plain Tailwind class string; a class that changes between palettes carries its
@@ -28,7 +28,7 @@
  * @property {string} nodeTitle - Primary node title text.
  * @property {string} nodeStatus - Muted node status text.
  * @interface IHarnessRunGraphMiniTheme
- * @memberOf module:harness-ui/graph/run-graph-mini/theme
+ * @memberOf module:harness-core/ui/undrawn/run-graph-mini/theme
  */
 export interface IHarnessRunGraphMiniTheme {
   readonly root: string;

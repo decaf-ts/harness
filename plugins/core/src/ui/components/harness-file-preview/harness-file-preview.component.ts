@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-file-preview/harness-file-preview.component
+ * @module harness-core/ui/components/harness-file-preview/harness-file-preview.component
  * @description In-harness preview for workspace files.
  * @summary Renders markdown through the reader of the core plugin
  * (`@decaf-ts/harness-core/ui/markdown`), images from an authenticated blob URL and everything else as

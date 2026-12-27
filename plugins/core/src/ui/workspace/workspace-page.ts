@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-page
+ * @module harness-core/ui/workspace/workspace-page
  * @description The Workspace page, as the plugins that are drawn in it read it.
  */
 import { InjectionToken } from "@angular/core";

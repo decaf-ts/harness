@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Presentational command palette for the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders a modal dialog with a search combobox, a
+Presentational command palette for the harness workspace (`plugins/core/src/ui`, entry
+`@decaf-ts/harness-core/ui`). It renders a modal dialog with a search combobox, a
 filtered listbox of commands (label, optional category, optional shortcut) and a no-match
 message, and emits the selected command or the dismissal. It never executes commands or
 fetches data: the host supplies `HarnessCommand[]`. Styling comes from

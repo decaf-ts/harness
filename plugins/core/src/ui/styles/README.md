@@ -1,7 +1,7 @@
 # Harness stylesheets
 
 `variables.css` is the single app stylesheet entry for the harness token layer.
-`src/frontend/angular.json` registers it (`../ui/harness/styles/variables.css`)
+`src/frontend/angular.json` registers it (`../harness-core/ui/styles/variables.css`)
 in place of the two direct `@decaf-ts/for-angular` entries
 (`assets/main.no-core.scss` and `assets/theme/overrides/ionic.scss`).
 

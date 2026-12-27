@@ -1,8 +1,8 @@
 /**
- * @module harness-ui/workspaces/chat-engine
+ * @module harness-chat/ui/services/chat-engine
  * @summary What the Workspace page needs of the running chat.
  * @description The Workspace page drives the conversation through {@link HARNESS_CHAT_ENGINE},
- * so `src/ui/harness` does not know who holds it. The application binds the token to the chat
+ * so `plugins/core/src/ui` does not know who holds it. The application binds the token to the chat
  * service.
  */
 import { InjectionToken } from "@angular/core";

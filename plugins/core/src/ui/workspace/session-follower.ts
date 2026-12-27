@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/session-follower
+ * @module harness-core/ui/workspace/session-follower
  * @description Narrow follower contract consumed by the Workspace page.
  * @summary The application binds {@link HARNESS_SESSION_FOLLOWER} to its follower, so `src/ui`
  * never imports the application: the Workspace page follows a turn of a drawn action through the

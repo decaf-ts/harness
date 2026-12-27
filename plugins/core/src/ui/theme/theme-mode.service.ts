@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/theme/theme-mode.service
+ * @module harness-core/ui/theme/theme-mode.service
  * @description Three-way theme preference (`light`, `dark`, `system`) over `NgxMediaService`.
  * @summary The library persists only `light`/`dark` under `dcf-color-scheme`; an absent key means
  * the system preference. This service exposes that preference as a signal and delegates every
@@ -16,7 +16,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 /**
  * @description Three-way theme preference signal over `NgxMediaService`.
  * @class ThemeModeService
- * @memberOf module:ui/harness/theme/theme-mode.service
+ * @memberOf module:harness-core/ui/theme/theme-mode.service
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeModeService {

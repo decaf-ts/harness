@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/path-input/harness-path-input/path-input-path
+ * @module harness-core/ui/undrawn/harness-path-input/path-input-path
  * @description Pure path rules of the harness path input.
  * @summary Paths are POSIX. An unset or blank `startDir` means there is no limit. Every comparison
  * is by whole segment after `.` and `..` are resolved, so `/work` is not inside `/w`.
@@ -12,7 +12,7 @@ import type { PathInputPickMode, PathInputTarget } from "./theme";
  * @property {string} path - Path of that level.
  * @property {boolean} inside - Whether the level can be listed; `false` above `startDir`.
  * @interface IPathInputSegment
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export interface IPathInputSegment {
   readonly name: string;
@@ -25,7 +25,7 @@ export interface IPathInputSegment {
  * @param {string} path - absolute or relative path.
  * @returns {string} the canonical path; a relative path stays relative and `""` stays `""`.
  * @function normalizePath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function normalizePath(path: string): string {
   const names: string[] = [];
@@ -42,7 +42,7 @@ export function normalizePath(path: string): string {
  * @param {string} name - entry name, used as given.
  * @returns {string} the joined path.
  * @function joinPath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function joinPath(folder: string, name: string): string {
   return `${folder.replace(/\/+$/, "")}/${name}`;
@@ -53,7 +53,7 @@ export function joinPath(folder: string, name: string): string {
  * @param {string} path - absolute or relative path.
  * @returns {string} the parent; `/` for a top-level path and `""` for a lone relative name.
  * @function parentPath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function parentPath(path: string): string {
   const current = normalizePath(path);
@@ -67,7 +67,7 @@ export function parentPath(path: string): string {
  * @param {string} folder - limiting folder.
  * @returns {boolean} `true` for the folder itself and everything under it.
  * @function isInsidePath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function isInsidePath(path: string, folder: string): boolean {
   const target = normalizePath(path);
@@ -84,7 +84,7 @@ export function isInsidePath(path: string, folder: string): boolean {
  * @returns {string} the path as given without a `startDir`, else the canonical path, or `startDir`
  * itself when the path is empty or outside it.
  * @function fencePath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function fencePath(path: string, startDir?: string): string {
   const root = startDir?.trim();
@@ -101,7 +101,7 @@ export function fencePath(path: string, startDir?: string): string {
  * @param {string} [startDir] - limiting folder, also the one opened without a value.
  * @returns {string} the folder to list; `""` lets the source choose its root.
  * @function openingPath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function openingPath(
   value: string,
@@ -124,7 +124,7 @@ export function openingPath(
  * @returns {string} the path relative to `startDir` (`""` for `startDir` itself), or the path as given
  * for `absolute`, without a `startDir`, or outside it.
  * @function writtenPath
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function writtenPath(
   path: string,
@@ -144,7 +144,7 @@ export function writtenPath(
  * @param {string} [startDir] - limiting folder; the levels above it are marked as not listable.
  * @returns {IPathInputSegment[]} one segment per level; empty for an empty path.
  * @function pathSegments
- * @memberOf module:harness-ui/path-input/harness-path-input/path-input-path
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/path-input-path
  */
 export function pathSegments(
   path: string,

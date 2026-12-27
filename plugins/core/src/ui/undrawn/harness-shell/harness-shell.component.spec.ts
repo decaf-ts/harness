@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-shell/harness-shell.component.spec
+ * @module harness-core/ui/undrawn/harness-shell/harness-shell.component.spec
  * @summary Unit and contract coverage for {@link HarnessShellComponent}: projection into the six
  * regions, the aria labels, the root state attributes for the three visibility inputs and the
  * mobile drawer, the theme utilities that carry the responsive grid and drawer layout, every

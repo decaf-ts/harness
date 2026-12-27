@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-rail/harness-inner-aria.directive
+ * @module harness-core/ui/directives/harness-inner-aria.directive
  * @description Mirrors ARIA role and state attributes onto the focusable native control
  * inside a `@decaf-ts/for-angular` button or input host.
  * @summary `ngx-decaf-button` and `ngx-decaf-input` render their inner `<button>`/`<input>`

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-rail/theme
+ * @module harness-core/ui/undrawn/harness-rail/theme
  * @description Theme of the harness primary navigation rail.
  * @summary Holds the Tailwind class slots rendered by {@link HarnessRailComponent}. Every slot
  * is a plain class string with its `dark:` counterpart in the same string; colors come from the
@@ -30,7 +30,7 @@
  * @property {string} glyph - Icon or first-letter glyph, uppercase via CSS.
  * @property {string} badge - Count badge pinned to the button's top-end corner.
  * @interface IHarnessRailTheme
- * @memberOf module:harness-ui/shell/harness-rail/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-rail/theme
  */
 export interface IHarnessRailTheme {
   readonly root: string;
@@ -48,7 +48,7 @@ export interface IHarnessRailTheme {
  * that every slot of {@link IHarnessRailTheme} is covered.
  * @const harnessRailTheme
  * @type {IHarnessRailTheme}
- * @memberOf module:harness-ui/shell/harness-rail/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-rail/theme
  */
 export const harnessRailTheme = {
   root: 'dcf-harness-rail flex h-full flex-col items-center gap-1 border-r border-gray-200 bg-white py-2 max-[769px]:flex-row max-[769px]:justify-around max-[769px]:border-r-0 max-[769px]:px-2 max-[769px]:py-0 dark:border-gray-700 dark:bg-white/[0.03]',

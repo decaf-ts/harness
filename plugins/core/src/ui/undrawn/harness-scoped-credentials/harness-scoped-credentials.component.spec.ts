@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/projects/harness-scoped-credentials/harness-scoped-credentials.component.spec
+ * @module harness-core/ui/undrawn/harness-scoped-credentials/harness-scoped-credentials.component.spec
  * @summary Unit and contract coverage for {@link HarnessScopedCredentialsComponent}: the
  * empty/loading/error states, the direct/inherited/effective merge and source tones, the
  * add/override/remove flows, the validation order, the never-rendered raw secret, the axe pass,

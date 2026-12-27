@@ -47,7 +47,7 @@ function statusMessage(status: unknown): string | undefined {
  * @param {unknown} error - the caught error value.
  * @returns {string} a human-readable message safe to render in the UI.
  * @function harnessErrorMessage
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export function harnessErrorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
@@ -81,7 +81,7 @@ const REFUSED_STATUSES = new Set([400, 401, 403, 404]);
  * @param {unknown} error - the caught error value.
  * @returns {boolean} true when the status is one of 400, 401, 403, 404.
  * @function isRefusedRead
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export function isRefusedRead(error: unknown): boolean {
   const status = (error as { status?: unknown } | null | undefined)?.status;

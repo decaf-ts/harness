@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/projects/harness-scoped-integrations/harness-scoped-integrations.component
+ * @module harness-core/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.component
  * @description Scoped integration bindings panel for the harness project and workspace screens.
  * @summary Lists, adds, overrides, and removes provider integration bindings at a project or
  * workspace scope through the P9-N scoping API, and shows each provider's effective runtime source

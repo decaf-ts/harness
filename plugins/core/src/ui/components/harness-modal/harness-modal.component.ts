@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/harness-modal.component
+ * @module harness-core/ui/components/harness-modal/harness-modal.component
  * @description Shared harness modal. See the class JSDoc below.
  */
 import { CommonModule, DOCUMENT } from "@angular/common";

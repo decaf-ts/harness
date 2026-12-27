@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/harness-modal.component.spec
+ * @module harness-core/ui/components/harness-modal/harness-modal.component.spec
  * @summary Contract coverage for {@link DcfHarnessModalComponent}. Titles carry the check id of
  * the `harness-modal` spec they prove.
  */

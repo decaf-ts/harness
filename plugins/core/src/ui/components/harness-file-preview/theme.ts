@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-file-preview/theme
+ * @module harness-core/ui/components/harness-file-preview/theme
  * @description Theme types of the harness workspace file preview.
  * @summary Holds the class slots rendered by
  * {@link HarnessFilePreviewComponent}. The markdown slots reach the reader of the
@@ -56,7 +56,7 @@ export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code' | 'l
  * @property {string} frontmatterBlock - Authored YAML of a nested value, list or flow collection.
  * @property {string} frontmatterSource - Verbatim front matter source when it is not a mapping.
  * @interface IHarnessFilePreviewTheme
- * @memberOf module:harness-ui/workspaces/harness-file-preview/theme
+ * @memberOf module:harness-core/ui/components/harness-file-preview/theme
  */
 export interface IHarnessFilePreviewTheme {
   readonly root: string;
@@ -108,7 +108,7 @@ export interface IHarnessFilePreviewTheme {
  * that every slot of {@link IHarnessFilePreviewTheme} is covered.
  * @const harnessFilePreviewTheme
  * @type {IHarnessFilePreviewTheme}
- * @memberOf module:harness-ui/workspaces/harness-file-preview/theme
+ * @memberOf module:harness-core/ui/components/harness-file-preview/theme
  */
 export const harnessFilePreviewTheme = {
   root: 'dcf-harness-file-preview flex min-h-0 flex-1 flex-col text-[var(--dcf-harness-fg)]',
@@ -161,7 +161,7 @@ export const harnessFilePreviewTheme = {
  * @summary Replaces every slot the preview draws in its own way; bold, emphasis and paragraphs keep the look of the page.
  * @const harnessFilePreviewMarkdownTheme
  * @type {Partial<IHarnessMarkdownTheme>}
- * @memberOf module:harness-ui/workspaces/harness-file-preview/theme
+ * @memberOf module:harness-core/ui/components/harness-file-preview/theme
  */
 export const harnessFilePreviewMarkdownTheme = {
   root: '',

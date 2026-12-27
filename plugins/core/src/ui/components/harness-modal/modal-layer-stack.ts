@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/modal-layer-stack
+ * @module harness-core/ui/components/harness-modal/modal-layer-stack
  * @description Ordered stack of the open harness modals.
  * @summary Module-level because the modals of one page are unrelated component instances: the last
  * entry is the topmost modal and the only one that reacts to Escape and Tab.
@@ -9,7 +9,7 @@
  * @description One open modal on the stack.
  * @property {HTMLElement | null} returnFocus - Element that had focus before the modal opened.
  * @interface IModalLayer
- * @memberOf module:harness-ui/modal/harness-modal/modal-layer-stack
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-layer-stack
  */
 export interface IModalLayer {
   returnFocus: HTMLElement | null;
@@ -23,7 +23,7 @@ const layers: IModalLayer[] = [];
  * @param {IModalLayer} layer - the modal that opened.
  * @returns {void}
  * @function pushModalLayer
- * @memberOf module:harness-ui/modal/harness-modal/modal-layer-stack
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-layer-stack
  */
 export function pushModalLayer(layer: IModalLayer): void {
   const index = layers.indexOf(layer);
@@ -38,7 +38,7 @@ export function pushModalLayer(layer: IModalLayer): void {
  * @param {IModalLayer} layer - the modal that closed or was destroyed.
  * @returns {HTMLElement | null} The element to focus, or `null` when there is nothing to restore.
  * @function removeModalLayer
- * @memberOf module:harness-ui/modal/harness-modal/modal-layer-stack
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-layer-stack
  */
 export function removeModalLayer(layer: IModalLayer): HTMLElement | null {
   const index = layers.indexOf(layer);
@@ -55,7 +55,7 @@ export function removeModalLayer(layer: IModalLayer): HTMLElement | null {
  * @param {IModalLayer} layer - the modal to test.
  * @returns {boolean} `true` only for the last modal pushed and not yet removed.
  * @function isTopModalLayer
- * @memberOf module:harness-ui/modal/harness-modal/modal-layer-stack
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-layer-stack
  */
 export function isTopModalLayer(layer: IModalLayer): boolean {
   return layers.length > 0 && layers[layers.length - 1] === layer;
@@ -65,7 +65,7 @@ export function isTopModalLayer(layer: IModalLayer): boolean {
  * @description Number of open modals.
  * @returns {number} The stack size.
  * @function modalLayerCount
- * @memberOf module:harness-ui/modal/harness-modal/modal-layer-stack
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-layer-stack
  */
 export function modalLayerCount(): number {
   return layers.length;
@@ -76,7 +76,7 @@ export function modalLayerCount(): number {
  * @summary For specs: the stack is module state and survives a `TestBed` reset.
  * @returns {void}
  * @function resetModalLayers
- * @memberOf module:harness-ui/modal/harness-modal/modal-layer-stack
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-layer-stack
  */
 export function resetModalLayers(): void {
   layers.length = 0;

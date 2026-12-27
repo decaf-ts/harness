@@ -1,8 +1,8 @@
 /**
- * @module harness-ui/settings/harness-preferences-api
+ * @module harness-core/ui/preferences/harness-preferences-api
  * @description Narrow REST contract consumed by {@link HarnessPreferencesService}.
  * @summary Declares the settings, default-model and branding calls the
- * preferences service needs so `src/ui/harness` never imports the app's
+ * preferences service needs so `plugins/core/src/ui` never imports the app's
  * `HarnessApiClient`. The host application provides
  * {@link HARNESS_PREFERENCES_API} bound to its own client.
  */
@@ -79,7 +79,7 @@ export interface HarnessBrandingUpload {
 /**
  * @description REST calls used by {@link HarnessPreferencesService}.
  * @interface HarnessPreferencesApi
- * @memberOf module:harness-ui/settings/harness-preferences-api
+ * @memberOf module:harness-core/ui/preferences/harness-preferences-api
  */
 export interface HarnessPreferencesApi {
   /** Read the singleton settings document. */

@@ -91,7 +91,7 @@ import type { EvalCaseResultView, EvalCaseView, EvalPromptCompareRequest, EvalRu
  * topological execution order and `badge` summarises the block mix.
  * @interface WorkflowValidationResponse
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowValidationResponse {
   valid: boolean;
@@ -106,7 +106,7 @@ export interface WorkflowValidationResponse {
  * slashes trimmed) or an empty string, so a host can prepend its own origin when
  * the UI is served from a different host than the backend.
  * @const HARNESS_UI_API_BASE
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export const HARNESS_UI_API_BASE = new InjectionToken<string>('HARNESS_UI_API_BASE', {
   providedIn: 'root',
@@ -1591,7 +1591,7 @@ export class HarnessUiApi {
  * @return {WorkflowRunEvent|undefined} the typed event, or `undefined`.
  * @function asWorkflowRunEvent
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export function asWorkflowRunEvent(data: Record<string, unknown>): WorkflowRunEvent | undefined {
   if (

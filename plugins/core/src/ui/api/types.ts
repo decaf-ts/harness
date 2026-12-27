@@ -1,5 +1,5 @@
 /**
- * @module for-angular/harness-ui/api
+ * @module harness-core/ui/api
  * @description Data contracts of the harness API and its board, task, project, workspace, workflow and agent views.
  * @summary Exposes the request/response shapes and view models consumed by the
  * harness-ui pages, the {@link HarnessUiApi} implementation and the test fake.
@@ -14,7 +14,7 @@
  * @const TASK_STATUSES
  * @type {Array<string>}
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export const TASK_STATUSES = ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'blocked', 'cancelled'] as const;
 
@@ -22,7 +22,7 @@ export const TASK_STATUSES = ['backlog', 'todo', 'in_progress', 'in_review', 'do
  * @description Union of the task statuses in {@link TASK_STATUSES}.
  * @typedef {('backlog'|'todo'|'in_progress'|'in_review'|'done'|'blocked'|'cancelled')} TaskStatus
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
@@ -32,7 +32,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
  * @const TASK_PRIORITIES
  * @type {Array<string>}
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export const TASK_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 
@@ -40,7 +40,7 @@ export const TASK_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
  * @description Union of the task priorities in {@link TASK_PRIORITIES}.
  * @typedef {('low'|'medium'|'high'|'critical')} TaskPriority
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
@@ -50,7 +50,7 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
  * tasks arrive through a board source provider.
  * @typedef {('local'|'jira'|'github')} TaskSource
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type TaskSource = 'local' | 'jira' | 'github';
 
@@ -60,7 +60,7 @@ export type TaskSource = 'local' | 'jira' | 'github';
  * `depends` is a blocking dependency.
  * @typedef {('decomposes'|'depends')} TaskEdgeKind
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type TaskEdgeKind = 'decomposes' | 'depends';
 
@@ -70,7 +70,7 @@ export type TaskEdgeKind = 'decomposes' | 'depends';
  * members, and `public` to every harness user.
  * @typedef {('private'|'team'|'public')} ProjectVisibility
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type ProjectVisibility = 'private' | 'team' | 'public';
 
@@ -80,7 +80,7 @@ export type ProjectVisibility = 'private' | 'team' | 'public';
  * {@link TaskSource} and the audit timestamps.
  * @interface TaskView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface TaskView {
   id: string;
@@ -114,7 +114,7 @@ export interface TaskView {
  * server defaults (status `backlog`, priority `medium`, source `local`).
  * @interface CreateTaskRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateTaskRequest {
   title: string;
@@ -136,7 +136,7 @@ export interface CreateTaskRequest {
  * source fields are not patchable.
  * @interface UpdateTaskRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateTaskRequest {
   title?: string;
@@ -153,7 +153,7 @@ export interface UpdateTaskRequest {
  * the created tasks link back to the parent with a `decomposes` edge.
  * @interface DecomposeItem
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface DecomposeItem {
   title: string;
@@ -167,7 +167,7 @@ export interface DecomposeItem {
  * @summary The `items` are created as children of the target task in order.
  * @interface DecomposeRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface DecomposeRequest {
   items: DecomposeItem[];
@@ -179,7 +179,7 @@ export interface DecomposeRequest {
  * renderer and cycle detector need.
  * @interface TaskGraphNode
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface TaskGraphNode {
   id: string;
@@ -195,7 +195,7 @@ export interface TaskGraphNode {
  * @summary Connects two graph nodes with a {@link TaskEdgeKind} relation.
  * @interface TaskGraphEdge
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface TaskGraphEdge {
   id: string;
@@ -210,7 +210,7 @@ export interface TaskGraphEdge {
  * graph is acyclic (see {@link CycleReport}).
  * @interface TaskGraphView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface TaskGraphView {
   nodes: TaskGraphNode[];
@@ -224,7 +224,7 @@ export interface TaskGraphView {
  * detected cycle, in walk order.
  * @interface CycleReport
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CycleReport {
   hasCycle: boolean;
@@ -241,7 +241,7 @@ export type TaskRouteTarget = 'agent' | 'workflow' | 'chat';
  * idempotent and returns the existing link.
  * @interface RouteTaskRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface RouteTaskRequest {
   target: TaskRouteTarget;
@@ -261,7 +261,7 @@ export interface RouteTaskRequest {
  * @description Current route of a task as returned by `GET /tasks/:id/route`.
  * @interface TaskRouteCurrentView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface TaskRouteCurrentView {
   task: TaskView;
@@ -275,7 +275,7 @@ export interface TaskRouteCurrentView {
  * `status` is `linked` when an existing route was reused.
  * @interface TaskRouteView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface TaskRouteView {
   taskId: string;
@@ -295,7 +295,7 @@ export interface TaskRouteView {
  * contribution catalogue, so a disabled plugin's command is absent.
  * @interface CommandDescriptor
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CommandDescriptor {
   id: string;
@@ -315,7 +315,7 @@ export interface CommandDescriptor {
  * @description Request to dispatch a plugin slash command.
  * @interface CommandDispatchRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CommandDispatchRequest {
   sessionId?: string;
@@ -329,7 +329,7 @@ export interface CommandDispatchRequest {
  * @summary `result` is the handler's redacted return value.
  * @interface CommandDispatchResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CommandDispatchResult {
   commandId: string;
@@ -345,7 +345,7 @@ export interface CommandDispatchResult {
  * display title.
  * @interface BoardColumnView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BoardColumnView {
   id: string;
@@ -360,7 +360,7 @@ export interface BoardColumnView {
  * plugin that registered it.
  * @interface BoardSourceDescriptor
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BoardSourceDescriptor {
   id: string;
@@ -374,7 +374,7 @@ export interface BoardSourceDescriptor {
  * @summary Rendered as the kanban shell of the harness board page.
  * @interface BoardView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BoardView {
   columns: BoardColumnView[];
@@ -388,7 +388,7 @@ export interface BoardView {
  * (duplicates, closed items).
  * @interface BoardIntakeResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BoardIntakeResult {
   sourceId: string;
@@ -402,7 +402,7 @@ export interface BoardIntakeResult {
  * workspace and the audit timestamps.
  * @interface ProjectView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface ProjectView {
   id: string;
@@ -422,7 +422,7 @@ export interface ProjectView {
  * default when omitted.
  * @interface CreateProjectRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateProjectRequest {
   name: string;
@@ -438,7 +438,7 @@ export interface CreateProjectRequest {
  * @summary Absent fields keep their current value.
  * @interface UpdateProjectRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateProjectRequest {
   name?: string;
@@ -455,7 +455,7 @@ export interface UpdateProjectRequest {
  * descriptors; `idle` is the fallback for a durable-but-not-running session.
  * @typedef {("running"|"waiting"|"idle")} WorkspaceSessionActivityState
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type WorkspaceSessionActivityState = 'running' | 'waiting' | 'idle';
 
@@ -467,7 +467,7 @@ export type WorkspaceSessionActivityState = 'running' | 'waiting' | 'idle';
  * them.
  * @interface WorkspaceSessionActivity
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceSessionActivity {
   kind: string;
@@ -482,7 +482,7 @@ export interface WorkspaceSessionActivity {
  * available (no ghost content).
  * @interface WorkspaceActiveSessionView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceActiveSessionView {
   sessionId: string;
@@ -507,7 +507,7 @@ export interface WorkspaceActiveSessionView {
  * counts let the page render `indexed / indexLimit` plus in-flight work.
  * @interface WorkspaceIndexStatus
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceIndexStatus {
   indexConcurrency: number;
@@ -528,7 +528,7 @@ export interface WorkspaceIndexStatus {
  * not expose it renders no activity surface at all.
  * @interface WorkspaceActivityView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceActivityView {
   /** Order of the reading of `activeSessions`; a `session-live` notice with a higher one is newer. */
@@ -544,7 +544,7 @@ export interface WorkspaceActivityView {
  * agent sessions attached to it.
  * @interface WorkspaceView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceView {
   workspaceId: string;
@@ -561,7 +561,7 @@ export interface WorkspaceView {
  * @description Result of archiving or unarchiving a workspace session.
  * @interface WorkspaceArchiveValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceArchiveValue {
   archivedSessionIds: string[];
@@ -573,7 +573,7 @@ export interface WorkspaceArchiveValue {
  * marks of sessions: archived, pinned and unread.
  * @interface WorkspaceBaselineView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceBaselineView {
   items: WorkspaceView[];
@@ -588,7 +588,7 @@ export interface WorkspaceBaselineView {
  * @description Result of pinning or unpinning a session in the workspace registry
  * @interface WorkspacePinValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspacePinValue {
   pinnedSessionIds: string[];
@@ -598,7 +598,7 @@ export interface WorkspacePinValue {
  * @description Result of marking a session as unread or as read
  * @interface WorkspaceUnreadValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceUnreadValue {
   unreadSessionIds: string[];
@@ -608,7 +608,7 @@ export interface WorkspaceUnreadValue {
  * @description Result of renaming a session (`PATCH /sessions/:id`)
  * @interface SessionRenameValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface SessionRenameValue {
   sessionId: string;
@@ -620,7 +620,7 @@ export interface SessionRenameValue {
  * @description Result of forking a session (`POST /sessions/:id/fork`)
  * @interface SessionForkValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface SessionForkValue {
   sessionId: string;
@@ -632,7 +632,7 @@ export interface SessionForkValue {
  * @description Result of deleting a conversation for good (`DELETE /sessions/:id`)
  * @interface SessionDeleteValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface SessionDeleteValue {
   sessionId: string;
@@ -646,7 +646,7 @@ export interface SessionDeleteValue {
  * service cannot classify.
  * @typedef {('file'|'directory'|'symlink'|'other')} WorkspaceFileEntryType
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type WorkspaceFileEntryType = 'file' | 'directory' | 'symlink' | 'other';
 
@@ -655,7 +655,7 @@ export type WorkspaceFileEntryType = 'file' | 'directory' | 'symlink' | 'other';
  * @summary `path` is workspace-relative so clients can request it directly.
  * @interface WorkspaceDirectoryEntry
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceDirectoryEntry {
   name: string;
@@ -669,7 +669,7 @@ export interface WorkspaceDirectoryEntry {
  * was cut before covering the whole directory.
  * @interface WorkspaceDirectoryResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceDirectoryResult {
   path: string;
@@ -684,7 +684,7 @@ export interface WorkspaceDirectoryResult {
  * `totalBytes` let clients render scrollbars without reading the whole file.
  * @interface WorkspaceFileText
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceFileText {
   path: string;
@@ -705,7 +705,7 @@ export interface WorkspaceFileText {
  * display name derived from the folder basename.
  * @interface CreateWorkspaceRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateWorkspaceRequest {
   /** Folder path on disk that the workspace will point at. */
@@ -721,7 +721,7 @@ export interface CreateWorkspaceRequest {
  * workspace view.
  * @interface WorkspaceCreateValue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceCreateValue {
   /** Persisted workspace descriptor. */
@@ -736,7 +736,7 @@ export interface WorkspaceCreateValue {
  * entries so the client can filter to directories.
  * @interface WorkspacePickerEntry
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspacePickerEntry {
   /** Entry basename within the listed directory. */
@@ -752,7 +752,7 @@ export interface WorkspacePickerEntry {
  * children, and `truncated` reports that the listing hit the server cap.
  * @interface WorkspacePickerListing
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspacePickerListing {
   /** Absolute path of the listed directory. */
@@ -769,7 +769,7 @@ export interface WorkspacePickerListing {
  * the same classification as workspace directory entries.
  * @interface WorkspaceFileMeta
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkspaceFileMeta {
   /** Workspace-relative path that was inspected. */
@@ -789,7 +789,7 @@ export interface WorkspaceFileMeta {
  * organization binding.
  * @typedef {("organization"|"project"|"workspace")} BindingScopeType
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type BindingScopeType = 'organization' | 'project' | 'workspace';
 
@@ -799,7 +799,7 @@ export type BindingScopeType = 'organization' | 'project' | 'workspace';
  * it can derive from the supplied ids.
  * @interface BindingScopeSelector
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BindingScopeSelector {
   organizationId?: string;
@@ -812,7 +812,7 @@ export interface BindingScopeSelector {
  * @summary `secretRef` is a reference token, never the resolved secret value.
  * @interface CredentialBindingView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CredentialBindingView {
   id: string;
@@ -831,7 +831,7 @@ export interface CredentialBindingView {
  * @description Request to create a credential binding at a scope.
  * @interface CreateCredentialBindingRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateCredentialBindingRequest {
   key: string;
@@ -845,7 +845,7 @@ export interface CreateCredentialBindingRequest {
  * @description Mutable credential binding fields.
  * @interface UpdateCredentialBindingRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateCredentialBindingRequest {
   key?: string;
@@ -860,7 +860,7 @@ export interface UpdateCredentialBindingRequest {
  * credential is exposed separately.
  * @interface IntegrationBindingView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface IntegrationBindingView {
   id: string;
@@ -880,7 +880,7 @@ export interface IntegrationBindingView {
  * @description Request to create an integration binding at a scope.
  * @interface CreateIntegrationBindingRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateIntegrationBindingRequest {
   provider: string;
@@ -895,7 +895,7 @@ export interface CreateIntegrationBindingRequest {
  * @description Mutable integration binding fields.
  * @interface UpdateIntegrationBindingRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateIntegrationBindingRequest {
   provider?: string;
@@ -909,7 +909,7 @@ export interface UpdateIntegrationBindingRequest {
  * @description Result of resolving a credential through the scope hierarchy.
  * @interface EffectiveCredentialBinding
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface EffectiveCredentialBinding {
   binding: CredentialBindingView;
@@ -922,7 +922,7 @@ export interface EffectiveCredentialBinding {
  * @summary `credential` is binding metadata only; no secret value is included.
  * @interface EffectiveIntegrationBinding
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface EffectiveIntegrationBinding {
   binding: IntegrationBindingView;
@@ -936,7 +936,7 @@ export interface EffectiveIntegrationBinding {
  * @summary Shared by the palette, validation, and the editor; the value is the `kind` discriminator on a workflow block.
  * @const BLOCK_KINDS
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export const BLOCK_KINDS = [
   'trigger',
@@ -954,7 +954,7 @@ export const BLOCK_KINDS = [
  * @description Union of the block kinds in {@link BLOCK_KINDS}.
  * @typedef {('trigger'|'llm'|'agent'|'human'|'command'|'branch'|'parallel'|'merge'|'notify')} BlockKind
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
@@ -962,7 +962,7 @@ export type BlockKind = (typeof BLOCK_KINDS)[number];
  * @description How a block executes and is counted in the block mix.
  * @typedef {('deterministic'|'llm'|'control')} BlockClass
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type BlockClass = 'deterministic' | 'llm' | 'control';
 
@@ -970,7 +970,7 @@ export type BlockClass = 'deterministic' | 'llm' | 'control';
  * @description Summary badge describing a document's dominant block mix.
  * @typedef {('deterministic'|'llm'|'mixed')} BlockMixBadge
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type BlockMixBadge = 'deterministic' | 'llm' | 'mixed';
 
@@ -979,7 +979,7 @@ export type BlockMixBadge = 'deterministic' | 'llm' | 'mixed';
  * @summary Fields are shared across kinds; only the subset relevant to `kind` is read.
  * @interface WorkflowBlock
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowBlock {
   id: string;
@@ -1005,7 +1005,7 @@ export interface WorkflowBlock {
  * @summary `branch` labels the `true`/`false` output of a branch block.
  * @interface WorkflowEdge
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowEdge {
   id?: string;
@@ -1020,7 +1020,7 @@ export interface WorkflowEdge {
  * @summary Holds the node/edge graph plus the optional entry block and default variables.
  * @interface WorkflowDocument
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowDocument {
   nodes: WorkflowBlock[];
@@ -1034,7 +1034,7 @@ export interface WorkflowDocument {
  * @summary `deterministic`/`llm`/`control` are rolled-up totals; `counts` is the per-kind breakdown.
  * @interface BlockMix
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BlockMix {
   badge: BlockMixBadge;
@@ -1050,7 +1050,7 @@ export interface BlockMix {
  * @summary `code` is a stable machine key and `message` is human readable.
  * @interface WorkflowValidationIssue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowValidationIssue {
   code: string;
@@ -1063,7 +1063,7 @@ export interface WorkflowValidationIssue {
  * @summary Includes the derived block mix/badge and validation result.
  * @interface WorkflowView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowView {
   id: string;
@@ -1087,7 +1087,7 @@ export interface WorkflowView {
  * @summary Immutable snapshot identified by `revision` and `contentHash`.
  * @interface WorkflowVersionView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowVersionView {
   id: string;
@@ -1104,7 +1104,7 @@ export interface WorkflowVersionView {
  * @description Request body for creating a workflow.
  * @interface CreateWorkflowRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateWorkflowRequest {
   name: string;
@@ -1117,7 +1117,7 @@ export interface CreateWorkflowRequest {
  * @description Request body for patching a workflow; every field is optional.
  * @interface UpdateWorkflowRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateWorkflowRequest {
   name?: string;
@@ -1129,7 +1129,7 @@ export interface UpdateWorkflowRequest {
  * @description Lifecycle status of a workflow run.
  * @typedef {('pending'|'running'|'awaiting_human'|'succeeded'|'failed'|'blocked'|'cancelled')} WorkflowRunStatus
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type WorkflowRunStatus =
   'pending' | 'running' | 'awaiting_human' | 'succeeded' | 'failed' | 'blocked' | 'cancelled';
@@ -1139,7 +1139,7 @@ export type WorkflowRunStatus =
  * @summary `priceKnown` is `false` when the cost is an incomplete estimate.
  * @interface WorkflowBlockCost
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowBlockCost {
   totalCost: number;
@@ -1157,7 +1157,7 @@ export interface WorkflowBlockCost {
  * @summary Captures the produced output, branch taken, cost, and any error.
  * @interface WorkflowBlockResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowBlockResult {
   nodeId: string;
@@ -1181,7 +1181,7 @@ export interface WorkflowBlockResult {
  * @summary Includes the resolved block results and aggregated cost.
  * @interface WorkflowRunView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowRunView {
   id: string;
@@ -1208,7 +1208,7 @@ export interface WorkflowRunView {
  * @summary `provider`/`model` override defaults and `agentProfileId` selects a stored profile. Set `wait` to `false` to start a live run and follow it over the SSE stream instead of blocking for the terminal result.
  * @interface RunWorkflowRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface RunWorkflowRequest {
   input?: string;
@@ -1226,7 +1226,7 @@ export interface RunWorkflowRequest {
  * cursor used by the stream `after` / `Last-Event-ID` resume.
  * @typedef {('workflow/run-start'|'workflow/block-start'|'workflow/block-end'|'workflow/chunk'|'workflow/log'|'workflow/gate'|'workflow/notify'|'workflow/cancel'|'workflow/run-end')} WorkflowRunEventType
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type WorkflowRunEventType =
   | 'workflow/run-start'
@@ -1246,7 +1246,7 @@ export type WorkflowRunEventType =
  * event-specific detail (`nodeId`, `text`, `message`, `options`, `error`, ...).
  * @interface WorkflowRunEvent
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowRunEvent {
   runId: string;
@@ -1265,7 +1265,7 @@ export interface WorkflowRunEvent {
  * `false` for an idempotent cancel of an already-terminal run.
  * @interface WorkflowRunCancelResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface WorkflowRunCancelResult {
   runId: string;
@@ -1277,7 +1277,7 @@ export interface WorkflowRunCancelResult {
  * @description Serialised agent profile returned by the API.
  * @interface AgentProfileView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentProfileView {
   id: string;
@@ -1304,7 +1304,7 @@ export interface AgentProfileView {
  * @summary Immutable snapshot identified by `revision` and `contentHash`.
  * @interface AgentProfileVersionView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentProfileVersionView {
   id: string;
@@ -1329,7 +1329,7 @@ export interface AgentProfileVersionView {
  * @description Request body for creating or patching an agent profile.
  * @interface AgentProfileRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentProfileRequest {
   name?: string;
@@ -1349,7 +1349,7 @@ export interface AgentProfileRequest {
  * @summary Reports the resolved provider/model, output, token usage, and cost.
  * @interface AgentTestBenchResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentTestBenchResult {
   agentProfileId: string;
@@ -1367,7 +1367,7 @@ export interface AgentTestBenchResult {
  * @summary `labelKey`/`descriptionKey` are i18n keys resolved by the UI.
  * @interface BlockPaletteEntry
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface BlockPaletteEntry {
   kind: BlockKind;
@@ -1380,7 +1380,7 @@ export interface BlockPaletteEntry {
  * @description Ordered palette of every available block kind.
  * @const BLOCK_PALETTE
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export const BLOCK_PALETTE: readonly BlockPaletteEntry[] = [
   {
@@ -1445,7 +1445,7 @@ export const BLOCK_PALETTE: readonly BlockPaletteEntry[] = [
  * run recovered after a restart without a terminal event.
  * @typedef {('running'|'done'|'error'|'cancelled'|'interrupted')} AgenticRunStatus
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export type AgenticRunStatus = 'running' | 'done' | 'error' | 'cancelled' | 'interrupted';
 
@@ -1453,7 +1453,7 @@ export type AgenticRunStatus = 'running' | 'done' | 'error' | 'cancelled' | 'int
  * @description Optional per-run caps accepted by the agentic run endpoint.
  * @interface AgenticRunBudgetInput
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticRunBudgetInput {
   maxDepth?: number;
@@ -1467,7 +1467,7 @@ export interface AgenticRunBudgetInput {
  * @description Effective caps the backend applied to an agentic run.
  * @interface AgenticRunBudget
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticRunBudget {
   maxDepth: number;
@@ -1481,7 +1481,7 @@ export interface AgenticRunBudget {
  * @description Aggregate token usage accumulated by an agentic run.
  * @interface AgenticRunUsage
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticRunUsage {
   inputTokens: number;
@@ -1495,7 +1495,7 @@ export interface AgenticRunUsage {
  * set for every delegated child; `depth` is the delegation depth.
  * @interface AgenticSessionMeta
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticSessionMeta {
   sessionId: string;
@@ -1509,7 +1509,7 @@ export interface AgenticSessionMeta {
  * @description Serialised agentic run returned by the API.
  * @interface AgenticRunView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticRunView {
   runId: string;
@@ -1533,7 +1533,7 @@ export interface AgenticRunView {
  * overrides the hierarchy/`settings.delegates` children at the root.
  * @interface AgenticRunRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticRunRequest {
   rootAgentId: string;
@@ -1551,7 +1551,7 @@ export interface AgenticRunRequest {
  * route a frame to the right conversation and render the delegation tree.
  * @interface AgenticRunEventFrame
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticRunEventFrame {
   runId: string;
@@ -1572,7 +1572,7 @@ export interface AgenticRunEventFrame {
  * run stream; `id` is `${sessionId}:${seq}`.
  * @interface AgenticSessionEvent
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticSessionEvent {
   id: string;
@@ -1591,7 +1591,7 @@ export interface AgenticSessionEvent {
  * `parentSessionId` and how it was created in `origin` (`"fork"`, `"rewind"`).
  * @interface SessionSummary
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface SessionSummary {
   sessionId: string;
@@ -1610,7 +1610,7 @@ export interface SessionSummary {
  * @description Result of a cancel request against a running agentic run.
  * @interface AgenticCancelResult
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgenticCancelResult {
   runId: string;
@@ -1625,7 +1625,7 @@ export interface AgenticCancelResult {
  * `instructions` override plus display `label`.
  * @interface AgentHierarchyNodeView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentHierarchyNodeView {
   id: string;
@@ -1647,7 +1647,7 @@ export interface AgentHierarchyNodeView {
  * `nodeCount` is the persisted node count.
  * @interface AgentHierarchyView
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentHierarchyView {
   id: string;
@@ -1671,7 +1671,7 @@ export interface AgentHierarchyView {
  * must name a profile already present earlier in the same `nodes` list.
  * @interface AgentHierarchyNodeInput
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentHierarchyNodeInput {
   agentProfileId: string;
@@ -1685,7 +1685,7 @@ export interface AgentHierarchyNodeInput {
  * @description Request body to create an agent hierarchy.
  * @interface CreateAgentHierarchyRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface CreateAgentHierarchyRequest {
   name: string;
@@ -1702,7 +1702,7 @@ export interface CreateAgentHierarchyRequest {
  * @description Request body to patch an agent hierarchy; every field optional.
  * @interface UpdateAgentHierarchyRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateAgentHierarchyRequest {
   name?: string;
@@ -1719,7 +1719,7 @@ export interface UpdateAgentHierarchyRequest {
  * @summary Omit `parentAgentProfileId` to attach to the root orchestrator.
  * @interface AddAgentHierarchyNodeRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AddAgentHierarchyNodeRequest {
   agentProfileId: string;
@@ -1733,7 +1733,7 @@ export interface AddAgentHierarchyNodeRequest {
  * @description Request body to patch one hierarchy node.
  * @interface UpdateAgentHierarchyNodeRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface UpdateAgentHierarchyNodeRequest {
   parentAgentProfileId?: string | null;
@@ -1746,7 +1746,7 @@ export interface UpdateAgentHierarchyNodeRequest {
  * @description Request body to apply a new sibling order under one parent.
  * @interface ReorderAgentHierarchyRequest
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface ReorderAgentHierarchyRequest {
   parentNodeId?: string;
@@ -1757,7 +1757,7 @@ export interface ReorderAgentHierarchyRequest {
  * @description One structurally invalid item returned by the hierarchy API.
  * @interface AgentHierarchyValidationIssue
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface AgentHierarchyValidationIssue {
   code: string;
@@ -1768,7 +1768,7 @@ export interface AgentHierarchyValidationIssue {
  * @description One fully resolved agent node, ready to run.
  * @interface ResolvedAgentHierarchyNode
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface ResolvedAgentHierarchyNode {
   nodeId: string;
@@ -1795,7 +1795,7 @@ export interface ResolvedAgentHierarchyNode {
  * @description A hierarchy resolved for one agentic run.
  * @interface ResolvedAgentHierarchy
  * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @memberOf module:harness-core/ui/api
  */
 export interface ResolvedAgentHierarchy {
   hierarchyId: string;

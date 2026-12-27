@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-shell/theme
+ * @module harness-core/ui/undrawn/harness-shell/theme
  * @description Theme of the harness application shell.
  * @summary Holds the Tailwind class slots rendered by {@link HarnessShellComponent}. Every slot
  * is a plain class string with its `dark:` counterpart in the same string; colors come from the
@@ -47,7 +47,7 @@
  * drawer.
  * @property {string} backdrop - Drawer dismiss layer, rendered only while the drawer is open.
  * @interface IHarnessShellTheme
- * @memberOf module:harness-ui/shell/harness-shell/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-shell/theme
  */
 export interface IHarnessShellTheme {
   readonly root: string;
@@ -72,7 +72,7 @@ export interface IHarnessShellTheme {
  * non-BEM `dcf-harness-shell` selector; state and variants are complete class strings.
  * @const harnessShellTheme
  * @type {IHarnessShellTheme}
- * @memberOf module:harness-ui/shell/harness-shell/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-shell/theme
  */
 export const harnessShellTheme = {
   root: 'dcf-harness-shell grid h-dvh max-h-dvh bg-gray-50 text-gray-900 [grid-template-columns:var(--dcf-harness-shell-rail-width,64px)_var(--dcf-harness-shell-sidebar-width,264px)_minmax(0,1fr)_var(--dcf-harness-shell-inspector-width,336px)] [grid-template-rows:var(--dcf-harness-shell-topbar-height,52px)_minmax(0,1fr)_auto] max-[1281px]:[grid-template-columns:var(--dcf-harness-shell-rail-width,64px)_var(--dcf-harness-shell-sidebar-width,minmax(220px,248px))_minmax(0,1fr)] max-[1025px]:[--dcf-harness-shell-rail-width:56px] max-[769px]:[grid-template-columns:minmax(0,1fr)] dark:bg-gray-950 dark:text-white',

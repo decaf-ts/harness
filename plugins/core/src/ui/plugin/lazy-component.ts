@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/plugins/lazy-component
+ * @module harness-core/ui/plugin/lazy-component
  * @description Components loaded when they are first needed.
  * @summary Each loader is asked once and its answer kept for the life of the page, so a panel
  * mounted again shows a loaded component at once. A failure is kept until

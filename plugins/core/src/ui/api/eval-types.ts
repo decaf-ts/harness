@@ -4,7 +4,7 @@
  * REST surface so the harness-ui eval components stay self-contained and do
  * not import the server package. They cover suites, frozen cases, runs,
  * per-case results, and the prompt-evaluation variant matrix.
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 
 /**
@@ -13,7 +13,7 @@
  * block of a workflow document, and `prompt` scores a standalone prompt owned
  * by the suite itself.
  * @typedef {('agent'|'workflow_node'|'prompt')} EvalTargetKind
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export type EvalTargetKind = 'agent' | 'workflow_node' | 'prompt';
 
@@ -22,14 +22,14 @@ export type EvalTargetKind = 'agent' | 'workflow_node' | 'prompt';
  * @summary `block` fails the gated publish, `warn` records the regression and
  * continues, and `off` disables gating for exploratory runs.
  * @typedef {('block'|'warn'|'off')} EvalGatePolicy
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export type EvalGatePolicy = 'block' | 'warn' | 'off';
 
 /**
  * @description Lifecycle state of one eval run.
  * @typedef {('queued'|'running'|'passed'|'failed'|'error')} EvalRunStatus
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export type EvalRunStatus = 'queued' | 'running' | 'passed' | 'failed' | 'error';
 
@@ -40,7 +40,7 @@ export type EvalRunStatus = 'queued' | 'running' | 'passed' | 'failed' | 'error'
  * required keys, `llm-judge` is resolved against a plugin-contributed grader,
  * and `custom` defers scoring to a registered implementation.
  * @typedef {('exact'|'contains'|'regex'|'schema'|'llm-judge'|'custom')} EvalGraderKind
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export type EvalGraderKind = 'exact' | 'contains' | 'regex' | 'schema' | 'llm-judge' | 'custom';
 
@@ -50,7 +50,7 @@ export type EvalGraderKind = 'exact' | 'contains' | 'regex' | 'schema' | 'llm-ju
  * `config` carries kind-specific options such as a `schema` grader's
  * `requiredKeys` or a `regex` grader's `pattern`.
  * @interface EvalGraderSpec
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalGraderSpec {
   id: string;
@@ -62,7 +62,7 @@ export interface EvalGraderSpec {
 /**
  * @description Per-grader score recorded for one case in a run.
  * @interface EvalGraderScore
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalGraderScore {
   graderId: string;
@@ -79,7 +79,7 @@ export interface EvalGraderScore {
  * the frozen dataset identity, its ordered graders, the regression threshold,
  * the gate policy, and the optional cron schedule.
  * @interface EvalSuiteView
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalSuiteView {
   id: string;
@@ -105,7 +105,7 @@ export interface EvalSuiteView {
  * @summary Carries the case input, the optional expected/recorded output, and
  * the ordering used to lay cases out in a run.
  * @interface EvalCaseView
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalCaseView {
   id: string;
@@ -124,7 +124,7 @@ export interface EvalCaseView {
  * @summary Reports the run's gate outcome, pass rate, weighted score, cost
  * inputs, and case counts, plus the delta against an optional baseline run.
  * @interface EvalRunView
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalRunView {
   id: string;
@@ -151,7 +151,7 @@ export interface EvalRunView {
  * @summary Records the produced output, the pass/score verdict, the individual
  * grader scores, and the case's duration.
  * @interface EvalCaseResultView
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalCaseResultView {
   id: string;
@@ -173,7 +173,7 @@ export interface EvalCaseResultView {
  * @summary A label and prompt body, optionally restricted to a subset of the
  * available model ids.
  * @interface EvalVariantInput
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalVariantInput {
   id: string;
@@ -187,7 +187,7 @@ export interface EvalVariantInput {
  * @summary Identifies the case, the score delta, and the reason recorded by the
  * failing grader.
  * @interface EvalVariantRegression
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalVariantRegression {
   caseId: string;
@@ -200,7 +200,7 @@ export interface EvalVariantRegression {
  * @summary Reports the pass count, weighted score, delta against the baseline
  * variant, and the cases that regressed.
  * @interface EvalVariantResult
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalVariantResult {
   variantId: string;
@@ -216,7 +216,7 @@ export interface EvalVariantResult {
  * @summary Selects the model/provider and optionally supplies inline cases or a
  * baseline run; when cases are omitted the persisted suite cases are used.
  * @interface EvalRunRequest
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalRunRequest {
   model?: string;
@@ -230,7 +230,7 @@ export interface EvalRunRequest {
  * @summary Binds an optional suite and inline cases to the ordered variants and
  * the model ids each variant should run against.
  * @interface EvalPromptCompareRequest
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalPromptCompareRequest {
   suiteId?: string;
@@ -244,7 +244,7 @@ export interface EvalPromptCompareRequest {
  * @summary `pass` and `score` are fractions; `delta` is the pass-rate delta
  * versus the baseline variant; `best` marks the recommended row.
  * @interface EvalComparisonRow
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface EvalComparisonRow {
   id: string;
@@ -265,7 +265,7 @@ export interface EvalComparisonRow {
  * the frozen input, ground truth, each variant's output, whether the variant
  * fixed it, the prompt diff lines, and any cases where the variant regressed.
  * @interface PromptEvalCaseDetail
- * @memberOf module:for-angular/harness-ui/evals
+ * @memberOf module:harness-core/ui/api/eval-types
  */
 export interface PromptEvalCaseDetail {
   caseId: string;

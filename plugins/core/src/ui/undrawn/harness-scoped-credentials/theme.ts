@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/projects/harness-scoped-credentials/theme
+ * @module harness-core/ui/undrawn/harness-scoped-credentials/theme
  * @description Tailwind class slots of the scoped credential bindings panel.
  * @summary Holds the class strings rendered by {@link HarnessScopedCredentialsComponent}.
  * Every slot is a plain Tailwind class string; a class that changes between palettes
@@ -15,7 +15,7 @@ import type { BindingScopeType } from '../../api/types';
  * `organization` is the inherited organization binding and `unresolved` a row whose
  * effective lookup returned null.
  * @typedef {("project"|"workspace"|"organization"|"unresolved")} HarnessScopedCredentialsSourceTone
- * @memberOf module:harness-ui/projects/harness-scoped-credentials/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-scoped-credentials/theme
  */
 export type HarnessScopedCredentialsSourceTone = BindingScopeType | 'unresolved';
 
@@ -52,7 +52,7 @@ export type HarnessScopedCredentialsSourceTone = BindingScopeType | 'unresolved'
  * @property {string} confirmText - Removal confirmation question.
  * @property {string} mono - Monospace token typography.
  * @interface IHarnessScopedCredentialsTheme
- * @memberOf module:harness-ui/projects/harness-scoped-credentials/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-scoped-credentials/theme
  */
 export interface IHarnessScopedCredentialsTheme {
   readonly root: string;

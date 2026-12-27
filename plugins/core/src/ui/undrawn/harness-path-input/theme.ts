@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/path-input/harness-path-input/theme
+ * @module harness-core/ui/undrawn/harness-path-input/theme
  * @description Tailwind class slots and public types of the harness path input.
  * @summary Holds the constants and types that belong only to {@link DcfHarnessPathInputComponent}.
  * Inputs and buttons are styled by the `@decaf-ts/for-angular` kit through their own props; the list
@@ -12,14 +12,14 @@ import { harnessBreadcrumbTheme } from "../harness-breadcrumb/theme";
 /**
  * @description What the path input picks.
  * @typedef {string} PathInputTarget
- * @memberOf module:harness-ui/path-input/harness-path-input/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/theme
  */
 export type PathInputTarget = "folder" | "file";
 
 /**
  * @description Form of the written value: the absolute path, or the path relative to `startDir`.
  * @typedef {string} PathInputPickMode
- * @memberOf module:harness-ui/path-input/harness-path-input/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/theme
  */
 export type PathInputPickMode = "absolute" | "relative";
 
@@ -28,7 +28,7 @@ export type PathInputPickMode = "absolute" | "relative";
  * @property {string} name - Entry name inside the listed folder, rendered as given.
  * @property {string} type - Entry kind; an `other` entry is never shown.
  * @interface IPathInputEntry
- * @memberOf module:harness-ui/path-input/harness-path-input/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/theme
  */
 export interface IPathInputEntry {
   readonly name: string;
@@ -40,7 +40,7 @@ export interface IPathInputEntry {
  * @property {string} path - Absolute path of the listed folder.
  * @property {ReadonlyArray<IPathInputEntry>} entries - Immediate children of `path`.
  * @interface IPathInputListing
- * @memberOf module:harness-ui/path-input/harness-path-input/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/theme
  */
 export interface IPathInputListing {
   readonly path: string;
@@ -70,7 +70,7 @@ export interface IPathInputListing {
  * @property {string} rowName - Entry name, truncated when it does not fit.
  * @property {string} createRow - Folder-name input and create button.
  * @interface IHarnessPathInputTheme
- * @memberOf module:harness-ui/path-input/harness-path-input/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/theme
  */
 export interface IHarnessPathInputTheme {
   readonly root: string;
@@ -98,7 +98,7 @@ export interface IHarnessPathInputTheme {
  * @description Tailwind classes consumed by the path input template.
  * @const harnessPathInputTheme
  * @type {IHarnessPathInputTheme}
- * @memberOf module:harness-ui/path-input/harness-path-input/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-path-input/theme
  */
 export const harnessPathInputTheme = {
   root: "flex min-w-0 flex-col gap-1",

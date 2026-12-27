@@ -13,7 +13,7 @@
  * catalog's `byKind` buckets to the provider, runner, and usage collectors.
  * @type {HarnessAiContributionKinds}
  * @constant
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export const HARNESS_AI_CONTRIBUTION_KINDS = {
   modelProvider: 'modelProvider',
@@ -26,7 +26,7 @@ export const HARNESS_AI_CONTRIBUTION_KINDS = {
  * @summary One of the values declared by
  * {@link HARNESS_AI_CONTRIBUTION_KINDS}.
  * @typedef {("modelProvider"|"agentRunner"|"usageWidget")} HarnessAiContributionKind
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export type HarnessAiContributionKind =
   (typeof HARNESS_AI_CONTRIBUTION_KINDS)[keyof typeof HARNESS_AI_CONTRIBUTION_KINDS];
@@ -36,7 +36,7 @@ export type HarnessAiContributionKind =
  * @summary Names an optional provider/model pair plus presentation metadata and
  * the roles the model can serve.
  * @interface HarnessModelDescriptor
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export interface HarnessModelDescriptor {
   provider?: string;
@@ -53,7 +53,7 @@ export interface HarnessModelDescriptor {
  * Built by {@link normalizeAgentRunner} and collected by
  * {@link collectAgentRunners}.
  * @interface HarnessAgentRunner
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export interface HarnessAgentRunner {
   id: string;
@@ -71,7 +71,7 @@ export interface HarnessAgentRunner {
  * optional `label`/`description` and ordering/plugin metadata. Built by
  * {@link normalizeUsageWidget} and collected by {@link collectUsageWidgets}.
  * @interface HarnessUsageWidget
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export interface HarnessUsageWidget {
   id: string;
@@ -89,7 +89,7 @@ export interface HarnessUsageWidget {
  * the collectors read. Entries are typed as `unknown` because every collector
  * normalizes and validates them before use.
  * @interface HarnessContributionCatalogLike
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export interface HarnessContributionCatalogLike {
   byKind?: Record<string, readonly unknown[]>;
@@ -102,7 +102,7 @@ export interface HarnessContributionCatalogLike {
  * to the project, task, agent, run, session, or step that produced it.
  * {@link summarizeCostRows} aggregates rows into per-currency totals.
  * @interface HarnessCostRow
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export interface HarnessCostRow {
   id?: string;
@@ -139,7 +139,7 @@ export interface HarnessCostRow {
  * @summary Sum of {@link HarnessCostRow} values grouped by currency, produced
  * by {@link summarizeCostRows}.
  * @interface HarnessCostTotals
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export interface HarnessCostTotals {
   currency: string;
@@ -189,7 +189,7 @@ function readStringList(value: unknown): string[] {
  * @returns {HarnessAgentRunner|undefined} the normalized runner, or `undefined`
  * when it cannot be identified.
  * @function normalizeAgentRunner
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export function normalizeAgentRunner(value: unknown): HarnessAgentRunner | undefined {
   if (!isRecord(value)) return undefined;
@@ -214,7 +214,7 @@ export function normalizeAgentRunner(value: unknown): HarnessAgentRunner | undef
  * @returns {HarnessUsageWidget|undefined} the normalized widget, or `undefined`
  * when it cannot be identified.
  * @function normalizeUsageWidget
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export function normalizeUsageWidget(value: unknown): HarnessUsageWidget | undefined {
   if (!isRecord(value)) return undefined;
@@ -251,7 +251,7 @@ function byOrderThenLabel(
  * @param {Array<unknown>} [extra] - additional raw entries to merge in.
  * @returns {Array<HarnessAgentRunner>} the deduplicated, sorted runners.
  * @function collectAgentRunners
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export function collectAgentRunners(
   catalog: HarnessContributionCatalogLike | null | undefined,
@@ -290,7 +290,7 @@ export function collectAgentRunners(
  * @param {Array<unknown>} [extra] - additional raw entries to merge in.
  * @returns {Array<HarnessUsageWidget>} the deduplicated, sorted widgets.
  * @function collectUsageWidgets
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export function collectUsageWidgets(
   catalog: HarnessContributionCatalogLike | null | undefined,
@@ -331,7 +331,7 @@ export function collectUsageWidgets(
  * @returns {HarnessCostRow|undefined} the normalized row, or `undefined` when it
  * cannot be identified.
  * @function normalizeCostRow
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
   if (!isRecord(value)) return undefined;
@@ -375,7 +375,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
  * @param {Array<HarnessCostRow>} rows - the cost rows to aggregate.
  * @returns {Array<HarnessCostTotals>} one totals entry per currency.
  * @function summarizeCostRows
- * @memberOf module:for-angular/harness-ui/ai
+ * @memberOf module:harness-core/ui/api/cost-types
  */
 export function summarizeCostRows(rows: readonly HarnessCostRow[]): HarnessCostTotals[] {
   const totals = new Map<string, HarnessCostTotals>();

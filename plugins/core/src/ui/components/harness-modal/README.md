@@ -7,7 +7,7 @@ component internals.
 
 The shared frame of the harness dialogs: top-layer overlay, focus handling, Escape and Tab order
 between stacked modals, header, body and footer regions, width presets, fullscreen and resize. The
-caller owns the content and the `open` state. Exported from `@harness/ui`. Its companion
+caller owns the content and the `open` state. Exported from `@decaf-ts/harness-core/ui/common`. Its companion
 `ngx-decaf-harness-modal-section` (`../harness-modal-section/README.md`) is a wrapping content block.
 
 ## Consumer API
@@ -90,5 +90,5 @@ Keys, owned by the app catalogue: `harness.modal.close`, `harness.modal.expand`,
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/harness/modal/**/*.spec.ts'
+npm run test:frontend -- '../harness-core/ui/modal/**/*.spec.ts'
 ```

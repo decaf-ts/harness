@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/command-palette/harness-command-palette.component.spec
+ * @module harness-core/ui/undrawn/harness-command-palette/harness-command-palette.component.spec
  * @summary Unit and contract coverage for {@link HarnessCommandPaletteComponent}: the toggle,
  * focus and query lifecycle, the keyboard model, disabled commands, filtering and the empty
  * label, every `theme.ts` slot through the rendered DOM, the uid-derived ids, the

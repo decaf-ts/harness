@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-rail/harness-rail.component
+ * @module harness-core/ui/undrawn/harness-rail/harness-rail.component
  * @description Primary navigation rail rendering a vertical list of items.
  * @summary Renders each {@link HarnessRailItem} as an accessible button, shows an icon or the
  * label's first letter, and emits the activated item. Disabled items are ignored. The rail

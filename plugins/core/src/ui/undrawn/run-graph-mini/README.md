@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Compact, read-only task-graph miniatures of the harness screens (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders a supplied `graph` or loads one for a
+Compact, read-only task-graph miniatures of the harness screens (`plugins/core/src/ui`, entry
+`@decaf-ts/harness-core/ui`). It renders a supplied `graph` or loads one for a
 `projectId`, narrows it to an optional `rootTaskId` subtree, lays it out through the
 unchanged `graph/layout` helpers and draws the result as an SVG with a translated
 node/edge summary as its accessible name. It never edits and never fetches anything else.
@@ -50,7 +50,7 @@ No outputs.
 
 `graph()` wins; otherwise the constructor effect calls `HarnessUiApi.graph(projectId)`.
 `effectiveView` applies `subtreeOf` for `rootTaskId`, `layout` runs `layoutGraph`
-(`src/harness-ui/graph/graph-layout.ts`, a shared helper that must stay untouched) and
+(`src/harness-core/ui/undrawn/graph-layout.ts`, a shared helper that must stay untouched) and
 `summary` interpolates `harness.graph.miniSummary`. Node titles longer than 18 characters
 are truncated with an ellipsis; the untouched title stays in the per-node `<title>`.
 

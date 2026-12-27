@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/attachments/image-normalize
+ * @module harness-core/ui/attachments/image-normalize
  * @description Browser-side image validation and reduction before attachment upload.
  * @summary Refuses images that cannot be decoded, normalizes PNG, JPEG and WebP
  * images to the reference limits (maximum side 2048 px and 4 MiB encoded),

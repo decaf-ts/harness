@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-breadcrumb/harness-breadcrumb.component
+ * @module harness-core/ui/undrawn/harness-breadcrumb/harness-breadcrumb.component
  * @description Breadcrumb trail rendering a sequence of navigation items.
  * @summary Renders each {@link HarnessBreadcrumbItem} as a link or button and marks the
  * trailing/current item as the current page. Selecting an item emits it through `navigate`; the

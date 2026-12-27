@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-breadcrumb/theme
+ * @module harness-core/ui/undrawn/harness-breadcrumb/theme
  * @description Theme of the harness breadcrumb trail.
  * @summary Holds the Tailwind class slots rendered by
  * {@link HarnessBreadcrumbComponent}. Every slot is a plain class string with its `dark:`
@@ -23,7 +23,7 @@
  * @property {string} current - Current page entry (truncation, semibold primary text).
  * @property {string} separator - Decorative separator between entries.
  * @interface IHarnessBreadcrumbTheme
- * @memberOf module:harness-ui/shell/harness-breadcrumb/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-breadcrumb/theme
  */
 export interface IHarnessBreadcrumbTheme {
   readonly root: string;
@@ -40,7 +40,7 @@ export interface IHarnessBreadcrumbTheme {
  * that every slot of {@link IHarnessBreadcrumbTheme} is covered.
  * @const harnessBreadcrumbTheme
  * @type {IHarnessBreadcrumbTheme}
- * @memberOf module:harness-ui/shell/harness-breadcrumb/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-breadcrumb/theme
  */
 export const harnessBreadcrumbTheme = {
   root: 'dcf-harness-breadcrumb min-w-0',

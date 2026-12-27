@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-file-preview/preview-content
+ * @module harness-core/ui/components/harness-file-preview/preview-content
  * @description What the file preview reads from a text before drawing it.
  * @summary Pure helpers: raw HTML runs of Markdown, its leading YAML front matter and the records of a JSON Lines file.
  */

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-file-preview/harness-file-preview.component.spec
+ * @module harness-core/ui/components/harness-file-preview/harness-file-preview.component.spec
  * @summary Unit and contract coverage for {@link HarnessFilePreviewComponent}: the kind
  * classification, the markdown subset and safe-link policy, the four rendering modes, the
  * spinner loading state, the `theme.ts` slots, the `IDecafComponent` surface, the dark

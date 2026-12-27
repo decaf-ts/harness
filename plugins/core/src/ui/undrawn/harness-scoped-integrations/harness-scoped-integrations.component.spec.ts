@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/projects/harness-scoped-integrations/harness-scoped-integrations.component.spec
+ * @module harness-core/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.component.spec
  * @summary Unit and contract coverage for {@link HarnessScopedIntegrationsComponent}: the
  * empty/null-scope/loading/error states, the direct/inherited/effective merge and source tones,
  * the provider sort, the credential-option projection, the add/override/remove flows, provider

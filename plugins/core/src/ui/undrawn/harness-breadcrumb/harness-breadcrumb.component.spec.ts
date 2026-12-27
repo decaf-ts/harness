@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/shell/harness-breadcrumb/harness-breadcrumb.component.spec
+ * @module harness-core/ui/undrawn/harness-breadcrumb/harness-breadcrumb.component.spec
  * @summary Unit and contract coverage for {@link HarnessBreadcrumbComponent}: the trailing and
  * explicit current items, the anchor-versus-button branch, the separators, the `navigate`
  * output with prevented defaults, every `theme.ts` slot through the rendered DOM, the

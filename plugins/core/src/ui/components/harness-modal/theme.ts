@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/theme
+ * @module harness-core/ui/components/harness-modal/theme
  * @description Tailwind class slots of the shared harness modal.
  * @summary Holds the constants and interfaces that belong only to {@link DcfHarnessModalComponent}.
  * Buttons are styled by the `@decaf-ts/for-angular` kit through their own props; the overlay and
@@ -11,7 +11,7 @@ import type { IModalSize } from "./modal-resize";
 /**
  * @description Width presets of the modal, named after the decaf `ElementSizes` vocabulary.
  * @typedef {string} HarnessModalSize
- * @memberOf module:harness-ui/modal/harness-modal/theme
+ * @memberOf module:harness-core/ui/components/harness-modal/theme
  */
 export type HarnessModalSize =
   | "small"
@@ -49,7 +49,7 @@ export type HarnessModalSize =
  * @property {string} resizeHandle - Pointer and keyboard target of the resize in the bottom end
  * corner; its inset focus ring follows the dialog corner, which would clip an outer one.
  * @interface IHarnessModalTheme
- * @memberOf module:harness-ui/modal/harness-modal/theme
+ * @memberOf module:harness-core/ui/components/harness-modal/theme
  */
 export interface IHarnessModalTheme {
   readonly overlay: string;
@@ -83,7 +83,7 @@ export interface IHarnessModalTheme {
  * so the top-layer scrim covers the whole viewport.
  * @const harnessModalTheme
  * @type {IHarnessModalTheme}
- * @memberOf module:harness-ui/modal/harness-modal/theme
+ * @memberOf module:harness-core/ui/components/harness-modal/theme
  */
 export const harnessModalTheme = {
   overlay:

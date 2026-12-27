@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/api/page-updates
+ * @module harness-core/ui/api/page-updates
  * @description Narrow updates-entry contract consumed by the `src/ui` screens.
  * @summary The application binds {@link HARNESS_PAGE_UPDATES} to the core plugin's
  * `HARNESS_UPDATES`, so `src/ui` never imports the plugin: the screens ask to be told when an

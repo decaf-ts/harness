@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/path-input/harness-path-input/harness-path-input.component
+ * @module harness-core/ui/undrawn/harness-path-input/harness-path-input.component
  * @description Harness path input. See the class JSDoc below.
  */
 import { CommonModule, DOCUMENT } from "@angular/common";

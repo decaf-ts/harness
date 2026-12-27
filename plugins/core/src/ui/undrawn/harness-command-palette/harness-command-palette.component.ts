@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/command-palette/harness-command-palette.component
+ * @module harness-core/ui/undrawn/harness-command-palette/harness-command-palette.component
  * @description Accessible command palette with fuzzy filtering and keyboard navigation.
  * @summary Renders a searchable list of {@link HarnessCommand} entries inside a modal dialog
  * through an external template and the {@link harnessCommandPaletteTheme} slots. The per-instance

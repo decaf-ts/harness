@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/theme/theme-palette.service
+ * @module harness-core/ui/theme/theme-palette.service
  * @description Palette preset preference and the token overrides it applies.
  * @summary One stylesheet holds the overrides of every preset, keyed by an attribute on `<html>`;
  * choosing a preset only sets or removes that attribute. The default preset has no rules.

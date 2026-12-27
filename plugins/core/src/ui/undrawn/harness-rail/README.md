@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Presentational primary navigation rail for the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders a labelled navigation landmark with a vertical
+Presentational primary navigation rail for the harness workspace (`plugins/core/src/ui`, entry
+`@decaf-ts/harness-core/ui`). It renders a labelled navigation landmark with a vertical
 list of caller-supplied `HarnessRailItem`s, one accessible button per item showing an icon or the
 label's first letter plus an optional badge, and emits the activated item. It never routes: the
 host owns navigation. Styling comes from `harnessRailTheme` (`theme.ts`); the component implements
@@ -71,8 +71,8 @@ item labels itself.
 
 - **Root hook**: `dcf-harness-rail` is the stable non-BEM root selector in `theme.ts`; the
   remaining slots are Tailwind utilities. Import the class from the entry
-  (`@decaf-ts/for-angular/harness-ui`) or
-  `harness-ui/shell/harness-rail/harness-rail.component`.
+  (`@decaf-ts/harness-core/ui`) or
+  `harness-core/ui/undrawn/harness-rail/harness-rail.component`.
 - **The active slot repeats the base slot**: `buttonActive` carries every base class it
   composes and overrides only the colour set (background, text and hover pair). Do not add a
   reset colour to it, or the compiled CSS order decides between reset and state.

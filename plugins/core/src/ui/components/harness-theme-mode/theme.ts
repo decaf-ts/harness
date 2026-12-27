@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/theme/harness-theme-mode/theme
+ * @module harness-core/ui/components/harness-theme-mode/theme
  * @description Tailwind class map and options of the light / dark / system button group.
  */
 import type { ThemeMode } from "../../theme/theme-mode.service";
@@ -27,7 +27,7 @@ export const HARNESS_THEME_MODE_OPTIONS: readonly IHarnessThemeModeOption[] = [
  * @property {string} optionActive - Button of the selected mode.
  * @property {string} optionCollapsed - `option` in the collapsed rail.
  * @property {string} optionActiveCollapsed - `optionActive` in the collapsed rail.
- * @memberOf module:ui/harness/theme/harness-theme-mode/theme
+ * @memberOf module:harness-core/ui/components/harness-theme-mode/theme
  */
 export interface IHarnessThemeModeTheme {
   readonly group: string;
@@ -42,7 +42,7 @@ export interface IHarnessThemeModeTheme {
  * @description Theme of the button group
  * @const harnessThemeModeTheme
  * @type {IHarnessThemeModeTheme}
- * @memberOf module:ui/harness/theme/harness-theme-mode/theme
+ * @memberOf module:harness-core/ui/components/harness-theme-mode/theme
  */
 export const harnessThemeModeTheme = {
   group: "flex",

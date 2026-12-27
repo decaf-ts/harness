@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/projects/harness-scoped-integrations/theme
+ * @module harness-core/ui/undrawn/harness-scoped-integrations/theme
  * @description Tailwind class slots of the scoped integration bindings panel.
  * @summary Holds the class strings rendered by {@link HarnessScopedIntegrationsComponent}.
  * Every slot is a plain Tailwind class string; a class that changes between palettes
@@ -15,7 +15,7 @@ import type { BindingScopeType } from '../../api/types';
  * `organization` is the inherited organization binding and `unresolved` a row whose
  * effective lookup returned null.
  * @typedef {("project"|"workspace"|"organization"|"unresolved")} HarnessScopedIntegrationsSourceTone
- * @memberOf module:harness-ui/projects/harness-scoped-integrations/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-scoped-integrations/theme
  */
 export type HarnessScopedIntegrationsSourceTone = BindingScopeType | 'unresolved';
 
@@ -53,7 +53,7 @@ export type HarnessScopedIntegrationsSourceTone = BindingScopeType | 'unresolved
  * @property {string} confirmText - Removal confirmation question.
  * @property {string} mono - Monospace token typography.
  * @interface IHarnessScopedIntegrationsTheme
- * @memberOf module:harness-ui/projects/harness-scoped-integrations/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-scoped-integrations/theme
  */
 export interface IHarnessScopedIntegrationsTheme {
   readonly root: string;

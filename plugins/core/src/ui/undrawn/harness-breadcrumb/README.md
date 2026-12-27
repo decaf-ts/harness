@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Presentational breadcrumb trail for the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It renders a labelled navigation landmark with an ordered
+Presentational breadcrumb trail for the harness workspace (`plugins/core/src/ui`, entry
+`@decaf-ts/harness-core/ui`). It renders a labelled navigation landmark with an ordered
 list of caller-supplied `HarnessBreadcrumbItem`s, a link or button per navigable entry, a
 current-page span and decorative separators, and emits the selected item. It never routes:
 the host owns navigation. Styling comes from `harnessBreadcrumbTheme` (`theme.ts`); the
@@ -65,8 +65,8 @@ needs another language binds `label` itself.
 
 - **Root hook**: `dcf-harness-breadcrumb` is the stable non-BEM root selector in `theme.ts`;
   every other slot is Tailwind utilities. Import the class from the entry
-  (`@decaf-ts/for-angular/harness-ui`) or
-  `harness-ui/shell/harness-breadcrumb/harness-breadcrumb.component`.
+  (`@decaf-ts/harness-core/ui`) or
+  `harness-core/ui/undrawn/harness-breadcrumb/harness-breadcrumb.component`.
 - **The `link` slot serves both branches**: it is borderless, transparent and inherits the
   font, and it carries the `focus-visible` outline and hover pair; do not split it per element.
 - **Trailing item is always current**: even without `current: true`, the last item renders as

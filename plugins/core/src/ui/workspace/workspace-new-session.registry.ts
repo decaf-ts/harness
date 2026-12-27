@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/workspaces/workspace-new-session.registry
+ * @module harness-core/ui/workspace/workspace-new-session.registry
  * @description Isolation provider asked when the first message of a new conversation starts.
  * @summary The git plugin registers a provider here to create a fresh managed worktree for a new
  * session. The page service asks it whether the choice applies to a workspace, its default from

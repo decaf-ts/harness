@@ -5,8 +5,8 @@ touching the component internals.
 
 ## What it is
 
-Presentational application shell for the harness workspace (`src/harness-ui`, entry
-`@decaf-ts/for-angular/harness-ui`). It projects content into six named regions (rail, topbar,
+Presentational application shell for the harness workspace (`plugins/core/src/ui`, entry
+`@decaf-ts/harness-core/ui`). It projects content into six named regions (rail, topbar,
 sidebar, main, inspector, dock) over a CSS grid that collapses to a topbar/main/rail layout on
 narrow viewports. The sidebar, inspector and dock visibility are inputs; the mobile inspector is a
 drawer toggled by a labelled button, closed from its close button and its backdrop. Styling comes
@@ -93,8 +93,8 @@ catalog key is added. A consumer that needs another language binds the three inp
 - **Root hook**: `dcf-harness-shell` is the stable non-BEM root selector in `theme.ts`; the
   remaining slots are Tailwind utilities and the toggle/close controls render through
   `ngx-decaf-button` with `data-testid` on the library host. Import the class from the entry
-  (`@decaf-ts/for-angular/harness-ui`) or
-  `harness-ui/shell/harness-shell/harness-shell.component`.
+  (`@decaf-ts/harness-core/ui`) or
+  `harness-core/ui/undrawn/harness-shell/harness-shell.component`.
 - **The backdrop exists only while the drawer is open**: its slot keeps the `hidden` /
   `max-[768px]:block` pair, so presence is gated on `mobileInspectorOpen()` instead of stacking a
   display reset with a display state. Do not always-render it.

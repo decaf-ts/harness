@@ -5,7 +5,7 @@ touching the component internals.
 
 ## What it is
 
-Presentational preview of a harness workspace file (`src/ui/harness`, entry `@harness/ui`).
+Presentational preview of a harness workspace file (`plugins/core/src/ui`, entry `@decaf-ts/harness-core/ui`).
 It renders markdown through the reader of the core plugin (`ngx-decaf-harness-markdown`,
 `@decaf-ts/harness-core/ui/markdown`), raster images through an authenticated blob URL, and
 everything else as preformatted text with no syntax highlighting. It never fetches: the

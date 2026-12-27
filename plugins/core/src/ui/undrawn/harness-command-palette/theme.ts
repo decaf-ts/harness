@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/command-palette/theme
+ * @module harness-core/ui/undrawn/harness-command-palette/theme
  * @description Theme of the harness command palette dialog.
  * @summary Holds the Tailwind class slots rendered by
  * {@link HarnessCommandPaletteComponent}. Every slot is a plain class string with its `dark:`
@@ -31,7 +31,7 @@
  * @property {string} category - Optional command category (0.75 rem, capitalized, muted).
  * @property {string} shortcut - Optional keyboard shortcut hint (0.6875 rem monospace, bordered).
  * @interface IHarnessCommandPaletteTheme
- * @memberOf module:harness-ui/command-palette/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-command-palette/theme
  */
 export interface IHarnessCommandPaletteTheme {
   readonly root: string;
@@ -53,7 +53,7 @@ export interface IHarnessCommandPaletteTheme {
  * that every slot of {@link IHarnessCommandPaletteTheme} is covered.
  * @const harnessCommandPaletteTheme
  * @type {IHarnessCommandPaletteTheme}
- * @memberOf module:harness-ui/command-palette/theme
+ * @memberOf module:harness-core/ui/undrawn/harness-command-palette/theme
  */
 export const harnessCommandPaletteTheme = {
   root:

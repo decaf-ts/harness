@@ -6,7 +6,7 @@ Guide for LLM agents using this component.
 
 Content block for the body of `ngx-decaf-harness-modal` (`../harness-modal/README.md`). It wraps long
 lines (paths, ids) and scrolls only vertically, so its content never widens the dialog. Exported from
-`@harness/ui`. It has no state and no colours of its own.
+`@decaf-ts/harness-core/ui/common`. It has no state and no colours of its own.
 
 ## Consumer API
 
@@ -36,4 +36,4 @@ lines (paths, ids) and scrolls only vertically, so its content never widens the 
 ## Spec
 
 `harness-modal-section.component.spec.ts`, run with
-`npm run test:frontend -- '../ui/harness/modal/**/*.spec.ts'`.
+`npm run test:frontend -- '../harness-core/ui/modal/**/*.spec.ts'`.

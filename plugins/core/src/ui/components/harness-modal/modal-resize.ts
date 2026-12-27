@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal/modal-resize
+ * @module harness-core/ui/components/harness-modal/modal-resize
  * @description Size arithmetic of the harness modal resize handle.
  */
 
@@ -8,7 +8,7 @@
  * @property {number} width - Horizontal size.
  * @property {number} height - Vertical size.
  * @interface IModalSize
- * @memberOf module:harness-ui/modal/harness-modal/modal-resize
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-resize
  */
 export interface IModalSize {
   readonly width: number;
@@ -25,7 +25,7 @@ export interface IModalSize {
  * @param {IModalSize} max - available space (the overlay without its padding).
  * @returns {IModalSize} The clamped size.
  * @function resizeModal
- * @memberOf module:harness-ui/modal/harness-modal/modal-resize
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-resize
  */
 export function resizeModal(
   start: IModalSize,
@@ -46,7 +46,7 @@ export function resizeModal(
  * @param {number} step - pixels per key press.
  * @returns {IModalSize | null} The distance for {@link resizeModal}, or `null` for any other key.
  * @function resizeKeyDelta
- * @memberOf module:harness-ui/modal/harness-modal/modal-resize
+ * @memberOf module:harness-core/ui/components/harness-modal/modal-resize
  */
 export function resizeKeyDelta(key: string, step: number): IModalSize | null {
   switch (key) {

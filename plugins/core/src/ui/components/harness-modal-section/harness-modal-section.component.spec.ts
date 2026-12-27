@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/modal/harness-modal-section/harness-modal-section.component.spec
+ * @module harness-core/ui/components/harness-modal-section/harness-modal-section.component.spec
  * @summary Contract coverage for {@link DcfHarnessModalSectionComponent}.
  */
 import { beforeEach, describe, expect, it } from 'vitest';

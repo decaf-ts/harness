@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/projects/harness-scoped-credentials/harness-scoped-credentials.component
+ * @module harness-core/ui/undrawn/harness-scoped-credentials/harness-scoped-credentials.component
  * @description Scoped credential bindings panel for the harness project and workspace screens.
  * @summary Lists, adds, overrides, and removes credential bindings at a project or workspace
  * scope through the P9-N scoping API, and shows each key's effective runtime source. Renders

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/graph/run-graph-mini/run-graph-mini.component
+ * @module harness-core/ui/undrawn/run-graph-mini/run-graph-mini.component
  * @description Compact task-graph summary of the harness run and project cards.
  * @summary Renders the read-only miniature through the external template and the
  * {@link harnessRunGraphMiniTheme} slots; the host palette follows

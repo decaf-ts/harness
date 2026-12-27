@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/settings/harness-providers-api
+ * @module harness-core/ui/preferences/harness-providers-api
  * @description What the chat and the preferences ask about the AI providers.
  * @summary The core never imports a plugin: the application answers this contract with the transport
  * of the providers plugin.
@@ -10,7 +10,7 @@ import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 /**
  * @description Provider calls used by the workspace page and by the preferences
  * @interface HarnessProvidersApi
- * @memberOf module:harness-ui/settings/harness-providers-api
+ * @memberOf module:harness-core/ui/preferences/harness-providers-api
  */
 export interface HarnessProvidersApi {
   /** Read the configured LLM provider catalogue. */

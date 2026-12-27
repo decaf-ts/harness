@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-notices
+ * @module harness-core/ui/workspace/workspace-notices
  * @description Narrow notice contract consumed by the workspace session list.
  * @summary The application binds {@link HARNESS_WORKSPACE_NOTICES} to the core
  * plugin's notice service, so `src/ui` never imports the plugin: it receives the

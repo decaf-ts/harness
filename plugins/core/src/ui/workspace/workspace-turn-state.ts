@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/workspace-turn-state
+ * @module harness-core/ui/workspace/workspace-turn-state
  * @description Pure helpers that keep live and reopened workspace turns aligned.
  * @summary Live SSE frames arrive as durable `session/event` frames (carrying the full
  * {@link HarnessSessionEvent}) plus non-durable agent frames; only the durable frames are folded into

@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/theme/harness-theme-mode
+ * @module harness-core/ui/components/harness-theme-mode
  * @description Light / dark / system button group, shared by the sidebar footer and the settings.
  */
 import {

@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/path-input/harness-path-input/path-input-path.spec
+ * @module harness-core/ui/undrawn/harness-path-input/path-input-path.spec
  * @summary Pure path rules of the harness path input. Titles carry the check id they prove.
  */
 import { describe, expect, it } from 'vitest';

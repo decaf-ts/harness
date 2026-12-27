@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/graph/run-graph-mini/run-graph-mini.component.spec
+ * @module harness-core/ui/undrawn/run-graph-mini/run-graph-mini.component.spec
  * @summary Unit and contract coverage for {@link RunGraphMini}: the loading, error
  * and empty states, the supplied graph and its accessible summary, the `label`
  * override, the focusable viewport, every `theme.ts` slot through the DOM, the

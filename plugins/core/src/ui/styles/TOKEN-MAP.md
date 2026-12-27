@@ -6,7 +6,7 @@ Base `11ac144` (owner commit: the `--dcfh-` -> `--dcf-` prefix rename of `tokens
 (user-suggestion catalogue, 491 declarations currently prefixed `--dcf-`, zero `--dcf-harness-`
 before S1), `plugins/core/src/ui/styles/variables.css` (tracked at `11ac144`), for-angular source
 read-only (`src/assets/theme/variables.scss`,
-`src/tailwind.theme.css`, `src/harness-ui/theme/_tokens.scss`).
+`src/tailwind.theme.css`, `plugins/core/src/ui/theme/_tokens.scss`).
 
 ## Owner decision (verbatim) and the single naming rule
 
