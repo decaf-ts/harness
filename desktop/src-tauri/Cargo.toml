@@ -1,0 +1,29 @@
+[package]
+name = "decaf-harness"
+version = "0.5.0"
+description = "Desktop shell of the Decaf Harness for Linux"
+authors = ["decaf-ts"]
+license = "AGPL-3.0-only"
+edition = "2021"
+
+[lib]
+name = "decaf_harness_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "decaf-harness"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+sha2 = "0.10"
+zbus = "5"
+libc = "0.2"

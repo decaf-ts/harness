@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "splash",
+  "description": "Opening window: listen to the shell events and call its four commands",
+  "windows": ["splash"],
+  "permissions": ["core:default", "core:event:default"]
+}
