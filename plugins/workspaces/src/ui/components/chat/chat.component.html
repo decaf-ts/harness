@@ -3,7 +3,7 @@
     @if (isEmptyConversation()) {
       <div [class]="theme.composerRow" data-testid="workspace-composer-row">
         <div [class]="theme.composerRowStart">
-          @if (page.activeWorkspace(); as workspace) {
+          @if (conversation.activeWorkspace(); as workspace) {
             <div #workspaceAnchor [class]="theme.workspaceSelector">
               <ngx-decaf-button
                 type="button"
@@ -54,12 +54,12 @@
   </div>
   <div chatComposerNotice class="contents">
     @if (isEmptyConversation()) {
-      @if (page.newSessionIsolating()) {
+      @if (conversation.newSessionIsolating()) {
         <p [class]="theme.worktreeStatus" role="status" data-testid="workspace-worktree-status">
           {{ 'harness.workspace.composer.creatingWorktree' | translate }}
         </p>
       }
-      @if (page.newSessionIsolationError(); as message) {
+      @if (conversation.newSessionIsolationError(); as message) {
         <p [class]="theme.worktreeError" role="alert" data-testid="workspace-worktree-error">{{ message }}</p>
       }
     }
@@ -73,7 +73,7 @@
     }
   </ng-container>
   <ng-container chatFooter>
-  @if (!isEmptyConversation() && page.activeWorkspace(); as workspace) {
+  @if (!isEmptyConversation() && conversation.activeWorkspace(); as workspace) {
     <div [class]="theme.footer" data-testid="workspace-footer">
       <span [class]="theme.footerItem" data-testid="workspace-footer-folder">
         <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>
@@ -81,7 +81,7 @@
       </span>
       @if (branchSeat(); as seat) {
         <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
-      } @else if (page.branch(); as branch) {
+      } @else if (conversation.branch(); as branch) {
         <span
           [class]="theme.footerItem"
           data-testid="workspace-footer-branch"

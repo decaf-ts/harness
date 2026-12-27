@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/conversation/conversation.component
  * @description The Conversation and Cost groups of the session info box.
- * @summary Conversation comes from the workspace page (`WorkspaceService`); cost from `GET /ai/cost/totals` and
+ * @summary Conversation comes from the workspace page (`WorkspaceService`), read through the focused pane; cost from `GET /ai/cost/totals` and
  * `GET /ai/budget`, read when the group is drawn.
  */
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from "@angular/core";
@@ -37,8 +37,8 @@ export class DcfHarnessWorkspacesConversationComponent {
 
   readonly sessionId = input<string>();
 
-  protected readonly session = this.page.activeSession;
-  protected readonly model = this.page.selectedModel;
+  protected readonly session = computed(() => this.page.activeSession());
+  protected readonly model = computed(() => this.page.selectedModel());
   protected readonly approvalKey = computed(() => `harness.workspace.approval.mode.${this.page.approvalMode()}`);
   protected readonly stateKey = computed(() => {
     const status = this.session()?.status;

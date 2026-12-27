@@ -34,8 +34,8 @@ export interface HarnessChatProviderOptions {
 /**
  * @description Providers of the chat plugin in the application
  * @param {HarnessChatProviderOptions} options - the transports and the skill opener of the application.
- * @returns {EnvironmentProviders} the four `AGENT_*` tokens, `AgentChatService`, `HARNESS_CHAT_ENGINE` and
- * `HARNESS_CHAT_PARTS`, the providers of one chat.
+ * @returns {EnvironmentProviders} the skill transport and opener, and `HARNESS_CHAT_PARTS`, the providers of one
+ * chat. No chat is provided at the root: a pane makes its own from the parts.
  * @function provideHarnessChat
  */
 export function provideHarnessChat({ transport, commands, skills, openSkill }: HarnessChatProviderOptions): EnvironmentProviders {
@@ -51,12 +51,8 @@ export function provideHarnessChat({ transport, commands, skills, openSkill }: H
     DcfHarnessClientCommandsService,
   ];
   return makeEnvironmentProviders([
-    { provide: AGENT_CHAT_TRANSPORT, useExisting: transport },
-    { provide: AGENT_COMMAND_TRANSPORT, useExisting: commands },
     { provide: AGENT_SKILL_TRANSPORT, useExisting: skills },
     { provide: AGENT_SKILL_PREVIEW_OPENER, useValue: openSkill },
-    AgentChatService,
-    { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
     { provide: HARNESS_CHAT_PARTS, useValue: chat },
   ]);
 }

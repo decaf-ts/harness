@@ -31,4 +31,8 @@ export type { WorkspaceBranchEntry } from "./services/workspace-branch.registry"
 export { registerWorkspaceWorktreeEntry, workspaceWorktreeEntry } from "./services/workspace-worktree.registry";
 export type { WorkspaceWorktreeEntry } from "./services/workspace-worktree.registry";
 export { WorkspaceService } from "./services/workspace.service";
+export { DcfHarnessConversationService } from "./services/conversation.service";
+export { DcfHarnessDraftsService } from "./services/drafts.service";
+export { DcfHarnessPanesService } from "./services/panes.service";
+export type { WorkspaceAutoCompact } from "./services/conversation.service";
 export type { WorkspaceTab } from "./services/workspace.service";

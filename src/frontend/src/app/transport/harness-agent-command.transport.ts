@@ -17,7 +17,7 @@ import type {
 } from "@decaf-ts/harness-chat/ui/shell";
 import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
-import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
+import { DcfHarnessConversationService } from "@decaf-ts/harness-workspaces/ui/shell";
 import { HARNESS_WORKSPACE_API } from "@decaf-ts/harness-core/ui/common";
 import {
   HarnessApiClient,
@@ -110,19 +110,18 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     });
   }
 
+  /** The conversation of this pane, asked late so it resolves from the pane's own injector. */
+  private conversation(): DcfHarnessConversationService | null {
+    return this.injector.get(DcfHarnessConversationService, null);
+  }
+
   /** Workspace a missing session is created in: the one of its conversation, else the active one. */
   private workspaceOf(sessionId: string): string | undefined {
-    return (
-      this.injector.get(WorkspaceService, null)?.workspaceOf(sessionId) ??
-      this.activeWorkspaceId()
-    );
+    return this.conversation()?.workspaceOf(sessionId) ?? this.activeWorkspaceId();
   }
 
   private activeWorkspaceId(): string | undefined {
-    return (
-      this.injector.get(WorkspaceService, null)?.activeWorkspaceId() ??
-      undefined
-    );
+    return this.conversation()?.activeWorkspaceId() ?? undefined;
   }
 
   /** Map the global `GET /commands` palette rows onto the door-2 wire shape. */

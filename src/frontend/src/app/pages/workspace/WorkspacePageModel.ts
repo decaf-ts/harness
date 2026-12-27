@@ -11,7 +11,8 @@
  * actions (`workspace.topbar.action`) after the new-session button. The `actions` region, between the two
  * buttons at the end of the top bar, holds the session info icon. The `footer` slot is the bottom part, hidden until
  * its button in the top bar shows it; the terminal plugin fills it (slot `workspace.dock.bottom`). The parts share state
- * through `WorkspaceService` and the library `AgentChatService`.
+ * through `WorkspaceService` (lists, route and the focused pane) and the conversation of
+ * each chat.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";

@@ -1,7 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
+import { DcfHarnessConversationService } from "@decaf-ts/harness-workspaces/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HarnessApiClient } from "../services/harness-api.client";
 import { HarnessAgentChatTransport } from "./harness-agent-chat.transport";
@@ -32,7 +32,7 @@ function mount(api: ReturnType<typeof apiStub>): {
       { provide: HarnessApiClient, useValue: api },
       { provide: HARNESS_UPDATES, useValue: { observe } },
       {
-        provide: WorkspaceService,
+        provide: DcfHarnessConversationService,
         useValue: {
           workspaceOf: () => undefined,
           activeWorkspaceId: () => undefined,

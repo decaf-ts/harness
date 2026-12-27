@@ -1,7 +1,8 @@
 /**
  * @module harness-workspaces/ui/components/chat
  * @description Chat of the Workspace page: the chat of the chat plugin bound to the workspace.
- * @summary Builds the {@link HarnessChatHost} from {@link WorkspaceService}, the workspace API and the router,
+ * @summary Builds the {@link HarnessChatHost} from its {@link DcfHarnessConversationService} and the lists of
+ * {@link WorkspaceService}, the workspace API and the router,
  * starts the page data load, binds the goal strip to the page's goal verbs, and projects what belongs
  * to the page: the approval selector and the microphone seat at the end of the composer, and the footer
  * with the folder, the branch seat and the counters.
@@ -14,7 +15,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  EnvironmentInjector,
   OnInit,
+  ProviderToken,
   computed,
   effect,
   inject,
@@ -34,9 +37,12 @@ import {
 import { DcfHarnessMenuComponent, harnessMenuTheme } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuTheme } from "@decaf-ts/harness-core/ui";
 import {
+  AGENT_COMMAND_TRANSPORT,
   AgentChatService,
   DcfHarnessChatComponent,
   DcfHarnessChatMicButtonComponent,
+  DcfHarnessClientCommandsService,
+  DcfHarnessCommandDirectoryService,
   formatTokenCount,
   type HarnessChatHost,
 } from "@decaf-ts/harness-chat/ui";
@@ -45,6 +51,7 @@ import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
+  HARNESS_WORKSPACE_PAGE,
   HarnessPreferencesService,
   componentOf,
   isPluginActive,
@@ -52,8 +59,11 @@ import {
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
 } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 import { WorkspaceService } from "../../services/workspace.service";
+import { DcfHarnessConversationService } from "../../services/conversation.service";
+import { DcfHarnessPanesService } from "../../services/panes.service";
 import { workspaceBranchEntry } from "../../services/workspace-branch.registry";
 import { workspaceWorktreeEntry } from "../../services/workspace-worktree.registry";
 import { harnessWorkspaceChatTheme } from "./theme";
@@ -62,6 +72,35 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
 /** A row of the workspace menu, with what it does. */
 interface MenuItem extends IHarnessMenuItem {
   readonly run: () => void;
+}
+
+/** Reads a chat token from the environment injector of the chat, or from its pane while the chat still mounts at the root. */
+function fromPane<T>(token: ProviderToken<T>): () => T {
+  return () => {
+    const own = inject(EnvironmentInjector).get(token, null);
+    if (own !== null) return own;
+    return inject(DcfHarnessPanesService).focusedInjector().get(token);
+  };
+}
+
+/** The page of this chat: its own conversation and the lists. */
+function chatPage(): HarnessWorkspacePage {
+  const conversation = inject(DcfHarnessConversationService);
+  const lists = inject(WorkspaceService);
+  return {
+    workspaces: lists.workspaces,
+    sessions: lists.sessions,
+    activeWorkspaceId: conversation.activeWorkspaceId,
+    activeSessionId: conversation.activeSessionId,
+    draftSessionId: conversation.draftSessionId,
+    newSessionIsolationAvailable: conversation.newSessionIsolationAvailable,
+    newSessionIsolate: conversation.newSessionIsolate,
+    newSessionIsolating: conversation.newSessionIsolating,
+    setNewSessionIsolate: (enabled) => conversation.setNewSessionIsolate(enabled),
+    refresh: () => lists.refresh(),
+    selectWorkspace: (workspaceId, moveDraft) => conversation.selectWorkspace(workspaceId, moveDraft),
+    newSession: () => conversation.newSession(),
+  };
 }
 
 @Dynamic()
@@ -79,6 +118,14 @@ interface MenuItem extends IHarnessMenuItem {
     NgComponentOutlet,
   ],
   templateUrl: "./chat.component.html",
+  providers: [
+    { provide: DcfHarnessConversationService, useFactory: fromPane(DcfHarnessConversationService) },
+    { provide: AgentChatService, useFactory: fromPane(AgentChatService) },
+    { provide: DcfHarnessCommandDirectoryService, useFactory: fromPane(DcfHarnessCommandDirectoryService) },
+    { provide: DcfHarnessClientCommandsService, useFactory: fromPane(DcfHarnessClientCommandsService) },
+    { provide: AGENT_COMMAND_TRANSPORT, useFactory: fromPane(AGENT_COMMAND_TRANSPORT) },
+    { provide: HARNESS_WORKSPACE_PAGE, useFactory: chatPage },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessWorkspacesChatComponent implements OnInit {
@@ -87,8 +134,10 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly chat = inject(AgentChatService);
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly router = inject(Router);
-  /** Shared state of the Workspace page slots. */
+  /** Lists, catalogue and route of the Workspace page. */
   protected readonly page = inject(WorkspaceService);
+  /** This chat's conversation. */
+  protected readonly conversation = inject(DcfHarnessConversationService);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly elementRef = inject<ElementRef<HTMLElement> | null>(ElementRef, { optional: true });
@@ -107,7 +156,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   /** Whether the open conversation has no message yet and none is being loaded. */
   protected readonly isEmptyConversation = computed(
     () =>
-      !this.page.transcriptLoading() &&
+      !this.conversation.transcriptLoading() &&
       this.chat.messages().length === 0 &&
       !this.running()
   );
@@ -124,7 +173,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   };
   /** Rows of the workspace selector: the open workspaces, the current one checked. */
   protected readonly workspaceMenuItems = computed<readonly MenuItem[]>(() => {
-    const current = this.page.activeWorkspace();
+    const current = this.conversation.activeWorkspace();
     return this.page.workspaces().map((option) => ({
       id: `option-${option.workspaceId}`,
       label: option.title,
@@ -137,49 +186,49 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
 
   /** What the chat reads and calls; every member goes to the workspace of this page. */
   readonly chatHost: HarnessChatHost = {
-    sessionId: computed(() => this.page.activeSessionId()),
-    transcriptLoading: computed(() => this.page.transcriptLoading()),
-    composerBusy: computed(() => this.page.newSessionIsolating() || !this.isOpenPage()),
+    sessionId: computed(() => this.conversation.activeSessionId()),
+    transcriptLoading: computed(() => this.conversation.transcriptLoading()),
+    composerBusy: computed(() => this.conversation.newSessionIsolating() || !this.isOpenPage()),
     isOpen: () => this.isOpenPage(),
     composerEndExpanded: computed(() => this.micExpanded()),
-    catalogScope: computed(() => this.page.activeWorkspaceId?.() ?? null),
+    catalogScope: computed(() => this.conversation.activeWorkspaceId() ?? null),
     models: computed(() => this.page.models()),
-    selectedModel: computed(() => this.page.selectedModel()),
-    selectedEffort: computed(() => this.page.selectedEffort()),
-    fastMode: computed(() => this.page.fastMode()),
-    autoCompact: computed(() => this.page.autoCompact()),
+    selectedModel: computed(() => this.conversation.selectedModel()),
+    selectedEffort: computed(() => this.conversation.selectedEffort()),
+    fastMode: computed(() => this.conversation.fastMode()),
+    autoCompact: computed(() => this.conversation.autoCompact()),
     favorites: computed(() => this.page.favorites()),
-    contextReading: computed(() => this.page.contextReading()),
+    contextReading: computed(() => this.conversation.contextReading()),
     noProvider: computed(() => this.page.noProvider()),
-    queued: computed(() => this.page.queued()),
-    turns: computed(() => this.page.turns()),
-    goal: computed(() => this.page.goal?.() ?? null),
-    approvalMode: computed(() => this.page.approvalMode()),
-    pendingApproval: computed(() => this.page.pendingApproval()),
-    pendingQuestion: computed(() => this.page.pendingQuestion()),
-    approvalSecret: computed(() => this.page.approvalSecret()),
-    approvalPinLength: computed(() => this.page.approvalPinLength()),
-    sendMessage: (message, attachments, interrupt) => this.page.sendMessage(message, attachments, interrupt),
-    adoptSession: () => this.page.adoptSession(),
-    keepDraft: (conversation, draft) => this.page.keepDraft(conversation, draft),
-    draftChanged: (draft) => this.page.noteComposerDraft(draft),
-    selectModel: (model) => this.page.selectModel(model),
-    selectProvider: (providerId) => this.page.selectProvider(providerId),
-    selectEffort: (effort) => this.page.selectEffort(effort),
-    selectFastMode: (enabled) => this.page.selectFastMode(enabled),
-    selectAutoCompact: (value) => void this.page.selectAutoCompact(value),
+    queued: computed(() => this.conversation.queued()),
+    turns: computed(() => this.conversation.turns()),
+    goal: computed(() => this.conversation.goal() ?? null),
+    approvalMode: computed(() => this.conversation.approvalMode()),
+    pendingApproval: computed(() => this.conversation.pendingApproval()),
+    pendingQuestion: computed(() => this.conversation.pendingQuestion()),
+    approvalSecret: computed(() => this.conversation.approvalSecret()),
+    approvalPinLength: computed(() => this.conversation.approvalPinLength()),
+    sendMessage: (message, attachments, interrupt) => this.conversation.sendMessage(message, attachments, interrupt),
+    adoptSession: () => this.conversation.adoptSession(),
+    keepDraft: (conversation, draft) => this.conversation.keepDraft(conversation, draft),
+    draftChanged: (draft) => this.conversation.noteComposerDraft(draft),
+    selectModel: (model) => this.conversation.selectModel(model),
+    selectProvider: (providerId) => this.conversation.selectProvider(providerId),
+    selectEffort: (effort) => this.conversation.selectEffort(effort),
+    selectFastMode: (enabled) => this.conversation.selectFastMode(enabled),
+    selectAutoCompact: (value) => void this.conversation.selectAutoCompact(value),
     toggleFavorite: (entry) => this.page.toggleFavorite(entry),
-    selectApprovalMode: (mode) => this.page.selectApprovalMode(mode),
-    answerApproval: (id, approved, reason) => this.page.answerApproval(id, approved, reason),
-    submitApprovalSecret: (typed) => this.page.submitApprovalSecret(typed),
-    answerQuestion: (id, answer) => this.page.answerQuestion(id, answer),
-    rollbackToMessage: (sessionId, messageId) => this.page.rollbackToMessage(sessionId, messageId),
-    forkFromMessage: (sessionId, messageId) => this.page.forkFromMessage(sessionId, messageId),
-    editGoal: (objective) => this.page.editGoal(objective),
-    pauseGoal: () => this.page.pauseGoal(),
-    resumeGoal: () => this.page.resumeGoal(),
-    clearGoal: () => this.page.clearGoal(),
-    refreshCommandTranscript: (sessionId) => this.page.refreshCommandTranscript(sessionId),
+    selectApprovalMode: (mode) => this.conversation.selectApprovalMode(mode),
+    answerApproval: (id, approved, reason) => this.conversation.answerApproval(id, approved, reason),
+    submitApprovalSecret: (typed) => this.conversation.submitApprovalSecret(typed),
+    answerQuestion: (id, answer) => this.conversation.answerQuestion(id, answer),
+    rollbackToMessage: (sessionId, messageId) => this.conversation.rollbackToMessage(sessionId, messageId),
+    forkFromMessage: (sessionId, messageId) => this.conversation.forkFromMessage(sessionId, messageId),
+    editGoal: (objective) => this.conversation.editGoal(objective),
+    pauseGoal: () => this.conversation.pauseGoal(),
+    resumeGoal: () => this.conversation.resumeGoal(),
+    clearGoal: () => this.conversation.clearGoal(),
+    refreshCommandTranscript: (sessionId) => this.conversation.refreshCommandTranscript(sessionId),
     loadFileSettings: async () =>
       (await this.api.isPluginEnabled("files")) ? this.api.filesSettings({ quiet: true }).catch(() => null) : null,
     loadFileIndex: (sessionId) => this.api.filesSearch(sessionId, { quiet: true }),
@@ -191,7 +240,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
    * `assistant/message` events; a zero total means nothing was reported and is hidden.
    */
   protected readonly footerCounters = computed(() => {
-    const turns = this.page.turns();
+    const turns = this.conversation.turns();
     const counters = [
       { id: "turns", icon: "brand-speedtest", value: turns.length },
       { id: "input", icon: "arrow-up", value: turns.reduce((sum, turn) => sum + turn.usage.inputTokens, 0) },
@@ -254,9 +303,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     const inputs: Record<string, unknown> = { ...(entry?.data ?? {}) };
     if (!entry?.hostInputs?.length) return inputs;
     const context: Record<string, unknown> = {
-      workspaceId: this.page.activeWorkspaceId() ?? undefined,
-      workspacePath: this.page.activeWorkspace()?.path ?? "",
-      sessionId: this.page.activeSessionId() ?? this.chat.sessionId ?? undefined,
+      workspaceId: this.conversation.activeWorkspaceId() ?? undefined,
+      workspacePath: this.conversation.activeWorkspace()?.path ?? "",
+      sessionId: this.conversation.activeSessionId() ?? this.chat.sessionId ?? undefined,
       apiBaseUrl: this.apiBaseUrl,
       apiToken: this.apiToken?.(),
       focused: this.isOpenPage(),
@@ -269,18 +318,13 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   constructor() {
     effect(() => {
       const mode = this.preferences.general().sessionPermission;
-      untracked(() => this.page.setNewSessionMode(mode || null));
-    });
-    // Chips of a conversation without a session belong to the open workspace.
-    effect(() => {
-      const workspaceId = this.page.activeWorkspaceId?.() ?? "";
-      untracked(() => this.composerInsert.draftScope.set(workspaceId));
+      untracked(() => this.conversation.setNewSessionMode(mode || null));
     });
     // The composer disables while the worktree is created; its text area loses focus and gets it back.
     // A page built in the meantime took nothing from the user: only a move asks it for focus, below.
     let built = false;
     effect(() => {
-      const isolating = this.page.newSessionIsolating();
+      const isolating = this.conversation.newSessionIsolating();
       if (isolating) {
         this.focusAfterIsolation = built;
         built = true;
@@ -346,9 +390,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     let shown: string | null | undefined;
     effect((onCleanup) => {
       const chat = this.chatView();
-      const conversation = this.page.conversationId?.() ?? null;
+      const conversation = this.conversation.conversationId() ?? null;
       const open = this.isOpenPage();
-      const isolating = this.page.newSessionIsolating();
+      const isolating = this.conversation.newSessionIsolating();
       if (!chat) return;
       if (!open) {
         if (shown !== undefined) shown = "";
@@ -357,11 +401,11 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       // The page of a new worktree waits: its first message is either sent or given back.
       if (shown === undefined && isolating) return;
       untracked(() => {
-        const draft = this.page.takeComposerDraft();
+        const draft = this.conversation.takeComposerDraft();
         // Text typed while the first conversation was still being opened belongs to it.
         if (draft || (shown != null && shown !== conversation)) chat.showDraft(draft);
         shown = conversation;
-        onCleanup(this.page.registerComposer({ conversation: () => conversation ?? "", read: () => chat.readDraft(), show: (kept) => chat.showDraft(kept), mayFocus: () => this.mayFocus() }));
+        onCleanup(this.conversation.registerComposer({ conversation: () => conversation ?? "", read: () => chat.readDraft(), show: (kept) => chat.showDraft(kept), mayFocus: () => this.mayFocus() }));
       });
     });
     // The library empties each field when a navigation starts, and the draft would stay without its text.
@@ -374,7 +418,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
 
   /** Whether the workspace of this page is the open one. */
   private isOpenPage(): boolean {
-    const open = this.page.activeWorkspaceId?.() ?? null;
+    const open = this.conversation.activeWorkspaceId() ?? null;
     return this.pageWorkspaceId === null || open === null || open === this.pageWorkspaceId;
   }
 
@@ -400,7 +444,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
    * @return {void}
    */
   protected handleSelectWorkspace(workspaceId: string): void {
-    void this.page.selectWorkspace(workspaceId, true);
+    void this.conversation.selectWorkspace(workspaceId, true);
   }
 
   /**

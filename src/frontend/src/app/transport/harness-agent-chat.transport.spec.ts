@@ -10,7 +10,7 @@ import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui';
 import type { HarnessNotice } from '@decaf-ts/harness/shared';
 import { GenuiActionEvents, HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
-import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
+import { DcfHarnessPanesService, WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient, resolveHarnessApiBase } from '../services/harness-api.client';
@@ -135,7 +135,7 @@ class TestServer extends WorkspaceMockServer {
 
 describe('a session opened while its turn runs', () => {
   let server: TestServer;
-  let service: WorkspaceService;
+  let service: ReturnType<DcfHarnessPanesService['focused']>;
   let chat: AgentChatService;
   let notify: (notice: HarnessNotice) => void;
   let reconnect: () => void;
@@ -185,8 +185,10 @@ describe('a session opened while its turn runs', () => {
         }),
       ],
     });
-    service = TestBed.inject(WorkspaceService);
-    chat = TestBed.inject(AgentChatService);
+    TestBed.inject(WorkspaceService);
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    service = panes.focused();
+    chat = panes.focusedInjector().get(AgentChatService);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     turn = turnEvents(RUNNING, 0, 'asked', { ask: 'Go on', answer: ANSWER }, Date.now());
   });

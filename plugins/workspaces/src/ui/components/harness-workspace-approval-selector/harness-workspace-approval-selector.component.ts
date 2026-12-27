@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  * @description Approval-mode selector of the workspace composer.
- * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state, which mirrors
+ * @summary Library dropdown over the {@link DcfHarnessConversationService.approvalMode} state, which mirrors
  * the mode the server applies to the session; a note says when no OS sandbox confines commands.
  * Four modes in display order (`agent`, `edits`, `auto`, `full`) with icon, title, description
  * and a check on the active row; Bypass permissions (`full`) renders in the danger text color
@@ -27,7 +27,7 @@ import {
   Dynamic,
   mergeTheme,
 } from "@decaf-ts/for-angular";
-import { WorkspaceService } from "../../services/workspace.service";
+import { DcfHarnessConversationService } from "../../services/conversation.service";
 import { WORKSPACE_APPROVAL_MODES } from "@decaf-ts/harness-chat/ui/shell";
 import type { WorkspaceApprovalMode } from "@decaf-ts/harness-chat/ui/shell";
 import {
@@ -62,16 +62,16 @@ export class HarnessWorkspaceApprovalSelectorComponent {
     )
   );
 
-  private readonly page = inject(WorkspaceService);
+  private readonly page = inject(DcfHarnessConversationService);
 
   /** Modes in display order. */
   protected readonly modes = WORKSPACE_APPROVAL_MODES;
   /** Whether the menu is open. */
   protected readonly open = signal(false);
   /** Current approval mode. */
-  protected readonly current = this.page.approvalMode;
+  protected readonly current = computed(() => this.page.approvalMode());
   /** Whether an OS sandbox confines the commands of the server. */
-  protected readonly enforced = this.page.sandboxEnforced;
+  protected readonly enforced = computed(() => this.page.sandboxEnforced());
 
   /** Translation key of the current mode label. */
   protected readonly currentKey = () =>

@@ -10,7 +10,7 @@ import type {
   AgentChatTransportHandlers,
 } from "@decaf-ts/harness-chat/shared";
 import { HarnessError, UPDATES_LIMITS, eventTurnId } from "@decaf-ts/harness/shared";
-import { WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
+import { DcfHarnessConversationService } from "@decaf-ts/harness-workspaces/ui/shell";
 import { normalizeImageForUpload } from "@decaf-ts/harness-core/ui/common";
 import { HarnessApiClient } from "../services/harness-api.client";
 import type { HarnessSessionEvent } from "../services/harness-api.client";
@@ -70,7 +70,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   private readonly injector = inject(Injector);
   private readonly follower = inject(HarnessSessionFollower);
   private readonly log = Logging.for("HarnessAgentChatTransport");
-  private workspaceService?: WorkspaceService | null;
+  private workspaceService?: DcfHarnessConversationService | null;
   private readonly runs = new Map<string, ActiveHarnessRun>();
   private sequence = 0;
 
@@ -577,9 +577,10 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     this.consume(active, { envelopes: [envelope], terminal: envelope });
   }
 
-  private workspace(): WorkspaceService | null {
+  /** The conversation of this pane, asked late so it resolves from the pane's own injector. */
+  private workspace(): DcfHarnessConversationService | null {
     if (this.workspaceService === undefined) {
-      this.workspaceService = this.injector.get(WorkspaceService, null);
+      this.workspaceService = this.injector.get(DcfHarnessConversationService, null);
     }
     return this.workspaceService;
   }

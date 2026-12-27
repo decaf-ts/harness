@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui';
 import { HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
-import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
+import { DcfHarnessPanesService, WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient, resolveHarnessApiBase } from '../services/harness-api.client';
@@ -127,7 +127,7 @@ class SlowServer extends WorkspaceMockServer {
 
 describe('a conversation that opens while things happen in it', () => {
   let server: SlowServer;
-  let service: WorkspaceService;
+  let service: ReturnType<DcfHarnessPanesService['focused']>;
   let chat: AgentChatService;
 
   beforeEach(() => {
@@ -150,8 +150,10 @@ describe('a conversation that opens while things happen in it', () => {
         }),
       ],
     });
-    service = TestBed.inject(WorkspaceService);
-    chat = TestBed.inject(AgentChatService);
+    TestBed.inject(WorkspaceService);
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    service = panes.focused();
+    chat = panes.focusedInjector().get(AgentChatService);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     server.write(server.turn(A, 'a0', 'ask a0', 'answer a0'));
     server.write(server.turn(B, 'b0', 'ask b0', 'answer b0'));

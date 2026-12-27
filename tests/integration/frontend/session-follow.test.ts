@@ -41,7 +41,7 @@ import { CONNECTION_TYPE } from "../../../src/shared/updates";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
 import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
-import { WorkspaceService } from "../../../plugins/workspaces/src/ui/services/workspace.service";
+import { DcfHarnessConversationService } from "../../../plugins/workspaces/src/ui/services/conversation.service";
 import type { HarnessSessionEvent } from "../../../src/frontend/src/app/services/harness-api.client";
 import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
 import type { HarnessSessionFollowerHandle, HarnessSessionPiece } from "../../../src/frontend/src/app/transport/session.follower";
@@ -716,7 +716,7 @@ function openPage(baseUrlForConnection: string, transport: Transport): Page {
     [
       ...(baseProviders(baseUrlForConnection, transport, document) as never[]),
       {
-        provide: WorkspaceService,
+        provide: DcfHarnessConversationService,
         useValue: {
           workspaceOf: () => undefined,
           activeWorkspaceId: () => undefined,

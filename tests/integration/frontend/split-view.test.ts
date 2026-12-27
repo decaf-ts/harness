@@ -35,7 +35,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { CONNECTION_TYPE } from "../../../src/shared/updates";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
 import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
-import { WorkspaceService } from "../../../plugins/workspaces/src/ui/services/workspace.service";
+import { DcfHarnessConversationService } from "../../../plugins/workspaces/src/ui/services/conversation.service";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
 import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
 import { provideHarnessChat } from "../../../plugins/chat/src/ui/provide";
@@ -158,7 +158,7 @@ function openPage(connection: "sse" | "websocket"): EnvironmentInjector {
         },
       },
       {
-        provide: WorkspaceService,
+        provide: DcfHarnessConversationService,
         useValue: {
           workspaceOf: () => undefined,
           activeWorkspaceId: () => undefined,

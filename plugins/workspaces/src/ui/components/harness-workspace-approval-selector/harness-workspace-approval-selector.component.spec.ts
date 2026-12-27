@@ -8,7 +8,7 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { I18nParser } from "@decaf-ts/for-angular";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WorkspaceService } from "../../services/workspace.service";
+import { DcfHarnessConversationService } from "../../services/conversation.service";
 import { HarnessWorkspaceApprovalSelectorComponent } from "./harness-workspace-approval-selector.component";
 
 type ApprovalMode = "agent" | "edits" | "auto" | "full";
@@ -55,7 +55,7 @@ describe("HarnessWorkspaceApprovalSelectorComponent", () => {
       imports: [HarnessWorkspaceApprovalSelectorComponent],
       providers: [
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
-        { provide: WorkspaceService, useValue: page },
+        { provide: DcfHarnessConversationService, useValue: page },
       ],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);

@@ -72,13 +72,19 @@ describe("ui homes", () => {
     expect([...new Set(plugins)]).toEqual(["workspaces"]);
 
     const application = sources(`${APP}`).filter(named);
+    expect(application).toContain("src/frontend/src/app/app.config.ts");
     for (const file of [
       "src/frontend/src/app/app.config.ts",
       "src/frontend/src/app/transport/harness-agent-chat.transport.ts",
       "src/frontend/src/app/transport/harness-agent-command.transport.ts",
     ]) {
-      expect(application, file).toContain(file);
       expect(read(file), file).toContain("@decaf-ts/harness-workspaces/ui/shell");
+    }
+    for (const file of [
+      "src/frontend/src/app/transport/harness-agent-chat.transport.ts",
+      "src/frontend/src/app/transport/harness-agent-command.transport.ts",
+    ]) {
+      expect(read(file), file).toContain("DcfHarnessConversationService");
     }
 
     for (const file of [
