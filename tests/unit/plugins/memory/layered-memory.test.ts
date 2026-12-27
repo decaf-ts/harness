@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Service, service } from "@decaf-ts/core";
 import {
   MemoryNotFoundError,
   MemoryValidationError,
@@ -55,6 +56,41 @@ describe("LayeredMemoryService over a real RAM adapter", () => {
     expect(firstSnapshot.working.memoryText).toBe("task is porting memory");
     expect(secondSnapshot.working.user).toHaveLength(0);
     expect(secondSnapshot.working.memory).toHaveLength(0);
+  });
+
+  it("shows a conversation only the stored skills its agent has", async () => {
+    let answer: () => readonly string[] | undefined = () => undefined;
+    @service("harness-agent-profiles")
+    class Profiles extends Service {
+      async skillsForSession(): Promise<readonly string[] | undefined> {
+        return answer();
+      }
+    }
+    new Profiles();
+    await memory.saveSkill("skill-keep", "BODY keep", "project");
+    await memory.saveSkill("skill-other", "BODY other", "project");
+    await memory.remember(
+      { action: "add", layer: "project", content: "a fact" },
+      "agent-session"
+    );
+    const seen = async (): Promise<string[]> => {
+      const records = await memory.records("project", "agent-session");
+      const { project } = await memory.snapshot("agent-session");
+      expect(project.entries.map((entry) => entry.content).sort()).toEqual(
+        records.map((entry) => entry.content).sort()
+      );
+      return records.map((entry) => entry.content).sort();
+    };
+
+    expect(await seen()).toEqual(["BODY keep", "BODY other", "a fact"]);
+    answer = () => ["skill-keep"];
+    expect(await seen()).toEqual(["BODY keep", "a fact"]);
+    answer = () => {
+      throw new MemoryNotFoundError("the agent is gone");
+    };
+    expect(await seen()).toEqual(["a fact"]);
+    // The registry of skills, which is no conversation, still has them all.
+    expect(await memory.skillEntries("project")).toHaveLength(2);
   });
 
   it("persists project and cross-session rows and reloads them through a new service instance", async () => {
