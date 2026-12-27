@@ -8,6 +8,7 @@ import { TranslateService, provideTranslateParser, provideTranslateService } fro
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { DcfHarnessAgentsTeamGraphComponent } from "./graph.component";
+import { harnessTeamTheme } from "./theme";
 import { sampleTeam, teamAgent } from "../../testing/teams-transport";
 
 let fixture: ComponentFixture<DcfHarnessAgentsTeamGraphComponent>;
@@ -61,5 +62,14 @@ describe("DcfHarnessAgentsTeamGraphComponent", () => {
     expect(selected).toEqual(["n-child", "n-child"]);
     root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect(selected.at(-1)).toBe("n-child");
+  });
+
+  it("keeps the wires and the chosen node on contrast tokens in both palettes", () => {
+    expect(harnessTeamTheme.graphWire).toContain("stroke-[var(--dcf-harness-fg-muted)]");
+    expect(harnessTeamTheme.nodeSelected).toContain("border-[var(--dcf-harness-fg)]!");
+    expect(harnessTeamTheme.nodeSelected).toContain("ring-[var(--dcf-harness-fg)]");
+    expect(harnessTeamTheme.nodeSelected).not.toContain("border-[var(--dcf-harness-color-brand-primary)]");
+    expect(harnessTeamTheme.nodeSelected).not.toContain("ring-[var(--dcf-harness-color-brand-primary)]");
+    expect(harnessTeamTheme.node).toContain("bg-[var(--dcf-harness-color-bg-elevated)]");
   });
 });

@@ -376,6 +376,8 @@ describe("DcfHarnessFileEditorComponent", () => {
     expect(theme.textEditor.root).toContain("flex");
     expect(theme.textEditor.root).toContain("flex-col");
     expect(theme.textEditor.frame).toContain("flex-col");
+    // S9: the message line shares the bar row and wraps under the buttons.
+    expect((fixture.componentInstance as unknown as { theme: { bar: string } }).theme.bar).toContain("flex-wrap");
     fixture.destroy();
   });
 
