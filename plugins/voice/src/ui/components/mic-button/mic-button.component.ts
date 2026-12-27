@@ -33,6 +33,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
+  generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
@@ -87,9 +88,11 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   readonly apiToken = input<string | undefined>(undefined);
   /** Session of the conversation the button belongs to; accepted for the seat contract, unused. */
   readonly sessionId = input<string | undefined>(undefined);
+  /** Whether the chat of the button has the focus; the key starts a dictation only then. */
+  readonly focused = input(true);
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
-  readonly uid = input(`dcf-voice-mic-button`);
+  readonly uid = input(`dcf-voice-mic-button-${generateRandomValue()}`);
   readonly locale = model("");
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
@@ -121,6 +124,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     { height: "h-1.5", delay: 0 },
   ];
 
+  /** This button asked for the whole row of its composer. */
+  private askedRow = false;
   /** The key that started the dictation is still down. */
   private keyHeld = false;
   /** Set while the status, the settings and the microphone are asked for. */
@@ -196,6 +201,9 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     });
     effect(() => {
       const recording = this.recording();
+      // One flag for the page: only the button that asked for the row gives it back.
+      if (recording === this.askedRow) return;
+      this.askedRow = recording;
       untracked(() => workspaceComposerMicExpanded.set(recording));
     });
     effect(() => {
@@ -216,7 +224,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       document.removeEventListener("visibilitychange", this.handleVisibility);
       this.generation += 1;
       this.run.cancel();
-      workspaceComposerMicExpanded.set(false);
+      if (this.askedRow) workspaceComposerMicExpanded.set(false);
     });
   }
 
@@ -327,7 +335,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   }
 
   /**
-   * The key of the settings starts a recording; the next press ends it, and in `hold` so does
+   * The key of the settings starts a recording while {@link focused}; the next press ends it, and in `hold` so does
    * letting it go. Escape cancels a recording. Enter and Space on the controls here stay theirs.
    * @param {KeyboardEvent} event - the document keydown, captured.
    * @returns {void}
@@ -344,6 +352,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (!status?.enabled || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
     if (event.code !== status.shortcut || event.repeat) return;
     if (/^(Enter|Space)$/.test(event.code) && this.host.nativeElement.contains(event.target as Node)) return;
+    // A button whose chat has no focus still ends its own recording, and starts none.
+    if (!this.recording() && !this.focused()) return;
     event.preventDefault();
     if (this.recording()) return void this.stop();
     if (this.starting || this.run.phase() !== "idle") return;

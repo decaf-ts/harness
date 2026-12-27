@@ -119,7 +119,7 @@ export class DcfHarnessChatSlashController {
   );
   /** Listbox id the composer textarea points at while the menu is open. */
   readonly menuListId = computed(() =>
-    this.commandMenuOpen() ? "workspace-command-menu-listbox" : null
+    this.commandMenuOpen() ? this.slashMenu()?.listId() ?? null : null
   );
   /** Highlighted option id the composer textarea exposes via `aria-activedescendant`. */
   readonly menuActiveDescendant = computed(() =>

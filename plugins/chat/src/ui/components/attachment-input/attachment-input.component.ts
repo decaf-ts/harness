@@ -44,6 +44,9 @@ const DEFAULT_ACCEPT = [
   '.pdf',
 ];
 
+/** Element of one chat; what happens inside it belongs to that chat. */
+const CHAT_ELEMENT = 'ngx-decaf-harness-chat';
+
 const PASTE_CONTROLS = [
   'input',
   'textarea',
@@ -70,7 +73,11 @@ const GLOBAL_PASTE_EXCLUDED = [
   '.monaco-editor',
 ].join(', ');
 
-/** Validated file intake for the chat composer, including paste and drag/drop. */
+/**
+ * Validated file intake for the chat composer, including paste and drag/drop.
+ * @summary With several chats on one page, what happens inside a chat is its own; what happens outside
+ * every chat goes to the input that takes it ({@link takesOutside}, `globalPaste` for a paste).
+ */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-harness-chat-attachment-input',
@@ -101,6 +108,8 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   readonly multiple = input<boolean>(true);
   readonly disabled = input<boolean>(false);
   readonly globalPaste = input<boolean>(false);
+  /** Whether a file dropped or dragged outside every chat is for this input. */
+  readonly takesOutside = input<boolean>(true);
   /**
    * CSS selector of the container whose own editable controls still accept a global
    * file paste (the composer the input belongs to); other editable fields stay excluded.
@@ -158,7 +167,7 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   onWindowDragEnter(event: DragEvent): void {
     if (this.disabled() || !hasFiles(event)) return;
     this.dragDepth += 1;
-    this.dragging.set(true);
+    this.dragging.set(this.takesFiles(event.target));
   }
 
   @HostListener('window:dragover', ['$event'])
@@ -166,7 +175,7 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
     if (this.disabled() || !hasFiles(event)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    this.dragging.set(true);
+    this.dragging.set(this.takesFiles(event.target));
   }
 
   @HostListener('window:dragleave', ['$event'])
@@ -182,7 +191,7 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
     event.preventDefault();
     this.dragDepth = 0;
     this.dragging.set(false);
-    if (hasFiles(event)) this.processFiles(event.dataTransfer?.files ?? null);
+    if (hasFiles(event) && this.takesFiles(event.target)) this.processFiles(event.dataTransfer?.files ?? null);
   }
 
   @HostListener('document:paste', ['$event'])
@@ -191,13 +200,29 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
     const target = event.target as Node | null;
     const insideHost = !!target && this.host.nativeElement.contains(target);
     if (!insideHost) {
-      if (!this.globalPaste()) return;
+      const chat = this.chatOf(target);
+      if (chat === 'other' || (chat === 'none' && !this.globalPaste())) return;
       if (this.pasteBlockedByTarget(target)) return;
     }
     const files = event.clipboardData?.files ?? null;
     if (!files?.length) return;
     event.preventDefault();
     this.processFiles(files);
+  }
+
+  /** Whether `target` is in the chat of this input, in another one, or in no chat. */
+  private chatOf(target: EventTarget | null): 'own' | 'other' | 'none' {
+    const node = target as Node | null;
+    const element = node instanceof Element ? node : (node?.parentElement ?? null);
+    const chat = element?.closest(CHAT_ELEMENT);
+    if (!chat) return 'none';
+    return chat === this.host.nativeElement.closest(CHAT_ELEMENT) ? 'own' : 'other';
+  }
+
+  /** Whether a file dragged over or dropped on `target` is for this input. */
+  private takesFiles(target: EventTarget | null): boolean {
+    const chat = this.chatOf(target);
+    return chat === 'own' || (chat === 'none' && this.takesOutside());
   }
 
   /** Whether a document-level file paste belongs to another control, dialog, terminal or editor. */

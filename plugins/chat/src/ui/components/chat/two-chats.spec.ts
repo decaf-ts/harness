@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxTranslateService } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HarnessPreferencesService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@harness/ui';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { provideHarnessChat } from '../../provide';
 import { AgentChatService } from '../../services/AgentChatService';
@@ -136,6 +136,83 @@ describe('two chats in one page', () => {
     await type(b, '/');
     expect(rows(a)).toEqual(['only-s-a']);
     expect(rows(b)).toEqual(['only-s-b']);
+  });
+
+  const textareaOf = (pane: Pane) => pane.element.querySelector<HTMLTextAreaElement>('ngx-decaf-text-area textarea')!;
+  const attached = (pane: Pane, name: string): boolean =>
+    !!pane.element.querySelector('ngx-decaf-harness-chat-attachment-preview')?.textContent?.includes(name);
+  const file = (name: string) => new File(['content'], name, { type: 'text/plain' });
+
+  async function send(target: EventTarget, type: string, name: string): Promise<void> {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    const data = { types: ['Files'], files: [file(name)], dropEffect: 'none' };
+    Object.defineProperty(event, type === 'paste' ? 'clipboardData' : 'dataTransfer', { value: data });
+    target.dispatchEvent(event);
+    await flush();
+  }
+
+  it('two chats repeat no id', async () => {
+    const a = await mount('s-a');
+    const b = await mount('s-b');
+    for (const pane of [a, b]) {
+      pane.host.approvalSecret.set('token');
+      pane.host.contextReading.set({ used: 10, window: 100 });
+      await type(pane, '/');
+    }
+    for (const pane of [a, b]) {
+      expect(rows(pane)).toHaveLength(1);
+      const listId = textareaOf(pane).getAttribute('aria-controls')!;
+      expect(pane.element.querySelector(`[id="${listId}"]`)).not.toBeNull();
+      const secret = pane.element.querySelector('[data-testid="workspace-approval-secret"]')!;
+      expect(secret.querySelector('label')!.htmlFor).toBe(secret.querySelector('input')!.id);
+    }
+    const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
+    expect(ids).toEqual([...new Set(ids)]);
+    const uid = (pane: Pane) =>
+      pane.element.querySelector('ngx-decaf-harness-chat-context-meter [data-uid]')!.getAttribute('data-uid');
+    expect(uid(a)).not.toBe(uid(b));
+  });
+
+  it('a paste and an insertion go to the open chat only', async () => {
+    const a = await mount('s-a');
+    const b = await mount('s-b');
+    b.host.isOpen.set(false);
+    await flush();
+
+    await send(document.body, 'paste', 'outside.txt');
+    expect([attached(a, 'outside.txt'), attached(b, 'outside.txt')]).toEqual([true, false]);
+    await send(textareaOf(b), 'paste', 'in-b.txt');
+    expect([attached(a, 'in-b.txt'), attached(b, 'in-b.txt')]).toEqual([false, true]);
+    await send(textareaOf(a), 'paste', 'in-a.txt');
+    expect([attached(a, 'in-a.txt'), attached(b, 'in-a.txt')]).toEqual([true, false]);
+
+    TestBed.inject(DcfHarnessComposerInsertService).insert('inserted text');
+    await flush();
+    expect(textareaOf(a).value).toContain('inserted text');
+    expect(textareaOf(b).value).toBe('');
+  });
+
+  it('a dropped file goes to one chat', async () => {
+    const a = await mount('s-a');
+    const b = await mount('s-b');
+    b.host.isOpen.set(false);
+    await flush();
+    const overlay = (pane: Pane) => !!pane.element.querySelector('[data-role="drop-overlay"]');
+
+    await send(textareaOf(b), 'dragenter', 'sign.txt');
+    expect([overlay(a), overlay(b)]).toEqual([false, true]);
+    await send(document.body, 'dragover', 'sign.txt');
+    expect([overlay(a), overlay(b)]).toEqual([true, false]);
+
+    await send(textareaOf(b), 'drop', 'in-b.txt');
+    expect([attached(a, 'in-b.txt'), attached(b, 'in-b.txt')]).toEqual([false, true]);
+    await send(document.body, 'drop', 'outside.txt');
+    expect([attached(a, 'outside.txt'), attached(b, 'outside.txt')]).toEqual([true, false]);
+
+    // With one chat a file dropped anywhere is its own, as before.
+    close(b);
+    await send(document.body, 'drop', 'alone.txt');
+    expect(attached(a, 'alone.txt')).toBe(true);
   });
 
   it('/context goes to its own meter, also after the other chat is gone', async () => {

@@ -29,6 +29,7 @@ import {
   DcfIconComponent,
   DcfTranslatePipe,
   Dynamic,
+  generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent, harnessMenuTheme } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuTheme } from "@decaf-ts/harness-core/ui";
@@ -112,6 +113,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   );
   /** Whether the workspace selector menu is open. */
   protected readonly workspaceMenuOpen = signal(false);
+  /** Id of the workspace menu of this chat alone: a page may hold two chats. */
+  protected readonly workspaceMenuId = `workspace-composer-workspace-menu-${generateRandomValue()}`;
   /** Menu classes of the composer area: focus takes the alias border colour. */
   protected readonly composerMenuTheme: Partial<IHarnessMenuTheme> = {
     item: harnessMenuTheme.item.replace(
@@ -219,9 +222,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     const type = componentOf(entry);
     return type ? { entry, type } : null;
   });
-  /** Whether the microphone seat has the whole row: the other controls of the row are hidden. */
+  /** Whether the microphone seat of the chat with the focus has the whole row: the other controls are hidden. */
   protected readonly micExpanded = computed(
-    () => this.micSeat() !== null && workspaceComposerMicExpanded()
+    () => this.micSeat() !== null && workspaceComposerMicExpanded() && this.isOpenPage()
   );
   /** Host inputs forwarded to the microphone-seat component. */
   protected readonly micSeatInputs = computed<Record<string, unknown>>(() =>
@@ -256,6 +259,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       sessionId: this.page.activeSessionId() ?? this.chat.sessionId ?? undefined,
       apiBaseUrl: this.apiBaseUrl,
       apiToken: this.apiToken?.(),
+      focused: this.isOpenPage(),
     };
     for (const name of entry.hostInputs) {
       if (name in context) inputs[name] = context[name];

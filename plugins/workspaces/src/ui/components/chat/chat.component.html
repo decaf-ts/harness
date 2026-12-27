@@ -13,7 +13,7 @@
                 [ariaLabel]="('harness.sessionsList.actions.switchWorkspace.aria' | translate) + ': ' + workspace.title"
                 [ariaExpanded]="workspaceMenuOpen()"
                 [ariaHasPopup]="'menu'"
-                [ariaControls]="'workspace-composer-workspace-menu'"
+                [ariaControls]="workspaceMenuId"
                 [attr.title]="workspace.title"
                 data-testid="workspace-composer-workspace-trigger"
                 (clickEvent)="handleToggleWorkspaceMenu()"
@@ -29,7 +29,7 @@
               <ngx-decaf-harness-menu
                 [open]="workspaceMenuOpen()"
                 [anchor]="workspaceAnchor"
-                uid="workspace-composer-workspace-menu"
+                [uid]="workspaceMenuId"
                 label="harness.sessionsList.actions.switchWorkspace.aria"
                 testId="workspace-composer-workspace"
                 panelTestId="workspace-composer-workspace-menu"

@@ -540,6 +540,40 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await flushAll();
   }
 
+  it('two workspace chats repeat no id', async () => {
+    page.workspaces.set([{ workspaceId: 'ws-1', title: 'One', path: '/one' } as never]);
+    page.approvalSecret.set('token');
+    const second = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    second.detectChanges();
+    await flushAll();
+    const roots = [root(), second.nativeElement as HTMLElement];
+    for (const element of roots) {
+      element.querySelector<HTMLElement>('[data-testid="workspace-composer-workspace-trigger"] button')!.click();
+      const area = element.querySelector<HTMLTextAreaElement>('ngx-decaf-text-area textarea')!;
+      area.value = '/';
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    second.detectChanges();
+    await flushAll();
+    second.detectChanges();
+
+    for (const element of roots) {
+      expect(element.querySelector('[data-testid="workspace-composer-workspace-menu"]')).not.toBeNull();
+      expect(element.querySelector('[data-testid="chat-slash-commands"]')).not.toBeNull();
+      expect(element.querySelector('[data-testid="workspace-approval-secret"] input')).not.toBeNull();
+      const trigger = element.querySelector('[data-testid="workspace-composer-workspace-trigger"] button');
+      const controlled = trigger!.getAttribute('aria-controls')!;
+      expect(element.querySelector(`[id="${controlled}"]`)).not.toBeNull();
+    }
+    const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
+    expect(ids).toEqual([...new Set(ids)]);
+    const uids = roots.map((element) =>
+      element.querySelector('ngx-decaf-harness-chat-mic-button [data-uid]')!.getAttribute('data-uid')
+    );
+    expect(uids[0]).not.toBe(uids[1]);
+    second.destroy();
+  });
+
   it('C43 add to chat inserts the mention at the composer caret', async () => {
     typeInto('hello world');
     await flushAll();
@@ -625,17 +659,19 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await openMenuWithSlash();
     const input = textarea();
     input.focus();
-    expect(input.getAttribute('aria-controls')).toBe('workspace-command-menu-listbox');
+    const listId = input.getAttribute('aria-controls')!;
+    const optionId = (index: number): string => listId.replace(/-listbox$/, `-option-${index}`);
+    expect(root().querySelector(`[id="${listId}"]`)).not.toBeNull();
     expect(input.getAttribute('aria-expanded')).toBe('true');
-    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-0');
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(0));
     expect(document.activeElement).toBe(input);
     pressKey('ArrowDown');
     await flushAll();
-    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-1');
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(1));
     pressKey('ArrowUp');
     pressKey('ArrowUp');
     await flushAll();
-    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-8');
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(8));
     pressKey('ArrowUp');
     await flushAll();
     pressKey('Tab');
@@ -2548,7 +2584,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     page.pendingQuestions.set([]);
     page.approvalSecret.set('token');
     await flushAll();
-    const approvalInput = root().querySelector<HTMLInputElement>('#workspace-approval-secret');
+    const approvalInput = root().querySelector<HTMLInputElement>('[data-testid="workspace-approval-secret"] input');
     expect(approvalInput).not.toBeNull();
     approvalInput!.value = 'approval-secret-value';
     approvalInput!.dispatchEvent(new Event('input', { bubbles: true }));

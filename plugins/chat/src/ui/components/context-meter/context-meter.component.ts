@@ -4,7 +4,7 @@
  */
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import { DcfTooltipDirective, DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
+import { DcfTooltipDirective, DcfTranslatePipe, Dynamic, generateRandomValue, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatContextMeterTheme } from './theme';
 import type { IChatContextMeterTheme } from './theme';
@@ -44,7 +44,7 @@ export class DcfHarnessChatContextMeterComponent implements IDecafComponent {
   readonly window = input(0);
   /** Ring colour below the warning band; unset keeps the brand-primary token. */
   readonly color = input<string>();
-  readonly uid = input('dcf-chat-context-meter');
+  readonly uid = input(`dcf-chat-context-meter-${generateRandomValue()}`);
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);

@@ -14,7 +14,7 @@ import {
   model,
   output,
 } from '@angular/core';
-import { DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
+import { DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, DcfTranslatePipe, Dynamic, generateRandomValue, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatMicButtonTheme } from './theme';
 import type { IChatMicButtonTheme } from './theme';
@@ -39,7 +39,7 @@ export class DcfHarnessChatMicButtonComponent implements IDecafComponent {
    * it per phase, with the failure reason when there is one.
    */
   readonly label = input('');
-  readonly uid = input('dcf-chat-mic-button');
+  readonly uid = input(`dcf-chat-mic-button-${generateRandomValue()}`);
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);

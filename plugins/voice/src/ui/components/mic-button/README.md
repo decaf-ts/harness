@@ -29,7 +29,8 @@ the seat; recording, the `capture-bar`; transcribing, four small bars.
 
 ## Inputs
 
-`apiBaseUrl`, `apiToken` (both forwarded by the seat), `className`, `uid`, `locale`,
+`apiBaseUrl`, `apiToken` (both forwarded by the seat), `focused` (forwarded by the seat, default
+`true`: the key starts a dictation only while the chat of the button has the focus), `className`, `uid`, `locale`,
 `refreshing`, `enableDarkMode`, `theme` (slots `root`, `busy`, `busyBars`, `busyBar`, `insert`).
 Output: `transcriptEvent`, the text of each recording.
 

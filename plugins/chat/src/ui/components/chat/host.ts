@@ -22,7 +22,11 @@ export interface HarnessChatHost {
   readonly transcriptLoading: Signal<boolean>;
   /** Whether the composer takes nothing now: the first message is being prepared, or its page is being left. */
   readonly composerBusy: Signal<boolean>;
-  /** Whether this chat is the one on screen; a page kept behind takes no inserted text. */
+  /**
+   * Whether this chat takes what comes from outside it: an inserted text, a focus request, and a file pasted or
+   * dropped outside every chat. Not so for a page kept behind, nor for a second chat without the focus; its
+   * composer still works when used directly.
+   */
   isOpen(): boolean;
   /** Whether the page's part at the end of the composer needs the whole row, as while it records. */
   readonly composerEndExpanded: Signal<boolean>;

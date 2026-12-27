@@ -162,6 +162,29 @@ describe("the voice mic button", () => {
     expect(transport.pieces).toHaveLength(1);
   });
 
+  it("only the focused microphone listens to its key", async () => {
+    await mount();
+    fixture.componentRef.setInput("focused", false);
+    await tick();
+    expect((await key("keydown", { code: "F8" })).defaultPrevented).toBe(false);
+    await key("keyup", { code: "F8" });
+    expect(bar()).toBeNull();
+
+    fixture.componentRef.setInput("focused", true);
+    await tick();
+    await key("keydown", { code: "F8" });
+    await key("keyup", { code: "F8" });
+    expect(bar()).not.toBeNull();
+    // A second button of the page, drawn and gone, leaves the row to the one that records.
+    const other = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    other.componentRef.setInput("focused", false);
+    other.detectChanges();
+    await tick();
+    expect(workspaceComposerMicExpanded()).toBe(true);
+    other.destroy();
+    expect(workspaceComposerMicExpanded()).toBe(true);
+  });
+
   it("C10 the key works tapped and held", async () => {
     await mount();
     await key("keydown", { code: "F8", ctrlKey: true });

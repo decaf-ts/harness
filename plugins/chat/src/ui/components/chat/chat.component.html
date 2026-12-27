@@ -240,7 +240,6 @@
           [commands]="slash.menuCommands()"
           [query]="slash.slashQuery() ?? ''"
           [open]="true"
-          uid="workspace-command-menu"
           (select)="slash.handleCommandSelect($event)"
           (close)="slash.handleCommandDismiss()"
         />
@@ -302,15 +301,15 @@
       >
         @if (secret === 'pin') {
           <ngx-decaf-harness-pin
-            name="workspace-approval-secret"
+            [name]="secretId"
             label="harness.workspace.approval.pin_label"
             [length]="host().approvalPinLength()"
           />
         } @else {
-          <label for="workspace-approval-secret" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
+          <label [for]="secretId" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
           <input
             #secretInput
-            id="workspace-approval-secret"
+            [id]="secretId"
             type="password"
             autocomplete="off"
             [class]="theme.secretInput"
@@ -433,6 +432,7 @@
             [disabled]="host().composerBusy()"
             [maxSize]="maxAttachmentBytes"
             [globalPaste]="host().isOpen()"
+            [takesOutside]="host().isOpen()"
             pasteAllow="[data-testid='chat-composer']"
             (filesSelected)="handleFilesSelected($event)"
             (rejected)="handleRejectedAttachments($event)"

@@ -36,6 +36,7 @@ import {
   DcfTranslatePipe,
   NgxTranslateService,
   getNgxToast,
+  generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
 import { AgentChatService } from "../../services/AgentChatService";
@@ -273,6 +274,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly rewinding = signal(false);
   protected readonly secretInput = viewChild<ElementRef<HTMLInputElement>>("secretInput");
   protected readonly secretPin = viewChild(DcfHarnessPinComponent);
+  /** Id of the secret field of this chat alone: a page may hold two chats. */
+  protected readonly secretId = `workspace-approval-secret-${generateRandomValue()}`;
   /**
    * Request shown by the approval card, compared by interaction id: every poll brings new objects for
    * the same request, and a new payload would clear the row and the text the user already chose.

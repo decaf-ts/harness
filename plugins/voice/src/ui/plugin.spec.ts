@@ -24,7 +24,7 @@ it("takes the microphone seat of the composer while the plugin is on", async () 
   TestBed.tick();
   const entry = workspaceComposerMicEntry()!;
   expect(entry).toMatchObject({ id: "voice.mic", pluginId: "voice" });
-  expect(entry.hostInputs).toEqual(["sessionId", "apiBaseUrl", "apiToken"]);
+  expect(entry.hostInputs).toEqual(["sessionId", "apiBaseUrl", "apiToken", "focused"]);
   const type = reflectComponentType((await entry.loadComponent!())!);
   expect(type?.selector).toBe("ngx-decaf-harness-voice-mic-button");
   // Setting an input the component does not have is an error.

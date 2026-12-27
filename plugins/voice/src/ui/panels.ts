@@ -13,7 +13,7 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
   slot: "chat-region.composer.microphone",
   title: "voice.mic.panel",
   component: "DcfHarnessVoiceMicButtonComponent",
-  props: { hostInputs: ["sessionId", "apiBaseUrl", "apiToken"] },
+  props: { hostInputs: ["sessionId", "apiBaseUrl", "apiToken", "focused"] },
 })
 export class VoiceMicPanel {
   static readonly components = {
