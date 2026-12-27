@@ -597,12 +597,20 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
             NavDecision::Block => NewWindowResponse::Deny,
         })
         .on_download(move |_webview, event| {
-            if let DownloadEvent::Requested { destination, .. } = event {
-                let suggested = destination
-                    .file_name()
-                    .map(|name| name.to_string_lossy().to_string())
-                    .unwrap_or_else(|| "download".to_string());
-                *destination = window::unique_download_path(&downloads_dir, &suggested);
+            match event {
+                DownloadEvent::Requested { destination, .. } => {
+                    let suggested = destination
+                        .file_name()
+                        .map(|name| name.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "download".to_string());
+                    *destination = window::unique_download_path(&downloads_dir, &suggested);
+                }
+                DownloadEvent::Finished { path, success: true, .. } => {
+                    if let Some(path) = path.as_deref() {
+                        let _ = window::place_download(&downloads_dir, path);
+                    }
+                }
+                _ => {}
             }
             true
         })
@@ -782,6 +790,10 @@ fn copy_to_clipboard(text: &str) -> Result<(), String> {
 pub fn setup(app: &mut tauri::App, session_bus: bool) -> Result<(), Box<dyn std::error::Error>> {
     let folders = Folders::system();
     folders.create_all()?;
+    // The current folder is the app's work folder (door 2); downloads that
+    // WebKit saves before a destination is chosen land there, never in the
+    // folder the app was launched from.
+    let _ = std::env::set_current_dir(&folders.work);
     let logger = match Logger::open(&folders.log, log::MAX_FILE_BYTES) {
         Ok(logger) => logger,
         Err(_) => Logger::open(&std::env::temp_dir().join("decaf-harness-desktop.log"), log::MAX_FILE_BYTES)?,

@@ -101,6 +101,33 @@ pub fn unique_download_path(dir: &Path, suggested: &str) -> PathBuf {
     candidate
 }
 
+/// Puts a downloaded file into `dir` under a name that does not overwrite
+/// another file already there, moving it from where WebKit saved it.
+///
+/// WebKitGTK can finish a download before Tauri's requested-download hook has
+/// changed its destination, so the finished file is placed here as well.
+pub fn place_download(dir: &Path, source: &Path) -> std::io::Result<PathBuf> {
+    let name = source
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "download".to_string());
+    let target = unique_download_path(dir, &name);
+    if source == target.as_path() {
+        return Ok(target);
+    }
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::rename(source, &target) {
+        Ok(()) => Ok(target),
+        Err(_) => {
+            std::fs::copy(source, &target)?;
+            let _ = std::fs::remove_file(source);
+            Ok(target)
+        }
+    }
+}
+
 /// Whether `url` is the app's own origin.
 pub fn is_app_origin(url: &Url, app_origin: &Url) -> bool {
     url.scheme() == app_origin.scheme()
@@ -184,6 +211,13 @@ mod tests {
         assert_eq!(fs::read_to_string(&first).unwrap(), "one");
         assert_eq!(fs::read_to_string(&second).unwrap(), "two");
 
+        // A finished file outside the folder is moved in without overwriting.
+        let elsewhere = std::env::temp_dir().join(format!("decaf-place-source-{}-{n}.txt", std::process::id()));
+        fs::write(&elsewhere, "moved").unwrap();
+        let placed = place_download(&dir, &elsewhere).unwrap();
+        assert_eq!(placed, dir.join(format!("decaf-place-source-{}-{n}.txt", std::process::id())));
+        assert_eq!(fs::read_to_string(&placed).unwrap(), "moved");
+        assert!(!elsewhere.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }
