@@ -37,3 +37,35 @@ describe("HarnessTurnFolder interrupted assistant message", () => {
     });
   });
 });
+
+describe("HarnessTurnFolder reserve partial text", () => {
+  it("clears the text of a failed attempt when a request header starts the reserve", () => {
+    const folder = new HarnessTurnFolder("run-1");
+    folder.foldFrame({
+      channel: "step/start",
+      data: { turnId: "turn-1", step: 0, stepId: "turn-1:0" },
+    } as never);
+    const first = folder.foldFrame({
+      channel: "llm/stream",
+      data: { chunk: { type: "text-delta", text: "first attempt " } },
+    } as never);
+    expect(first.envelopes[0]!.payload).toMatchObject({
+      response: "first attempt ",
+    });
+    const reset = folder.foldFrame({
+      channel: "request/header",
+      data: { provider: "b", model: "b-model" },
+    } as never);
+    expect(reset.envelopes[0]!.payload).toMatchObject({
+      response: "",
+      streaming: true,
+    });
+    const second = folder.foldFrame({
+      channel: "llm/stream",
+      data: { chunk: { type: "text-delta", text: "reserve answer" } },
+    } as never);
+    expect(second.envelopes[0]!.payload).toMatchObject({
+      response: "reserve answer",
+    });
+  });
+});

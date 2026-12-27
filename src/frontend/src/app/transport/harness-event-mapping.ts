@@ -161,6 +161,23 @@ export class HarnessTurnFolder {
           data,
         );
 
+      case "request/header": {
+        if (!this.state.text && !this.state.reasoning) {
+          return { envelopes: [], terminal: null };
+        }
+        this.state = { ...this.state, text: "", reasoning: "" };
+        return this.single(
+          GraphExecutionEventType.NODE_OUTPUT,
+          {
+            messageId: this.messageId(),
+            response: "",
+            streaming: true,
+            parts: [],
+          },
+          data,
+        );
+      }
+
       case "llm/stream":
         return this.foldStreamChunk(data);
 
