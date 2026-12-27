@@ -31,10 +31,10 @@ async function requireApproval(headers?: ApprovalAccessHeaders): Promise<void> {
 
 /**
  * @description Routes of remote control on this computer
- * @summary No device route reaches this controller: the one device list keeps
- * `/remote` out. The routes marked with the approval check call
- * `ApprovalAccessService`, so a program of this computer needs the PIN when it
- * is on.
+ * @summary Under the limited choice the device list keeps `/remote` out; a
+ * device with full access answers as the person at the computer. The routes
+ * marked with the approval check call `ApprovalAccessService`, so a program of
+ * this computer needs the PIN when it is on.
  * @class RemoteController
  * @category Plugins
  */
