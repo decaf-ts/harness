@@ -7,7 +7,6 @@
  * header, 32 px session rows, 28 px section headers, 20×20 search control, 28 px circle icon
  * buttons, 28 px search input, 48 px search result rows and the 5-row collapse overflow control.
  */
-import { sessionListSectionTheme } from "../../helpers/session-list-theme";
 
 /**
  * @description Tailwind class slots rendered by the harness workspace sessions list.
@@ -15,7 +14,6 @@ import { sessionListSectionTheme } from "../../helpers/session-list-theme";
  * `success-*`); muted text uses `text-[var(--dcf-harness-fg-muted)]`. The root carries only the
  * non-BEM `dcf-harness-sessions-list` hook; tests select through roles and `data-testid`s.
  * @property {string} root - Root hook and column layout.
- * @property {string} hostFull - Full-width host class for row and control buttons.
  * @property {string} rowButtonHost - Growing row button host that leaves action space in flow.
  * @property {string} header - Project header row base (34 px, padding, gap, radius).
  * @property {string} headerFixed - Fixed header addition (non-foldable cursor).
@@ -39,11 +37,6 @@ import { sessionListSectionTheme } from "../../helpers/session-list-theme";
  * @property {string} iconButton - 28 px circle icon button.
  * @property {string} iconButtonCompact - Compact icon button (24 px hit area, 16 px icon).
  * @property {string} searchButton - Search toggle button (20 px box, 14 px icon).
- * @property {string} sectionHeader - Section header wrapper (8 px top margin).
- * @property {string} sectionHeaderButton - Full-width section toggle button (28 px).
- * @property {string} sectionChevron - 14 px section chevron slot.
- * @property {string} sectionTitle - Section label (12/18 px, medium).
- * @property {string} emptySection - Empty section text (padding 6 px 12 px 6 px 28 px).
  * @property {string} empty - Global empty text.
  * @property {string} list - Scrolling list region (2 px gap, bottom padding, stable gutter).
  * @property {string} group - Multi-workspace group wrapper.
@@ -61,7 +54,6 @@ import { sessionListSectionTheme } from "../../helpers/session-list-theme";
  * @property {string} visuallyHidden - Screen-reader-only text.
  * @property {string} sessionTitle - Session title (14/20 px ellipsis, 4/6 px margins).
  * @property {string} sessionTime - Compact relative time (12/20 px muted).
- * @property {string} overflowButton - 5-row collapse overflow button.
  * @property {string} searchBox - Search bar row (margin 2 px 4 px 6 px).
  * @property {string} searchInput - 28 px search input with the text-field focus pattern.
  * @property {string} searchClear - 28 px clear button.
@@ -79,18 +71,12 @@ import { sessionListSectionTheme } from "../../helpers/session-list-theme";
  */
 export interface IHarnessWorkspaceSessionsListTheme {
   readonly root: string;
-  readonly hostFull: string;
   readonly header: string;
   readonly headerFixed: string;
   readonly headerActions: string;
   readonly orchestrationButton: string;
   readonly iconButton: string;
   readonly iconButtonCompact: string;
-  readonly sectionHeader: string;
-  readonly sectionHeaderButton: string;
-  readonly sectionChevron: string;
-  readonly sectionTitle: string;
-  readonly emptySection: string;
   readonly empty: string;
   readonly list: string;
   readonly group: string;
@@ -100,7 +86,6 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly archivedEmptyIcon: string;
   readonly archivedEmptyText: string;
   readonly archivedEmptyAction: string;
-  readonly overflowButton: string;
   readonly searchEmpty: string;
   readonly searchStatus: string;
   readonly state: string;
@@ -117,7 +102,6 @@ export interface IHarnessWorkspaceSessionsListTheme {
  */
 export const harnessWorkspaceSessionsListTheme = {
   root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-[var(--dcf-harness-fg)]',
-  hostFull: sessionListSectionTheme.hostFull,
   header: 'flex h-[34px] items-center gap-[6px] rounded-lg px-2 text-[var(--dcf-harness-fg)] select-none',
   headerFixed: 'cursor-default',
   headerActions: 'relative flex shrink-0 items-center gap-1',
@@ -127,11 +111,6 @@ export const harnessWorkspaceSessionsListTheme = {
     'inline-flex size-7 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   iconButtonCompact:
     'inline-flex size-6 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
-  sectionHeader: sessionListSectionTheme.sectionHeader,
-  sectionHeaderButton: sessionListSectionTheme.sectionHeaderButton,
-  sectionChevron: sessionListSectionTheme.sectionChevron,
-  sectionTitle: sessionListSectionTheme.sectionTitle,
-  emptySection: sessionListSectionTheme.emptySection,
   empty: 'm-0 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   list: 'flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto pb-4 [scrollbar-gutter:stable]',
   group: 'flex flex-col gap-[2px] pb-1',
@@ -143,8 +122,6 @@ export const harnessWorkspaceSessionsListTheme = {
   archivedEmptyText: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   archivedEmptyAction:
     'cursor-pointer bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  overflowButton:
-    'flex h-7 w-full items-center rounded-lg bg-transparent pr-3 pl-7 text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchEmpty: 'm-0 px-3 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   searchStatus: 'm-0 px-3 py-2.5 text-xs text-[var(--dcf-harness-fg-muted)]',
   state: 'flex flex-1 items-center justify-center gap-2 p-4 text-sm text-[var(--dcf-harness-fg-muted)]',

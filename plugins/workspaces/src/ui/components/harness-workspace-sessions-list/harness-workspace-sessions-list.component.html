@@ -75,58 +75,7 @@
         } @else {
           <ngx-decaf-harness-workspaces-pinned [group]="group" />
 
-          <div [class]="theme.sectionHeader">
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [class]="theme.hostFull"
-              [className]="theme.sectionHeaderButton"
-              [ariaExpanded]="!store.foldedSessions()"
-              data-testid="sessions-list-sessions-toggle"
-              (clickEvent)="store.handleToggleSessions()"
-            >
-              <span [class]="theme.sectionChevron" aria-hidden="true">
-                <ngx-decaf-icon [name]="store.foldedSessions() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
-              </span>
-              <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.sessions' | translate }}</span>
-            </ngx-decaf-button>
-          </div>
-          @if (!store.foldedSessions()) {
-            @if (!store.sessionRowsFor(group).length) {
-              <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-sessions-empty">
-                {{ 'harness.sessionsList.sessions.empty' | translate }}
-              </p>
-            } @else {
-              @let state = store.collapseState(group);
-              <div
-                role="list"
-                [attr.aria-label]="'harness.sessionsList.section.sessions' | translate"
-                data-testid="sessions-list-sessions"
-              >
-                @for (row of state.visible; track row.sessionId) {
-                  <ngx-decaf-harness-workspaces-row [row]="row" />
-                }
-              </div>
-              @if (state.canToggle) {
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [class]="theme.hostFull"
-                  [className]="theme.overflowButton"
-                  [ariaExpanded]="store.isGroupExpanded(group)"
-                  data-testid="sessions-list-overflow"
-                  (clickEvent)="store.handleToggleOverflow(group)"
-                >
-                  {{
-                    (store.isGroupExpanded(group)
-                      ? 'harness.sessionsList.sessions.collapse'
-                      : 'harness.sessionsList.sessions.expand'
-                    ) | translate: { n: state.hiddenCount }
-                  }}
-                </ngx-decaf-button>
-              }
-            }
-          }
+          <ngx-decaf-harness-workspaces-conversations [group]="group" />
         }
       </div>
     } @else if (!store.groups().length) {
@@ -203,44 +152,7 @@
               @if (first && store.searching()) {
                 <ng-container [ngTemplateOutlet]="searchResultsPanel" />
               } @else if (!store.isGroupFolded(group)) {
-                @if (!store.sessionRowsFor(group).length) {
-                  <p
-                    [class]="theme.emptySection"
-                    role="status" aria-live="polite"
-                    [attr.data-testid]="'sessions-list-group-empty-' + store.groupKey(group)"
-                  >
-                    {{ 'harness.sessionsList.sessions.empty' | translate }}
-                  </p>
-                } @else {
-                  @let groupState = store.collapseState(group);
-                  <div
-                    role="list"
-                    [attr.aria-label]="group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title"
-                    [attr.data-testid]="'sessions-list-group-rows-' + store.groupKey(group)"
-                  >
-                    @for (row of groupState.visible; track row.sessionId) {
-                      <ngx-decaf-harness-workspaces-row [row]="row" />
-                    }
-                  </div>
-                  @if (groupState.canToggle) {
-                    <ngx-decaf-button
-                      type="button"
-                      [unstyled]="true"
-                      [class]="theme.hostFull"
-                      [className]="theme.overflowButton"
-                      [ariaExpanded]="store.isGroupExpanded(group)"
-                      [attr.data-testid]="'sessions-list-group-overflow-' + store.groupKey(group)"
-                      (clickEvent)="store.handleToggleOverflow(group)"
-                    >
-                      {{
-                        (store.isGroupExpanded(group)
-                          ? 'harness.sessionsList.sessions.collapse'
-                          : 'harness.sessionsList.sessions.expand'
-                        ) | translate: { n: groupState.hiddenCount }
-                      }}
-                    </ngx-decaf-button>
-                  }
-                }
+                <ngx-decaf-harness-workspaces-conversations [group]="group" />
               }
             </div>
           }

@@ -43,6 +43,7 @@ import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
 import { DcfHarnessWorkspacesArchiveDialogComponent } from "../archive-dialog/archive-dialog.component";
+import { DcfHarnessWorkspacesConversationsComponent } from "../conversations/conversations.component";
 import { DcfHarnessWorkspacesFilterComponent } from "../filter/filter.component";
 import { DcfHarnessWorkspacesFolderComponent } from "../folder/folder.component";
 import { DcfHarnessWorkspacesPinnedComponent } from "../pinned/pinned.component";
@@ -78,6 +79,7 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
     DcfSpinnerComponent,
     DcfTranslatePipe,
     DcfHarnessWorkspacesArchiveDialogComponent,
+    DcfHarnessWorkspacesConversationsComponent,
     DcfHarnessWorkspacesFilterComponent,
     DcfHarnessWorkspacesFolderComponent,
     DcfHarnessWorkspacesPinnedComponent,
