@@ -30,6 +30,7 @@ interface PageStub {
   openSession: ReturnType<typeof vi.fn>;
   selectWorkspace: ReturnType<typeof vi.fn>;
   forgetArchivedSession: ReturnType<typeof vi.fn>;
+  forgetDeletedSession: ReturnType<typeof vi.fn>;
 }
 
 function pageStub(): PageStub {
@@ -43,6 +44,7 @@ function pageStub(): PageStub {
     openSession: vi.fn(() => Promise.resolve()),
     selectWorkspace: vi.fn(() => Promise.resolve()),
     forgetArchivedSession: vi.fn(),
+    forgetDeletedSession: vi.fn(),
   };
 }
 
@@ -143,6 +145,9 @@ describe("HarnessWorkspaceSidebarComponent", () => {
 
     list.sessionArchived.emit({ sessionId: "s3" });
     expect(page.forgetArchivedSession).toHaveBeenCalledWith("s3");
+
+    list.sessionDeleted.emit({ sessionId: "s4" });
+    expect(page.forgetDeletedSession).toHaveBeenCalledWith("s4");
   });
 
   it("reads the list again when sessions() changes", async () => {

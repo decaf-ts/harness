@@ -8,7 +8,7 @@ import { Component, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { of, throwError } from "rxjs";
+import { of, Subject, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import { HARNESS_WORKSPACE_API, HarnessPreferencesService, HarnessUiApi, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
@@ -70,6 +70,7 @@ const row = (overrides: Partial<IHarnessSessionRow> = {}): IHarnessSessionRow =>
 class RowHostComponent {
   readonly row = signal<IHarnessSessionRow>(row());
   readonly searchResult = signal(false);
+  readonly workspaceId = signal<string | null>("ws-1");
   readonly activeSessionId = signal<string | null>(null);
   readonly sessionSelected = output<{ sessionId: string; workspaceId?: string }>();
   readonly newSession = output<{ workspaceId?: string }>();
@@ -83,7 +84,7 @@ class RowHostComponent {
   constructor() {
     this.store.connect(
       {
-        workspaceId: signal<string | null>("ws-1"),
+        workspaceId: this.workspaceId,
         workspaceOptions: signal([]),
         activeSessionId: this.activeSessionId,
         searchResultLimit: signal(50),
@@ -443,5 +444,108 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     expect(host.textContent).toContain("harness.sessionsList.status.running");
     expect(host.textContent).not.toContain("harness.sessionsList.session.unread");
     expect(titleOf().classList.contains("font-semibold")).toBe(true);
+  });
+
+  it("C22 ignores a second fork while the first waits, and drops a late answer once the person moved on", async () => {
+    const pending = new Subject<{ sessionId: string; sourceSessionId: string; boundarySeq: number }>();
+    api.forkSession = vi.fn(() => pending.asObservable());
+    const fixture = mount();
+    const selected: { sessionId: string; workspaceId?: string }[] = [];
+    fixture.componentInstance.sessionSelected.subscribe((event) => selected.push(event));
+    openMenu(fixture);
+    clickable(fixture, "sessions-list-session-fork").click();
+    fixture.detectChanges();
+    openMenu(fixture);
+    clickable(fixture, "sessions-list-session-fork").click();
+    fixture.detectChanges();
+    expect(api.forkSession).toHaveBeenCalledTimes(1);
+    pending.next({ sessionId: "child-1", sourceSessionId: "s1", boundarySeq: 2 });
+    pending.complete();
+    fixture.detectChanges();
+    expect(selected).toEqual([{ sessionId: "child-1", workspaceId: "ws-1" }]);
+
+    const second = new Subject<{ sessionId: string; sourceSessionId: string; boundarySeq: number }>();
+    api.forkSession = vi.fn(() => second.asObservable());
+    openMenu(fixture);
+    clickable(fixture, "sessions-list-session-fork").click();
+    fixture.detectChanges();
+    fixture.componentInstance.activeSessionId.set("other");
+    fixture.detectChanges();
+    second.next({ sessionId: "child-2", sourceSessionId: "s1", boundarySeq: 2 });
+    second.complete();
+    fixture.detectChanges();
+    expect(selected).toEqual([{ sessionId: "child-1", workspaceId: "ws-1" }]);
+  });
+
+  it("C20 asks the computer for its applications again after a failed call", async () => {
+    let asked = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/open-in-app/apps")) {
+        asked += 1;
+        if (asked === 1) return new Response("{}", { status: 500 });
+        return new Response(
+          JSON.stringify({ apps: [{ id: "code", name: "VS Code", kind: "editor", icon: null }] }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50));
+    const fixture = mount();
+    const childrenOf = () =>
+      fixture.componentInstance.store
+        .conversationMenu(row())
+        .find((entry) => entry.id === "open-in")!
+        .children!.map((entry) => entry.id);
+    openMenu(fixture);
+    await settle();
+    expect(childrenOf()).toEqual(["new-window"]);
+    openMenu(fixture);
+    openMenu(fixture);
+    await settle();
+    expect(childrenOf()).toEqual(["new-window", "app-code"]);
+    expect(asked).toBe(2);
+  });
+
+  it("C20 says why New window and the applications can do nothing for a conversation of no workspace", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/open-in-app/apps")) {
+        return new Response(
+          JSON.stringify({ apps: [{ id: "code", name: "VS Code", kind: "editor", icon: null }] }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const toast = vi.spyOn(getNgxToast(), "error").mockResolvedValue(undefined as never);
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50));
+    const fixture = mount();
+    fixture.componentInstance.workspaceId.set(null);
+    fixture.componentInstance.row.set(row({ workspaceId: undefined }));
+    fixture.detectChanges();
+    openMenu(fixture);
+    await settle();
+    clickable(fixture, "sessions-list-session-open-in").click();
+    fixture.detectChanges();
+    clickable(fixture, "sessions-list-session-new-window").click();
+    fixture.detectChanges();
+    expect(opened).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith("harness.sessionsList.session.noWorkspace");
+
+    toast.mockClear();
+    openMenu(fixture);
+    clickable(fixture, "sessions-list-session-open-in").click();
+    fixture.detectChanges();
+    clickable(fixture, "sessions-list-session-app-code").click();
+    await settle();
+    expect(toast).toHaveBeenCalledWith("harness.sessionsList.session.noWorkspace");
+    expect(
+      fetchMock.mock.calls.some(([input]) => String(input).endsWith("/open-in-app/launch"))
+    ).toBe(false);
   });
 });

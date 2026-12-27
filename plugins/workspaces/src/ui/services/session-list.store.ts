@@ -27,7 +27,7 @@ import type { OutputEmitterRef } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { forkJoin, map, of } from "rxjs";
+import { finalize, forkJoin, map, of } from "rxjs";
 import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
@@ -49,6 +49,7 @@ import {
 import {
   archiveActivityFromError,
   isActiveArchiveConflict,
+  isNotFoundError,
   mergeArchivedSessionIds,
   sessionActivityLines,
   withoutArchivedSessionId,
@@ -152,6 +153,15 @@ export interface IHarnessWorkspacesListOutputs {
   readonly refreshDone: OutputEmitterRef<void>;
   readonly sessionArchived: OutputEmitterRef<{ sessionId: string }>;
   readonly sessionUnarchived: OutputEmitterRef<{ sessionId: string }>;
+  readonly sessionDeleted?: OutputEmitterRef<{ sessionId: string }>;
+}
+
+/** A row the list must focus again after an action moved or removed it. */
+export interface IHarnessRowFocusRequest {
+  /** Conversation whose row is tried first. */
+  readonly sessionId: string;
+  /** Row after it on the screen when the action began, or `null`. */
+  readonly nextSessionId: string | null;
 }
 
 /**
@@ -268,6 +278,8 @@ export class DcfHarnessWorkspacesListStore {
   readonly deleteBusy = signal(false);
   /** Last delete failure shown inside the question. */
   readonly deleteError = signal<string | null>(null);
+  /** Last row focus requested after an action moved or removed a row; the list component applies it. */
+  readonly rowFocus = signal<IHarnessRowFocusRequest | null>(null);
   /** Installed applications offered by Open in, with their icons. */
   private readonly openInApps = signal<readonly IConversationOpenInApp[]>([]);
   private openInClient: OpenInAppClient | null = null;
@@ -284,6 +296,11 @@ export class DcfHarnessWorkspacesListStore {
   private readonly readsInFlight = new Set<string>();
   private readonly dirtyReads = new Set<string>();
   private readFlushScheduled = false;
+  /** Reader of the row after a row on the screen, given by the list component for focus. */
+  private rowNeighbor: ((sessionId: string) => string | null) | null = null;
+  /** Row after the one whose delete question is open, remembered when the question opens. */
+  private deleteNeighbor: string | null = null;
+  private forkInFlight = false;
 
   /** Whether the list runs in scoped single-workspace mode. */
   readonly scoped = computed(() => this.workspaceId() !== null);
@@ -408,6 +425,15 @@ export class DcfHarnessWorkspacesListStore {
    * @param {IHarnessWorkspacesListOutputs} outputs - the outputs of the list.
    * @return {void}
    */
+  /**
+   * @description Gives the store the reader of the row that follows another one on the screen, for focus.
+   * @param {function} reader - returns the session id of the next row in the list on screen, or `null`.
+   * @return {void}
+   */
+  setRowNeighbor(reader: (sessionId: string) => string | null): void {
+    this.rowNeighbor = reader;
+  }
+
   connect(scope: IHarnessWorkspacesListScope, outputs: IHarnessWorkspacesListOutputs): void {
     this.workspaceId = scope.workspaceId;
     this.workspaceOptions = scope.workspaceOptions;
@@ -515,6 +541,7 @@ export class DcfHarnessWorkspacesListStore {
         if (this.deleteDialog()?.sessionId === mutation.sessionId) {
           this.deleteDialog.set(null);
           this.deleteError.set(null);
+          this.deleteNeighbor = null;
         }
         return;
       case "marks":
@@ -907,6 +934,7 @@ export class DcfHarnessWorkspacesListStore {
       .subscribe({
         next: (value) => {
           this.archiveBusy.set(false);
+          const next = this.rowNeighbor?.(sessionId) ?? null;
           this.commit({ kind: "restore", sessionId });
           if (Array.isArray(value?.archivedSessionIds)) {
             this.archivedSessionIds.set(
@@ -918,6 +946,7 @@ export class DcfHarnessWorkspacesListStore {
             );
           }
           this.outputs?.sessionUnarchived.emit({ sessionId });
+          this.requestRowFocus(sessionId, next);
         },
         error: (error: unknown) => {
           this.archiveBusy.set(false);
@@ -961,11 +990,13 @@ export class DcfHarnessWorkspacesListStore {
   private changePin(row: IHarnessSessionRow, pin: boolean): void {
     this.closeRowMenu();
     if (row.archived) return;
-    const previous = this.pinnedSessionIds();
+    const current = this.pinnedSessionIds();
+    const had = current.includes(row.sessionId);
     const next = pin
-      ? [row.sessionId, ...previous.filter((id) => id !== row.sessionId)]
-      : previous.filter((id) => id !== row.sessionId);
+      ? [row.sessionId, ...current.filter((id) => id !== row.sessionId)]
+      : current.filter((id) => id !== row.sessionId);
     this.commitMarks({ pinnedSessionIds: next, unreadSessionIds: this.unreadSessionIds() });
+    this.requestRowFocus(row.sessionId);
     (pin ? this.api.pinSession(row.sessionId) : this.api.unpinSession(row.sessionId))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -976,7 +1007,8 @@ export class DcfHarnessWorkspacesListStore {
           });
         },
         error: (error: unknown) => {
-          this.commitMarks({ pinnedSessionIds: previous, unreadSessionIds: this.unreadSessionIds() });
+          this.undoMark("pinnedSessionIds", row.sessionId, had);
+          this.requestRowFocus(row.sessionId);
           void getNgxToast().error(harnessErrorMessage(error));
         },
       });
@@ -985,10 +1017,11 @@ export class DcfHarnessWorkspacesListStore {
   private changeUnread(row: IHarnessSessionRow, unread: boolean): void {
     this.closeRowMenu();
     if (row.archived) return;
-    const previous = this.unreadSessionIds();
+    const current = this.unreadSessionIds();
+    const had = current.includes(row.sessionId);
     const next = unread
-      ? [row.sessionId, ...previous.filter((id) => id !== row.sessionId)]
-      : previous.filter((id) => id !== row.sessionId);
+      ? [row.sessionId, ...current.filter((id) => id !== row.sessionId)]
+      : current.filter((id) => id !== row.sessionId);
     this.commitMarks({ pinnedSessionIds: this.pinnedSessionIds(), unreadSessionIds: next });
     (unread ? this.api.markSessionUnread(row.sessionId) : this.api.markSessionRead(row.sessionId))
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1000,10 +1033,33 @@ export class DcfHarnessWorkspacesListStore {
           });
         },
         error: (error: unknown) => {
-          this.commitMarks({ pinnedSessionIds: this.pinnedSessionIds(), unreadSessionIds: previous });
+          this.undoMark("unreadSessionIds", row.sessionId, had);
           void getNgxToast().error(harnessErrorMessage(error));
         },
       });
+  }
+
+  /** Undoes only the conversation of a refused mark on the present set, keeping the others. */
+  private undoMark(
+    kind: "pinnedSessionIds" | "unreadSessionIds",
+    sessionId: string,
+    wasMarked: boolean
+  ): void {
+    const restore = (ids: string[]): string[] => {
+      const rest = ids.filter((id) => id !== sessionId);
+      return wasMarked ? [sessionId, ...rest] : rest;
+    };
+    if (kind === "pinnedSessionIds") {
+      this.commitMarks({
+        pinnedSessionIds: restore(this.pinnedSessionIds()),
+        unreadSessionIds: this.unreadSessionIds(),
+      });
+    } else {
+      this.commitMarks({
+        pinnedSessionIds: this.pinnedSessionIds(),
+        unreadSessionIds: restore(this.unreadSessionIds()),
+      });
+    }
   }
 
   /** Applies a mark change now and replays it onto a load in flight. */
@@ -1076,12 +1132,21 @@ export class DcfHarnessWorkspacesListStore {
    */
   handleForkSession(row: IHarnessSessionRow): void {
     this.closeRowMenu();
-    if (row.archived) return;
+    if (row.archived || this.forkInFlight) return;
+    this.forkInFlight = true;
+    const reading = this.activeSessionId();
+    const workspace = this.workspaceId();
     this.api
       .forkSession(row.sessionId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.forkInFlight = false;
+        })
+      )
       .subscribe({
         next: (value) => {
+          if (this.activeSessionId() !== reading || this.workspaceId() !== workspace) return;
           const child = value?.sessionId;
           if (!child) {
             void getNgxToast().error(this.translate.instant("harness.sessionsList.session.forkFailed"));
@@ -1125,8 +1190,9 @@ export class DcfHarnessWorkspacesListStore {
    */
   handleDeleteSession(row: IHarnessSessionRow): void {
     this.closeRowMenu();
-    if (!this.canDeleteConversations() || this.deleteBusy()) return;
+    if (!this.canDeleteConversations() || this.deleteBusy() || this.deleteDialog() !== null) return;
     this.deleteError.set(null);
+    this.deleteNeighbor = this.rowNeighbor?.(row.sessionId) ?? null;
     this.deleteDialog.set({
       sessionId: row.sessionId,
       title: this.rowTitle(row),
@@ -1138,8 +1204,9 @@ export class DcfHarnessWorkspacesListStore {
   /**
    * @description Confirm the pending delete question.
    * @summary The first press sends no `stopActivity`; a `409` keeps the question open with the
-   * activity the server reported and the next press sends `stopActivity: true`. A success removes
-   * the conversation (and what it delegated) from the list for good.
+   * activity the server reported and the next press sends `stopActivity: true`. A success, or a
+   * `404` that says the conversation is already gone, removes the conversation (and what it
+   * delegated) from the list for good.
    * @return {void}
    * @method
    */
@@ -1155,8 +1222,7 @@ export class DcfHarnessWorkspacesListStore {
         next: (value) => {
           this.deleteBusy.set(false);
           this.deleteDialog.set(null);
-          const ids = new Set<string>([request.sessionId, ...stringIds(value?.removed, [])]);
-          for (const id of ids) this.commit({ kind: "delete", sessionId: id });
+          this.applyDeleted(request.sessionId, value?.removed);
         },
         error: (error: unknown) => {
           this.deleteBusy.set(false);
@@ -1167,6 +1233,12 @@ export class DcfHarnessWorkspacesListStore {
               stopActivity: true,
             });
             this.deleteError.set(this.translate.instant("harness.sessionsList.delete.confirm.running"));
+            return;
+          }
+          if (isNotFoundError(error)) {
+            this.deleteDialog.set(null);
+            this.deleteError.set(null);
+            this.applyDeleted(request.sessionId);
             return;
           }
           this.deleteError.set(harnessErrorMessage(error));
@@ -1183,13 +1255,38 @@ export class DcfHarnessWorkspacesListStore {
     if (this.deleteBusy()) return;
     this.deleteDialog.set(null);
     this.deleteError.set(null);
+    this.deleteNeighbor = null;
+  }
+
+  /** Removes each deleted conversation from the list, tells the host and moves the focus on. */
+  private applyDeleted(sessionId: string, removed?: readonly unknown[]): void {
+    const next = this.deleteNeighbor;
+    this.deleteNeighbor = null;
+    const ids = new Set<string>([sessionId, ...stringIds(removed, [])]);
+    for (const id of ids) {
+      this.commit({ kind: "delete", sessionId: id });
+      forgetRightPanelSession(id);
+      this.outputs?.sessionDeleted?.emit({ sessionId: id });
+    }
+    this.requestRowFocus(sessionId, next);
+  }
+
+  /** Asks the list to focus the row of a moved conversation, or the row after it, or the section. */
+  private requestRowFocus(sessionId: string, nextSessionId?: string | null): void {
+    if (!sessionId) return;
+    const next =
+      nextSessionId === undefined ? (this.rowNeighbor?.(sessionId) ?? null) : nextSessionId;
+    this.rowFocus.set({ sessionId, nextSessionId: next });
   }
 
   /** Opens the conversation in another window at its workspace address. */
   private openNewWindow(row: IHarnessSessionRow): void {
     this.closeRowMenu();
     const workspaceId = row.workspaceId ?? this.workspaceId() ?? undefined;
-    if (!workspaceId) return;
+    if (!workspaceId) {
+      void getNgxToast().error(this.translate.instant("harness.sessionsList.session.noWorkspace"));
+      return;
+    }
     const tree = this.router?.createUrlTree(["/workspace", workspaceId], {
       queryParams: { sessionId: row.sessionId },
     });
@@ -1217,8 +1314,9 @@ export class DcfHarnessWorkspacesListStore {
   private async fetchOpenInApps(): Promise<void> {
     try {
       const client = this.openInClientInstance();
-      const apps = await client.apps().catch(() => undefined);
-      const ordered = orderMenuApps(Array.isArray(apps) ? apps : []);
+      const apps = await client.apps();
+      if (apps === undefined) return;
+      const ordered = orderMenuApps(apps);
       const icons = await Promise.all(
         ordered.map(async (app) => {
           const icon = (await client.icon(app).catch(() => undefined)) ?? kindFallbackIcon(app.kind);
@@ -1229,8 +1327,10 @@ export class DcfHarnessWorkspacesListStore {
       this.openInApps.set(
         ordered.map((app) => ({ app, icon: byId.get(app.id) ?? kindFallbackIcon(app.kind) }))
       );
-    } finally {
       this.openInLoaded = true;
+    } catch {
+      // The list of applications is asked again the next time a menu opens.
+    } finally {
       this.openInLoading = null;
     }
   }
@@ -1239,7 +1339,10 @@ export class DcfHarnessWorkspacesListStore {
   private launchOpenInApp(row: IHarnessSessionRow, app: OpenInApp): void {
     this.closeRowMenu();
     const workspaceId = row.workspaceId ?? this.workspaceId() ?? undefined;
-    if (!workspaceId) return;
+    if (!workspaceId) {
+      void getNgxToast().error(this.translate.instant("harness.sessionsList.session.noWorkspace"));
+      return;
+    }
     const client = this.openInClientInstance();
     void client
       .launch(workspaceId, app.id)
@@ -1328,6 +1431,7 @@ export class DcfHarnessWorkspacesListStore {
     sessionId: string,
     archivedSessionIds?: readonly string[]
   ): void {
+    const next = this.rowNeighbor?.(sessionId) ?? null;
     const ids = new Set<string>([sessionId]);
     for (const id of archivedSessionIds ?? []) {
       if (typeof id === "string" && id.length) ids.add(id);
@@ -1335,6 +1439,7 @@ export class DcfHarnessWorkspacesListStore {
     for (const id of ids) this.commit({ kind: "archive", sessionId: id });
     forgetRightPanelSession(sessionId);
     this.outputs?.sessionArchived.emit({ sessionId });
+    this.requestRowFocus(sessionId, next);
   }
 
   /** Localized activity lines shown in the stop-and-archive and delete confirmations. */

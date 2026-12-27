@@ -4,7 +4,7 @@
  * @summary Mounted as the `left` part in the middle of the menu, entry of `WorkspacePageModel`.
  * Draws `ngx-decaf-harness-workspaces-sessions-list` with the active workspace/session, the workspace
  * choices of its header selector and the page handlers of its outputs (`openSession`,
- * `newSession`, `selectWorkspace`, `forgetArchivedSession`), and while mounted registers the
+ * `newSession`, `selectWorkspace`, `forgetArchivedSession`, `forgetDeletedSession`), and while mounted registers the
  * three sessions-list actions (search, refresh, new session) in the actions row through
  * `registerMenuAction`: their handlers call the list's `handleToggleSearch()` and `refresh()`
  * and `newSession()` of the page service. On destroy it runs its disposers so the row returns to
@@ -162,6 +162,11 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
   /** Drops the page state of a conversation that was just archived. */
   protected handleSessionArchived(event: { sessionId: string }): void {
     this.page.forgetArchivedSession(event.sessionId);
+  }
+
+  /** Drops the page state of a conversation that was just deleted for good. */
+  protected handleSessionDeleted(event: { sessionId: string }): void {
+    this.page.forgetDeletedSession(event.sessionId);
   }
 
   /** Display label of a workspace. */

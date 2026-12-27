@@ -9,7 +9,7 @@ part, the side menu of the Workspace. It joins the former `workspace-sidebar-hos
 - Draws `ngx-decaf-harness-workspaces-sessions-list` with `workspaceId`, `activeSessionId` and `workspaceOptions` of
   `WorkspaceService`, `headerActions` off (the actions are the three menu actions) and the page handlers of its
   outputs: `sessionSelected` -> `openSession`, `newSession` -> `newSession`, `workspaceSelected` ->
-  `selectWorkspace`, `sessionArchived` -> `forgetArchivedSession`.
+  `selectWorkspace`, `sessionArchived` -> `forgetArchivedSession`, `sessionDeleted` -> `forgetDeletedSession`.
 - On init registers three actions through `registerMenuAction` (`components/actions`):
   - `search` (`ti-search`, order 1, `harness.sessionsList.search.sessions.aria`) calls `toggleSearch()`;
   - `refresh` (`ti-refresh`, order 2, `harness.sessionsList.actions.refresh.aria`) calls `refresh()`;

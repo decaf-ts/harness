@@ -305,6 +305,21 @@ export function isActiveArchiveConflict(error: unknown): boolean {
 }
 
 /**
+ * @description Whether a failure says that the conversation is gone (404)
+ * @summary Reads the mapped harness error (`code`) and the Angular response (`status`); any other
+ * failure, a network failure included, is not a missing conversation.
+ * @param {unknown} error - the caught error.
+ * @return {boolean} `true` only for a 404.
+ * @function isNotFoundError
+ * @category Harness UI
+ */
+export function isNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { code, status } = error as { code?: unknown; status?: unknown };
+  return code === 404 || status === 404;
+}
+
+/**
  * @description Read the running activity families from an archive refusal
  * @summary The server answers a plain archive of an active session with a 409
  * `WORKSPACE_SESSION_ACTIVE` whose body carries `activity` (directly, or under

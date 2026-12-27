@@ -592,9 +592,10 @@ inspector.
   Delete. An archived row offers Rename, Export, Unarchive and Delete. Each row draws its one-letter key at
   the end (O, N, P, U, R, F, E, A, D); with the menu open, that letter with no Ctrl, Alt or Meta runs the
   enabled row at the level of the focus (a searchable menu keeps the letter for its field). Delete asks first,
-  names the conversation, says it cannot be undone and what stops, starts on Cancel, and a second press stops
-  work that still runs before deleting. An unread conversation shows a dot in place of the state while idle
-  and its title in weight; opening it marks it as read.
+  names the conversation, says it cannot be undone, that its files, attachments and unsent text go with it and
+  what stops, starts on Cancel, and a new press (the style of the button changes) stops work that still runs
+  before deleting. An unread conversation shows a dot in place of the state while idle and its title in weight;
+  opening it marks it as read.
 - **Deliverables strip:** files produced in the session.
 - **Inspector tabs:** **Run** (default), **Graph**, Files, Usage and Decisions.
   The **Graph** tab, and the toolbar workflow panel and graph link, appear only

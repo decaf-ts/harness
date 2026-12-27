@@ -66,6 +66,8 @@ export class DcfHarnessWorkspacesRenameDialogComponent {
   protected readonly inputId = `dcf-harness-rename-title-${generateRandomValue()}`;
   /** Uid-derived id of the error line. */
   protected readonly errorId = `dcf-harness-rename-error-${generateRandomValue()}`;
+  /** Whether the last effect saw a save in flight. */
+  private busyBefore = false;
 
   constructor() {
     // While the request runs no click closes the window as if it had been cancelled.
@@ -88,6 +90,27 @@ export class DcfHarnessWorkspacesRenameDialogComponent {
             );
             input?.focus();
             input?.select();
+          },
+          { injector: this.injector }
+        );
+      });
+    });
+    // While saving disables the field a browser may drop the focus to the page; a refusal gives it back.
+    effect(() => {
+      const request = this.store.renameDialog();
+      const busy = this.store.renameBusy();
+      untracked(() => {
+        const wasBusy = this.busyBefore;
+        this.busyBefore = busy;
+        if (!wasBusy || busy || !request) return;
+        afterNextRender(
+          () => {
+            const dialog = this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]');
+            const active = document.activeElement as HTMLElement | null;
+            if (dialog && active && dialog.contains(active)) return;
+            this.host.nativeElement
+              .querySelector<HTMLInputElement>('[data-testid="sessions-list-rename-input"] input')
+              ?.focus();
           },
           { injector: this.injector }
         );

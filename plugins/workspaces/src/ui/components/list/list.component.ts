@@ -50,7 +50,7 @@ import { DcfHarnessWorkspacesFolderComponent } from "../folder/folder.component"
 import { DcfHarnessWorkspacesPinnedComponent } from "../pinned/pinned.component";
 import { DcfHarnessWorkspacesRenameDialogComponent } from "../rename-dialog/rename-dialog.component";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
-import type { IHarnessWorkspaceOption } from "../../services/session-list.store";
+import type { IHarnessRowFocusRequest, IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
 import { harnessWorkspacesListTheme } from "./theme";
 import type { IHarnessWorkspacesListTheme } from "./theme";
@@ -146,6 +146,8 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   readonly sessionArchived = output<{ sessionId: string }>();
   /** Emitted after a session is restored from the archive. */
   readonly sessionUnarchived = output<{ sessionId: string }>();
+  /** Emitted for each conversation removed for good (deleted here or found gone on delete). */
+  readonly sessionDeleted = output<{ sessionId: string }>();
 
   /** Registered workspaces loaded from the API. */
   readonly workspaces = this.store.workspaces;
@@ -192,6 +194,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
         refreshDone: this.refreshDone,
         sessionArchived: this.sessionArchived,
         sessionUnarchived: this.sessionUnarchived,
+        sessionDeleted: this.sessionDeleted,
       }
     );
     effect(() => {
@@ -204,6 +207,16 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
           isDark
         )
       );
+    });
+    this.store.setRowNeighbor((sessionId) => this.rowNeighbor(sessionId));
+    effect(() => {
+      const request = this.store.rowFocus();
+      if (!request) return;
+      untracked(() => {
+        afterNextRender(() => this.restoreRowFocus(request), {
+          injector: this.injector,
+        });
+      });
     });
     const blockDialogClicks = (event: Event): void => {
       if (this.store.archiveDialog() && this.store.archiveBusy())
@@ -284,6 +297,70 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
    */
   dismissArchiveDialog(): void {
     this.store.dismissArchiveDialog();
+  }
+
+  /**
+   * The session id of the row that follows another one on the screen, read from the list DOM.
+   * @param {string} sessionId - session of the row the action began on.
+   * @return {string | null} the next row's session id, or `null` when there is none.
+   */
+  private rowNeighbor(sessionId: string): string | null {
+    const root = this.host.nativeElement as HTMLElement;
+    const rows = Array.from(
+      root.querySelectorAll<HTMLElement>("ngx-decaf-harness-workspaces-row")
+    );
+    const idOf = (row: HTMLElement): string | null => {
+      for (const host of Array.from(row.querySelectorAll<HTMLElement>("[data-testid]"))) {
+        const testId = host.getAttribute("data-testid") ?? "";
+        if (!testId.startsWith("sessions-list-session-")) continue;
+        const rest = testId.slice("sessions-list-session-".length);
+        if (rest.startsWith("menu-") || rest.startsWith("time-")) continue;
+        return rest || null;
+      }
+      return null;
+    };
+    let index = rows.findIndex((row) => idOf(row) === sessionId);
+    if (index < 0) {
+      const active = document.activeElement as HTMLElement | null;
+      const current = active?.closest<HTMLElement>("ngx-decaf-harness-workspaces-row");
+      index = current ? rows.indexOf(current) : -1;
+    }
+    if (index < 0) return null;
+    for (let at = index + 1; at < rows.length; at += 1) {
+      const id = idOf(rows[at]!);
+      if (id && id !== sessionId) return id;
+    }
+    return null;
+  }
+
+  /**
+   * Gives the focus after a row moved or left: its own row when it is still shown, else the row
+   * after it, else the section toggle. Never steals the focus from outside the list.
+   * @param {IHarnessRowFocusRequest} request - the row focus asked by the store.
+   * @return {void}
+   */
+  private restoreRowFocus(request: IHarnessRowFocusRequest): void {
+    const root = this.host.nativeElement as HTMLElement;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && active.isConnected && !root.contains(active)) {
+      return;
+    }
+    const target =
+      this.rowButton(root, request.sessionId) ??
+      (request.nextSessionId ? this.rowButton(root, request.nextSessionId) : null) ??
+      root.querySelector<HTMLElement>('[data-testid="sessions-list-sessions-toggle"] button') ??
+      root.querySelector<HTMLElement>('[data-testid="sessions-list-pinned-toggle"] button');
+    target?.focus();
+  }
+
+  /** Main button of the row of one session, when it is on the screen. */
+  private rowButton(root: HTMLElement, sessionId: string): HTMLElement | null {
+    const testId = `sessions-list-session-${sessionId}`;
+    const host = Array.from(root.querySelectorAll<HTMLElement>("[data-testid]")).find(
+      (element) => element.getAttribute("data-testid") === testId
+    );
+    if (!host) return null;
+    return host.matches("button") ? host : host.querySelector<HTMLElement>("button");
   }
 
   private focusSearchInput(): void {

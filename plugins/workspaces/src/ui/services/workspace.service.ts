@@ -53,6 +53,7 @@ import type { WorkspaceSessionFollowerHandle } from '@decaf-ts/harness-core/ui/c
 import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
 import { modelKey } from '@decaf-ts/harness-chat/shared';
 import { findModel, modelOfProvider, startingModel } from '../helpers/model-choice';
+import { isNotFoundError } from '../helpers/workspace-activity-model';
 import type { WorkspaceApprovalAccess, WorkspaceApprovalSecret, HarnessSession, HarnessSessionEvent, WorkspaceSummary } from '@decaf-ts/harness-core/ui/common';
 import { clearQueue, loadQueue, queuedAttachmentUsable, saveQueue } from '../helpers/workspace-queue-state';
 import { clearFastMode, hasFastModeChoice, loadFastModeChoice, moveFastMode, saveFastMode } from '../helpers/workspace-fast-state';
@@ -535,10 +536,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
       if (notice.type === 'session-removed') this.forgetArchivedSession(notice.sessionId);
-      if (notice.type === 'session-deleted') {
-        this.sessions.update((list) => list.filter((session) => session.sessionId !== notice.sessionId));
-        this.forgetArchivedSession(notice.sessionId);
-      }
+      if (notice.type === 'session-deleted') this.forgetDeletedSession(notice.sessionId);
+      if (notice.type === 'session-title') void this.refreshSessionTitle(notice.sessionId);
       if (notice.type === 'workspace-removed') this.handleWorkspaceRemoved(notice.workspaceId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
       if (notice.type === 'session-goal' && notice.sessionId === this.activeSessionId()) {
@@ -547,8 +546,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
     const stopConnected = notices?.onConnected(() => {
-      this.turnBeganElsewhere(this.activeSessionId());
+      const sessionId = this.activeSessionId();
+      this.turnBeganElsewhere(sessionId);
       void this.refreshGoal();
+      if (sessionId) void this.dropGoneSession(sessionId);
     });
     this.installDraftHooks();
     destroyRef.onDestroy(() => {
@@ -1644,16 +1645,70 @@ export class WorkspaceService implements HarnessWorkspacePage {
   }
 
   /**
-   * @description Drops what an archived or deleted conversation leaves behind in this page
+   * @description Drops what an archived conversation leaves behind in this page
    * @summary Forgets its right-panel tabs, unsent draft, queued messages, fast-mode choice and
    * topbar tab. When it is the open conversation, the screen returns to the New Session view of
-   * its workspace and the route loses its `sessionId`. Called after an archive succeeds, when
-   * another tab's archive arrives as a `session-removed` notice, and when a conversation is
-   * deleted (`session-deleted`); `sessionId` that is not active only loses its own state and
-   * leaves the open conversation untouched.
+   * its workspace and the route loses its `sessionId`. Called after an archive succeeds and when
+   * another tab's archive arrives as a `session-removed` notice; a conversation that is gone for
+   * good goes through {@link forgetDeletedSession}, which also drops it from `sessions`. A
+   * `sessionId` that is not active only loses its own state and leaves the open conversation
+   * untouched.
    * @param {string} sessionId - the archived or deleted session id.
    * @return {void}
    */
+  forgetDeletedSession(sessionId: string): void {
+    if (!sessionId) return;
+    this.sessions.update((list) => list.filter((session) => session.sessionId !== sessionId));
+    this.forgetArchivedSession(sessionId);
+  }
+
+  /**
+   * @description On reconnect, treats a 404 of the open conversation as gone for good
+   * @summary A hidden tab hears no notice; when the connection comes back the server is asked once
+   * for the open conversation. Only a 404 calls {@link forgetDeletedSession}; any other failure,
+   * a failed network included, changes nothing.
+   * @param {string} sessionId - the open conversation when the connection came back.
+   * @return {Promise<void>}
+   */
+  private async dropGoneSession(sessionId: string): Promise<void> {
+    try {
+      await this.api.getSession(sessionId);
+    } catch (error) {
+      if (this.activeSessionId() !== sessionId) return;
+      if (!isNotFoundError(error)) return;
+      this.forgetDeletedSession(sessionId);
+    }
+  }
+
+  /**
+   * @description Reads a renamed conversation again so its row and open tab take the new title at once
+   * @summary A `session-title` notice names only the conversation; one read updates `sessions` and
+   * `openTabs`, so the list row, the topbar tab and the page title follow together. A refusal
+   * changes nothing.
+   * @param {string} sessionId - the renamed conversation.
+   * @return {Promise<void>}
+   */
+  private async refreshSessionTitle(sessionId: string): Promise<void> {
+    if (!sessionId) return;
+    try {
+      const session = await this.api.getSession(sessionId);
+      const title = session?.title;
+      if (typeof title !== 'string') return;
+      this.sessions.update((list) =>
+        list.map((entry) =>
+          entry.sessionId === sessionId && entry.title !== title ? { ...entry, title } : entry
+        )
+      );
+      this.openTabs.update((tabs) =>
+        tabs.map((tab) =>
+          tab.sessionId === sessionId && tab.title !== title ? { ...tab, title } : tab
+        )
+      );
+    } catch {
+      // A later notice or the next list load brings the title.
+    }
+  }
+
   forgetArchivedSession(sessionId: string): void {
     if (!sessionId) return;
     this.forgetSessionScreen(sessionId);

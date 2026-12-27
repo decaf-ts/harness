@@ -1815,6 +1815,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
   };
   let service: WorkspaceService;
   let notify: (notice: { type: string; sessionId?: string; workspaceId?: string }) => void;
+  let reconnect: () => void;
   let toastError: ReturnType<typeof vi.spyOn>;
 
   const read = (workspaceId: string, conversationId: string): string | null =>
@@ -1839,7 +1840,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
           provide: HARNESS_WORKSPACE_NOTICES,
           useValue: {
             onNotice: (listener: typeof notify) => ((notify = listener), () => undefined),
-            onConnected: () => () => undefined,
+            onConnected: (l: () => void) => ((reconnect = l), () => undefined),
           },
         },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
@@ -2464,6 +2465,73 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     } finally {
       disposeEnd();
     }
+  });
+
+  it('C25 has one way for a conversation that is gone: forgetDeletedSession drops it from the list and the page', async () => {
+    build('ws-1', 'source');
+    service.sessions.set([row('source', 'Source'), row('keep', 'Keep')] as never);
+    service.openTabs.set([
+      { sessionId: 'source', title: 'Source' },
+      { sessionId: 'keep', title: 'Keep' },
+    ]);
+    service.forgetDeletedSession('source');
+    await vi.waitFor(() => expect(service.draftSessionId()).toBeTruthy());
+    expect(service.sessions().map((session) => session.sessionId)).toEqual(['keep']);
+    expect(service.openTabs()).toEqual([{ sessionId: 'keep', title: 'Keep' }]);
+    expect(service.activeSessionId()).toBeNull();
+  });
+
+  it('C25 leaves the open conversation when the connection comes back and the server answers 404', async () => {
+    build('ws-1', 'source');
+    const ended: string[] = [];
+    const disposeEnd = onRightPanelSessionEnd((id) => ended.push(id));
+    try {
+      service.sessions.set([row('source', 'Source')] as never);
+      service.openTabs.set([{ sessionId: 'source', title: 'Source' }]);
+      engine.running.set(true);
+      await service.sendMessage('queued in the deleted one');
+      const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
+      api.getSession.mockRejectedValue(gone);
+      api.history.mockRejectedValue(gone);
+      api.listSessions.mockResolvedValue([]);
+      reconnect();
+      await vi.waitFor(() => expect(service.activeSessionId()).toBeNull());
+      expect(service.draftSessionId()).toBeTruthy();
+      expect(service.openTabs()).toEqual([]);
+      expect(service.sessions().some((session) => session.sessionId === 'source')).toBe(false);
+      expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+      expect(ended).toEqual(['source']);
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        ['/workspace', 'ws-1'],
+        { queryParams: {} }
+      );
+    } finally {
+      disposeEnd();
+    }
+  });
+
+  it('C25 keeps the open conversation when the connection comes back and the server fails another way', async () => {
+    build('ws-1', 'source');
+    service.sessions.set([row('source', 'Source')] as never);
+    service.openTabs.set([{ sessionId: 'source', title: 'Source' }]);
+    api.getSession.mockRejectedValue(Object.assign(new Error('offline'), { status: 503 }));
+    reconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(service.activeSessionId()).toBe('source');
+    expect(service.openTabs()).toEqual([{ sessionId: 'source', title: 'Source' }]);
+  });
+
+  it('C21 applies a session-title notice to the sessions and the open tab at once', async () => {
+    build('ws-1', 'source');
+    service.sessions.set([row('source', 'Old name')] as never);
+    service.openTabs.set([{ sessionId: 'source', title: 'Old name' }]);
+    TestBed.tick();
+    api.getSession.mockResolvedValue({ ...row('source', 'New name'), running: false, pendingMessages: [] } as never);
+    api.listSessions.mockResolvedValue([row('source', 'New name')] as never);
+    notify({ type: 'session-title', sessionId: 'source' });
+    await vi.waitFor(() => expect(service.openTabs()[0].title).toBe('New name'));
+    expect(service.activeTitle()).toBe('New name');
+    expect(service.sessions()[0].title).toBe('New name');
   });
 
   it('says once that draft attachments were lost after a reload', async () => {

@@ -89,7 +89,8 @@
         "export": "Export",
         "delete": "Delete",
         "unread": "Unread",
-        "forkFailed": "The conversation could not be forked."
+        "forkFailed": "The conversation could not be forked.",
+        "noWorkspace": "This conversation has no workspace to open."
       },
       "rename": {
         "title": "Rename conversation",
@@ -100,10 +101,11 @@
       "delete": {
         "confirm": {
           "title": "Delete this conversation for good?",
-          "description": "“{title}” will be deleted for good. This cannot be undone, and its files and attachments go with it. Forks of it stay. Archive keeps it and Export saves a copy: both are in the menu above.",
+          "description": "“{title}” will be deleted for good. This cannot be undone, and its files, attachments, and anything typed here and not sent go with it. Forks of it stay. Archive keeps it and Export saves a copy.",
           "action": "Delete for good",
+          "actionStop": "Stop the work and delete",
           "pending": "Deleting…",
-          "running": "Work is still running. Press Delete for good again to stop it first."
+          "running": "Work is still running. Press Stop the work and delete to stop it first."
         }
       }
     }

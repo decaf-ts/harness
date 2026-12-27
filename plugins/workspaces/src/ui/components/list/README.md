@@ -15,7 +15,8 @@ in all of them.
 - `searchResultLimit` (`input<number>`, default `50`) — cap of the local search results.
 - `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` — the `IDecafComponent` surface.
 - Outputs: `sessionSelected`, `newSession`, `workspaceSelected`, `orchestrationClick`, `refreshDone`,
-  `sessionArchived`, `sessionUnarchived`.
+  `sessionArchived`, `sessionUnarchived`, `sessionDeleted` (one for each conversation removed for good, by the
+  delete or by a 404 on delete).
 - Methods used by its host: `refresh()`, `focusSearch()`, `handleToggleSearch()`, `handleArchiveSession(row)`,
   `handleUnarchiveSession(row)`, `dismissArchiveDialog()`.
 - Signals exposed: `workspaces`, `sessions`, `loading`, `error`, `groups`, `allRows`, `archivedSessionIds`,
@@ -27,7 +28,10 @@ in all of them.
 - The state and the actions live in `DcfHarnessWorkspacesListStore`
   (`plugins/workspaces/src/ui/services/session-list.store.ts`), one instance for this list (`providers`). The
   component gives it the signals of its inputs and its outputs through `connect` and keeps what needs the host
-  element: the palette class, the search focus and the click blocked while the stop-and-archive dialog is busy.
+  element: the palette class, the search focus, the click blocked while the stop-and-archive dialog is busy,
+  the reader of the row after a row (`setRowNeighbor`) and one focus helper (`restoreRowFocus`) that gives the
+  focus after a row moves or leaves (pin, unpin, archive, unarchive and delete): its row when still shown, else
+  the row after it, else the section toggle.
 - `ngx-decaf-harness-workspaces-folder`: the folder selector, or the folder name with one choice, and the group
   fold button of all-workspaces mode.
 - `ngx-decaf-harness-workspaces-filter`: the view options button and menu of archived rows, the search toggle and

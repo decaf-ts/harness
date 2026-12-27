@@ -1993,4 +1993,190 @@ describe('conversation marks, rename and delete', () => {
     expect(normalizeText(byTestId(fixture, 'sessions-list-delete-error')?.textContent)).toBe('delete failed');
     expect(byTestId(fixture, 'sessions-list-session-s3')).not.toBeNull();
   });
+
+  const pressDetail = (
+    fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>,
+    testId: string,
+    detail: number
+  ): void => {
+    clickable(fixture, testId).dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, detail })
+    );
+    fixture.detectChanges();
+  };
+
+  const activeTestId = (): string => {
+    const active = document.activeElement as HTMLElement | null;
+    return active?.closest<HTMLElement>('[data-testid]')?.getAttribute('data-testid') ?? active?.tagName ?? '';
+  };
+
+  it('C4 a late refusal of a pin undoes only the conversation of that request', async () => {
+    const first = new Subject<{ pinnedSessionIds: string[] }>();
+    api.pinSession
+      .mockReturnValueOnce(first.asObservable())
+      .mockReturnValueOnce(of({ pinnedSessionIds: ['s2'] }));
+    const toast = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    clickTestId(fixture, 'sessions-list-session-pin');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    clickTestId(fixture, 'sessions-list-session-pin');
+    await settle(fixture);
+    expect(fixture.componentInstance.store.pinnedSessionIds()).toEqual(['s2']);
+    first.error({ status: 500, error: 'late' });
+    await settle(fixture);
+    expect(fixture.componentInstance.store.pinnedSessionIds()).toEqual(['s2']);
+    expect(toast).toHaveBeenCalledWith('late');
+  });
+
+  it('C4 a late refusal of an unread mark undoes only the conversation of that request', async () => {
+    const first = new Subject<{ unreadSessionIds: string[] }>();
+    api.markSessionUnread
+      .mockReturnValueOnce(first.asObservable())
+      .mockReturnValueOnce(of({ unreadSessionIds: ['s2'] }));
+    const toast = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    clickTestId(fixture, 'sessions-list-session-unread');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-menu-s2');
+    clickTestId(fixture, 'sessions-list-session-unread');
+    await settle(fixture);
+    expect(fixture.componentInstance.store.unreadSessionIds()).toEqual(['s2']);
+    first.error({ status: 404, error: 'gone' });
+    await settle(fixture);
+    expect(fixture.componentInstance.store.unreadSessionIds()).toEqual(['s2']);
+    expect(toast).toHaveBeenCalledWith('gone');
+  });
+
+  it('C24 after a 409 asks for a new act: focuses Cancel, ignores the second click of a double click and says it stops the work', async () => {
+    preferences.set({ deleteConversations: true });
+    const answer = new Subject<{ sessionId: string; removed: string[] }>();
+    api.deleteSession
+      .mockReturnValueOnce(answer.asObservable())
+      .mockReturnValueOnce(of({ sessionId: 's1', removed: ['s1'] }));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    clickable(fixture, 'sessions-list-delete-confirm').focus();
+    pressDetail(fixture, 'sessions-list-delete-confirm', 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answer.error({
+      status: 409,
+      error: { code: 'WORKSPACE_SESSION_ACTIVE', activity: [{ kind: 'turn' }] },
+    });
+    fixture.detectChanges();
+    await settle(fixture);
+    await settle(fixture);
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(
+      byTestId(fixture, 'sessions-list-delete-cancel')?.querySelector('button')
+    );
+    expect(normalizeText(byTestId(fixture, 'sessions-list-delete-confirm')?.textContent)).toContain(
+      'harness.sessionsList.delete.confirm.actionStop'
+    );
+    pressDetail(fixture, 'sessions-list-delete-confirm', 2);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    pressDetail(fixture, 'sessions-list-delete-confirm', 1);
+    await settle(fixture);
+    expect(api.deleteSession).toHaveBeenLastCalledWith('s1', { stopActivity: true });
+  });
+
+  it('C19 gives the focus back to the row after a pin moves it to Pinned', async () => {
+    api.pinSession.mockReturnValue(of({ pinnedSessionIds: ['s1'] }));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-pin');
+    await settle(fixture);
+    await settle(fixture);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(activeTestId()).toBe('sessions-list-session-s1');
+  });
+
+  it('C19 gives the focus to the row after an archived one', async () => {
+    api.archiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: ['s1'] }));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-archive');
+    await settle(fixture);
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-session-s2');
+  });
+
+  it('C19 gives the focus back to the row after an unarchive moves it', async () => {
+    api.workspaceBaseline.mockReturnValue(of(marks({ archivedSessionIds: ['s1'] })));
+    api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
+    const fixture = mount();
+    clickTestId(fixture, 'sessions-list-view-options');
+    clickTestId(fixture, 'sessions-list-archived-filter-show');
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-session-unarchive');
+    await settle(fixture);
+    await settle(fixture);
+    expect(activeTestId()).toBe('sessions-list-session-s1');
+  });
+
+  for (const [name, conflict] of [['plain', false], ['409', true]] as const) {
+    it(`C24 gives the focus to the row after a deleted one (${name})`, async () => {
+      preferences.set({ deleteConversations: true });
+      if (conflict) {
+        api.deleteSession.mockReturnValueOnce(
+          throwError(() => ({
+            status: 409,
+            error: { code: 'WORKSPACE_SESSION_ACTIVE', activity: [{ kind: 'turn' }] },
+          }))
+        );
+      }
+      api.deleteSession.mockReturnValueOnce(of({ sessionId: 's1', removed: ['s1'] }));
+      const fixture = mount();
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      clickTestId(fixture, 'sessions-list-session-delete');
+      await settle(fixture);
+      clickTestId(fixture, 'sessions-list-delete-confirm');
+      await settle(fixture);
+      if (conflict) clickTestId(fixture, 'sessions-list-delete-confirm');
+      await settle(fixture);
+      await settle(fixture);
+      expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
+      expect(activeTestId()).toBe('sessions-list-session-s2');
+    });
+  }
+
+  it('C24 tells the host of the list when a conversation is deleted, as archive does', async () => {
+    preferences.set({ deleteConversations: true });
+    api.deleteSession.mockReturnValue(of({ sessionId: 's1', removed: ['s1'] }));
+    const fixture = mount();
+    const deleted: { sessionId: string }[] = [];
+    fixture.componentInstance.sessionDeleted.subscribe((event) => deleted.push(event));
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-delete-confirm');
+    await settle(fixture);
+    expect(deleted).toEqual([{ sessionId: 's1' }]);
+  });
+
+  it('C24 takes the row away when the server answers 404 to the delete', async () => {
+    preferences.set({ deleteConversations: true });
+    api.deleteSession.mockReturnValue(throwError(() => ({ status: 404, error: 'Session not found' })));
+    const fixture = mount();
+    const deleted: { sessionId: string }[] = [];
+    fixture.componentInstance.sessionDeleted.subscribe((event) => deleted.push(event));
+    clickTestId(fixture, 'sessions-list-session-menu-s1');
+    clickTestId(fixture, 'sessions-list-session-delete');
+    await settle(fixture);
+    clickTestId(fixture, 'sessions-list-delete-confirm');
+    await settle(fixture);
+    await settle(fixture);
+    expect(dialogRoot(fixture, 'sessions-list-delete-dialog')).toBeNull();
+    expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
+    expect(deleted).toEqual([{ sessionId: 's1' }]);
+    expect(activeTestId()).toBe('sessions-list-session-s2');
+  });
 });

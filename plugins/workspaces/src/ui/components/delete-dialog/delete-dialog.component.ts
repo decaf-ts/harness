@@ -2,10 +2,13 @@
  * @module harness-workspaces/ui/components/delete-dialog
  * @description Delete-for-good confirmation of one conversation.
  * @summary Closed while `deleteDialog` of the list store is `null`. Open, it names the conversation,
- * says it cannot be undone and that its files and attachments go with it, that forks stay, and that
- * Archive and Export exist, and lists the work that will stop with the same lines as the archive
- * question. Cancel has the first focus; the first confirm sends no `stopActivity`, a `409` keeps the
- * window open with what runs for the next press. The host element is `contents`.
+ * says it cannot be undone, that its files, attachments and anything typed and not sent go with it,
+ * that forks stay, and that Archive and Export exist, and lists the work that will stop with the
+ * same lines as the archive question. Cancel has the first focus; the first confirm sends no
+ * `stopActivity`, a `409` keeps the window open with what runs, moves the focus to Cancel and makes
+ * the next press a new act (the second click of a double click never counts). A browser that drops
+ * the focus while the controls are disabled gets it back inside the window after a refusal. The host
+ * element is `contents`.
  */
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, effect, inject, untracked } from "@angular/core";
 import {
@@ -16,6 +19,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
+import type { IHarnessSessionDeleteRequest } from "../../services/session-list.store";
 import { harnessWorkspacesDeleteDialogTheme } from "./theme";
 import type { IHarnessWorkspacesDeleteDialogTheme } from "./theme";
 
@@ -44,57 +48,86 @@ export class DcfHarnessWorkspacesDeleteDialogComponent {
   readonly theme: IHarnessWorkspacesDeleteDialogTheme = harnessWorkspacesDeleteDialogTheme;
   /** State and actions of the list the question belongs to. */
   protected readonly store = inject(DcfHarnessWorkspacesListStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  /** Button that had the focus when the question opened, and the row after its row. */
-  private returnTarget: HTMLElement | null = null;
-  private nextRowTestId: string | null = null;
+  /** Question the last effect saw, to tell an opening from a 409 that keeps it open. */
+  private lastRequest: IHarnessSessionDeleteRequest | null = null;
+  /** Whether the last effect saw a request in flight. */
+  private busyBefore = false;
+  /** Control focused when the controls were disabled, to give the focus back after a refusal. */
+  private busyFocus: HTMLElement | null = null;
 
   constructor() {
     // While the delete runs no click closes the window as if it had been cancelled.
-    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+    this.host.nativeElement.addEventListener(
       "click",
       (event) => {
         if (this.store.deleteBusy()) event.stopPropagation();
       },
       { capture: true }
     );
-    // The modal returns the focus to the row button; when the row is gone (deleted), the focus
-    // goes to the row after it, else to the section.
     effect(() => {
       const request = this.store.deleteDialog();
-      if (request) {
-        untracked(() => this.rememberFocusTarget());
-        return;
-      }
-      const target = this.returnTarget;
-      if (!target) return;
-      this.returnTarget = null;
-      untracked(() =>
-        afterNextRender(
-          () => {
-            if (target.isConnected) return;
-            const next = this.nextRowTestId
-              ? document.querySelector<HTMLElement>(`[data-testid="${this.nextRowTestId}"] button`)
-              : null;
-            const section =
-              document.querySelector<HTMLElement>('[data-testid="sessions-list-sessions-toggle"] button') ??
-              document.querySelector<HTMLElement>('[data-testid="sessions-list-pinned-toggle"] button');
-            (next ?? section)?.focus();
-          },
-          { injector: this.injector }
-        )
-      );
+      const busy = this.store.deleteBusy();
+      untracked(() => this.syncFocus(request, busy));
     });
   }
 
-  /** Remembers the focused row button and the row that follows its row. */
-  private rememberFocusTarget(): void {
-    const active = document.activeElement as HTMLElement | null;
-    this.returnTarget = active;
-    this.nextRowTestId = null;
-    const row = active?.closest<HTMLElement>("ngx-decaf-harness-workspaces-row");
-    const next = row?.nextElementSibling as HTMLElement | null;
-    const nextTestId = next?.querySelector<HTMLElement>('[data-testid^="sessions-list-session-"]')?.getAttribute("data-testid");
-    if (nextTestId) this.nextRowTestId = nextTestId;
+  /** Sends the confirmation; a second click of a double click is ignored after the 409 closes the act. */
+  protected handleConfirm(event: unknown): void {
+    const detail = (event as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "number" && detail > 1) return;
+    this.store.confirmDeleteDialog();
+  }
+
+  /** Moves the focus for the three changes the question makes: open, 409 and busy end. */
+  private syncFocus(request: IHarnessSessionDeleteRequest | null, busy: boolean): void {
+    const previous = this.lastRequest;
+    const wasBusy = this.busyBefore;
+    this.lastRequest = request;
+    this.busyBefore = busy;
+    if (!request) {
+      this.busyFocus = null;
+      return;
+    }
+    // On opening the modal puts the focus on Cancel through `data-modal-autofocus`.
+    if (!previous) return;
+    if (request !== previous) {
+      this.busyFocus = null;
+      this.focusAfterRender(() => this.focusTestId("sessions-list-delete-cancel"));
+      return;
+    }
+    if (busy && !wasBusy) {
+      const active = document.activeElement as HTMLElement | null;
+      this.busyFocus =
+        active && active !== document.body && this.host.nativeElement.contains(active)
+          ? active
+          : null;
+      return;
+    }
+    if (wasBusy && !busy) {
+      const target = this.busyFocus;
+      this.busyFocus = null;
+      this.focusAfterRender(() => {
+        const dialog = this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]');
+        const active = document.activeElement as HTMLElement | null;
+        if (dialog && active && dialog.contains(active)) return;
+        if (target?.isConnected && !(target as HTMLButtonElement).disabled) target.focus();
+        else this.focusTestId("sessions-list-delete-cancel");
+      });
+    }
+  }
+
+  /** Focuses the inner control of one of the question's buttons after the next render. */
+  private focusAfterRender(apply: () => void): void {
+    afterNextRender(apply, { injector: this.injector });
+  }
+
+  /** Focuses the inner control of one of the question's buttons now. */
+  private focusTestId(testId: string): void {
+    const host = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>("[data-testid]")).find(
+      (element) => element.getAttribute("data-testid") === testId
+    );
+    (host?.matches("button") ? host : host?.querySelector<HTMLElement>("button"))?.focus();
   }
 }

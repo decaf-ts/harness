@@ -45,12 +45,17 @@
       color="danger"
       data-testid="sessions-list-delete-confirm"
       [disabled]="store.deleteBusy()"
-      (clickEvent)="store.confirmDeleteDialog()"
+      (clickEvent)="handleConfirm($event)"
     >
       @if (store.deleteBusy()) {
         <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
       }
-      {{ 'harness.sessionsList.delete.confirm.action' | translate }}
+      {{
+        (store.deleteDialog()?.stopActivity
+          ? 'harness.sessionsList.delete.confirm.actionStop'
+          : 'harness.sessionsList.delete.confirm.action'
+        ) | translate
+      }}
     </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>

@@ -615,13 +615,18 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
   the focus; a searchable menu keeps the letter for its field. Rename opens a
   small question with the present title selected (Enter saves, Escape leaves);
   Fork opens the new conversation; Export saves the session archive as `/export`
-  does; Delete asks first, names the conversation, says it cannot be undone and
-  what stops (the archive lines), keeps Cancel first and, when work still runs,
-  shows what runs and takes a second press to stop and delete. An unread
-  conversation shows a dot in place of the state while idle and its title in
-  weight; opening it marks it as read. Pins and unread marks come from
-  `GET /workspaces/baseline` and update every page through the `session-marks`
-  notice; a deleted conversation leaves every list at once (`session-deleted`).
+  does; Delete asks first, names the conversation, says it cannot be undone,
+  that its files, attachments and unsent text go with it and what stops (the
+  archive lines), keeps Cancel first and, when work still runs, shows what runs,
+  moves the focus to Cancel and takes a new press to stop and delete (the second
+  click of a double click never counts). One focus helper gives the focus after
+  a row moves or leaves. An unread conversation shows a dot in place of the state
+  while idle and its title in weight; opening it marks it as read. Pins and unread
+  marks come from `GET /workspaces/baseline` and update every page through the
+  `session-marks` notice; a conversation that is gone goes through one path
+  (`forgetDeletedSession`: the notice, the list's delete answer and a `404` of the
+  open conversation when the connection comes back), and a `session-title` notice
+  updates the list and the open tab at once.
 - **Providers (API).** Configure providers through `POST /providers` /
   `PUT /providers/:id` (and `PUT /providers/default`). A raw `apiKey` is
   accepted once, encrypted server-side through the secret store, and never

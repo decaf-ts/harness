@@ -89,7 +89,8 @@
         "export": "Exportar",
         "delete": "Excluir",
         "unread": "Não lida",
-        "forkFailed": "Não foi possível bifurcar a conversa."
+        "forkFailed": "Não foi possível bifurcar a conversa.",
+        "noWorkspace": "Esta conversa não tem um workspace para abrir."
       },
       "rename": {
         "title": "Renomear conversa",
@@ -100,10 +101,11 @@
       "delete": {
         "confirm": {
           "title": "Excluir esta conversa definitivamente?",
-          "description": "“{title}” será excluída definitivamente. Não dá para desfazer, e os arquivos e anexos dela vão junto. As bifurcações dela ficam. Arquivar guarda a conversa e Exportar salva uma cópia: os dois estão no menu acima.",
+          "description": "“{title}” será excluída definitivamente. Não dá para desfazer, e os arquivos, anexos e o que foi digitado aqui e não enviado vão junto. As bifurcações dela ficam. Arquivar guarda a conversa e Exportar salva uma cópia.",
           "action": "Excluir definitivamente",
+          "actionStop": "Parar o trabalho e excluir",
           "pending": "Excluindo…",
-          "running": "Ainda há trabalho em andamento. Escolha Excluir definitivamente novamente para pará-lo primeiro."
+          "running": "Ainda há trabalho em andamento. Escolha Parar o trabalho e excluir para pará-lo primeiro."
         }
       }
     }

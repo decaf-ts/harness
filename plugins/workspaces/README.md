@@ -38,7 +38,9 @@ and branch coordination live outside it.
   list at once; the state is one store for each list (`src/ui/services/session-list.store.ts`), loaded from
   `GET /workspaces/baseline` (workspaces with activity, pins and unread marks) and `GET /sessions`. `session-marks`
   re-reads the marks once for a burst of notices, `session-deleted` removes the row for good and `session-removed`
-  stays an archive.
+  stays an archive. A conversation that is gone goes through one path in `WorkspaceService`
+  (`forgetDeletedSession`): the notice, the list's `sessionDeleted` answer and a `404` of the open conversation
+  when the connection comes back; a `session-title` notice updates the list and the open tab at once.
 - **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state),
   the top bar host and its tab bar, the bottom part and the new-workspace dialog, the approval selector, and the lists of
   workspaces on the Home page with their card. The undrawn `harness-workspaces-page` and `harness-workspace-session`

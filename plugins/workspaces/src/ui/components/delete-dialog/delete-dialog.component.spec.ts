@@ -192,4 +192,60 @@ describe("DcfHarnessWorkspacesDeleteDialogComponent", () => {
     fixture.componentInstance.store.dismissDeleteDialog();
     expect(fixture.componentInstance.store.deleteDialog()).not.toBeNull();
   });
+
+  it("after a 409 asks for a new act: focuses Cancel, ignores the second click of a double click and says it stops the work", async () => {
+    const answer = new Subject<{ sessionId: string; removed: string[] }>();
+    api.deleteSession
+      .mockReturnValueOnce(answer.asObservable())
+      .mockReturnValueOnce(of({ sessionId: "s1", removed: ["s1"] }));
+    const fixture = mount();
+    await open(fixture, []);
+    const confirm = find(fixture, "sessions-list-delete-confirm")!.querySelector("button")!;
+    confirm.focus();
+    confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    fixture.detectChanges();
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    answer.error({
+      status: 409,
+      error: { code: "WORKSPACE_SESSION_ACTIVE", activity: [{ kind: "turn" }] },
+    });
+    fixture.detectChanges();
+    await settle(fixture);
+    await settle(fixture);
+    expect(document.activeElement).toBe(find(fixture, "sessions-list-delete-cancel")!.querySelector("button"));
+    expect(normalize(find(fixture, "sessions-list-delete-confirm")!.textContent)).toContain(
+      "harness.sessionsList.delete.confirm.actionStop"
+    );
+    confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 2 }));
+    fixture.detectChanges();
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    fixture.detectChanges();
+    expect(api.deleteSession).toHaveBeenLastCalledWith("s1", { stopActivity: true });
+  });
+
+  it("gives the focus back inside the question after a refusal dropped it", async () => {
+    const pending = new Subject<never>();
+    api.deleteSession.mockReturnValueOnce(pending.asObservable());
+    const fixture = mount();
+    await open(fixture);
+    const confirm = find(fixture, "sessions-list-delete-confirm")!.querySelector("button")!;
+    confirm.focus();
+    confirm.click();
+    fixture.detectChanges();
+    expect(confirm.disabled).toBe(true);
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    try {
+      outside.focus();
+      expect(document.activeElement).toBe(outside);
+      pending.error({ status: 500, error: "delete failed" });
+      fixture.detectChanges();
+      await settle(fixture);
+      await settle(fixture);
+      expect(document.activeElement).toBe(confirm);
+    } finally {
+      outside.remove();
+    }
+  });
 });

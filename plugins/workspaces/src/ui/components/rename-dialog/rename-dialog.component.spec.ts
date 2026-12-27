@@ -188,4 +188,29 @@ describe("DcfHarnessWorkspacesRenameDialogComponent", () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.store.renameDialog()).toBeNull();
   });
+
+  it("gives the focus back to the field after a refusal dropped it", async () => {
+    const pending = new Subject<{ sessionId: string; title: string }>();
+    api.renameSession.mockReturnValueOnce(pending.asObservable());
+    const fixture = mount();
+    const input = await open(fixture);
+    input.value = "New title";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(input.disabled).toBe(true);
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    try {
+      outside.focus();
+      expect(document.activeElement).toBe(outside);
+      pending.error({ status: 500, error: "nope" });
+      fixture.detectChanges();
+      await settle(fixture);
+      await settle(fixture);
+      expect(document.activeElement).toBe(input);
+    } finally {
+      outside.remove();
+    }
+  });
 });
