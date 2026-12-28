@@ -114,7 +114,7 @@ menu, menu de contexto, menu de linha, lista de ações, submenu, context menu, 
 
 - The caller owns `open`: set it back on `closeEvent`.
 - Row `id` values must be unique within the menu.
-- `selectEvent` runs before `closeEvent`; `actionEvent` keeps the menu open.
+- `closeEvent` comes before `selectEvent`; clear the caller's row only after handling the selected one. `actionEvent` keeps the menu open.
 - A searchable menu keeps the typed letters; do not add your own key handler in front of it.
 
 ## Accessibility

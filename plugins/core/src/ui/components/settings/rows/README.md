@@ -45,7 +45,7 @@ lista de configurações, lista infinita, lista paginada, linhas de configuraç�
 ```html
 <ngx-decaf-harness-settings-rows #list [rows]="rows()">
   @for (row of rows() | slice: 0 : list.count(); track row.id) {
-    <div role="listitem"><ngx-decaf-harness-settings-item label="row.label" /></div>
+    <div role="listitem"><ngx-decaf-harness-settings-item [label]="row.label" /></div>
   }
 </ngx-decaf-harness-settings-rows>
 ```
@@ -59,10 +59,11 @@ lista de configurações, lista infinita, lista paginada, linhas de configuraç�
 
 ## Accessibility
 
-**Built in:** the list is a `role="list"` whose rows must be `role="listitem"`, the scroll box is
-the `ion-content-scroll-host` the library infinite scroll listens to, and `showAll()` draws every
-row when a keyboard user cannot reach them by scrolling. **You must provide:** the
-`role="listitem"` on every row and the translated text of the rows.
+**Built in:** the list is a `role="list"` whose rows must be `role="listitem"`, and the scroll box is
+the `ion-content-scroll-host` the library infinite scroll listens to. `showAll()` is a public method
+that turns off `loadMoreData` and draws every row, such as after adding one at the end; callers decide
+when to use it. **You must provide:** the `role="listitem"` on every row and the translated text of
+the rows.
 
 ## API
 

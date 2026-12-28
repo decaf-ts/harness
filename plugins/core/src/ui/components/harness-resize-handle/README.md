@@ -50,14 +50,14 @@ redimensionar, divisor, barra de redimensionamento, puxador, resize, splitter, d
 
 - Save on `commitEvent`, not on `value`, so a drag stores once.
 - Place the handle inside a `relative` parent on the edge it moves; a `corner` handle moves both axes.
-- Use `scale="2"` for a centred region, since the handle moves half the pointer distance.
+- Use `[scale]="2"` for a centred region, since the handle moves half the pointer distance.
 - Give `label` already translated text.
 
 ## Accessibility
 
 **Built in:** `role="separator"`, `tabindex="0"`, `aria-orientation`, `aria-valuenow`,
 `aria-valuemin`, `aria-valuemax`, `aria-valuetext` for a corner handle and an `aria-label` from
-`label`; the arrows step by `step` (Shift larger), Home and End go to the bounds. **You must
+`label`; the arrows step by `step`, Home and End go to the bounds. **You must
 provide:** a translated `label` and its bounds (`min`, `max`).
 
 ## API

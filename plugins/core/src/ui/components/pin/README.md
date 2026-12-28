@@ -32,7 +32,7 @@ PIN, senha numérica, código de acesso, pin input, passcode, change pin
 
 - A text password: the library `ngx-decaf-input` with `type="password"`.
 - The full 401 approval flow: `ngx-decaf-harness-approval-question`.
-- Saving the PIN to the server: the host owns the call through `check`.
+- Saving the PIN to the server: the host owns the call; `check` only verifies the current PIN, and the host saves the new one on `completeEvent`.
 
 ## Example
 
@@ -43,16 +43,17 @@ PIN, senha numérica, código de acesso, pin input, passcode, change pin
 ## Common mistakes
 
 - In `input` mode the host reads `pin.value()`; `completeEvent` is for `change` mode.
-- `length="0"` means the length is unknown and falls back to a password field.
+- `[length]="0"` means the length is unknown and falls back to a password field.
 - In `change`, the new PIN page opens only after `check` accepted the current one; a refusal or a host `error` empties the boxes.
 - Pass `label` as a translation key; it names the asked field.
 
 ## Accessibility
 
 **Built in:** the boxes are the library PIN component with its intro and confirm texts; the
-unknown-length fallback is a password input with a label and a Continue button; a refusal or host
-error renders in `role="alert"`. **You must provide:** a translated `label`, the `length` when it is
-known, and in `change` mode a `check` callback that rejects with status 401 or 429.
+unknown-length fallback is a password input with a label; the Continue button exists only on the
+`current` page of `change` (in `input` the host reads `value()`); a refusal or host error renders in
+`role="alert"`. **You must provide:** a translated `label`, the `length` when it is known, and in
+`change` mode a `check` callback that rejects with status 401 or 429.
 
 ## API
 
