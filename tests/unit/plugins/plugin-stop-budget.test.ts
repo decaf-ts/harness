@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PLUGIN_STOP_BUDGET_MS,
   PLUGIN_SWITCH_ANSWER_MS,
@@ -96,7 +96,7 @@ describe("plugin stop budget and interactive switch limit", () => {
     const elapsed = Date.now() - started;
 
     expect(status.enabled).toBe(false);
-    expect(status.state).toBe("inactive");
+    expect(status.state).toBe("ending");
     expect(elapsed).toBeLessThan(PLUGIN_SWITCH_ANSWER_MS + 1000);
     expect(status.unwindErrors?.some((entry) => entry.label === "hung")).toBe(true);
   });
@@ -178,6 +178,165 @@ describe("plugin stop budget and interactive switch limit", () => {
     expect(state.started).toContain("slow");
     const slow = (await loader.status()).find((entry) => entry.name === "a-slow-plugin");
     expect(slow?.enabled).toBe(false);
-    expect(slow?.state).toBe("inactive");
+    expect(slow?.state).toBe("ending");
+  });
+
+  it("waits for an old detached stop to settle before registering a second instance", async () => {
+    const root = join(tmpdir(), `harness-plugin-reenable-${randomUUID()}`);
+    roots.push(root);
+    const pluginsRoot = join(root, "plugins");
+    await mkdir(pluginsRoot, { recursive: true });
+    const stateKey = `__pluginReenable_${randomUUID()}`;
+    keys.push(stateKey);
+    const state = {
+      registrations: 0,
+      disposeStarts: 0,
+      disposeEnds: 0,
+      events: [] as string[],
+    };
+    (globalThis as Record<string, any>)[stateKey] = state;
+    await writePlugin(
+      pluginsRoot,
+      "slow-reenable-plugin",
+      "slow-reenable",
+      stateKey,
+      `export const bundles = [{
+  name: "slow-reenable",
+  register(ctx) {
+    state.registrations += 1;
+    state.events.push(\`register#\${state.registrations}\`);
+    ctx.effect(async () => {
+      state.disposeStarts += 1;
+      state.events.push(\`disposeStart#\${state.disposeStarts}\`);
+      await new Promise((resolve) => setTimeout(resolve, 2300));
+      state.disposeEnds += 1;
+      state.events.push(\`disposeEnd#\${state.disposeEnds}\`);
+    }, { label: "slow-cleanup", group: "slow" });
+  },
+}];`
+    );
+    const loader = new PluginLoaderService();
+    loader.initialize({ roots: [pluginsRoot], installRoot: pluginsRoot, enabled: [] }, makeFactory());
+    await loader.status();
+    await loader.enable("slow-reenable-plugin");
+
+    const off = await loader.setEnabled("slow-reenable-plugin", false);
+    expect(off.enabled).toBe(false);
+
+    const started = Date.now();
+    const on = await loader.setEnabled("slow-reenable-plugin", true);
+    const elapsed = Date.now() - started;
+
+    expect(on.enabled).toBe(true);
+    expect(on.state).toBe("active");
+    expect(elapsed).toBeLessThan(PLUGIN_SWITCH_ANSWER_MS + 750);
+    expect(state.disposeEnds).toBe(1);
+    expect(state.events.indexOf("register#2")).toBeGreaterThan(
+      state.events.indexOf("disposeEnd#1")
+    );
+    expect(off.state).toBe("ending");
+  });
+
+  it("answers a re-enable within the switch limit when the old stop never ends", async () => {
+    const root = join(tmpdir(), `harness-plugin-reenable-hung-${randomUUID()}`);
+    roots.push(root);
+    const pluginsRoot = join(root, "plugins");
+    await mkdir(pluginsRoot, { recursive: true });
+    const stateKey = `__pluginReenableHung_${randomUUID()}`;
+    keys.push(stateKey);
+    const state = { registrations: 0 };
+    (globalThis as Record<string, any>)[stateKey] = state;
+    await writePlugin(
+      pluginsRoot,
+      "hung-reenable-plugin",
+      "hung-reenable",
+      stateKey,
+      `export const bundles = [{
+  name: "hung-reenable",
+  register(ctx) {
+    state.registrations += 1;
+    ctx.effect(() => new Promise(() => undefined), { label: "hung-cleanup", group: "slow" });
+  },
+}];`
+    );
+    const loader = new PluginLoaderService();
+    loader.initialize({ roots: [pluginsRoot], installRoot: pluginsRoot, enabled: [] }, makeFactory());
+    await loader.status();
+    await loader.enable("hung-reenable-plugin");
+    const off = await loader.setEnabled("hung-reenable-plugin", false);
+
+    const started = Date.now();
+    const failure = await loader
+      .setEnabled("hung-reenable-plugin", true)
+      .catch((error: unknown) => error);
+    const elapsed = Date.now() - started;
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(elapsed).toBeLessThan(PLUGIN_SWITCH_ANSWER_MS + 750);
+    expect(state.registrations).toBe(1);
+    const after = (await loader.status()).find(
+      (entry) => entry.name === "hung-reenable-plugin"
+    );
+    expect(after?.enabled).toBe(false);
+    expect(after?.state).toBe("ending");
+    expect(off.state).toBe("ending");
+  });
+
+  it("logs a late rejection of a detached disposer instead of swallowing it", async () => {
+    const root = join(tmpdir(), `harness-plugin-late-reject-${randomUUID()}`);
+    roots.push(root);
+    const pluginsRoot = join(root, "plugins");
+    await mkdir(pluginsRoot, { recursive: true });
+    const stateKey = `__pluginLateReject_${randomUUID()}`;
+    keys.push(stateKey);
+    const state = { rejected: false };
+    (globalThis as Record<string, any>)[stateKey] = state;
+    await writePlugin(
+      pluginsRoot,
+      "late-reject-plugin",
+      "late-reject",
+      stateKey,
+      `export const bundles = [{
+  name: "late-reject",
+  register(ctx) {
+    ctx.effect(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2300));
+      state.rejected = true;
+      throw new Error("late-cleanup-failed");
+    }, { label: "late-reject", group: "slow" });
+  },
+}];`
+    );
+    const loader = new PluginLoaderService();
+    loader.initialize({ roots: [pluginsRoot], installRoot: pluginsRoot, enabled: [] }, makeFactory());
+    await loader.status();
+    await loader.enable("late-reject-plugin");
+
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      lines.push(args.map((arg) => (typeof arg === "string" ? arg : String(arg))).join(" "));
+    });
+    let off: Awaited<ReturnType<PluginLoaderService["setEnabled"]>>;
+    try {
+      off = await loader.setEnabled("late-reject-plugin", false);
+      const deadline = Date.now() + 1500;
+      while (!state.rejected && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(state.rejected).toBe(true);
+    expect(lines.join("\n")).toContain("late-cleanup-failed");
+    const after = (await loader.status()).find(
+      (entry) => entry.name === "late-reject-plugin"
+    );
+    expect(after?.unwindErrors?.some((entry) => entry.message.includes("late-cleanup-failed"))).toBe(
+      true
+    );
+    expect(after?.state).toBe("inactive");
+    expect(off.state).toBe("ending");
   });
 });

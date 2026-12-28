@@ -2775,7 +2775,20 @@ export async function bootstrapHarnessServer(
             try {
               void Promise.resolve()
                 .then(() => disposer())
-                .catch(() => undefined);
+                .catch((error: unknown) => {
+                  try {
+                    const detail = redactSecrets(describeError(error));
+                    log.error(
+                      `Harness bundle effect failed after detach: ${detail}`,
+                      new HarnessError(
+                        `Bundle unwind failed after detach: ${detail}`,
+                        "BundleUnloadError"
+                      )
+                    );
+                  } catch {
+                    // Diagnostic failures must never stop shutdown.
+                  }
+                });
             } catch {
               // A synchronous throw from a detached disposer is ignored too.
             }

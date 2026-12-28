@@ -264,7 +264,7 @@ export interface BundleContext extends HarnessServerSurface {
    * Effects unwind in reverse registration order when the plugin is disabled,
    * removed, updated, pruned, or fails activation, and the loader awaits each
    * disposer (bounded by `PluginLoaderConfig.effectDisposeTimeoutMs`, default
-   * 30000ms) before continuing with the next one. A throwing, rejecting, or
+   * 8000ms) before continuing with the next one. A throwing, rejecting, or
    * timed-out disposer is logged once and recorded in
    * {@link PluginStatus.unwindErrors} without blocking the remaining effects.
    * Optional `label` and `group` metadata feed {@link PluginStatus.effects} and
@@ -283,7 +283,7 @@ export interface BundleContext extends HarnessServerSurface {
  * {@link BundleContext.effect}. Disposers run in reverse registration order
  * when their plugin is disabled, removed, updated, pruned, or fails
  * activation, and the loader awaits any returned promise (bounded by
- * `PluginLoaderConfig.effectDisposeTimeoutMs`, default 30000ms) before running
+ * `PluginLoaderConfig.effectDisposeTimeoutMs`, default 8000ms) before running
  * the next disposer. A timeout is treated as a disposer failure. A synchronous
  * `() => void` disposer remains assignable.
  * @typedef {function(): (void|Promise<void>)} EffectDisposer
@@ -494,10 +494,18 @@ export interface ManifestCompatibility {
 
 /**
  * @description Lifecycle state of a loaded plugin entry
+ * @summary `ending` means the plugin is off or stopped while a detached
+ * disposer from its last unwind is still running; it returns to `inactive` or
+ * `pending` once that work settles.
  * @typedef PluginRuntimeState
  * @category Plugins
  */
-export type PluginRuntimeState = "inactive" | "pending" | "active" | "failed";
+export type PluginRuntimeState =
+  | "inactive"
+  | "pending"
+  | "active"
+  | "failed"
+  | "ending";
 
 /**
  * @description Plugin manifest block as read from `package.json`

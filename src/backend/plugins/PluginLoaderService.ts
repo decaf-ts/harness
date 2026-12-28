@@ -299,7 +299,7 @@ export interface PluginLoaderConfig {
    * Maximum time in milliseconds to await a single plugin effect disposer
    * during activation rollback, disable, removal, update, or discovery prune
    * before recording a timeout in {@link PluginStatus.unwindErrors} and
-   * continuing with the remaining effects. Defaults to 30000. Set to `0`,
+   * continuing with the remaining effects. Defaults to 8000. Set to `0`,
    * `Infinity`, or any non-positive/non-finite value to wait indefinitely.
    */
   effectDisposeTimeoutMs?: number;
@@ -414,6 +414,8 @@ interface LoadedPlugin {
   requiresRestart?: boolean;
   restartReason?: string;
   unwindErrors?: PluginUnwindFailure[];
+  /** Detached disposers from the last unwind that are still running. */
+  pendingStops: PendingStop[];
   configHandlers: PluginConfigChangeHandler[];
 }
 
@@ -560,6 +562,12 @@ const PROCESS_OWNER_PLUGINS = new Set([
 interface UnwindOptions {
   /** Absolute epoch milliseconds after which disposal stops waiting. */
   deadline?: number;
+}
+
+interface PendingStop {
+  label?: string;
+  group?: string;
+  promise: Promise<void>;
 }
 
 const NPM_PACKAGE_NAME_PATTERN =
@@ -1705,6 +1713,7 @@ function newLoadedPlugin(plugin: InstalledPlugin): LoadedPlugin {
     enabled: false,
     desired: false,
     state: "inactive",
+    pendingStops: [],
     configHandlers: [],
   };
 }
@@ -1779,7 +1788,7 @@ function requirePluginModule(
  * serialized per plugin; disabling, removing, updating, or pruning unwinds
  * every effect in reverse order, awaiting each sync or async disposer with a
  * per-disposer timeout (`PluginLoaderConfig.effectDisposeTimeoutMs`, default
- * 30000ms; `0`/`Infinity` waits indefinitely) and marking the plugin
+ * 8000ms; `0`/`Infinity` waits indefinitely) and marking the plugin
  * non-routable through {@link isEnabled} while a disable transition is in
  * flight. Disposer timeouts and failures are logged once and surfaced through
  * {@link PluginStatus.unwindErrors} without skipping the remaining effects;
@@ -2362,7 +2371,7 @@ export class PluginLoaderService extends Service {
         current.enabled = false;
         current.trusted = false;
         current.transition = undefined;
-        current.state = "pending";
+        current.state = current.pendingStops.length ? "ending" : "pending";
         current.desired = true;
       }
       },
@@ -2799,6 +2808,18 @@ export class PluginLoaderService extends Service {
     return this.withLifecycleLock(name, async () => {
       const entry = await this.entry(name, ...args);
       if (entry.enabled) return this.toStatus(entry);
+      if (entry.pendingStops.length > 0) {
+        const settled = await this.waitForPendingStops(
+          entry,
+          Date.now() + PLUGIN_SWITCH_ANSWER_MS
+        );
+        if (!settled) {
+          log.warn(
+            `Plugin "${name}" is still ending its previous effects; leaving it off`
+          );
+          return this.toStatus(entry);
+        }
+      }
       if (!this.isTrustedForActivation(entry, mode)) {
         entry.enabled = false;
         entry.desired = false;
@@ -3116,7 +3137,7 @@ export class PluginLoaderService extends Service {
         entry.enabled = false;
         entry.trusted = false;
         entry.transition = undefined;
-        entry.state = "inactive";
+        entry.state = entry.pendingStops.length ? "ending" : "inactive";
         entry.missingDependencies = undefined;
         entry.missingServices = undefined;
       }
@@ -3763,6 +3784,9 @@ export class PluginLoaderService extends Service {
           if (entry && heldState) Object.assign(entry, heldState);
           const waits = [...(status.missingDependencies ?? []), ...(status.missingServices ?? [])];
           if (!enabled) throw refusal(plugin, "it is still on");
+          if (status.state === "ending" || (entry?.pendingStops.length ?? 0) > 0) {
+            throw refusal(plugin, "it is still ending its previous stop");
+          }
           if (this.isUninstalled(plugin)) {
             throw refusal(plugin, "it is not installed", PluginNotInstalledError);
           }
@@ -5624,7 +5648,7 @@ export class PluginLoaderService extends Service {
   /**
    * @description Resolves the per-disposer effect timeout
    * @summary Returns the configured `PluginLoaderConfig.effectDisposeTimeoutMs`
-   * when provided, otherwise the 30000ms default. Non-finite values and values
+   * when provided, otherwise the 8000ms default (`PLUGIN_STOP_BUDGET_MS`). Non-finite values and values
    * at or below zero signal the caller to await disposers indefinitely.
    * @return {number} Timeout in milliseconds, or a non-positive/non-finite value for no bound.
    */
@@ -5641,13 +5665,17 @@ export class PluginLoaderService extends Service {
    * {@link effectDisposeTimeoutMs} milliseconds and clears the timer once the
    * disposer settles. A non-positive or non-finite timeout awaits the disposer
    * indefinitely. A timeout rejects with an `Error` that {@link runEffectStack}
-   * records as a {@link PluginUnwindFailure}.
+   * records as a {@link PluginUnwindFailure}; `onTimeout` receives the still
+   * running disposal promise so the caller can track and log its settlement.
    * @param {EffectRecord} record - Effect record whose `dispose` callback is awaited.
+   * @param {number} [timeoutOverride] - Explicit timeout in milliseconds.
+   * @param {function(Promise<void>): void} [onTimeout] - Called with the detached disposal promise when the timeout wins.
    * @return {Promise<void>} Resolves when the disposer settles; rejects on disposer error or timeout.
    */
   private async disposeWithTimeout(
     record: EffectRecord,
-    timeoutOverride?: number
+    timeoutOverride?: number,
+    onTimeout?: (pending: Promise<void>) => void
   ): Promise<void> {
     const configured =
       timeoutOverride === undefined
@@ -5657,22 +5685,100 @@ export class PluginLoaderService extends Service {
       await record.dispose();
       return;
     }
+    const disposal = Promise.resolve().then(() => record.dispose());
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        Promise.resolve().then(() => record.dispose()),
+        disposal,
         new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(
-            () =>
-              reject(new Error(`Disposer timed out after ${configured}ms`)),
-            configured
-          );
+          timer = setTimeout(() => {
+            try {
+              if (onTimeout) onTimeout(disposal);
+              else void disposal.catch(() => undefined);
+            } catch {
+              void disposal.catch(() => undefined);
+            }
+            reject(new Error(`Disposer timed out after ${configured}ms`));
+          }, configured);
           (timer as { unref?: () => void }).unref?.();
         }),
       ]);
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  private async waitForPendingStops(
+    entry: LoadedPlugin,
+    deadline: number
+  ): Promise<boolean> {
+    while (entry.pendingStops.length > 0) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const waiting = Promise.all(
+        entry.pendingStops.map((stop) => stop.promise)
+      ).then(() => true);
+      const timedOut = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), remaining);
+        (timer as { unref?: () => void }).unref?.();
+      });
+      const settled = await Promise.race([waiting, timedOut]);
+      if (timer) clearTimeout(timer);
+      if (!settled) return entry.pendingStops.length === 0;
+    }
+    return true;
+  }
+
+  private trackDetachedStop(
+    record: EffectRecord,
+    disposePromise: Promise<void>,
+    entry: LoadedPlugin,
+    log: { error: (message: string, error: unknown) => void },
+    phase: "in-flight" | "registered"
+  ): void {
+    const label = sanitizeDiagnostic(record.label, MAX_EFFECT_LABEL_CHARS);
+    const group = sanitizeDiagnostic(record.group, MAX_EFFECT_LABEL_CHARS);
+    const pending: PendingStop = {
+      ...(label !== undefined ? { label } : {}),
+      ...(group !== undefined ? { group } : {}),
+      promise: Promise.resolve(),
+    };
+    pending.promise = disposePromise
+      .then(
+        () => undefined,
+        (error) => {
+          try {
+            const message =
+              sanitizeDiagnostic(
+                describeError(error),
+                MAX_UNWIND_MESSAGE_CHARS
+              ) ?? "Unknown error";
+            entry.unwindErrors = [
+              ...(entry.unwindErrors ?? []),
+              { ...(label !== undefined ? { label } : {}), message },
+            ];
+            const context = `Failed to unwind ${phase} effect${
+              label ? ` "${label}"` : ""
+            } of plugin "${entry.plugin.name}" after detach: ${message}`;
+            log.error(context, new HarnessError(context, "PluginUnloadError"));
+          } catch {
+            // Diagnostic failures must never escape a detached disposer.
+          }
+        }
+      )
+      .finally(() => {
+        const index = entry.pendingStops.indexOf(pending);
+        if (index >= 0) entry.pendingStops.splice(index, 1);
+        if (
+          entry.pendingStops.length === 0 &&
+          !entry.enabled &&
+          entry.state === "ending"
+        ) {
+          entry.state = entry.desired ? "pending" : "inactive";
+        }
+      });
+    entry.pendingStops.push(pending);
   }
 
   /**
@@ -5713,12 +5819,11 @@ export class PluginLoaderService extends Service {
         if (remaining <= 0) {
           // Out of the shared stop budget: let the disposer run detached
           // so a process still begins ending, but stop waiting for it.
+          const disposal = Promise.resolve().then(() => record.dispose());
           try {
-            void Promise.resolve()
-              .then(() => record.dispose())
-              .catch(() => undefined);
+            this.trackDetachedStop(record, disposal, entry, log, phase);
           } catch {
-            // A synchronous throw from a detached disposer is ignored too.
+            void disposal.catch(() => undefined);
           }
           try {
             const label = sanitizeDiagnostic(
@@ -5740,7 +5845,9 @@ export class PluginLoaderService extends Service {
             : remaining;
       }
       try {
-        await this.disposeWithTimeout(record, timeoutMs);
+        await this.disposeWithTimeout(record, timeoutMs, (pending) => {
+          this.trackDetachedStop(record, pending, entry, log, phase);
+        });
       } catch (error) {
         try {
           const message =
