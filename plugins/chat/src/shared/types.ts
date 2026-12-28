@@ -592,6 +592,8 @@ export interface AgentChatSideChannelHandlers {
   onUserMessageStored?(messageId: string, durableId: string): void;
   /** Tri-state backend availability update. */
   onBackendAvailable?(available: boolean | null): void;
+  /** Demo-only side-channel event (workflow steps, approvals, tool cards, …). */
+  onDemoEvent?(event: AgentChatDemoEvent): void;
 }
 
 /** Reports to the caller once the server stores the sent user message or refuses it. */
@@ -751,10 +753,214 @@ export interface AgentChatKnowledgeBaseSource {
   remove?(entryId: string): Observable<void> | Promise<void>;
 }
 
+/** Severity level of a chat notification. */
+export type AgentChatNotificationSeverity = 'info' | 'success' | 'warning' | 'error';
+
+/** Toast-style notification rendered by the notification stack. */
+export interface AgentChatNotification {
+  /** Notification identifier. */
+  readonly id: string;
+  /** Severity driving the icon and tone. */
+  readonly severity?: AgentChatNotificationSeverity;
+  /** Optional notification title. */
+  readonly title?: string;
+  /** Notification body. */
+  readonly message: string;
+  /** Auto-dismiss delay; `0` keeps it open. */
+  readonly autoDismissMs?: number;
+  /** Label of the optional action. */
+  readonly actionLabel?: string;
+}
+
 /** Lifecycle state of a generic tool call rendered by `ngx-decaf-harness-chat-tool`. */
 export type AgentChatToolCallState =
   'input-streaming' | 'input-available' | 'output-available' | 'output-error' | 'output-denied';
 
+/** One order row rendered by the orders tool result card. */
+export interface AgentChatOrder {
+  /** Order identifier. */
+  readonly id: string;
+  /** Order display name. */
+  readonly name: string;
+  /** Optional ISO order date. */
+  readonly date?: string;
+  /** Optional product image URL. */
+  readonly imageUrl?: string;
+  /** Optional icon name. */
+  readonly icon?: string;
+  /** Optional order status label. */
+  readonly status?: string;
+}
+
+/** Shipping status driving the tracker timeline and its progress percentage. */
+export type AgentChatTrackerStatus = 'ordered' | 'shipped' | 'delivered' | 'cancelled';
+
+/** Lifecycle status shared by workflow and agent-network steps. */
+export type AgentChatWorkflowStepStatus = 'running' | 'success' | 'failed' | 'suspended' | 'waiting';
+
+/** One workflow step row rendered by `ngx-decaf-chat-workflow-status`. */
+export interface AgentChatWorkflowStep {
+  /** Step identifier. */
+  readonly id: string;
+  /** Step display name. */
+  readonly name: string;
+  /** Step lifecycle status. */
+  readonly status: AgentChatWorkflowStepStatus;
+  /** Optional step output payload. */
+  readonly output?: unknown;
+  /** Optional step error message. */
+  readonly error?: string;
+}
+
+/** Lifecycle status of an agent-network step. */
+export type AgentChatAgentStepStatus = AgentChatWorkflowStepStatus;
+
+/** One agent-network step rendered by `ngx-decaf-chat-agent-step`. */
+export interface AgentChatAgentStep {
+  /** Optional step identifier. */
+  readonly id?: string;
+  /** Step display name. */
+  readonly name: string;
+  /** Step lifecycle status. */
+  readonly status: AgentChatAgentStepStatus;
+  /** Optional step input payload. */
+  readonly input?: unknown;
+  /** Optional step output payload. */
+  readonly output?: unknown;
+  /** Optional step error message. */
+  readonly error?: string;
+}
+
+/** Data state of a weather result card. */
+export type AgentChatWeatherState = 'loading' | 'success' | 'error';
+
+/** Weather payload rendered by `ngx-decaf-chat-weather`. */
+export interface AgentChatWeather {
+  /** Forecast location. */
+  readonly location: string;
+  /** Optional condition text. */
+  readonly condition?: string;
+  /** High temperature in `unit`. */
+  readonly high: number;
+  /** Low temperature in `unit`. */
+  readonly low: number;
+  /** Temperature unit suffix. */
+  readonly unit?: string;
+  /** Whether the forecast is for the night. */
+  readonly night?: boolean;
+  /** Data state of the card. */
+  readonly state?: AgentChatWeatherState;
+}
+
+/** Tool error surfaced inside a nested agent run snapshot. */
+export interface AgentChatNestedAgentToolError {
+  /** Optional tool call identifier. */
+  readonly id?: string;
+  /** Name of the failing tool. */
+  readonly toolName: string;
+  /** Failure message. */
+  readonly message: string;
+}
+
+/** Nested agent run snapshot rendered by `ngx-decaf-chat-nested-agent`. */
+export interface AgentChatNestedAgentSnapshot {
+  /** Nested run identifier. */
+  readonly runId?: string;
+  /** Nesting depth. */
+  readonly depth?: number;
+  /** Parent agent names, outermost first. */
+  readonly ancestry?: string[];
+  /** Streamed nested-agent text. */
+  readonly text?: string;
+  /** Whether the nested agent is still streaming. */
+  readonly streaming?: boolean;
+  /** Nested run lifecycle status. */
+  readonly status?: AgentChatWorkflowStepStatus;
+  /** Tool errors reported by the nested agent. */
+  readonly toolErrors?: AgentChatNestedAgentToolError[];
+}
+
+/** One custom data event consumed by `ngx-decaf-chat-progress` (latest wins). */
+export interface AgentChatProgressEvent {
+  /** Optional event identifier. */
+  readonly id?: string;
+  /** Human-readable progress label. */
+  readonly label?: string;
+  /** i18n key for the progress label. */
+  readonly labelKey?: string;
+  /** Completed units. */
+  readonly value?: number;
+  /** Total units. */
+  readonly total?: number;
+  /** Whether the operation finished. */
+  readonly done?: boolean;
+  /** Optional progress detail message. */
+  readonly message?: string;
+}
+
 /** Approval decision states rendered by `ngx-decaf-chat-approval`. */
 export type AgentChatApprovalStatus = 'pending' | 'approved' | 'rejected';
 
+/**
+ * Demo-only side-channel event emitted by `AgentChatFakeTransport` alongside
+ * the canonical graph run envelopes. This is how the demo page drives the
+ * component families that are not part of a chat transcript (workflow status,
+ * progress, approvals, nested agents, and the specialized tool cards) without
+ * inventing a second backend contract.
+ */
+export type AgentChatDemoEvent =
+  | {
+      /** Workflow step snapshot after a state transition. */
+      readonly kind: 'workflow-steps';
+      readonly steps: AgentChatWorkflowStep[];
+    }
+  | {
+      /** Agent-network step snapshot after a state transition. */
+      readonly kind: 'agent-step';
+      readonly step: AgentChatAgentStep;
+    }
+  | {
+      /** Nested-agent snapshot after a state transition. */
+      readonly kind: 'nested-agent';
+      readonly snapshot: AgentChatNestedAgentSnapshot;
+    }
+  | {
+      /** Latest custom data progress event. */
+      readonly kind: 'progress';
+      readonly event: AgentChatProgressEvent;
+    }
+  | {
+      /** Human-in-the-loop approval prompt. */
+      readonly kind: 'approval';
+      readonly status: AgentChatApprovalStatus;
+      readonly runId: string;
+      readonly payload?: unknown;
+      readonly toolName?: string;
+    }
+  | {
+      /** Orders tool result card payload. */
+      readonly kind: 'orders';
+      readonly orders: AgentChatOrder[];
+    }
+  | {
+      /** Shipment tracker tool result card payload. */
+      readonly kind: 'tracker';
+      readonly status: AgentChatTrackerStatus;
+      readonly progress: number;
+      readonly label?: string;
+      readonly description?: string;
+    }
+  | {
+      /** Weather tool result card payload. */
+      readonly kind: 'weather';
+      readonly weather: AgentChatWeather;
+    }
+  | {
+      /** Toast-style notification. */
+      readonly kind: 'notification';
+      readonly notification: AgentChatNotification;
+    }
+  | {
+      /** Clears every demo side-channel panel before a new scripted run. */
+      readonly kind: 'reset';
+    };
