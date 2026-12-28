@@ -83,7 +83,7 @@ export interface HarnessShortcuts {
   resetAll(): Promise<HarnessShortcutEditResult>;
   /** Bound keys of an action, for a row of a menu that shows them. */
   keysOf(id: string): readonly string[];
-  /** Whether a keyboard event is the current binding of an action (for handlers that stay). */
+  /** Whether a keyboard event is the current binding of an action (for handlers that stay); a row with an issue or a conflict never matches. */
   matches(id: string, event: KeyboardEvent): boolean;
   /** Id of the action whose current binding a keyboard event is, for the search by keys. */
   rowFor(event: KeyboardEvent): string | null;

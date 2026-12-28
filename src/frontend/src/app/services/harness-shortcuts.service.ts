@@ -173,10 +173,11 @@ export class HarnessShortcutsService implements HarnessShortcuts {
     return this.registry.catalog.getSnapshot().find((entry) => entry.id === id)?.keys ?? [];
   }
 
-  /** Whether a keyboard event is the current binding of an action. */
+  /** Whether a keyboard event is the current binding of an action; a row with an issue or a conflict never matches. */
   matches(id: string, event: KeyboardEvent): boolean {
     const row = this.registry.catalog.getSnapshot().find((entry) => entry.id === id);
-    return row?.binding ? this.matchesBinding(row.binding, event) : false;
+    if (!row || !row.binding || row.issue !== null || row.conflicts.length > 0) return false;
+    return this.matchesBinding(row.binding, event);
   }
 
   /** Whether a normalized binding is the gesture of a keyboard event. */
