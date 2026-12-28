@@ -1111,6 +1111,7 @@ export class RemoteService extends Service {
         body = {};
       }
       const settings = await this.currentSettings();
+      const wasEnabled = await this.codes().pinEnabled();
       try {
         const cookie = await this.codes().enterByPin(
           body?.pin,
@@ -1125,6 +1126,7 @@ export class RemoteService extends Service {
         writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
         this.notifyChanged();
       } catch (error: unknown) {
+        if (wasEnabled && (await this.codes().pinTurnedOff())) this.notifyChanged();
         const status = Number((error as { code?: number })?.code) || 400;
         writeJson(response, status, {
           statusCode: status,

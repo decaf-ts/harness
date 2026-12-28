@@ -10,9 +10,11 @@ Remote control of the harness of this computer from another device.
   is a device row closed to generated routes (`tokenHash` only, never the cookie); `services/RemoteDevicesService.ts` owns
   requests to enter, cookies and devices (the one `createDevice` place); `services/RemoteCodesService.ts` owns the one
   entry code, the chosen 4 to 12 digit entry PIN in the vault as a scrypt hash (`v2:` format; an earlier 10-digit
-  `10:` hash stays valid until changed and an 8-digit hash counts as off) and the wrong tries (10 wrong tries in a
-  row from everybody turn the PIN off, stored as `pinWrongs` in the settings row so a restart keeps the count; a
-  right PIN sets it to 0); `services/RemoteSettingsService.ts`
+  `10:` hash stays valid until changed and an 8-digit hash counts as off) and the wrong tries (a try is counted and stored
+  before the PIN is compared, one try at a time, so a store that refuses the write refuses the try without comparing; 10
+  wrong tries in a row from everybody turn the PIN off, stored as `pinWrongs` in the settings row so a restart keeps the
+  count; a right PIN sets it to 0; the sign-in route tells an open page when a refused try turned it off);
+  `services/RemoteSettingsService.ts`
   the settings row; `services/RemoteService.ts` the connection state, start/stop/restore, the sign-in routes and the
   QR/PIN owner routes, the Cloudflare tunnel token and download routes; `ways/way.ts` and `ways/child.ts` are the common
   contract and foreground child runner; `ways/TailscaleWay.ts` runs `tailscale serve` and `ways/CloudflareWay.ts` runs

@@ -1749,6 +1749,37 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
   });
 
+  it("S4 fix a refused PIN that turns itself off tells the open page", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const pin = "4821";
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin })).status).toBe(200);
+    const bus = Service.get<any>("harness-event-bus");
+    let told = 0;
+    const subscription = bus.observable("remote/changed").subscribe(() => {
+      told += 1;
+    });
+    process.env.FAKE_WHOIS_ECHO = "1";
+    try {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        expect(
+          (await entryCall(entryPort, "POST", "/sign-in/pin", {
+            body: { pin: "0000" },
+            headers: { "x-forwarded-for": `100.64.81.${attempt + 1}` },
+          })).status
+        ).toBe(401);
+      }
+    } finally {
+      delete process.env.FAKE_WHOIS_ECHO;
+      subscription.unsubscribe?.();
+    }
+    expect(told).toBeGreaterThan(0);
+    expect((await state()).pin).toBe(false);
+    expect((await state()).pinTurnedOff).toBe(true);
+    // Put the PIN state back to a clean off for the tests after this one.
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin })).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
+  });
+
   it("C32 entry code and PIN secrets stay out of state, logs and addresses", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const codes = Service.get<any>("harness-remote-codes");
@@ -1932,9 +1963,13 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(logText).not.toContain(token);
 
       // Saving another domain closes remote control at once and puts every device out.
+      expect((await mainJson("DELETE", "/remote/devices")).status).toBe(200);
+      const devices = Service.get<any>("harness-remote-devices");
+      await devices.createDevice("Phone", "cloudflare", "box.example.com", "owner");
       const beforeChange = await state();
       const deviceCount = (beforeChange.devices as unknown[]).length;
-      expect(deviceCount).toBeGreaterThanOrEqual(0);
+      expect(deviceCount).toBe(1);
+      expect((beforeChange.devices as Array<{ label: string }>)[0].label).toBe("Phone");
       const changed = await mainJson("PUT", "/remote/settings", { hostname: "other.example.com" });
       expect(changed.status).toBe(200);
       expect(changed.body.open).toBe(false);
@@ -1942,6 +1977,7 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(still.status).toBe("off");
       expect(still.address).toBeNull();
       expect(still.devices).toEqual([]);
+      expect(await devices.views()).toEqual([]);
       await mainJson("POST", "/remote/stop");
 
       // An error line shows no token and no long text.
