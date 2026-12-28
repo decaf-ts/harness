@@ -24,3 +24,67 @@ Keyboard: the arrows of its axis step, Home and End go to the bounds. The change
 region to the right or down, one on `start` or `top` to the left or up.
 
 Spec: ``resize-handle.component.spec.ts`.
+
+## When to use it
+
+The bar between two regions that resizes one of them by drag or keyboard: shell regions, the panes
+of the right panel and the diff preview. Place it inside a `relative` region, on the edge it moves.
+
+## Words
+
+redimensionar, divisor, barra de redimensionamento, puxador, resize, splitter, drag handle, resize bar
+
+## Not for
+
+- The split view of conversations: `DcfHarnessWorkspacesPanesComponent`.
+- A scrollable box: native overflow or the library scroll utilities.
+- A draggable dialog: the modal has its own resize.
+
+## Example
+
+```html
+<ngx-decaf-harness-resize-handle edge="end" label="Resize" [min]="200" [max]="600" [(value)]="width" (commitEvent)="save($event)" />
+```
+
+## Common mistakes
+
+- Save on `commitEvent`, not on `value`, so a drag stores once.
+- Place the handle inside a `relative` parent on the edge it moves; a `corner` handle moves both axes.
+- Use `scale="2"` for a centred region, since the handle moves half the pointer distance.
+- Give `label` already translated text.
+
+## Accessibility
+
+**Built in:** `role="separator"`, `tabindex="0"`, `aria-orientation`, `aria-valuenow`,
+`aria-valuemin`, `aria-valuemax`, `aria-valuetext` for a corner handle and an `aria-label` from
+`label`; the arrows step by `step` (Shift larger), Home and End go to the bounds. **You must
+provide:** a translated `label` and its bounds (`min`, `max`).
+
+## API
+
+<!-- api:start -->
+**Inputs**
+
+| Input | Type | Default | Required |
+| --- | --- | --- | --- |
+| `crossMax` | `number` | `Number.MAX_SAFE_INTEGER` | no |
+| `crossMin` | `number` | `0` | no |
+| `crossValue` | `number` | `0` | no |
+| `edge` | `ShellResizeEdge` | `"end"` | no |
+| `glow` | `boolean` | `false` | no |
+| `label` | `string` | `"Resize"` | no |
+| `max` | `number` | `Number.MAX_SAFE_INTEGER` | no |
+| `min` | `number` | `0` | no |
+| `scale` | `number` | `1` | no |
+| `step` | `number` | `16` | no |
+| `value` | `number` | `0` | no |
+
+**Outputs**
+
+| Output | Type |
+| --- | --- |
+| `commitEvent` | `number` |
+| `crossValueChange` | `number` |
+| `valueChange` | `number` |
+
+<!-- api:end -->

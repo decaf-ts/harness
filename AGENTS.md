@@ -404,6 +404,7 @@ and pass the same list to any delegated agent:
 | Skill | Use it to |
 |:--|:--|
 | `harness-ui-components` | Make any component, screen or panel: what to reuse, wrap or create; the plugin that owns it, names, folder, style, menus, dialogs, transport |
+| `harness-ui` | Shared harness UI components: choose one, read its README guide and bind only the inputs and outputs it declares (`INDEX.md`, `api.json`, `scripts/check.mjs`) |
 | `harness-plugin` | Any plugin: one model shared by server and screen, decaf persistence, porting a feature, UI contributions (`@panel`/`@page`) and their slots |
 | `harness-settings` | Settings page of a plugin: model form or layout, `HarnessPlugin` contract, settings model, saving, components |
 | `decaf-angular` | Entry point for any screen, component, form, model or route with the library: read it first, it sends to the others |

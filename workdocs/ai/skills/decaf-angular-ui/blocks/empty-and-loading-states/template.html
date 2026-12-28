@@ -1,0 +1,17 @@
+<ngx-decaf-loading [isOpen]="saving()" [message]="'common.saving' | translate" />
+
+@if (loading()) {
+  <ngx-decaf-spinner size="small" [label]="'common.loading' | translate" />
+} @else if (items().length === 0) {
+  <ngx-decaf-empty-state
+    [title]="'empty.title'"
+    [subtitle]="'empty.subtitle'"
+    [buttonText]="'empty.action'"
+    [icon]="'ti-folder-open'"
+    (buttonEvent)="create()"
+  />
+} @else {
+  <ngx-decaf-card [title]="'records.title'" [translatable]="true">
+    <p>{{ items().length }}</p>
+  </ngx-decaf-card>
+}

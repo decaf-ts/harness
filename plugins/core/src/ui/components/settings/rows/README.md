@@ -24,3 +24,66 @@ of a provider.
 - `restart()` goes back to the first page and to the top when the rows are other ones; `showAll()` draws every row.
 
 Spec: `rows.component.spec.ts`.
+
+## When to use it
+
+The infinite list of a settings list (Commands, Skills, Hooks, provider models): the library
+`ngx-decaf-list` around the rows of the caller, with a scroll box of its own.
+
+## Words
+
+lista de configurações, lista infinita, lista paginada, linhas de configuração, settings list, infinite list, settings rows
+
+## Not for
+
+- A short static list that fits on one screen: `ngx-decaf-list` or a plain `@for`.
+- The empty or loading state of the list: the caller draws `ngx-decaf-harness-settings-empty`.
+- A table with columns: the library table components.
+
+## Example
+
+```html
+<ngx-decaf-harness-settings-rows #list [rows]="rows()">
+  @for (row of rows() | slice: 0 : list.count(); track row.id) {
+    <div role="listitem"><ngx-decaf-harness-settings-item label="row.label" /></div>
+  }
+</ngx-decaf-harness-settings-rows>
+```
+
+## Common mistakes
+
+- Draw it only when there are rows; empty and loading states are the caller's.
+- Each row must be a `role="listitem"`; the list element is `role="list"`.
+- Do not rely on the library list copy of the data; rows come from the live data of the caller.
+- Call `restart()` when another set of rows is given, and remember the box clips: menus need the top layer.
+
+## Accessibility
+
+**Built in:** the list is a `role="list"` whose rows must be `role="listitem"`, the scroll box is
+the `ion-content-scroll-host` the library infinite scroll listens to, and `showAll()` draws every
+row when a keyboard user cannot reach them by scrolling. **You must provide:** the
+`role="listitem"` on every row and the translated text of the rows.
+
+## API
+
+<!-- api:start -->
+**Inputs**
+
+| Input | Type | Default | Required |
+| --- | --- | --- | --- |
+| `className` | `string` | `""` | no |
+| `enableDarkMode` | `boolean` | `true` | no |
+| `locale` | `string` | `""` | no |
+| `refreshing` | `boolean` | `false` | no |
+| `rows` | `readonly object[]` | — | yes |
+| `theme` | `Partial<IHarnessSettingsRowsTheme>` | — | no |
+| `uid` | `string` | `'dcf-harness-settings-rows-${generateRandomValue()}'` | no |
+
+**Outputs**
+
+| Output | Type |
+| --- | --- |
+| `localeChange` | `string` |
+| `refreshingChange` | `boolean` |
+
+<!-- api:end -->

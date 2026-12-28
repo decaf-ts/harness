@@ -150,6 +150,7 @@
     "hooks:install": "git config core.hooksPath .githooks",
     "lib:sync": "bash bin/lib-sync.sh",
     "integrations:sync": "bash bin/integrations-sync.sh",
+    "ui-skill": "node bin/ui-skill.mjs",
     "test:frontend": "node bin/vite-runner.mjs",
     "storybook": "npm run plugin-list && cd src/frontend && ng run harness-client:storybook",
     "storybook:build": "npm run plugin-list && cd src/frontend && ng run harness-client:build-storybook",

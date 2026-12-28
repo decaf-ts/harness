@@ -32,3 +32,95 @@
 - A hidden library field (`[data-testid=field][hidden]`) hides the whole row.
 
 Spec: `item.component.spec.ts` (`npm run test:frontend -- "<glob>"`).
+
+## When to use it
+
+One row of a settings page: label and helper on the left, the control on the right. Inside a
+settings model, `@uielement("ngx-decaf-harness-settings-item", { ... })` draws the decaf input
+itself; in a template the caller projects the control.
+
+## Words
+
+item de configuração, linha de configuração, campo de configuração, settings item, settings row, setting field
+
+## Not for
+
+- A scrolling list of settings rows: `ngx-decaf-harness-settings-rows`.
+- The card of a settings group: `ngx-decaf-harness-settings-card`.
+- A form outside a settings page: the library `ngx-decaf-input`, `ngx-decaf-select` or `ngx-decaf-checkbox` directly.
+
+## Example
+
+```html
+<ngx-decaf-harness-settings-item label="settings.browser.home" helperText="settings.browser.home.help">
+  <ngx-decaf-input [value]="home()" (valueChange)="setHome($event)" />
+</ngx-decaf-harness-settings-item>
+```
+
+## Common mistakes
+
+- A prop reaches the rendered control only when the item declares it as an input; add the input
+  there instead of passing an unknown prop.
+- `options` go through `parseSelectOptions`: every option needs a text, none repeats, and a
+  blank value is `default`.
+- The projected control carries no label or helper of its own; the row names it.
+- Do not fade the row while its plugin is off: `offLabel` keeps every text at 4.5:1 or more.
+
+## Accessibility
+
+**Built in:** the label points its `for` at the first control of the row, and `aria-labelledby`
+and `aria-describedby` (helper and error) are written on that control after every render; a
+required field is marked. **You must provide:** translated `label` and `helperText` (or `literal`
+for the user's own names) and an accessible name for a control with several focusable parts.
+
+## API
+
+<!-- api:start -->
+**Inputs**
+
+| Input | Type | Default | Required |
+| --- | --- | --- | --- |
+| `autocomplete` | `string` | — | no |
+| `childOf` | `string` | — | no |
+| `className` | `string` | `""` | no |
+| `disabled` | `boolean` | — | no |
+| `enableDarkMode` | `boolean` | `true` | no |
+| `formControl` | `FormControl \| undefined` | — | no |
+| `helperText` | `string \| undefined` | — | no |
+| `label` | `string` | `""` | no |
+| `literal` | `boolean` | `false` | no |
+| `locale` | `string` | `""` | no |
+| `max` | `unknown` | — | no |
+| `maxlength` | `number` | — | no |
+| `min` | `unknown` | — | no |
+| `minlength` | `number` | — | no |
+| `multiple` | `boolean` | — | no |
+| `name` | `string` | — | no |
+| `operation` | `string` | — | no |
+| `options` | `unknown` | — | no |
+| `path` | `string` | — | no |
+| `pattern` | `string` | — | no |
+| `placeholder` | `string` | — | no |
+| `readonly` | `boolean` | — | no |
+| `refreshing` | `boolean` | `false` | no |
+| `required` | `boolean` | `false` | no |
+| `rows` | `number` | — | no |
+| `session` | `ReturnType<DcfRendererComponent["session"]>` | — | no |
+| `startEmpty` | `boolean` | — | no |
+| `step` | `number` | — | no |
+| `switcher` | `boolean` | — | no |
+| `theme` | `Partial<IHarnessSettingsItemTheme>` | — | no |
+| `translatable` | `boolean` | — | no |
+| `type` | `unknown` | — | no |
+| `uid` | `string` | `'dcf-harness-settings-item-${generateRandomValue()}'` | no |
+| `usableWhileOff` | `boolean` | `false` | no |
+| `value` | `unknown` | — | no |
+
+**Outputs**
+
+| Output | Type |
+| --- | --- |
+| `localeChange` | `string` |
+| `refreshingChange` | `boolean` |
+
+<!-- api:end -->

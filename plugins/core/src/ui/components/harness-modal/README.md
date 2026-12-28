@@ -92,3 +92,85 @@ Keys, owned by the app catalogue: `harness.modal.close`, `harness.modal.expand`,
 ```bash
 npm run test:frontend -- '../../../plugins/core/src/ui/components/harness-modal*/**/*.spec.ts'
 ```
+
+## When to use it
+
+A large dialog with a header, body and footer regions, stacking, width presets, fullscreen and
+resize. The caller owns the content and the `open` state.
+
+## Words
+
+janela, diálogo, modal, caixa de diálogo, dialog, large popup, modal with a form
+
+## Not for
+
+- A short confirm or alert: `presentModalConfirm` / `presentModalAlert` of the library.
+- A tab in the right panel: the side-panel `@panel` contract.
+- A content block inside the body: `ngx-decaf-harness-modal-section`.
+
+## Example
+
+```html
+<ngx-decaf-harness-modal [(open)]="open" [title]="'settings.title' | translate" size="large" (closeEvent)="onClosed()">
+  <ngx-decaf-harness-modal-section>...</ngx-decaf-harness-modal-section>
+  <div dcfModalFooter>
+    <ngx-decaf-button (clickEvent)="save()">Save</ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>
+```
+
+## Common mistakes
+
+- Projected content is created even while the modal is closed; wrap it in `@if (open)` to start
+  fresh on each opening.
+- Stacked modals must be siblings; a modal nested in another body loses its overlay when the
+  outer one closes.
+- An open `ngx-decaf-select` closes the modal on Escape unless the caller handles the key.
+- A resize drag sets both width and height, and a drag ends if the handle leaves the DOM.
+
+## Accessibility
+
+**Built in:** `role="dialog"`, `aria-modal="true"`, `aria-label` from `title`,
+`aria-describedby` from `description`, focus moves in and returns to the opener, Tab stays inside,
+Escape closes (unless `closeOnEscape` is false) and the resize handle is a focusable
+`role="separator"` named `harness.modal.resize`. **You must provide:** a translated `title` that
+names the dialog and meaningful text in the content and footer.
+
+## API
+
+<!-- api:start -->
+**Inputs**
+
+| Input | Type | Default | Required |
+| --- | --- | --- | --- |
+| `backdropBlur` | `boolean` | `true` | no |
+| `className` | `string` | `""` | no |
+| `closeLabel` | `string \| undefined` | `undefined` | no |
+| `closeOnEscape` | `boolean` | `true` | no |
+| `collapseLabel` | `string \| undefined` | `undefined` | no |
+| `contentClassName` | `string` | `""` | no |
+| `description` | `string \| undefined` | `undefined` | no |
+| `enableDarkMode` | `boolean` | `true` | no |
+| `expandLabel` | `string \| undefined` | `undefined` | no |
+| `fullscreenToggle` | `boolean` | `false` | no |
+| `headless` | `boolean` | `false` | no |
+| `locale` | `string` | `""` | no |
+| `open` | `boolean` | `false` | no |
+| `refreshing` | `boolean` | `false` | no |
+| `resizable` | `boolean` | `false` | no |
+| `shortcutModal` | `string \| undefined` | `undefined` | no |
+| `size` | `HarnessModalSize` | `"default"` | no |
+| `title` | `string` | `""` | no |
+| `titleClassName` | `string` | `""` | no |
+| `uid` | `string` | `'dcf-harness-modal-${generateRandomValue()}'` | no |
+
+**Outputs**
+
+| Output | Type |
+| --- | --- |
+| `closeEvent` | `void` |
+| `localeChange` | `string` |
+| `openChange` | `boolean` |
+| `refreshingChange` | `boolean` |
+
+<!-- api:end -->
