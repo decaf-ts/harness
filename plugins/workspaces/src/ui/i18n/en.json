@@ -132,8 +132,12 @@
     }
   },
   "onboarding": {
+    "settings": {
+      "title": "General settings",
+      "description": "They apply to every workspace."
+    },
     "workspace": {
-      "title": "Your first workspace",
+      "title": "Create your first workspace",
       "description": "Choose the folder where the AI will work.",
       "folder": {
         "label": "Folder",
@@ -142,7 +146,7 @@
         "empty": "Choose a folder.",
         "protected": "This folder is protected. Choose the folder of a project.",
         "notFound": "This folder does not exist, or it is a file.",
-        "description": "Optional. You can create a workspace later, on the home screen."
+        "description": "You can create a workspace later, on the home screen."
       },
       "name": {
         "label": "Name",

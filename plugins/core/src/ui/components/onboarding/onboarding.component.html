@@ -11,7 +11,7 @@
         [pages]="titles().length"
         [pageTitles]="titles()"
         [startPage]="page()"
-        [locale]="wizardLocale()"
+        [locale]="'onboarding.wizard'"
         [theme]="wizardTheme()"
         [handlers]="handlers()"
         [parentForm]="parentForm()"
@@ -46,6 +46,18 @@
               }
               {{ line.text }}
             </span>
+          }
+          @if (current()?.props?.skippable) {
+            <ngx-decaf-button
+              fill="clear"
+              color="default"
+              type="button"
+              [disabled]="busy()"
+              data-testid="onboarding-skip"
+              (clickEvent)="skip()"
+            >
+              {{ "onboarding.skip" | translate }}
+            </ngx-decaf-button>
           }
         </div>
       </ngx-decaf-crud-wizard>

@@ -1,6 +1,6 @@
 {
   "onboarding": {
-    "skip": "Skip for now",
+    "skip": "Skip",
     "language": {
       "label": "Language",
       "error": "The language could not be saved. Try again."
@@ -29,7 +29,7 @@
     },
     "settings": {
       "label": "First-run setup",
-      "description": "Opens the three steps of the first start again.",
+      "description": "Opens the first-start steps again.",
       "open": "Open"
     },
     "reopened": {
@@ -37,12 +37,6 @@
     },
     "end": {
       "error": "It could not be saved. Try again."
-    },
-    "wizardStart": {
-      "previous": "Back",
-      "next": "Next",
-      "submit": "Start",
-      "saving": "Saving…"
     }
   },
   "home": {

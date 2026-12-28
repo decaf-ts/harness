@@ -8,7 +8,8 @@ import { Injector, computed, inject, signal } from "@angular/core";
 import type { Signal } from "@angular/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { ONBOARDING_STEP_SLOT, OnboardingStepScope } from "@decaf-ts/harness-core/ui/shell";
-import type { OnboardingStepHooks, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
+import type { OnboardingScopedService, OnboardingStepHooks, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
+import type { DcfHarnessWorkspacesOnboardingSettingsService } from "./services/onboarding-settings.service";
 import type { DcfHarnessWorkspacesOnboardingService } from "./services/onboarding.service";
 
 /** Folder, and what other plugins say of it. */
@@ -78,34 +79,59 @@ export class ConversationPanel {
   };
 }
 
-/** Service of the workspace step loaded for one plugin injector, with its component. */
-interface WorkspacesStepHolder {
-  readonly loaded: ReturnType<typeof signal<DcfHarnessWorkspacesOnboardingService | null>>;
-  loading: Promise<DcfHarnessWorkspacesOnboardingService> | null;
+/** Service of an onboarding step loaded for one plugin injector, with its component. */
+interface StepHolder<T> {
+  readonly loaded: ReturnType<typeof signal<T | null>>;
+  loading: Promise<T> | null;
 }
 
-const workspacesStepHolders = new WeakMap<Injector, WorkspacesStepHolder>();
+const settingsStepHolders = new WeakMap<Injector, StepHolder<DcfHarnessWorkspacesOnboardingSettingsService>>();
+const workspacesStepHolders = new WeakMap<Injector, StepHolder<DcfHarnessWorkspacesOnboardingService>>();
 
-function workspacesStepHolder(injector: Injector): WorkspacesStepHolder {
-  let holder = workspacesStepHolders.get(injector);
+function stepHolder<T>(holders: WeakMap<Injector, StepHolder<T>>, injector: Injector): StepHolder<T> {
+  let holder = holders.get(injector);
   if (!holder) {
-    holder = { loaded: signal<DcfHarnessWorkspacesOnboardingService | null>(null), loading: null };
-    workspacesStepHolders.set(injector, holder);
+    holder = { loaded: signal<T | null>(null), loading: null };
+    holders.set(injector, holder);
   }
   return holder;
 }
 
-function loadWorkspacesStep(): Promise<DcfHarnessWorkspacesOnboardingService> {
+function loadStep<T extends OnboardingScopedService>(
+  holder: StepHolder<T>,
+  importer: () => Promise<new () => T>
+): Promise<T> {
   const scope = inject(OnboardingStepScope);
-  const holder = workspacesStepHolder(inject(Injector));
   const current = holder.loaded();
   if (current) return Promise.resolve(current);
-  holder.loading ??= import("./services/onboarding.service").then((module) => {
-    const service = scope.get(module.DcfHarnessWorkspacesOnboardingService);
+  holder.loading ??= importer().then((type) => {
+    const service = scope.get(type);
     holder.loaded.set(service);
     return service;
   });
   return holder.loading;
+}
+
+function settingsStepHolder(injector: Injector): StepHolder<DcfHarnessWorkspacesOnboardingSettingsService> {
+  return stepHolder(settingsStepHolders, injector);
+}
+
+function workspacesStepHolder(injector: Injector): StepHolder<DcfHarnessWorkspacesOnboardingService> {
+  return stepHolder(workspacesStepHolders, injector);
+}
+
+function loadSettingsStep(): Promise<DcfHarnessWorkspacesOnboardingSettingsService> {
+  const holder = settingsStepHolder(inject(Injector));
+  return loadStep(holder, () =>
+    import("./services/onboarding-settings.service").then((module) => module.DcfHarnessWorkspacesOnboardingSettingsService)
+  );
+}
+
+function loadWorkspacesStep(): Promise<DcfHarnessWorkspacesOnboardingService> {
+  const holder = workspacesStepHolder(inject(Injector));
+  return loadStep(holder, () =>
+    import("./services/onboarding.service").then((module) => module.DcfHarnessWorkspacesOnboardingService)
+  );
 }
 
 function lazyStatus(): Signal<OnboardingStepStatus | null> {
@@ -115,11 +141,9 @@ function lazyStatus(): Signal<OnboardingStepStatus | null> {
   return computed(() => holder.loaded()?.status() ?? null);
 }
 
-function lazyLocale(): Signal<string> {
-  const injector = inject(Injector);
-  const holder = workspacesStepHolder(injector);
-  void loadWorkspacesStep().catch(() => undefined);
-  return computed(() => holder.loaded()?.wizardLocale() ?? "onboarding.wizard");
+function closeSettingsStep(): void {
+  const holder = settingsStepHolder(inject(Injector));
+  holder.loaded()?.closed();
 }
 
 function closeWorkspacesStep(): void {
@@ -127,7 +151,30 @@ function closeWorkspacesStep(): void {
   holder.loaded()?.closed();
 }
 
-/** Step of the onboarding window that creates the first workspace. */
+/** Step of the onboarding window with the general settings that apply to every workspace. */
+@panel({
+  id: "workspaces.onboarding-settings",
+  pluginId: "workspaces",
+  slot: ONBOARDING_STEP_SLOT,
+  title: "onboarding.settings.title",
+  description: "onboarding.settings.description",
+  order: 25,
+  component: "OnboardingSettingsComponent",
+})
+export class WorkspacesOnboardingSettingsPanel {
+  static readonly components = {
+    OnboardingSettingsComponent: () =>
+      import("./components/onboarding-settings/onboarding-settings.component").then(
+        (m) => m.DcfHarnessWorkspacesOnboardingSettingsComponent
+      ),
+  };
+  static readonly hooks: OnboardingStepHooks = {
+    complete: () => loadSettingsStep().then((service) => service.complete()),
+    closed: () => closeSettingsStep(),
+  };
+}
+
+/** Step of the onboarding window that creates the first workspace; it may be skipped. */
 @panel({
   id: "workspaces.onboarding",
   pluginId: "workspaces",
@@ -136,6 +183,7 @@ function closeWorkspacesStep(): void {
   description: "onboarding.workspace.description",
   order: 30,
   component: "OnboardingComponent",
+  props: { skippable: true },
 })
 export class WorkspacesOnboardingPanel {
   static readonly components = {
@@ -145,7 +193,6 @@ export class WorkspacesOnboardingPanel {
   static readonly hooks: OnboardingStepHooks = {
     complete: () => loadWorkspacesStep().then((service) => service.complete()),
     status: () => lazyStatus(),
-    locale: () => lazyLocale(),
     leave: () => loadWorkspacesStep().then((service) => service.leave()),
     closed: () => closeWorkspacesStep(),
   };

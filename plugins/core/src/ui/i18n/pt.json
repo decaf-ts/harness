@@ -1,6 +1,6 @@
 {
   "onboarding": {
-    "skip": "Pular por enquanto",
+    "skip": "Pular",
     "language": {
       "label": "Idioma",
       "error": "Não foi possível salvar o idioma. Tente de novo."
@@ -29,7 +29,7 @@
     },
     "settings": {
       "label": "Configuração inicial",
-      "description": "Abre de novo os três passos do primeiro uso.",
+      "description": "Abre de novo os passos do primeiro uso.",
       "open": "Abrir"
     },
     "reopened": {
@@ -37,12 +37,6 @@
     },
     "end": {
       "error": "Não foi possível salvar. Tente de novo."
-    },
-    "wizardStart": {
-      "previous": "Voltar",
-      "next": "Próximo",
-      "submit": "Começar",
-      "saving": "Salvando…"
     }
   },
   "home": {

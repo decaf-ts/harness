@@ -132,8 +132,12 @@
     }
   },
   "onboarding": {
+    "settings": {
+      "title": "Configurações gerais",
+      "description": "Valem para todos os workspaces."
+    },
     "workspace": {
-      "title": "Seu primeiro workspace",
+      "title": "Crie seu primeiro workspace",
       "description": "Escolha a pasta onde a IA vai trabalhar.",
       "folder": {
         "label": "Pasta",
@@ -142,7 +146,7 @@
         "empty": "Escolha uma pasta.",
         "protected": "Esta pasta é protegida. Escolha a pasta de um projeto.",
         "notFound": "Esta pasta não existe ou é um arquivo.",
-        "description": "Opcional. Você pode criar um workspace depois, na tela inicial."
+        "description": "Você pode criar um workspace depois, na tela inicial."
       },
       "name": {
         "label": "Nome",
