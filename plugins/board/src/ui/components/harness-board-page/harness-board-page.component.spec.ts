@@ -517,9 +517,11 @@ describe('HarnessBoardPage', () => {
 
     const pending = new Subject<BoardView>();
     api.board.mockReturnValue(pending.asObservable());
+    api.board.mockClear();
     fixture.componentRef.setInput('workspaceId', 'workspace-2');
     fixture.detectChanges();
 
+    expect(api.board).toHaveBeenCalledTimes(1);
     expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-2');
     expect(fixture.componentInstance.scope()).toBe('workspace');
     expect(fixture.componentInstance.knownProjectId()).toBeNull();

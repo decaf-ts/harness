@@ -288,7 +288,6 @@ export class HarnessBoardPage implements IDecafComponent {
     effect(() => {
       const projectId = this.projectId();
       const workspaceId = this.workspaceId();
-      this.scope();
       untracked(() => {
         if (workspaceId !== this.lastWorkspaceId) {
           this.lastWorkspaceId = workspaceId;
@@ -624,6 +623,7 @@ export class HarnessBoardPage implements IDecafComponent {
    */
   onScopePick(value: unknown): void {
     this.scope.set(this.valueOf(value) === "project" ? "project" : "workspace");
+    this.load();
   }
 
   reload(): void {

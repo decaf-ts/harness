@@ -276,6 +276,35 @@ describe("TaskService workspaces, listeners and needs over a RAM adapter (integr
     expect(accepted.workspaceId).toBe(firstWorkspace);
   });
 
+  it("a change to a project of another workspace is refused with 422", async () => {
+    const { tasks, projects, newWorkspace } = unit;
+    const firstWorkspace = await newWorkspace("Update first");
+    const secondWorkspace = await newWorkspace("Update second");
+    const firstProject = await projects.create({
+      name: "Update first project",
+      key: "UP1",
+      workspaceId: firstWorkspace,
+    });
+    const otherProject = await projects.create({
+      name: "Update other project",
+      key: "UP2",
+      workspaceId: secondWorkspace,
+    });
+    const task = await tasks.create({ title: "Moved task", workspaceId: firstWorkspace });
+    expect(task.projectId).toBe(firstProject.id);
+
+    const error = await rejection(
+      tasks.update(task.id, { projectId: otherProject.id })
+    );
+    expect(error).toBeInstanceOf(TaskRouteReferenceError);
+    expect((error as TaskRouteReferenceError).code).toBe(422);
+
+    const stored = await tasks.get(task.id);
+    expect(stored.projectId).toBe(firstProject.id);
+    expect(stored.workspaceId).toBe(firstWorkspace);
+    expect(stored.revision).toBe(task.revision);
+  });
+
   it("the filter of the workspace leaves the others out", async () => {
     const { tasks, board, newWorkspace } = unit;
     const firstWorkspace = await newWorkspace("Filter first");

@@ -315,7 +315,7 @@ describe("TaskService store over a RAM adapter (integration)", () => {
       }>
     ).value;
     expect(row.question?.answer).toBe(winner.question?.answer);
-    expect(row.question?.answer).toBe("a" === winner.question?.answer ? "a" : "b");
+    expect(["a", "b"]).toContain(row.question?.answer);
     expect(row.question?.answeredBy).toBe("person");
   });
 

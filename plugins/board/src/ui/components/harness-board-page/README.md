@@ -41,7 +41,7 @@ and observes the `Board` item `all`.
 | `workspaceId` | `null` | Input; workspace the board reads when its scope is `workspace`. |
 | `selectedTaskId` | `null` | Input; task whose drawer opens when set. |
 | `scope` | `"workspace"` | Signal; `workspace` sends only `workspaceId` to `board()`, `project` sends only the project of the tasks shown (`knownProjectId`). |
-| `knownProjectId` | `null` | Signal; project of the first task shown, kept when found; the scope select is drawn only when it is known. |
+| `knownProjectId` | `null` | Signal; while the scope is `workspace`, the project of the first task shown that has one (`null` when none does), reset to `null` when `workspaceId` changes; the scope select is drawn only when it is known. |
 | `creating` | `false` | Signal; whether the new-task window (`ngx-decaf-harness-board-new-task`) is open. |
 | `loading` | `false` | Signal; board request in flight. |
 | `error` | `null` | Signal; board load failure (renders the error state with retry). |
