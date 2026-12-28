@@ -132,7 +132,7 @@
     }
   },
   "onboarding": {
-    "settings": {
+    "general": {
       "title": "Configurações gerais",
       "description": "Valem para todos os workspaces."
     },

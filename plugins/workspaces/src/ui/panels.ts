@@ -156,8 +156,8 @@ function closeWorkspacesStep(): void {
   id: "workspaces.onboarding-settings",
   pluginId: "workspaces",
   slot: ONBOARDING_STEP_SLOT,
-  title: "onboarding.settings.title",
-  description: "onboarding.settings.description",
+  title: "onboarding.general.title",
+  description: "onboarding.general.description",
   order: 25,
   component: "OnboardingSettingsComponent",
 })

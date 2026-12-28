@@ -33,10 +33,10 @@ export interface IOnboardingTheme {
  * @memberOf module:harness-workspaces/ui/components/onboarding/theme
  */
 export const onboardingTheme = {
-  content: 'flex flex-col gap-4',
-  field: 'flex flex-col',
-  folderRow: 'flex items-start gap-2',
-  folderInput: 'min-w-0 flex-1',
-  helper: 'm-0 mt-1 text-xs text-gray-500 dark:text-gray-400',
-  button: 'normal-case!',
+  content: "flex flex-col gap-4",
+  field: "flex flex-col",
+  folderRow: "flex items-start gap-2",
+  folderInput: "min-w-0 flex-1",
+  helper: "m-0 mt-1 text-xs text-gray-500 dark:text-gray-400",
+  button: "normal-case!",
 } as const satisfies IOnboardingTheme;
