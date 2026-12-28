@@ -19,7 +19,7 @@ You work only in the worktree you were given, from its root. Lines were read on 
 
 ## Part 1: the pane service learns the second address
 
-One conversation object serves both pages. Four small changes in `plugins/workspaces/src/ui`, and no other in that plugin:
+One conversation object serves both pages. Three small changes in `plugins/workspaces/src/ui`, and in that plugin no other but the ones of `conversation.service.ts` in part 2:
 
 1. `services/workspace.service.ts`, `isWorkspaceUrl`: the pattern becomes `/^\/(?:workspace|orchestration)\/[^/]+\/?$/`.
 2. `services/panes.service.ts`, `writeAddress`: the first part of the address is the one of the page on screen:
@@ -30,7 +30,8 @@ One conversation object serves both pages. Four small changes in `plugins/worksp
 ```
    and `navigate([page, workspaceId], …)`. On `/orchestration` keep the query parameter `view` of the present address; drop `task`.
 3. `components/chat/chat.component.ts`, `workspaceOfUrl`: the pattern becomes `/^\/(?:workspace|orchestration)\/([^/?#]+)/`.
-4. `services/leave-workspace.guard.ts`: the same alternative in the pattern of `target`.
+
+`services/leave-workspace.guard.ts` does **not** change: to go to the orchestration page is to leave the right panel of the Workspace, and the question about files not saved must be asked, also for the same workspace.
 
 Prove that the Workspace behaves as before: its specs pass unchanged.
 
@@ -44,9 +45,9 @@ export type NewSessionCreator = (input: { sessionId: string; title?: string; wor
 export function registerNewSessionCreator(next: NewSessionCreator): () => void;
 export function currentNewSessionCreator(): NewSessionCreator | null;
 ```
-Exported from `plugins/core/src/ui/common.ts` beside `registerNewSessionIsolation`.
+Exported from `plugins/core/src/ui/common.ts` beside `registerNewSessionIsolation`. `HarnessSession` is the one of `plugins/core/src/ui/workspace/workspace-api.ts`.
 
-**`src/frontend/src/app/services/harness-api.client.ts`, `ensureSession`**: where it calls `this.createSession(...)`, call `(currentNewSessionCreator() ?? ((input) => this.createSession(input)))({...})`. The handling of errors around it stays.
+**`src/frontend/src/app/services/harness-api.client.ts`, `ensureSession`**: where it calls `this.createSession(...)`, call `(currentNewSessionCreator() ?? ((input) => this.createSession(input)))({...})`. The handling of errors around it stays: a `HarnessError` (`@decaf-ts/harness/shared`) passes through it as it is, and any other error gets a prefix with the id, or is read as a `404`. So a creator always rejects with a `HarnessError`.
 
 **`conversation.service.ts`, `prepareFirstMessage`**: after `created = await provider.isolate(workspaceId);` add:
 
@@ -54,8 +55,9 @@ Exported from `plugins/core/src/ui/common.ts` beside `registerNewSessionIsolatio
       // The page keeps the conversation where it is and only takes note of the choice.
       if (created === workspaceId) return ready();
 ```
+In the same file, where the first message applies `newSessionMode` (line 1687): `takeUntouched` is still called, and `selectApprovalMode` is not, while `currentNewSessionCreator()` is registered: the mode of the lead is the one of its agent. A mode the person picks in the composer for this conversation is applied as today.
 
-**`plugins/core/src/ui/api/harness-api.service.ts`**: `createOrchestration(body: { sessionId?: string; workspaceId: string; teamId: string; worktrees?: boolean; title?: string }, approval?)` → `POST /orchestrations`. `SessionSummary` and `HarnessSession` gain `orchestration?: { teamId: string; worktrees: boolean }` and `taskId?: string`.
+**`plugins/core/src/ui/api/harness-api.service.ts`**: `createOrchestration(body: { sessionId?: string; workspaceId: string; teamId: string; worktrees?: boolean; title?: string }, approval?)` → `POST /orchestrations`, `Observable<HarnessSession>`; `agentsSettings()` → `GET /agents/settings`. The fields `orchestration?: { teamId: string; worktrees: boolean }` and `taskId?: string` go in three declarations: `SessionSummary` (`plugins/core/src/ui/api/types.ts`), `HarnessSession` (`workspace-api.ts`) and the `HarnessSession` of `harness-api.client.ts`.
 
 ## Part 3: the bar of the page
 
@@ -67,18 +69,19 @@ Exported from `plugins/core/src/ui/common.ts` beside `registerNewSessionIsolatio
 | team | `ngx-decaf-label` + `ngx-decaf-select` | options from `HarnessUiApi.hierarchies()`; `[value]`; `[disabled]` when the open conversation already is an orchestration; `data-testid="orchestration-team"` |
 | at the right end: "Open in the Workspace" | `ngx-decaf-button`, `fill="clear"` | only with an open orchestration; goes to `/workspace/<id>?sessionId=<id>`; `data-testid="orchestration-workspace"` |
 | at the right end, last: "New orchestration" | `ngx-decaf-button`, `color="primary"` | calls `HARNESS_WORKSPACE_PAGE.newSession()`; `data-testid="orchestration-new"` |
+| under the bar, only while it asks: the approval of a lead with a wide mode | `DcfHarnessApprovalQuestionComponent`, `ngx-decaf-harness-approval-question` (`@decaf-ts/harness-core/ui`) | as in `harness-board-page.component.html`, `testId="orchestration-approval"` |
 
-It reads the open conversation from `HARNESS_WORKSPACE_PAGE` (`activeSessionId()`, `sessions()`). The team chosen last is kept in `localStorage`, key `dcf-harness-orchestration-team:<workspaceId>`, inside `try`/`catch`.
+It reads the open conversation from `HARNESS_WORKSPACE_PAGE` (`activeSessionId()`, `sessions()`) by a `computed`, never once: `sessions()` gets the new row only when it is read again. The team chosen last is kept in `localStorage`, key `dcf-harness-orchestration-team:<workspaceId>`, inside `try`/`catch`.
 
 While it is on screen it holds two registrations, taken back in `ngOnDestroy`:
-- `registerNewSessionCreator`: with no team chosen it rejects with the text of `harness.board.topbar.chooseTeam`; else `createOrchestration` with the team and the choice of the box; a `401` uses the approval question of `DcfHarnessApprovalService`, as `submitRoute` of the board page does.
+- `registerNewSessionCreator`: with no team chosen it rejects with the text of `harness.board.topbar.chooseTeam`; else `createOrchestration` with the team and the choice of the box. After a success it starts `HARNESS_WORKSPACE_PAGE.refresh()` without waiting for it. On a `401` it asks by `DcfHarnessApprovalService.owner()`, and its promise **stays open**: the retry sends again with `headers()` and settles it; the handler of `cancelEvent` calls `cancel()` and rejects it with the first error; `ngOnDestroy` calls `release()` and rejects it too. Every rejection is a `HarnessError` with the text of the key, or the one of `harnessErrorMessage(error)`, and its status.
 - `registerNewSessionIsolation`, a provider that wraps the one that was there (`currentNewSessionIsolation()` read before registering):
-  - `inspect(workspaceId)`: `available` is the one of the wrapped provider, `false` when there is none; `defaultEnabled` is `worktrees` of `GET /agents/settings` (a new method `agentsSettings()` of `HarnessUiApi`), `true` when it cannot be read;
+  - `inspect(workspaceId)`: first it forgets the note of `isolate`; it runs for each new conversation, always before `isolate`, and not for a retry of the same one. `available` is the one of the wrapped provider, `false` when there is none; `defaultEnabled` is `worktrees` of `GET /agents/settings` `true` when it cannot be read;
   - `isolate(workspaceId)`: notes "yes" for this request and answers the same `workspaceId`;
   - no `discard`.
   The creator sends `worktrees: true` when `isolate` was called for this request and `false` otherwise, and forgets the note after a success.
 
-**New component** `plugins/board/src/ui/components/lead/`: `DcfHarnessBoardLeadStateComponent`, `ngx-decaf-harness-board-lead-state`. It is only the state with no team: `ngx-decaf-empty-state` with `[title]=""`, `subtitle`, `buttonText` and `(buttonEvent)` to `/settings/agents`. It shows above the views when there are no teams.
+**New component** `plugins/board/src/ui/components/lead/`: `DcfHarnessBoardLeadStateComponent`, `ngx-decaf-harness-board-lead-state`. It is only the state with no team: `ngx-decaf-empty-state` with `[title]=""`, `subtitle`, `buttonText` and `(buttonEvent)` to `/settings/agents`. `DcfHarnessBoardViewsComponent` draws it above the views: it reads `hierarchies()` once when it is made, and shows it only when the answer is an empty list, never while it is read or when the reading failed.
 
 ## Part 4: the page model
 
@@ -90,17 +93,18 @@ While it is on screen it holds two registrations, taken back in `ngOnDestroy`:
 @model()
 export class OrchestrationBodyModel extends Model {
   constructor(args: ModelArg<OrchestrationBodyModel> = {}) { super(args); }
-  @uislot(DcfHarnessWorkspacesChatComponent, {}, { layout: 2 }) left!: string;
+  @uislot(DcfHarnessWorkspacesPanesComponent, {}, { layout: 2 }) left!: string;
   @uislot(DcfHarnessBoardViewsComponent, {}, { layout: 3 }) main!: string;
 }
 ```
-and in the page: `@uislot(DcfHarnessBoardTopbarComponent) override top!: string;` and `@uislot(OrchestrationBodyModel) override main!: string;`; both components of the body and `DcfSectionComponent` in `ngxProviders`. `DcfHarnessWorkspacesChatComponent` comes from `@decaf-ts/harness-workspaces/ui`. The import goes in the page model of the application, never in the board plugin.
+and in the page: `@uislot(DcfHarnessBoardTopbarComponent) override top!: string;` and `@uislot(OrchestrationBodyModel) override main!: string;`; both components of the body and `DcfSectionComponent` in `ngxProviders`. `DcfHarnessWorkspacesPanesComponent` comes from `@decaf-ts/harness-workspaces/ui`: it draws `ngx-decaf-harness-workspaces-chat` in the injector of its pane. Never mount the chat component by itself: it takes the pane that has the focus when it is built, and that pane may be destroyed when the address is applied. The import goes in the page model of the application, never in the board plugin.
 `AgentsTeamBodyModel` is the same shape in use: a part named `left` and one named `main`, inside a layout whose own position is `main`.
 
 ## Part 5: the board follows the conversation
 
 - Server: `GET /board?sessionId=` and `TaskService.list({ sessionId })`: the main tasks whose `sessionId` is this one, and everything below them. `BoardController.view` passes it.
-- `harness-board-page`: the scope gains a first option `harness.board.scope.conversation`, chosen by itself when the address has a `sessionId` of an orchestration. New input `sessionId = input<string | null>(null)`, given by `DcfHarnessBoardViewsComponent` from the address.
+- `HarnessUiApi.board(projectId?, workspaceId?, sessionId?)`.
+- `harness-board-page`: the scope is `"conversation" | "workspace" | "project"`. New input `sessionId = input<string | null>(null)`: `DcfHarnessBoardViewsComponent` gives the one of the address only when that conversation has `orchestration` in `HARNESS_WORKSPACE_PAGE.sessions()`, else `null`. A new `sessionId` sets the scope `conversation`, and `null` sets `workspace`; this comes after what slice 2 does when the workspace changes. The options, in order: `harness.board.scope.conversation` when there is a `sessionId`, `workspace` always, `project` when it is known. The select is drawn with two options or more, no longer only with a known project. With `conversation` only `sessionId` is sent, and `knownProjectId` is taken from the answer as with `workspace`.
 - `BoardView` of the main task: the card of the main task has the mark of its agent as today; nothing new.
 
 ### Texts, `plugins/board/src/ui/i18n`
@@ -127,9 +131,11 @@ and in the page: `@uislot(DcfHarnessBoardTopbarComponent) override top!: string;
 
 `plugins/workspaces/src/ui/services/panes.service.spec.ts` (add): "on the orchestration page the address stays there, with its view"; "on the Workspace page nothing changed".
 `plugins/workspaces/src/ui/services/workspace.service.spec.ts` (add): "reads the conversation of an orchestration address and does not rest".
-`plugins/workspaces/src/ui/services/conversation.service.spec.ts` (add): "a provider that answers the same workspace moves nothing and sends once".
+`plugins/workspaces/src/ui/services/leave-workspace.guard.spec.ts` (add, or new): "asks before going to the orchestration page of the same workspace".
+`plugins/workspaces/src/ui/services/conversation.service.spec.ts` (add): "a provider that answers the same workspace moves nothing and sends once"; "the mode of the preferences is not sent for an orchestration".
 `plugins/core/src/ui/workspace/workspace-new-session.registry.spec.ts` (new or the one that exists): "a creator is used while registered, and the one before comes back".
-`plugins/board/src/ui/components/topbar/topbar.component.spec.ts`: "creates with the team and the box on"; "with the box off it says so"; "asks for a team before sending"; "takes both registrations back when it leaves"; "an open orchestration shows its team and cannot change it".
+`plugins/board/src/ui/components/topbar/topbar.component.spec.ts`: "creates with the team and the box on"; "with the box off it says so"; "asks for a team before sending"; "takes both registrations back when it leaves"; "an open orchestration shows its team and cannot change it"; "a request that failed with the box on does not pass it to the next one"; "a wide lead asks for the PIN, and the message goes after it"; "giving up the question refuses the message".
+`plugins/board/src/ui/components/harness-board-page/harness-board-page.component.spec.ts` (add): "offers the conversation and the workspace with no project"; "an ordinary conversation in the address leaves the scope of the workspace".
 `plugins/board/src/ui/components/lead/lead.component.spec.ts`: "leads to the settings when there is no team".
 `src/frontend/src/app/pages/orchestration/OrchestrationPage.spec.ts` (copy the start of `src/frontend/src/app/pages/workspace/WorkspacePage.spec.ts`): "draws the chat and the views in one body".
 `tests/integration/core/task/task-service.test.ts` (add): "the filter of a conversation takes its main tasks and all below".
@@ -141,7 +147,7 @@ npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/*.spec.ts' '../.
 npx vitest run tests/integration/core/task tests/unit/structure   # all pass
 grep -rnE '<(input|select|textarea|button)[ >]' plugins/board/src/ui/components/topbar plugins/board/src/ui/components/lead   # prints nothing
 grep -rn "harness-workspaces\|harness-agents" plugins/board/src --include=*.ts   # prints nothing
-git diff --name-only <base>..HEAD -- plugins/workspaces/src/ui | grep -v spec   # only the five files of parts 1 and 2
+git diff --name-only <base>..HEAD -- plugins/workspaces/src/ui | grep -vE 'spec|README'   # only workspace.service.ts, panes.service.ts, chat.component.ts and conversation.service.ts
 ```
 
 ## Documentation in the same change
