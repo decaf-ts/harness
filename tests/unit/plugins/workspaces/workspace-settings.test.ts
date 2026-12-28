@@ -249,6 +249,21 @@ describe("WorkspaceSettingsService", () => {
     expect(workspaceSettingsPatch({ sidebarCollapse: "hidden", id: "x" })).toEqual({ sidebarCollapse: "hidden" });
   });
 
+  test("refuses an invalid work folder with 400 and stores nothing", async () => {
+    expect((await service.save({ workFolder: "docs/ai" })).workFolder).toBe("docs/ai");
+    for (const invalid of ["/abs", "C:/x", "a/./b", "a/../b", "a//b"]) {
+      let caught: unknown;
+      try {
+        await service.save({ workFolder: invalid });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(WorkspaceSettingsValidationError);
+      expect((caught as WorkspaceSettingsValidationError).code).toBe(400);
+    }
+    expect((await service.get()).workFolder).toBe("docs/ai");
+  });
+
   test("deleteConversations is a boolean, off by default, and an older row reads as off", async () => {
     expect(await service.conversationsDeletable()).toBe(false);
     expect(workspaceSettingsValues({}).deleteConversations).toBe(false);

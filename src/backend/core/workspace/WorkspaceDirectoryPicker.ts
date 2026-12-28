@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { mkdir, readdir, realpath, stat } from "node:fs/promises";
+import { lstat, mkdir, readdir, realpath, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
@@ -27,6 +27,23 @@ function entryType(dirent: {
   if (dirent.isDirectory()) return "directory";
   if (dirent.isFile()) return "file";
   return "other";
+}
+
+async function isGitRepository(path: string): Promise<boolean> {
+  try {
+    await lstat(join(path, ".git"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function canonicalHome(): Promise<string> {
+  try {
+    return await realpath(homedir());
+  } catch {
+    return resolve(homedir());
+  }
 }
 
 function asListingError(error: unknown, path: string): WorkspaceError {
@@ -137,10 +154,11 @@ export class WorkspaceDirectoryPicker extends Service {
    * @summary Defaults to the first allowed root when `path` is omitted,
    * canonicalises the requested path with `realpath`, validates it against the
    * allowed/forbidden-root policy, and returns sorted immediate children capped
-   * at 1,000 entries with a `truncated` flag.
+   * at 1,000 entries with a `truncated` flag. Directory children that hold a
+   * `.git` entry carry `git: true`; files omit it.
    * @param {string} [path] - fully qualified directory to list.
    * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
-   * @returns {Promise<DirectoryListing>} canonical path, entries, and cap flag.
+   * @returns {Promise<DirectoryListing>} canonical path, entries, cap flag and canonical home directory.
    * @throws {WorkspaceError} with `PICKER_INVALID_PATH`, `PICKER_UNREADABLE`,
    * `PICKER_NOT_DIRECTORY`, `WORKSPACE_FORBIDDEN_ROOT`, or
    * `WORKSPACE_PATH_NOT_ALLOWED` on invalid or disallowed input.
@@ -188,16 +206,27 @@ export class WorkspaceDirectoryPicker extends Service {
     } catch (error: unknown) {
       throw asListingError(error, canonical);
     }
-    const entries: DirectoryEntry[] = dirents
+    const sorted: DirectoryEntry[] = dirents
       .map((dirent) => ({ name: dirent.name, type: entryType(dirent) }))
       .sort((left, right) =>
         left.name < right.name ? -1 : left.name > right.name ? 1 : 0
       );
+    const listed = sorted.slice(0, MAX_ENTRIES);
+    const entries: DirectoryEntry[] = await Promise.all(
+      listed.map(async (entry) => {
+        if (entry.type !== "directory" || entry.name === ".git") return entry;
+        return (await isGitRepository(join(canonical, entry.name)))
+          ? { ...entry, git: true }
+          : entry;
+      })
+    );
+    const home = await canonicalHome();
     log.debug(`Listed ${entries.length} directory entr(ies) under "${canonical}"`);
     return {
       path: canonical,
-      entries: entries.slice(0, MAX_ENTRIES),
-      truncated: entries.length > MAX_ENTRIES,
+      entries,
+      truncated: sorted.length > MAX_ENTRIES,
+      home,
     };
   }
 

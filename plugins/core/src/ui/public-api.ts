@@ -56,6 +56,27 @@ export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
 export * from "./shell";
+export { DcfHarnessOnboardingComponent } from "./components/onboarding/onboarding.component";
+export { DcfHarnessOnboardingStepHostComponent } from "./components/onboarding/step-host.component";
+export {
+  harnessOnboardingStepTheme,
+  harnessOnboardingTheme,
+  onboardingWizardTheme,
+} from "./components/onboarding/theme";
+export type {
+  IHarnessOnboardingStepTheme,
+  IHarnessOnboardingTheme,
+  IHarnessOnboardingWizardTheme,
+} from "./components/onboarding/theme";
+export { DcfHarnessHomeRowComponent } from "./components/home-row/home-row.component";
+export { harnessHomeRowTheme } from "./components/home-row/theme";
+export type { HomeRowErrorText, IHarnessHomeRowTheme } from "./components/home-row/theme";
+export { DcfHarnessOnboardingRowComponent } from "./components/onboarding-row/onboarding-row.component";
+export { harnessOnboardingRowTheme } from "./components/onboarding-row/theme";
+export type { IHarnessOnboardingRowTheme } from "./components/onboarding-row/theme";
+export { DcfHarnessOnboardingPluginsComponent } from "./components/onboarding-plugins/onboarding-plugins.component";
+export { harnessOnboardingPluginsTheme } from "./components/onboarding-plugins/theme";
+export type { IHarnessOnboardingPluginsTheme } from "./components/onboarding-plugins/theme";
 export { DcfHarnessSlotOutletComponent } from "./components/slot-outlet/slot-outlet.component";
 export type { IHarnessSlotOutletTheme } from "./components/slot-outlet/theme";
 export { HarnessSettingsHandler, settingsFailureReason } from "./handlers/settings.handler";

@@ -1,0 +1,75 @@
+{
+  "onboarding": {
+    "skip": "Pular por enquanto",
+    "language": {
+      "label": "Idioma",
+      "error": "Não foi possível salvar o idioma. Tente de novo."
+    },
+    "wizard": {
+      "previous": "Voltar",
+      "next": "Próximo",
+      "submit": "Criar e começar",
+      "saving": "Salvando…"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "description": "O que já vem no app e o que você pode ligar. Dá para mudar nas Configurações.",
+      "headings": {
+        "information": "Já vêm ligados",
+        "optional": "Opcionais"
+      },
+      "status": {
+        "on": "Ligando {name}…",
+        "off": "Desligando {name}…"
+      },
+      "refused": {
+        "on": "Não foi possível ligar. Tente de novo ou desmarque para seguir.",
+        "off": "Não foi possível desligar. Tente de novo ou marque para seguir."
+      }
+    },
+    "settings": {
+      "label": "Configuração inicial",
+      "description": "Abre de novo os três passos do primeiro uso.",
+      "open": "Abrir"
+    },
+    "reopened": {
+      "back": "Voltar às Configurações"
+    },
+    "end": {
+      "error": "Não foi possível salvar. Tente de novo."
+    }
+  },
+  "home": {
+    "label": "Pasta global",
+    "description": "Comandos, habilidades, plugins, downloads e a chave dos segredos. A mudança passa a valer quando o app reiniciar.",
+    "change": "Alterar",
+    "newFolder": "Nova pasta",
+    "pathPlaceholder": "/home/voce/harness-home",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "readOnly": "Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui.",
+    "hint": "Passa a valer quando o app reiniciar. A pasta atual continua onde está.",
+    "restart": "Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá.",
+    "inUse": "Em uso",
+    "afterRestart": "Depois de reiniciar",
+    "failed": "Falhou: {reason}",
+    "failedCopy": "Não foi possível mudar para {path}: {reason}. A pasta atual continua em uso.",
+    "errors": {
+      "empty": "Informe o caminho da pasta.",
+      "relative": "Informe o caminho completo da pasta.",
+      "notEmpty": "Escolha uma pasta nova ou vazia, ou uma pasta anterior deste registro.",
+      "insideWorkspace": "Esta pasta está dentro de um workspace, da pasta do servidor ou da pasta de dados. Escolha outra pasta.",
+      "protected": "Esta pasta é protegida. Escolha outra pasta.",
+      "copyFailed": "Não foi possível mudar para {path}. A pasta atual continua em uso.",
+      "recordInvalid": "O registro de pasta em {path} não pode ser lido. Restaure ou monte esse arquivo, ou inicie com HARNESS__HOME apontando para a pasta a usar.",
+      "folderMissing": "A pasta {path} não existe. Monte ou restaure-a, ou inicie com HARNESS__HOME apontando para a pasta a usar.",
+      "inUse": "Outro servidor em execução usa a pasta atual; a mudança espera ele fechar.",
+      "lockTimeout": "Outro servidor segurou o registro de pasta por tempo demais. Tente de novo quando ele terminar.",
+      "generic": "Não foi possível mudar a pasta global."
+    },
+    "loading": "Lendo a pasta global…",
+    "retry": "Tentar de novo",
+    "unsaved": "Há uma mudança de pasta não salva. Pressione Salvar ou Cancelar.",
+    "returnsEarlier": "Voltando para {path}: o conteúdo antigo dessa pasta é guardado ao lado como {path}.previous-<date>; nada é apagado."
+  }
+}

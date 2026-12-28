@@ -11,7 +11,7 @@ import type {
 import { randomUUID } from "node:crypto";
 import type { CliService } from "./CliService";
 import { notMade } from "./not-made";
-import { cliProviderId } from "./provider-id";
+import { cliProviderId } from "../shared/provider-id";
 
 /** Constructor of the service that answers for one CLI. */
 export type CliLlmServiceClass = new () => BaseLlmService;

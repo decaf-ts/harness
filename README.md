@@ -200,7 +200,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 
 | Key | Env override | Default | Description |
 |:--|:--|:--|:--|
-| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (patch overlay, plugins, user skills). The base bundle creates the folder at boot when missing; a creation failure outside the workspace logs a warning and continues; inside the workspace, as written or by its real path (both the workspace root and the home resolved through links), it stops boot. A folder that cannot be read is judged by its nearest resolvable parent; a loop of links in the home stops boot. |
+| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (vault key, patch overlay, plugins, commands, user skills, downloads). One owner, `src/backend/core/home/` (`locations.ts` + `harnessHome.ts`): `HARNESS__HOME` wins and is created at start when missing (it stops only when it cannot be created or is not a folder); else the stored record in the OS config folder (`$XDG_CONFIG_HOME/decaf-harness/home.json`, `%APPDATA%`, `Library/Application Support`) is read under one lock beside it; else the default. An absent record is the normal first run. A cut, empty, unreadable or newer record, or a recorded non-default folder that is missing (only the default may be missing), stops the start with a message naming the file or folder and the two ways out (mount/restore, or `HARNESS__HOME`). A steady record is read without a lock and works with a read-only config folder. A pending choice is validated with the stored checks, copied into a record-named staging folder (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), recorded ready, then switched; the old folder stays. An earlier folder of the record may be chosen again; its older content is renamed beside it as `<folder>.previous-<date>`, never deleted. The config folder, the folder in use, the pending one and earlier folders are protected places. The base bundle still refuses a home inside a workspace, as written or through links. |
 | `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
 | `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
 | `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |
@@ -287,7 +287,7 @@ read directly by the base bundle:
 
 | Variable | Default | Purpose |
 |:--|:--|:--|
-| `HARNESS__WORKSPACES__ROOTS` (comma-separated) or `HARNESS__WORKSPACES__ROOTS__0`, `__1`, ... | `HARNESS__TOOLS__WORKSPACE_ROOT`, the user home directory, and the OS temporary directory | Absolute directories a workspace path must live inside. Paths are canonicalised with `realpath`; a path outside every allowed root (`WORKSPACE_PATH_NOT_ALLOWED`) or in a protected system/secret location (`WORKSPACE_FORBIDDEN_ROOT`) is rejected with `403`, including a registered folder later swapped for an escaping symlink. Protected locations include filesystem roots, the home directory itself, platform system directories, and home credential subtrees (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.password-store`, `.decaf-harness`, `.config/gcloud`, `.config/op`) |
+| `HARNESS__WORKSPACES__ROOTS` (comma-separated) or `HARNESS__WORKSPACES__ROOTS__0`, `__1`, ... | `HARNESS__TOOLS__WORKSPACE_ROOT`, the user home directory, and the OS temporary directory | Absolute directories a workspace path must live inside. Paths are canonicalised with `realpath`; a path outside every allowed root (`WORKSPACE_PATH_NOT_ALLOWED`) or in a protected system/secret location (`WORKSPACE_FORBIDDEN_ROOT`) is rejected with `403`, including a registered folder later swapped for an escaping symlink. Protected locations include filesystem roots, the home directory itself, platform system directories, home credential subtrees (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.password-store`, `.config/gcloud`, `.config/op`), the config folder of `home.json` and the harness home places (default, folder in use, pending folder, earlier folders of the record); a folder that holds one of those places is refused too |
 | `HARNESS__WORKSPACES__INDEX_CONCURRENCY` | `4` | Maximum in-flight session resolutions during bounded index runs; must be a positive integer or boot fails with `ConfigurationError` (`400`) |
 | `HARNESS__WORKSPACES__INDEX_LIMIT` | `200` | Maximum sessions covered by one bounded index run; must be a positive integer or boot fails with `ConfigurationError` (`400`) |
 
@@ -371,7 +371,11 @@ One server per process: decaf's persistence boot is process-wide, so a second bo
 ### First run, persistence, and reset
 
 A fresh persistence root starts empty: there are no prepopulated projects,
-workspaces, or sessions. Projects, workspaces, sessions (including scope and
+workspaces, or sessions. On such an install the first start at `/` opens the
+first-run onboarding (`/onboarding`): the default provider, the plugins and the
+first workspace, ending in the chat of the new workspace; the progress is kept
+in `GeneralSettings.onboarding`, and Settings > General > First-run setup opens
+the window again. Projects, workspaces, sessions (including scope and
 settings), provider configuration and defaults, and encrypted provider
 credentials persist under the configured `persistence.root`
 (`PERSISTENCE__ROOT`, default `./.harness/data`) and reload after a restart. A

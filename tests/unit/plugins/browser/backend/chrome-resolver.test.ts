@@ -26,7 +26,7 @@ function resolver(
   const probed: string[] = [];
   const entries = Object.keys(installed);
   const service = new ChromeResolverService();
-  const config = resolveBrowserConfig({}, "/home/u");
+  const config = resolveBrowserConfig({}, "/home/u", "/home/u/.decaf-harness");
   service.configure({
     platform: "linux",
     arch: "x64",

@@ -216,9 +216,16 @@ import {
   envStringArray,
   harnessHomePath,
   resolveEnabledPlugins,
+  resolveHarnessHome,
   resolvePersistenceRoot,
   type HarnessPersistenceAdapter,
 } from "../core/config";
+import {
+  claimHarnessHome,
+  configureHarnessHomeContext,
+  resolveHarnessHomeAtStart,
+  type HarnessHomeLease,
+} from "../core/home/harnessHome";
 
 /**
  * @description Optional bootstrap overrides
@@ -1533,18 +1540,15 @@ async function applyAgentDefaultModelConfig(
 
 /**
  * @description Resolve the configured harness home directory.
- * @summary Reads `HARNESS__HOME`, defaults to `~/.decaf-harness`, expands a
- * leading `~`, and returns an absolute path used as one allowed reset root.
+ * @summary Uses the folder resolved at start by the home owner
+ * (`HARNESS__HOME`, the stored choice after its copy, or the default) as one
+ * allowed reset root.
  * @returns {string} the absolute harness home path.
  * @function harnessHomeFromEnv
  * @private
  */
 function harnessHomeFromEnv(): string {
-  const configured = process.env.HARNESS__HOME?.trim() || "~/.decaf-harness";
-  const expanded = configured.startsWith("~")
-    ? join(homedir(), configured.replace(/^~\/?/, ""))
-    : configured;
-  return resolvePath(expanded);
+  return resolvePath(resolveHarnessHome());
 }
 
 /**
@@ -1779,12 +1783,29 @@ export async function bootstrapHarnessServer(
   options: HarnessBootstrapOptions = {}
 ): Promise<HarnessServer> {
   const log = Logging.for("HarnessServerBootstrap");
+  // Resolve the global folder before anything reads it: `HARNESS__HOME` wins,
+  // else the stored choice is copied and verified into place, else the default.
+  const bootServerRoot = resolvePath(options.workspaceRoot ?? process.cwd());
+  const bootPersistenceRoot = resolvePath(
+    firstDefined(options.persistence?.root, env.persistence.root, "./.harness/data") ??
+      "./.harness/data"
+  );
+  await resolveHarnessHomeAtStart({
+    warn: (message) => log.warn(message),
+    serverRoot: bootServerRoot,
+    persistenceRoot: bootPersistenceRoot,
+  });
+  let homeLease: HarnessHomeLease | undefined;
   // Bundles forward this context into runtime service calls that resolve a
   // context through `Service.context` with `allowCreate = true`, which reads
   // the `operation` flag. Seed it so an operation-less context cannot throw
   // `Key operation does not exist in accumulator` from a plugin handler.
   const context = new Context().accumulate({ operation: "plugin" });
   const config = resolveHarnessBootConfig(options);
+  configureHarnessHomeContext({
+    serverRoot: bootServerRoot,
+    persistenceRoot: resolvePath(config.persistence.root),
+  });
   if (config.rest.length) {
     log.debug("Harness command line handed arguments to the application", {
       rest: config.rest,
@@ -1804,6 +1825,15 @@ export async function bootstrapHarnessServer(
       await rm(target, { recursive: true, force: true });
       log.info("Reset harness persistence root before boot", { root: target });
     }
+  }
+  try {
+    homeLease = await claimHarnessHome();
+  } catch (error: unknown) {
+    log.warn(
+      `Could not announce the harness folder in use: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
   }
 
   const conf =
@@ -2017,6 +2047,7 @@ export async function bootstrapHarnessServer(
     };
     const target: Record<string, unknown> = {
       serverPort: () => listeningPort,
+      harnessHome: resolveHarnessHome(),
       plugin,
       context,
       bus,
@@ -2718,6 +2749,8 @@ export async function bootstrapHarnessServer(
       return server;
     },
     async close(): Promise<void> {
+      await homeLease?.release().catch(() => undefined);
+      homeLease = undefined;
       streams.drain();
       try {
         await Service.get<LocalPage>("harness-local-page").closeAll();

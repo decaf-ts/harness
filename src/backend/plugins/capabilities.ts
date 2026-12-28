@@ -121,6 +121,7 @@ const SAFE_CONTEXT_KEYS = new Set([
   "onConfigChange",
   "effect",
   "kinds",
+  "harnessHome",
 ]);
 
 /**

@@ -9,6 +9,7 @@ import type {
   HarnessBootstrapOptions,
   HarnessServer,
 } from "../../../src/backend/server/bootstrap";
+import { setResolvedHarnessHome } from "../../../src/backend/core/config";
 import { waitFor } from "../../unit/core/tools/support";
 
 /**
@@ -112,6 +113,7 @@ export function resetHarnessProcessState(): void {
   for (const flavour of Object.keys(flavourBuckets ?? {})) {
     Metadata.set(DecorationKeys.FLAVOUR, flavour, []);
   }
+  setResolvedHarnessHome(undefined);
 }
 
 /**

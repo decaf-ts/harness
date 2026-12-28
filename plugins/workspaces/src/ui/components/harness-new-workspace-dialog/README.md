@@ -8,7 +8,8 @@ touching the component internals.
 Modal form that registers a folder on disk as a harness workspace. Extracted from
 `HarnessWorkspacesPage` so the home list (`HarnessWorkspacesList`, toolbar "New workspace") and
 the page share one dialog. It owns the whole create flow: path, optional name, optional project,
-the server-side folder browser (list, up, use, create folder) and the `POST /workspaces` call.
+the shared server-side folder browser (breadcrumb, list, Git badge, up, use, create folder) and
+the `POST /workspaces` call.
 Hosts only open it and react to the result. Exported from `@decaf-ts/harness-workspaces/ui`.
 
 ## Consumer API
@@ -43,15 +44,16 @@ the workspace exists: the dialog closes and emits `createdEvent` (behaviour kept
   in the top layer and covers the viewport even inside the Ionic page, a card or a transformed
   ancestor. Where the Popover API is missing (jsdom) it stays a `fixed inset-0` overlay.
 - Focus moves to the dialog on open and returns to the element that had it on close.
-- Escape closes the folder browser first, then the dialog. A backdrop click closes it; a click
-  inside does not.
+- Browse opens the shared folder browser directly under the path field and closes it when pressed
+  again. Escape closes the folder browser first and returns focus to Browse, then the dialog. A
+  backdrop click closes the dialog; a click inside does not.
 - Submit with an empty path does not call the API: it shows `harness.workspaces.field.pathRequired`
   under the path input (`role="alert"`, id `<uid>-new-workspace-path-error`, referenced by the
   input `aria-describedby`, input `aria-invalid`). Typing or choosing a folder clears it.
 - Footer: "Create workspace" first, then "Cancel", aligned to the start. Neither is `disabled`
   while a request runs (the kit's disabled style fails AA contrast); both handlers ignore clicks
   while `creating()` and the submit host carries `aria-busy="true"`.
-- The browser lists directories only; entry names render as typed (`normal-case!`).
+- The browser lists visible directories only; entry names render as typed (`normal-case!`).
 
 ## Styling
 
@@ -72,8 +74,9 @@ plus the overlay scrim and the dialog surface from the harness tokens
 ## Testids and translation keys
 
 `new-workspace-form`, `-error`, `-path`, `-path-error`, `-browse`, `-title`, `-project`,
-`-browser`, `-browser-up`, `-browser-path`, `-browser-use`, `-browser-entry-<name>`,
-`-browser-folder-name`, `-browser-create`, `-submit`, `-cancel`.
+`-browser`, `-browser-up`, `-browser-use`, `-browser-crumb-<i>`, `-browser-entry-<name>`,
+`-browser-folder-name`, `-browser-new`, `-browser-create`, `-browser-cancel-create`, `-submit`,
+`-cancel`.
 Keys: `harness.workspaces.createTitle`, `createHint`, `loading`, `filesEmpty`, `field.*`
 (`titlePlaceholder` and `pathRequired` live in `src/frontend/src/assets/i18n/{en,pt}.json`) and
 `harness.common.cancel`.

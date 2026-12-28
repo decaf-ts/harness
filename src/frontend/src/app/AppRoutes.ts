@@ -14,6 +14,7 @@ import {
   uiroutes,
 } from "@decaf-ts/for-angular";
 import { leaveWorkspaceGuard } from "@decaf-ts/harness-workspaces/ui/shell";
+import { onboardingGuard } from "./guards/onboarding.guard";
 import { usageGuard } from "./guards/usage.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
@@ -32,6 +33,19 @@ export class AppRoutes {
   login!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
+    path: "onboarding",
+    model: () =>
+      import("./pages/onboarding/OnboardingPageModel").then(
+        (m) => m.OnboardingPageModel
+      ),
+    isCrud: false,
+    showMenu: false,
+    showHeader: false,
+    page: { fullscreen: true, card: "blank" },
+  })
+  onboarding!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
     path: "home",
     model: () =>
       import("./pages/home/HomePageModel").then((m) => m.HomePageModel),
@@ -40,6 +54,7 @@ export class AppRoutes {
     page: { fullscreen: true, card: "blank" },
     menu: { label: "menu.home", icon: "ti-home" },
   })
+  @uicanactivate(onboardingGuard)
   home!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({

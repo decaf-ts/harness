@@ -22,6 +22,7 @@ import {
 } from '@decaf-ts/for-angular';
 import { addPluginTexts } from '../plugins/core/src/ui/plugin/plugin-activity';
 import { ThemePaletteService } from '../plugins/core/src/ui/theme/theme-palette.service';
+import { DEFAULT_THEME_MODE } from '../plugins/core/src/ui/theme/theme-mode.service';
 import { COMPONENT_SHELL } from '@harness/stories/contants';
 import { Environment } from '../src/frontend/src/environments/environment';
 
@@ -49,7 +50,7 @@ export function storyDecorators(
     (Story, context) => {
       // Persist the choice BEFORE Angular boots: NgxMediaService resolves its initial scheme
       // from this localStorage key, so the service and the class never fight each other.
-      const theme = context.globals['colorScheme'] === 'dark' ? 'dark' : 'light';
+      const theme = context.globals['colorScheme'] === 'light' ? 'light' : 'dark';
       localStorage.setItem('dcf-color-scheme', theme);
       const root = document.documentElement;
       root.classList.toggle('dcf-palette-dark', theme === 'dark');
@@ -84,7 +85,7 @@ export function storyDecorators(
         provideDecafDynamicComponents(),
         provideRouter([], withDisabledInitialNavigation()),
         provideIonicAngular(),
-        provideDecafDarkMode(),
+        provideDecafDarkMode(DEFAULT_THEME_MODE),
       ],
     }),
     moduleMetadata({ imports: [IonApp] }),

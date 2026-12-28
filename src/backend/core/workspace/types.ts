@@ -327,6 +327,8 @@ export interface WorkspaceArchiveAllValue {
 export interface DirectoryEntry {
   name: string;
   type: WorkspaceDirectoryEntryType;
+  /** Present and `true` when this directory holds a `.git` entry (a repository, worktree included). */
+  git?: boolean;
 }
 
 /**
@@ -336,6 +338,8 @@ export interface DirectoryListing {
   path: string;
   entries: DirectoryEntry[];
   truncated: boolean;
+  /** Canonical home directory, for showing paths relative to `~`. */
+  home: string;
 }
 
 /**

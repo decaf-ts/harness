@@ -72,7 +72,7 @@ export const genuiBundle: GenuiHarnessBundle = {
     );
     const assets = Service.get<GenuiAssetService>("harness-genui-assets");
     const engines = Service.get<GenuiEngineService>("harness-genui-engines");
-    engines.configure();
+    engines.configure({ harnessHome: ctx.harnessHome });
     assets.useEngines(engines);
     ctx.effect(() => engines.dispose());
     if (ctx.registerController) {

@@ -13,6 +13,7 @@ import {
   type GeneralSettingsValues,
 } from "../../shared/settings";
 import { HarnessThemeSettingsComponent } from "../components/settings/palette/palette.component";
+import { DcfHarnessHomeRowComponent } from "../components/home-row/home-row.component";
 import { isDesktopApplication } from "./desktop";
 
 /** Reads the settings from the server (`GET /general-settings`). */
@@ -117,7 +118,21 @@ export function generalSettingsTabs(
 ): readonly GeneralSettingsTab[] {
   return [
     {
-      ...group("general", "preferences", ["sessionPermission", "language", "sideMenu", "workDetail", "busySend", "connection", "commandEnvFilter"]),
+      ...group(
+        "general",
+        "preferences",
+        [
+          "sessionPermission",
+          "language",
+          "sideMenu",
+          "workDetail",
+          "busySend",
+          "connection",
+          "commandEnvFilter",
+          "onboarding",
+        ],
+        DcfHarnessHomeRowComponent
+      ),
       label: "settings.general.tabs.general",
       blocks: desktop ? [DESKTOP_GROUP] : [],
     },

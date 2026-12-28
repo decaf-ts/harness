@@ -132,6 +132,10 @@ import {
   WORKSPACE_SESSION_ARCHIVED_CHANNEL,
   WorkspaceRegistry,
 } from "../../core/workspace/WorkspaceRegistry";
+import {
+  WORKSPACE_SETTINGS_CHANNEL,
+  workFolderSkillRoots,
+} from "../../core/workspace/workFolder";
 import { registerJobArchiveAdmission } from "../../core/tools/builtin/jobArchive";
 import { WorkspaceFiles } from "../../core/workspace/WorkspaceFiles";
 import { AttachmentService } from "../../core/attachment/AttachmentService";
@@ -143,6 +147,7 @@ import {
   resolveToolGuardMode,
   resolveHarnessHome,
 } from "../../core/config";
+import { harnessHomeConfigDir } from "../../core/home/locations";
 import { HarnessError } from "../../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 
@@ -636,6 +641,7 @@ export const baseBundle: HarnessBundle = {
         workspaceRoot,
         protectedRoots: [
           harnessHome,
+          harnessHomeConfigDir(),
           ...(isPathInside(workspaceRoot, attachmentBlobRoot)
             ? [attachmentBlobRoot]
             : []),
@@ -830,8 +836,17 @@ export const baseBundle: HarnessBundle = {
     const provider = new SkillFsProvider({
       workspaceRoot,
       watch: true,
+      extraProjectRoots: () => workFolderSkillRoots(workspaceRoot),
     });
     ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
+    ctx.effect(
+      ctx.bus.register(
+        WORKSPACE_SETTINGS_CHANNEL,
+        "emit",
+        () => provider.refreshRoots(),
+        ctx.context
+      )
+    );
 
     ctx.effect(
       ctx.bus.register(

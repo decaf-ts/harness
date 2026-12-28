@@ -38,6 +38,13 @@
         "controllers"
       ],
       "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 30,
+        "title": {
+          "en": "Side panel",
+          "pt": "Painel lateral"
+        }
+      },
       "settings": {
         "id": "side-panel.settings",
         "title": "sidePanel.settings.title",

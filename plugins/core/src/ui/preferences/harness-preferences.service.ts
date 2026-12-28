@@ -99,13 +99,27 @@ export class HarnessPreferencesService {
   });
 
   /** The server answered: from here on a language change is a choice of the user. */
-  private generalLoaded = false;
+  private readonly generalRead = signal(false);
+  /**
+   * Whether the general settings were read from the server.
+   * @summary `false` while the read is in flight and when it failed: the values of {@link general} are
+   * then only the defaults, so an unread setting is not mistaken for an empty one. A first-start rule
+   * that depends on an empty `onboarding` waits for this flag.
+   */
+  readonly generalLoaded = this.generalRead.asReadonly();
   /** Settles with the first load, so a reader can wait for the stored values. */
   readonly loaded: Promise<void>;
+  /**
+   * Settles as soon as the general settings answered (or failed), without waiting for the other
+   * settings: a first-start rule looks at `onboarding` before anything else.
+   */
+  readonly generalReady: Promise<void>;
+  private generalSettling: Promise<void> | null = null;
   private loadPromise: Promise<void> | null = null;
   private titleObserver: MutationObserver | null = null;
 
   constructor() {
+    this.generalReady = this.readGeneral();
     this.loaded = this.refresh();
     effect(() => {
       const branding = this.branding();
@@ -114,7 +128,7 @@ export class HarnessPreferencesService {
     effect(() => {
       const { language } = this.general();
       // Before the server answers, an empty language is not yet the choice of following the browser.
-      if (language || this.generalLoaded)
+      if (language || this.generalLoaded())
         untracked(() => this.applyLanguage(language || browserLanguage()));
     });
     effect(() => {
@@ -123,7 +137,7 @@ export class HarnessPreferencesService {
     });
     // The language button of the sidebar changes the same preference.
     const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
-      if (!this.generalLoaded || lang === (this.general().language || browserLanguage())) return;
+      if (!this.generalLoaded() || lang === (this.general().language || browserLanguage())) return;
       if (lang !== "en" && lang !== "pt") return;
       void this.saveGeneral({ language: lang }).catch(
         () => undefined
@@ -166,24 +180,51 @@ export class HarnessPreferencesService {
   }
 
   private async load(): Promise<void> {
+    await Promise.all([this.readSettings(), this.readWorkspace(), this.readGeneral(), this.readDefault()]);
+  }
+
+  /**
+   * Reads the general settings alone; a failure keeps `generalLoaded` false and the defaults.
+   * The settled promise is dropped, so a later `refresh()` reads the general settings again, while
+   * callers during one load share the read in flight (`generalReady`).
+   */
+  private readGeneral(): Promise<void> {
+    if (!this.generalSettling) {
+      this.generalSettling = this.readGeneralNow().finally(() => {
+        this.generalSettling = null;
+      });
+    }
+    return this.generalSettling;
+  }
+
+  private async readGeneralNow(): Promise<void> {
+    try {
+      const general = await this.api.generalSettings();
+      this.generalRead.set(true);
+      this.general.set(general);
+    } catch {
+      // The core plugin is off: keep the defaults.
+    }
+  }
+
+  private async readSettings(): Promise<void> {
     try {
       const document = await this.api.settings();
       this.versions.set(brandingVersions(document?.values?.["branding"]));
     } catch {
       // Settings unavailable: keep the defaults.
     }
+  }
+
+  private async readWorkspace(): Promise<void> {
     try {
       this.workspace.set(await this.api.workspaceSettings());
     } catch {
       // Not answered: keep the defaults.
     }
-    try {
-      const general = await this.api.generalSettings();
-      this.generalLoaded = true;
-      this.general.set(general);
-    } catch {
-      // The core plugin is off: keep the defaults.
-    }
+  }
+
+  private async readDefault(): Promise<void> {
     try {
       const selected = await this.providers.providerDefault();
       this.defaultProvider.set(selected);

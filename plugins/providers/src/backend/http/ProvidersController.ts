@@ -14,6 +14,7 @@ import { Service } from "@decaf-ts/core";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
+  ProviderModelTestRequest,
   ProviderModelTestResult,
   ProviderModelsRequest,
   ProviderModelsResult,
@@ -162,6 +163,19 @@ export class ProvidersController {
   @Post(":id/test")
   test(@Param("id") id: string): Promise<ProviderConnectionTestResult> {
     return providers().test(id, this.context);
+  }
+
+  /**
+   * @description Send one minimal message to a model with the values of the form, saving nothing
+   * @param {ProviderModelTestRequest} body - the model, address, protocol and optional key.
+   * @return {Promise<ProviderModelTestResult>} the secret-safe result.
+   */
+  @Post("test-model")
+  @HttpCode(200)
+  testModelInForm(
+    @Body() body: ProviderModelTestRequest
+  ): Promise<ProviderModelTestResult> {
+    return providers().testModelInForm(body ?? ({} as ProviderModelTestRequest), this.context);
   }
 
   /**

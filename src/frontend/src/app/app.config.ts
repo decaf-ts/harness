@@ -21,6 +21,8 @@ import {
   HARNESS_WORKSPACE_PAGE,
   HARNESS_SESSION_FOLLOWER,
   HARNESS_PAGE_UPDATES,
+  DEFAULT_THEME_MODE,
+  ThemeModeService,
   ThemePaletteService,
 } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
@@ -84,10 +86,11 @@ export const appConfig: ApplicationConfig = {
       }
       inject(PageSlotsService);
       inject(ThemePaletteService);
+      inject(ThemeModeService);
     }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideDecafDarkMode(),
+    provideDecafDarkMode(DEFAULT_THEME_MODE),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
     { provide: DECAF_MENU_CONFIG, useFactory: menuConfig },
     provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),

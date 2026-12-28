@@ -37,7 +37,19 @@
         "controllers",
         "services"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 50,
+        "optional": true,
+        "title": {
+          "en": "Remote control",
+          "pt": "Controle remoto"
+        },
+        "description": {
+          "en": "Use it from your phone. May download a program",
+          "pt": "Usar pelo celular. Pode baixar um programa"
+        }
+      }
     }
   },
   "scripts": {

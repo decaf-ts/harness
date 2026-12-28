@@ -36,7 +36,14 @@
         "services",
         "controllers"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 80,
+        "title": {
+          "en": "Commands",
+          "pt": "Comandos"
+        }
+      }
     }
   },
   "scripts": {

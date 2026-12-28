@@ -96,7 +96,7 @@ export class TerminalPlugin extends HarnessPlugin {
 | `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 
-The core knows no page and no slot: never add one there. The application names no plugin.
+The core knows no page and names one slot only, `onboarding.step`, since it owns the onboarding window; the plugin mechanism (`plugins/core/src/ui/plugin/`) still names none. The application names no plugin.
 
 ### The slots that exist today
 
@@ -114,6 +114,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
 | `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |
 | `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
+| `onboarding.step` | a page of the onboarding window (`/onboarding`), by `order`: `title` and `description` are its texts, `component` its content, `hooks` the `OnboardingStepHooks` (`complete()`, `action?()`, `status?()`, `leave?()`, `closed?()`) and `props` `skippable`/`required`; the core plugin owns the slot | `skippable`, `required` | the page is not drawn |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in
 `plugins/side-panel/src/ui/components/tabs/README.md`; the bottom part, in `plugins/workspaces/src/ui/components/bottom/README.md`.
@@ -249,6 +250,10 @@ Rules:
   dependencies leave the plugin `pending` (`missingDependencies`), and cycles
   fail with the cycle path. The host also fails closed on duplicate ids and bad
   manifest/dependency metadata.
+- `onboarding` (`{ order?, optional?, selected?, title: { en, pt? }, description?: { en, pt? } }`) says how the
+  onboarding window lists the plugin: no `optional` means information only, no `selected` means not ticked, absent
+  means not listed; `title.en` is required (at most 40 characters), a description at most 80. Texts live in the
+  manifest because they must exist while the plugin is off; an invalid block is ignored with one warning.
 - `reference: true` marks an example to copy: scanning a folder skips it, and only a directory given in `pluginDirs` loads it. Never in
   a plugin of the product.
 - v1 `bundles` list is still supported as an escape hatch.

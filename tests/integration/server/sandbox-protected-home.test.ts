@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
+import { harnessHomeConfigDir } from "../../../src/backend/core/home/harnessHome";
 import type { SandboxPolicyService } from "../../../src/backend/core/tools/SandboxPolicy";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { isSandboxData } from "../../../src/backend/core/tools/sandboxWrite";
@@ -51,7 +52,11 @@ describe("the home of the harness is data of the server", () => {
     expect(await data(workspace, join(home, "plugins", "x"))).toBe(true);
     const policy = sandbox.resolve({ workspaceRoot: workspace });
     expect(policy.persistenceRoot).toBe(join(root, "data"));
-    expect(policy.protectedRoots).toEqual([join(root, "data"), home]);
+    expect(policy.protectedRoots).toEqual([
+      join(root, "data"),
+      home,
+      harnessHomeConfigDir(),
+    ]);
     const own = join(home, "worktrees", "one");
     expect(await data(own, join(own, "file"))).toBe(false);
     expect(await data(own, join(home, "harness.patch.json"))).toBe(true);

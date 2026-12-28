@@ -25,6 +25,24 @@ import { setActivePlugins } from "../plugin/plugin-activity";
 import { HARNESS_UPDATES } from "../connection/connection.service";
 import { DESKTOP_ISOLATION_NOTICE_KEY } from "../../shared/desktop";
 
+/** One language of a text of the onboarding block of a plugin (`en` required, `pt` optional). */
+export interface HarnessPluginOnboardingText {
+  readonly en: string;
+  readonly pt?: string;
+}
+
+/**
+ * How a plugin is shown in the onboarding window's plugin step, read from its manifest
+ * (`decaf.plugin.onboarding`). No `optional` means information only; no `selected` means not ticked.
+ */
+export interface HarnessPluginOnboardingView {
+  readonly order?: number;
+  readonly optional?: true;
+  readonly selected?: true;
+  readonly title: HarnessPluginOnboardingText;
+  readonly description?: HarnessPluginOnboardingText;
+}
+
 /** One installed plugin as `GET /plugins` returns it. */
 export interface HarnessPluginStatusView {
   /** Package name, for example `@decaf-ts/harness-terminal`. */
@@ -39,6 +57,8 @@ export interface HarnessPluginStatusView {
   locked?: boolean;
   error?: string;
   approvalChannel?: "interactive" | "unavailable";
+  /** How the plugin is shown in the onboarding window's plugin step, from its manifest. */
+  onboarding?: HarnessPluginOnboardingView;
 }
 
 /** One settings section the server publishes, of a plugin that is on or off. */

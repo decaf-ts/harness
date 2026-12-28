@@ -1,13 +1,4 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import {
-  link,
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
@@ -18,14 +9,17 @@ import {
   PersistenceLockError,
   PersistenceLockTimeoutError,
 } from "../../../shared/errors";
+import { newLockOwner, type LockOwner } from "./lockOwner";
 import {
-  endedBeforeReboot,
-  newLockOwner,
-  ownerState,
-  parseLockOwner,
-  type LockOwner,
-  type OwnerState,
-} from "./lockOwner";
+  createLockFile,
+  LOCK_RETRY_MS,
+  lockOwnerState,
+  readLockFile,
+  removeDeadLockByClaim,
+  removeOwnLockFile,
+} from "./lockFile";
+
+export { withDeleteLock } from "./lockFile";
 
 const log = Logging.for("HarnessPersistenceLock");
 
@@ -51,244 +45,13 @@ export const PERSISTENCE_LOCK_WAIT_MS = 5_000;
  */
 export const PERSISTENCE_LOCK_BUSY_MS = 60_000;
 
-const LOCK_RETRY_MS = 25;
-/** Attempts to release our own lock when a read or a delete fails for a moment. */
-const RELEASE_ATTEMPTS = 10;
-
-/** Answers of a file system that has no hard links. */
-const NO_HARD_LINKS = ["EPERM", "ENOTSUP", "ENOSYS", "EOPNOTSUPP"];
-const DISK_FULL = ["ENOSPC", "EDQUOT"];
-
-const errorCode = (error: unknown): string =>
-  (error as NodeJS.ErrnoException)?.code ?? "";
-
-const deleting = new AsyncLocalStorage<true>();
-
-/**
- * @description Run a delete whose table lock may be taken on a full disk
- * @summary A full disk has no room for the owner, but it takes an empty file,
- * and that excludes the other servers as well. Only a delete may go on like
- * this, since it frees space. If its process dies, the lock names no owner and
- * stays until someone deletes it.
- * @template T - the result of the delete.
- * @param {function(): Promise<T>} work - the delete.
- * @return {Promise<T>} the result of the work.
- * @function withDeleteLock
- * @category Persistence
- */
-export function withDeleteLock<T>(work: () => Promise<T>): Promise<T> {
-  return deleting.run(true, work);
-}
-
-/** A lock file as found: `id` tells one lock from the next at the same path. */
-interface FoundLock {
-  id: string;
-  owner?: LockOwner;
-  /** The file exists but its record could not be read; it proves nothing about the owner. */
-  unreadable?: true;
-}
-
-/** Read a lock file; `undefined` only when there is none. */
-async function readLock(path: string): Promise<FoundLock | undefined> {
-  try {
-    const { ino, mtimeNs } = await lstat(path, { bigint: true });
-    let text: string;
-    try {
-      text = await readFile(path, "utf8");
-    } catch (error: unknown) {
-      if (errorCode(error) === "ENOENT") return undefined;
-      return { id: `${ino}:${mtimeNs}`, unreadable: true };
-    }
-    const owner = parseLockOwner(text);
-    return { id: owner?.token ?? `${ino}:${mtimeNs}`, owner };
-  } catch (error: unknown) {
-    if (errorCode(error) === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
-/**
- * An id read again after a transient failure, for a lock file this process just
- * created: `ours` answers only when the file is readable and carries our token,
- * retrying while it cannot be read; `readLockId` answers the first id the file
- * gives, retrying while the read fails or the file is not seen.
- */
-function readOwnToken(path: string, token: string): Promise<string | undefined> {
-  let attempt = 0;
-  const next = async (): Promise<string | undefined> => {
-    if (attempt) await delay(LOCK_RETRY_MS);
-    attempt += 1;
-    try {
-      const found = await readLock(path);
-      if (found?.id === token) return found.id;
-      if (found && !found.unreadable) return undefined;
-    } catch {
-      // A moment's failure: try again while attempts remain.
-    }
-    return attempt < RELEASE_ATTEMPTS ? next() : undefined;
-  };
-  return next();
-}
-
-async function readLockId(path: string): Promise<string | undefined> {
-  let id: string | undefined;
-  for (let attempt = 0; attempt < RELEASE_ATTEMPTS; attempt++) {
-    if (attempt) await delay(LOCK_RETRY_MS);
-    try {
-      const found = await readLock(path);
-      if (found && !found.unreadable) return found.id;
-      id = found?.id ?? id;
-    } catch {
-      // A moment's failure: try again.
-    }
-  }
-  return id;
-}
-
-/**
- * Create a lock file with its owner inside and answer its id, or `undefined`
- * when the lock exists. The record is written beside it and hard linked into
- * place, so it appears in one step. Without hard links, or on a full disk, it is
- * written in place.
- */
-async function createLock(
-  path: string,
-  owner: LockOwner,
-  remember?: (token: string) => void
-): Promise<string | undefined> {
-  const temp = `${path}.${owner.token}.tmp`;
-  const record = JSON.stringify(owner);
-  try {
-    await writeFile(temp, record, { flag: "wx" });
-    await link(temp, path);
-    return owner.token;
-  } catch (error: unknown) {
-    const code = errorCode(error);
-    if (code === "EEXIST") {
-      // A network file system can create the link and still answer EEXIST; a
-      // read that fails right after must not lose our own lock. The token is
-      // kept so the lock is recognised when a read works again.
-      const id = await readOwnToken(path, owner.token);
-      if (id === undefined && remember) remember(owner.token);
-      return id;
-    }
-    if (NO_HARD_LINKS.includes(code) || DISK_FULL.includes(code)) {
-      return createInPlace(path, record, owner.token);
-    }
-    throw error;
-  } finally {
-    await rm(temp, { force: true }).catch(() => undefined);
-  }
-}
-
-/**
- * Create a lock file and then write its owner. A crash in between leaves an
- * incomplete record, which is a doubt like any other. On a full disk a delete
- * goes on with what fits; any other work fails and takes its file away.
- */
-async function createInPlace(
-  path: string,
-  record: string,
-  token: string
-): Promise<string | undefined> {
-  const file = await open(path, "wx").catch((error: unknown) => {
-    if (errorCode(error) === "EEXIST") return undefined;
-    throw error;
-  });
-  if (!file) return undefined;
-  let written = false;
-  try {
-    await file.writeFile(record);
-    written = true;
-  } catch (error: unknown) {
-    if (!DISK_FULL.includes(errorCode(error)) || !deleting.getStore()) {
-      // Ours for sure: nobody else removes an incomplete lock.
-      await rm(path, { force: true });
-      throw error;
-    }
-  } finally {
-    await file.close();
-  }
-  // The complete record already names the owner: a read that fails right after
-  // the write cannot give the lock another id. A delete lock cut short on a full
-  // disk is released by inode and time instead; its read is retried like the
-  // token read after EEXIST.
-  return written ? token : readLockId(path);
-}
-
-/**
- * Remove a lock file, only while it is still the one with the given id. A read
- * or delete that fails for a moment is retried; only a read that succeeded can
- * prove the lock belongs to someone else. Answers `false` when the file could
- * not be released and may still be ours.
- */
-async function removeOwnLock(path: string, id: string): Promise<boolean> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < RELEASE_ATTEMPTS; attempt++) {
-    if (attempt) await delay(LOCK_RETRY_MS);
-    try {
-      const found = await readLock(path);
-      if (!found) {
-        log.warn(`Persistence lock "${path}" was no longer ours at release`);
-        return true;
-      }
-      if (found.unreadable) {
-        lastError = "the lock file could not be read";
-        continue;
-      }
-      if (found.id !== id) {
-        log.warn(`Persistence lock "${path}" was no longer ours at release`);
-        return true;
-      }
-      await rm(path, { force: true });
-      return true;
-    } catch (error: unknown) {
-      lastError = error;
-    }
-  }
-  log.warn(`Could not release persistence lock "${path}": ${String(lastError)}`);
-  return false;
-}
-
-/** What can be proven about the owner of a lock file, a reboot included. */
-async function lockState(
-  path: string,
-  owner: LockOwner | undefined,
-  seenAlive = false
-): Promise<OwnerState> {
-  if (!owner) return "unknown";
-  const state = await ownerState(owner, seenAlive);
-  if (state !== "unknown") return state;
-  return (await endedBeforeReboot(owner, dirname(path))) ? "dead" : "unknown";
-}
-
-/**
- * Remove a lock whose owner is proven dead. The removal runs under an exclusive
- * claim, and the owner is read and judged again under it, so a lock that another
- * waiter took meanwhile is never removed. The claim is a lock file with an owner
- * too: one left by a dead process is removed by this same rule.
- */
+/** Remove a lock whose owner is proven dead, under the exclusive claim lock. */
 async function removeDeadLock(path: string): Promise<boolean> {
-  const isDead = async (owner?: LockOwner): Promise<boolean> =>
-    (await lockState(path, owner)) === "dead";
-  if (!(await isDead((await readLock(path))?.owner))) return false;
-  const claim = `${path}.claim`;
-  const claimId = await createLock(claim, await newLockOwner());
-  if (!claimId) {
-    await removeDeadLock(claim);
-    return false;
-  }
-  try {
-    const current = (await readLock(path))?.owner;
-    if (!(await isDead(current))) return false;
-    await rm(path, { force: true });
-    log.info(`Removed persistence lock "${path}" of a dead server`, {
-      pid: current?.pid,
-    });
-    return true;
-  } finally {
-    await removeOwnLock(claim, claimId);
-  }
+  return removeDeadLockByClaim(
+    path,
+    async (found, at) =>
+      (await lockOwnerState(at, found.owner)) === "dead"
+  );
 }
 
 /**
@@ -350,7 +113,7 @@ class PersistenceTableLock extends Lock {
     const held = this.held;
     this.held = undefined;
     const release = held
-      ? removeOwnLock(this.path, held).then(
+      ? removeOwnLockFile(this.path, held, "Persistence lock").then(
           (removed) => {
             if (!removed) this.unreleased = held;
           },
@@ -366,10 +129,10 @@ class PersistenceTableLock extends Lock {
     await mkdir(dirname(this.path), { recursive: true });
     let aliveId: string | undefined;
     for (;;) {
-      const found = await readLock(this.path);
+      const found = await readLockFile(this.path);
       if (!found) {
         this.unreleased = undefined;
-        const id = await createLock(this.path, await newLockOwner(), (token) => {
+        const id = await createLockFile(this.path, await newLockOwner(), (token) => {
           this.unreleased = token;
         });
         if (!id) continue;
@@ -389,7 +152,7 @@ class PersistenceTableLock extends Lock {
       }
       // A readable lock with another id is someone else's: forget our token.
       if (this.unreleased && !found.unreadable) this.unreleased = undefined;
-      const state = await lockState(
+      const state = await lockOwnerState(
         this.path,
         found.owner,
         found.id === aliveId

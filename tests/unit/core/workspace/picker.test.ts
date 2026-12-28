@@ -91,6 +91,33 @@ describe("WorkspaceDirectoryPicker (real directories)", () => {
   );
 
   void itReportsOnFailure(
+    "STEP 3 - list marks directories that hold a .git entry and reports the canonical home",
+    async () => {
+      const report = newReport();
+      const root = await newDir("harness-workspace-picker-git-");
+      await mkdir(join(root, "repo", ".git"), { recursive: true });
+      await mkdir(join(root, "plain"), { recursive: true });
+      await writeFile(join(root, "notes.txt"), "n", "utf8");
+
+      const listing = await picker.list(root);
+      const byName = new Map(listing.entries.map((entry) => [entry.name, entry]));
+      report.assertToBe(true, byName.get("repo")?.git, "repo has git");
+      report.assertToBe(undefined, byName.get("plain")?.git, "plain folder has no git");
+      report.assertToBe(undefined, byName.get("notes.txt")?.git, "file has no git");
+      report.assertToBe(
+        true,
+        typeof listing.home === "string" && listing.home.length > 0,
+        "canonical home is reported"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { listing },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
     "STEP 2 - createDirectory creates one child and rejects invalid names, duplicates and relative parents",
     async () => {
       const report = newReport();

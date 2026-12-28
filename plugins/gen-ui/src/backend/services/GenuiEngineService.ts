@@ -1,10 +1,9 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { GenuiEngineFailure, GenuiNotFoundError } from "../../shared/errors";
+import { GenuiEngineFailure, GenuiError, GenuiNotFoundError } from "../../shared/errors";
 import {
   GENUI_ENGINE_MAX_BYTES,
   GENUI_ENGINE_TIMEOUT_MS,
@@ -26,6 +25,8 @@ const MARKER = "INSTALLED.json";
 export interface GenuiEngineOptions {
   /** Install folder; default `<harness home>/externals/genui`. */
   readonly directory?: string;
+  /** Harness home given by the host (`ctx.harnessHome`); used when `directory` is absent. */
+  readonly harnessHome?: string;
   readonly engines?: readonly GenuiEngine[];
   readonly maxBytes?: number;
   readonly timeoutMs?: number;
@@ -52,9 +53,15 @@ const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).dig
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => setTimeout(done, ms));
 
-function defaultDirectory(env: NodeJS.ProcessEnv = process.env): string {
-  const home = env["HARNESS__HOME"]?.trim() || join(homedir(), ".decaf-harness");
-  return resolve(home.replace(/^~(?=$|\/)/, homedir()), "externals", "genui");
+function defaultDirectory(harnessHome: string | undefined): string {
+  if (typeof harnessHome !== "string" || !harnessHome.trim()) {
+    throw new GenuiError(
+      "The harness home is not configured for the rendering engines",
+      "GenuiError",
+      500
+    );
+  }
+  return resolve(harnessHome.trim(), "externals", "genui");
 }
 
 /**
@@ -298,7 +305,7 @@ export class GenuiEngineService extends Service {
   }
 
   private directory(): string {
-    return this.options.directory ?? defaultDirectory();
+    return this.options.directory ?? defaultDirectory(this.options.harnessHome);
   }
 
   private folder(engine: GenuiEngine): string {

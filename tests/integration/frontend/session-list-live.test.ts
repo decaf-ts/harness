@@ -48,10 +48,12 @@ import { bootHarness, postJson, serverUrl } from "../server/server-support";
  * stream, the notice service of the tab and the class of the list. Only the drawing is left out.
  */
 const root = mkdtempSync(join(tmpdir(), "harness-list-live-"));
+// The workspace is `root`; the harness home is a sibling so the workspace does not hold it.
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-list-live-home-"));
 const ENV = {
   HARNESS__LLM__PROVIDER: "mock",
   HARNESS__GUARD: "auto",
-  HARNESS__HOME: join(root, "home"),
+  HARNESS__HOME: harnessHome,
   HARNESS__TOOLS__WORKSPACE_ROOT: root,
 };
 const previous = Object.keys(ENV).map((name) => [name, process.env[name]] as const);
@@ -100,6 +102,7 @@ describe("marks of the session list, over a real server", () => {
   afterAll(async () => {
     await server?.close();
     await removeDir(root);
+    await removeDir(harnessHome);
     for (const [name, value] of previous) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

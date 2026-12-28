@@ -1,9 +1,15 @@
 /**
  * @module harness-workspaces/ui/panels
- * @description The groups the workspaces plugin gives to its own session info box, declared with `@panel`.
+ * @description The groups the workspaces plugin gives to its own session info box and its step of the
+ * onboarding window, declared with `@panel`.
  * @summary Nothing here may import a component.
  */
+import { Injector, computed, inject, signal } from "@angular/core";
+import type { Signal } from "@angular/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
+import { ONBOARDING_STEP_SLOT, OnboardingStepScope } from "@decaf-ts/harness-core/ui/shell";
+import type { OnboardingStepHooks, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
+import type { DcfHarnessWorkspacesOnboardingService } from "./services/onboarding.service";
 
 /** Folder, and what other plugins say of it. */
 @panel({
@@ -69,5 +75,71 @@ export class ConversationPanel {
   static readonly components = {
     ConversationComponent: () =>
       import("./components/conversation/conversation.component").then((m) => m.DcfHarnessWorkspacesConversationComponent),
+  };
+}
+
+/** Service of the workspace step loaded for one plugin injector, with its component. */
+interface WorkspacesStepHolder {
+  readonly loaded: ReturnType<typeof signal<DcfHarnessWorkspacesOnboardingService | null>>;
+  loading: Promise<DcfHarnessWorkspacesOnboardingService> | null;
+}
+
+const workspacesStepHolders = new WeakMap<Injector, WorkspacesStepHolder>();
+
+function workspacesStepHolder(injector: Injector): WorkspacesStepHolder {
+  let holder = workspacesStepHolders.get(injector);
+  if (!holder) {
+    holder = { loaded: signal<DcfHarnessWorkspacesOnboardingService | null>(null), loading: null };
+    workspacesStepHolders.set(injector, holder);
+  }
+  return holder;
+}
+
+function loadWorkspacesStep(): Promise<DcfHarnessWorkspacesOnboardingService> {
+  const scope = inject(OnboardingStepScope);
+  const holder = workspacesStepHolder(inject(Injector));
+  const current = holder.loaded();
+  if (current) return Promise.resolve(current);
+  holder.loading ??= import("./services/onboarding.service").then((module) => {
+    const service = scope.get(module.DcfHarnessWorkspacesOnboardingService);
+    holder.loaded.set(service);
+    return service;
+  });
+  return holder.loading;
+}
+
+function lazyStatus(): Signal<OnboardingStepStatus | null> {
+  const injector = inject(Injector);
+  const holder = workspacesStepHolder(injector);
+  void loadWorkspacesStep().catch(() => undefined);
+  return computed(() => holder.loaded()?.status() ?? null);
+}
+
+function closeWorkspacesStep(): void {
+  const holder = workspacesStepHolder(inject(Injector));
+  holder.loaded()?.closed();
+}
+
+/** Step of the onboarding window that creates the first workspace; it may be skipped. */
+@panel({
+  id: "workspaces.onboarding",
+  pluginId: "workspaces",
+  slot: ONBOARDING_STEP_SLOT,
+  title: "onboarding.workspace.title",
+  description: "onboarding.workspace.description",
+  order: 30,
+  component: "OnboardingComponent",
+  props: { skippable: true },
+})
+export class WorkspacesOnboardingPanel {
+  static readonly components = {
+    OnboardingComponent: () =>
+      import("./components/onboarding/onboarding.component").then((m) => m.DcfHarnessWorkspacesOnboardingComponent),
+  };
+  static readonly hooks: OnboardingStepHooks = {
+    complete: () => loadWorkspacesStep().then((service) => service.complete()),
+    status: () => lazyStatus(),
+    leave: () => loadWorkspacesStep().then((service) => service.leave()),
+    closed: () => closeWorkspacesStep(),
   };
 }

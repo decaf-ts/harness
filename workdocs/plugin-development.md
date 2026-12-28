@@ -43,6 +43,7 @@ Version 2 is the standard manifest:
 | `compatibility` | no | `compatibility.harness` (or `engines.harness`) semver range checked against the running harness alongside `apiVersion` `1\|2`; failures are reported in status and block activation/placement. |
 | `config` | no | JSON-schema-style config declaration (bounded JSON: depth/node/key/array/string limits); runtime values arrive as `ctx.config` and update via `updateConfig`/`onConfigChange`. |
 | `settings` | no | `{ id, title, description?, order? }`, a copy of the `@panel` of the settings model. Lists the settings section of the plugin in the settings page, on or off. |
+| `onboarding` | no | `{ order?, optional?, selected?, title: { en, pt? }, description?: { en, pt? } }`: how the onboarding window's plugin step lists the plugin. No `optional` means information only, no `selected` means not ticked; absent means not listed. `title.en` is required (at most 40 characters), a description at most 80; an invalid block is ignored with one warning. |
 | `reference` | no | `true` marks an example to copy. Scanning a folder skips it, so it is never installed or listed; only a directory given in `pluginDirs` loads it. A copy must remove it. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 

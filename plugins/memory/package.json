@@ -84,6 +84,19 @@
         "events"
       ],
       "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 30,
+        "optional": true,
+        "selected": true,
+        "title": {
+          "en": "Memory",
+          "pt": "Memória"
+        },
+        "description": {
+          "en": "Remembers between conversations",
+          "pt": "Lembra entre conversas"
+        }
+      },
       "settings": {
         "id": "memory.settings",
         "title": "Memory",

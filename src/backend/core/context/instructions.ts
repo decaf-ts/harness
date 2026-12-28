@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { Logging } from "@decaf-ts/logging";
 import type { Session } from "../../../shared/session/models";
+import { resolveHarnessHome } from "../config";
 import { isPathInside } from "../tools/FileSystemService";
 import {
   INSTRUCTION_SECTION_ORDER_BASE,
@@ -190,7 +191,7 @@ export class InstructionContextLoader {
       homeDir,
       userGlobalDirectories:
         options.userGlobalDirectories ??
-        [join(homeDir, ".decaf-harness"), join(homeDir, ".agents")],
+        [resolveHarnessHome(), join(homeDir, ".agents")],
       maxBytes: options.maxBytes ?? DEFAULT_INSTRUCTION_MAX_BYTES,
       maxSourceBytes:
         options.maxSourceBytes ?? DEFAULT_INSTRUCTION_MAX_SOURCE_BYTES,

@@ -424,3 +424,81 @@ describe("connection-test credential handling", () => {
     }
   );
 });
+
+describe("connection-test listing reasons", () => {
+  it.each([401, 403, 500])(
+    "C40 the listing says why it failed: status %i",
+    async (status) => {
+      const { fetchImpl } = captureFetch(async () => jsonResponse({ error: "no" }, status));
+
+      const result = await listProviderModels({
+        providerId: "p",
+        baseUrl: PUBLIC_BASE,
+        apiKey: "sk-live-SECRET",
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      });
+
+      expect(result.supported).toBe(true);
+      expect(result.models).toEqual([]);
+      expect(result.status).toBe(status);
+      expect(result.timedOut).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain("sk-live-SECRET");
+    }
+  );
+
+  it("C40 the listing says why it failed: no answer in time", async () => {
+    const fetchImpl = ((_url: string, init: RequestInit = {}) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal as AbortSignal | undefined;
+        const abort = () => {
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        };
+        if (signal?.aborted) abort();
+        else signal?.addEventListener("abort", abort, { once: true });
+      })) as unknown as typeof fetch;
+
+    const result = await listProviderModels({
+      providerId: "p",
+      baseUrl: PUBLIC_BASE,
+      timeoutMs: 1_000,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result.supported).toBe(true);
+    expect(result.models).toEqual([]);
+    expect(result.timedOut).toBe(true);
+    expect(result.status).toBeUndefined();
+  });
+
+  it("C40 the listing says why it failed: address not reached, and with a user refused", async () => {
+    const { fetchImpl } = captureFetch(async () => {
+      throw new TypeError("fetch failed");
+    });
+
+    const unreached = await listProviderModels({
+      providerId: "p",
+      baseUrl: PUBLIC_BASE,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(unreached.supported).toBe(true);
+    expect(unreached.models).toEqual([]);
+    expect(unreached.status).toBeUndefined();
+    expect(unreached.timedOut).toBeUndefined();
+    expect(unreached.reason).toContain("could not be reached");
+
+    await expect(
+      listProviderModels({
+        providerId: "p",
+        baseUrl: "https://user:pass@93.184.216.34/v1",
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+  });
+});

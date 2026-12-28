@@ -37,7 +37,19 @@
         "controllers",
         "services"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 40,
+        "optional": true,
+        "title": {
+          "en": "Voice",
+          "pt": "Voz"
+        },
+        "description": {
+          "en": "Dictate in the chat. May download a voice model",
+          "pt": "Ditar no chat. Pode baixar um modelo de voz"
+        }
+      }
     }
   },
   "scripts": {

@@ -53,6 +53,8 @@ export interface CliDependencies {
   clis?: readonly KnownCli[];
   /** Where the life of the processes is logged, the log of the service by default. */
   log?: ProcessLog;
+  /** Global folder of the harness given by the host (`HARNESS__HOME`, choice or default). */
+  harnessHome?: string;
 }
 
 /**

@@ -55,7 +55,19 @@
         "events",
         "llm"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 80,
+        "optional": true,
+        "title": {
+          "en": "Resume conversations",
+          "pt": "Retomar conversas"
+        },
+        "description": {
+          "en": "Continues what stopped",
+          "pt": "Continua o que parou"
+        }
+      }
     }
   },
   "scripts": {

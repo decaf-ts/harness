@@ -6,6 +6,7 @@
 import "reflect-metadata";
 export * from "./constants/tables";
 export * from "./contracts";
+export * from "./provider-id";
 export * from "./models/CliMcpServer";
 export * from "./models/CliProfile";
 export * from "./models/CliProvider";

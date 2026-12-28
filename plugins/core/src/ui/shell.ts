@@ -26,6 +26,27 @@ export {
   NOTICE_DEBOUNCE_MAX_MS,
 } from "./services/notices.service";
 export type {
+  HarnessPluginOnboardingText,
+  HarnessPluginOnboardingView,
   HarnessPluginStatusView,
   HarnessSettingsSectionView,
 } from "./services/notices.service";
+export { CorePlugin } from "./plugin";
+export {
+  ONBOARDING_STEP_SLOT,
+  onboardingStepOf,
+  onboardingStepPanels,
+  onboardingSteps,
+  onboardingStepsOf,
+  registerOnboardingStep,
+} from "./onboarding";
+export { DcfHarnessOnboardingService } from "./onboarding/onboarding.service";
+export { OnboardingStepScope } from "./onboarding/step-scope";
+export type { OnboardingScopedService } from "./onboarding/step-scope";
+export type {
+  OnboardingStep,
+  OnboardingStepAction,
+  OnboardingStepHooks,
+  OnboardingStepProps,
+  OnboardingStepStatus,
+} from "./onboarding";

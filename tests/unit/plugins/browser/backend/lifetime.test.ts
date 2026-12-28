@@ -354,7 +354,7 @@ describe("the discovery of a stopped plugin", () => {
       arch: "x64",
       env: {},
       homedir: "/home/u",
-      config: { ...resolveBrowserConfig({}, "/home/u"), executablePath: "/first" },
+      config: { ...resolveBrowserConfig({}, "/home/u", "/home/u/.decaf-harness"), executablePath: "/first" },
       settings: async () => ({ noSandbox: false }),
       fs: { list: () => [], exists: () => false },
       probe: {

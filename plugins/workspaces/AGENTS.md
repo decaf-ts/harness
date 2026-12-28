@@ -18,6 +18,20 @@
 - `src/ui/slots.ts`: the slots of the Workspace page (top bar action, right panel tabs and their titles, branch seat, composer
   microphone, bottom part, and the two places of the session info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
+- `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
+  `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave`/`closed` in `src/ui/panels.ts`,
+  loaded lazily with the component). All rules live in `src/ui/services/onboarding.service.ts`
+  (`DcfHarnessWorkspacesOnboardingService`, held by `OnboardingStepScope` of the workspaces plugin injector and
+  disposed when the plugin is turned off): it reads the stored mode and work folder again at
+  every opening (opening number of `DcfHarnessOnboardingService`), drops typed values and the created workspace when the
+  opening ends or the window is closed, ignores answers of an earlier opening, and asks the window to focus the field
+  with an error; the name takes the last part of a Windows or POSIX path; the folder browser lists the nearest existing
+  folder when a chosen path does not exist. The name follows the folder until typed, the work folder field stores
+  `WorkspaceSettings.workFolder` (default `workdocs/ai`) before the mode in `sessionPermission`, "Create and start"
+  creates the workspace and refreshes the page list, and a refused folder or work folder keeps the values and
+  says why under the field; the step also draws the core `ngx-decaf-harness-home-row`. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn inside
+  the form by the new-workspace dialog and by the onboarding step: breadcrumb (`~` home, middle cut), folder rows with
+  the server's Git flag, inline new folder, keyboard navigation and loading/empty/refused/cut states.
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;
   `info.registry.ts` keeps what it draws and imports no component. `info-entries/` draws one place of it,
   `environment/`, `connectors/`, `tasks/` and `conversation/` are its own groups (`src/ui/panels.ts`), and the shared group is

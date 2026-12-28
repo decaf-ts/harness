@@ -124,6 +124,8 @@ export interface CreatorPipelineConfig {
   settings?: Partial<CreatorConsoleSettings>;
   /** Optional confined build sandbox resolver override (defaults to harness-sandbox-policy). */
   sandbox?: CreatorSandboxResolver;
+  /** Global folder of the harness given by the host. */
+  harnessHome?: string;
 }
 
 function emptyTree(): TreeResult {
@@ -212,7 +214,8 @@ export class CreatorPipelineService extends Service {
     this.sandbox = config.sandbox;
     this.settings = resolveCreatorConsoleSettings(
       this.environment,
-      config.settings ?? {}
+      config.settings ?? {},
+      config.harnessHome
     );
     log.info("Configured creator pipeline", {
       sandboxRoot: sandboxRoot(this.settings),

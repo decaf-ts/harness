@@ -16,3 +16,13 @@ export {
 } from "./WorkspaceRegistry";
 export { WorkspaceDirectoryPicker } from "./WorkspaceDirectoryPicker";
 export { WorkspaceFiles } from "./WorkspaceFiles";
+export {
+  DEFAULT_WORK_FOLDER,
+  WORKSPACE_SETTINGS_CHANNEL,
+  normalizeWorkFolderSetting,
+  resolveWorkFolder,
+  workFolderPromptLine,
+  workFolderPaths,
+  workFolderSkillRoots,
+  type WorkFolderLocation,
+} from "./workFolder";

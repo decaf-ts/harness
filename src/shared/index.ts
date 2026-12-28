@@ -23,6 +23,7 @@ export { projectSessionTurns, formatTurnDuration } from "./session/projections";
 export * from "./llm/decorators";
 export * from "./llm/models";
 export * from "./settings";
+export * from "./home";
 export * from "./skills";
 export * from "./agents";
 export type * from "./externals";

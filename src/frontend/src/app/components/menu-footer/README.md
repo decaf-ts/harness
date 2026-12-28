@@ -11,8 +11,9 @@ No inputs and no outputs.
 
 - Fixed control order: theme, language, settings, logout (settings always above logout). Route rule: `/settings` shows only logout, `/workspace` shows theme, settings and logout (language hidden), every other route all four.
 - Theme is `ngx-decaf-harness-theme-mode` (`@decaf-ts/harness-core/ui/common`), the same button group as in the settings:
-  `light`, `dark`, `system` (default). `system` also returns to the default palette. Persistence is the library key
-  `dcf-color-scheme`; `system` is the absence of the key.
+  `light`, `dark`, `system`. Persistence is the library key `dcf-color-scheme`: `light` and `dark` are stored as
+  their value and `system` is stored explicitly as `system`; nothing stored is the application dark default
+  (`DEFAULT_THEME_MODE`), which also holds while the system changes and the app runs.
 - Language reuses the library `DcfLangToggleButtonComponent` (`mode="full"` expanded, `mode="icon"`
   collapsed; library key `dcf-lang`). The collapsed control receives a `theme` override
   (`shellMenuFooterLangToggleTheme`) whose `icon` slot drops the library `!w-10 !h-10` classes,

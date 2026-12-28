@@ -106,6 +106,9 @@ export class WorkspaceSettingsService extends Service {
       const current = await this.ensure(...args);
       const saved = await this.write({ ...workspaceSettingsValues(current), ...fields }, current, args);
       log.info("Saved workspace settings", { fields: Object.keys(fields) });
+      if (Object.prototype.hasOwnProperty.call(fields, "workFolder")) {
+        this.announce("workspace/settings", { fields: Object.keys(fields) });
+      }
       return workspaceSettingsValues(saved);
     });
   }
@@ -215,6 +218,24 @@ export class WorkspaceSettingsService extends Service {
 
   private vault(): SecretVault {
     return Service.get<SecretVault & Service>("harness-secret-store");
+  }
+
+  /**
+   * Announce a settings save on the harness event bus, best effort, so a
+   * listener such as the skill discovery refreshes without a restart.
+   * @param {string} channel - event name (`workspace/settings`).
+   * @param {unknown} payload - change summary.
+   * @return {void}
+   */
+  private announce(channel: string, payload: unknown): void {
+    try {
+      const bus = Service.get<
+        { dispatch(name: string, data: unknown): Promise<unknown> } & Service
+      >("harness-event-bus");
+      void bus.dispatch(channel, payload).catch(() => undefined);
+    } catch {
+      // No event bus in a bare unit test: the save itself already succeeded.
+    }
   }
 
   private async savedPin(): Promise<SavedPin | undefined> {

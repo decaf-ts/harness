@@ -34,7 +34,14 @@
       "capabilities": [
         "panels"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 10,
+        "title": {
+          "en": "Chat",
+          "pt": "Chat"
+        }
+      }
     }
   },
   "scripts": {

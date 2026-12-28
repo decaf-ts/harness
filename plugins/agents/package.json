@@ -37,7 +37,14 @@
         "services",
         "controllers"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 40,
+        "title": {
+          "en": "Agents",
+          "pt": "Agentes"
+        }
+      }
     }
   },
   "scripts": {

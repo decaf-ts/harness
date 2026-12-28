@@ -117,6 +117,51 @@
           "running": "Ainda há trabalho em andamento. Escolha Parar o trabalho e excluir para pará-lo primeiro."
         }
       }
+    },
+    "workspaces": {
+      "picker": {
+        "up": "Subir uma pasta",
+        "path": "Caminho da pasta",
+        "list": "Pastas",
+        "git": "Git",
+        "empty": "Nenhuma pasta aqui.",
+        "loading": "Carregando pastas…",
+        "truncated": "Só as primeiras {count} pastas são mostradas.",
+        "newFolder": "Nova pasta"
+      }
+    }
+  },
+  "onboarding": {
+    "workspace": {
+      "title": "Seu primeiro workspace",
+      "description": "Escolha a pasta onde a IA vai trabalhar.",
+      "folder": {
+        "label": "Pasta",
+        "placeholder": "/caminho/da/pasta",
+        "choose": "Escolher",
+        "empty": "Escolha uma pasta.",
+        "protected": "Esta pasta é protegida. Escolha a pasta de um projeto.",
+        "notFound": "Esta pasta não existe ou é um arquivo."
+      },
+      "name": {
+        "label": "Nome",
+        "placeholder": "ex.: Meu projeto"
+      },
+      "mode": {
+        "label": "Modo de aprovação"
+      },
+      "status": {
+        "creating": "Criando o workspace…"
+      },
+      "error": {
+        "failed": "Falhou: {reason}"
+      },
+      "workFolder": {
+        "label": "Pasta de trabalho",
+        "placeholder": "workdocs/ai",
+        "description": "Onde a IA guarda documentos, planos e especificações, relativo ao workspace. Criado quando a IA escreve ali pela primeira vez.",
+        "invalid": "Use um caminho relativo dentro do workspace."
+      }
     }
   }
 }

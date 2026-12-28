@@ -66,8 +66,49 @@
   `harness-update-sources`.
 - `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
-  to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`
-  (the Workspace page: `plugins/workspaces/src/ui/slots.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
+  to the owner of its slot, in any order of arrival. The mechanism names no slot: the plugin that draws one declares it with `registerPanelSlots`
+  (the Workspace page: `plugins/workspaces/src/ui/slots.ts`; the onboarding window: `plugins/core/src/ui/plugin.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
+- `plugins/core/src/ui/plugin.ts` (`CorePlugin`): the core plugin in the browser, its new texts (`plugins/core/src/ui/i18n`) and
+  the one slot the core names, `onboarding.step`, since it owns the onboarding window.
+- `plugins/core/src/ui/onboarding/`: the contract of a step (`OnboardingStepHooks`, `OnboardingStepProps`), the slot, the
+  registry of the panels (`onboardingSteps` orders them by `order` and drops a plugin that is off), `DcfHarnessOnboardingService`
+  (steps, page, busy, leaving, and the first-start rules: `homeEntry()` says whether Home opens the window, `begin()` decides
+  first run or reopened and stores the first progress, `shownOnNext()` stores each next id, `storeDone()` stores `done`,
+  `closeSteps()` runs `closed()` of every step) and `DcfHarnessOnboardingPluginsService` (the rules of the plugins step: the two lists,
+  the switch start state, turning on and off only what differs, one at a time). `src/frontend/src/app/guards/onboarding.guard.ts`
+  puts `homeEntry()` on Home and opens `/onboarding`.
+- `plugins/core/src/ui/components/onboarding/`: the onboarding window (`ngx-decaf-harness-onboarding`): the library wizard
+  (`ngx-decaf-crud-wizard`) changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` (the gate of
+  `complete()`) and the projected `[wizardActions]`; `DcfHarnessOnboardingStepHostComponent` mounts each step with the
+  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own step, `core.onboarding` (order 20). The
+  window is always dark (the root carries `dcf-palette-dark`; there is no theme selector), keeps only the language menu below
+  the card, and a reopened window adds "Back to Settings"; the end stores `done` (first run) before leaving and keeps the page
+  with its alert when it cannot.
+- `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
+  `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
+- `plugins/core/src/ui/components/home-row/`: `ngx-decaf-harness-home-row`, the row of the global folder of the harness
+  (`GET`/`PUT /harness-home`), shared by the onboarding step 3 and Settings > General (drawn as the `above` component of
+  the General preferences group in `settings-tabs.ts`): closed with the current path and "Alterar" (no button when
+  `HARNESS__HOME` sets the folder, read-only sentence), open with the full path field ("Salvar"/"Cancelar"), waiting for a
+  restart (in use / after restart), and the reason of a refused path or a failed copy. The server applies a chosen folder
+  at the next start (`src/backend/core/home/`); the row copies nothing.
+- `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
+  "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
+  the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.
+- `GeneralSettings.onboarding` (`""`, `"done"` or the id of a panel matching `/^[a-z][a-z0-9.-]{0,63}$/`): progress of the
+  first-run onboarding; drawn as the "First-run setup" row. `HarnessPreferencesService.generalLoaded` says whether the row was
+  read, so an unread setting is never taken for an empty one.
+- `plugins/core/src/ui/theme/theme-mode.service.ts`: the default theme is `DEFAULT_THEME_MODE` (`dark`), the one owner used
+  by `provideDecafDarkMode` in `app.config.ts` and by the dark first paint of `index.html`, which reads the stored choice
+  before the first frame; a stored `light` or `dark` keeps its scheme and a stored `system` (stored explicitly as `system`)
+  follows the OS. With nothing stored the default holds while the OS changes and the app runs. `index.html` scopes the
+  first-paint background to `html` and `html.dcf-palette-dark`; `color-scheme` belongs to the palette class of the library,
+  never to `body`. The onboarding window and its three steps live under `onboarding/` and `components/onboarding`; their
+  step rules load with the component (lazy panel hooks) and live in `OnboardingStepScope` of the plugin injector,
+  disposed when the plugin is turned off; leaving replaces the window in history and the brand is the same
+  in the three steps. Home decides as soon as the general settings answer (`done` first, with a time limit that
+  leads Home); a first run whose general settings answer later in the same page load still opens the window if
+  the person stayed on Home and touched nothing (`lateFirstRun` + the guard; never for a stored value).
 
 - `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.

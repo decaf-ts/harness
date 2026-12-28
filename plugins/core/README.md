@@ -13,6 +13,26 @@ exports them.
 The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and the outlet
 `ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`.
 
+The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
+It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from
+the manifests and each plugin's `@panel`, and the window names no plugin. Its own step is the plugins one (`core.onboarding`, order 20),
+whose rules live in `DcfHarnessOnboardingPluginsService`. Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
+(`{ order, optional, selected, title, description }`, both languages). Progress is the field `onboarding` of the general settings.
+`DcfHarnessOnboardingService` owns the first start: Home opens the window through `onboarding.guard.ts` while the progress is
+empty and no provider is listed (or names a step) and a `required` step is registered; the window continues at the stored
+step, stores the step shown and `done` before leaving, and a reopened window (from the row "First-run setup" of Settings >
+General or an address on an install that needs none) starts at step 1 with "Back to Settings" and stores nothing.
+Home decides as soon as the general settings answer (`done` first, with a 3 s time limit that leads Home); if a
+first run's general settings answer later in the same page load and the person is still on untouched Home, the
+window opens (never for a stored value). Step services live in `OnboardingStepScope` of their plugin injector and
+die with the plugin. The window
+is always dark, with no theme selector; the application default theme is dark (`ThemeModeService` `DEFAULT_THEME_MODE`), which
+holds while the system changes and the app runs, while a stored light, dark or system choice keeps its scheme (`system` is
+stored explicitly as `system`; `color-scheme` follows the palette class on the root, never body, and the first paint reads the
+stored choice). The brand is the same in the three steps (stacked at 1440x900, one line only by window size under 880 px),
+the card top is aligned in the three, and leaving replaces the window in history and starts it anew wherever the route
+strategy kept it alive.
+
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
 
 The token stylesheets are `plugins/core/src/ui/styles/variables.css` and `plugins/core/src/ui/styles/tokens.css`; `angular.json` registers `variables.css` as the single harness stylesheet.

@@ -41,7 +41,7 @@ async function activate(stored: Partial<IBrowserSettings> = {}) {
       effect: (disposer) => void effects.push(disposer),
     },
     {
-      config: resolveBrowserConfig({ HARNESS__HOME: "/nowhere", BROWSER__EXECUTABLE_PATH: "/opt/chrome" }),
+      config: resolveBrowserConfig({ BROWSER__EXECUTABLE_PATH: "/opt/chrome" }, undefined, "/nowhere"),
       settingsStore: { read: async () => row, write: async (next) => void (row = next) },
       probe: { probe: async () => ({ outcome: "ok", version: "1" }) },
       driver,

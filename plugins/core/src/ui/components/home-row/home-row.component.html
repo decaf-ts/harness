@@ -1,0 +1,255 @@
+@if (bordered()) {
+  <div [class]="theme.root" data-testid="home-row">
+    <div [class]="theme.head">
+      <div [class]="theme.grow">
+        <div [class]="theme.label" data-testid="home-label">{{ "home.label" | translate }}</div>
+        <p [class]="theme.description" data-testid="home-description">{{ "home.description" | translate }}</p>
+      </div>
+      @if (!open() && state() && !state()?.readOnly) {
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          fill="outline"
+          [className]="theme.button"
+          data-testid="home-change"
+          (clickEvent)="handleChange()"
+        >
+          {{ "home.change" | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+
+    @if (loadError(); as reason) {
+      <ngx-decaf-alert color="danger" [closable]="false" [animated]="false" [translatable]="false" data-testid="home-load-error">
+        {{ "home.failed" | translate: { reason } }}
+      </ngx-decaf-alert>
+      <div [class]="theme.actions">
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          fill="outline"
+          [className]="theme.button"
+          data-testid="home-retry"
+          (clickEvent)="load()"
+        >
+          {{ "home.retry" | translate }}
+        </ngx-decaf-button>
+      </div>
+    }
+
+    @if (!state() && !loadError()) {
+      <p [class]="theme.helper" data-testid="home-loading">{{ "home.loading" | translate }}</p>
+    }
+
+    @if (state(); as current) {
+      @if (open()) {
+        <div [class]="theme.body">
+          <div [class]="theme.field">
+            <ngx-decaf-label [for]="inputId" [label]="'home.newFolder'"></ngx-decaf-label>
+            <ngx-decaf-input
+              [for]="inputId"
+              [name]="inputId"
+              type="text"
+              data-testid="home-path-input"
+              [value]="path()"
+              [placeholder]="'home.pathPlaceholder'"
+              [error]="!!error()"
+              [ariaDescribedBy]="error() ? errorId : ''"
+              (inputEvent)="handlePathInput($event.value)"
+            ></ngx-decaf-input>
+            @if (error(); as failure) {
+              <ngx-decaf-field-error
+                [error]="failure.key | translate: (failure.params ?? {})"
+                [errorId]="errorId"
+                data-testid="home-error"
+              ></ngx-decaf-field-error>
+            }
+            <p [class]="theme.helper" data-testid="home-hint">{{ "home.hint" | translate }}</p>
+          </div>
+          <div [class]="theme.actions">
+            <ngx-decaf-button
+              type="button"
+              [className]="theme.button"
+              [disabled]="busy()"
+              data-testid="home-save"
+              (clickEvent)="handleSave()"
+            >
+              {{ "home.save" | translate }}
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              [className]="theme.button"
+              [disabled]="busy()"
+              data-testid="home-cancel"
+              (clickEvent)="handleCancel()"
+            >
+              {{ "home.cancel" | translate }}
+            </ngx-decaf-button>
+          </div>
+        </div>
+      } @else {
+        @if (current.restartRequired && current.pending) {
+          <div [class]="theme.body">
+            <div [class]="theme.pairs">
+              <div [class]="theme.pair">
+                <span [class]="theme.pairLabel">{{ "home.inUse" | translate }}</span>
+                <span [class]="theme.path" data-testid="home-path">{{ current.home }}</span>
+              </div>
+              <div [class]="theme.pair">
+                <span [class]="theme.pairLabel">{{ "home.afterRestart" | translate }}</span>
+                <span [class]="theme.path" data-testid="home-pending">{{ current.pending }}</span>
+              </div>
+            </div>
+            <p [class]="theme.helper" data-testid="home-restart">{{ "home.restart" | translate }}</p>
+            @if (current.setsAsideEarlier) {
+              <p [class]="theme.helper" data-testid="home-earlier">{{ "home.returnsEarlier" | translate: { path: current.pending } }}</p>
+            }
+          </div>
+        } @else {
+          <span [class]="theme.path" data-testid="home-path">{{ current.home }}</span>
+        }
+        @if (current.readOnly) {
+          <p [class]="theme.helper" data-testid="home-readonly">{{ "home.readOnly" | translate }}</p>
+        }
+        @if (current.error) {
+          <ngx-decaf-alert color="danger" [closable]="false" [animated]="false" [translatable]="false" data-testid="home-copy-error">
+            {{ reasonKey(current.error) | translate: { path: current.errorPath ?? current.pending ?? current.home } }}
+          </ngx-decaf-alert>
+        }
+      }
+    }
+
+    @if (prompt(); as question) {
+      <ngx-decaf-harness-approval-question
+        [prompt]="question"
+        (submitEvent)="approval.submit($event)"
+        (cancelEvent)="approval.cancel()"
+      ></ngx-decaf-harness-approval-question>
+    }
+  </div>
+} @else {
+  <ngx-decaf-harness-settings-item
+    [label]="'home.label'"
+    [helperText]="'home.description'"
+    data-testid="home-row"
+  >
+    <div itemText [class]="theme.body">
+      @if (loadError(); as reason) {
+        <ngx-decaf-alert color="danger" [closable]="false" [animated]="false" [translatable]="false" data-testid="home-load-error">
+          {{ "home.failed" | translate: { reason } }}
+        </ngx-decaf-alert>
+        <div [class]="theme.actions">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            fill="outline"
+            [className]="theme.button"
+            data-testid="home-retry"
+            (clickEvent)="load()"
+          >
+            {{ "home.retry" | translate }}
+          </ngx-decaf-button>
+        </div>
+      }
+      @if (!state() && !loadError()) {
+        <p [class]="theme.helper" data-testid="home-loading">{{ "home.loading" | translate }}</p>
+      }
+      @if (state(); as current) {
+        @if (open()) {
+          <div [class]="theme.field">
+            <ngx-decaf-label [for]="inputId" [label]="'home.newFolder'"></ngx-decaf-label>
+            <ngx-decaf-input
+              [for]="inputId"
+              [name]="inputId"
+              type="text"
+              data-testid="home-path-input"
+              [value]="path()"
+              [placeholder]="'home.pathPlaceholder'"
+              [error]="!!error()"
+              [ariaDescribedBy]="error() ? errorId : ''"
+              (inputEvent)="handlePathInput($event.value)"
+            ></ngx-decaf-input>
+            @if (error(); as failure) {
+              <ngx-decaf-field-error
+                [error]="failure.key | translate: (failure.params ?? {})"
+                [errorId]="errorId"
+                data-testid="home-error"
+              ></ngx-decaf-field-error>
+            }
+            <p [class]="theme.helper" data-testid="home-hint">{{ "home.hint" | translate }}</p>
+          </div>
+        } @else {
+          @if (current.restartRequired && current.pending) {
+            <div [class]="theme.pairs">
+              <div [class]="theme.pair">
+                <span [class]="theme.pairLabel">{{ "home.inUse" | translate }}</span>
+                <span [class]="theme.path" data-testid="home-path">{{ current.home }}</span>
+              </div>
+              <div [class]="theme.pair">
+                <span [class]="theme.pairLabel">{{ "home.afterRestart" | translate }}</span>
+                <span [class]="theme.path" data-testid="home-pending">{{ current.pending }}</span>
+              </div>
+            </div>
+            <p [class]="theme.helper" data-testid="home-restart">{{ "home.restart" | translate }}</p>
+            @if (current.setsAsideEarlier) {
+              <p [class]="theme.helper" data-testid="home-earlier">{{ "home.returnsEarlier" | translate: { path: current.pending } }}</p>
+            }
+          } @else {
+            <span [class]="theme.path" data-testid="home-path">{{ current.home }}</span>
+          }
+          @if (current.readOnly) {
+            <p [class]="theme.helper" data-testid="home-readonly">{{ "home.readOnly" | translate }}</p>
+          }
+          @if (current.error) {
+            <ngx-decaf-alert color="danger" [closable]="false" [animated]="false" [translatable]="false" data-testid="home-copy-error">
+              {{ reasonKey(current.error) | translate: { path: current.errorPath ?? current.pending ?? current.home } }}
+            </ngx-decaf-alert>
+          }
+        }
+      }
+    </div>
+    <div [class]="theme.settingsControl" data-testid="home-settings-control">
+      @if (!open() && state() && !state()?.readOnly) {
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          fill="outline"
+          [className]="theme.button"
+          data-testid="home-change"
+          (clickEvent)="handleChange()"
+        >
+          {{ "home.change" | translate }}
+        </ngx-decaf-button>
+      }
+      @if (open()) {
+        <ngx-decaf-button
+          type="button"
+          [className]="theme.button"
+          [disabled]="busy()"
+          data-testid="home-save"
+          (clickEvent)="handleSave()"
+        >
+          {{ "home.save" | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          [className]="theme.button"
+          [disabled]="busy()"
+          data-testid="home-cancel"
+          (clickEvent)="handleCancel()"
+        >
+          {{ "home.cancel" | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  </ngx-decaf-harness-settings-item>
+  @if (prompt(); as question) {
+    <ngx-decaf-harness-approval-question
+      [prompt]="question"
+      (submitEvent)="approval.submit($event)"
+      (cancelEvent)="approval.cancel()"
+    ></ngx-decaf-harness-approval-question>
+  }
+}

@@ -34,7 +34,14 @@
       "capabilities": [
         "panels"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 70,
+        "title": {
+          "en": "Skills",
+          "pt": "Habilidades"
+        }
+      }
     }
   },
   "scripts": {

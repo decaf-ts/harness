@@ -9,6 +9,7 @@ import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
   ProviderModelTestResult,
+  ProviderModelTestRequest,
   ProviderModelsRequest,
   ProviderModelsResult,
   ProviderPinnedSession,
@@ -39,6 +40,8 @@ export interface ProvidersTransport {
   test(id: string): Promise<ProviderConnectionTestResult>;
   /** Sends one minimal message to a model of a saved provider, on demand. */
   testModel(id: string, model: string): Promise<ProviderModelTestResult>;
+  /** Sends one minimal message to a model with the values of the form, storing nothing. */
+  testModelInForm(request: ProviderModelTestRequest): Promise<ProviderModelTestResult>;
   /** Lists the models of the address in the form, saved or not. */
   models(body: ProviderModelsRequest): Promise<ProviderModelsResult>;
   /** The default provider and model; `undefined` while no complete one is stored. */

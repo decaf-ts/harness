@@ -15,7 +15,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessGeneralValues } from '@decaf-ts/harness-core/ui/common';
-import { DcfHarnessSettingsFormComponent, HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
+import { DcfHarnessOnboardingRowComponent, DcfHarnessSettingsFormComponent, HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { DcfHarnessNoticesService, applyPluginStatuses } from '@decaf-ts/harness-core/ui/shell';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
@@ -153,6 +153,7 @@ describe('settings form save', () => {
         provideTranslateService(),
         // Row of the branding model: the settings page registers it the same way.
         HarnessBrandingAssetRowComponent,
+        DcfHarnessOnboardingRowComponent,
         { provide: HarnessApiClient, useValue: api },
         { provide: DcfHarnessNoticesService, useValue: notices },
         { provide: HarnessPreferencesService, useValue: preferences },
@@ -1273,6 +1274,19 @@ describe('settings form save', () => {
       expect(field('workFolder')?.value).toBe('notes');
       expect(field('ignoreFiles')?.value).toBe('dist');
       expect(root().querySelector('button[type="submit"]')).toBeNull();
+    });
+
+    it('C56 the row of settings opens it again', async () => {
+      await open('general', 'fontSize', '14');
+      const button = root().querySelector<HTMLButtonElement>('[data-testid="onboarding-open"]');
+      expect(button).not.toBeNull();
+      const item = button!.closest('[data-testid="settings-item"]')!;
+      expect(item.textContent).toContain('onboarding.settings.label');
+      expect(item.textContent).toContain('onboarding.settings.description');
+      expect(preferences['saveGeneral']).not.toHaveBeenCalled();
+      button!.click();
+      await until(() => expect(TestBed.inject(Router).url).toBe('/onboarding'));
+      expect(preferences['saveGeneral']).not.toHaveBeenCalled();
     });
 
     it('keeps the title of a group that failed, and draws no empty card while the groups load', async () => {

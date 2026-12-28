@@ -243,6 +243,17 @@ export class GeneralSettings extends Model {
   })
   favicon!: string;
 
+  /**
+   * Progress of the first-run onboarding: empty never opened, `done` finished, else the id of the
+   * panel of the step to continue at. The General settings page draws the row that reopens the window.
+   */
+  @prop()
+  @uielement("ngx-decaf-harness-onboarding-row", {
+    label: "onboarding.settings.label",
+    helperText: "onboarding.settings.description",
+  })
+  onboarding!: string;
+
   /** Whether closing the main window keeps the desktop app in the tray with the agents working. */
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {

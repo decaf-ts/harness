@@ -31,17 +31,21 @@ async function writeSkill(
 describe("SkillFsProvider discovery parity", () => {
   let base: string;
   let savedHome: string | undefined;
+  let savedHarnessHome: string | undefined;
   const providers: Array<() => void> = [];
 
   beforeEach(async () => {
     base = await tempDir("harness-skill-fs-parity-");
     savedHome = process.env.HOME;
+    savedHarnessHome = process.env.HARNESS__HOME;
   });
 
   afterEach(async () => {
     while (providers.length) providers.pop()!();
     if (savedHome === undefined) delete process.env.HOME;
     else process.env.HOME = savedHome;
+    if (savedHarnessHome === undefined) delete process.env.HARNESS__HOME;
+    else process.env.HARNESS__HOME = savedHarnessHome;
     await removeDir(base);
   });
 
@@ -51,6 +55,8 @@ describe("SkillFsProvider discovery parity", () => {
     const home = join(base, "home");
     const customRoot = join(base, "custom-skills");
     process.env.HOME = home;
+    // The harness home (skills of the user layer) follows HARNESS__HOME.
+    process.env.HARNESS__HOME = join(home, ".decaf-harness");
     await mkdir(join(projectRoot, ".git"), { recursive: true });
     await mkdir(workspace, { recursive: true });
     await mkdir(customRoot, { recursive: true });
@@ -271,6 +277,8 @@ describe("SkillFsProvider discovery parity", () => {
   it("loads and saves skills through symlinked project, user and custom roots while refusing an escaping symlink inside a symlinked root", async () => {
     const home = join(base, "home");
     process.env.HOME = home;
+    // The harness home (skills of the user layer) follows HARNESS__HOME.
+    process.env.HARNESS__HOME = join(home, ".decaf-harness");
     const realWorkspace = join(base, "real-workspace");
     const realProjectSkills = join(base, "real-project-skills");
     await mkdir(join(realWorkspace, ".harness"), { recursive: true });

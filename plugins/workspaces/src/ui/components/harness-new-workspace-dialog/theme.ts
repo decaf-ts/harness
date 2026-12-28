@@ -19,14 +19,6 @@
  * @property {string} field - Labelled field column.
  * @property {string} pathRow - Path input row with its browse action.
  * @property {string} pathInput - Growing input cell inside a row.
- * @property {string} browser - Server-side folder picker frame.
- * @property {string} browserHeader - Folder picker header row.
- * @property {string} browserPath - Folder picker path code label.
- * @property {string} browserList - Folder picker directory list with its 200 px scroll bound.
- * @property {string} browserEntry - Folder row button: start alignment and the folder name as typed
- * (`normal-case!` beats the kit button's scoped `text-transform: capitalize`, which would change the
- * name on screen).
- * @property {string} browserCreate - Folder picker create row.
  * @property {string} actions - Footer row: confirm first, then cancel, aligned to the start.
  * @interface IHarnessNewWorkspaceDialogTheme
  * @memberOf module:harness-workspaces/ui/components/harness-new-workspace-dialog/theme
@@ -40,12 +32,6 @@ export interface IHarnessNewWorkspaceDialogTheme {
   readonly field: string;
   readonly pathRow: string;
   readonly pathInput: string;
-  readonly browser: string;
-  readonly browserHeader: string;
-  readonly browserPath: string;
-  readonly browserList: string;
-  readonly browserEntry: string;
-  readonly browserCreate: string;
   readonly actions: string;
 }
 
@@ -68,11 +54,5 @@ export const harnessNewWorkspaceDialogTheme = {
   field: 'flex flex-col gap-1',
   pathRow: 'flex flex-wrap items-start gap-2',
   pathInput: 'min-w-0 flex-[1_1_14rem]',
-  browser: 'flex flex-col gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] p-2',
-  browserHeader: 'flex flex-wrap items-center gap-2',
-  browserPath: 'min-w-0 flex-1 truncate text-xs',
-  browserList: 'm-0 flex max-h-[200px] list-none flex-col gap-0.5 overflow-auto p-0',
-  browserEntry: 'justify-start text-left normal-case!',
-  browserCreate: 'flex flex-wrap items-center gap-2',
   actions: 'flex flex-wrap items-center justify-start gap-2',
 } as const satisfies IHarnessNewWorkspaceDialogTheme;

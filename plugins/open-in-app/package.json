@@ -34,7 +34,14 @@
       "capabilities": [
         "controllers"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 120,
+        "title": {
+          "en": "Open in other app",
+          "pt": "Abrir em outro app"
+        }
+      }
     }
   },
   "scripts": {

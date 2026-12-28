@@ -216,6 +216,7 @@ export const filesBundle: FilesHarnessBundle = {
       ctx.effect(ctx.registerController(FilesQuotesController));
       ctx.effect(ctx.registerController(FilesPreviewController));
       const extras = Service.get<FilesExtrasService>("harness-files-extras");
+      extras.configure({ harnessHome: ctx.harnessHome });
       // Returned so a shutdown waits for the temporary folder to go.
       ctx.effect(() => extras.dispose());
       ctx.effect(updates.register(new FilesExtraSource(extras)));

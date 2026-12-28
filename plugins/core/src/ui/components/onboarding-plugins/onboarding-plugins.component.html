@@ -1,0 +1,48 @@
+<div [class]="resolvedTheme().root" data-testid="onboarding-plugins">
+  <div [class]="resolvedTheme().informationGroup" data-testid="onboarding-plugins-information">
+    <h3 [class]="resolvedTheme().heading">
+      {{ "onboarding.plugins.headings.information" | translate }}
+    </h3>
+    <ul [class]="resolvedTheme().informationList">
+      @for (row of information(); track row.id) {
+        <li [class]="resolvedTheme().informationItem" [attr.data-testid]="'onboarding-plugin-' + row.id">
+          <span [class]="resolvedTheme().informationCheck" aria-hidden="true">
+            <ngx-decaf-icon name="check" [size]="14" />
+          </span>
+          <span [class]="resolvedTheme().informationName">{{ nameOf(row) }}</span>
+        </li>
+      }
+    </ul>
+  </div>
+  <div data-testid="onboarding-plugins-optional">
+    <h3 [class]="resolvedTheme().optionalHeading">
+      {{ "onboarding.plugins.headings.optional" | translate }}
+    </h3>
+    <ul [class]="resolvedTheme().optionalList">
+      @for (row of optional(); track row.id) {
+        <li [class]="resolvedTheme().optionalRow" [attr.data-testid]="'onboarding-plugin-' + row.id">
+          <div [class]="resolvedTheme().optionalText">
+            <span [class]="resolvedTheme().pluginName" [id]="nameId(row)">{{ nameOf(row) }}</span>
+            <span [class]="resolvedTheme().pluginDescription" [id]="descriptionId(row)">{{ descriptionOf(row) }}</span>
+            @if (row.error) {
+              <div role="alert" [class]="resolvedTheme().rowError" data-testid="onboarding-plugin-error">
+                <p [class]="resolvedTheme().rowErrorText">{{ errorKey(row) | translate }}</p>
+              </div>
+            }
+          </div>
+          <div [class]="resolvedTheme().switchCell">
+            @if (working() === row.name) {
+              <ngx-decaf-spinner size="small" color="primary" [theme]="resolvedTheme().rowSpinner" />
+            }
+            <ngx-decaf-checkbox
+              [name]="row.name"
+              [switcher]="true"
+              [checked]="row.selected"
+              (changeEvent)="handleToggle(row, $event)"
+            />
+          </div>
+        </li>
+      }
+    </ul>
+  </div>
+</div>

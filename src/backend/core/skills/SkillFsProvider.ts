@@ -23,6 +23,7 @@ import {
   sep,
 } from "node:path";
 import { Logging } from "@decaf-ts/logging";
+import { resolveHarnessHome } from "../config";
 import { isPathInside } from "../tools/FileSystemService";
 import {
   DEFAULT_SKILL_INVOCATION_POLICY,
@@ -71,6 +72,13 @@ export interface SkillFsProviderConfig {
   workspaceRoot?: string;
   /** Project-harness-layer roots; defaults to `<projectRoot>/.harness/skills` (and `<workspace>/.harness/skills` first when they differ). */
   projectRoots?: string[];
+  /**
+   * Additional `project`-layer roots resolved on every discovery.
+   * @summary The work folder's skills of each workspace
+   * (`<workspace>/<workFolder>/skills`) come from here, so a new workspace or
+   * a changed setting is seen without a restart, like the static roots.
+   */
+  extraProjectRoots?: () => Promise<string[]>;
   /** Project-agents-layer roots; defaults to `<projectRoot>/.agents/skills`. */
   projectAgentRoots?: string[];
   /** Custom-layer roots; defaults to an empty list. */
@@ -141,8 +149,10 @@ export function findSkillProjectRoot(workspaceRoot: string): string {
  * else `workspaceRoot`. `project` scans `<workspace>/.harness/skills` first
  * (the write target) and `<projectRoot>/.harness/skills` next when they differ;
  * `project-agents` scans `<projectRoot>/.agents/skills`; `custom` is empty;
- * `user` scans `~/.decaf-harness/skills`; `user-agents` scans
- * `~/.agents/skills` (`~` is `HOME` when set, else `homedir()`). The workspace
+ * `user` scans `<harness home>/skills` (resolved through `resolveHarnessHome`,
+ * which expands `HARNESS__HOME`, the stored choice or `~/.decaf-harness`);
+ * `user-agents` scans `~/.agents/skills` (`~` is `HOME` when set, else
+ * `homedir()`). The workspace
  * root is resolved to an absolute path; `process.cwd()` is used when omitted.
  * @param {string} [workspaceRoot] - workspace root used for the project roots.
  * @return {SkillDefaultRoots} the default roots per layer.
@@ -164,7 +174,7 @@ export function defaultSkillRoots(
         : [workspaceHarness, projectHarness],
     projectAgents: [join(projectRoot, ".agents", "skills")],
     custom: [],
-    user: [join(home, ".decaf-harness", "skills")],
+    user: [join(resolveHarnessHome(), "skills")],
     userAgents: [join(home, ".agents", "skills")],
   };
 }
@@ -326,6 +336,11 @@ function parseSkillFile(raw: string, fallbackName: string): ParsedSkill {
  * `user` root may also lead into the {@link skillImportSources} folders. A root
  * that cannot be read sets `complete: false` while the other roots still load.
  *
+ * An optional `extraProjectRoots` resolver adds dynamic `project` roots (the
+ * work folder skills of every workspace) on each discovery; the registry calls
+ * {@link refreshRoots} after a workspace or work-folder change so the new root
+ * is watched and published without a restart.
+ *
  * `save` writes `<root>/<name>/SKILL.md` under the first configured root of the
  * requested writable layer and schedules a change notification. When watching
  * is enabled, roots that already exist are watched recursively (falling back to
@@ -356,6 +371,11 @@ export class SkillFsProvider implements SkillProvider {
   readonly layers = SKILL_LAYERS;
 
   private readonly roots: Record<SkillLayer, string[]>;
+  private readonly extraProjectRoots?: () => Promise<string[]>;
+  /** Last resolved extra project roots, used by the synchronous mutation check. */
+  private resolvedExtraRoots: string[] = [];
+  /** Root list of the last watcher pass, to refresh only when it changed. */
+  private watchedRoots: string[] = [];
   private watchEnabled: boolean;
   private readonly debounceMs: number;
   private readonly watchers = new Map<string, FSWatcher>();
@@ -392,6 +412,68 @@ export class SkillFsProvider implements SkillProvider {
     };
     this.watchEnabled = config.watch ?? DEFAULT_SKILL_FS_CONFIG.watch;
     this.debounceMs = config.debounceMs ?? DEFAULT_SKILL_FS_CONFIG.debounceMs;
+    this.extraProjectRoots = config.extraProjectRoots;
+  }
+
+  /** Roots of one layer, with the dynamic work-folder roots merged into `project`. */
+  private async rootsFor(layer: SkillLayer): Promise<string[]> {
+    if (layer !== "project" || !this.extraProjectRoots) return this.roots[layer];
+    let extra: string[];
+    try {
+      extra = (await this.extraProjectRoots())
+        .filter((root) => typeof root === "string" && root.length > 0)
+        .map((root) => resolve(root));
+    } catch (error: unknown) {
+      log.warn(
+        `Failed to resolve the extra project skill roots: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      extra = this.resolvedExtraRoots;
+    }
+    this.resolvedExtraRoots = extra;
+    const merged = [...this.roots.project];
+    for (const root of extra) if (!merged.includes(root)) merged.push(root);
+    return merged;
+  }
+
+  /**
+   * @description Re-resolve the dynamic project roots after a setting change
+   * @summary Compares the full root list of every layer with the watched one;
+   * only when it changed does it start watchers for the roots now present and
+   * schedule one change notification. Watchers and ancestor watchers of roots
+   * that left the list are closed either way, so a changed `workFolder` leaves
+   * nothing behind.
+   * @return {void}
+   * @category Skills
+   */
+  refreshRoots(): void {
+    if (this.disposed) return;
+    void this.applyRoots();
+  }
+
+  private async applyRoots(): Promise<void> {
+    if (this.disposed) return;
+    const roots: string[] = [];
+    for (const layer of SKILL_LAYERS) {
+      for (const root of await this.rootsFor(layer)) {
+        if (!roots.includes(root)) roots.push(root);
+      }
+    }
+    const keep = new Set(roots);
+    for (const root of [...this.watchers.keys()]) {
+      if (!keep.has(root)) this.closeWatcher(root);
+    }
+    for (const root of [...this.ancestorWatchers.keys()]) {
+      if (!keep.has(root)) this.closeAncestor(root);
+    }
+    const changed =
+      roots.length !== this.watchedRoots.length ||
+      roots.some((root, index) => root !== this.watchedRoots[index]);
+    if (!changed) return;
+    this.watchedRoots = roots;
+    if (this.watchEnabled) await this.startWatchers();
+    this.schedule();
   }
 
   /**
@@ -409,7 +491,7 @@ export class SkillFsProvider implements SkillProvider {
     const candidates: SkillCandidate[] = [];
     let complete = true;
     for (const layer of SKILL_LAYERS) {
-      for (const root of this.roots[layer]) {
+      for (const root of await this.rootsFor(layer)) {
         let entries;
         try {
           entries = await readdir(root, { withFileTypes: true });
@@ -519,7 +601,7 @@ export class SkillFsProvider implements SkillProvider {
     }
     let trusted: string[] | undefined;
     for (const layer of SKILL_LAYERS) {
-      for (const root of this.roots[layer]) {
+      for (const root of await this.rootsFor(layer)) {
         try {
           const bases = await trustedRoots(layer, await realpath(root));
           if (
@@ -584,7 +666,7 @@ export class SkillFsProvider implements SkillProvider {
       }
       return;
     }
-    this.startWatchers();
+    void this.startWatchers();
   }
 
   /**
@@ -661,7 +743,10 @@ export class SkillFsProvider implements SkillProvider {
       // Target does not exist yet; fall back to the syntactic check.
     }
     const inside = SKILL_LAYERS.some((layer) =>
-      this.roots[layer].some((root) => {
+      (layer === "project"
+        ? [...this.roots.project, ...this.resolvedExtraRoots]
+        : this.roots[layer]
+      ).some((root) => {
         if (isPathInside(root, target)) return true;
         if (targetReal === undefined) return false;
         try {
@@ -689,16 +774,26 @@ export class SkillFsProvider implements SkillProvider {
    */
   watch(onChange: () => void): () => void {
     this.onChange = onChange;
-    if (this.watchEnabled) this.startWatchers();
+    if (this.watchEnabled) void this.startWatchers();
     return () => this.dispose();
   }
 
-  private startWatchers(): void {
+  private async startWatchers(): Promise<void> {
+    const roots: string[] = [];
     for (const layer of SKILL_LAYERS) {
-      for (const root of this.roots[layer]) {
-        void this.ensureWatched(root);
+      for (const root of await this.rootsFor(layer)) {
+        if (!roots.includes(root)) roots.push(root);
       }
     }
+    const keep = new Set(roots);
+    for (const root of [...this.watchers.keys()]) {
+      if (!keep.has(root)) this.closeWatcher(root);
+    }
+    for (const root of [...this.ancestorWatchers.keys()]) {
+      if (!keep.has(root)) this.closeAncestor(root);
+    }
+    this.watchedRoots = roots;
+    for (const root of roots) void this.ensureWatched(root);
   }
 
   /**
@@ -826,7 +921,11 @@ export class SkillFsProvider implements SkillProvider {
   }
 
   private isWatchedRoot(root: string): boolean {
-    return SKILL_LAYERS.some((layer) => this.roots[layer].includes(root));
+    return SKILL_LAYERS.some(
+      (layer) =>
+        this.roots[layer].includes(root) ||
+        (layer === "project" && this.resolvedExtraRoots.includes(root))
+    );
   }
 
   private async watchAncestor(root: string): Promise<void> {

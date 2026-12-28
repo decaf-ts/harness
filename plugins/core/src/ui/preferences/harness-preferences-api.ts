@@ -36,6 +36,8 @@ export interface HarnessGeneralValues {
   sideMenu: "button" | "hover" | "open";
   /** What carries the updates of the page, for the plugins that declare no type. */
   connection: ConnectionType;
+  /** Progress of the first-run onboarding: empty never opened, `done` finished, else the step id to continue at. */
+  onboarding: string;
   /** Headline of the empty workspace chat. */
   heroHeadline: string;
   /** Badge beside the headline. */
@@ -61,6 +63,8 @@ export interface HarnessWorkspaceValues {
   defaultEditor: string | null;
   /** Whether a conversation can be deleted for good from its menu; off by default. */
   deleteConversations: boolean;
+  /** Relative folder inside the workspace where the AI keeps documents, plans and specs. */
+  workFolder: string;
 }
 
 /** Branding texts and the versions of the stored images. */

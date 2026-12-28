@@ -18,6 +18,7 @@ import "./local/LocalPage";
 import { SessionsController } from "./controllers/sessions.controller";
 import { SessionInfoController } from "./controllers/session-info.controller";
 import { SettingsController } from "./controllers/settings.controller";
+import { HarnessHomeController } from "./controllers/harness-home.controller";
 import { BrandingController } from "./controllers/branding.controller";
 import { SkillsController } from "./controllers/skills.controller";
 import { JobsController } from "./controllers/jobs.controller";
@@ -223,6 +224,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     SessionsController,
     SessionInfoController,
     SettingsController,
+    HarnessHomeController,
     BrandingController,
     SkillsController,
     PluginsController,

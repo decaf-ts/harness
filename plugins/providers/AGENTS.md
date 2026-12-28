@@ -13,7 +13,8 @@
   `import type` only, because a value import does not resolve from the built plugin.
 - `src/ui/` holds the settings layout: `layout/` (the model of the screen), `handlers/` (the form),
   `components/` (list: the providers as tabs; pane: header and notices of the selected one; models: the models
-  and their window), `services/`, `transport/`. It never imports `../backend`.
+  and their window; onboarding: the default provider step of the first-run window), `panels.ts`
+  (`providers.onboarding`, the first step of the onboarding window), `services/`, `transport/`. It never imports `../backend`.
 - The requests about providers live once, in `src/ui/transport`. `src/ui/shell.ts`
   (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it.
   `ProvidersPlugin` (`src/ui/plugin.ts`, a `HarnessPlugin`) declares the settings section and the texts of
@@ -91,10 +92,37 @@
   the CLI cannot be asked, and starts nothing while the CLI is off.
 - `CliProvider` is the one settings model of this part. The default profile is its field `profile`. Secrets are in the encrypted
   store, by `cliSecretName`; no answer has their value.
-- The provider id is `<cli>-cli` (`cliProviderId`). Its contribution carries the service class: the selector binds a registered
+- The provider id is `<cli>-cli` (`cliProviderId`, `src/cli/shared/provider-id.ts`, shared by the server and the screen). Its contribution carries the service class: the selector binds a registered
   adapter only to a provider with an address.
 - The program is asked for its version and login also while the CLI is off, as the settings show both; each question ends
   before the answer.
+
+## The onboarding step
+
+- `ProvidersOnboardingPanel` (`src/ui/panels.ts`) gives the slot `onboarding.step` the step `providers.onboarding`
+  (order 10, `required`): its content is `components/onboarding`, its hooks run
+  `DcfHarnessProvidersOnboardingService` (`src/ui/services/onboarding.service.ts`) in the injector of the plugin.
+  Every rule of the step lives in that service; the component only draws it and moves the focus.
+- The step tests one message on the chosen model with the values of the form (`POST /providers/test-model`,
+  saving nothing) before storing anything: a refused model stores nothing and no second provider is created. It
+  then stores the key provider turned off (`POST /providers`, or `PUT` when the row exists), turns it on
+  (`PUT { enabled: true }`) and sets it as the default. For a new provider the chosen model goes first and on,
+  the others off; for a provider that exists its records keep their names, limits and switches, the chosen one
+  turns on and newly listed ones are added off (`mergeProviderModels` and `withChosenModel` in shared, the rule
+  of Settings). A slow list never overwrites a field the person typed; a failed list is told and no provider is
+  created until it lists again. A CLI is chosen from `GET /cli`, turned on with `PUT /cli/:id { on: true }` to
+  read its models, and turned off on the way out when a key is chosen instead and this window turned it on (the
+  intention is noted before the call; an answer after the opening ended turns it off); nothing starts the
+  program while its login waits for renewal. Next waits while a CLI reads its models, and the key card stays
+  reachable by keyboard meanwhile. The step service is held by `OnboardingStepScope` of the providers plugin
+  injector: its panel hooks load the module with the component and ask the scope for the one instance, created
+  in that injector's context and disposed when the plugin is turned off (no request, no key, no state). It reads
+  the stored state at every opening (opening number of `DcfHarnessOnboardingService`) and notes the CLI off
+  intention before the call so it is turned off once.
+- The typed key stays in the memory of the service alone (never a signal), goes only in the body of the test and
+  of the save with `apiKeyOrigin`, and is dropped after Next finishes and when the window closes.
+- `ProviderModelsResult` carries `status` and `timedOut` so the screen says the reason of a refused listing in
+  the language of the person.
 
 ## Tests
 

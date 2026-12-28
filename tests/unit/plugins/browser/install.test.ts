@@ -82,7 +82,7 @@ function setup(options: Partial<IBrowserInstallOptions> & { env?: Record<string,
     [];
   const service = new BrowserInstallService();
   service.configure({
-    config: resolveBrowserConfig({ HARNESS__HOME: home, ...env }),
+    config: resolveBrowserConfig(env, undefined, home),
     installer,
     chrome,
     cli: "/plugins/playwright-core/cli.js",

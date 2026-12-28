@@ -64,7 +64,14 @@
         "services",
         "controllers"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 100,
+        "title": {
+          "en": "Usage and costs",
+          "pt": "Uso e custos"
+        }
+      }
     }
   },
   "scripts": {

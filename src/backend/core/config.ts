@@ -12,6 +12,7 @@ import {
   type ToolGuardMode,
 } from "./tools/pipeline";
 import { DefaultHarnessToolsEnvironment } from "./tools/ToolRegistry";
+import { DEFAULT_HARNESS_HOME, resolveHarnessHome } from "./home/locations";
 
 /**
  * @description Persistence adapter choices exposed by the harness configuration
@@ -129,7 +130,7 @@ export interface HarnessServerEnvironmentShape {
 export const HarnessServerEnvironment =
   Environment.accumulate<HarnessServerEnvironmentShape>({
     harness: {
-      home: "~/.decaf-harness",
+      home: DEFAULT_HARNESS_HOME,
       host: "127.0.0.1",
       port: 3080,
       profile: "web",
@@ -386,18 +387,7 @@ export function expandHomePath(value: string): string {
   return value;
 }
 
-/**
- * @description Resolve the harness home directory
- * @summary Expands `~`, keeps absolute paths, and resolves relative paths
- * against the process working directory.
- * @return {string} the absolute harness home path.
- * @function resolveHarnessHome
- * @category Core
- */
-export function resolveHarnessHome(): string {
-  const expanded = expandHomePath(env.harness.home);
-  return isAbsolute(expanded) ? expanded : resolve(expanded);
-}
+export { resolveHarnessHome, setResolvedHarnessHome } from "./home/locations";
 
 /**
  * @description Resolve the persistence root directory

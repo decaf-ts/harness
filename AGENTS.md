@@ -108,6 +108,42 @@ design; update it with every token or menu change.
     connections too. The entry itself is unchanged: nothing without an admitted device gets in,
     and admission, codes, limits, revocation, expiry and the address shown stay as they are.
 
+16. First-run onboarding: the route `/onboarding` (no menu, no header) draws the core window
+    (`plugins/core/src/ui/components/onboarding`), which mounts the library `ngx-decaf-crud-wizard`
+    changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` and the projected
+    `[wizardActions]`. One page per panel of the slot `onboarding.step`, ordered by the panel's
+    `order`; `core` is the only plugin that names a slot (it owns the window) and its own step is
+    `core.onboarding` (order 20). A step's `hooks` (`OnboardingStepHooks`) run in the injector of its
+    plugin: `complete()` is the gate of Next, `action()` and `status()` draw the extra button and the
+    status line, `leave()` gives the address of Skip, `closed()` runs when the window is left without
+    finishing. A plugin says how the plugin step lists it in `decaf.plugin.onboarding` of its
+    manifest (`{ order, optional, selected, title, description }`, both languages): no `optional` is
+    information only, no `selected` is not ticked, absent is not listed; an invalid block is ignored
+    with one warning. Progress is `GeneralSettings.onboarding`: `""` never opened, `"done"` finished,
+    else the id of the panel to continue at (`/^[a-z][a-z0-9.-]{0,63}$/`).
+    The guard of Home (`onboarding.guard.ts`) asks `DcfHarnessOnboardingService.homeEntry`: as soon as the
+    general settings answer, `done` first, with a time limit that leads Home, `done` opens Home and asks
+    for no provider; a step id opens the window; an empty value asks `HARNESS_PROVIDERS_API.aiProviders()`
+    once per page load and opens the window when none is listed, while a step with `props.required` is
+    registered; if a first run (nothing stored, no provider) answers after that time limit, while the person
+    is still on untouched Home and in the same page load, the guard still opens the window (`lateFirstRun`,
+    never for `done` or a stored value); nothing unreadable or failed opens it. The window calls `begin()` when it opens: a first
+    run continues at the stored step and stores the id of the step shown before any step acts (each next
+    id when Next shows its page; Back stores nothing; a refused write gives Home, marks the service
+    blocked so it does not lead back, and a 403 never holds the person), and a reopened window (opened
+    after the end, or from the row "First-run setup" of Settings > General) starts at step 1, keeps
+    `done` and stores nothing. Finishing or skipping stores `done` before leaving for the address of
+    `leave()`; a refused `done` (not 403) keeps the page with its text and the next press tries only what
+    is missing. Each opening has a number that closes the last one and drops its late answers; leaving
+    replaces the window in history and the route coming back starts it anew. The window is always dark,
+    with no theme selector; the application default theme is dark (`DEFAULT_THEME_MODE` of
+    `ThemeModeService`, passed to `provideDecafDarkMode`, dark first paint in `index.html`), holds when
+    the system changes while the app runs, while a stored light, dark or `system` choice (stored
+    explicitly) keeps its scheme; `color-scheme` follows the palette class on the root. The brand is the
+    same in the three steps (one line only by window size under 880 px) and the card top is aligned in
+    the three; on a window at least 640x900 the column of the tallest step is centred. Step services are
+    held by `OnboardingStepScope` of their plugin injector and disposed when the plugin is off.
+
 ## Upstream reference
 
 `harness/upstream/deepseek` is the vendored copy of the upstream DeepSeek
@@ -298,7 +334,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   projects/    projects page and settings contributions
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
                the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
-  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
+  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
@@ -312,7 +348,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   voice/       microphone dictation for the chat composer, default off: capture in the browser (the server opens no microphone), settings row, `/voice` routes (install and repair answer only to the machine), local engines downloaded into `externals`, the light model of `@decaf-ts/for-os` (optional dependency, one import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
-  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page
+  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page. `components/folder-browser/` (`ngx-decaf-harness-workspaces-folder-browser`) is the shared server-side folder browser of the new-workspace dialog and the onboarding step; `components/onboarding/` is the first-workspace onboarding step (`workspaces.onboarding`, slot `onboarding.step`, order 30, skippable) whose rules live in `services/onboarding.service.ts`
 desktop/       Linux desktop app: `runtime.json` (pinned Node, npm `ci` arguments and Bubblewrap),
                `scripts/pack.mjs` (pack, one-way door 4), `scripts/check-clean-start.mjs` (clean start
                under Bubblewrap), `server/{start.mjs,package-lock.json}`, `isolation/` (AppArmor rule and

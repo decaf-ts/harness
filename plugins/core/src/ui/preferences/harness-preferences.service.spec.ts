@@ -53,6 +53,60 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(saveGeneralSettings).not.toHaveBeenCalled();
   });
 
+  it("tells an unread general settings row from an empty one", async () => {
+    const read = await start({ onboarding: "core.onboarding" });
+    expect(read.generalLoaded()).toBe(true);
+    expect(read.general().onboarding).toBe("core.onboarding");
+    TestBed.resetTestingModule();
+    generalSettings.mockRejectedValueOnce(new Error("offline"));
+    const unread = await start({ onboarding: "core.onboarding" });
+    expect(unread.generalLoaded()).toBe(false);
+    expect(unread.general().onboarding).toBe("");
+  });
+
+  it("answers the general settings alone before the other settings answer", async () => {
+    const never = new Promise<never>(() => undefined);
+    TestBed.resetTestingModule();
+    stored = { ...GENERAL_VALUES, onboarding: "providers.onboarding" };
+    const settings = vi.fn(() => never);
+    const workspace = vi.fn(() => never);
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({ lang: "en" }),
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: () => never } },
+        {
+          provide: HARNESS_PREFERENCES_API,
+          useValue: {
+            settings,
+            generalDefaults: GENERAL_VALUES,
+            workspaceDefaults: WORKSPACE_VALUES,
+            workspaceSettings: workspace,
+            saveWorkspaceSettings,
+            generalSettings,
+            saveGeneralSettings,
+          },
+        },
+      ],
+    });
+    const service = TestBed.inject(HarnessPreferencesService);
+    await service.generalReady;
+    expect(service.generalLoaded()).toBe(true);
+    expect(service.general().onboarding).toBe("providers.onboarding");
+    await Promise.resolve();
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(workspace).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the general settings again when refresh is called again", async () => {
+    const service = await start({ onboarding: "" });
+    const before = generalSettings.mock.calls.length;
+    generalSettings.mockResolvedValueOnce({ ...GENERAL_VALUES, onboarding: "core.onboarding" });
+    await service.refresh();
+    expect(generalSettings.mock.calls.length).toBe(before + 1);
+    expect(service.general().onboarding).toBe("core.onboarding");
+    expect(service.generalLoaded()).toBe(true);
+  });
+
   it("follows the browser when the language is empty, without storing a choice", async () => {
     const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR", "pt-BR", "en"]);
     const service = await start({});

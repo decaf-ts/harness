@@ -65,7 +65,14 @@
         "services",
         "controllers"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 20,
+        "title": {
+          "en": "Workspaces",
+          "pt": "Workspaces"
+        }
+      }
     }
   },
   "scripts": {

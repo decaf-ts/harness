@@ -32,6 +32,16 @@ export { DcfHarnessWorkspacesDeleteDialogComponent } from "./components/delete-d
 export { DcfHarnessWorkspacesFilterComponent } from "./components/filter/filter.component";
 export { DcfHarnessWorkspacesPinnedComponent } from "./components/pinned/pinned.component";
 export { DcfHarnessWorkspacesFolderComponent } from "./components/folder/folder.component";
+export { DcfHarnessWorkspacesFolderBrowserComponent } from "./components/folder-browser/folder-browser.component";
+export { DcfHarnessWorkspacesOnboardingComponent } from "./components/onboarding/onboarding.component";
+export {
+  DcfHarnessWorkspacesOnboardingService,
+  ONBOARDING_APPROVAL_MODES,
+  ONBOARDING_DEFAULT_APPROVAL_MODE,
+  ONBOARDING_WORKSPACE_CREATING_KEY,
+  onboardingFolderName,
+} from "./services/onboarding.service";
+export type { OnboardingApprovalMode, OnboardingWorkspaceError } from "./services/onboarding.service";
 export { DcfHarnessWorkspacesRenameDialogComponent } from "./components/rename-dialog/rename-dialog.component";
 export { DcfHarnessWorkspacesRowComponent } from "./components/row/row.component";
 export { DcfHarnessWorkspacesSidebarComponent } from "./components/sidebar/sidebar.component";
