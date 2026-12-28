@@ -20,6 +20,9 @@ No inputs and no outputs.
   so it renders as a 36px square like the other rail controls. Clicking it in the collapsed rail
   expands the menu first.
 - Settings navigates to the `settings` route.
+- Plugin actions (`registerMenuFooterAction` of `@decaf-ts/harness-core/ui/common`: `id`, `labelKey`, `icon`, `order`,
+  `route`, `active?`) are icon squares at the far right of the Log out line, which keeps the space that is left; in the
+  rail they stand above Log out, one under the other. They show wherever Log out shows. The footer names no plugin.
 - Logout signs out itself: it clears the stored bearer token and opens `/login`.
 - The component reads `NgxMenuService.collapsed()`: expanded shows labels, collapsed renders
   icon-only 36px controls centred in the 48px rail with 4px gaps. In the mobile drawer the menu

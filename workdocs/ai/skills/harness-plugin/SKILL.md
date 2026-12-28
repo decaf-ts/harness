@@ -28,6 +28,10 @@ Two sides, and each registers in its own plugin. The page says which places it h
 | The plugin that owns the page | "this page has these places (slots)" | `plugins/<owner>/src/ui/slots.ts` and `plugin.ts` | `plugins/workspaces/src/ui/` |
 | The plugin that adds something | "put my panel in that place" | `plugins/<id>/src/ui/panels.ts` and `plugin.ts` | `plugins/terminal/src/ui/`; the smallest one is `plugins/dummy/src/ui/` |
 
+**Menu footer shortcut.** An icon button on the line of Log out, not a slot: `registerMenuFooterAction({ id, labelKey,
+icon, order, route, active? })` of `@decaf-ts/harness-core/ui/common`, called in `start()` and undone with
+`inject(DestroyRef).onDestroy(...)` (`plugins/remote/src/ui/plugin.ts`).
+
 ### The page side: declare the places
 
 Example: the bottom part of the Workspace page.

@@ -16,6 +16,7 @@ import {
   inject,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
+import { NgTemplateOutlet } from "@angular/common";
 import { NavigationEnd, Router } from "@angular/router";
 import { filter, map } from "rxjs";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -25,7 +26,7 @@ import {
   DcfLangToggleButtonComponent,
   NgxMenuService,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessThemeModeComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessThemeModeComponent, menuFooterActions } from "@decaf-ts/harness-core/ui/common";
 import { setHarnessApiToken } from "../../services/harness-api.client";
 import type { IShellMenuFooterTheme } from "./theme";
 import {
@@ -46,6 +47,7 @@ import {
     DcfHarnessThemeModeComponent,
     DcfIconComponent,
     DcfLangToggleButtonComponent,
+    NgTemplateOutlet,
     TranslatePipe,
   ],
   templateUrl: "./shell-menu-footer.component.html",
@@ -62,6 +64,9 @@ export class ShellMenuFooterComponent {
   /** Shared menu state; `collapsed()` drives the icon-only rail presentation. */
   private readonly menuService = inject(NgxMenuService);
   private readonly router = inject(Router);
+
+  /** Icon buttons the plugins put on the line of Log out. */
+  protected readonly actions = menuFooterActions;
 
   /** Whether the menu rail is currently collapsed. */
   protected readonly collapsed = this.menuService.collapsed;
@@ -102,6 +107,15 @@ export class ShellMenuFooterComponent {
     if (this.collapsed()) {
       this.menuService.collapsed.set(false);
     }
+  }
+
+  /**
+   * @description Opens the page of a plugin action.
+   * @param {string} route - route of the action.
+   * @returns {void}
+   */
+  protected handleAction(route: string): void {
+    void this.router.navigateByUrl(route);
   }
 
   /**
