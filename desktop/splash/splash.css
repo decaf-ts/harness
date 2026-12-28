@@ -147,6 +147,12 @@ button:focus-visible {
  * logo (ellipse 227.76 x 198 px at 50% / 102 px; 350.4 x 270 px at 50% /
  * 114 px from the old top) and its top edge never shows when the block sits
  * lower; the card clips the rest.
+ *
+ * The two low-alpha gradients span only a few 8-bit levels on the dark card,
+ * so a plain radial gradient draws visible contour rings. A packaged 1-pixel
+ * noise tile, one density for each scale, adds about one level of zero-mean
+ * dither over the gradients and breaks those contours; the gradients keep
+ * their place, size and brand colour.
  */
 .dcf-splash-brand::before {
   content: "";
@@ -158,7 +164,8 @@ button:focus-visible {
   height: 400px;
   margin-left: -219px;
   pointer-events: none;
-  background:
+  background-image:
+    -webkit-image-set(url("./glow-noise.png") 1x, url("./glow-noise@2x.png") 2x),
     radial-gradient(
       ellipse 52% 49.5% at 50% 50.5%,
       color-mix(in oklab, var(--dcf-harness-color-brand-primary) 16%, transparent),
@@ -169,6 +176,20 @@ button:focus-visible {
       color-mix(in oklab, var(--dcf-harness-color-brand-primary) 6%, transparent),
       transparent 82%
     );
+  background-image:
+    image-set(url("./glow-noise.png") 1x, url("./glow-noise@2x.png") 2x),
+    radial-gradient(
+      ellipse 52% 49.5% at 50% 50.5%,
+      color-mix(in oklab, var(--dcf-harness-color-brand-primary) 16%, transparent),
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 80% 67.5% at 50% 53.5%,
+      color-mix(in oklab, var(--dcf-harness-color-brand-primary) 6%, transparent),
+      transparent 82%
+    );
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-size: 128px 128px, auto, auto;
 }
 
 .dcf-splash-logo {

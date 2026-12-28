@@ -13,7 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
 const dist = path.join(here, "dist");
 
-const pageFiles = ["index.html", "splash.css", "splash.js", "texts.js"];
+const pageFiles = ["index.html", "splash.css", "splash.js", "texts.js", "glow-noise.png", "glow-noise@2x.png"];
 const sources = [
   [path.join(repoRoot, "plugins/core/src/ui/styles/tokens.css"), "tokens.css"],
   [path.join(repoRoot, "src/frontend/src/assets/harness/icons/decaf.svg"), "decaf.svg"],
