@@ -10,27 +10,29 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 
 ## Tabela geral
 
-| Nome | Plugin | Linhas (código / total) | O que substitui hoje | Sugestão |
+| Nome | Plugin | Linhas (código / total) | O que substitui hoje | Situação |
 | --- | --- | --- | --- | --- |
-| `harness-breadcrumb` | core | 221 / 650 | nada ainda | guardar |
-| `harness-command-palette` | core | 547 / 1326 | nada ainda | guardar |
-| `harness-decisions` | core | 456 / 1221 | `plugins/chat/src/ui/components/chat/chat.component.html` (`ngx-decaf-terminal-question`) | guardar |
-| `harness-path-input` | core | 1044 / 2230 | `plugins/workspaces/src/ui/components/folder-browser` (lista de pastas do servidor) | guardar |
-| `harness-rail` | core | 232 / 639 | menu lateral da biblioteca no root shell (`src/frontend/src/app/components/shell/root-shell.component.html`) | guardar |
-| `harness-rewind-confirm` | core | 401 / 1074 | `plugins/chat/src/ui/components/rewind-dialog` | excluir agora |
-| `harness-scoped-credentials` | core | 894 / 2138 | nada ainda | guardar |
-| `harness-scoped-integrations` | core | 982 / 2009 | nada ainda | guardar |
-| `harness-shell` | core | 328 / 1012 | `src/frontend/src/app/components/shell/root-shell.component.html` + `ngx-decaf-shell` da biblioteca | excluir agora |
-| `run-graph-mini` | core | 303 / 798 | nada ainda | guardar |
-| `session-activities` | core | 620 / 1720 | nada ainda | guardar |
-| `at-file-composer` | files | 411 / 1044 | `plugins/chat/src/ui/components/composer` + `plugins/chat/src/ui/services/at-file.controller.ts` (parcial) | guardar |
-| `at-file-dock` | files | 174 / 521 | nada ainda | guardar |
-| `at-file-picker` | files | 275 / 727 | `plugins/chat/src/ui/components/at-file-picker` | guardar |
-| `at-file-settings` | files | 550 / 1162 | `plugins/files/src/ui/helpers/settings-section.ts` + `plugins/files/src/shared/settings-form.ts` | excluir agora |
-| `harness-workspace-session` | workspaces | 929 / 1573 | página Workspace (`src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`) (parcial) | guardar |
-| `harness-workspaces-page` | workspaces | 1362 / 3037 | página Home (`src/frontend/src/app/pages/home/HomePageModel.ts`) + menu lateral (parcial) | guardar |
+| `harness-breadcrumb` | core | 221 / 650 | nada ainda | mantido: sem substituto em uso; excluir quando houver trilha em uso ou o proprietário dispensar o breadcrumb |
+| `harness-command-palette` | core | 547 / 1326 | nada ainda | mantido: sem substituto em uso; excluir quando o proprietário dispensar a paleta ou uma implementação em uso a substituir |
+| `harness-decisions` | core | 456 / 1221 | `plugins/chat/src/ui/components/chat/chat.component.html` (`ngx-decaf-terminal-question`) | mantido: referência para os times de agentes; excluir quando o chat usar um cartão equivalente ou o proprietário dispensar |
+| `harness-path-input` | core | 1044 / 2230 | `plugins/workspaces/src/ui/components/folder-browser` (lista de pastas do servidor) | mantido: referência do campo de pasta em construção; excluir quando esse campo entrar em uso ou o proprietário dispensar |
+| `harness-rail` | core | 232 / 639 | menu lateral da biblioteca no root shell (`src/frontend/src/app/components/shell/root-shell.component.html`) | mantido: o menu em uso não tem badge por item confirmado; excluir quando o menu lateral cobrir badge e estado ativo |
+| `harness-rewind-confirm` | core | 401 / 1074 | `plugins/chat/src/ui/components/rewind-dialog` | apagado: 1cb89e863 (recuperável com `git show`) |
+| `harness-scoped-credentials` | core | 894 / 2138 | nada ainda | mantido: não há a mesma tela em uso; excluir quando as telas de projeto/workspace que a importam saírem ou quando uma tela em uso cobrir o contrato |
+| `harness-scoped-integrations` | core | 982 / 2009 | nada ainda | mantido: não há a mesma tela em uso; excluir quando as telas que a importam saírem ou quando uma tela em uso cobrir o contrato |
+| `harness-shell` | core | 328 / 1012 | `src/frontend/src/app/components/shell/root-shell.component.html` + `ngx-decaf-shell` da biblioteca | apagado: a0c20984f (recuperável com `git show`) |
+| `run-graph-mini` | core | 303 / 798 | nada ainda | mantido: referência para os times de agentes (junto com `graph-layout.ts`); excluir quando houver miniatura em uso ou o proprietário dispensar |
+| `session-activities` | core | 620 / 1720 | nada ainda | mantido: referência para os times de agentes; excluir quando o painel de sessão desenhar as atividades ou o proprietário dispensar |
+| `at-file-composer` | files | 411 / 1044 | `plugins/chat/src/ui/components/composer` + `plugins/chat/src/ui/services/at-file.controller.ts` (parcial) | mantido: referência do plugin de arquivos no composer; excluir quando o composer do chat cobrir o dock de menções e a proteção de colagem |
+| `at-file-dock` | files | 174 / 521 | nada ainda | mantido: sem substituto em uso e usado pelo `at-file-composer`; excluir junto com ele |
+| `at-file-picker` | files | 275 / 727 | `plugins/chat/src/ui/components/at-file-picker` | mantido: o picker do chat está em uso, mas o `at-file-composer` mantido usa esta peça; excluir junto com ele, migrando o composer |
+| `at-file-settings` | files | 550 / 1162 | `plugins/files/src/ui/helpers/settings-section.ts` + `plugins/files/src/shared/settings-form.ts` | apagado: 75c692962 (recuperável com `git show`) |
+| `harness-workspace-session` | workspaces | 929 / 1573 | página Workspace (`src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`) (parcial) | mantido: a página em uso não cobre Run graph, Checks nem o inspetor de transcrição; excluir quando essas partes entrarem em uso ou o proprietário dispensar |
+| `harness-workspaces-page` | workspaces | 1362 / 3037 | página Home (`src/frontend/src/app/pages/home/HomePageModel.ts`) + menu lateral (parcial) | mantido: a Home cobre lista e diálogo; faltam árvore/prévia, projetos, credenciais/integrações e sessões com arquivamento |
 
 "Linhas (código / total)": código são os arquivos `.ts`, `.html`, `.scss` e `theme.ts` da pasta, sem `*.spec.ts`, `*.stories.ts` e `README.md`; o total soma todos os arquivos da pasta, inclusive specs, stories e README.
+
+Foram apagadas as peças com substituto em uso hoje: `harness-rewind-confirm` (`1cb89e863`), `harness-shell` (`a0c20984f`) e `at-file-settings` (`75c692962`), cada uma com specs, stories, exportações, textos e menções. As demais foram mantidas (ver a condição de exclusão na tabela e em cada seção). A pasta `src/ui/agent` também foi removida, nos commits `c9cabb572`..`0d1c9fd59` (a entrada e o alias `@harness/agent` saíram em `93c34fea1`), e substituída por `plugins/chat` (`@decaf-ts/harness-chat/ui`).
 
 ## Como usar este relatório e quando revisar
 
@@ -112,7 +114,7 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 ## `harness-rewind-confirm`
 
 - **O que faz**: diálogo modal que confirma o retract de uma mensagem (rewind), mostrando o limite do fork, a sessão filha, a fonte arquivada, o estado do turno, a prévia da mensagem e um erro; emite `accept`/`dismiss`.
-- **Arquivos**: [pasta](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/), [componente](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.component.ts), [template](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.component.html), [theme.ts](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/theme.ts), [spec](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.component.spec.ts), [stories](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.stories.ts), [README](../../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/README.md).
+- **Arquivos**: `plugins/core/src/ui/undrawn/harness-rewind-confirm/`, `plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.component.ts`, `plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.component.html`, `plugins/core/src/ui/undrawn/harness-rewind-confirm/theme.ts`, `plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.component.spec.ts`, `plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.stories.ts`, `plugins/core/src/ui/undrawn/harness-rewind-confirm/README.md`.
 - **Como se parece hoje**:
 
   ![harness-rewind-confirm](prints/harness-rewind-confirm.png)
@@ -121,7 +123,7 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 - **O que vale como referência**: o contrato de foco e teclado do modal e o texto dos fatos; já está coberto pelo `rewind-dialog` em uso.
 - **Quem ainda importa**: a exportação em `public-api.ts`; a spec e a story; `stories.spec.ts`; `B1_FOLDERS` de `b1-standards.test.ts`; os manifestos `moved-folders.json` e `stories.moved.json`; o caso `rewind confirm` de [`src/ui/testing/fallback-pipe.spec.ts`](../../../../src/ui/testing/fallback-pipe.spec.ts); e `REWIND_CONFIRM` em `tests/unit/structure/chat-unused.test.ts` (que sai com `src/ui/agent`).
 - **O que sai junto**: a pasta inteira, a linha de exportação, as entradas nos testes e manifestos e o caso de `fallback-pipe.spec.ts`. Nenhuma chave de i18n sai: `rewind.confirm.*` continua usado pelo chat.
-- **Sugestão**: **excluir agora** — o `rewind-dialog` do chat está em uso hoje e cobre o que ela fazia.
+- **Situação**: **apagado** no commit `1cb89e863` — o `rewind-dialog` do chat está em uso hoje e cobre o que ela fazia.
 
 ## `harness-scoped-credentials`
 
@@ -154,7 +156,7 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 ## `harness-shell`
 
 - **O que faz**: casca de aplicação somente apresentação, com seis regiões projetadas (`harnessRail`, `harnessTopbar`, `harnessSidebar`, `inspector`, `dock` e conteúdo principal), grade que colapsa em telas estreitas e drawer de inspetor no mobile.
-- **Arquivos**: [pasta](../../../../plugins/core/src/ui/undrawn/harness-shell/), [componente](../../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.component.ts), [template](../../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.component.html), [theme.ts](../../../../plugins/core/src/ui/undrawn/harness-shell/theme.ts), [spec](../../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.component.spec.ts), [stories](../../../../plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories.ts), [README](../../../../plugins/core/src/ui/undrawn/harness-shell/README.md).
+- **Arquivos**: `plugins/core/src/ui/undrawn/harness-shell/`, `plugins/core/src/ui/undrawn/harness-shell/harness-shell.component.ts`, `plugins/core/src/ui/undrawn/harness-shell/harness-shell.component.html`, `plugins/core/src/ui/undrawn/harness-shell/theme.ts`, `plugins/core/src/ui/undrawn/harness-shell/harness-shell.component.spec.ts`, `plugins/core/src/ui/undrawn/harness-shell/harness-shell.stories.ts`, `plugins/core/src/ui/undrawn/harness-shell/README.md`.
 - **Como se parece hoje**:
 
   ![harness-shell](prints/harness-shell.png)
@@ -162,8 +164,8 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 - **O que substitui hoje**: o root shell da aplicação em [`src/frontend/src/app/components/shell/root-shell.component.html`](../../../../src/frontend/src/app/components/shell/root-shell.component.html), que envolve o `ngx-decaf-shell` da biblioteca e cuida das regiões `top`, `main`, `bottom`, `footer`, `right`, `absolute`, do menu lateral, do drawer do inspetor em tela estreita e do layout persistido.
 - **O que vale como referência**: as diretivas de projeção por região e a grade responsiva, hoje cobertas pelo root shell e pela biblioteca.
 - **Quem ainda importa**: a exportação em `public-api.ts`; a spec e a story; `stories.spec.ts`; `B1_FOLDERS` de `b1-standards.test.ts`; os manifestos `moved-folders.json` e `stories.moved.json`. Nenhum código fora disso importa a peça (as ocorrências de "harness-shell" no backend são o serviço de shell, sem relação).
-- **O que sai junto**: a pasta inteira, a linha de exportação, as entradas nos testes e manifestos e as chaves de i18n que só ela usar (conferir `plugins/core/src/ui/i18n` no passo de exclusão).
-- **Sugestão**: **excluir agora** — o root shell está em uso hoje e cobre as regiões e o comportamento responsivo.
+- **O que sai junto**: a pasta inteira, a linha de exportação e as entradas nos testes e manifestos; nenhuma chave de i18n era usada só por ela.
+- **Situação**: **apagado** no commit `a0c20984f` — o root shell está em uso hoje e cobre as regiões e o comportamento responsivo.
 
 ## `run-graph-mini`
 
@@ -238,7 +240,7 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 ## `at-file-settings`
 
 - **O que faz**: painel autônomo de configurações de menções de arquivo (`enabled`, `ignorePastedMentions` e regras de filtro globais ou de uma workspace), com validação de regra exata/regex e um `PUT` por ação.
-- **Arquivos**: [pasta](../../../../plugins/files/src/ui/undrawn/at-file-settings/), [componente](../../../../plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.component.ts), [template](../../../../plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.component.html), [theme.ts](../../../../plugins/files/src/ui/undrawn/at-file-settings/theme.ts), [spec](../../../../plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.component.spec.ts), [stories](../../../../plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.stories.ts), [README](../../../../plugins/files/src/ui/undrawn/at-file-settings/README.md).
+- **Arquivos**: `plugins/files/src/ui/undrawn/at-file-settings/`, `plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.component.ts`, `plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.component.html`, `plugins/files/src/ui/undrawn/at-file-settings/theme.ts`, `plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.component.spec.ts`, `plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.stories.ts`, `plugins/files/src/ui/undrawn/at-file-settings/README.md`.
 - **Como se parece hoje**:
 
   ![at-file-settings](prints/at-file-settings.png)
@@ -246,8 +248,8 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 - **O que substitui hoje**: o grupo "File mentions" de Configurações > Geral, em [`plugins/files/src/ui/helpers/settings-section.ts`](../../../../plugins/files/src/ui/helpers/settings-section.ts) com [`plugins/files/src/shared/settings-form.ts`](../../../../plugins/files/src/shared/settings-form.ts) e [`plugins/files/src/shared/ignore-rules.ts`](../../../../plugins/files/src/shared/ignore-rules.ts) (modelo `FilesSettings`). Em uso, cobre os mesmos campos (`enabled`, `ignorePastedMentions`, `ignoreFiles`, `workspaceIgnoreFiles` e `excludedPatterns`) pelas mesmas rotas (`/files/settings`) e valida as mesmas regras antes de salvar.
 - **O que vale como referência**: a validação de regra (separador em regra exata, regex que compila, duplicata) e a preservação das outras workspaces ao editar uma; ambas estão cobertas pela implementação em uso.
 - **Quem ainda importa**: a exportação em `public-api.ts`; a spec e a story; `stories.spec.ts`; o caso `file settings` de `fallback-pipe.spec.ts`; `at-file-migration.test.ts`; os manifestos de teste; e a story de `at-file-composer` (`at-file-composer.stories.ts`, cujo caso `Settings` a renderiza; a menção sai junto).
-- **O que sai junto**: a pasta inteira, a linha de exportação, as entradas nos testes e manifestos, o caso `Settings` e o import em `at-file-composer.stories.ts`, e as chaves `at.file.settings.*` em [`at-file-locales.ts`](../../../../plugins/files/src/ui/undrawn/at-file-locales.ts) que só ela usa (conferir o teste de dicionário `tests/integration/frontend/files-i18n-dictionary.test.ts` no passo de exclusão).
-- **Sugestão**: **excluir agora** — o grupo de Configurações está em uso hoje e cobre os mesmos campos e regras.
+- **O que sai junto**: a pasta inteira, a linha de exportação, as entradas nos testes e manifestos, o caso `Settings` e o import em `at-file-composer.stories.ts`, e as chaves `at.file.settings.*` em [`at-file-locales.ts`](../../../../plugins/files/src/ui/undrawn/at-file-locales.ts) e nos catálogos de i18n da aplicação (o teste de dicionário `tests/integration/frontend/files-i18n-dictionary.test.ts` foi ajustado).
+- **Situação**: **apagado** no commit `75c692962` — o grupo de Configurações está em uso hoje e cobre os mesmos campos e regras.
 
 ## `harness-workspace-session`
 
@@ -284,5 +286,5 @@ Nada aqui é prova por si só: cada afirmação abaixo foi conferida no código 
 - [`plugins/core/src/ui/undrawn/scoping-validation.ts`](../../../../plugins/core/src/ui/undrawn/scoping-validation.ts) (50 linhas; spec de 142): validação de chave, provedor e referência de segredo usada por `harness-scoped-credentials` e `harness-scoped-integrations`. **Guardar** enquanto essas peças ficarem (as duas READMEs exigem que o arquivo continue idêntico entre as duas).
 - [`plugins/core/src/ui/undrawn/session-grouping.ts`](../../../../plugins/core/src/ui/undrawn/session-grouping.ts) (100 linhas; spec de 63): agrupa sessões em hoje/ontem/anteriores (`groupSessionsByRecency`). Exportado em `public-api.ts`; nenhum código o importa. **Guardar** por enquanto; excluir quando o proprietário decidir que não haverá o agrupamento (ou quando a lista de sessões em uso trouxer o próprio).
 - [`plugins/core/src/ui/undrawn/shell-types.ts`](../../../../plugins/core/src/ui/undrawn/shell-types.ts) (73 linhas): tipos `HarnessRailItem`, `HarnessRailItemId`, `HarnessBreadcrumbItem`, `HarnessCommand`, `HarnessCommandCategory`. Usado por `harness-breadcrumb`, `harness-rail`, `harness-command-palette`, `harness-destinations` e exportado em `public-api.ts`. **Guardar** enquanto essas peças ficarem.
-- [`plugins/files/src/ui/undrawn/at-file-locales.ts`](../../../../plugins/files/src/ui/undrawn/at-file-locales.ts) (147 linhas): dicionários `AT_FILE_EN` e `AT_FILE_PT` e o namespace `at-file` das chaves `at.file.*` do picker, dock, composer e settings. Exportado em `plugins/files/src/ui/public-api.ts`. **Guardar**; se `at-file-settings` sair, as chaves `at.file.settings.*` só dela saem junto (conferir o teste de dicionário).
-- [`plugins/files/src/ui/undrawn/AtFileService.ts`](../../../../plugins/files/src/ui/undrawn/AtFileService.ts) (122 linhas; spec de 139): cliente HTTP de `/files/settings` e `/files/search` com cache do índice por sessão (`INDEX_TTL_MS`). Usado por `at-file-composer`, `at-file-picker` (via composer) e `at-file-settings`; exportado em `plugins/files/src/ui/public-api.ts`. **Guardar** junto com o composer. O cliente em uso no chat é o `plugins/chat/src/ui/services/at-file.controller.ts` (rota `GET /files/search`); não é o mesmo contrato.
+- [`plugins/files/src/ui/undrawn/at-file-locales.ts`](../../../../plugins/files/src/ui/undrawn/at-file-locales.ts) (147 linhas): dicionários `AT_FILE_EN` e `AT_FILE_PT` e o namespace `at-file` das chaves `at.file.*` do picker, dock e erro do composer (as chaves `at.file.settings.*` saíram com `at-file-settings` em `75c692962`). Exportado em `plugins/files/src/ui/public-api.ts`. **Guardar**.
+- [`plugins/files/src/ui/undrawn/AtFileService.ts`](../../../../plugins/files/src/ui/undrawn/AtFileService.ts) (122 linhas; spec de 139): cliente HTTP de `/files/settings` e `/files/search` com cache do índice por sessão (`INDEX_TTL_MS`). Usado por `at-file-composer` e `at-file-picker` (via composer); exportado em `plugins/files/src/ui/public-api.ts`. **Guardar** junto com o composer. O cliente em uso no chat é o `plugins/chat/src/ui/services/at-file.controller.ts` (rota `GET /files/search`); não é o mesmo contrato.
