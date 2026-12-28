@@ -66,6 +66,20 @@ describe("HarnessShortcutsService", () => {
     dispose();
   });
 
+  it("matches the typed bracket character for a default binding on another physical key", async () => {
+    const service = setup();
+    service.register({
+      id: "app.expandPanel",
+      title: "shortcuts.actions.expandPanel",
+      group: "shortcuts.groups.general",
+      defaults: shortcutDefaults("BracketRight", ["control", "shift"]),
+    });
+    await vi.waitFor(() => expect(service.rows().some((row) => row.id === "app.expandPanel")).toBe(true));
+    expect(service.matches("app.expandPanel", press({ code: "IntlRo", key: "]", ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(service.matches("app.expandPanel", press({ code: "IntlRo", key: "}", ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(service.matches("app.expandPanel", press({ code: "IntlRo", key: "]", ctrlKey: true }))).toBe(false);
+  });
+
   it("refuses a conflicting key with the id and name of the other action", async () => {
     const service = setup();
     service.register({

@@ -496,6 +496,9 @@ describe('RootShellComponent', () => {
     expect(registeredShortcuts.map((entry) => entry.id)).toContain('app.expandPanel');
     expect(registeredShortcuts.find((entry) => entry.id === 'app.expandPanel')?.defaults).toMatchObject({
       'web:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] },
+      'web:windows': { code: 'BracketRight', modifiers: ['primary', 'shift'] },
+      'web:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] },
+      'desktop:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] },
     });
     const press = (target: EventTarget) =>
       target.dispatchEvent(

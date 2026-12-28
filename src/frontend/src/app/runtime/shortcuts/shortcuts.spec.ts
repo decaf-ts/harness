@@ -34,6 +34,13 @@ describe("reserved browser keys", () => {
     );
   }
 
+  it("keeps Ctrl+Shift+] available for the expand-panel default on macOS", () => {
+    for (const runtime of ["web", "desktop"] as const) {
+      const normalized = normalizeBinding({ code: "BracketRight", modifiers: ["control", "shift"] }, "macos");
+      expect(bindingIssue(normalized, runtime, "macos")).toBeNull();
+    }
+  });
+
   it("keeps Cmd+Ctrl+W available for the close-pane default on macOS", () => {
     for (const runtime of ["web", "desktop"] as const) {
       const normalized = normalizeBinding({ code: "KeyW", modifiers: ["primary", "control"] }, "macos");
