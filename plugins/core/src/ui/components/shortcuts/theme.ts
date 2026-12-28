@@ -22,7 +22,7 @@ export const harnessShortcutsTheme = {
   pageError: "m-0 text-sm text-error-600 dark:text-error-400",
   rowError: "m-0 text-xs text-error-600 dark:text-error-400",
   keys: "flex shrink-0 items-center gap-1",
-  key: "inline-flex min-w-6 items-center justify-center rounded border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--dcf-harness-fg)]",
+  key: "inline-flex min-w-6 items-center justify-center rounded border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 font-mono text-xs text-[var(--dcf-harness-fg)]",
   recording: "text-xs text-[var(--dcf-harness-fg-muted)]",
   actions: "flex shrink-0 items-center gap-2",
   fixed: "text-xs text-[var(--dcf-harness-fg-muted)]",

@@ -30,7 +30,7 @@ export const workspacesProjectsTheme = {
   name: "m-0 truncate text-sm font-medium text-[var(--dcf-harness-fg)]",
   path: "m-0 truncate font-mono text-xs text-[var(--dcf-harness-fg-muted)]",
   meta: "m-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--dcf-harness-fg-muted)]",
-  menuButton: "inline-flex size-8 items-center justify-center rounded-md p-0 hover:bg-[var(--dcf-harness-bg-hover)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+  menuButton: "inline-flex size-8 items-center justify-center rounded-md p-0 hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   state: "flex flex-col items-center gap-2 py-8 text-center text-sm text-[var(--dcf-harness-fg-muted)]",
   stateText: "m-0",
   modalBody: "flex flex-col gap-3",
