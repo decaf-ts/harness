@@ -27,7 +27,7 @@ One tool, `task_probe`, given to the program in the same process. It answers `pr
 
 ## What it may spend and touch
 
-- **One execution of the script, and no other.** It makes at most four short conversations with the smallest model (`haiku`), each one stopped at 0.25 dollars, three turns or 90 seconds: one dollar at the very most. When it fails, do not run it again with another model, another limit or another option: write what it printed.
+- **One execution of the script, and no other.** It makes at most four short conversations with the smallest model (`haiku`) at effort `low`, each one stopped at 0.25 dollars, three turns or 90 seconds: one dollar at the very most. When it fails, do not run it again with another model, another limit or another option: write what it printed.
 - It uses the login the program finds by itself. Never read, print, copy or change a login, a token or a file of settings of any program.
 - It has no tool of files or of commands (`tools: []`), it runs in an empty temporary folder that it removes, and it stores no conversation (`persistSession: false`).
 - Mode B reads the settings of this computer, because that is what is asked, and the program starts the MCP servers they name, as at any start. The hooks of those settings are off (`disableAllHooks`), so that none of them runs for this test. Nothing is written in the settings by the script.
@@ -86,6 +86,7 @@ async function attempt(command, isolated) {
     cwd,
     env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !DROPPED.test(name))),
     model: "haiku",
+    effort: "low",
     maxTurns: 3,
     maxBudgetUsd: 0.25,
     persistSession: false,
