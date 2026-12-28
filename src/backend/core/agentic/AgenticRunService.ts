@@ -961,6 +961,28 @@ export class AgenticRunService extends Service {
   }
 
   /**
+   * @description Wait for an agentic run to end and answer its final view.
+   * @summary A live run resolves when its execution finishes or is cancelled; a
+   * run that already ended (or was never live in this process) answers its
+   * persisted view.
+   * @param {string} runId - the run id returned by {@link AgenticRunService#start}.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticRunView>} the ended run view.
+   * @throws {AgenticRunNotFoundError} when the run id is unknown.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  async waitForRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgenticRunView> {
+    const id = requiredText(runId, "runId", 200);
+    const active = this.active.get(id);
+    if (active) await active.completion;
+    return this.get(id, ...args);
+  }
+
+  /**
    * @description Cancel a running agentic run.
    * @summary Aborts the run's controller and records an `agentic/cancel` event.
    * Cancelling an unknown or already-finished run is a no-op that reports

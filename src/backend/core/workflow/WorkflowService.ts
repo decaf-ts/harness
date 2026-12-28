@@ -1002,6 +1002,28 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description Wait for a live workflow run to finish its execution and answer
+   * its current view.
+   * @summary A live run resolves when its execution ends or pauses at a human
+   * gate; a run that is not live in this process answers its persisted view.
+   * @param {string} runId - the workflow run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunView>} the run view after execution.
+   * @throws {WorkflowRunNotFoundError} when no run has that id.
+   * @category Workflow
+   */
+  async waitForRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunView> {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    const active = this.activeRuns.get(key);
+    if (active) await active.done;
+    return this.getRun(key, ...args);
+  }
+
+  /**
    * @description Cancel a workflow run and drive it to a terminal `cancelled`.
    * @summary A live run is aborted cooperatively (the signal is passed into the
    * executor and its LLM calls) and the call waits briefly for the execution to

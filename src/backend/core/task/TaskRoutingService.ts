@@ -73,6 +73,11 @@ export interface TaskRoutingAgenticRuns {
     runId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<{ runId: string; status: string }>;
+  /** Waits for a run to end and answers its final view. */
+  waitForRun?(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ runId: string; status: string }>;
 }
 
 /**
@@ -108,6 +113,11 @@ export interface TaskRoutingWorkflows {
     ...args: MaybeContextualArg<any>
   ): Promise<void>;
   getRun?(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; status: string }>;
+  /** Waits for a run to end and answers its final view. */
+  waitForRun?(
     runId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; status: string }>;
@@ -265,8 +275,9 @@ function requireDependency<T>(
  * {@link TaskFlowService} wired, `setRoute` is called only by the flow:
  * {@link TaskFlowService.assign} writes the new route and stops what the task
  * had in the queue of the task; {@link unroute} is the same step with no
- * target. `wait: true` also goes through it: the flow waits for the run it
- * started before it answers.
+ * target. `wait: true` also goes through it: the flow starts and stores the run
+ * without waiting, and the routing waits for its end outside the queue of the
+ * task before it answers.
  * @class TaskRoutingService
  * @category Tasks
  * @example
@@ -445,22 +456,24 @@ export class TaskRoutingService {
       if (this.deps.flow) {
         const updated = await this.deps.flow.assign(
           current.id,
-          {
-            kind: "agent",
-            agentProfileId,
-            ...(request.wait === true ? { wait: true } : {}),
-          },
+          { kind: "agent", agentProfileId },
           {
             by: "person",
             ...(request.approve ? { approve: request.approve } : {}),
           },
           ...args
         );
-        const runStatus = await this.runStatus("agent", updated, ...args);
-        return this.view(updated, "agent", "routed", {
-          agentProfileId,
-          runId: updated.runId,
-          sessionId: updated.sessionId,
+        let result = updated;
+        const agentic = this.deps.agentic;
+        if (request.wait === true && updated.runId && agentic?.waitForRun) {
+          await agentic.waitForRun(updated.runId, ...args);
+          result = await this.deps.tasks.get(current.id, ...args);
+        }
+        const runStatus = await this.runStatus("agent", result, ...args);
+        return this.view(result, "agent", "routed", {
+          agentProfileId: result.agentProfileId,
+          runId: result.runId,
+          sessionId: result.sessionId,
           runStatus,
         });
       }
@@ -564,7 +577,8 @@ export class TaskRoutingService {
       }
       const startRun = async (
         fresh: TaskView,
-        approve: (() => Promise<unknown>) | undefined = request.approve
+        approve: (() => Promise<unknown>) | undefined = request.approve,
+        wait: boolean | undefined = request.wait
       ) =>
         workflows.run(
           workflowId,
@@ -587,7 +601,7 @@ export class TaskRoutingService {
             ...(workflowAgentProfileId
               ? { agentProfileId: workflowAgentProfileId }
               : {}),
-            ...(request.wait !== undefined ? { wait: request.wait } : {}),
+            ...(wait !== undefined ? { wait } : {}),
           },
           approve ? { approve } : {},
           ...args
@@ -609,7 +623,7 @@ export class TaskRoutingService {
                 }
               : {}),
             start: async (fresh) => ({
-              runId: (await startRun(fresh, runApprove)).id,
+              runId: (await startRun(fresh, runApprove, false)).id,
             }),
           },
           {
@@ -618,10 +632,15 @@ export class TaskRoutingService {
           },
           ...args
         );
-        const runStatus = await this.runStatus("workflow", updated, ...args);
-        return this.view(updated, "workflow", "routed", {
-          workflowId,
-          runId: updated.runId,
+        let result = updated;
+        if (request.wait === true && updated.runId && workflows.waitForRun) {
+          await workflows.waitForRun(updated.runId, ...args);
+          result = await this.deps.tasks.get(current.id, ...args);
+        }
+        const runStatus = await this.runStatus("workflow", result, ...args);
+        return this.view(result, "workflow", "routed", {
+          workflowId: result.workflowId,
+          runId: result.runId,
           runStatus,
         });
       }

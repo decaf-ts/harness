@@ -1449,7 +1449,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(agentStarts).toBe(0);
     expect(routedAgent.status).toBe("routed");
     expect(routedAgent.runId).toBe("run-2");
-    expect(runs.starts()[1].request?.wait).toBe(true);
+    expect(runs.starts()[1].request?.wait).toBeUndefined();
     expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
     expect(runs.active.has("run-1")).toBe(false);
     const storedAgent = await unit.tasks.get(task.id);
@@ -1463,7 +1463,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       workflowId: "wf-1",
       wait: true,
     });
-    expect(workflowWait).toBe(true);
+    expect(workflowWait).toBe(false);
     expect(routedWorkflow.status).toBe("routed");
     expect(routedWorkflow.runId).toBe("wf-run-1");
     expect(runs.cancels().map((call) => call.runId)).toContain("run-2");
