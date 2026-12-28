@@ -68,7 +68,9 @@ function launch(
   mkdirSync(work, { recursive: true });
   const envOut: NodeJS.ProcessEnv = {
     PATH: process.env.PATH ?? "",
-    HOME: process.env.HOME ?? "",
+    HOME: join(root, "home"),
+    XDG_CONFIG_HOME: join(root, "config"),
+    APPDATA: join(root, "config"),
     HARNESS__HOME: join(root, "home"),
     PERSISTENCE__ROOT: join(root, "db"),
     ...env,

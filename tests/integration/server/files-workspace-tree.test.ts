@@ -23,6 +23,7 @@ symlinkSync(at("src"), at("inside-link"));
 symlinkSync(outside, at("outside-link"));
 symlinkSync(at("missing"), at("broken-link"));
 
+const previousHarnessHome = process.env.HARNESS__HOME;
 process.env.HARNESS__AUTH__TOKEN = TOKEN;
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__LLM__PROVIDER = "mock";
@@ -63,7 +64,8 @@ describe("harness server integration: workspace files tree route", () => {
     await removeDir(outside);
     await removeDir(harnessHome);
     delete process.env.HARNESS__AUTH__TOKEN;
-    delete process.env.HARNESS__HOME;
+    if (previousHarnessHome === undefined) delete process.env.HARNESS__HOME;
+    else process.env.HARNESS__HOME = previousHarnessHome;
     delete process.env.HARNESS__LLM__PROVIDER;
     delete process.env.HARNESS__GUARD;
     delete process.env.HARNESS__TOOLS__WORKSPACE_ROOT;
