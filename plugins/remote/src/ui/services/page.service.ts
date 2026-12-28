@@ -136,23 +136,30 @@ export class DcfHarnessRemotePageService {
     const status = this.state()?.status;
     if (closes && (status === "on" || status === "starting")) {
       if (this.asking) return this.asking;
-      const asking = this.confirmChange(field, saved[field], value).finally(() => {
-        if (this.asking === asking) this.asking = undefined;
-      });
+      const asking = this.confirmChange(field, saved[field], value);
       this.asking = asking;
       return asking;
     }
     return this.enqueueSave(field, value);
   }
 
-  /** Asks before a change that closes remote control; Cancel puts the old value back in the field. */
+  /**
+   * Asks before a change that closes remote control; Cancel puts the old value back in the field.
+   * The question is over and cleared as soon as it is answered, so a later change asks again while
+   * the confirmed save is still running.
+   */
   private async confirmChange(field: RemoteField, old: unknown, value: unknown): Promise<void> {
     // The field shows the new value while the question is open, and Cancel takes it out of the draft.
     this.edit(field, value);
-    const yes = await this.confirm(
-      this.text("remote.panel.changeTitle"),
-      this.text("remote.panel.changeNotice")
-    );
+    let yes: boolean;
+    try {
+      yes = await this.confirm(
+        this.text("remote.panel.changeTitle"),
+        this.text("remote.panel.changeNotice")
+      );
+    } finally {
+      this.asking = undefined;
+    }
     if (!yes) {
       this.draft.update((draft) => {
         if (!(field in draft)) return draft;
