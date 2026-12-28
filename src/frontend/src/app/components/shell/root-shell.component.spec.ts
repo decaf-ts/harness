@@ -224,6 +224,43 @@ describe('RootShellComponent', () => {
     localStorage.removeItem('dcf-harness-sidebar-width.v1');
   });
 
+  it('grows the docked right panel to the requested minWidth, never shrinks it and leaves the floating one', async () => {
+    stubViewport(1400);
+    const fixture = TestBed.createComponent(RightPanelHostComponent);
+    fixture.detectChanges();
+    const shell = fixture.debugElement.query(By.directive(RootShellComponent))
+      .componentInstance as RootShellComponent;
+    shell.rightWidth.set(320);
+    shell.rightVisibility.set(true);
+    fixture.detectChanges();
+    requestRightPanelEntry('test.panel', undefined, { key: 'a', title: 'a', side: 'right', minWidth: 640 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(640);
+    });
+    requestRightPanelEntry('test.panel', undefined, { key: 'b', title: 'b', side: 'right', minWidth: 400 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(640);
+    });
+    shell.rightPosition.set('floating');
+    fixture.detectChanges();
+    requestRightPanelEntry('test.panel', undefined, { key: 'c', title: 'c', side: 'right', minWidth: 900 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(640);
+    });
+    shell.rightPosition.set('right');
+    fixture.detectChanges();
+    requestRightPanelEntry('test.panel', undefined, { key: 'd', title: 'd', side: 'right', minWidth: 3000 });
+    const max = (shell as unknown as { maxRightWidth: () => number }).maxRightWidth();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(max);
+    });
+    fixture.destroy();
+  });
+
   describe('the width of the side menu', () => {
     const KEY = 'dcf-harness-sidebar-width.v1';
     const openMenu = (resizable = true) => {

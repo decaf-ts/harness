@@ -125,8 +125,10 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   tree (ArrowLeft widens, 20 px a key, Home and End). The header path is a field:
   Enter opens the typed path, Escape or leaving it restores the open one.
 - **Split view:** setting `splitView` (on by default; `filesSplitView` in `helpers/split-view.ts` is its
-  one owner on the page). A file clicked in a tab that shows no file opens at the right when the pane already
-  has one beside it or the tab is 560 px wide or more; from a tab that shows a file it opens in its own pane.
+  one owner on the page). A file clicked in a tab that shows no file always asks the host for the side; the
+  request carries `minWidth: 640` so the shell grows the docked right panel to it (limited by the center
+  minimum, never shrunk) and the side panel opens beside the tree when the final width is 560 px or more,
+  falling back to a tab under it. From a tab that shows a file it opens in its own tab.
   The host inputs `split` and `setSplit` of the right panel drive the button `workspace-files-split` of the
   file view (file tabs only): it joins or splits the panes and saves the setting.
 - **Tree alone (`treeOnly`, default `false`):** the same component in the side menu of the Workspace

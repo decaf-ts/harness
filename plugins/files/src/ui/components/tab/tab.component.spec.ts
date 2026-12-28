@@ -2465,14 +2465,14 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       fixture.destroy();
     });
 
-    it("a narrow panel opens it in a tab", async () => {
+    it("a narrow panel still asks for the side; the host widens the panel or falls back to a tab", async () => {
       const openFile = tabsHost();
       const fixture = mount({ workspaceId: "w1" });
       await flush(fixture);
       resizeViewport(400);
       await flush(fixture);
       rowButton(fixture, "a.ts")?.click();
-      expect(openFile).toHaveBeenCalledWith("a.ts", false);
+      expect(openFile).toHaveBeenCalledWith("a.ts", true);
       fixture.componentRef.setInput("split", true);
       rowButton(fixture, "b.ts")?.click();
       expect(openFile).toHaveBeenLastCalledWith("b.ts", true);

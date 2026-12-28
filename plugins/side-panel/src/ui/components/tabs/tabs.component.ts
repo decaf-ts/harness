@@ -26,6 +26,7 @@ import {
   Component,
   DestroyRef,
   EnvironmentInjector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -115,6 +116,9 @@ interface MountedTab {
 
 /** Height of a pane's tab strip in pixels. */
 const STRIP_PX = 44;
+
+/** Least width in pixels of the panel for a tab requested `side`: below it the tab stays a tab. */
+const SIDE_MIN_WIDTH = 560;
 
 /** Drag data of a tab of the strip. */
 const TAB_DRAG = "application/x-dcf-panel-tab";
@@ -658,7 +662,7 @@ export class DcfHarnessSidePanelTabsComponent {
             : tab
         )
       );
-      if (instance?.side) this.toSide(active.id, instance.side);
+      if (instance?.side) this.openSide(active.id, instance.side, instance.minWidth);
       this.scrollActiveIntoView();
       return;
     }
@@ -671,8 +675,27 @@ export class DcfHarnessSidePanelTabsComponent {
     };
     this.addToFocused(tab.id);
     this.tabs.update((tabs) => [...tabs, tab]);
-    if (instance?.side) this.toSide(tab.id, instance.side);
+    if (instance?.side) this.openSide(tab.id, instance.side, instance.minWidth);
     this.scrollActiveIntoView();
+  }
+
+  /**
+   * Moves a tab to a side pane; with a requested `minWidth` it waits for the panel's final
+   * width and leaves it as a tab when that width is under {@link SIDE_MIN_WIDTH}.
+   */
+  private openSide(id: string, side: "right" | "down", minWidth?: number): void {
+    if (minWidth === undefined) {
+      this.toSide(id, side);
+      return;
+    }
+    afterNextRender(
+      () => {
+        if (!this.tabs().some((tab) => tab.id === id)) return;
+        if (this.host.nativeElement.getBoundingClientRect().width < SIDE_MIN_WIDTH) return;
+        this.toSide(id, side);
+      },
+      { injector: this.injector }
+    );
   }
 
   /**

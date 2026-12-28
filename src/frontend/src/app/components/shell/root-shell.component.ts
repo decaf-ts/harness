@@ -541,7 +541,9 @@ export class RootShellComponent {
 
     // An external right-panel request (requestRightPanelEntry) opens the right region on a
     // wide viewport and the drawer at the narrow breakpoint, once per new request token. A
-    // request issued before this shell mounted is not treated as new.
+    // request issued before this shell mounted is not treated as new. A docked panel smaller
+    // than the request's `instance.minWidth` grows to it, limited by the center minimum, and
+    // is never shrunk; a floating panel keeps its size.
     this.lastPanelRequest = rightPanelRequest()?.token ?? 0;
     effect(() => {
       const request = rightPanelRequest();
@@ -551,7 +553,17 @@ export class RootShellComponent {
         if (this.narrow()) {
           this.mobileInspectorOpen.set(true);
           this.rememberDrawer();
-        } else this.rightVisibility.set(true);
+        } else {
+          this.rightVisibility.set(true);
+          const minWidth = request.instance?.minWidth;
+          if (
+            this.rightPosition() !== 'floating' &&
+            typeof minWidth === 'number' &&
+            minWidth > this.rightWidth()
+          ) {
+            this.rightWidth.set(Math.max(this.rightWidth(), Math.min(minWidth, this.maxRightWidth())));
+          }
+        }
       });
     });
 

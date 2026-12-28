@@ -392,6 +392,38 @@ describe('DcfHarnessSidePanelTabsComponent external requests', () => {
     fixture.destroy();
   });
 
+  it('a side request with a minWidth opens beside the tree when the final width is 560 px or more, and stays a tab under it', async () => {
+    configure();
+    disposeExtraEntries.push(registerRightPanelEntry(entry()));
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const fixture = mount();
+    const strips = () =>
+      Array.from(element(fixture).querySelectorAll('[role="tablist"]')).map((strip) =>
+        Array.from(strip.querySelectorAll('[role="tab"] span.truncate')).map((tab) => tab.textContent?.trim())
+      );
+    let width = 640;
+    Object.defineProperty(element(fixture), 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ width } as DOMRect),
+    });
+    requestRightPanelEntry(SKILL_SOURCE_ID, {}, { key: 'tree', title: 'tree' });
+    TestBed.tick();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts']]);
+
+    width = 500;
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'b' }, { key: 'b.ts', title: 'b.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts', 'b.ts']]);
+    fixture.destroy();
+  });
+
   it('splits the pane where a tab is dropped', () => {
     Element.prototype.scrollIntoView ??= () => undefined;
     configure();

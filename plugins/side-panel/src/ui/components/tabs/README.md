@@ -18,7 +18,10 @@ Tabbed host of the side panel. Lists the panels registered with
   `undefined` until it is known.
 - `requestRightPanelEntry(id, data?)` sets `rightPanelRequest` (latest request, watched by the
   root shell to open the right region — or the narrow drawer — on every new request token) and
-  `pendingRightPanelRequest` (unserved request). The panel serves the pending request once: it
+  `pendingRightPanelRequest` (unserved request). A request instance may carry `side` and `minWidth`:
+  the shell grows the docked panel to `minWidth` (never shrinking it, leaving the floating panel), and
+  the tab opens beside only once its final panel width is 560 px or more; under that it stays a tab.
+  The panel serves the pending request once: it
   opens or activates the entry's tab, forwards `data` as component inputs over the entry's static
   `data`, and calls `acknowledgeRightPanelRequest(token)`. A panel mounted after the request
   serves it; a remounted panel does not serve an already-served request. Requesting an entry

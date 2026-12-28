@@ -1514,8 +1514,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   /**
    * Opens a file the user chose: in a tab of its own when the host has tabs, beside the tree when
-   * the split view is on, this tab is the tree and there is room for two panes. The tree of the side menu
-   * always opens in the right panel, whatever the settings say.
+   * the split view is on and this tab shows no file. A narrow panel asks the host for the side
+   * anyway: the host grows the panel to make room and falls back to a tab when it still cannot.
+   * The tree of the side menu always opens in the right panel, whatever the settings say.
    */
   protected openFile(entry: WorkspaceFilesListEntry): void {
     if (!isOpenableEntry(entry) || !this.workspaceId()) return;
@@ -1530,8 +1531,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       return;
     }
     this.fileSelected.emit(entry);
-    const side =
-      filesSplitView() && !this.currentFile() && (this.split() === true || this.containerWidth() >= 560);
+    const side = filesSplitView() && !this.currentFile();
     this.tabs.openFile(entry.path, side);
   }
 
