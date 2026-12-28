@@ -54,7 +54,7 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   create window; the grid collapses to its first child while the list shows its empty, loading or
   failed state), `AgentsTeamLayoutModel` (tab Teams, same skeleton: heading with "Run without a
   team" and "New team", the list on the left, the team on the right, the New team window),
-  `AgentsLimitsModel` (tab Limits: the cards "Team run" and "Test" through
+  `AgentsLimitsModel` (tab Limits: the cards "Team run", "Test" and "Tasks of a team" through
   `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`; no required mark on the fields)
   and `AgentsTabsLayoutModel`.
 - `src/ui/components/`: `list` (agents grouped by department, initials, name and state with its dot,

@@ -27,6 +27,25 @@ export function teamNode(
   return { id, hierarchyId: "t1", agentProfileId, parentNodeId, depth, order, createdAt: 0, updatedAt: 0, ...more };
 }
 
+const TEAM_RULES_FIELDS = [
+  "reviewerAgentId",
+  "approveSubtasks",
+  "approveMain",
+  "reviewRounds",
+  "tasksAtOnce",
+  "delivery",
+  "rules",
+] as const;
+const PLACE_RULES_FIELDS = ["label", "instructions", "reviewerAgentId", "onFailure"] as const;
+
+/** Applies a request field as the server does: `null` clears, absent keeps. */
+function applyField(target: object, field: string, value: unknown): void {
+  if (value === undefined) return;
+  const record = target as Record<string, unknown>;
+  if (value === null) delete record[field];
+  else record[field] = value;
+}
+
 /** In-memory teams transport with spies for the mutations. */
 export function fakeTeamsTransport(
   teams: AgentHierarchyView[],
@@ -53,8 +72,10 @@ export function fakeTeamsTransport(
             provider: agent?.provider,
             model: agent?.model ?? "",
             tools: agent?.tools ?? [],
-            instructions: node.instructions,
-            label: node.label,
+            instructions: node.instructions ?? undefined,
+            label: node.label ?? undefined,
+            reviewerAgentId: node.reviewerAgentId ?? undefined,
+            onFailure: node.onFailure ?? undefined,
             depth: node.depth,
             order: node.order,
             children: build(node.id),
@@ -67,6 +88,13 @@ export function fakeTeamsTransport(
       rootAgentId: team.rootAgentId,
       maxDepth: team.maxDepth,
       maxNodes: team.maxNodes,
+      reviewerAgentId: team.reviewerAgentId ?? undefined,
+      approveSubtasks: team.approveSubtasks ?? undefined,
+      approveMain: team.approveMain ?? undefined,
+      reviewRounds: team.reviewRounds ?? undefined,
+      tasksAtOnce: team.tasksAtOnce ?? undefined,
+      delivery: team.delivery ?? undefined,
+      rules: team.rules ?? undefined,
       root: root ?? {
         nodeId: "root",
         agentProfileId: team.rootAgentId,
@@ -105,6 +133,8 @@ export function fakeTeamsTransport(
     updateHierarchy: vi.fn(async (id: string, body: Partial<AgentHierarchyView>) => {
       const team = find(id);
       Object.assign(team, { name: body.name ?? team.name, description: body.description, maxDepth: body.maxDepth ?? team.maxDepth, maxNodes: body.maxNodes ?? team.maxNodes });
+      const patch = body as Record<string, unknown>;
+      for (const field of TEAM_RULES_FIELDS) applyField(team, field, patch[field]);
       return { ...team };
     }),
     deleteHierarchy: vi.fn(async (id: string) => {
@@ -119,11 +149,10 @@ export function fakeTeamsTransport(
       team.nodeCount = team.nodes.length;
       return { ...team };
     }),
-    updateHierarchyNode: vi.fn(async (id: string, nodeId: string, body: { label?: string | null; instructions?: string | null }) => {
+    updateHierarchyNode: vi.fn(async (id: string, nodeId: string, body: Record<string, unknown>) => {
       const team = find(id);
       const node = team.nodes.find((entry) => entry.id === nodeId)!;
-      node.label = body.label ?? undefined;
-      node.instructions = body.instructions ?? undefined;
+      for (const field of PLACE_RULES_FIELDS) applyField(node, field, body[field]);
       return { ...team };
     }),
     reorderHierarchyNodes: vi.fn(async (id: string) => ({ ...find(id) })),

@@ -315,6 +315,8 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     }));
     await settle();
     expect(transport.updateHierarchy).toHaveBeenCalledTimes(1);
+    expect(byId("hierarchy-dirty")).toBeNull();
+    expect(byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
   });
 
   it("asks before leaving with a rule not saved", async () => {

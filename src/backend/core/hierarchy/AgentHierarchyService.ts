@@ -964,8 +964,8 @@ export class AgentHierarchyService extends Service {
 
   /**
    * @description Configure the defaults a team uses for the fields it does not store.
-   * @summary The agents settings row pushes them after every read or save, so a new
-   * value reaches the teams with no restart. Before anybody configures them, the
+   * @summary The agents settings row pushes them at the start and after every save, so a
+   * new value reaches the teams with no restart. Before anybody configures them, the
    * defaults are 2 review rounds and 3 tasks at once.
    * @param {object} defaults - the defaults to apply.
    * @param {number} defaults.reviewRounds - review rounds of a team that sets none.
@@ -1513,8 +1513,8 @@ export class AgentHierarchyService extends Service {
         memory: profile.memory,
         handoff: profile.handoff,
         settings: profile.settings,
-        instructions: node.instructions,
-        label: node.label,
+        instructions: node.instructions ?? undefined,
+        label: node.label ?? undefined,
         reviewerAgentId: node.reviewerAgentId ?? undefined,
         onFailure: node.onFailure ?? undefined,
         depth: node.depth,
@@ -1585,8 +1585,8 @@ export class AgentHierarchyService extends Service {
       parentAgentProfileId: parent?.agentProfileId,
       depth: node.depth,
       order: node.order,
-      instructions: node.instructions,
-      label: node.label,
+      instructions: node.instructions ?? undefined,
+      label: node.label ?? undefined,
       reviewerAgentId: node.reviewerAgentId ?? undefined,
       onFailure: node.onFailure ?? undefined,
       createdAt: node.createdAt,

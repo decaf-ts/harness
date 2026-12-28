@@ -980,6 +980,49 @@ describe("persisted agent hierarchies drive studio runs (mock LLM, RAM persisten
     expect(afterKeep.instructions).toBe("New text.");
   });
 
+  it("a cleared instruction or label is absent from the answers", async () => {
+    const view = await createHierarchy({
+      name: "Cleared texts",
+      rootAgentId: root.id,
+      namespace: `cleared-${randomUUID()}`,
+      nodes: [
+        {
+          agentProfileId: alpha.id,
+          parentAgentProfileId: root.id,
+          instructions: ALPHA_INSTRUCTIONS,
+          label: "alpha",
+        },
+      ],
+    });
+    const alphaNode = view.nodes.find((node) => node.agentProfileId === alpha.id)!;
+    const cleared = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(alphaNode.id)}`,
+      { instructions: null, label: null }
+    );
+    expect(cleared.status).toBe(200);
+    const clearedNode = cleared.body.nodes.find((entry) => entry.id === alphaNode.id)!;
+    expect(clearedNode.instructions).toBeUndefined();
+    expect(clearedNode.label).toBeUndefined();
+
+    const fetched = await request<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`
+    );
+    expect(fetched.status).toBe(200);
+    const fetchedNode = fetched.body.nodes.find((entry) => entry.id === alphaNode.id)!;
+    expect(fetchedNode.instructions).toBeUndefined();
+    expect(fetchedNode.label).toBeUndefined();
+
+    const resolved = await request<ResolvedAgentHierarchy>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/resolve`
+    );
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.root.children).toHaveLength(1);
+    const resolvedAlpha = resolved.body.root.children[0];
+    expect(resolvedAlpha.agentProfileId).toBe(alpha.id);
+    expect(resolvedAlpha.instructions).toBeUndefined();
+    expect(resolvedAlpha.label).toBeUndefined();
+  });
+
   it("refuses a reviewer that does not exist and one that reviews itself", async () => {
     const missing = await postJson(`${baseUrl}/hierarchies`, {
       name: "Missing reviewer",
