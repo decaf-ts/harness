@@ -212,6 +212,7 @@ function rowsOf(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, co
   selector: 'dcf-test-sidebar-tree',
   template:
     '<p data-testid="stub-tree">{{ workspaceId() }}|{{ workspacePath() }}|{{ treeOnly() }}|{{ treeTitle() }}</p>' +
+    '<p data-testid="stub-tree-focus">{{ focusRequest() }}</p>' +
     '<button type="button" data-testid="sessions-list-view-close" (click)="closeEvent.emit()">x</button>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -363,6 +364,67 @@ describe('side menu view', () => {
     expect(shown(await open()).tree).not.toBeNull();
     localStorage.setItem('dcf-harness-sidebar-view.v1', 'other');
     expect(shown(await open()).tree).toBeNull();
+  });
+
+  it('the search of the side menu closes the tree and shows the search box', async () => {
+    register();
+    localStorage.setItem('dcf-harness-sidebar-view.v1', 'files');
+    const fixture = await open();
+    expect(shown(fixture).tree).not.toBeNull();
+    fixture.componentInstance.handleToggleSearch();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shown(fixture)).toMatchObject({ header: true, filter: true, tree: null });
+    expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
+  });
+
+  it('keeps the header while the tree is loading or failed, and closes the failed tree', async () => {
+    let fail!: () => void;
+    let settle!: (component: Type<unknown>) => void;
+    remove = registerWorkspaceSidebarViewEntry({
+      id: 'files.sidebar',
+      labelKey: 'harness.workspaces.files.sidebarView',
+      icon: 'folders',
+      pluginId: 'files',
+      loadComponent: () =>
+        new Promise<Type<unknown>>((resolve, reject) => {
+          settle = resolve;
+          fail = () => reject(new Error('no'));
+        }),
+      hostInputs: ['workspaceId', 'workspacePath', 'treeOnly', 'treeTitle', 'focusRequest'],
+    });
+    localStorage.setItem('dcf-harness-sidebar-view.v1', 'files');
+    const fixture = await open();
+    expect(byTestId(fixture, 'workspaces-view-loading')).not.toBeNull();
+    expect(shown(fixture).header).toBe(true);
+    fail();
+    await fixture.whenStable();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'workspaces-view-failed')).not.toBeNull();
+    expect(shown(fixture).header).toBe(true);
+    expect(byTestId(fixture, 'workspaces-view-retry')).not.toBeNull();
+    expect(byTestId(fixture, 'workspaces-view-close')).not.toBeNull();
+    clickTestId(fixture, 'workspaces-view-close');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shown(fixture).tree).toBeNull();
+    expect(shown(fixture).header).toBe(true);
+    expect(shown(fixture).sessions).toBe(true);
+    // A later successful load is not needed to leave the failed tree behind.
+    settle(StubTreeComponent);
+  });
+
+  it('asks the tree for the search focus only after the button press, never on load', async () => {
+    register();
+    localStorage.setItem('dcf-harness-sidebar-view.v1', 'files');
+    const loaded = await open();
+    expect(byTestId(loaded, 'stub-tree-focus')?.textContent?.trim()).toBe('');
+    loaded.destroy();
+    localStorage.removeItem('dcf-harness-sidebar-view.v1');
+    const fixture = await open();
+    await toggle(fixture);
+    expect(Number(byTestId(fixture, 'stub-tree-focus')?.textContent?.trim())).toBeGreaterThan(0);
   });
 });
 

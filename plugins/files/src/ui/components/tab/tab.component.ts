@@ -1022,7 +1022,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
         return;
       case "copy-path":
         void this.runAction("harness.workspaces.files.menu.copyPath", () =>
-          this.copyPath(".", ".")
+          this.copyPath(".", this.absolutePath("."))
         );
         return;
       case "hidden":
