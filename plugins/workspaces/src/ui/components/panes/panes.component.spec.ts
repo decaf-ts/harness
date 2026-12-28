@@ -112,6 +112,14 @@ describe('two conversations side by side', () => {
     }
   });
 
+  it('C25c the two panes fill the positioned page, not a height chain of library wrappers', async () => {
+    await openTwo();
+    const region = app.find('[data-testid="workspace-panes"]')!;
+    const classes = region.className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['absolute', 'inset-0']));
+    expect(classes).not.toContain('h-full');
+  });
+
   describe('splitting', () => {
     it('moves a conversation open in the only pane to the second pane, with the focus, and opens a new one in the first', async () => {
       await app.open('/workspace/w1?sessionId=a');
