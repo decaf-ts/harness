@@ -76,7 +76,8 @@ pub fn run() {
             app::splash_set_expanded,
             app::splash_copy,
             app::splash_retry,
-            app::splash_close
+            app::splash_close,
+            app::restart_app
         ])
         .on_window_event(app::on_window_event)
         .setup(move |app| app::setup(app, session_bus, Some(guard)))

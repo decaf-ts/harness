@@ -20,8 +20,44 @@ export interface HarnessHomeEnvOptions {
   readonly homeDir?: string;
   /** Platform for the config folder convention (defaults to `process.platform`). */
   readonly platform?: NodeJS.Platform;
+  /** Explicit default folder when neither environment nor stored choice sets one. */
+  readonly defaultHome?: string;
   /** Explicit config file (defaults to the OS config convention). */
   readonly configFile?: string;
+}
+
+/** Location defaults configured for the running server (desktop app and tests). */
+export interface HarnessHomeLocationOptions {
+  /** Default folder when neither environment nor stored choice sets one. */
+  readonly defaultHome?: string;
+  /** Record file kept outside the folder. */
+  readonly configFile?: string;
+}
+
+let configuredLocation: HarnessHomeLocationOptions = {};
+
+/**
+ * @description Configure the default location of the running server
+ * @summary The desktop app gives its own default folder and its own record
+ * place through this owner, so runtime readers and `GET`/`PUT /harness-home`
+ * resolve the same paths the start used. Calling it with no option clears the
+ * configured location.
+ * @param {HarnessHomeLocationOptions} [options] - default folder and record file.
+ * @return {void}
+ * @function configureHarnessHomeLocation
+ * @category Home
+ */
+export function configureHarnessHomeLocation(
+  options?: HarnessHomeLocationOptions
+): void {
+  configuredLocation = {
+    ...(options?.defaultHome?.trim()
+      ? { defaultHome: options.defaultHome.trim() }
+      : {}),
+    ...(options?.configFile?.trim()
+      ? { configFile: options.configFile.trim() }
+      : {}),
+  };
 }
 
 /**
@@ -76,6 +112,8 @@ function absolute(value: string, home: string): string {
  * @category Home
  */
 export function defaultHarnessHome(options?: HarnessHomeEnvOptions): string {
+  const configured = options?.defaultHome?.trim() || configuredLocation.defaultHome;
+  if (configured) return absolute(configured, homeOf(options));
   return join(homeOf(options), ".decaf-harness");
 }
 
@@ -108,7 +146,8 @@ export function harnessHomeEnv(
 export function harnessHomeConfigFile(
   options?: HarnessHomeEnvOptions
 ): string {
-  if (options?.configFile) return absolute(options.configFile, homeOf(options));
+  const configured = options?.configFile?.trim() || configuredLocation.configFile;
+  if (configured) return absolute(configured, homeOf(options));
   const env = envOf(options);
   const home = homeOf(options);
   const platform = platformOf(options);

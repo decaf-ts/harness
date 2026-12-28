@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { resolveHarnessHome, setResolvedHarnessHome } from "../../../../src/backend/core/config";
 import {
   chooseHarnessHome,
+  configureHarnessHomeLocation,
   harnessHomeConfigFile,
   harnessHomeState,
   resolveHarnessHomeAtStart,
@@ -35,6 +36,7 @@ describe("the global folder of the harness", () => {
   }
 
   afterEach(async () => {
+    configureHarnessHomeLocation(undefined);
     setResolvedHarnessHome(undefined);
     while (roots.length) await removeDir(roots.pop()!);
   });
@@ -269,6 +271,70 @@ describe("the global folder of the harness", () => {
       setsAsideEarlier: false,
       defaultHome,
     });
+  });
+
+  it("keeps the app default folder and its record apart from a source run on the same HOME", async () => {
+    const root = await tempDir("harness-home-separate-");
+    roots.push(root);
+    const homeDir = join(root, "user");
+    const configDir = join(root, "config");
+    const dataDir = join(root, "data");
+    await mkdir(homeDir, { recursive: true });
+    await mkdir(configDir, { recursive: true });
+    await mkdir(dataDir, { recursive: true });
+    const env = { HOME: homeDir, XDG_CONFIG_HOME: configDir, XDG_DATA_HOME: dataDir };
+    const sourceDefault = join(homeDir, ".decaf-harness");
+    const sourceRecord = join(configDir, "decaf-harness", "home.json");
+    const appDefault = join(dataDir, "decaf-harness", "home");
+    const appRecord = join(configDir, "decaf-harness", "desktop-home.json");
+    const sourceOptions: HarnessHomeOptions = {
+      env,
+      homeDir,
+      platform: "linux",
+      configFile: sourceRecord,
+      allowedRoots: [root, homeDir],
+      workspaces: [],
+    };
+    const source = await resolveHarnessHomeAtStart(sourceOptions);
+    expect(source).toMatchObject({
+      home: sourceDefault,
+      source: "default",
+      readOnly: false,
+      defaultHome: sourceDefault,
+    });
+    setResolvedHarnessHome(undefined);
+
+    configureHarnessHomeLocation({ defaultHome: appDefault, configFile: appRecord });
+    const app = await resolveHarnessHomeAtStart({
+      env,
+      homeDir,
+      platform: "linux",
+      allowedRoots: [root, homeDir],
+      workspaces: [],
+    });
+    expect(app).toMatchObject({
+      home: appDefault,
+      source: "default",
+      readOnly: false,
+      defaultHome: appDefault,
+    });
+    await mkdir(appDefault, { recursive: true });
+    await writeFile(join(appDefault, "keep.txt"), "app\n", "utf8");
+    const chosen = await chooseHarnessHome(
+      { path: join(root, "app-chosen-home") },
+      { env, homeDir, platform: "linux", allowedRoots: [root, homeDir], workspaces: [] }
+    );
+    expect(chosen.pending).toBe(join(root, "app-chosen-home"));
+    expect(existsSync(appRecord)).toBe(true);
+    expect(existsSync(sourceRecord)).toBe(false);
+
+    configureHarnessHomeLocation(undefined);
+    setResolvedHarnessHome(undefined);
+    const sourceAgain = await resolveHarnessHomeAtStart(sourceOptions);
+    expect(sourceAgain.home).toBe(sourceDefault);
+    expect(sourceAgain.pending).toBeNull();
+    expect(sourceAgain.defaultHome).toBe(sourceDefault);
+    expect(await readFile(join(appDefault, "keep.txt"), "utf8")).toBe("app\n");
   });
 
   it("keeps the choice in the OS config folder outside the folder itself", async () => {

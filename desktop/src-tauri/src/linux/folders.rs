@@ -3,6 +3,7 @@
 //! Data: `${XDG_DATA_HOME:-~/.local/share}/decaf-harness/{home,db,work,webview,runtime,app,instance.lock}`.
 //! Cache: `${XDG_CACHE_HOME:-~/.cache}/decaf-harness/{npm,downloads}`.
 //! State: `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/log/desktop.log`.
+//! Config: `${XDG_CONFIG_HOME:-~/.config}/decaf-harness/desktop-home.json` (the app's own record of its global folder).
 //! An XDG variable counts only when it is set to an absolute path; absent,
 //! empty or relative falls back to the default under `$HOME`.
 
@@ -11,8 +12,10 @@ use std::path::{Path, PathBuf};
 /// Every folder and file of the app, resolved once at start.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folders {
-    /// `HARNESS__HOME`.
+    /// Default global folder of the harness (`HARNESS__HOME` is not fixed by the shell).
     pub home: PathBuf,
+    /// Record of the app's own global folder choice, apart from a source run.
+    pub home_record: PathBuf,
     /// `PERSISTENCE__ROOT`.
     pub db: PathBuf,
     /// Current folder of the server.
@@ -63,6 +66,7 @@ impl Folders {
         let cache = resolve_xdg(env("XDG_CACHE_HOME").as_deref(), home, ".cache").join("decaf-harness");
         let state = resolve_xdg(env("XDG_STATE_HOME").as_deref(), home, ".local/state").join("decaf-harness");
         let config = resolve_xdg(env("XDG_CONFIG_HOME").as_deref(), home, ".config");
+        let app_config = config.join("decaf-harness");
         let env_download = env("XDG_DOWNLOAD_DIR").filter(|raw| !raw.is_empty() && Path::new(raw).is_absolute());
         let user_downloads = match (env_download, special_download) {
             (Some(raw), _) => PathBuf::from(raw),
@@ -71,6 +75,7 @@ impl Folders {
         };
         Self {
             home: data.join("home"),
+            home_record: app_config.join("desktop-home.json"),
             db: data.join("db"),
             work: data.join("work"),
             webview: data.join("webview"),
@@ -137,6 +142,10 @@ mod tests {
             home,
         );
         assert_eq!(with_xdg.home, PathBuf::from("/data/decaf-harness/home"));
+        assert_eq!(
+            with_xdg.home_record,
+            PathBuf::from("/config/decaf-harness/desktop-home.json")
+        );
         assert_eq!(with_xdg.db, PathBuf::from("/data/decaf-harness/db"));
         assert_eq!(with_xdg.work, PathBuf::from("/data/decaf-harness/work"));
         assert_eq!(with_xdg.webview, PathBuf::from("/data/decaf-harness/webview"));
@@ -157,6 +166,10 @@ mod tests {
 
         let absent = Folders::from_env(|_| None, home);
         assert_eq!(absent.home, PathBuf::from("/home/person/.local/share/decaf-harness/home"));
+        assert_eq!(
+            absent.home_record,
+            PathBuf::from("/home/person/.config/decaf-harness/desktop-home.json")
+        );
         assert_eq!(absent.npm, PathBuf::from("/home/person/.cache/decaf-harness/npm"));
         assert_eq!(
             absent.log,

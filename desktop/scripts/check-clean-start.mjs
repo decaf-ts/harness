@@ -126,7 +126,6 @@ function startHiddenServer({ runDir, runtimeDir, appDir, hiddenHome, dataRoot, p
     TMPDIR: tmp,
     PATH: "/usr/bin:/bin",
     LANG: "C.UTF-8",
-    HARNESS__HOME: join(dataRoot, "home"),
     PERSISTENCE__ROOT: join(dataRoot, "db"),
     SANDBOX_BWRAP__PROGRAM: packBwrap,
   };
@@ -148,6 +147,8 @@ function startHiddenServer({ runDir, runtimeDir, appDir, hiddenHome, dataRoot, p
     ...Object.entries(env).flatMap(([key, value]) => ["--setenv", key, value]),
     node,
     startScript,
+    "--harness-home-default", join(dataRoot, "home"),
+    "--harness-home-record", join(dataRoot, "desktop-home.json"),
   ];
   const child = spawn("/usr/bin/bwrap", args, { stdio: ["pipe", "pipe", "pipe"] });
   let stderr = "";

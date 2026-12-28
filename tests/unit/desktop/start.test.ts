@@ -201,4 +201,77 @@ describe("desktop server entry", () => {
     },
     10_000
   );
+
+  it("passes the app home default and record file to the server start options", async () => {
+    const root = fixture();
+    const marker = join(root, "harness-home-options.json");
+    write(
+      join(root, "lib/esm/backend/server/index.js"),
+      [
+        'import { writeFileSync } from "node:fs";',
+        "export const DEFAULT_ENABLED_PLUGINS = [];",
+        "export async function startHarnessServer(options) {",
+        `  writeFileSync(${JSON.stringify(marker)}, JSON.stringify(options.harnessHome ?? null));`,
+        "  return { port: 17480 };",
+        "}",
+        "export function closeOnSignal() { return new Promise(() => {}); }",
+      ].join("\n")
+    );
+    const child = spawn(
+      process.execPath,
+      [
+        join(root, "desktop/server/start.mjs"),
+        "--harness-home-default",
+        "/data/decaf-harness/home",
+        "--harness-home-record",
+        "/config/decaf-harness/desktop-home.json",
+      ],
+      {
+        cwd: root,
+        env: { PATH: process.env.PATH ?? "", HOME: root },
+        stdio: ["pipe", "pipe", "pipe"],
+      }
+    );
+    const exited = new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      try {
+        if (readFileSync(marker, "utf8").length > 0) break;
+      } catch {
+        // wait for the server module to record its options
+      }
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    expect(JSON.parse(readFileSync(marker, "utf8"))).toEqual({
+      defaultHome: "/data/decaf-harness/home",
+      configFile: "/config/decaf-harness/desktop-home.json",
+    });
+    child.kill("SIGKILL");
+    await exited;
+  });
+
+  it("prints the reason code of a folder failure so the opening window can say what to do", async () => {
+    const root = fixture();
+    write(
+      join(root, "lib/esm/backend/server/index.js"),
+      [
+        "export const DEFAULT_ENABLED_PLUGINS = [];",
+        "export async function startHarnessServer() {",
+        '  const error = new Error(\'The harness folder "/data/home" is missing. Mount or restore that folder.\');',
+        '  error.reason = "HARNESS_HOME_FOLDER_MISSING";',
+        "  throw error;",
+        "}",
+      ].join("\n")
+    );
+    const child = spawn(process.execPath, [join(root, "desktop/server/start.mjs")], {
+      cwd: root,
+      env: { PATH: process.env.PATH ?? "", HOME: root },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => (stderr += chunk.toString("utf8")));
+    const code = await new Promise<number | null>((done) => child.once("exit", (value) => done(value)));
+    expect(code).toBe(1);
+    expect(stderr).toContain('[HARNESS_HOME_FOLDER_MISSING] The harness folder "/data/home" is missing.');
+  });
 });

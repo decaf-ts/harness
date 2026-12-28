@@ -268,7 +268,7 @@ The creator plugin's console settings are a separate `CreatorEnvironment` (`plug
 | Variable | Default | Meaning |
 |:--|:--|:--|
 | `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
-| `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
+| `CREATOR__CONSOLE__SANDBOX_ROOT` | `<ctx.harnessHome>/creator-sandbox` (OS temp `harness-creator-sandbox` when no host folder) | Root for per-request build/preview/backup workspaces. |
 | `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd, the plugin root the cwd sits in when its nearest `package.json` declares `decaf.plugin`, and the sandbox root are always allowed). |
 | `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
 | `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
@@ -375,7 +375,9 @@ workspaces, or sessions. On such an install the first start at `/` opens the
 first-run onboarding (`/onboarding`): the default provider, the plugins and the
 first workspace, ending in the chat of the new workspace; the progress is kept
 in `GeneralSettings.onboarding`, and Settings > General > First-run setup opens
-the window again. Projects, workspaces, sessions (including scope and
+the window again. First run: the onboarding creates the workspace and may set the work folder
+of the AI inside it and the global folder of the harness (Settings > General > Global folder); a new global folder
+is copied at the next start and the old one stays. Projects, workspaces, sessions (including scope and
 settings), provider configuration and defaults, and encrypted provider
 credentials persist under the configured `persistence.root`
 (`PERSISTENCE__ROOT`, default `./.harness/data`) and reload after a restart. A
@@ -1723,7 +1725,7 @@ still register and the console is simply absent. Set
 | Variable | Default | Meaning |
 |:--|:--|:--|
 | `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
-| `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
+| `CREATOR__CONSOLE__SANDBOX_ROOT` | `<ctx.harnessHome>/creator-sandbox` (OS temp `harness-creator-sandbox` when no host folder) | Root for per-request build/preview/backup workspaces. |
 | `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd, the plugin root the cwd sits in when its nearest `package.json` declares `decaf.plugin`, and the sandbox root are always allowed). |
 | `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
 | `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
@@ -1762,7 +1764,7 @@ the approval handler; both paths enforce the same human credential/nonce,
 server-derived actor, and loopback `401` fail-closed rules, and approval-kind
 terminal cancellation follows the same auth rule. The creator pipeline is loading-mode independent
 (D5), dependency installation/network is off by default (D4), and workspaces
-persist under `HARNESS__HOME/creator-sandbox` with boot reconciliation (D7).
+persist under `<ctx.harnessHome>/creator-sandbox` (the harness folder resolved by the owner; OS temp `harness-creator-sandbox` when no host folder) with boot reconciliation (D7).
 Drive it over HTTP:
 
 ```bash

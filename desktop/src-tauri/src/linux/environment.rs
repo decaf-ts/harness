@@ -2,9 +2,10 @@
 //!
 //! The person's `HARNESS__`, `PERSISTENCE__`, `PLUGINS__`, `LLM__` and
 //! `LOGGING__` variables are dropped; everything else stays, proxies included.
-//! The folders of door 2 are set, `SANDBOX_BWRAP__PROGRAM` names the packaged
-//! `bwrap`, and `PATH` is the one of the login shell followed by the folder of
-//! the app's Node.
+//! The server folders of door 2 are set, `SANDBOX_BWRAP__PROGRAM` names the
+//! packaged `bwrap`, and `PATH` is the one of the login shell followed by the
+//! folder of the app's Node. The shell does not set `HARNESS__HOME`: the
+//! app's own default folder travels as a start option to the home owner.
 
 use super::folders::Folders;
 use super::process::{dies_with_parent, new_session};
@@ -56,7 +57,6 @@ pub fn server_env(
         .filter(|(key, _)| !STRIPPED_GROUPS.iter().any(|prefix| key.starts_with(prefix)))
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
-    env.insert("HARNESS__HOME".into(), folders.home.display().to_string());
     env.insert("PERSISTENCE__ROOT".into(), folders.db.display().to_string());
     env.insert(
         "SANDBOX_BWRAP__PROGRAM".into(),
@@ -262,9 +262,9 @@ mod tests {
         assert_eq!(env.get("HOME").map(String::as_str), Some("/home/person"));
         assert_eq!(env.get("LANG").map(String::as_str), Some("pt_BR.UTF-8"));
         assert_eq!(env.get("TOKENIZER_PATH").map(String::as_str), Some("/x"));
-        assert_eq!(
-            env.get("HARNESS__HOME").map(String::as_str),
-            Some("/home/person/.local/share/decaf-harness/home")
+        assert!(
+            !env.contains_key("HARNESS__HOME"),
+            "the shell gives the app default through the start option, not HARNESS__HOME"
         );
         assert_eq!(
             env.get("PERSISTENCE__ROOT").map(String::as_str),

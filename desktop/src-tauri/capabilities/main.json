@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Main window of the desktop app: restart the server and reload the page",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:17480",
+      "http://127.0.0.1:17481",
+      "http://127.0.0.1:17482",
+      "http://127.0.0.1:17483",
+      "http://127.0.0.1:17484",
+      "http://127.0.0.1:17485",
+      "http://127.0.0.1:17486",
+      "http://127.0.0.1:17487",
+      "http://127.0.0.1:17488",
+      "http://127.0.0.1:17489"
+    ]
+  },
+  "permissions": ["allow-restart-app"]
+}

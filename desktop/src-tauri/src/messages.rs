@@ -26,6 +26,22 @@ const SERVER_SILENT_EN: &str = "The server did not answer. Try again.";
 const SERVER_SILENT_PT: &str = "O servidor não respondeu. Tente novamente.";
 const AUTOSTART_EN: &str = "The start with the computer setting could not be saved. Try again.";
 const AUTOSTART_PT: &str = "Não foi possível salvar a opção de iniciar com o computador. Tente novamente.";
+const HOME_RECORD_EN: &str =
+    "The global folder record could not be read. Restore or mount it, or set HARNESS__HOME to the folder to use, then open the app again.";
+const HOME_RECORD_PT: &str =
+    "O registro da pasta global não pôde ser lido. Restaure ou monte esse arquivo, ou defina HARNESS__HOME com a pasta a usar, e abra o app de novo.";
+const HOME_MISSING_EN: &str =
+    "The global folder is missing. Mount or restore that folder, or set HARNESS__HOME to the folder to use, then open the app again.";
+const HOME_MISSING_PT: &str =
+    "A pasta global não existe. Monte ou restaure essa pasta, ou defina HARNESS__HOME com a pasta a usar, e abra o app de novo.";
+const HOME_LOCK_EN: &str =
+    "Another harness server is using the global folder record. Wait for it to finish, then open the app again.";
+const HOME_LOCK_PT: &str =
+    "Outro servidor do harness está usando o registro da pasta global. Espere ele terminar e abra o app de novo.";
+const HOME_COPY_EN: &str =
+    "The global folder could not be prepared. Check its permissions and the disk, then open the app again.";
+const HOME_COPY_PT: &str =
+    "Não foi possível preparar a pasta global. Confira as permissões dela e o disco, e abra o app de novo.";
 
 const DISPLAY: [(&str, &str, &str); 22] = [
     ("Cancelled", CLEAR_START_EN, CLEAR_START_PT),
@@ -92,6 +108,17 @@ const DISPLAY: [(&str, &str, &str); 22] = [
 /// window shows in the language of the window. Addresses, paths and library
 /// errors stay in the log only.
 pub fn localize_reason(reason: &str, pt: bool) -> String {
+    for (code, english, portuguese) in [
+        ("[HARNESS_HOME_RECORD_INVALID]", HOME_RECORD_EN, HOME_RECORD_PT),
+        ("[HARNESS_HOME_FOLDER_MISSING]", HOME_MISSING_EN, HOME_MISSING_PT),
+        ("[HARNESS_HOME_IN_USE]", HOME_LOCK_EN, HOME_LOCK_PT),
+        ("[HARNESS_HOME_LOCK_TIMEOUT]", HOME_LOCK_EN, HOME_LOCK_PT),
+        ("[HARNESS_HOME_COPY_FAILED]", HOME_COPY_EN, HOME_COPY_PT),
+    ] {
+        if reason.starts_with(code) {
+            return if pt { portuguese } else { english }.to_string();
+        }
+    }
     if let Some(rest) = reason.strip_prefix("Installing packages for the first start failed") {
         let network = rest.contains("needs internet");
         return if network {
@@ -228,6 +255,31 @@ mod tests {
             "The packages for the first start could not be installed. Try again."
         );
         assert!(!localize_reason(npm_other, true).contains("code 1"));
+
+        // Folder failures show what to do in the window's language; the log keeps the cause.
+        let folder_cases = [
+            (
+                "[HARNESS_HOME_FOLDER_MISSING] The harness folder \"/data/home\" is missing. Mount or restore that folder, or start the harness with HARNESS__HOME set to the folder to use.",
+                "A pasta global não existe. Monte ou restaure essa pasta, ou defina HARNESS__HOME com a pasta a usar, e abra o app de novo.",
+                "The global folder is missing. Mount or restore that folder, or set HARNESS__HOME to the folder to use, then open the app again.",
+            ),
+            (
+                "[HARNESS_HOME_RECORD_INVALID] The harness folder record \"/config/home.json\" cannot be read (cut).",
+                "O registro da pasta global não pôde ser lido. Restaure ou monte esse arquivo, ou defina HARNESS__HOME com a pasta a usar, e abra o app de novo.",
+                "The global folder record could not be read. Restore or mount it, or set HARNESS__HOME to the folder to use, then open the app again.",
+            ),
+            (
+                "[HARNESS_HOME_LOCK_TIMEOUT] Another harness server kept the folder record lock busy.",
+                "Outro servidor do harness está usando o registro da pasta global. Espere ele terminar e abra o app de novo.",
+                "Another harness server is using the global folder record. Wait for it to finish, then open the app again.",
+            ),
+        ];
+        for (english, portuguese, short_english) in folder_cases {
+            assert_eq!(localize_reason(english, true), portuguese);
+            assert_eq!(localize_reason(english, false), short_english);
+            assert!(!localize_reason(english, true).contains("/data/home"));
+            assert!(!localize_reason(english, false).contains("/config/home.json"));
+        }
 
         // An unknown reason is left as it came.
         assert_eq!(localize_reason("Something else happened.", true), "Something else happened.");

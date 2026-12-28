@@ -106,8 +106,8 @@ stop_app() {
 
 snapshot() {
   (
-    find "$DATA" "$XDG_CACHE_HOME/decaf-harness" "$XDG_STATE_HOME/decaf-harness" -print 2>/dev/null | sort
-    find "$DATA" "$XDG_CACHE_HOME/decaf-harness" "$XDG_STATE_HOME/decaf-harness" -type f -print0 2>/dev/null |
+    find "$DATA" "$XDG_CACHE_HOME/decaf-harness" "$XDG_STATE_HOME/decaf-harness" "$XDG_CONFIG_HOME/decaf-harness" "$CHOSEN_HOME" -print 2>/dev/null | sort
+    find "$DATA" "$XDG_CACHE_HOME/decaf-harness" "$XDG_STATE_HOME/decaf-harness" "$XDG_CONFIG_HOME/decaf-harness" "$CHOSEN_HOME" -type f -print0 2>/dev/null |
       sort -z | xargs -0 -r sha256sum
   ) | sha256sum | awk '{print $1}'
 }
@@ -134,6 +134,23 @@ iso=$(api "$port" GET /api/desktop/isolation) || fail "install" "GET /api/deskto
 [ "$iso" = '{"isolated":true}' ] || fail "install" "isolation probe answered $iso"
 saved=$(api "$port" PUT /api/general-settings '{"sideMenu":"hover"}') || fail "install" "saving a setting failed"
 printf '%s' "$saved" | grep -q '"sideMenu":"hover"' || fail "install" "the setting was not saved: $saved"
+home_before=$(api "$port" GET /api/harness-home) || fail "install" "GET /api/harness-home failed"
+printf '%s' "$home_before" | HOME_DATA="$DATA/home" python3 -c '
+import json, os, sys
+row = json.load(sys.stdin)
+if row.get("home") != os.environ["HOME_DATA"] or row.get("defaultHome") != os.environ["HOME_DATA"] or row.get("readOnly") is not False:
+    raise SystemExit(f"home state {row}")
+' || fail "install" "the app did not use its own default global folder: $home_before"
+CHOSEN_HOME=/home/ubuntu/chosen-harness-home
+chosen=$(api "$port" PUT /api/harness-home "{\"path\":\"$CHOSEN_HOME\"}") || fail "install" "choosing a global folder failed"
+printf '%s' "$chosen" | CHOSEN="$CHOSEN_HOME" python3 -c '
+import json, os, sys
+row = json.load(sys.stdin)
+if row.get("pending") != os.environ["CHOSEN"] or row.get("restartRequired") is not True:
+    raise SystemExit(f"home choice {row}")
+' || fail "install" "the global folder choice was not stored: $chosen"
+RECORD="$XDG_CONFIG_HOME/decaf-harness/desktop-home.json"
+[ -f "$RECORD" ] || fail "install" "the app did not keep its own folder record at $RECORD"
 created=$(api "$port" POST /api/sessions '{}') || fail "install" "creating a conversation failed"
 SESSION_ID=$(printf '%s' "$created" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("sessionId") or d.get("id") or "")')
 [ -n "$SESSION_ID" ] || fail "install" "no conversation was created: $created"
@@ -153,6 +170,16 @@ port=$(wait_port) || fail "update keeps the data" "the new version did not open 
 active_plugins_ok "$port" "update keeps the data"
 saved=$(api "$port" GET /api/general-settings) || fail "update keeps the data" "GET /api/general-settings failed"
 printf '%s' "$saved" | grep -q '"sideMenu":"hover"' || fail "update keeps the data" "the saved setting was lost: $saved"
+home_after=$(api "$port" GET /api/harness-home) || fail "update keeps the data" "GET /api/harness-home failed"
+printf '%s' "$home_after" | CHOSEN="$CHOSEN_HOME" python3 -c '
+import json, os, sys
+row = json.load(sys.stdin)
+if row.get("home") != os.environ["CHOSEN"] or row.get("source") != "choice" or row.get("restartRequired") is not False:
+    raise SystemExit(f"home state after update {row}")
+' || fail "update keeps the data" "the global folder choice was lost or not copied on update: $home_after"
+[ -f "$RECORD" ] || fail "update keeps the data" "the app folder record was lost"
+[ ! -e "$XDG_CONFIG_HOME/decaf-harness/home.json" ] ||
+  fail "update keeps the data" "the app shared the record of a source run"
 sessions=$(api "$port" GET /api/sessions) || fail "update keeps the data" "GET /api/sessions failed"
 printf '%s' "$sessions" | SESSION_ID="$SESSION_ID" python3 -c '
 import json, os, sys

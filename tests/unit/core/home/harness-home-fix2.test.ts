@@ -9,6 +9,7 @@ import {
   readFile,
   readdir,
   readlink,
+  realpath,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -19,6 +20,8 @@ import {
   HARNESS_HOME_CONFIG_VERSION,
   claimHarnessHome,
   chooseHarnessHome,
+  configureHarnessHomeLocation,
+  harnessHomeState,
   resolveHarnessHomeAtStart,
   type HarnessHomeOptions,
 } from "../../../../src/backend/core/home/harnessHome";
@@ -88,8 +91,141 @@ describe("the global folder of the harness, fix 2", () => {
   }
 
   afterEach(async () => {
+    configureHarnessHomeLocation(undefined);
     setResolvedHarnessHome(undefined);
     while (roots.length) await removeDir(roots.pop()!);
+  });
+
+  it("follows a folder reached through a symbolic link for HARNESS__HOME and for the default", async () => {
+    const envBase = await base();
+    const envTarget = join(envBase.root, "storage", "env-home");
+    await mkdir(envTarget, { recursive: true });
+    await writeFile(join(envTarget, "keep.txt"), "env\n", "utf8");
+    const envLink = join(envBase.root, "env-link");
+    await symlink(envTarget, envLink, "dir");
+    const envReal = await realpath(envTarget);
+    const envOptions: HarnessHomeOptions = {
+      ...envBase.options,
+      env: { ...envBase.options.env, HARNESS__HOME: envLink },
+    };
+    const envState = await resolveHarnessHomeAtStart(envOptions);
+    expect(envState).toMatchObject({ home: envReal, source: "env", readOnly: true });
+    expect(resolveHarnessHome()).toBe(envReal);
+    expect((await harnessHomeState(envOptions)).home).toBe(envReal);
+    const lease = await claimHarnessHome(envOptions);
+    expect(lease.home).toBe(envReal);
+    await lease.release();
+    setResolvedHarnessHome(undefined);
+
+    const defaultBase = await base();
+    const defaultTarget = join(defaultBase.root, "storage", "default-home");
+    await mkdir(defaultTarget, { recursive: true });
+    await writeFile(join(defaultTarget, "keep.txt"), "default\n", "utf8");
+    await symlink(defaultTarget, defaultBase.defaultHome, "dir");
+    const defaultReal = await realpath(defaultTarget);
+    const defaultState = await resolveHarnessHomeAtStart(defaultBase.options);
+    expect(defaultState).toMatchObject({
+      home: defaultReal,
+      defaultHome: defaultReal,
+      source: "default",
+    });
+    expect(resolveHarnessHome()).toBe(defaultReal);
+    expect(await readFile(join(defaultReal, "keep.txt"), "utf8")).toBe("default\n");
+  });
+
+  it("follows the desktop app default folder through a symbolic link and keeps its own record", async () => {
+    const { root, homeDir, options } = await base();
+    const appDefault = join(root, "data", "decaf-harness", "home");
+    const target = join(root, "other-disk", "app-home");
+    const record = join(root, "config", "decaf-harness", "desktop-home.json");
+    await mkdir(target, { recursive: true });
+    await mkdir(dirname(appDefault), { recursive: true });
+    await symlink(target, appDefault, "dir");
+    const realTarget = await realpath(target);
+    configureHarnessHomeLocation({ defaultHome: appDefault, configFile: record });
+    const state = await resolveHarnessHomeAtStart({
+      env: { HOME: homeDir, XDG_CONFIG_HOME: join(root, "config") },
+      homeDir,
+      platform: "linux",
+      allowedRoots: [root],
+      workspaces: [],
+      serverRoot: join(root, "server"),
+      persistenceRoot: join(root, "data"),
+    });
+    expect(state).toMatchObject({
+      home: realTarget,
+      defaultHome: realTarget,
+      source: "default",
+    });
+    expect(resolveHarnessHome()).toBe(realTarget);
+    expect(
+      (
+        await harnessHomeState({
+          env: { HOME: homeDir, XDG_CONFIG_HOME: join(root, "config") },
+          homeDir,
+          platform: "linux",
+        })
+      ).home
+    ).toBe(realTarget);
+    expect(options.configFile).not.toBe(record);
+  });
+
+  it("refuses a dangling link or a link to a file with the clear folder message", async () => {
+    const envBase = await base();
+    const dangling = join(envBase.root, "dangling-link");
+    await symlink(join(envBase.root, "does-not-exist"), dangling, "dir");
+    const envError = errorOf(
+      await rejected(
+        resolveHarnessHomeAtStart({
+          ...envBase.options,
+          env: { ...envBase.options.env, HARNESS__HOME: dangling },
+        })
+      )
+    );
+    expect(envError?.reason).toBe("HARNESS_HOME_FOLDER_MISSING");
+    expect(envError?.message).toContain("dangling");
+
+    const fileBase = await base();
+    const file = join(fileBase.root, "not-a-folder.txt");
+    await writeFile(file, "x", "utf8");
+    const linkToFile = join(fileBase.root, "link-to-file");
+    await symlink(file, linkToFile);
+    const fileError = errorOf(
+      await rejected(
+        resolveHarnessHomeAtStart({
+          ...fileBase.options,
+          env: { ...fileBase.options.env, HARNESS__HOME: linkToFile },
+        })
+      )
+    );
+    expect(fileError?.reason).toBe("HARNESS_HOME_FOLDER_MISSING");
+    expect(fileError?.message).toContain("not a folder");
+
+    const defaultBase = await base();
+    await symlink(join(defaultBase.root, "missing-default"), defaultBase.defaultHome, "dir");
+    const defaultError = errorOf(
+      await rejected(resolveHarnessHomeAtStart(defaultBase.options))
+    );
+    expect(defaultError?.reason).toBe("HARNESS_HOME_FOLDER_MISSING");
+    expect(defaultError?.message).toContain("dangling");
+  });
+
+  it("chooses a new folder through a symbolic link folder and follows it", async () => {
+    const { root, defaultHome, options } = await base();
+    await populateDefault(defaultHome);
+    const storage = join(root, "storage");
+    await mkdir(storage, { recursive: true });
+    const link = join(root, "storage-link");
+    await symlink(storage, link, "dir");
+    const picked = join(link, "new-home");
+    const chosen = await chooseHarnessHome({ path: picked }, options);
+    const expected = join(await realpath(storage), "new-home");
+    expect(chosen.pending).toBe(expected);
+    expect(chosen.restartRequired).toBe(true);
+    expect(existsSync(expected)).toBe(false);
+    const started = await resolveHarnessHomeAtStart(options);
+    expect(started.home).toBe(expected);
+    expect(await readFile(join(expected, "keep.txt"), "utf8")).toBe("kept\n");
   });
 
   it("H1 one start at a time: a second server waits, re-reads the record and uses the same folder", async () => {

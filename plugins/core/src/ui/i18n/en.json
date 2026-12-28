@@ -50,6 +50,7 @@
     "readOnly": "Set by the environment variable HARNESS__HOME; it cannot be changed here.",
     "hint": "Takes effect when the app restarts. The current folder stays where it is.",
     "restart": "Saved. It takes effect when the app restarts. The current folder stays in use until then.",
+    "restartNow": "Restart now",
     "inUse": "In use",
     "afterRestart": "After restart",
     "failed": "It failed: {reason}",

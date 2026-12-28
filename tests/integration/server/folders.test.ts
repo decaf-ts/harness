@@ -8,7 +8,7 @@ import { Service } from "@decaf-ts/core";
 import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared";
 import { HarnessHomeController } from "../../../src/backend/server/controllers/harness-home.controller";
 import { remoteRouteAllowed } from "../../../src/backend/server/remote/policy";
-import { harnessHomeConfigFile, readHarnessHomeConfig, writeHarnessHomeConfig } from "../../../src/backend/core/home/harnessHome";
+import { harnessHomeConfigFile, readHarnessHomeConfig, writeHarnessHomeConfig, configureHarnessHomeLocation } from "../../../src/backend/core/home/harnessHome";
 import { setResolvedHarnessHome } from "../../../src/backend/core/config";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir, tempDir, waitFor } from "../../unit/core/tools/support";
@@ -74,6 +74,7 @@ describe("harness server integration: the global folder", () => {
   afterEach(async () => {
     while (servers.length) await servers.pop()!.close().catch(() => undefined);
     resetHarnessProcessState();
+    configureHarnessHomeLocation(undefined);
     setResolvedHarnessHome(undefined);
     while (roots.length) await removeDir(roots.pop()!);
     if (originalHome === undefined) delete process.env.HOME;
@@ -210,6 +211,85 @@ describe("harness server integration: the global folder", () => {
     });
     expect(await readFile(join(target, "commands-note.txt"), "utf8")).toBe("keep me\n");
     expect(await readFile(join(defaultHome, "commands-note.txt"), "utf8")).toBe("keep me\n");
+  });
+
+  it("keeps the desktop app folder and record apart from a source run on the same HOME", async () => {
+    const { root, homeDir, configDir } = await layout();
+    const sourceDefault = join(homeDir, ".decaf-harness");
+    const appDefault = join(root, "data", "decaf-harness", "home");
+    const appRecord = join(configDir, "decaf-harness", "desktop-home.json");
+    const sourceRecord = join(configDir, "decaf-harness", "home.json");
+    await mkdir(appDefault, { recursive: true });
+    await writeFile(join(appDefault, "keep.txt"), "desktop\n", "utf8");
+
+    const sourceBase = await boot("folders-source", root);
+    const sourceState = await request<Record<string, unknown>>(`${sourceBase}/harness-home`, auth());
+    expect(sourceState.status).toBe(200);
+    expect(sourceState.body).toMatchObject({
+      home: sourceDefault,
+      defaultHome: sourceDefault,
+      source: "default",
+      readOnly: false,
+      pending: null,
+    });
+    await close(servers[0]);
+
+    const appServer = await bootHarness({
+      persistence: { adapter: "fs", alias: "folders-app", root: join(root, "data", "folders-app") } as never,
+      port: 0,
+      host: "127.0.0.1",
+      patchPath: false,
+      enabledPlugins: [],
+      harnessHome: { defaultHome: appDefault, configFile: appRecord },
+    });
+    servers.push(appServer);
+    const appBase = serverUrl(appServer);
+    const appState = await request<Record<string, unknown>>(`${appBase}/harness-home`, auth());
+    expect(appState.status, appState.text).toBe(200);
+    expect(appState.body).toMatchObject({
+      home: appDefault,
+      defaultHome: appDefault,
+      source: "default",
+      readOnly: false,
+    });
+    const target = join(root, "chosen-app-home");
+    const chosen = await request<Record<string, unknown>>(
+      `${appBase}/harness-home`,
+      auth({ method: "PUT", body: JSON.stringify({ path: target }) })
+    );
+    expect(chosen.status, chosen.text).toBe(200);
+    expect(chosen.body).toMatchObject({ pending: target, restartRequired: true });
+    expect(existsSync(appRecord)).toBe(true);
+    expect(existsSync(sourceRecord)).toBe(false);
+    await close(appServer);
+
+    const appAgainServer = await bootHarness({
+      persistence: { adapter: "fs", alias: "folders-app-2", root: join(root, "data", "folders-app-2") } as never,
+      port: 0,
+      host: "127.0.0.1",
+      patchPath: false,
+      enabledPlugins: [],
+      harnessHome: { defaultHome: appDefault, configFile: appRecord },
+    });
+    servers.push(appAgainServer);
+    const appAgain = await request<Record<string, unknown>>(`${serverUrl(appAgainServer)}/harness-home`, auth());
+    expect(appAgain.body).toMatchObject({
+      home: target,
+      pending: null,
+      restartRequired: false,
+      source: "choice",
+    });
+    expect(await readFile(join(target, "keep.txt"), "utf8")).toBe("desktop\n");
+    await close(appAgainServer);
+
+    const sourceAgainBase = await boot("folders-source-2", root);
+    const sourceAgain = await request<Record<string, unknown>>(`${sourceAgainBase}/harness-home`, auth());
+    expect(sourceAgain.body).toMatchObject({
+      home: sourceDefault,
+      defaultHome: sourceDefault,
+      pending: null,
+      restartRequired: false,
+    });
   });
 
   it("the server killed in the middle of the copy keeps the old folder", async () => {

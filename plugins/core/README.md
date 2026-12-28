@@ -33,6 +33,9 @@ stored choice). The brand is the same in the three steps (stacked at 1440x900, o
 the card top is aligned in the three, and leaving replaces the window in history and starts it anew wherever the route
 strategy kept it alive.
 
+The global folder row is `ngx-decaf-harness-home-row` (`plugins/core/src/ui/components/home-row`), shared by the onboarding step 3 and
+Settings > General: it reads `GET /harness-home` and saves `PUT /harness-home`; in the desktop app a saved change offers Restart now.
+
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
 
 The token stylesheets are `plugins/core/src/ui/styles/variables.css` and `plugins/core/src/ui/styles/tokens.css`; `angular.json` registers `variables.css` as the single harness stylesheet.

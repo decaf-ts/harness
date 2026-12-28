@@ -335,13 +335,26 @@ fn fail(app: &AppHandle, generation: u64, reason: String) {
 }
 
 fn start_pipeline(app: AppHandle) {
+    begin_pipeline(app, false);
+}
+
+fn begin_pipeline(app: AppHandle, reload_main: bool) {
     let state = app.state::<AppState>();
     let old = {
         let mut inner = state.lock_inner();
         inner.server.take()
     };
-    if let Some(mut handle) = old {
-        handle.shutdown(QUIT_GRACE);
+    if reload_main {
+        let folders = state.folders.clone();
+        if app.get_webview_window("splash").is_none() {
+            let _ = build_splash_window(&app, &folders);
+        }
+        if let Some(splash) = app.get_webview_window("splash") {
+            let _ = splash.show();
+        }
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.destroy();
+        }
     }
     let (generation, prepares) = {
         let mut inner = state.lock_inner();
@@ -374,6 +387,12 @@ fn start_pipeline(app: AppHandle) {
     let thread_app = app.clone();
     let panic_app = app.clone();
     std::thread::spawn(move || {
+        if let Some(mut handle) = old {
+            handle.shutdown(QUIT_GRACE);
+        }
+        if !is_current(&thread_app, generation) {
+            return;
+        }
         let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
             run_pipeline(thread_app, generation);
         }));
@@ -492,7 +511,13 @@ fn run_pipeline(app: AppHandle, generation: u64) {
         .unwrap_or_default();
     let spec = ServerSpec {
         program: prepared.node_bin.join("node"),
-        args: vec![prepared.start_script.display().to_string()],
+        args: vec![
+            prepared.start_script.display().to_string(),
+            "--harness-home-default".into(),
+            state.folders.home.display().to_string(),
+            "--harness-home-record".into(),
+            state.folders.home_record.display().to_string(),
+        ],
         env: server_env,
         cwd: state.folders.work.clone(),
         ready_timeout: READY_TIMEOUT,
@@ -1048,6 +1073,17 @@ pub fn splash_retry(app: AppHandle) {
 #[tauri::command]
 pub fn splash_close(app: AppHandle) {
     quit_app(&app);
+}
+
+/// Restarts the server and reloads the page of the main window (desktop only):
+/// the home owner copies and verifies the chosen global folder at this start.
+#[tauri::command]
+pub fn restart_app(app: AppHandle) {
+    let state = app.state::<AppState>();
+    if state.lock_inner().quitting {
+        return;
+    }
+    begin_pipeline(app, true);
 }
 
 /// Builds the state, the tray and the opening window, and starts the pipeline.

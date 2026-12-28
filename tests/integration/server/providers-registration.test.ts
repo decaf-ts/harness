@@ -176,7 +176,11 @@ describe("the built server runs only the providers the user registered", () => {
       const answer = await list({ apiKey: "typed-key" });
       expect([answer.status, answer.body]).toEqual([
         200,
-        { supported: true, models: [{ id: "gamma", contextWindow: 32000 }, { id: "delta" }] },
+        {
+          supported: true,
+          status: 200,
+          models: [{ id: "gamma", contextWindow: 32000 }, { id: "delta" }],
+        },
       ]);
       expect(fake.seen.at(-1)).toMatchObject({ url: "/v1/models", auth: "Bearer typed-key" });
     });

@@ -102,6 +102,20 @@
               </div>
             </div>
             <p [class]="theme.helper" data-testid="home-restart">{{ "home.restart" | translate }}</p>
+            @if (desktop) {
+              <div [class]="theme.actions">
+                <ngx-decaf-button
+                  type="button"
+                  size="small"
+                  [className]="theme.button"
+                  [disabled]="restarting()"
+                  data-testid="home-restart-now"
+                  (clickEvent)="handleRestart()"
+                >
+                  {{ "home.restartNow" | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
             @if (current.setsAsideEarlier) {
               <p [class]="theme.helper" data-testid="home-earlier">{{ "home.returnsEarlier" | translate: { path: current.pending } }}</p>
             }
@@ -192,6 +206,20 @@
               </div>
             </div>
             <p [class]="theme.helper" data-testid="home-restart">{{ "home.restart" | translate }}</p>
+            @if (desktop) {
+              <div [class]="theme.actions">
+                <ngx-decaf-button
+                  type="button"
+                  size="small"
+                  [className]="theme.button"
+                  [disabled]="restarting()"
+                  data-testid="home-restart-now"
+                  (clickEvent)="handleRestart()"
+                >
+                  {{ "home.restartNow" | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
             @if (current.setsAsideEarlier) {
               <p [class]="theme.helper" data-testid="home-earlier">{{ "home.returnsEarlier" | translate: { path: current.pending } }}</p>
             }

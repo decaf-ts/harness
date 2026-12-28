@@ -50,6 +50,7 @@
     "readOnly": "Definida pela variável de ambiente HARNESS__HOME; não dá para mudar aqui.",
     "hint": "Passa a valer quando o app reiniciar. A pasta atual continua onde está.",
     "restart": "Salvo. Passa a valer quando o app reiniciar. A pasta atual continua em uso até lá.",
+    "restartNow": "Reiniciar agora",
     "inUse": "Em uso",
     "afterRestart": "Depois de reiniciar",
     "failed": "Falhou: {reason}",

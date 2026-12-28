@@ -223,6 +223,7 @@ import {
 import {
   claimHarnessHome,
   configureHarnessHomeContext,
+  configureHarnessHomeLocation,
   resolveHarnessHomeAtStart,
   type HarnessHomeLease,
 } from "../core/home/harnessHome";
@@ -305,6 +306,15 @@ export interface HarnessBootstrapOptions {
    * 17480 to 17489, serving the built client and forwarding `/api`.
    */
   localPage?: boolean;
+  /**
+   * Default location of the global folder owner. The desktop app gives its
+   * own default folder and its own record place here; other hosts leave it
+   * unset to use `~/.decaf-harness` and the OS config convention.
+   */
+  harnessHome?: {
+    defaultHome?: string;
+    configFile?: string;
+  };
 }
 
 /**
@@ -1785,6 +1795,7 @@ export async function bootstrapHarnessServer(
   const log = Logging.for("HarnessServerBootstrap");
   // Resolve the global folder before anything reads it: `HARNESS__HOME` wins,
   // else the stored choice is copied and verified into place, else the default.
+  configureHarnessHomeLocation(options.harnessHome);
   const bootServerRoot = resolvePath(options.workspaceRoot ?? process.cwd());
   const bootPersistenceRoot = resolvePath(
     firstDefined(options.persistence?.root, env.persistence.root, "./.harness/data") ??
@@ -1794,6 +1805,12 @@ export async function bootstrapHarnessServer(
     warn: (message) => log.warn(message),
     serverRoot: bootServerRoot,
     persistenceRoot: bootPersistenceRoot,
+    ...(options.harnessHome?.defaultHome !== undefined
+      ? { defaultHome: options.harnessHome.defaultHome }
+      : {}),
+    ...(options.harnessHome?.configFile !== undefined
+      ? { configFile: options.harnessHome.configFile }
+      : {}),
   });
   let homeLease: HarnessHomeLease | undefined;
   // Bundles forward this context into runtime service calls that resolve a

@@ -42,6 +42,7 @@ import {
 } from "../../services/approval.service";
 import { harnessHomeRowTheme } from "./theme";
 import type { HomeRowErrorText, IHarnessHomeRowTheme } from "./theme";
+import { isDesktopApplication } from "../../helpers/desktop";
 
 /** Reason codes of `PUT /harness-home` that have a text of their own under the field. */
 const REASON_KEYS: Readonly<Record<string, string>> = {
@@ -96,6 +97,10 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
 export class DcfHarnessHomeRowComponent implements OnDestroy {
   /** Theme slots of the row. */
   readonly theme: IHarnessHomeRowTheme = harnessHomeRowTheme;
+  /** Whether the row runs in the desktop app, where a restart also copies the folder. */
+  readonly desktop = isDesktopApplication();
+  /** Whether the desktop restart command is being invoked. */
+  readonly restarting = signal(false);
   /**
    * Whether the row is the bordered box of the onboarding step. Without it the
    * row is one settings item of the card (Settings > General).
@@ -288,6 +293,32 @@ export class DcfHarnessHomeRowComponent implements OnDestroy {
       this.state.set(state);
     } catch (cause: unknown) {
       this.loadError.set(harnessErrorMessage(cause));
+    }
+  }
+
+  /**
+   * @description Restart the desktop server and reload the page
+   * @summary Invokes the desktop shell command that stops the server, starts it
+   * again so the pending global folder is copied and verified, and reloads the
+   * page. Does nothing outside the desktop app.
+   * @return {Promise<void>} resolves when the command was sent.
+   * @method
+   */
+  async handleRestart(): Promise<void> {
+    if (this.restarting()) return;
+    const scope = globalThis as {
+      __TAURI__?: {
+        core?: { invoke?: (command: string) => Promise<unknown> };
+        invoke?: (command: string) => Promise<unknown>;
+      };
+    };
+    const invoke = scope.__TAURI__?.core?.invoke ?? scope.__TAURI__?.invoke;
+    if (typeof invoke !== "function") return;
+    this.restarting.set(true);
+    try {
+      await invoke("restart_app");
+    } catch {
+      this.restarting.set(false);
     }
   }
 

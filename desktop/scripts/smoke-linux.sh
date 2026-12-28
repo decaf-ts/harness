@@ -1049,13 +1049,23 @@ PYPDF
     sleep 0.5
   done
   [ "$events_ok" = "1" ] || fail "the real server did not store the assistant visual message; events: $(head -c 400 "$env/events.json")"
+  # The first page opened the onboarding on an empty install. A provider and a
+  # workspace now exist: close the app and open it again so Home opens directly.
+  stop_app
+  wait_no_servers "$env" 15 || fail "server left after the first visual setup"
+  start_real_app "$env" "$env/resources" "$env/app.out" "$env/app.err" 1 LANG=C.UTF-8
+  port=""
+  for i in $(seq 1 120); do
+    port="$(real_app_port "$env" || true)"
+    [ -n "$port" ] && main_window_mapped && break
+    sleep 0.5
+  done
+  [ -n "$port" ] || fail "real app server did not answer after reopen; log: $(tail -5 "$env/state/decaf-harness/log/desktop.log" 2>/dev/null)"
+  wait_until 20 main_window_mapped || fail "real app main window is not visible after reopen"
+  sleep 1.5
   local wid
   wid="$(main_window_id)"
-  xdotool windowfocus "$wid" 2>/dev/null || true
-  sleep 0.2
-  xdotool key F5
-  sleep 1
-  wait_home_card "$env" || fail "the workspace card did not appear in the real app after reload"
+  wait_home_card "$env" || fail "the workspace card did not appear in the real app after reopen"
   click_window "$wid" 535 412
   sleep 4
   click_window "$wid" 90 281

@@ -65,6 +65,7 @@ import {
   type FoundLock,
 } from "../persistence/lockFile";
 import {
+  configureHarnessHomeLocation,
   currentResolvedHarnessHome,
   defaultHarnessHome,
   expandHarnessHomePath,
@@ -75,6 +76,7 @@ import {
   setHarnessHomeProtectedPlaces,
   setResolvedHarnessHome,
   type HarnessHomeEnvOptions,
+  type HarnessHomeLocationOptions,
 } from "./locations";
 import {
   isFilesystemRoot,
@@ -89,12 +91,13 @@ import type {
 } from "../../../shared/home";
 
 export {
+  configureHarnessHomeLocation,
   defaultHarnessHome,
   harnessHomeConfigDir,
   harnessHomeConfigFile,
   harnessHomeEnv,
 };
-export type { HarnessHomeEnvOptions };
+export type { HarnessHomeEnvOptions, HarnessHomeLocationOptions };
 
 /** Version written in the config file. */
 export const HARNESS_HOME_CONFIG_VERSION = 2;
@@ -1024,7 +1027,7 @@ function isRecordedStaging(staging: string, target: string): boolean {
 
 async function existsDirectory(path: string): Promise<boolean> {
   try {
-    return (await lstat(path)).isDirectory();
+    return (await stat(path)).isDirectory();
   } catch {
     return false;
   }
@@ -1032,12 +1035,20 @@ async function existsDirectory(path: string): Promise<boolean> {
 
 async function statKind(
   path: string
-): Promise<"missing" | "directory" | "other" | "error"> {
+): Promise<"missing" | "dangling" | "directory" | "other" | "error"> {
   try {
-    const info = await lstat(path);
+    const info = await stat(path);
     return info.isDirectory() ? "directory" : "other";
   } catch (error: unknown) {
-    return errorCode(error) === "ENOENT" ? "missing" : "error";
+    if (errorCode(error) === "ENOENT") {
+      try {
+        if ((await lstat(path)).isSymbolicLink()) return "dangling";
+      } catch {
+        // A missing path is not a link.
+      }
+      return "missing";
+    }
+    return "error";
   }
 }
 
@@ -1055,10 +1066,12 @@ async function copyIntoStaging(
     warnedSpecial: false,
   };
   const sourceKind = await statKind(sourcePath);
-  if (sourceKind === "other") {
+  if (sourceKind === "other" || sourceKind === "dangling") {
     throw new HarnessHomeError(
       "HARNESS_HOME_COPY_FAILED",
-      `The folder in use "${sourcePath}" is not a folder`
+      sourceKind === "dangling"
+        ? `The folder in use "${sourcePath}" is a dangling symbolic link`
+        : `The folder in use "${sourcePath}" is not a folder`
     );
   }
   if (sourceKind === "error") {
@@ -1072,7 +1085,7 @@ async function copyIntoStaging(
   try {
     let sourceMode = 0o700;
     if (sourceKind === "directory") {
-      sourceMode = (await lstat(sourcePath)).mode & 0o7777;
+      sourceMode = (await stat(sourcePath)).mode & 0o7777;
       await copyTree(run, sourcePath, staging, "");
     }
     await chmod(staging, sourceMode);
@@ -1159,12 +1172,12 @@ export async function harnessHomeState(
   options?: HarnessHomeOptions
 ): Promise<HarnessHomeState> {
   const homeDir = homeOf(options);
-  const defaultHome = defaultHarnessHome(options);
+  const defaultHome = await canonicalize(defaultHarnessHome(options));
   const iface = harnessHomeEnv(options);
   if (iface) {
     return resolveState(
       {
-        home: iface,
+        home: await canonicalize(iface),
         source: "env",
         readOnly: true,
         pending: null,
@@ -1178,11 +1191,11 @@ export async function harnessHomeState(
   }
   const record = await readHarnessHomeRecord(options);
   if (record.state === "invalid") {
-    const inUse = currentResolvedHarnessHome() ?? resolve(defaultHome);
+    const inUse = currentResolvedHarnessHome() ?? defaultHome;
     return resolveState(
       {
         home: inUse,
-        source: inUse === resolve(defaultHome) ? "default" : "choice",
+        source: inUse === defaultHome ? "default" : "choice",
         readOnly: false,
         pending: null,
         restartRequired: false,
@@ -1195,16 +1208,20 @@ export async function harnessHomeState(
   }
   const config = record.state === "ok" ? record.config : undefined;
   const recordedActive = config?.active
-    ? absolute(config.active, homeDir)
+    ? await canonicalize(absolute(config.active, homeDir))
     : undefined;
   const active = recordedActive ?? defaultHome;
-  const desired = config?.home ? absolute(config.home, homeDir) : active;
+  const desired = config?.home
+    ? await canonicalize(absolute(config.home, homeDir))
+    : active;
   const resolved = currentResolvedHarnessHome();
   const inUse = resolved ?? active;
   const pending =
     desired && resolve(desired) !== resolve(inUse) ? desired : null;
-  const history = (config?.history ?? []).map((entry) =>
-    resolve(absolute(entry, homeDir))
+  const history = await Promise.all(
+    (config?.history ?? []).map((entry) =>
+      canonicalize(absolute(entry, homeDir))
+    )
   );
   const source: HarnessHomeSource =
     resolve(inUse) === resolve(defaultHome) ? "default" : "choice";
@@ -1218,7 +1235,8 @@ export async function harnessHomeState(
       error: config?.lastError?.code ?? null,
       errorPath: config?.lastError?.path ?? null,
       setsAsideEarlier:
-        pending !== null && history.includes(resolve(pending)),
+        pending !== null &&
+        history.includes(await canonicalize(pending)),
     },
     defaultHome
   );
@@ -1266,7 +1284,7 @@ export function resolveHarnessHomeForRead(
   options?: HarnessHomeEnvOptions
 ): string {
   const iface = harnessHomeEnv(options);
-  if (iface) return iface;
+  if (iface) return canonicalizeSync(iface);
   const homeDir = homeOf(options);
   const defaultHome = defaultHarnessHome(options);
   const file = harnessHomeConfigFile(options);
@@ -1321,6 +1339,9 @@ async function assertActiveFolderExists(
   defaultCanonical: string
 ): Promise<void> {
   const kind = await statKind(active);
+  if (kind === "dangling") {
+    throw folderMissingError(active, "is a dangling symbolic link");
+  }
   if (kind === "missing" && active !== defaultCanonical) {
     throw folderMissingError(active, "is missing");
   }
@@ -1436,6 +1457,9 @@ export async function resolveHarnessHomeAtStart(
   const iface = harnessHomeEnv(options);
   if (iface) {
     let kind = await statKind(iface);
+    if (kind === "dangling") {
+      throw folderMissingError(iface, "is a dangling symbolic link", true);
+    }
     if (kind === "other") {
       throw folderMissingError(iface, "is not a folder", true);
     }
@@ -1451,6 +1475,9 @@ export async function resolveHarnessHomeAtStart(
         );
       }
     }
+    if (kind === "dangling") {
+      throw folderMissingError(iface, "is a dangling symbolic link", true);
+    }
     if (kind === "other") {
       throw folderMissingError(iface, "is not a folder", true);
     }
@@ -1464,13 +1491,20 @@ export async function resolveHarnessHomeAtStart(
     const record = await readHarnessHomeRecord(options);
     const history =
       record.state === "ok" ? record.config.history ?? [] : [];
+    const resolvedIface = await canonicalize(iface);
+    const defaultCanonical = await canonicalize(defaultHome);
+    const configDirCanonical = await canonicalize(configDir);
     markProtectedPlaces([
-      defaultHome,
-      configDir,
-      iface,
-      ...history.map((entry) => absolute(entry, homeDir)),
+      defaultCanonical,
+      configDirCanonical,
+      resolvedIface,
+      ...(await Promise.all(
+        history.map((entry) =>
+          canonicalize(absolute(entry, homeDir))
+        )
+      )),
     ]);
-    setResolvedHarnessHome(iface);
+    setResolvedHarnessHome(resolvedIface);
     return harnessHomeState(options);
   }
 
@@ -1481,10 +1515,17 @@ export async function resolveHarnessHomeAtStart(
     throw recordError(preflight.file, preflight.problem);
   }
   if (preflight.state === "absent") {
+    const defaultKind = await statKind(defaultHome);
+    if (defaultKind === "dangling") {
+      throw folderMissingError(defaultHome, "is a dangling symbolic link");
+    }
+    if (defaultKind === "other") {
+      throw folderMissingError(defaultHome, "is not a folder");
+    }
     const defaultCanonical = await canonicalize(defaultHome);
     const configDirCanonical = await canonicalize(configDir);
     markProtectedPlaces([defaultCanonical, configDirCanonical]);
-    setResolvedHarnessHome(defaultHome);
+    setResolvedHarnessHome(defaultCanonical);
     return harnessHomeState(options);
   }
 
@@ -1928,6 +1969,9 @@ export async function chooseHarnessHome(
     const active = await canonicalize(activeRaw);
     if (config?.active && active !== (await canonicalize(defaultHome))) {
       const activeKind = await statKind(active);
+      if (activeKind === "dangling") {
+        throw folderMissingError(active, "is a dangling symbolic link");
+      }
       if (activeKind === "missing" || activeKind === "error") {
         throw folderMissingError(active, "is missing");
       }

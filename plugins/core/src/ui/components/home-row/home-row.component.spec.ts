@@ -71,6 +71,7 @@ describe("DcfHarnessHomeRowComponent", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   afterEach(() => {
@@ -281,6 +282,38 @@ describe("DcfHarnessHomeRowComponent", () => {
     );
     expect(find('[data-testid="home-earlier"]')?.textContent).toContain("previous");
     expect(find('[data-testid="home-earlier"]')?.textContent).toContain("nothing is deleted");
+  });
+
+  it("shows Restart now only in the desktop app and restarts the server", async () => {
+    const invoke = vi.fn(async () => undefined);
+    vi.stubGlobal("HARNESS_DESKTOP", true);
+    vi.stubGlobal("__TAURI__", { core: { invoke } });
+    await mount(
+      state({
+        pending: "/home/you/new-harness-home",
+        restartRequired: true,
+      }),
+      true
+    );
+    expect(find('[data-testid="home-restart"]')?.textContent).toContain("restarts");
+    expect(find('[data-testid="home-restart-now"] button')?.textContent).toContain("Restart now");
+    click("home-restart-now");
+    await fixture.whenStable();
+    expect(invoke).toHaveBeenCalledWith("restart_app");
+
+    vi.stubGlobal("HARNESS_DESKTOP", false);
+    vi.stubGlobal("__TAURI__", undefined);
+    fixture.destroy();
+    http.verify();
+    await mount(
+      state({
+        pending: "/home/you/new-harness-home",
+        restartRequired: true,
+      }),
+      false
+    );
+    expect(find('[data-testid="home-restart"]')?.textContent).toContain("restarts");
+    expect(find('[data-testid="home-restart-now"]')).toBeNull();
   });
 
   it("finding 15: says a typed folder was not saved before leaving the row", async () => {
