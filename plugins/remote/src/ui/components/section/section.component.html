@@ -43,6 +43,11 @@
               {{ installErrorKey(install.code) | translate }}
             </p>
           }
+          @if (install.state === "failed" && install.manualCommand; as manual) {
+            <div data-testid="remote-install-command" [class]="theme.command">
+              <code [class]="theme.code">{{ manual }}</code>
+            </div>
+          }
           @if (installing()) {
             <ngx-decaf-progress
               size="small"
@@ -50,6 +55,8 @@
               [indeterminate]="installPercent() === 0"
               [ariaLabel]="('remote.install.states.' + install.state) | translate"
             />
+          }
+          @if (canCancel()) {
             <ngx-decaf-button
               type="button"
               size="small"
@@ -75,8 +82,10 @@
             {{ (copied() === line ? "remote.panel.copied" : "remote.panel.copy") | translate }}
           </ngx-decaf-button>
         </div>
+      } @else if (instructionOf(missing); as text) {
+        <p data-testid="remote-instruction" [class]="theme.line">{{ text }}</p>
       }
-      @if (command && terminalOn() && !page.onDevice()) {
+      @if (command && terminalOn() && hasWorkspace() && !page.onDevice()) {
         <div [class]="theme.installRow">
           <ngx-decaf-button
             type="button"
@@ -89,9 +98,20 @@
           </ngx-decaf-button>
         </div>
       }
-      @if (missing.link) {
+      @if (missing.code === "login") {
+        <div [class]="theme.installRow">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            data-testid="remote-sign-in"
+            (clickEvent)="signIn()"
+          >
+            {{ "remote.panel.signIn" | translate }}
+          </ngx-decaf-button>
+        </div>
+      } @else if (missing.link) {
         <a data-testid="remote-link" [class]="theme.link" [href]="missing.link" target="_blank" rel="noopener noreferrer">
-          {{ (missing.code === "login" ? "remote.panel.signIn" : "remote.panel.open") | translate }}
+          {{ "remote.panel.open" | translate }}
         </a>
       }
     </ngx-decaf-alert>

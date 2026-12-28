@@ -215,7 +215,8 @@
         "extracting": "Unpacking…",
         "authorizing": "Waiting for the system permission…",
         "ready": "Installed",
-        "failed": "The install failed."
+        "failed": "The install failed.",
+        "installing": "The installation is going on…"
       },
       "errors": {
         "network": "The network could not be reached.",
@@ -227,7 +228,17 @@
         "declined": "The authorization was declined.",
         "unavailable": "The system permission dialog is not available.",
         "cancelled": "The install was cancelled.",
-        "failed": "The download failed."
+        "failed": "The install failed.",
+        "no-curl": "Install curl first.",
+        "temp-folder": "The temporary folder could not be created.",
+        "download-key": "The repository key could not be downloaded.",
+        "download-list": "The repository list could not be downloaded.",
+        "install-key": "The repository key could not be saved.",
+        "install-list": "The repository list could not be saved.",
+        "apt-update": "The package lists could not be updated.",
+        "package-install": "The package could not be installed.",
+        "service-enable": "The service could not be started.",
+        "operator-set": "The operator permission could not be given."
       }
     }
   },

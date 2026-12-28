@@ -81,6 +81,10 @@ const ZOOM_SAVE_MS = 500;
 const BACKLOG_LIMIT = 1 << 20;
 /** Longest wait pattern shown in the notice. */
 const NEEDLE_LENGTH = 80;
+/** Terminal ids that already received their typed text; a remounted tab of the same id types nothing. */
+const typedFor = new Set<string>();
+/** Most remembered terminal ids; past it the oldest ones are forgotten. */
+const TYPED_MEMORY_LIMIT = 500;
 
 /** Whether a text has a line break or another control character. */
 function hasControlCharacter(text: string): boolean {
@@ -455,8 +459,18 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
     const text = this.typed();
     if (typeof text !== "string" || text.length === 0) return;
     if (hasControlCharacter(text)) return;
+    const id = this.id();
+    if (!id || typedFor.has(id)) {
+      this.typedSent = true;
+      return;
+    }
     this.typedSent = true;
-    this.connection()?.input(this.id(), text);
+    if (typedFor.size >= TYPED_MEMORY_LIMIT) {
+      const oldest = typedFor.values().next().value;
+      if (oldest !== undefined) typedFor.delete(oldest);
+    }
+    typedFor.add(id);
+    this.connection()?.input(id, text);
   }
 
   /** Whether the program ended or is gone, so nothing attaches on its own. */

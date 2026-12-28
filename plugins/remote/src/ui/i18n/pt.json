@@ -215,7 +215,8 @@
         "extracting": "A descomprimir…",
         "authorizing": "À espera da permissão do sistema…",
         "ready": "Instalado",
-        "failed": "A instalação falhou."
+        "failed": "A instalação falhou.",
+        "installing": "A instalação continua…"
       },
       "errors": {
         "network": "Não foi possível chegar à rede.",
@@ -227,7 +228,17 @@
         "declined": "A autorização foi recusada.",
         "unavailable": "A janela de permissão do sistema não está disponível.",
         "cancelled": "A instalação foi cancelada.",
-        "failed": "A transferência falhou."
+        "failed": "A instalação falhou.",
+        "no-curl": "Instale primeiro o curl.",
+        "temp-folder": "Não foi possível criar a pasta temporária.",
+        "download-key": "Não foi possível transferir a chave do repositório.",
+        "download-list": "Não foi possível transferir a lista do repositório.",
+        "install-key": "Não foi possível guardar a chave do repositório.",
+        "install-list": "Não foi possível guardar a lista do repositório.",
+        "apt-update": "Não foi possível atualizar as listas de pacotes.",
+        "package-install": "Não foi possível instalar o pacote.",
+        "service-enable": "Não foi possível iniciar o serviço.",
+        "operator-set": "Não foi possível dar a permissão de operador."
       }
     }
   },

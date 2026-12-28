@@ -24,11 +24,18 @@ default) or the limited rules (`limited`).
   when missing, and never downloaded on macOS.
 - When what is missing is a program (Tailscale or `cloudflared`), the alert offers, in order: Install with one click through
   the core installer (the system permission dialog, only where `pkexec` exists and the system's constant script is offered),
-  the command for this system with Copy, "Open in the terminal" (the terminal component's `typed` input types it without
-  running it), and the download link last. Nothing of it is offered on a remote device. A successful install makes the
-  state look again and show the next step (the Tailscale sign-in link and command, "Give permission" for the operator, the
-  HTTPS link). Changing the way, tunnel or domain while remote control is on asks first; a confirmed change closes it and
-  puts every device out.
+  the real command for this system with Copy, "Open in the terminal" (goes to the Workspace of the last workspace opened
+  and opens a terminal with the command typed and not run; offered only with a workspace registered; the terminal
+  component's `typed` input types it once for the terminal id), and the download link last. A phrase is plain text, never a
+  command box. Nothing of it is offered on a remote device. The shown command uses `curl`, or `wget` when there is no
+  `curl`; the root script does the same and reports each step by its own code from 10 up (`curl` absent gives "Install
+  curl first" with `sudo apt-get install -y curl`); 126 and 127 stay the codes of `pkexec`. Cancel stops only the waiting
+  password dialog: after the authorization the root command keeps the job and its place until it closes. Every end, a
+  failure included, makes the state look again and show the next step (the Tailscale sign-in, "Give permission" for the
+  operator, the HTTPS link). "Sign in to Tailscale" starts `tailscale up`, reads the official sign-in link it prints,
+  opens it and follows the state until the sign-in changes it; nothing asks for a link nobody asked. With no operator the
+  shown command is `sudo tailscale up`. Changing the way, tunnel or domain while remote control is on asks first; a
+  confirmed change closes it and puts every device out.
 - The session info box has a Remote control line (`workspace.info.environment`, no `settingsKey`): it shows the state in
   words (or a link to Settings > Remote control when missing, failed, or the entry PIN is on), and its switch starts or
   stops remote control; turning it off from a device asks first, and a question already open survives the box closing.

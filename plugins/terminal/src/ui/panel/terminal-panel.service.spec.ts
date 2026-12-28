@@ -13,6 +13,7 @@ import {
   DcfHarnessSidePanelStateService,
   registerRightPanelEntry,
   registerRightPanelPage,
+  requestRightPanelEntry,
   setRightPanelGuests,
 } from "@decaf-ts/harness-side-panel/ui/shell";
 import { TerminalComponent } from "../components/terminal/terminal.component";
@@ -250,6 +251,29 @@ describe("terminal tabs of the right panel", () => {
     await settle();
     expect(titles()).not.toContain("watch");
     expect(server.liveClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("B2 a request for terminal.panel with typed mounts the terminal and types the command only once", async () => {
+    requestRightPanelEntry(
+      TERMINAL_PANEL_ID,
+      { typed: "sudo tailscale up" },
+      { key: "remote-install-b2", title: "Terminal" }
+    );
+    await settle();
+    await vi.waitFor(() =>
+      expect(fixture.debugElement.queryAll(By.directive(TerminalComponent))).toHaveLength(1)
+    );
+    await vi.waitFor(() =>
+      expect(server.liveInput).toHaveBeenCalledWith(expect.any(String), "remote-install-b2", "sudo tailscale up")
+    );
+    // Leaving and coming back mounts the tab again and types nothing.
+    const calls = server.liveInput.mock.calls.length;
+    activeSessionId.set("s2");
+    await settle();
+    activeSessionId.set("s1");
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(server.liveInput.mock.calls.length).toBe(calls);
   });
 
   it("names no tab and takes no number for the terminal of the bottom part", async () => {

@@ -3,6 +3,7 @@
  * @description The alerts and cards of the remote control settings, in one column.
  */
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from "@angular/core";
+import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfAlertComponent,
@@ -14,10 +15,16 @@ import {
 import { DcfHarnessApprovalQuestionComponent, DcfHarnessSettingsCardComponent } from "@decaf-ts/harness-core/ui";
 import {
   DcfHarnessModalComponent,
+  HARNESS_WORKSPACE_API,
+  HARNESS_WORKSPACE_PAGE,
   isPluginActive,
   type HarnessApprovalPrompt,
 } from "@decaf-ts/harness-core/ui/common";
-import { requestRightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
+import {
+  acknowledgeRightPanelRequest,
+  pendingRightPanelRequest,
+  requestRightPanelEntry,
+} from "@decaf-ts/harness-side-panel/ui/shell";
 import { DcfHarnessRemotePageService } from "../../services/page.service";
 import { DcfHarnessRemoteCloudflareComponent } from "../cloudflare/cloudflare.component";
 import { DcfHarnessRemoteDevicesComponent } from "../devices/devices.component";
@@ -31,6 +38,8 @@ import { remoteSectionTheme } from "./theme";
 const TERMINAL_PANEL_ID = "terminal.panel";
 /** Time the copy confirmation stays, in ms. */
 const COPIED_MS = 2_000;
+/** Time a terminal request waits for the Workspace panel that navigation opens before it is dropped. */
+const DROP_REQUEST_MS = 1_500;
 
 /** Draws the groups in order; a group with nothing to show leaves no space. */
 @Dynamic()
@@ -60,16 +69,44 @@ export class DcfHarnessRemoteSectionComponent {
   protected readonly page = inject(DcfHarnessRemotePageService);
   protected readonly theme = remoteSectionTheme;
   private readonly translate = inject(TranslateService, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+  private readonly workspaceApi = inject(HARNESS_WORKSPACE_API, { optional: true });
+  private readonly workspacePage = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
   /** The confirmation PIN, of unknown length. */
   protected readonly pinPrompt: HarnessApprovalPrompt = { secret: "pin", pinLength: 0 };
   /** Whether the terminal plugin is on, so "Open in the terminal" may be offered. */
   protected readonly terminalOn = computed(() => isPluginActive("terminal"));
+  /** Workspaces loaded for the terminal navigation. */
+  private readonly workspaceIds = signal<readonly string[]>([]);
+  /** Whether a workspace is registered, so the terminal navigation has somewhere to go. */
+  protected readonly hasWorkspace = computed(
+    () =>
+      this.workspaceIds().length > 0 ||
+      (this.workspacePage?.workspaces() ?? []).length > 0 ||
+      !!this.workspacePage?.activeWorkspaceId()
+  );
   /** Command copied last, while its confirmation shows. */
   protected readonly copied = signal<string | null>(null);
   /** Whether the install of what is missing is running. */
   protected readonly installing = computed(() => {
     const state = this.page.state()?.install?.state;
-    return state === "authorizing" || state === "downloading" || state === "verifying" || state === "extracting";
+    return (
+      state === "authorizing" ||
+      state === "installing" ||
+      state === "downloading" ||
+      state === "verifying" ||
+      state === "extracting"
+    );
+  });
+  /** Cancel is offered only while the permission dialog still waits for the password. */
+  protected readonly canCancel = computed(() => {
+    const state = this.page.state()?.install?.state;
+    return (
+      state === "authorizing" ||
+      state === "downloading" ||
+      state === "verifying" ||
+      state === "extracting"
+    );
   });
   protected readonly installPercent = computed(() => {
     const view = this.page.state()?.install;
@@ -80,11 +117,26 @@ export class DcfHarnessRemoteSectionComponent {
   constructor() {
     this.page.attach(inject(DestroyRef));
     inject(DestroyRef).onDestroy(() => clearTimeout(this.copiedTimer));
+    void this.loadWorkspaces();
   }
 
-  /** The command to show, copy and type: the system command, else the instruction in the page language. */
-  protected commandOf(missing: { code: string; command?: string; instruction?: string }): string | undefined {
-    if (missing.command) return missing.command;
+  private async loadWorkspaces(): Promise<void> {
+    const list = this.workspaceApi
+      ? await this.workspaceApi.listWorkspaces().catch(() => [])
+      : (this.workspacePage?.workspaces() ?? []);
+    const ids = (Array.isArray(list) ? list : [])
+      .map((workspace) => workspace?.workspaceId)
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+    this.workspaceIds.set(ids);
+  }
+
+  /** The command to show, copy and type: only a real command has one. */
+  protected commandOf(missing: { command?: string }): string | undefined {
+    return missing.command || undefined;
+  }
+
+  /** The phrase of what is missing, in the page language; never a command. */
+  protected instructionOf(missing: { code: string; instruction?: string }): string | undefined {
     if (!missing.instruction) return undefined;
     const key = `remote.panel.missingInstructions.${missing.code}`;
     const translated = this.translate ? (this.translate.instant(key) as string) : key;
@@ -101,6 +153,11 @@ export class DcfHarnessRemoteSectionComponent {
     void this.page.cancelInstall();
   }
 
+  /** Starts the Tailscale login and opens the link it prints. */
+  protected signIn(): void {
+    void this.page.signIn();
+  }
+
   /** Copies the command; the confirmation shows only when the copy worked. */
   protected async copy(command: string): Promise<void> {
     try {
@@ -114,14 +171,35 @@ export class DcfHarnessRemoteSectionComponent {
     this.copiedTimer = setTimeout(() => this.copied.set(null), COPIED_MS);
   }
 
-  /** Opens a terminal of ours in the right panel with the command typed and not run. */
-  protected openTerminal(command: string): void {
+  /**
+   * @description Goes to the Workspace of the last workspace opened, then opens a terminal of ours
+   * in its right panel with the command typed and not run
+   * @summary The request is issued only after that navigation arrived; a request the navigation
+   * does not serve is dropped, so it never opens later in another conversation.
+   * @param {string} command - real command to type, never run.
+   * @return {Promise<void>} resolves once the navigation and request were issued or dropped.
+   * @method
+   */
+  protected async openTerminal(command: string): Promise<void> {
+    const workspaceId = this.workspacePage?.activeWorkspaceId() ?? this.workspaceIds()[0];
+    if (!workspaceId || !this.router) return;
+    let arrived: boolean;
+    try {
+      arrived = await this.router.navigate(["/workspace", workspaceId]);
+    } catch {
+      arrived = false;
+    }
+    if (!arrived) return;
     const title = this.translate ? (this.translate.instant("remote.panel.terminalTitle") as string) : "Terminal";
     requestRightPanelEntry(
       TERMINAL_PANEL_ID,
       { typed: command },
       { key: `remote-install-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, title }
     );
+    const token = pendingRightPanelRequest()?.token;
+    if (token !== undefined) {
+      setTimeout(() => acknowledgeRightPanelRequest(token), DROP_REQUEST_MS);
+    }
   }
 
   /** Translation key of why the install failed. */
@@ -136,6 +214,16 @@ export class DcfHarnessRemoteSectionComponent {
       "declined",
       "unavailable",
       "cancelled",
+      "no-curl",
+      "temp-folder",
+      "download-key",
+      "download-list",
+      "install-key",
+      "install-list",
+      "apt-update",
+      "package-install",
+      "service-enable",
+      "operator-set",
       "failed",
     ];
     return known.includes(code) ? `remote.install.errors.${code}` : "remote.install.errors.failed";

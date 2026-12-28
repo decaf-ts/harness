@@ -4,7 +4,7 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
-import type { RemoteQrView, RemoteState } from "../../shared/contracts";
+import type { RemoteQrView, RemoteSignInView, RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
 
 /** Error of one remote control call, with the HTTP status and error name of the answer. */
@@ -40,6 +40,8 @@ export interface RemoteTransport {
   startInstall(accepted: boolean, pin?: string): Promise<RemoteState>;
   /** Cancels the one-click install. */
   cancelInstall(): Promise<RemoteState>;
+  /** Starts the Tailscale login and answers the official sign-in link it printed, when it came. */
+  signIn(pin?: string): Promise<RemoteSignInView>;
   revokeDevice(id: string): Promise<RemoteState>;
   revokeAll(): Promise<RemoteState>;
   showQr(pin?: string): Promise<RemoteQrView>;
@@ -106,6 +108,10 @@ export class RemoteClient implements RemoteTransport {
 
   cancelInstall(): Promise<RemoteState> {
     return this.call("DELETE", "/remote/install");
+  }
+
+  signIn(pin?: string): Promise<RemoteSignInView> {
+    return this.call("POST", "/remote/login", {}, pin);
   }
 
   revokeDevice(id: string): Promise<RemoteState> {
