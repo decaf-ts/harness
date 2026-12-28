@@ -284,11 +284,30 @@ export class TailscaleWay implements ConnectionWay {
     };
   }
 
-  /** Whether the operator of tailscaled is not this user, so `up` needs `sudo`. */
+  /**
+   * @description Whether the operator of tailscaled is not this user, so `up` and `serve` need `sudo`
+   * @summary Reads `OperatorUser` from `tailscale debug prefs`, which any local user may read; an
+   * empty, refused or unreadable answer counts as no operator.
+   */
   private async operatorMissing(binary: string): Promise<boolean> {
-    const result = await this.run(binary, ["serve", "status", "--json"], 4_000);
-    const text = `${result.stdout}\n${result.stderr}`;
-    return permissionText(text) || result.code !== 0;
+    const result = await this.run(binary, ["debug", "prefs"], 4_000);
+    if (result.code !== 0) return true;
+    try {
+      const prefs = JSON.parse(result.stdout) as { OperatorUser?: unknown };
+      return typeof prefs?.OperatorUser !== "string" || prefs.OperatorUser.trim().length === 0;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * @description The missing step when this user is not the operator of tailscaled
+   * @return {Promise<RemoteMissing>} the permission step with its command and install offer of this system.
+   * @method
+   */
+  async missingOperator(): Promise<RemoteMissing> {
+    const { system, pkexec } = await this.installContext();
+    return this.missingPermission(system, pkexec);
   }
 
   /**
@@ -296,21 +315,30 @@ export class TailscaleWay implements ConnectionWay {
    * @summary Runs `tailscale up` with the child environment and stops listening once the link
    * is printed or the time limit passes. Called only when the person asks to sign in.
    * @param {number} [timeoutMs] - longest wait for the link, in milliseconds.
-   * @return {Promise<string | undefined>} the official sign-in link, or undefined when none came.
+   * @return {Promise<string | "refused" | undefined>} the official sign-in link, `"refused"` when the
+   * output is a permission refusal, or undefined when none came.
    * @method
    */
-  signIn(timeoutMs: number = TAILSCALE_LOGIN_TIMEOUT_MS): Promise<string | undefined> {
+  signIn(timeoutMs: number = TAILSCALE_LOGIN_TIMEOUT_MS): Promise<string | "refused" | undefined> {
     const binary = this.findBinary();
     if (!binary) return Promise.resolve(undefined);
-    return new Promise<string | undefined>((resolve) => {
+    return new Promise<string | "refused" | undefined>((resolve) => {
       let settled = false;
       let output = "";
       let child: ChildProcess;
-      const finish = (link?: string): void => {
+      const finish = (link?: string | "refused"): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         resolve(link);
+      };
+      const outcome = (): string | "refused" | undefined => {
+        const match = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(output);
+        if (match) {
+          const link = authLinkOf(match[0]);
+          if (link) return link;
+        }
+        return permissionText(output) ? "refused" : undefined;
       };
       try {
         child = spawn(binary, ["up"], {
@@ -348,10 +376,7 @@ export class TailscaleWay implements ConnectionWay {
       child.stdout?.on("data", read);
       child.stderr?.on("data", read);
       child.once("error", () => finish(undefined));
-      child.once("close", () => {
-        const match = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(output);
-        finish(match ? authLinkOf(match[0]) : undefined);
-      });
+      child.once("close", () => finish(outcome()));
     });
   }
 

@@ -130,6 +130,7 @@
       "givePermission": "Dar permissão",
       "openTerminal": "Abrir no terminal",
       "signIn": "Entrar na Tailscale",
+      "signInNoLink": "Não veio nenhuma ligação de início de sessão. Tente de novo.",
       "terminalTitle": "Terminal"
     },
     "qr": {

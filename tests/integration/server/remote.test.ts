@@ -2956,6 +2956,57 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
     }
   });
+
+  it("R1 a refused tailscale up becomes the Give permission step", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const root = join(workRoot, "r1-refused");
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "pkexec"), "#!/bin/sh\nexit 0\n", "utf8");
+    chmodSync(join(bin, "pkexec"), 0o755);
+    copyFileSync(fake.binary, join(bin, "tailscale"));
+    chmodSync(join(bin, "tailscale"), 0o755);
+    const remoteService = Service.get<any>("harness-remote-service");
+    remoteService.configure({
+      path: bin,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nVERSION_CODENAME=noble\n",
+      user: "ana",
+      childEnvironment: (overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) }),
+    });
+    process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    process.env.FAKE_OPERATOR = "missing";
+    try {
+      expect(
+        (await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: false })).status
+      ).toBe(200);
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      await until(async () => {
+        const row = await state();
+        return row.missing?.code === "login" && row.missing?.command === "sudo tailscale up" ? row : undefined;
+      }, 4_000);
+      const refused = await mainJson("POST", "/remote/login", {});
+      expect(refused.status, refused.text).toBe(200);
+      expect(refused.body).toEqual({ refused: true });
+      const after = await until(async () => {
+        const row = await state();
+        return row.missing?.code === "permission" ? row : undefined;
+      }, 4_000);
+      expect(after.missing).toMatchObject({
+        code: "permission",
+        command: "sudo tailscale set --operator=$USER",
+        install: "tailscale",
+      });
+    } finally {
+      delete process.env.FAKE_OPERATOR;
+      process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      entryPort = 0;
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
 });
 
 async function freePort(): Promise<number> {

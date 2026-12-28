@@ -120,6 +120,12 @@ describe("install commands", () => {
         "ubuntu/noble",
       ],
       [
+        "lmde",
+        "ID=linuxmint\nID_LIKE=debian\nDEBIAN_CODENAME=faye\nVERSION_CODENAME=wilma\n",
+        "debian",
+        "debian/faye",
+      ],
+      [
         "pop",
         "ID=pop\nID_LIKE=ubuntu\nUBUNTU_CODENAME=jammy\nVERSION_CODENAME=jammy\n",
         "debian",
@@ -137,8 +143,8 @@ describe("install commands", () => {
       expect(system.family, name).toBe(family);
       expect(`${system.distro}/${system.codename}`, name).toBe(place);
     }
-    // Mint and Pop use their Ubuntu repository; RHEL, CentOS, openSUSE and empty have no Install.
-    for (const name of ["mint", "pop"]) {
+    // Mint, LMDE and Pop have their repository; RHEL, CentOS, openSUSE and empty have no Install.
+    for (const name of ["mint", "lmde", "pop"]) {
       const osRelease = table.find(([label]) => label === name)![1];
       expect(installChoice("tailscale", readInstallSystem(osRelease, { platform: "linux", user: "ana" }), { hasPkexec: true })).toEqual({
         kind: "script",
@@ -298,6 +304,8 @@ describe("install commands", () => {
     const needsSudo = (await noOperator.inspect(3123)).missing;
     expect(needsSudo).toMatchObject({ code: "login", command: "sudo tailscale up" });
     expect(needsSudo?.instruction).toBeUndefined();
+    // A refused `up` is its own answer so the screen can show the permission step.
+    expect(await noOperator.signIn(4_000)).toBe("refused");
     const stoppedNoOperator = new TailscaleWay({
       path: `${fake.dir}${delimiter}${process.env.PATH ?? ""}`,
       platform: "linux",

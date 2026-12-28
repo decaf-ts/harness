@@ -50,15 +50,20 @@ if (args[0] === "status" && args[1] === "--json") {
   say(process.env.FAKE_STATUS || JSON.stringify({ BackendState: "Running", Self: { DNSName: "box.tail1234.ts.net." } }));
   process.exit(0);
 }
+if (args[0] === "debug" && args[1] === "prefs") {
+  const operator = process.env.FAKE_OPERATOR === "missing" ? "" : (process.env.FAKE_OPERATOR_USER || "ana");
+  say(JSON.stringify({ OperatorUser: operator }));
+  process.exit(0);
+}
 if (args[0] === "serve" && args[1] === "status") {
-  if (process.env.FAKE_OPERATOR === "missing") {
-    err("access denied: must be run as root or set an operator for serve");
-    process.exit(1);
-  }
   say(process.env.FAKE_SERVE_STATUS || "{}");
   process.exit(0);
 }
 if (args[0] === "up") {
+  if (process.env.FAKE_OPERATOR === "missing") {
+    err("Access denied: must be run as root or set an operator");
+    process.exit(1);
+  }
   if (process.env.FAKE_UP === "fail") { err("up failed"); process.exit(1); }
   const url = process.env.FAKE_UP_URL || "https://login.tailscale.com/a/fake-login";
   err("To authenticate, visit: " + url);

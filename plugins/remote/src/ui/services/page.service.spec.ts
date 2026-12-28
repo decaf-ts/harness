@@ -4,8 +4,9 @@
  */
 import { Component, DestroyRef, inject } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { provideTranslateService } from "@ngx-translate/core";
-import { describe, expect, it, vi } from "vitest";
+import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import en from "../i18n/en.json";
 import type { RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
 import { REMOTE_CONFIRM } from "./confirm";
@@ -67,6 +68,53 @@ const state = {
 } as unknown as RemoteState;
 
 describe("DcfHarnessRemotePageService", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const mountService = async (transport: Record<string, unknown>): Promise<DcfHarnessRemotePageService> => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: REMOTE_TRANSPORT, useValue: transport },
+        { provide: REMOTE_CONFIRM, useValue: vi.fn().mockResolvedValue(true) },
+      ],
+    });
+    TestBed.inject(TranslateService).setTranslation("en", en);
+    TestBed.inject(TranslateService).use("en");
+    const fixture = TestBed.createComponent(HostComponent);
+    const service = fixture.componentInstance.service;
+    await vi.waitFor(() => expect(service.settings()).toBeDefined());
+    await vi.waitFor(() => expect(service.state()?.status).toBe("on"));
+    return service;
+  };
+
+  it("R1 says when no sign-in link came", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const service = await mountService({
+      state: vi.fn().mockResolvedValue(state),
+      settings: vi.fn().mockResolvedValue(settings),
+      signIn: vi.fn().mockResolvedValue({}),
+    });
+    await service.signIn();
+    expect(open).not.toHaveBeenCalled();
+    expect(service.error()).toBe("No sign-in link came. Try again.");
+  });
+
+  it("R1 a refused sign-in opens nothing and sets no error", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const service = await mountService({
+      state: vi.fn().mockResolvedValue(state),
+      settings: vi.fn().mockResolvedValue(settings),
+      signIn: vi.fn().mockResolvedValue({ refused: true }),
+    });
+    await service.signIn();
+    expect(open).not.toHaveBeenCalled();
+    expect(service.error()).toBeUndefined();
+  });
+
   it("clears the question when it is answered so a second change asks and saves again in order", async () => {
     const firstSave = deferred<RemoteSettings>();
     const patches: Array<Partial<RemoteSettings>> = [];

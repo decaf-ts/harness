@@ -110,9 +110,14 @@ export interface RemoteInstallView {
   readonly manualCommand?: string;
 }
 
-/** What starting the Tailscale login answers: the official sign-in link it printed, when it came. */
+/**
+ * What starting the Tailscale login answers: the official sign-in link it printed, when it came.
+ * `refused` is true when `tailscale up` was denied for lack of the operator; the state then carries
+ * the permission step.
+ */
 export interface RemoteSignInView {
   readonly link?: string;
+  readonly refused?: boolean;
 }
 
 /** The state the screen reads from `GET /remote/state`; never a secret. */

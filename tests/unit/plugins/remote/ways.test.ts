@@ -123,7 +123,7 @@ describe("TailscaleWay", () => {
       expect(needsLogin.missing).toMatchObject({ code: "login", command: "tailscale up" });
       expect(needsLogin.missing?.instruction).toBeUndefined();
     }
-    expect(login.commands().map((args) => args[0])).toEqual(["status", "serve"]);
+    expect(login.commands().map((args) => args[0])).toEqual(["status", "debug"]);
 
     const stopped = fixture({ FAKE_STATUS: JSON.stringify({ BackendState: "Stopped", Self: { DNSName: `${HOST}.` } }) });
     const isStopped = await stopped.way.start({ entryPort: ENTRY_PORT });
@@ -132,7 +132,7 @@ describe("TailscaleWay", () => {
       expect(isStopped.missing).toMatchObject({ code: "stopped", command: "tailscale up" });
       expect(isStopped.missing?.instruction).toBeUndefined();
     }
-    expect(stopped.commands().map((args) => args[0])).toEqual(["status", "serve"]);
+    expect(stopped.commands().map((args) => args[0])).toEqual(["status", "debug"]);
 
     const consent = fixture({ FAKE_SERVE: "consent", FAKE_CONSENT_URL: "https://login.tailscale.com/a/xyz" });
     const needsHttps = await consent.way.start({ entryPort: ENTRY_PORT });
@@ -157,6 +157,23 @@ describe("TailscaleWay", () => {
       expect(denied.missing?.instruction).toBeUndefined();
     }
     expect(permission.commands().some((args) => args[0] === "up" || args[0] === "set" || args[0] === "reset")).toBe(false);
+  });
+
+  it("R1 the operator comes from debug prefs, not serve status, and a refused up is refused", async () => {
+    const needsLogin = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    const missing = fixture({ FAKE_STATUS: needsLogin, FAKE_OPERATOR: "missing" });
+    const inspected = await missing.way.inspect(ENTRY_PORT);
+    expect(inspected.missing).toMatchObject({ code: "login", command: "sudo tailscale up" });
+    expect(missing.commands().some((args) => args[0] === "debug" && args[1] === "prefs")).toBe(true);
+    expect(missing.commands().some((args) => args[0] === "serve" && args[1] === "status")).toBe(false);
+    expect(await missing.way.signIn(4_000)).toBe("refused");
+
+    const present = fixture({ FAKE_STATUS: needsLogin });
+    expect((await present.way.inspect(ENTRY_PORT)).missing).toMatchObject({
+      code: "login",
+      command: "tailscale up",
+    });
+    expect(present.commands().some((args) => args[0] === "debug" && args[1] === "prefs")).toBe(true);
   });
 
   it("C20 443 in use takes 8443; both in use says so; no reset or off of what it did not create", async () => {

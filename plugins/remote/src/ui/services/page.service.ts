@@ -9,7 +9,13 @@ import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
 import { startRemoteControl } from "../helpers/start";
-import { REMOTE_TRANSPORT, type RemoteAction, type RemoteActionRunner, type RemoteTransport } from "../transport/remote.transport";
+import {
+  REMOTE_TRANSPORT,
+  RemoteClientError,
+  type RemoteAction,
+  type RemoteActionRunner,
+  type RemoteTransport,
+} from "../transport/remote.transport";
 import { REMOTE_CONFIRM } from "./confirm";
 
 /** A field of the settings card. */
@@ -233,14 +239,21 @@ export class DcfHarnessRemotePageService {
   /**
    * @description Starts the Tailscale login and opens the official link it prints
    * @summary The server runs `tailscale up` only on this call; the link comes back once and
-   * opens in a new tab. The page follows the state through the updates entry.
+   * opens in a new tab. A refusal for lack of the operator leaves the permission step to the
+   * server state; when no link came at all, the page says so. The page follows the state
+   * through the updates entry.
    * @return {Promise<void>} resolves once the login was asked and the link, when it came, opened.
    * @method
    */
   signIn(): Promise<void> {
     return this.run(async (pin) => {
       const result = pin ? await this.transport.signIn(pin) : await this.transport.signIn();
-      if (result?.link) window.open(result.link, "_blank", "noopener,noreferrer");
+      if (result?.link) {
+        window.open(result.link, "_blank", "noopener,noreferrer");
+        return;
+      }
+      if (result?.refused) return;
+      throw new RemoteClientError(this.text("remote.panel.signInNoLink"), 502);
     });
   }
 

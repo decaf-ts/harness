@@ -130,6 +130,7 @@
       "givePermission": "Give permission",
       "openTerminal": "Open in the terminal",
       "signIn": "Sign in to Tailscale",
+      "signInNoLink": "No sign-in link came. Try again.",
       "terminalTitle": "Terminal"
     },
     "qr": {

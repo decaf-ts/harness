@@ -1522,9 +1522,10 @@ export class RemoteService extends Service {
   /**
    * @description Start the Tailscale login and read the sign-in link it prints
    * @summary Runs `tailscale up` only when the person asks, never on its own; answers the
-   * official link when it came and follows the state until the sign-in changes it.
+   * official link when it came, the permission step when the lack of the operator refused it,
+   * and follows the state until the sign-in changes it.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
-   * @return {Promise<RemoteSignInView>} the link printed by `tailscale up`, when it came.
+   * @return {Promise<RemoteSignInView>} the link printed by `tailscale up` when it came, or `refused`.
    * @throws {RemoteConflictError} 409 when the way is not Tailscale or has no login.
    * @method
    */
@@ -1539,6 +1540,13 @@ export class RemoteService extends Service {
       throw new RemoteConflictError("Sign-in is not available");
     }
     const link = await (way as TailscaleWay).signIn();
+    if (link === "refused") {
+      this.missing = await (way as TailscaleWay).missingOperator();
+      if (this.status !== "on") this.status = "missing";
+      log.info("The Tailscale sign-in was refused");
+      this.notifyChanged();
+      return { refused: true };
+    }
     if (link) {
       const base = this.missing && this.missing.code === "login" ? this.missing : undefined;
       this.missing = {

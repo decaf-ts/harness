@@ -764,6 +764,42 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     expect(JSON.stringify(pt)).not.toContain("definições");
   });
 
+  it("R1 says when no sign-in link came", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: { code: "login", message: "Tailscale needs sign-in.", command: "sudo tailscale up" },
+      },
+    });
+    transport.signIn.mockResolvedValueOnce({});
+    await until(() => expect(root.querySelector('[data-testid="remote-sign-in"]')).not.toBeNull());
+    (root.querySelector<HTMLElement>('[data-testid="remote-sign-in"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-sign-in"]')!).click();
+    await until(() => expect(root.querySelector('[data-testid="remote-error"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-error"]')!.textContent).toContain("No sign-in link came. Try again.");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("R1 the permission step offers Give permission and no sign-in button", async () => {
+    const { fixture, root, until } = build([], [], {
+      state: {
+        status: "missing",
+        address: null,
+        missing: {
+          code: "permission",
+          message: "Tailscale needs permission to serve from this user.",
+          command: "sudo tailscale set --operator=$USER",
+          install: "tailscale",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-install"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install"]')!.textContent).toContain("Give permission");
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="remote-sign-in"]')).toBeNull();
+  });
+
   it("M2 Sign in to Tailscale starts the login and opens the link the server printed", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const { root, transport, until } = build([], [], {
