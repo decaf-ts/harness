@@ -60,3 +60,5 @@ export { HarnessWorkspacesPage } from "./undrawn/harness-workspaces-page/harness
 export { DcfHarnessWorkspacesViewComponent } from "./components/view/view.component";
 export { DcfHarnessWorkspacesProjectsComponent } from "./components/projects/projects.component";
 export { ProjectsLayoutModel } from "./layout/ProjectsLayoutModel";
+export { DcfHarnessWorkspacesArchivedComponent } from "./components/archived/archived.component";
+export { ArchivedLayoutModel } from "./layout/ArchivedLayoutModel";

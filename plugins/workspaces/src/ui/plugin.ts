@@ -37,6 +37,13 @@ export class WorkspacesPlugin extends HarnessPlugin {
       group: "data" as const,
       layout: () => import("./layout/ProjectsLayoutModel").then((m) => m.ProjectsLayoutModel),
     },
+    {
+      key: "archived",
+      title: "settings.menu.archived",
+      order: 40,
+      group: "data" as const,
+      layout: () => import("./layout/ArchivedLayoutModel").then((m) => m.ArchivedLayoutModel),
+    },
   ];
 
   override start(): void {
