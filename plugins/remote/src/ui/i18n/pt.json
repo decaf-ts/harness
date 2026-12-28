@@ -1,7 +1,7 @@
 {
   "remote": {
     "settings": {
-      "title": "Controlo remoto",
+      "title": "Controle remoto",
       "description": "Use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel.",
       "access": "Acesso dos dispositivos"
     },
@@ -35,7 +35,7 @@
       "missing": "Falta",
       "reason": "Motivo",
       "open": "Abrir a ligação",
-      "running": "O controlo remoto está ligado em {{address}}",
+      "running": "O controle remoto está ligado em {{address}}",
       "error": "A ação falhou: {{reason}}",
       "addressUnknown": "endereço desconhecido",
       "identity": "Tailscale",
@@ -49,7 +49,7 @@
       "saveSettings": "Guardar definições",
       "enteredBy": "Entrou por",
       "leave": "Sair deste dispositivo",
-      "deviceNotice": "As definições do controlo remoto estão no computador. Sair termina este dispositivo nele.",
+      "deviceNotice": "As definições do controle remoto estão no computador. Sair termina este dispositivo nele.",
       "pinPrompt": "Esta ação precisa do PIN de confirmação.",
       "pinSend": "Enviar",
       "pinCancel": "Cancelar",
@@ -157,10 +157,10 @@
       "titleQuick": "Endereço temporário da Cloudflare"
     },
     "info": {
-      "name": "Controlo remoto",
-      "switch": "Ligar ou desligar o controlo remoto",
+      "name": "Controle remoto",
+      "switch": "Ligar ou desligar o controle remoto",
       "pinRequired": "O PIN de confirmação está ligado: abra as definições",
-      "deviceOffTitle": "Desligar o controlo remoto?",
+      "deviceOffTitle": "Desligar o controle remoto?",
       "deviceOffNotice": "Este dispositivo perde a ligação de imediato, e só o computador o pode voltar a ligar.",
       "states": {
         "off": "Desligado",
@@ -175,7 +175,7 @@
   "settings": {
     "off": {
       "about": {
-        "remote": "Controlo remoto: use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel. Desligado, nada fica à escuta e nenhum dispositivo pode entrar."
+        "remote": "Controle remoto: use o harness deste computador a partir de outro dispositivo, por Tailscale ou por um túnel. Desligado, nada fica à escuta e nenhum dispositivo pode entrar."
       }
     }
   }
