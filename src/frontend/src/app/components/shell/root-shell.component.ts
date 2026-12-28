@@ -605,7 +605,8 @@ export class RootShellComponent {
     // The side panel reads the width the shell gave its region, never a mid-transition measurement.
     effect(() => {
       const width = this.rightPanelWidth();
-      if (this.panels) untracked(() => this.panels!.panelWidth.set(width));
+      const panels = this.panels;
+      if (panels?.panelWidth) untracked(() => panels.panelWidth.set(width));
     });
 
     afterNextRender(() => {
