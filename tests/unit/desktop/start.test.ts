@@ -101,4 +101,44 @@ describe("desktop server entry", () => {
     expect(stderr).toContain("Could not read the desktop settings: settings row unreadable");
     expect(stderr).toContain("isolation-asked");
   });
+
+  it(
+    "ends itself 20 s after standard input closes when shutdown hangs",
+    async () => {
+      const root = fixture();
+      write(
+        join(root, "lib/esm/backend/server/index.js"),
+        [
+          "export const DEFAULT_ENABLED_PLUGINS = [];",
+          "const realSetTimeout = globalThis.setTimeout;",
+          "globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, Math.min(Number(ms) || 0, 100), ...args);",
+          "export async function startHarnessServer() { return { port: 17480 }; }",
+          "export function closeOnSignal() { process.on('SIGTERM', () => {}); return new Promise(() => {}); }",
+        ].join("\n")
+      );
+      const child = spawn(process.execPath, [join(root, "desktop/server/start.mjs")], {
+        cwd: root,
+        env: { PATH: process.env.PATH ?? "", HOME: root },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk) => (stdout += chunk.toString("utf8")));
+      child.stderr.on("data", (chunk) => (stderr += chunk.toString("utf8")));
+      const exited = new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline && !stdout.includes('"ready"')) {
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      child.stdin.end();
+      const code = await Promise.race([
+        exited,
+        new Promise<"hung">((done) => setTimeout(() => done("hung"), 5_000)),
+      ]);
+      if (code === "hung") child.kill("SIGKILL");
+      expect(code).toBe(0);
+      expect(stderr).toContain("The server did not stop within 20 s; ending it");
+    },
+    10_000
+  );
 });
