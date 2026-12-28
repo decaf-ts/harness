@@ -22,9 +22,10 @@ import {
   readdirSync,
   statSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const desktop = join(root, "desktop");
@@ -119,7 +120,7 @@ function main() {
   if (fields.Architecture !== "amd64") fail(`Architecture is ${fields.Architecture}`);
 
   const depends = fields.Depends ?? "";
-  for (const name of ["libwebkit2gtk-4.1-0", "xz-utils", "libcap2", "libselinux1"]) {
+  for (const name of ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1", "xz-utils", "libcap2", "libselinux1"]) {
     if (!new RegExp(`(^|,\\s*)${name}(\\s|,|$)`).test(depends)) fail(`Depends has no ${name}: ${depends}`);
   }
   if (!/(^|,\s*)libgtk-3-0t64(\s|\||,|$)/.test(depends) && !/(^|,\s*)libgtk-3-0(\s|\||,|$)/.test(depends)) {
@@ -160,6 +161,9 @@ function main() {
     const menu = menuEntry(readFileSync(join(applications, entries[0]), "utf8"));
     if (menu.get("Name") !== "Decaf Harness") fail(`menu Name is ${menu.get("Name")}`);
     if (menu.get("Exec") !== "decaf-harness") fail(`menu Exec is ${menu.get("Exec")}`);
+    if (menu.get("Categories") !== "Development;") {
+      fail(`menu Categories is ${menu.get("Categories")}, expected one main category Development;`);
+    }
     const icon = menu.get("Icon") ?? "";
     if (!icon) fail("menu entry has no Icon");
     const iconFile = icon.startsWith("/") ? join(data, icon) : undefined;
@@ -168,6 +172,31 @@ function main() {
     );
     if (!iconFile && packagedIcons.length === 0) fail(`icon ${icon} is not in the package`);
     if (iconFile && !existsSync(iconFile)) fail(`icon ${icon} is missing`);
+
+    // Bubblewrap and its sources travel once: not inside the pack.
+    if (existsSync(join(data, "usr/lib/decaf-harness/pack/bubblewrap"))) {
+      fail("bubblewrap travels twice: it must not be inside the pack");
+    }
+
+    // Permissions do not come from the builder's umask: folders 0755, files
+    // 0644, programs 0755, and JavaScript files are never executable.
+    for (const entry of files(join(data, "usr"))) {
+      if (entry === "usr/") continue;
+      const full = join(data, "usr", entry);
+      const info = lstatSync(full);
+      if (info.isSymbolicLink()) continue;
+      const mode = info.mode & 0o777;
+      if (info.isDirectory()) {
+        if (mode !== 0o755) fail(`directory ${entry} has mode ${mode.toString(8)}, expected 755`);
+      } else if (info.isFile()) {
+        if (mode !== 0o644 && mode !== 0o755) {
+          fail(`file ${entry} has mode ${mode.toString(8)}, expected 644 or 755`);
+        }
+        if (/\.(mjs|cjs|js)$/i.test(entry) && (mode & 0o111) !== 0) {
+          fail(`JavaScript file ${entry} is executable and asks the system for Node`);
+        }
+      }
+    }
 
     // Program, pinned Bubblewrap, rule, runtime pins and pack.
     const program = join(data, "usr/bin/decaf-harness");
@@ -206,6 +235,62 @@ function main() {
     const habitLicense = join(data, "usr/share/doc/decaf-harness/copyright");
     if (!existsSync(habitLicense) || statSync(habitLicense).size === 0) {
       fail("missing the licence of the harness");
+    }
+
+    // Changelog of the package.
+    const changelog = join(data, "usr/share/doc/decaf-harness/changelog.gz");
+    if (!existsSync(changelog)) fail("missing /usr/share/doc/decaf-harness/changelog.gz");
+    let changelogText = "";
+    try {
+      changelogText = gunzipSync(readFileSync(changelog)).toString("utf8");
+    } catch (error) {
+      fail(`changelog.gz is not valid gzip: ${error.message}`);
+    }
+    if (!changelogText.includes(`decaf-harness (${version})`)) {
+      fail("changelog.gz does not name the package version");
+    }
+
+    // Notices of the Rust libraries inside the program.
+    const notices = join(data, "usr/share/doc/decaf-harness/THIRD_PARTY_NOTICES.md");
+    if (!existsSync(notices) || statSync(notices).size === 0) {
+      fail("missing THIRD_PARTY_NOTICES.md");
+    }
+    const noticesText = readFileSync(notices, "utf8");
+    for (const crate of ["tauri", "reqwest", "zbus", "webkit2gtk"]) {
+      if (!new RegExp(`^- ${crate} \\d`, "m").test(noticesText)) {
+        fail(`THIRD_PARTY_NOTICES.md has no entry for ${crate}`);
+      }
+    }
+    if (!/MIT|Apache|BSD/.test(noticesText) || !noticesText.includes("Licence texts")) {
+      fail("THIRD_PARTY_NOTICES.md has no licence text");
+    }
+
+    // No build path or account name of the build computer in the program or
+    // the package.
+    const home = homedir();
+    const user = (() => {
+      try {
+        return userInfo().username;
+      } catch {
+        return process.env.USER ?? "";
+      }
+    })();
+    const commonUsers = new Set(["root", "user", "ubuntu", "runner", "ci", "build", "builder", "debian", "node"]);
+    const needles = [
+      home,
+      user ? `/home/${user}` : null,
+      user.length >= 3 && !commonUsers.has(user) ? user : null,
+    ].filter((value) => value && value.length > 2);
+    for (const entry of files(join(data, "usr"))) {
+      if (entry.endsWith("/")) continue;
+      const full = join(data, "usr", entry);
+      if (!lstatSync(full).isFile()) continue;
+      const content = readFileSync(full);
+      for (const needle of needles) {
+        if (content.includes(Buffer.from(needle))) {
+          fail(`${entry} carries the build path or account name (${needle})`);
+        }
+      }
     }
     const docs = join(data, "usr/share/doc/decaf-harness/bubblewrap");
     if (!existsSync(docs)) fail("missing /usr/share/doc/decaf-harness/bubblewrap");
