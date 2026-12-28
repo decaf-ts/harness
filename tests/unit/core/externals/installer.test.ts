@@ -311,14 +311,21 @@ describe("external installer", () => {
     await flush();
     expect(ubuntu.calls).toHaveLength(1);
     expect(ubuntu.calls[0].command).toBe("pkexec");
-    expect(ubuntu.calls[0].args[0]).toBe("sh");
+    expect(ubuntu.calls[0].args[0]).toBe("/bin/sh");
     expect(ubuntu.calls[0].args[1]).toBe("-c");
     const script = ubuntu.calls[0].args[2];
     expect(script).toContain("https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg");
     expect(script).toContain("https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list");
-    expect(script).toContain("apt-get install -y tailscale");
-    expect(script).toContain("systemctl enable --now tailscaled");
-    expect(script).toContain("tailscale set --operator=demerson");
+    expect(script).toContain("/usr/bin/apt-get install -y tailscale");
+    expect(script).toContain("/usr/bin/systemctl enable --now tailscaled");
+    expect(script).toContain("/usr/bin/tailscale set --operator=demerson");
+    expect(script).toContain("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+    expect(script).toContain("curl -fsSL");
+    expect(script).toContain("wget -qO");
+    expect(script).toContain("/usr/bin/mktemp -d");
+    expect(script).toContain("/usr/bin/install -m 0644");
+    expect(script).toContain("trap '/bin/rm -rf \"$tmp\"' EXIT");
+    expect(script).toContain("/bin/rm -f /etc/apt/sources.list.d/tailscale.list");
     expect(script).not.toContain("request");
     ubuntu.calls[0].child.emit("close", 0);
     expect(await settled("ts-apt")).toEqual({ id: "ts-apt", state: "ready" });
@@ -344,6 +351,94 @@ describe("external installer", () => {
     installer.register({ id: "bad-user", script: "tailscale-apt" });
     installer.start("bad-user");
     expect(await settled("bad-user")).toMatchObject({ state: "failed", code: "unsupported" });
+  });
+
+  it("C14b each own failure code of a script names its step and no code is 126 or 127", async () => {
+    const codes: Array<[number, string]> = [
+      [10, "no-curl"],
+      [11, "temp-folder"],
+      [12, "download-key"],
+      [13, "download-list"],
+      [14, "install-key"],
+      [15, "install-list"],
+      [16, "apt-update"],
+      [17, "package-install"],
+      [18, "service-enable"],
+      [19, "operator-set"],
+    ];
+    const fake = launcher();
+    installer.configure({
+      spawn: fake.spawn,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nUBUNTU_CODENAME=noble\n",
+      user: "demerson",
+    });
+    installer.register({ id: "ts-apt", script: "tailscale-apt" });
+    let script = "";
+    for (const [exit, code] of codes) {
+      installer.start("ts-apt");
+      await flush();
+      script = String(fake.calls.at(-1)?.args[2] ?? "");
+      if (code === "no-curl") {
+        expect(script).toContain("exit 10");
+        expect(script).toContain("command -v curl");
+        expect(script).toContain("command -v wget");
+      }
+      fake.calls.at(-1)?.child.emit("close", exit);
+      expect(await settled("ts-apt"), `exit ${exit}`).toMatchObject({ state: "failed", code });
+      if (code === "no-curl") {
+        expect((await installer.state("ts-apt")).manualCommand).toBe("sudo apt-get install -y curl");
+      }
+    }
+    // The scripts themselves use codes from 10 up, never the codes of pkexec.
+    expect(script).not.toMatch(/exit 126|exit 127/);
+  });
+
+  it("M1 cancel only stops the dialog: an authorized root command keeps the job and its place until close", async () => {
+    let authorized = false;
+    const calls: Array<{ child: any }> = [];
+    const spawn = (_command: string, _args: readonly string[], _options: object): any => {
+      const child = Object.assign(new EventEmitter(), {
+        kill: (): boolean => {
+          if (authorized) {
+            child.emit("error", Object.assign(new Error("EPERM"), { code: "EPERM" }));
+            return false;
+          }
+          queueMicrotask(() => child.emit("close", null));
+          return true;
+        },
+      });
+      calls.push({ child });
+      return child;
+    };
+    installer.configure({
+      spawn,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nUBUNTU_CODENAME=noble\n",
+      user: "ana",
+      authorized: () => authorized,
+    });
+    installer.register({ id: "ts-apt", script: "tailscale-apt" });
+    installer.register({ id: "other", script: "tailscale-apt" });
+    // Before the dialog closes, Cancel stops the waiting process.
+    installer.start("other");
+    expect(await installer.cancel("other")).toEqual({ id: "other", state: "absent", code: "cancelled" });
+
+    installer.start("ts-apt");
+    await flush();
+    // Once authorized the command belongs to root and cannot be stopped.
+    authorized = true;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(await installer.state("ts-apt")).toEqual({ id: "ts-apt", state: "installing" });
+    expect(() => installer.start("other")).toThrow(expect.objectContaining({ code: 409 }));
+    const waiting = installer.cancel("ts-apt");
+    // Cancel changes nothing while the root process lives; its place stays taken.
+    await flush();
+    expect(await installer.state("ts-apt")).toEqual({ id: "ts-apt", state: "installing" });
+    expect(() => installer.start("other")).toThrow(expect.objectContaining({ code: 409 }));
+    calls.at(-1)?.child.emit("close", 0);
+    expect(await waiting).toEqual({ id: "ts-apt", state: "ready" });
+    expect(() => installer.start("other")).not.toThrow();
   });
 
   it("C13 runs one privileged step at a time", async () => {

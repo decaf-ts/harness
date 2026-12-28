@@ -177,3 +177,57 @@ export type ConnectionType = (typeof CONNECTION_TYPE)[keyof typeof CONNECTION_TY
 
 /** Every {@link ConnectionType}, in the order of {@link CONNECTION_TYPE}. */
 export const CONNECTION_TYPES: readonly ConnectionType[] = Object.values(CONNECTION_TYPE);
+
+/** Families of systems the installers know, from `/etc/os-release`. */
+export type InstallSystemFamily = "debian" | "fedora" | "rhel" | "arch" | "other";
+
+/** The facts of a system that choose its commands and scripts, read from `/etc/os-release`. */
+export interface InstallSystemFacts {
+  /** System family; RHEL and its derivatives keep their own family. */
+  readonly family: InstallSystemFamily;
+  /** Repository name of the Tailscale apt repository: `ubuntu`, `debian`, or empty. */
+  readonly distro: "ubuntu" | "debian" | "";
+  /** Lower case codename of the release (`[a-z]+`), or empty when absent or invalid. */
+  readonly codename: string;
+}
+
+/** A codename a repository address may carry: lower case letters only. */
+export const INSTALL_CODENAME = /^[a-z]+$/;
+
+function osReleaseField(osRelease: string, name: string): string {
+  return (
+    new RegExp(`^${name}=["']?([^"'\\n]*)`, "m").exec(osRelease)?.[1]?.toLowerCase().trim() ?? ""
+  );
+}
+
+/**
+ * @description Read the family, distribution and codename of a system from `/etc/os-release`
+ * @summary The one owner of that decision: `packageCommand` of the core, the root scripts and the
+ * shown commands of the plugins ask it. `UBUNTU_CODENAME` wins over `VERSION_CODENAME` (as the
+ * official Tailscale script reads it), so Mint and Pop find the Ubuntu repository they are built on.
+ * Lives here because a plugin build does not resolve the harness package.
+ * @param {string} osRelease - contents of `/etc/os-release`.
+ * @return {InstallSystemFacts} family, Tailscale repository distribution and codename.
+ * @function installSystemFacts
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function installSystemFacts(osRelease: string): InstallSystemFacts {
+  const id = osReleaseField(osRelease, "ID");
+  const families = `${id} ${osReleaseField(osRelease, "ID_LIKE")}`.split(/\s+/).filter(Boolean);
+  const has = (...names: string[]): boolean => names.some((name) => families.includes(name));
+  let family: InstallSystemFamily = "other";
+  if (has("debian", "ubuntu")) family = "debian";
+  else if (id === "rhel" || id === "centos" || families.includes("rhel") || families.includes("centos")) {
+    family = "rhel";
+  } else if (has("fedora")) family = "fedora";
+  else if (has("arch")) family = "arch";
+  const distro: InstallSystemFacts["distro"] =
+    family === "debian"
+      ? id === "ubuntu" || id === "debian"
+        ? id
+        : ((families.find((name) => name === "ubuntu" || name === "debian") as "ubuntu" | "debian" | undefined) ?? "")
+      : "";
+  const rawCodename = osReleaseField(osRelease, "UBUNTU_CODENAME") || osReleaseField(osRelease, "VERSION_CODENAME");
+  const codename = INSTALL_CODENAME.test(rawCodename) ? rawCodename : "";
+  return { family, distro, codename };
+}

@@ -26,4 +26,4 @@ export * from "./settings";
 export * from "./home";
 export * from "./skills";
 export * from "./agents";
-export type * from "./externals";
+export * from "./externals";
