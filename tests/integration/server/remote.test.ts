@@ -166,6 +166,10 @@ async function boot(options: { token?: string; remote?: boolean; root?: string; 
 
 async function close(): Promise<void> {
   await server?.close();
+  // Let event handlers started by the last requests finish before the process
+  // state is cleared: a late handler must not create a second adapter alias
+  // after the reset and before the next boot.
+  await new Promise((resolve) => setTimeout(resolve, 50));
   resetHarnessProcessState();
 }
 
