@@ -581,8 +581,10 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             }
             splash_step(app, "opening");
             splash_progress(app, 1.0);
-            let _ = provision::mark_current(&state.layout, prepared_id);
+            // Hide the older folder before `app/current` names the new one:
+            // no reader sees the new current beside a stale code folder.
             provision::remove_older(&state.layout, prepared_id);
+            let _ = provision::mark_current(&state.layout, prepared_id);
             provision::remove_unused_nodes(&state.layout, prepared_id);
             let wait_for_settings = {
                 let mut inner = state.lock_inner();

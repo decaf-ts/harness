@@ -226,18 +226,52 @@ pub fn mark_current(layout: &ProvisionLayout, id: &str) -> io::Result<()> {
 }
 
 /// Removes the code folders other than `keep_id`, after the new one answered.
+///
+/// An older folder is first renamed to a hidden `.removing-*` name in the same
+/// call, so the code that answered disappears at once and `app/current` never
+/// names a version beside a stale folder; the large delete runs behind a
+/// thread and a hidden leftover is removed at the next start.
 pub fn remove_older(layout: &ProvisionLayout, keep_id: &str) {
     let Ok(entries) = fs::read_dir(&layout.app) else {
         return;
     };
+    let mut trash: Vec<PathBuf> = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with('.') || name == "current" || name == keep_id {
+        if name.starts_with('.') {
+            if name.starts_with(".removing-") && entry.path().is_dir() {
+                trash.push(entry.path());
+            }
             continue;
         }
-        if entry.path().is_dir() {
-            let _ = fs::remove_dir_all(entry.path());
+        if name == "current" || name == keep_id {
+            continue;
         }
+        let path = entry.path();
+        if path.is_dir() {
+            let hidden = layout
+                .app
+                .join(format!(".removing-{}-{}", name, std::process::id()));
+            if fs::rename(&path, &hidden).is_ok() {
+                trash.push(hidden);
+            } else {
+                let _ = fs::remove_dir_all(&path);
+            }
+        }
+    }
+    if trash.is_empty() {
+        return;
+    }
+    if std::thread::Builder::new()
+        .name("remove-older".into())
+        .spawn(move || {
+            for path in trash {
+                let _ = fs::remove_dir_all(path);
+            }
+        })
+        .is_err()
+    {
+        // The thread could not start: the hidden folders stay for the next start.
     }
 }
 
@@ -400,7 +434,7 @@ pub fn prepare(
     if let Ok(entries) = fs::read_dir(&layout.app) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with(".staging-") {
+            if name.starts_with(".staging-") || name.starts_with(".removing-") {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
