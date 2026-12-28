@@ -91,6 +91,8 @@ export function cleanEnvironment(
   return {
     ...env,
     HOME: join(root, "home"),
+    XDG_CONFIG_HOME: join(root, "home", ".config"),
+    APPDATA: join(root, "home", "AppData", "Roaming"),
     HARNESS__HOME: join(root, "harness"),
     HARNESS__TOOLS__WORKSPACE_ROOT: root,
     HARNESS__ATTACHMENTS__ROOT: join(root, "attachments"),

@@ -273,7 +273,12 @@ describe("harness server integration: the onboarding path across a restart", () 
       [join(__dirname, "onboarding", "path-driver.mjs"), phase, root, workspaceFolder, provider.url, KEY],
       {
         cwd: process.cwd(),
-        env: { PATH: process.env.PATH, HOME: join(root, "home") },
+        env: {
+          PATH: process.env.PATH,
+          HOME: join(root, "home"),
+          XDG_CONFIG_HOME: join(root, "home", ".config"),
+          APPDATA: join(root, "home", "AppData", "Roaming"),
+        },
         encoding: "utf8",
         timeout: 120_000,
       }

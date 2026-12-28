@@ -24,6 +24,8 @@ describe("plugin and skill settings are stored as models", () => {
         env: {
           PATH: process.env.PATH,
           HOME: join(root, "home"),
+          XDG_CONFIG_HOME: join(root, "home", ".config"),
+          APPDATA: join(root, "home", "AppData", "Roaming"),
           HARNESS__HOME: join(root, "harness-home"),
           PERSISTENCE__ROOT: join(root, "data"),
           HARNESS__WORKSPACE__ROOT: workspace,

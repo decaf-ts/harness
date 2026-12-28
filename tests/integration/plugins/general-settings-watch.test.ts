@@ -95,6 +95,8 @@ function serverEnv(root: string, watch: boolean): NodeJS.ProcessEnv {
   return {
     PATH: process.env.PATH,
     HOME: join(root, "home"),
+    XDG_CONFIG_HOME: join(root, "home", ".config"),
+    APPDATA: join(root, "home", "AppData", "Roaming"),
     HARNESS__HOME: join(root, "harness-home"),
     PERSISTENCE__ROOT: join(root, "data"),
     PERSISTENCE__WATCH: watch ? "true" : "false",

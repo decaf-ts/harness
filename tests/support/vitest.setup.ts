@@ -38,9 +38,18 @@ process.env.HARNESS__ATTACHMENTS__ROOT ||= join(
 // whoever runs the application: a suite reading it boots with their plugins.
 // Each test file gets an empty one, under the folder of the run
 // (`vitest.global-setup.ts`), which the teardown removes.
+const vitestRunRoot = process.env.HARNESS_VITEST_HOMES || tmpdir();
 process.env.HARNESS__HOME ||= mkdtempSync(
-  join(process.env.HARNESS_VITEST_HOMES || tmpdir(), "harness-vitest-home-")
+  join(vitestRunRoot, "harness-vitest-home-")
 );
+
+// The home owner keeps its record and running leases in the OS config folder
+// (`$XDG_CONFIG_HOME/decaf-harness` on Linux, `%APPDATA%` on Windows): give
+// each test file its own too, so the real folder of whoever runs the tests
+// stays untouched. Child processes inherit it.
+const configHome = mkdtempSync(join(vitestRunRoot, "harness-vitest-config-"));
+process.env.XDG_CONFIG_HOME = configHome;
+process.env.APPDATA = configHome;
 
 // The default persistence root is `./.harness/data` in the working directory,
 // which is the owner's real data in the repository or an export that carries
