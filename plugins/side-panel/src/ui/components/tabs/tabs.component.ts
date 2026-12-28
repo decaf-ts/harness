@@ -49,6 +49,7 @@ import {
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import {
+  HARNESS_SHORTCUTS,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HarnessPreferencesService,
@@ -166,6 +167,8 @@ export class DcfHarnessSidePanelTabsComponent {
   /** Registered panel plugins, sorted by order. */
   protected readonly entries = rightPanelEntries;
   private readonly store = inject(DcfHarnessSidePanelStateService);
+  /** Registry of the shortcuts; absent in a story or a spec: the default Mod+P holds. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   /** Open tabs of every session, in strip order. */
   protected readonly tabs = this.store.tabs;
   /** Focused tab of each session panel. */
@@ -615,7 +618,8 @@ export class DcfHarnessSidePanelTabsComponent {
   /**
    * Opens a panel entry from the launcher or an external request: activates the existing tab of
    * that entry (updating its request data when supplied) and closes the launcher tab, or turns
-   * the launcher tab into the entry tab.
+   * the launcher tab into the entry tab. An existing tab that shares its pane with others and a
+   * request with `side` asks to move it to the side; a tab already beside only receives the focus.
    */
   protected handleOpenEntry(
     entry: RightPanelEntry,
@@ -1113,9 +1117,13 @@ export class DcfHarnessSidePanelTabsComponent {
    */
   protected handleModP(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
-    if (event.shiftKey || event.altKey) return;
-    if (!event.ctrlKey && !event.metaKey) return;
-    if (event.key.toLowerCase() !== "p" && event.code !== "KeyP") return;
+    const matched = this.shortcuts
+      ? this.shortcuts.matches("files.open", event)
+      : !event.shiftKey &&
+        !event.altKey &&
+        (event.ctrlKey || event.metaKey) &&
+        (event.key.toLowerCase() === "p" || event.code === "KeyP");
+    if (!matched) return;
     if (this.hasOpenModal()) return;
     const entry = this.entries().find((candidate) => candidate.shortcut === "Mod+P");
     if (!entry || !this.isEntryAvailable(entry)) return;

@@ -17,6 +17,7 @@ import { addPluginTexts, isPluginActive } from "./plugin-activity";
 import { DcfHarnessConnectionService, HARNESS_UPDATES } from "../connection/connection.service";
 import { registerPluginPanels } from "./panels";
 import type { HarnessPlugin } from "./plugin";
+import { HARNESS_SHORTCUTS } from "../shortcuts";
 
 /**
  * @description Registers the plugins in the application
@@ -31,6 +32,7 @@ import type { HarnessPlugin } from "./plugin";
 export function provideHarnessPlugins(plugins: readonly HarnessPlugin[]): EnvironmentProviders {
   return provideAppInitializer(() => {
     const parent = inject(EnvironmentInjector);
+    const shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
     for (const plugin of plugins) {
       addPluginTexts(plugin.texts);
       // The list changes when any plugin is turned on or off: only a change of this one counts.
@@ -54,7 +56,9 @@ export function provideHarnessPlugins(plugins: readonly HarnessPlugin[]): Enviro
             plugin.id
           );
           const removePanels = registerPluginPanels(plugin.panels, injector);
+          const removeShortcuts = shortcuts ? plugin.shortcuts.map((entry) => shortcuts.register(entry)) : [];
           onCleanup(() => {
+            for (const dispose of removeShortcuts) dispose();
             removePanels();
             injector.destroy();
           });

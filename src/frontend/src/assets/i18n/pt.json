@@ -2024,7 +2024,7 @@
       },
       "list": {
         "aria": "Workspaces",
-        "searchPlaceholder": "Pesquisar workspaces por título ou caminho…",
+        "searchPlaceholder": "Buscar workspaces",
         "loading": "A carregar workspaces…",
         "empty": "Ainda não existem workspaces.",
         "emptyFiltered": "Nenhum workspace corresponde à pesquisa.",
@@ -2535,7 +2535,7 @@
       "light": "Claro",
       "dark": "Escuro"
     },
-    "search": "Pesquisar configurações",
+    "search": "Pesquisar",
     "searchEmpty": "Nenhuma configuração encontrada",
     "pluginMenu": "Plugins instalados",
     "loading": "A carregar plugins…",
@@ -2561,7 +2561,8 @@
       "disabled": "Desativado"
     },
     "menu": {
-      "general": "Geral"
+      "general": "Geral",
+      "shortcuts": "Atalhos do teclado"
     },
     "workspace": {
       "defaultEditor": {
@@ -3006,5 +3007,46 @@
     "isolation": {
       "refused": "Os comandos são recusados nos modos confinados: o programa de isolamento não consegue criar o namespace. Carregue a regra do AppArmor (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap), ou reinstale o decaf-harness para a criar, e reinicie o aplicativo."
     }
+  },
+  "shortcuts": {
+    "search": "Buscar por nome ou pressione as teclas",
+    "change": "Alterar",
+    "recording": "Pressione as teclas…",
+    "cancel": "Esc cancela",
+    "restore": "Restaurar",
+    "restoreAll": "Restaurar tudo",
+    "fixed": "Fixa",
+    "browserOnly": "As alterações ficam só neste navegador.",
+    "conflict": "Já usada por {name}",
+    "empty": "Nenhum atalho corresponde à busca.",
+    "groups": {
+      "general": "Geral",
+      "workspace": "Workspace",
+      "files": "Arquivos",
+      "chat": "Conversa",
+      "terminal": "Terminal",
+      "voice": "Voz"
+    },
+    "actions": {
+      "filesOpen": "Abrir Arquivos",
+      "workspaceSearch": "Buscar conversas",
+      "workspaceNewConversation": "Nova conversa",
+      "workspaceClosePane": "Fechar o painel dividido",
+      "voiceDictate": "Iniciar ou parar a ditado",
+      "chatStop": "Parar o turno",
+      "chatSend": "Enviar mensagem",
+      "chatNewline": "Nova linha",
+      "chatAlternateSend": "Enviar do outro jeito enquanto ocupado",
+      "menuOpen": "Abrir no menu",
+      "menuNewWindow": "Nova janela",
+      "menuPin": "Fixar conversa",
+      "menuUnread": "Marcar como não lida",
+      "menuRename": "Renomear conversa",
+      "menuFork": "Bifurcar conversa",
+      "menuExport": "Exportar conversa",
+      "menuArchive": "Arquivar conversa",
+      "menuDelete": "Excluir conversa"
+    },
+    "invalid": "Essa tecla não pode ser usada aqui."
   }
 }

@@ -9,6 +9,7 @@ import { failureReason, isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils
 import type { TranslationObject } from "@ngx-translate/core";
 import type { PluginPanelClass } from "./panels";
 import type { HarnessPluginStatusView } from "../services/notices.service";
+import type { HarnessShortcutDefinition } from "../shortcuts";
 
 /** Where the requests of a plugin go. */
 export interface HarnessPluginApi {
@@ -85,6 +86,8 @@ export abstract class HarnessPlugin {
   readonly settingsGroup: SettingsGroup = "tools";
   /** More settings sections of this plugin, each with its own key, title and layout. */
   readonly sections: readonly SettingsSection[] = [];
+  /** Shortcuts owned by this plugin: listed in Settings > Keyboard shortcuts while it is on and off with it. */
+  readonly shortcuts: readonly HarnessShortcutDefinition[] = [];
   /** How the updates this plugin observes (`HARNESS_UPDATES`) travel; given to the constructor. */
   readonly connection: HarnessPluginConnection;
   /** Classes with `@panel`; a slot the application does not have is ignored. */

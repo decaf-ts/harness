@@ -120,17 +120,19 @@ describe("TailscaleWay", () => {
     const needsLogin = await login.way.start({ entryPort: ENTRY_PORT });
     expect(needsLogin).toMatchObject({ ok: false, state: "missing" });
     if (!needsLogin.ok) {
-      expect(needsLogin.missing).toMatchObject({ code: "login", instruction: "tailscale up" });
+      expect(needsLogin.missing).toMatchObject({ code: "login", command: "tailscale up" });
+      expect(needsLogin.missing?.instruction).toBeUndefined();
     }
-    expect(login.commands().map((args) => args[0])).toEqual(["status"]);
+    expect(login.commands().map((args) => args[0])).toEqual(["status", "serve"]);
 
     const stopped = fixture({ FAKE_STATUS: JSON.stringify({ BackendState: "Stopped", Self: { DNSName: `${HOST}.` } }) });
     const isStopped = await stopped.way.start({ entryPort: ENTRY_PORT });
     expect(isStopped).toMatchObject({ ok: false, state: "missing" });
     if (!isStopped.ok) {
-      expect(isStopped.missing).toMatchObject({ code: "stopped", instruction: "tailscale up" });
+      expect(isStopped.missing).toMatchObject({ code: "stopped", command: "tailscale up" });
+      expect(isStopped.missing?.instruction).toBeUndefined();
     }
-    expect(stopped.commands().map((args) => args[0])).toEqual(["status"]);
+    expect(stopped.commands().map((args) => args[0])).toEqual(["status", "serve"]);
 
     const consent = fixture({ FAKE_SERVE: "consent", FAKE_CONSENT_URL: "https://login.tailscale.com/a/xyz" });
     const needsHttps = await consent.way.start({ entryPort: ENTRY_PORT });
@@ -150,8 +152,9 @@ describe("TailscaleWay", () => {
     if (!denied.ok) {
       expect(denied.missing).toMatchObject({
         code: "permission",
-        instruction: "sudo tailscale set --operator=$USER",
+        command: "sudo tailscale set --operator=$USER",
       });
+      expect(denied.missing?.instruction).toBeUndefined();
     }
     expect(permission.commands().some((args) => args[0] === "up" || args[0] === "set" || args[0] === "reset")).toBe(false);
   });
@@ -749,7 +752,8 @@ describe("CloudflareWay", () => {
         token: CF_TOKEN,
       });
       const missing = await mac.inspect(ENTRY_PORT);
-      expect(missing.missing).toMatchObject({ code: "program", instruction: "brew install cloudflared" });
+      expect(missing.missing).toMatchObject({ code: "program", command: "brew install cloudflared" });
+      expect(missing.missing?.instruction).toBeUndefined();
     } finally {
       if (previous === undefined) delete process.env.HARNESS__HOME;
       else process.env.HARNESS__HOME = previous;

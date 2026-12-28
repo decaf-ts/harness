@@ -564,6 +564,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
     try {
       const sessions = await this.api.listSessions();
       this.sessions.set(Array.isArray(sessions) ? sessions : []);
+      this.syncTabTitles();
     } catch (error) {
       this.loadError.set(errorMessageOf(error));
     } finally {

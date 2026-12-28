@@ -223,6 +223,20 @@ export class DcfHarnessRemotePageService {
     return this.run(async () => this.current.set(await this.transport.cancelInstall()));
   }
 
+  /**
+   * @description Starts the Tailscale login and opens the official link it prints
+   * @summary The server runs `tailscale up` only on this call; the link comes back once and
+   * opens in a new tab. The page follows the state through the updates entry.
+   * @return {Promise<void>} resolves once the login was asked and the link, when it came, opened.
+   * @method
+   */
+  signIn(): Promise<void> {
+    return this.run(async (pin) => {
+      const result = pin ? await this.transport.signIn(pin) : await this.transport.signIn();
+      if (result?.link) window.open(result.link, "_blank", "noopener,noreferrer");
+    });
+  }
+
   /** Admits a request; under Cloudflare with the code shown on the phone. */
   admit(id: string, code?: string): Promise<void> {
     return this.run(async (pin) => {

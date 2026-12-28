@@ -107,14 +107,16 @@ body.dark {
   --dcf-focus-ring: 0 0 0 3px rgba(var(--dcf-color-primary-rgb), 0.25);
 }
 
-/* Side menu: the two tones of the library menu where the harness wants another colour than the page (surface) and
-   the Tailwind greys (text). Declared for the dark palette again so that a nested dark element resolves its own. */
+/* Side menu: the tones of the library menu where the harness wants another colour than the page (surface) and
+   the Tailwind greys (text), and the resting muted text of our sessions list. Declared for the dark palette again
+   so that a nested dark element resolves its own. */
 :root,
 .dcf-palette-dark,
 .dark,
 body.dark {
   --dcf-menu-background: var(--dcf-harness-color-bg-sidebar);
   --dcf-menu-text: var(--dcf-harness-color-menu-text, var(--dcf-harness-fg));
+  --dcf-menu-muted: var(--dcf-harness-color-menu-muted, var(--dcf-harness-fg-muted));
 }
 
 /* ==========================================================================

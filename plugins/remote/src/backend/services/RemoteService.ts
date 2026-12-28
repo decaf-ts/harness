@@ -12,6 +12,7 @@ import type {
   RemoteQrView,
   RemoteState,
   RemoteStatus,
+  RemoteSignInView,
 } from "../../shared/contracts.js";
 import {
   RemoteConflictError,
@@ -47,7 +48,6 @@ import {
   detectInstallSystem,
   hasPkexec,
   installChoice,
-  installCommand,
   REMOTE_INSTALL_PLANS,
 } from "../ways/install-commands.js";
 import type { ConnectionWay, WayChild, WayExitInfo } from "../ways/way.js";
@@ -275,6 +275,10 @@ export class RemoteService extends Service {
   private downloadPoll?: ReturnType<typeof setInterval>;
   private installJob?: { kind: "tailscale" | "cloudflared"; planId: string };
   private installPoll?: ReturnType<typeof setInterval>;
+  /** Last ended install view, kept so a failure stays readable until it is retried or settings change. */
+  private installLast?: RemoteInstallView;
+  private loginPoll?: ReturnType<typeof setInterval>;
+  private loginPollTicks = 0;
 
   constructor() {
     super();
@@ -290,7 +294,9 @@ export class RemoteService extends Service {
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
     this.stopInstallPoll();
+    this.stopLoginPoll();
     this.installJob = undefined;
+    this.installLast = undefined;
     this.unregisterInstaller?.();
     this.unregisterInstaller = undefined;
     this.installer = undefined;
@@ -513,7 +519,7 @@ export class RemoteService extends Service {
       way: this.running?.way ?? settings.way,
       tunnel: this.running?.tunnel ?? settings.tunnel,
       address: this.status === "on" ? this.address : null,
-      missing: await this.shownMissing(this.missing ?? vaultMissing, download),
+      missing: this.missing ?? vaultMissing,
       reason: this.reason,
       port: this.port,
       terminal: settings.terminal,
@@ -563,6 +569,11 @@ export class RemoteService extends Service {
       saved.way !== before.way ||
       saved.tunnel !== before.tunnel ||
       String(saved.hostname ?? "") !== String(before.hostname ?? "");
+    // A failure of another way or tunnel no longer belongs to the page.
+    if (closes) {
+      this.installLast = undefined;
+      this.stopLoginPoll();
+    }
     if (closes && (this.status === "on" || this.starting || this.running)) {
       // A change of way, tunnel or domain closes remote control at once and puts every device out.
       try {
@@ -844,6 +855,8 @@ export class RemoteService extends Service {
     const quickHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
+    this.stopInstallPoll();
+    this.stopLoginPoll();
     this.endAddress();
     this.disposed = true;
     this.generation += 1;
@@ -1347,50 +1360,28 @@ export class RemoteService extends Service {
     this.downloadPoll = undefined;
   }
 
-  /** Adds the fallback command to a failed cloudflared download, from the system facts only. */
-  private async shownMissing(
-    missing: RemoteMissing | null,
-    download: RemoteDownloadView | null
-  ): Promise<RemoteMissing | null> {
-    if (
-      !missing ||
-      missing.code !== "program" ||
-      missing.install !== "cloudflared" ||
-      missing.command ||
-      download?.state !== "failed"
-    ) {
-      return missing;
-    }
-    const system = await detectInstallSystem({
-      platform: this.options.platform ?? process.platform,
-      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
-      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
-    });
-    const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
-    const command = installCommand("cloudflared", system, {
-      downloadFailed: true,
-      ...(release ? { releaseUrl: cloudflaredReleaseUrl(release) } : {}),
-    });
-    return command ? { ...missing, command } : missing;
-  }
-
-  private async installViewNow(): Promise<RemoteInstallView | null> {
-    const job = this.installJob;
-    const installer = this.installer;
-    if (!job || !installer) return null;
-    let state: RemoteInstallStateLike;
-    try {
-      state = await installer.state(job.planId);
-    } catch {
-      state = { id: job.planId, state: "absent" };
-    }
+  private viewOf(job: { kind: "tailscale" | "cloudflared"; planId: string }, state: RemoteInstallStateLike): RemoteInstallView {
     return {
       kind: job.kind,
       state: state.state,
       progress:
         typeof state.progress === "number" ? state.progress : state.state === "ready" ? 1 : 0,
       ...(state.code ? { code: state.code } : {}),
+      ...(state.manualCommand ? { manualCommand: state.manualCommand } : {}),
     };
+  }
+
+  private async installViewNow(): Promise<RemoteInstallView | null> {
+    const job = this.installJob;
+    const installer = this.installer;
+    if (!job || !installer) return this.installLast ?? null;
+    let state: RemoteInstallStateLike;
+    try {
+      state = await installer.state(job.planId);
+    } catch {
+      state = { id: job.planId, state: "absent" };
+    }
+    return this.viewOf(job, state);
   }
 
   /**
@@ -1451,6 +1442,7 @@ export class RemoteService extends Service {
     } catch (error: unknown) {
       throw new RemoteConflictError(errorMessage(error));
     }
+    this.installLast = undefined;
     this.installJob = { kind: missing.install, planId };
     this.startInstallPoll();
     log.info("Started the install", { kind: missing.install, state: started.state });
@@ -1460,6 +1452,9 @@ export class RemoteService extends Service {
 
   /**
    * @description Cancel the one-click install of what is missing
+   * @summary The installer answers only once the job is gone: while the password dialog
+   * waits it stops at once, after the authorization the root command keeps the job and
+   * its place until it closes.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
    * @return {Promise<RemoteState>} the state after the cancel.
    * @method
@@ -1467,11 +1462,20 @@ export class RemoteService extends Service {
   async cancelInstall(...args: MaybeContextualArg<any>): Promise<RemoteState> {
     const { log } = (await this.logCtx(args, "cancelInstall", true)).for(this.cancelInstall);
     const job = this.installJob;
+    let ended: RemoteInstallStateLike | undefined;
     if (job && this.installer) {
-      await this.installer.cancel(job.planId).catch(() => undefined);
+      ended = await this.installer.cancel(job.planId).catch(() => undefined);
     }
     this.stopInstallPoll();
     this.installJob = undefined;
+    if (job && ended && (ended.state === "ready" || ended.state === "failed")) {
+      // The root command could not be stopped and ended by itself: its result stays readable.
+      this.installLast = this.viewOf(job, ended);
+    } else if (this.installLast?.state !== "ready") {
+      this.installLast = undefined;
+    }
+    this.cloudflaredPresent = undefined;
+    await this.refreshMissing().catch(() => undefined);
     log.info("Cancelled the install");
     this.notifyChanged();
     return this.state(...args);
@@ -1497,13 +1501,11 @@ export class RemoteService extends Service {
         this.notifyChanged();
         if (state.state === "ready" || state.state === "failed" || state.state === "absent") {
           this.stopInstallPoll();
-          if (state.state === "ready") {
-            this.installJob = undefined;
-            this.cloudflaredPresent = undefined;
-            await this.refreshMissing().catch(() => undefined);
-          } else if (state.state === "absent") {
-            this.installJob = undefined;
-          }
+          this.installLast = this.viewOf(job, state);
+          this.installJob = undefined;
+          this.cloudflaredPresent = undefined;
+          // The page looks again after every end, a failure included, to show the next step.
+          await this.refreshMissing().catch(() => undefined);
           this.notifyChanged();
         }
       })();
@@ -1517,7 +1519,63 @@ export class RemoteService extends Service {
     this.installPoll = undefined;
   }
 
-  /** Looks again at the way after an install ended, so the screen shows the next step. */
+  /**
+   * @description Start the Tailscale login and read the sign-in link it prints
+   * @summary Runs `tailscale up` only when the person asks, never on its own; answers the
+   * official link when it came and follows the state until the sign-in changes it.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteSignInView>} the link printed by `tailscale up`, when it came.
+   * @throws {RemoteConflictError} 409 when the way is not Tailscale or has no login.
+   * @method
+   */
+  async startSignIn(...args: MaybeContextualArg<any>): Promise<RemoteSignInView> {
+    const { log } = (await this.logCtx(args, "startSignIn", true)).for(this.startSignIn);
+    const settings = await this.currentSettings(...args);
+    if (settings.way !== "tailscale") {
+      throw new RemoteConflictError("Sign-in is only for Tailscale");
+    }
+    const way = await this.wayFor(settings);
+    if (typeof (way as TailscaleWay).signIn !== "function") {
+      throw new RemoteConflictError("Sign-in is not available");
+    }
+    const link = await (way as TailscaleWay).signIn();
+    if (link) {
+      const base = this.missing && this.missing.code === "login" ? this.missing : undefined;
+      this.missing = {
+        code: "login",
+        message: "Tailscale needs sign-in.",
+        command: base?.command ?? "tailscale up",
+        link,
+      };
+      if (this.status !== "on") this.status = "missing";
+    }
+    this.startLoginPoll();
+    log.info("Started the Tailscale sign-in", { link: !!link });
+    this.notifyChanged();
+    return link ? { link } : {};
+  }
+
+  private startLoginPoll(): void {
+    this.stopLoginPoll();
+    this.loginPollTicks = 0;
+    const timer = setInterval(() => {
+      void (async () => {
+        this.loginPollTicks += 1;
+        await this.refreshMissing().catch(() => undefined);
+        this.notifyChanged();
+        if (this.missing?.code !== "login" || this.loginPollTicks >= 300) this.stopLoginPoll();
+      })();
+    }, 1_000);
+    timer.unref?.();
+    this.loginPoll = timer;
+  }
+
+  private stopLoginPoll(): void {
+    if (this.loginPoll) clearInterval(this.loginPoll);
+    this.loginPoll = undefined;
+  }
+
+  /** Looks again at the way after an install or sign-in changed something, so the screen shows the next step. */
   private async refreshMissing(): Promise<void> {
     const settings = await this.currentSettings();
     try {
@@ -1565,7 +1623,6 @@ export class RemoteService extends Service {
         code: "client",
         message: "The built client page is missing.",
         command: REMOTE_CLIENT_COMMAND,
-        instruction: REMOTE_CLIENT_COMMAND,
       };
       return this.state(...args);
     }

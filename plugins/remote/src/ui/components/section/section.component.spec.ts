@@ -7,7 +7,10 @@ import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { DcfSelectComponent, I18nParser } from "@decaf-ts/for-angular";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { Router } from "@angular/router";
+import { Subject } from "rxjs";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_WORKSPACE_API } from "@decaf-ts/harness-core/ui/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import pt from "../../i18n/pt.json";
@@ -40,6 +43,7 @@ function build(
     state?: Record<string, unknown>;
     stateError?: unknown;
     settingsError?: unknown;
+    workspaces?: unknown[];
   } = {}
 ) {
   const now = Date.now();
@@ -85,6 +89,7 @@ function build(
     cancelCloudflared: vi.fn().mockResolvedValue({ ...state, download: { state: "absent", code: "cancelled" } }),
     startInstall: vi.fn().mockResolvedValue({ ...state, install: { kind: "tailscale", state: "authorizing", progress: 0 } }),
     cancelInstall: vi.fn().mockResolvedValue({ ...state, install: null }),
+    signIn: vi.fn().mockResolvedValue({ link: "https://login.tailscale.com/a/opened" }),
     revokeDevice: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
@@ -93,6 +98,17 @@ function build(
     leave: vi.fn().mockResolvedValue(undefined),
   };
   const confirm = vi.fn().mockResolvedValue(true);
+  const router = {
+    navigate: vi.fn().mockResolvedValue(true),
+    routerState: { root: {} },
+    url: "/settings/remote",
+    events: new Subject(),
+  };
+  const workspaceApi = {
+    listWorkspaces: vi.fn().mockResolvedValue(
+      options.workspaces ?? [{ workspaceId: "w1", title: "Work", path: "/tmp/work" }]
+    ),
+  };
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [PageHost],
@@ -100,6 +116,8 @@ function build(
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: REMOTE_TRANSPORT, useValue: transport },
       { provide: REMOTE_CONFIRM, useValue: confirm },
+      { provide: Router, useValue: router },
+      { provide: HARNESS_WORKSPACE_API, useValue: workspaceApi },
       { provide: HARNESS_UPDATES, useValue: options.updates ?? { observe: vi.fn(() => () => undefined) } },
     ],
   });
@@ -113,7 +131,7 @@ function build(
       fixture.detectChanges();
       check();
     }, 4000);
-  return { fixture, root, transport, until, now, confirm };
+  return { fixture, root, transport, until, now, confirm, router, workspaceApi };
 }
 
 describe("DcfHarnessRemoteSectionComponent", () => {
@@ -509,7 +527,7 @@ describe("DcfHarnessRemoteSectionComponent", () => {
 
   it("shows Install, the command with Copy, the terminal and the link last, copies the command and opens the terminal", async () => {
     const command = "curl -fsSL https://tailscale.com/install.sh | sh";
-    const { root, transport, until } = build([], [], {
+    const { root, transport, until, router } = build([], [], {
       state: {
         status: "off",
         address: null,
@@ -543,6 +561,7 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     await until(() => expect(writeText).toHaveBeenCalledWith(command));
     const before = rightPanelRequest()?.token ?? 0;
     (root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!).click();
+    await until(() => expect(router.navigate).toHaveBeenCalledWith(["/workspace", "w1"]));
     await until(() => expect((rightPanelRequest()?.token ?? 0) > before));
     expect(rightPanelRequest()?.id).toBe("terminal.panel");
     expect(rightPanelRequest()?.data).toEqual({ typed: command });
@@ -616,7 +635,7 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     await until(() => expect(transport.cancelInstall).toHaveBeenCalled());
   });
 
-  it("shows the instruction of what is missing in the active language", async () => {
+  it("M4 draws an instruction as plain text: no code box, Copy or terminal; only a real command has them", async () => {
     const { fixture, root, until } = build([], [], {
       state: {
         status: "off",
@@ -629,22 +648,121 @@ describe("DcfHarnessRemoteSectionComponent", () => {
         },
       },
     });
-    await until(() => expect(root.querySelector('[data-testid="remote-command"]')).not.toBeNull());
-    expect(root.querySelector('[data-testid="remote-command"]')!.textContent).toContain(
+    await until(() => expect(root.querySelector('[data-testid="remote-instruction"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-instruction"]')!.textContent).toContain(
       "Open the link to allow HTTPS"
     );
+    expect(root.querySelector('[data-testid="remote-command"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-copy-command"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-open-terminal"]')).toBeNull();
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation("pt", pt);
     translate.use("pt");
     fixture.detectChanges();
     await until(() =>
-      expect(root.querySelector('[data-testid="remote-command"]')!.textContent).toContain(
+      expect(root.querySelector('[data-testid="remote-instruction"]')!.textContent).toContain(
         "Abra a ligação para permitir HTTPS"
       )
     );
-    expect(root.querySelector('[data-testid="remote-command"]')!.textContent).not.toContain("Open the link");
+    expect(root.querySelector('[data-testid="remote-instruction"]')!.textContent).not.toContain("Open the link");
     expect(root.textContent).not.toContain("Definições");
     expect(root.textContent).toContain("Configurações");
+  });
+
+  it("M1 offers Cancel only while the password dialog waits and says the install goes on after it", async () => {
+    const missing = {
+      code: "command",
+      message: "Tailscale is not installed.",
+      instruction: "Install Tailscale from https://tailscale.com/download",
+      command: "if command -v curl >/dev/null 2>&1; then curl -fsSL https://tailscale.com/install.sh; else wget -qO- https://tailscale.com/install.sh; fi | sh",
+      install: "tailscale",
+    };
+    const waiting = build([], [], {
+      state: { status: "off", address: null, missing, install: { kind: "tailscale", state: "authorizing", progress: 0 } },
+    });
+    await waiting.until(() =>
+      expect(waiting.root.querySelector('[data-testid="remote-install-cancel"]')).not.toBeNull()
+    );
+
+    const running = build([], [], {
+      state: { status: "off", address: null, missing, install: { kind: "tailscale", state: "installing", progress: 0 } },
+    });
+    await running.until(() =>
+      expect(running.root.querySelector('[data-testid="remote-install-status"]')).not.toBeNull()
+    );
+    expect(running.root.querySelector('[data-testid="remote-install-cancel"]')).toBeNull();
+    expect(running.root.querySelector('[data-testid="remote-install-status"]')!.textContent).toContain(
+      "installation is going on"
+    );
+  });
+
+  it("M1 names a missing downloader and shows the curl command; fixes the failed-install text", async () => {
+    const missing = {
+      code: "command",
+      message: "Tailscale is not installed.",
+      instruction: "Install Tailscale from https://tailscale.com/download",
+      install: "tailscale",
+    };
+    const { root, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing,
+        install: {
+          kind: "tailscale",
+          state: "failed",
+          progress: 0,
+          code: "no-curl",
+          manualCommand: "sudo apt-get install -y curl",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-install-error"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install-error"]')!.textContent).toContain("Install curl first.");
+    expect(root.querySelector('[data-testid="remote-install-command"]')!.textContent).toContain(
+      "sudo apt-get install -y curl"
+    );
+  });
+
+  it("M2 Sign in to Tailscale starts the login and opens the link the server printed", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: { code: "login", message: "Tailscale needs sign-in.", command: "sudo tailscale up" },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-sign-in"]')).not.toBeNull());
+    (root.querySelector<HTMLElement>('[data-testid="remote-sign-in"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-sign-in"]')!).click();
+    await until(() => expect(transport.signIn).toHaveBeenCalled());
+    await until(() => expect(open).toHaveBeenCalledWith("https://login.tailscale.com/a/opened", "_blank", "noopener,noreferrer"));
+  });
+
+  it("B2 hides the terminal with no workspace and drops the request when the navigation does not arrive", async () => {
+    const command = "sudo tailscale up";
+    const missing = {
+      code: "command",
+      message: "Tailscale is not installed.",
+      instruction: "Install Tailscale from https://tailscale.com/download",
+      command,
+      install: "tailscale",
+    };
+    const none = build([], [], { state: { status: "off", address: null, missing }, workspaces: [] });
+    await none.until(() => expect(none.root.querySelector('[data-testid="remote-missing"]')).not.toBeNull());
+    await none.until(() => expect(none.workspaceApi.listWorkspaces).toHaveBeenCalled());
+    none.fixture.detectChanges();
+    expect(none.root.querySelector('[data-testid="remote-open-terminal"]')).toBeNull();
+    expect(none.root.querySelector('[data-testid="remote-command"]')).not.toBeNull();
+
+    const before = rightPanelRequest()?.token ?? 0;
+    const failed = build([], [], { state: { status: "off", address: null, missing } });
+    failed.router.navigate.mockResolvedValueOnce(false);
+    await failed.until(() => expect(failed.root.querySelector('[data-testid="remote-open-terminal"]')).not.toBeNull());
+    (failed.root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!.querySelector("button") ?? failed.root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!).click();
+    await failed.until(() => expect(failed.router.navigate).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(rightPanelRequest()?.token ?? 0).toBe(before);
   });
 
   it("draws the empty state when no device has entered", async () => {

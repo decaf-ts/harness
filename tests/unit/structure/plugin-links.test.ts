@@ -21,6 +21,7 @@ const ALLOWED = new Set([
   "files -> open-in-app",
   "files -> side-panel",
   "git -> files",
+  "git -> open-in-app", // the Worktrees settings section: Open in with the installed applications
   "git -> providers",
   "git -> side-panel",
   "providers -> chat",

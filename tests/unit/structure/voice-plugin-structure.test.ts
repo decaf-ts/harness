@@ -34,7 +34,7 @@ describe("voice plugin structure", () => {
     const plugin = read("ui/plugin.ts");
     expect(plugin).toContain("override readonly layout =");
     expect(plugin).toContain('slot: "sidebar.settings"');
-    expect(plugin).not.toMatch(/override readonly settings\b/);
+    expect(plugin).not.toMatch(/override readonly settings\s*[=:]/);
     const manifest = JSON.parse(readFileSync(join(PLUGIN_SRC, "../package.json"), "utf8"));
     expect(manifest.decaf.plugin.settings).toBeUndefined();
     const layout = read("ui/layout/VoiceLayoutModel.ts");

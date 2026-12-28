@@ -2024,7 +2024,7 @@
       },
       "list": {
         "aria": "Workspaces",
-        "searchPlaceholder": "Search workspaces by title or path…",
+        "searchPlaceholder": "Search workspaces",
         "loading": "Loading workspaces…",
         "empty": "No workspaces yet.",
         "emptyFiltered": "No workspaces match the search.",
@@ -2561,7 +2561,8 @@
       "disabled": "Disabled"
     },
     "menu": {
-      "general": "General"
+      "general": "General",
+      "shortcuts": "Keyboard shortcuts"
     },
     "workspace": {
       "defaultEditor": {
@@ -3006,5 +3007,46 @@
     "isolation": {
       "refused": "Commands are refused in the confined modes: the isolation program cannot create its namespace. Load the AppArmor rule (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap), or reinstall decaf-harness to create it, then restart the app."
     }
+  },
+  "shortcuts": {
+    "search": "Search by name, or press the keys",
+    "change": "Change",
+    "recording": "Press the keys…",
+    "cancel": "Esc cancels",
+    "restore": "Restore",
+    "restoreAll": "Restore all",
+    "fixed": "Fixed",
+    "browserOnly": "Changes are kept in this browser only.",
+    "conflict": "Already used by {name}",
+    "empty": "No shortcut matches the search.",
+    "groups": {
+      "general": "General",
+      "workspace": "Workspace",
+      "files": "Files",
+      "chat": "Conversation",
+      "terminal": "Terminal",
+      "voice": "Voice"
+    },
+    "actions": {
+      "filesOpen": "Open Files",
+      "workspaceSearch": "Search conversations",
+      "workspaceNewConversation": "New conversation",
+      "workspaceClosePane": "Close the split pane",
+      "voiceDictate": "Start or stop dictation",
+      "chatStop": "Stop the turn",
+      "chatSend": "Send message",
+      "chatNewline": "New line",
+      "chatAlternateSend": "Send the other way while busy",
+      "menuOpen": "Open in menu",
+      "menuNewWindow": "New window",
+      "menuPin": "Pin conversation",
+      "menuUnread": "Mark as unread",
+      "menuRename": "Rename conversation",
+      "menuFork": "Fork conversation",
+      "menuExport": "Export conversation",
+      "menuArchive": "Archive conversation",
+      "menuDelete": "Delete conversation"
+    },
+    "invalid": "That key cannot be used here."
   }
 }

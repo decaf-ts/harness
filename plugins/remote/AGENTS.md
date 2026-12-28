@@ -20,12 +20,14 @@ Remote control of the harness of this computer from another device.
   contract and foreground child runner; `ways/TailscaleWay.ts` runs `tailscale serve` and `ways/CloudflareWay.ts` runs
   the pinned `cloudflared` named tunnel with an own `0600` configuration, token only in the child environment and the
   official release plan of `ctx.installer` (no download on macOS, where the missing piece tells `brew install cloudflared`);
-  `ways/install-commands.ts` owns the one table of install commands per system (platform and `/etc/os-release`), which
-  `RemoteMissing` uses for `command` and `install`. `services/RemoteService.ts` registers the constant privileged script
-  plans (`REMOTE_INSTALL_PLANS`, `tailscale-apt`, `tailscale-dnf`, `tailscale-pacman`, `tailscale-operator`,
+  `ways/install-commands.ts` owns the one table of install commands per system (platform and `/etc/os-release`, read
+  through `installSystemFacts` of `@decaf-ts/harness-plugin-sdk/utils`), which `RemoteMissing` uses for `command`
+  (only a real command) and `install`. `services/RemoteService.ts` registers the constant privileged script plans
+  (`REMOTE_INSTALL_PLANS`, `tailscale-apt`, `tailscale-dnf`, `tailscale-pacman`, `tailscale-operator`,
   `cloudflared-pacman`) with `ctx.installer`, and `POST`/`DELETE /remote/install` (202, acceptance, approval check) start
-  and cancel what is missing; the state carries the install view and looks again after it ends, so the next step (sign-in
-  link, operator permission, HTTPS link) appears by itself.
+  and cancel what is missing; the state carries the install view and looks again after every end, a failure included, so
+  the next step (sign-in, operator permission, HTTPS link) appears by itself. `POST /remote/login` starts `tailscale up`
+  as the person's click asks, reads the official sign-in link it prints and follows the state until it changes.
 - `src/ui/`: the settings layout and its components: `components/status` (state and Start or Stop, at the right of the
   title), `components/section` (alerts and the cards in order, the PIN question in the harness window),
   `components/settings` (one row for each field, saved on change; tunnel and domain only under Cloudflare; a change of
@@ -66,9 +68,15 @@ Remote control of the harness of this computer from another device.
 - Remote control installs Tailscale or cloudflared only when the person asks and authorizes it: one click through the
   core installer (`ExternalInstallerService`, `pkexec` only where it exists and the system script is a constant of its
   table, never free text and never a value of a request), or the person runs the shown command in a terminal. The harness
-  never signs in to Tailscale for the person; the sign-in link and command are shown for them to use. The command,
-  Copy and "Open in the terminal" (`typed` input of the terminal component) are always offered where the system has one,
-  and nothing of this is offered on a remote device.
+  never signs in to Tailscale by itself: "Sign in to Tailscale" runs `tailscale up` only when clicked, opens the official
+  link (`https://login.tailscale.com/`) it prints and follows the state. Only a real command is a code box, Copy and
+  "Open in the terminal" (`typed` input of the terminal component, written once per terminal id); a phrase is plain
+  text. "Open in the terminal" goes first to the Workspace of the last workspace opened and is offered only with a
+  workspace registered; the request is dropped when that navigation does not serve it. Nothing of this is offered on a
+  remote device. The root scripts use absolute programs and a fixed `PATH`, download through `curl` or `wget` into a
+  `mktemp -d` folder and move files with `install -m 0644`, remove our apt list when `apt-get update` fails, and exit
+  with their own codes from 10 up (126 and 127 belong to `pkexec`). Cancel stops only the waiting password dialog; after
+  the authorization the job and its place are held until the process closes.
   `cloudflared` is pinned to 2026.12.2 with its official sha-256 and size; its download starts only with the acceptance,
   never runs on macOS, a failed or cancelled download leaves no file, and the downloaded program is checked again
   against its sha-256 before each run.

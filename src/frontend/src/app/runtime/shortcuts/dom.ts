@@ -16,8 +16,8 @@ export function detectEnvironment(
   documentRef: Document,
   navigatorRef: Navigator,
 ): { runtime: ShortcutRuntime; platform: ShortcutPlatform } {
-  const desktop = documentRef.documentElement.dataset.platform;
-  const device = desktop ?? navigatorRef.platform;
+  const desktop = documentRef.documentElement.dataset["platform"];
+  const device = desktop ?? navigatorRef["platform"];
   return {
     runtime: desktop === undefined ? "web" : "desktop",
     platform: /darwin|mac|iphone|ipad/iu.test(device)
@@ -71,7 +71,7 @@ export function installKeyboard(
   const modalOf = (): string | null => {
     const dialogs = documentRef.querySelectorAll<HTMLElement>(MODAL_SELECTOR);
     const top = dialogs[dialogs.length - 1];
-    return top === undefined ? null : top.dataset.shortcutModal ?? "other";
+    return top === undefined ? null : top.dataset["shortcutModal"] ?? "other";
   };
 
   const keydown = (event: KeyboardEvent): void => {
@@ -89,7 +89,7 @@ export function installKeyboard(
     const isDead = event.key === "Dead";
     deadKey = isDead;
     const gesture: ShortcutGesture = {
-      code: event.code,
+      code: event["code"],
       control: event.ctrlKey,
       alt: event.altKey,
       shift: event.shiftKey,

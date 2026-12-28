@@ -5,7 +5,17 @@
  */
 import "reflect-metadata";
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { spawn } from "node:child_process";
 import { Agent, request as httpRequest } from "node:http";
 import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
@@ -2726,6 +2736,200 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await close();
       await boot();
       await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("M5 installs through RemoteService with the fake launcher: steps, refusal, failures, next look, two at once and cancel", async () => {
+    const root = join(workRoot, "m5-install");
+    const pkexecDir = join(root, "bin");
+    mkdirSync(pkexecDir, { recursive: true });
+    writeFileSync(join(pkexecDir, "pkexec"), "#!/bin/sh\nexit 0\n", "utf8");
+    chmodSync(join(pkexecDir, "pkexec"), 0o755);
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const installer = Service.get<any>("harness-external-installer");
+    const remoteService = Service.get<any>("harness-remote-service");
+    let authorized = false;
+    const calls: Array<{ args: readonly string[]; child: any }> = [];
+    const spawn = (_command: string, args: readonly string[], _options: object): any => {
+      const child = Object.assign(new EventEmitter(), {
+        kill: (): boolean => {
+          if (authorized) {
+            queueMicrotask(() => child.emit("error", Object.assign(new Error("EPERM"), { code: "EPERM" })));
+            return false;
+          }
+          queueMicrotask(() => child.emit("close", null));
+          return true;
+        },
+      });
+      calls.push({ args, child });
+      return child;
+    };
+    const ubuntu = "ID=ubuntu\nID_LIKE=debian\nVERSION_CODENAME=noble\n";
+    installer.configure({
+      spawn,
+      platform: "linux",
+      osRelease: async () => ubuntu,
+      user: "ana",
+      authorized: () => authorized,
+    });
+    remoteService.configure({
+      path: pkexecDir,
+      platform: "linux",
+      osRelease: async () => ubuntu,
+      user: "ana",
+      childEnvironment: (overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) }),
+    });
+    remoteService.attachInstaller(installer);
+    process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    process.env.FAKE_UP_URL = "https://login.tailscale.com/a/m5-login";
+    const put = await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true, access: "limited" });
+    expect(put.status, put.text).toBe(200);
+    try {
+      // The missing alert offers Install; the first start inspects and finds no program.
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      let current = await state();
+      expect(current.status).toBe("missing");
+      expect(current.missing).toMatchObject({ code: "command", install: "tailscale" });
+      expect((await mainJson("POST", "/remote/install", {})).status).toBe(400);
+
+      // Start: authorizing, one real constant script through pkexec, nothing of the request inside.
+      const started = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(started.status, started.text).toBe(202);
+      expect(started.body.install).toMatchObject({ kind: "tailscale", state: "authorizing" });
+      await until(async () => (calls.length === 1 ? true : undefined));
+      expect(calls[0].args.slice(0, 3)[0]).toBe("/bin/sh");
+      expect(calls[0].args.slice(0, 3)[1]).toBe("-c");
+      const script = String(calls[0].args[2]);
+      expect(script).toContain("/usr/bin/apt-get install -y tailscale");
+      expect(script).not.toMatch(/request/);
+
+      // Refusal: declined, and the next attempt runs again.
+      calls[0].child.emit("close", 126);
+      await until(async () => ((await state()).install?.state === "failed" ? true : undefined));
+      expect((await state()).install).toMatchObject({ state: "failed", code: "declined" });
+
+      // Two at once: a second accepted start while one waits returns the same job and spawns nothing.
+      const again = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(again.status, again.text).toBe(202);
+      await until(async () => (calls.length === 2 ? true : undefined));
+      const both = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(both.status).toBe(202);
+      expect(calls.length).toBe(2);
+      // End and next look: once the program exists, the state shows the sign-in step by itself.
+      copyFileSync(fake.binary, join(pkexecDir, "tailscale"));
+      chmodSync(join(pkexecDir, "tailscale"), 0o755);
+      calls[1].child.emit("close", 0);
+      await until(async () => {
+        const row = await state();
+        return row.install?.state === "ready" && row.missing?.code === "login" ? row : undefined;
+      }, 4_000);
+      current = await state();
+      expect(current.install).toMatchObject({ state: "ready", kind: "tailscale" });
+      expect(current.missing).toMatchObject({ code: "login" });
+
+      // M2 through the route: the click starts the login, reads the link and follows the state.
+      const login = await mainFetch("POST", "/remote/login", {});
+      expect(login.status, login.text).toBe(200);
+      expect(login.body).toEqual({ link: "https://login.tailscale.com/a/m5-login" });
+      process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+      await until(async () => {
+        const row = await state();
+        return row.missing === null ? row : undefined;
+      }, 4_000);
+
+      // Failure of each step names its own code.
+      rmSync(join(pkexecDir, "tailscale"));
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      const steps: Array<[number, string]> = [
+        [10, "no-curl"],
+        [11, "temp-folder"],
+        [12, "download-key"],
+        [13, "download-list"],
+        [14, "install-key"],
+        [15, "install-list"],
+        [16, "apt-update"],
+        [17, "package-install"],
+        [18, "service-enable"],
+        [19, "operator-set"],
+      ];
+      for (const [exit, code] of steps) {
+        const before = calls.length;
+        const asked = await mainJson("POST", "/remote/install", { accepted: true });
+        expect(asked.status, asked.text).toBe(202);
+        await until(async () => (calls.length === before + 1 ? true : undefined));
+        if (code === "operator-set") {
+          // A failure looks again too: with the program present the next step shows by itself.
+          copyFileSync(fake.binary, join(pkexecDir, "tailscale"));
+          chmodSync(join(pkexecDir, "tailscale"), 0o755);
+          process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin" });
+        }
+        calls.at(-1)!.child.emit("close", exit);
+        await until(async () => {
+          const row = await state();
+          return row.install?.state === "failed" && row.install?.code === code ? row : undefined;
+        }, 4_000);
+        const failed = (await state()).install;
+        if (code === "no-curl") {
+          expect(failed.manualCommand).toBe("sudo apt-get install -y curl");
+        }
+        if (code === "operator-set") {
+          await until(async () => {
+            const row = await state();
+            return row.missing?.code === "login" ? row : undefined;
+          }, 4_000);
+        }
+      }
+      // Changing the way drops the failure of the old one.
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "quick" })).status).toBe(200);
+      expect((await state()).install).toBeNull();
+      expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "" })).status).toBe(200);
+      rmSync(join(pkexecDir, "tailscale"));
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      expect((await state()).missing).toMatchObject({ code: "command", install: "tailscale" });
+
+      // Cancel before the authorization stops the waiting dialog at once.
+      const beforeCancel = calls.length;
+      expect((await mainJson("POST", "/remote/install", { accepted: true })).status).toBe(202);
+      await until(async () => (calls.length === beforeCancel + 1 ? true : undefined));
+      const cancelled = await mainJson("DELETE", "/remote/install");
+      expect(cancelled.status).toBe(200);
+      await until(async () => ((await state()).install === null ? true : undefined));
+      expect((await state()).missing).toMatchObject({ code: "command", install: "tailscale" });
+
+      // After the authorization the root command cannot be stopped; the job keeps its place until close.
+      expect((await mainJson("POST", "/remote/install", { accepted: true })).status).toBe(202);
+      await until(async () => (calls.length === beforeCancel + 2 ? true : undefined));
+      authorized = true;
+      await until(async () => ((await state()).install?.state === "installing" ? true : undefined), 4_000);
+      let cancelDone = false;
+      const pendingCancel = mainJson("DELETE", "/remote/install").then((answer) => {
+        cancelDone = true;
+        return answer;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(cancelDone).toBe(false);
+      // While the root process lives, the job keeps its place: a second plan is refused and a
+      // second request for the same one launches nothing.
+      const attempts = calls.length;
+      const same = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(same.status).toBe(202);
+      expect(same.body.install?.state).toBe("installing");
+      expect(calls.length).toBe(attempts);
+      expect(() => installer.start("remote-cloudflared-pacman")).toThrow(expect.objectContaining({ code: 409 }));
+      expect((await state()).install?.state).toBe("installing");
+      calls.at(-1)!.child.emit("close", 0);
+      const finished = await pendingCancel;
+      expect(finished.status).toBe(200);
+      expect(finished.body.install).toMatchObject({ state: "ready", kind: "tailscale" });
+    } finally {
+      authorized = false;
+      process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+      delete process.env.FAKE_UP_URL;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      entryPort = 0;
       await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
     }
   });

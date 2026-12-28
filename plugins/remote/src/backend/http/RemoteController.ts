@@ -18,7 +18,7 @@ import {
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import type { RemoteQrView, RemoteState } from "../../shared/contracts.js";
+import type { RemoteQrView, RemoteSignInView, RemoteState } from "../../shared/contracts.js";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
 import { RemoteService } from "../services/RemoteService.js";
 
@@ -177,6 +177,18 @@ export class RemoteController {
   @Delete("install")
   cancelInstall(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
     return this.shown(this.service().cancelInstall(this.context), headers);
+  }
+
+  /** Starts the Tailscale login and answers the official sign-in link `tailscale up` printed, when it came. */
+  @Post("login")
+  @HttpCode(200)
+  async startSignIn(
+    @Headers() headers: ApprovalAccessHeaders = {},
+    @Res({ passthrough: true }) response?: HeaderWriter
+  ): Promise<RemoteSignInView> {
+    await requireApproval(headers);
+    response?.setHeader("cache-control", "no-store");
+    return this.service().startSignIn(this.context);
   }
 
   /** Admits or denies a waiting request to enter. */

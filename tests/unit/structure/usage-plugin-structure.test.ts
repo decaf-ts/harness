@@ -104,7 +104,7 @@ describe("usage plugin structure", () => {
       expect(source).toContain(`selector: "ngx-decaf-harness-usage-${name}"`);
       expect(entry).toContain(`export { ${type} } from "./components/${name}/${name}.component";`);
     }
-    expect(files(join(SRC, "ui")).filter((file) => !isStory(file) && file !== "ui/layout/UsageLayoutModel.ts" && /harness|usage|page/i.test(file.slice(3)))).toEqual([]);
+    expect(files(join(SRC, "ui")).filter((file) => !isStory(file) && /harness|usage|page/i.test(file.slice(3)))).toEqual([]);
   });
 
   it("C48 uses the library and the tokens", () => {

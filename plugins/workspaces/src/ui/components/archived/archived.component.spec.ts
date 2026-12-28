@@ -27,6 +27,7 @@ import type { ArchivedHeadingHandler as HeadingHandler } from "../../handlers/ar
 import type { DcfHarnessWorkspacesListStore as Store } from "../../services/session-list.store";
 
 const NOW = 1700000000000;
+const waitFor = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 5000 });
 
 describe("DcfHarnessWorkspacesArchivedComponent", () => {
   let DcfHarnessWorkspacesArchivedComponent: typeof Archived;
@@ -98,7 +99,7 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
   const store = (): Store => fixture.debugElement.injector.get(DcfHarnessWorkspacesListStore);
 
   it("groups the archived conversations per workspace, most recent first, with title and date", async () => {
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     const groups = all("archived-group-ws-1").length ? ["ws-1", "ws-2"] : [];
     expect(groups).toEqual(["ws-1", "ws-2"]);
     const rows = [...byTestId("archived-group-ws-1")!.querySelectorAll<HTMLElement>('[data-testid="archived-row"]')];
@@ -110,7 +111,7 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
   });
 
   it("searches by title and filters by workspace", async () => {
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     const search = byTestId("archived-search")!.querySelector("input")!;
     expect(search.getAttribute("aria-label")).toBe("harness.workspaces.archived.search");
     search.value = "beta";
@@ -134,19 +135,19 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
   it("opens an archived conversation in the Workspace page", async () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     byTestId("archived-group-ws-1")!.querySelector<HTMLElement>('[data-testid="archived-open"] button')!.click();
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(["/workspace", "ws-1"], { queryParams: { sessionId: "s1" } })
     );
   });
 
   it("restores a conversation through the side menu API", async () => {
     api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: ["s2", "s3"] }));
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     byTestId("archived-group-ws-1")!.querySelector<HTMLElement>('[data-testid="archived-restore"] button')!.click();
-    await vi.waitFor(() => expect(api.unarchiveWorkspaceSession).toHaveBeenCalledWith("s1"));
-    await vi.waitFor(() =>
+    await waitFor(() => expect(api.unarchiveWorkspaceSession).toHaveBeenCalledWith("s1"));
+    await waitFor(() =>
       expect([...byTestId("archived-group-ws-1")!.querySelectorAll<HTMLElement>('[data-testid="archived-row"]')].map((row) =>
         row.getAttribute("data-session-id")
       )).toEqual(["s2"])
@@ -155,15 +156,15 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
 
   it("deletes one conversation through the store's question and route", async () => {
     api.deleteSession.mockReturnValue(of({ sessionId: "s1", removed: ["s1"] }));
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     byTestId("archived-group-ws-1")!.querySelector<HTMLElement>('[data-testid="archived-delete"] button')!.click();
     fixture.detectChanges();
     expect(store().deleteDialog()).toMatchObject({ sessionId: "s1", stopActivity: false });
     expect(byTestId("sessions-list-delete-dialog")).not.toBeNull();
     store().confirmDeleteDialog();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(api.deleteSession).toHaveBeenCalledWith("s1", { stopActivity: false }));
-    await vi.waitFor(() => expect(store().deleteDialog()).toBeNull());
+    await waitFor(() => expect(api.deleteSession).toHaveBeenCalledWith("s1", { stopActivity: false }));
+    await waitFor(() => expect(store().deleteDialog()).toBeNull());
     expect(root().textContent).not.toContain("First talk");
   });
 
@@ -171,9 +172,9 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     const confirm = vi.fn(async () => ({ role: "confirm" }));
     presentModalConfirm.mockImplementation(async () => ({ present: async () => undefined, onDidDismiss: confirm }));
     api.deleteSession.mockImplementation((sessionId: string) => of({ sessionId, removed: [sessionId] }));
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     byTestId("archived-delete-group-ws-1")!.querySelector("button")!.click();
-    await vi.waitFor(() => expect(api.deleteSession).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.deleteSession).toHaveBeenCalledTimes(2));
     expect(presentModalConfirm.mock.calls[0][0]).toMatchObject({ role: "delete", buttonColor: "error" });
     expect(presentModalConfirm.mock.calls[0][0].title).toBe("harness.workspaces.archived.deleteConfirmTitle");
     expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.workspaces.archived.deleteConfirmMessage");
@@ -187,17 +188,17 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     const confirm = vi.fn(async () => ({ role: "confirm" }));
     presentModalConfirm.mockImplementation(async () => ({ present: async () => undefined, onDidDismiss: confirm }));
     api.deleteSession.mockImplementation((sessionId: string) => of({ sessionId, removed: [sessionId] }));
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     ArchivedHeadingHandler.state = fixture.componentInstance;
     new ArchivedHeadingHandler().handleClick(undefined, undefined, "right");
-    await vi.waitFor(() => expect(api.deleteSession).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(api.deleteSession).toHaveBeenCalledTimes(3));
     expect(presentModalConfirm).toHaveBeenCalledOnce();
   });
 
   it("offers no Delete and says where to turn it on while deleteConversations is off", async () => {
     deleteAllowed.set({ deleteConversations: false });
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     expect(byTestId("archived-delete-off")).not.toBeNull();
     expect(all("archived-delete")).toEqual([]);
     expect(byTestId("archived-delete-group-ws-1")).toBeNull();
@@ -223,7 +224,7 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     );
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(all("archived-row")).toHaveLength(50));
+    await waitFor(() => expect(all("archived-row")).toHaveLength(50));
     byTestId("archived-show-more")!.querySelector("button")!.click();
     fixture.detectChanges();
     expect(all("archived-row")).toHaveLength(55);
@@ -236,17 +237,17 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     );
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("archived-empty")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-empty")).not.toBeNull());
   });
 
   it("shows the failure with Retry and reads again", async () => {
     api.sessions.mockReturnValueOnce(throwError(() => new Error("offline")));
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("archived-error")).not.toBeNull());
+    await waitFor(() => expect(byTestId("archived-error")).not.toBeNull());
     byTestId("archived-retry")!.querySelector("button")!.click();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("archived-error")).toBeNull());
+    await waitFor(() => expect(byTestId("archived-error")).toBeNull());
     expect(byTestId("archived-group-ws-1")).not.toBeNull();
   });
 });

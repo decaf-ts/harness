@@ -81,6 +81,7 @@ export interface RemoteDownloadView {
     | "verifying"
     | "extracting"
     | "authorizing"
+    | "installing"
     | "ready"
     | "failed";
   readonly progress: number;
@@ -97,12 +98,20 @@ export interface RemoteInstallView {
     | "verifying"
     | "extracting"
     | "authorizing"
+    | "installing"
     | "ready"
     | "failed";
   /** Share of the download received, 0 to 1; 1 when the install ended ready. */
   readonly progress: number;
   /** Why the install failed, when it did; never text of a process. */
   readonly code?: string;
+  /** Command a person can run by hand when the failure names one (for example no curl). */
+  readonly manualCommand?: string;
+}
+
+/** What starting the Tailscale login answers: the official sign-in link it printed, when it came. */
+export interface RemoteSignInView {
+  readonly link?: string;
 }
 
 /** The state the screen reads from `GET /remote/state`; never a secret. */

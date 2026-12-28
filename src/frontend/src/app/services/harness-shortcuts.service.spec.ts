@@ -1,0 +1,145 @@
+/**
+ * @module app/services/harness-shortcuts.service.spec
+ * @summary The shortcuts registry: a changed key works and the old one does not, a conflict is
+ * refused with the other action, and a plugin that turns off takes its shortcuts away.
+ */
+import { Component } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { provideTranslateService } from "@ngx-translate/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HARNESS_SHORTCUTS, shortcutDefaults, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
+import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessShortcutsService } from "./harness-shortcuts.service";
+
+@Component({ selector: "test-shortcuts-host", standalone: true, template: "" })
+class ShortcutsHost {}
+
+const press = (init: KeyboardEventInit): KeyboardEvent =>
+  new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+
+describe("HarnessShortcutsService", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    setActivePlugins(null);
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    setActivePlugins(null);
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  function setup(): HarnessShortcutsService {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    return TestBed.inject(HarnessShortcutsService);
+  }
+
+  async function ready(service: HarnessShortcutsService, id: string, binding: { code: string; modifiers: ("control" | "alt")[] }): Promise<void> {
+    await vi.waitFor(async () => {
+      const result = await service.change(id, binding);
+      expect(result.ok).toBe(true);
+    });
+  }
+
+  it("a changed key works and the old one does not", async () => {
+    const service = setup();
+    const run = vi.fn();
+    const dispose = service.register({
+      id: "test.one",
+      title: "shortcuts.actions.filesOpen",
+      group: "shortcuts.groups.files",
+      defaults: shortcutDefaults("KeyP", ["primary"]),
+      run,
+    });
+    await vi.waitFor(() => expect(service.rows().some((row) => row.id === "test.one")).toBe(true));
+    await ready(service, "test.one", { code: "KeyM", modifiers: ["control", "alt"] });
+
+    window.dispatchEvent(press({ code: "KeyP", key: "p", ctrlKey: true }));
+    expect(run).not.toHaveBeenCalled();
+    window.dispatchEvent(press({ code: "KeyM", key: "m", ctrlKey: true, altKey: true }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(service.rows().find((row) => row.id === "test.one")?.modified).toBe(true);
+    const reset = await service.reset("test.one");
+    expect(reset.ok).toBe(true);
+    dispose();
+  });
+
+  it("refuses a conflicting key with the id and name of the other action", async () => {
+    const service = setup();
+    service.register({
+      id: "test.a",
+      title: "shortcuts.actions.filesOpen",
+      group: "shortcuts.groups.files",
+      defaults: shortcutDefaults("KeyP", ["primary"]),
+      run: vi.fn(),
+    });
+    service.register({
+      id: "test.b",
+      title: "shortcuts.actions.workspaceSearch",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyK", ["primary"]),
+      run: vi.fn(),
+    });
+    await vi.waitFor(() => expect(service.rows()).toHaveLength(2));
+    // Wait for the stored snapshot to be ready before editing.
+    await vi.waitFor(async () => {
+      const probe = await service.change("test.a", { code: "KeyP", modifiers: ["control"] });
+      if (!probe.ok) throw new Error("not ready");
+    }).catch(() => undefined);
+    await service.reset("test.a");
+    const result = await service.change("test.a", { code: "KeyK", modifiers: ["control"] });
+    expect(result.ok).toBe(false);
+    expect(result.conflicts).toEqual(["test.b"]);
+    const other = service.rows().find((row) => row.id === "test.b")!;
+    expect(other.title).toBe("shortcuts.actions.workspaceSearch");
+    expect(service.rows().find((row) => row.id === "test.a")?.modified).toBe(false);
+  });
+
+  it("a plugin off takes its shortcuts away and they do nothing", async () => {
+    const run = vi.fn();
+    const plugin = {
+      id: "fake",
+      panels: [],
+      providers: [],
+      texts: {},
+      connection: { own: false },
+      shortcuts: [
+        {
+          id: "fake.do",
+          title: "shortcuts.actions.filesOpen",
+          group: "shortcuts.groups.files",
+          defaults: shortcutDefaults("KeyL", ["primary", "alt"]),
+          run,
+        },
+      ],
+      start() {},
+    } as unknown as HarnessPlugin;
+    TestBed.configureTestingModule({
+      imports: [ShortcutsHost],
+      providers: [
+        provideTranslateService(),
+        provideHarnessPlugins([plugin]),
+        { provide: HARNESS_SHORTCUTS, useExisting: HarnessShortcutsService },
+      ],
+    });
+    setActivePlugins(["fake"]);
+    TestBed.createComponent(ShortcutsHost);
+    TestBed.tick();
+    const service = TestBed.inject(HarnessShortcutsService);
+    await vi.waitFor(() => expect(service.rows().some((row) => row.id === "fake.do")).toBe(true));
+    await vi.waitFor(async () => {
+      const probe = await service.change("fake.do", { code: "KeyL", modifiers: ["control", "alt"] });
+      if (!probe.ok) throw new Error("not ready");
+    }).catch(() => undefined);
+    window.dispatchEvent(press({ code: "KeyL", key: "l", ctrlKey: true, altKey: true }));
+    expect(run).toHaveBeenCalledOnce();
+
+    setActivePlugins([]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.rows().some((row) => row.id === "fake.do")).toBe(false));
+    window.dispatchEvent(press({ code: "KeyL", key: "l", ctrlKey: true, altKey: true }));
+    expect(run).toHaveBeenCalledOnce();
+  });
+});

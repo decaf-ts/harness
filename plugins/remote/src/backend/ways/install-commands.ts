@@ -8,20 +8,27 @@
 import { accessSync, constants } from "node:fs";
 import { userInfo } from "node:os";
 import { delimiter, join } from "node:path";
+import {
+  INSTALL_CODENAME,
+  installSystemFacts,
+  type InstallSystemFamily,
+} from "@decaf-ts/harness-plugin-sdk/utils";
+
+export { INSTALL_CODENAME };
 
 /** What can be installed from the missing alert. */
 export type RemoteInstallKind = "tailscale" | "cloudflared";
 
 /** The system families the table knows. */
-export type InstallFamily = "debian" | "fedora" | "arch" | "macos" | "windows" | "other";
+export type InstallFamily = InstallSystemFamily | "macos" | "windows";
 
 /** The facts of this computer the commands and scripts are chosen from. */
 export interface InstallSystem {
   readonly platform: NodeJS.Platform;
   readonly family: InstallFamily;
   /** `/etc/os-release` ID, when it is ubuntu or debian; empty otherwise. */
-  readonly distro: string;
-  /** `/etc/os-release` codename, lower case letters only when valid; else empty. */
+  readonly distro: "ubuntu" | "debian" | "";
+  /** `/etc/os-release` codename (`UBUNTU_CODENAME` first), lower case letters only when valid; else empty. */
   readonly codename: string;
   /** Login name of the user of the server process, when valid; else empty. */
   readonly user: string;
@@ -42,8 +49,6 @@ export type InstallChoice =
 
 /** A login name a root script may carry. */
 export const INSTALL_USER = /^[a-z_][a-z0-9_-]*$/;
-/** A codename a repository address may carry. */
-export const INSTALL_CODENAME = /^[a-z]+$/;
 
 /** Ids of the privileged script plans the remote control registers with the core installer. */
 export const REMOTE_INSTALL_PLANS = [
@@ -54,23 +59,10 @@ export const REMOTE_INSTALL_PLANS = [
   { id: "remote-cloudflared-pacman", script: "cloudflared-pacman" },
 ] as const;
 
-function field(osRelease: string, name: string): string {
-  return new RegExp(`^${name}=["']?([^"'\\n]*)`, "m").exec(osRelease)?.[1]?.toLowerCase().trim() ?? "";
-}
-
-function familyOf(platform: NodeJS.Platform, osRelease: string): InstallFamily {
-  if (platform === "darwin") return "macos";
-  if (platform === "win32") return "windows";
-  if (platform !== "linux") return "other";
-  const families = `${field(osRelease, "ID")} ${field(osRelease, "ID_LIKE")}`.split(/\s+/).filter(Boolean);
-  if (families.some((name) => ["debian", "ubuntu"].includes(name))) return "debian";
-  if (families.some((name) => ["fedora", "rhel", "centos"].includes(name))) return "fedora";
-  if (families.includes("arch")) return "arch";
-  return "other";
-}
-
 /**
  * @description The system facts of one `/etc/os-release` text
+ * @summary Platform decides macOS and Windows; on Linux the core's `installSystemFacts` owns the
+ * family, Tailscale repository distribution and codename (`UBUNTU_CODENAME` first).
  * @param {string} osRelease - contents of `/etc/os-release`.
  * @param {Object} [options] - platform and user; this process's by default.
  * @return {InstallSystem} the validated facts of the system.
@@ -81,10 +73,9 @@ export function readInstallSystem(
   options: { platform?: NodeJS.Platform; user?: string } = {}
 ): InstallSystem {
   const platform = options.platform ?? process.platform;
-  const id = field(osRelease, "ID");
-  const distro = ["ubuntu", "debian"].includes(id) ? id : "";
-  const rawCodename = field(osRelease, "VERSION_CODENAME") || field(osRelease, "UBUNTU_CODENAME");
-  const codename = INSTALL_CODENAME.test(rawCodename) ? rawCodename : "";
+  const facts = installSystemFacts(osRelease);
+  const family: InstallFamily =
+    platform === "darwin" ? "macos" : platform === "win32" ? "windows" : platform === "linux" ? facts.family : "other";
   let name = options.user;
   if (name === undefined) {
     try {
@@ -94,7 +85,13 @@ export function readInstallSystem(
     }
   }
   const user = INSTALL_USER.test(name ?? "") ? (name as string) : "";
-  return { platform, family: familyOf(platform, osRelease), distro, codename, user };
+  return {
+    platform,
+    family,
+    distro: platform === "linux" ? facts.distro : "",
+    codename: platform === "linux" ? facts.codename : "",
+    user,
+  };
 }
 
 /**
@@ -141,7 +138,8 @@ export const INSTALL_COMMANDS: Readonly<
   Record<RemoteInstallKind, Partial<Record<InstallFamily, string>>>
 > = {
   tailscale: {
-    debian: "curl -fsSL https://tailscale.com/install.sh | sh",
+    debian:
+      "if command -v curl >/dev/null 2>&1; then curl -fsSL https://tailscale.com/install.sh; else wget -qO- https://tailscale.com/install.sh; fi | sh",
     fedora: "sudo dnf install -y tailscale && sudo systemctl enable --now tailscaled",
     arch: "sudo pacman -S --needed tailscale && sudo systemctl enable --now tailscaled",
     macos: "brew install --cask tailscale-app",
@@ -157,24 +155,15 @@ export const INSTALL_COMMANDS: Readonly<
 /**
  * @description The command that installs one kind on a system
  * @summary Debian and Fedora have no cloudflared command of ours: our own download with its
- * hash is the way, and the command is shown only when that download failed.
+ * hash is the way, and when it fails the alert offers the link only. RHEL and its derivatives
+ * have the link only as well.
  * @param {RemoteInstallKind} kind - what to install.
  * @param {InstallSystem} system - facts of the system.
- * @param {{ downloadFailed?: boolean; releaseUrl?: string }} [options] - fallback of a failed cloudflared download.
  * @return {string | undefined} the command, or undefined when the system has none (link only).
  * @function installCommand
  */
-export function installCommand(
-  kind: RemoteInstallKind,
-  system: InstallSystem,
-  options: { downloadFailed?: boolean; releaseUrl?: string } = {}
-): string | undefined {
-  const command = INSTALL_COMMANDS[kind][system.family];
-  if (command) return command;
-  if (kind === "cloudflared" && options.downloadFailed && options.releaseUrl) {
-    return `curl -fsSL ${options.releaseUrl} -o cloudflared && chmod +x ./cloudflared`;
-  }
-  return undefined;
+export function installCommand(kind: RemoteInstallKind, system: InstallSystem): string | undefined {
+  return INSTALL_COMMANDS[kind][system.family];
 }
 
 /**
@@ -209,6 +198,7 @@ export function installChoice(
     if (system.family === "arch") {
       return { kind: "script", planId: "remote-tailscale-pacman", script: "tailscale-pacman" };
     }
+    // RHEL and CentOS install only by hand: the official page or the link, never this Install.
     return undefined;
   }
   if (system.family === "arch") {

@@ -26,7 +26,7 @@ export class UsagePlugin extends HarnessPlugin {
       title: "settings.menu.usage",
       order: 10,
       group: "data" as const,
-      layout: () => import("./layout/UsageLayoutModel").then((m) => m.UsageLayoutModel),
+      layout: () => import("./layout/SettingsLayoutModel").then((m) => m.UsageLayoutModel),
     },
   ];
 

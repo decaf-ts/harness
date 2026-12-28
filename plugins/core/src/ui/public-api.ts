@@ -204,3 +204,5 @@ export {
   sessionActivityViews,
 } from "./undrawn/session-activities/session-activities-model";
 export type { HarnessSessionActivitySection, HarnessSessionActivityView } from "./undrawn/session-activities/session-activities-model";
+export { DcfHarnessShortcutsComponent } from "./components/shortcuts/shortcuts.component";
+export { ShortcutsLayoutModel } from "./layout/ShortcutsLayoutModel";

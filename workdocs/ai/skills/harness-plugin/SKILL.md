@@ -96,7 +96,7 @@ export class TerminalPlugin extends HarnessPlugin {
 |:--|:--|
 | `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
 | `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
-| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section, and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section (`settingsGroup`, `sections`), `shortcuts` (its keyboard shortcuts, declared here and registered through `HARNESS_SHORTCUTS` of `@decaf-ts/harness-core/ui/common` while the plugin is on), and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
 | `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 

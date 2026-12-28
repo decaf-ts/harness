@@ -12,7 +12,7 @@
 /**
  * @description Tailwind class slots rendered by the harness workspace sessions list.
  * @summary Colours come from the palette (`gray-*`, `white`, `primary-*`, `warning-*`,
- * `success-*`); muted text uses `text-[var(--dcf-harness-fg-muted)]`. The root carries only the
+ * `success-*`); muted text of the side menu uses `text-[var(--dcf-menu-muted)]`. The root carries only the
  * non-BEM `dcf-harness-sessions-list` hook; tests select through roles and `data-testid`s.
  * @property {string} root - Root hook and column layout.
  * @property {string} header - Scoped header row (34 px, padding, gap, radius).
@@ -78,7 +78,7 @@ export const harnessWorkspacesListTheme = {
     'inline-flex size-7 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   iconButtonCompact:
     'inline-flex size-6 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
-  empty: 'm-0 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
+  empty: 'm-0 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-menu-muted)]',
   list: 'flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto pb-4 [scrollbar-gutter:stable]',
   group: 'flex flex-col gap-[2px] pb-1',
   groupHeader:
@@ -86,11 +86,11 @@ export const harnessWorkspacesListTheme = {
   groupActions: 'relative flex shrink-0 items-center gap-1',
   archivedEmpty: 'flex flex-col items-center gap-2 px-4 py-8 text-center',
   archivedEmptyIcon: 'flex size-10 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)]',
-  archivedEmptyText: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
+  archivedEmptyText: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-menu-muted)]',
   archivedEmptyAction:
     'cursor-pointer bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  searchEmpty: 'm-0 px-3 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
-  searchStatus: 'm-0 px-3 py-2.5 text-xs text-[var(--dcf-harness-fg-muted)]',
-  state: 'flex flex-1 items-center justify-center gap-2 p-4 text-sm text-[var(--dcf-harness-fg-muted)]',
+  searchEmpty: 'm-0 px-3 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-menu-muted)]',
+  searchStatus: 'm-0 px-3 py-2.5 text-xs text-[var(--dcf-menu-muted)]',
+  state: 'flex flex-1 items-center justify-center gap-2 p-4 text-sm text-[var(--dcf-menu-muted)]',
   emptyState: 'border-0 bg-transparent p-2 shadow-none',
 } as const satisfies IHarnessWorkspacesListTheme;

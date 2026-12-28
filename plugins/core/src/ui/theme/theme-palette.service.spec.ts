@@ -420,6 +420,7 @@ describe("ThemePaletteService", () => {
     const styles = (name: string): string =>
       readFileSync(resolve(process.cwd(), `../../plugins/core/src/ui/styles/${name}.css`), "utf8");
     expect(styles("variables")).toContain("--dcf-menu-text: var(--dcf-harness-color-menu-text, var(--dcf-harness-fg));");
+    expect(styles("variables")).toContain("--dcf-menu-muted: var(--dcf-harness-color-menu-muted, var(--dcf-harness-fg-muted));");
     const css = styles("tokens");
     const dark = css.indexOf("\n.dcf-palette-dark");
     for (const block of [css.slice(0, dark), css.slice(dark)]) {
@@ -428,6 +429,35 @@ describe("ThemePaletteService", () => {
       const [L, chroma, hue] = sidebar.slice(1).map(Number);
       const turn = (hue * Math.PI) / 180;
       expect(restingContrast(oklab(fg), [L, chroma * Math.cos(turn), chroma * Math.sin(turn)])).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(modes)("$name: the side menu muted text is readable", ({ page, palette }) => {
+    const tokens = rule(buildPaletteStylesheet(), page);
+    expect(tokens["--dcf-harness-color-menu-muted"], "--dcf-harness-color-menu-muted").toBeTruthy();
+    expect(
+      contrast(tokens["--dcf-harness-color-menu-muted"], palette.sidebar),
+      "menu muted"
+    ).toBeGreaterThanOrEqual(4.6);
+  });
+
+  it("the side menu muted text is readable in the default theme, read from tokens.css", () => {
+    const css = readFileSync(resolve(process.cwd(), "../../plugins/core/src/ui/styles/tokens.css"), "utf8");
+    const dark = css.indexOf("\n.dcf-palette-dark");
+    const oklchLab = (value: string): Lab => {
+      const match = /oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)/.exec(value)!;
+      const [L, C, hue] = [Number(match[1]), Number(match[2]), Number(match[3])];
+      const turn = (hue * Math.PI) / 180;
+      return [L, C * Math.cos(turn), C * Math.sin(turn)];
+    };
+    const ratio = (a: number, b: number): number => {
+      const [low, high] = [a, b].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+    for (const block of [css.slice(0, dark), css.slice(dark)]) {
+      const muted = /\n {2}--dcf-harness-fg-muted:\s*([^;]+);/.exec(block)![1].trim();
+      const sidebar = /\n {2}--dcf-harness-color-bg-sidebar:\s*([^;]+);/.exec(block)![1].trim();
+      expect(ratio(luminanceOfLab(oklchLab(muted)), luminanceOfLab(oklchLab(sidebar)))).toBeGreaterThanOrEqual(4.5);
     }
   });
 

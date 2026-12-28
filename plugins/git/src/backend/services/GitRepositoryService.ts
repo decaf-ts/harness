@@ -6,6 +6,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   GIT_FILE_MAX_BYTES,
   GIT_STATUS_LIMIT,
+  GIT_WORKTREE_BRANCH_PREFIX,
   gitMarkCode,
   isGitHash,
   isGitRevision,
@@ -39,6 +40,7 @@ import {
 import {
   blameArgv,
   branchNamesArgv,
+  branchOwnCommitsArgv,
   cherryPickArgv,
   commitArgv,
   commitDiffArgv,
@@ -64,6 +66,7 @@ import {
   stagedRenamesArgv,
   statusPorcelainArgv,
   statusPorcelainZArgv,
+  unheldCommitsArgv,
   upstreamArgv,
 } from "../git-parsers.js";
 import {
@@ -1094,6 +1097,21 @@ export class GitRepositoryService extends Service {
             result.exitCode === 0 ? parsePorcelainZ(result.stdout).length : 0
           )
           .catch(() => 0),
+        ownCommits:
+          index === 0
+            ? 0
+            : await this.gitRunner
+                .run(
+                  entry.branch.startsWith(GIT_WORKTREE_BRANCH_PREFIX)
+                    ? branchOwnCommitsArgv(entry.branch)
+                    : unheldCommitsArgv(entry.head),
+                  target.checkoutRoot,
+                  { read: true, signal: options.signal }
+                )
+                .then((result) =>
+                  result.exitCode === 0 ? Number(result.stdout.trim()) || 0 : 0
+                )
+                .catch(() => 0),
       }))
     );
     rows.sort((left, right) => Number(right.current) - Number(left.current));

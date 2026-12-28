@@ -274,3 +274,4 @@ export { DcfHarnessChatCodeBlockComponent } from "./components/code-block/code-b
 export { HARNESS_DESKTOP_GLOBAL, isDesktopApplication } from "./helpers/desktop";
 export { menuFooterActions, registerMenuFooterAction } from "./plugin/menu-footer.registry";
 export type { IMenuFooterAction } from "./plugin/menu-footer.registry";
+export * from "./shortcuts";

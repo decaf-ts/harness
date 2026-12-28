@@ -42,6 +42,8 @@ export interface ExternalInstallerOptions {
   readonly osRelease?: () => Promise<string>;
   /** User of the process of the server, carried by the privileged scripts; tests give a fake. */
   readonly user?: string;
+  /** Whether the privileged process of an id belongs to root (dialog closed); tests give a fake. */
+  readonly authorized?: (pid: number) => boolean;
 }
 
 interface Job {
@@ -314,12 +316,13 @@ export class ExternalInstallerService extends Service implements ExternalInstall
     let argv: string[] | undefined;
     let running = false;
     const fail = (code: InstallErrorCode): void => {
-      entry.last = {
-        id,
-        state: "failed",
-        code,
-        ...(argv && !("script" in plan) && { manualCommand: `sudo ${argv.join(" ")}` }),
-      };
+      const manual =
+        code === "no-curl"
+          ? "sudo apt-get install -y curl"
+          : argv && !("script" in plan)
+            ? `sudo ${argv.join(" ")}`
+            : undefined;
+      entry.last = { id, state: "failed", code, ...(manual ? { manualCommand: manual } : {}) };
     };
     try {
       const platform = this.options.platform ?? process.platform;
@@ -345,10 +348,19 @@ export class ExternalInstallerService extends Service implements ExternalInstall
         return;
       }
       if (!argv) return fail("unsupported");
-      const run = runPrivileged(argv, this.options.spawn);
+      const run = runPrivileged(
+        argv,
+        this.options.spawn,
+        this.options.authorized ? { authorized: this.options.authorized } : {}
+      );
       running = true;
-      // The slot is free only once the process is gone: root cannot be signalled.
+      // The slot and the job are free only once the process is gone: root cannot be signalled.
       void run.closed.then(() => (this.privileged = undefined));
+      void run.authorized.then(() => {
+        if (entry.job === job && entry.last?.state === "authorizing") {
+          entry.last = { id, state: "installing" };
+        }
+      });
       job.abort.signal.addEventListener("abort", run.stop, { once: true });
       const code = await run.outcome;
       if (code === "cancelled") entry.last = { id, state: "absent", code };
@@ -362,6 +374,8 @@ export class ExternalInstallerService extends Service implements ExternalInstall
         if (verified) entry.last = { id, state: "ready" };
         else fail("verify");
       }
+      // A timed-out root command keeps its job and its place until the process closes.
+      if (running) await run.closed;
     } catch {
       fail("failed");
     } finally {

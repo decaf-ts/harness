@@ -2481,7 +2481,12 @@ export class DcfHarnessConversationService {
   /** What the session does now, or `null` when the server does not tell. */
   private async sessionNow(sessionId: string): Promise<SessionActivity | null> {
     try {
-      const { running, pendingMessages } = await this.workspaces.readSession(sessionId);
+      const session = await this.workspaces.readSession(sessionId);
+      const { running, pendingMessages, title } = session;
+      // The tab of a conversation opened by its address takes the title the session answers.
+      if (typeof title === 'string' && title && this.workspaces.openTabs().some((tab) => tab.sessionId === sessionId)) {
+        this.workspaces.addTab({ sessionId, title });
+      }
       return typeof running === 'boolean' ? { running, pendingMessages: pendingMessages ?? [] } : null;
     } catch {
       return null;

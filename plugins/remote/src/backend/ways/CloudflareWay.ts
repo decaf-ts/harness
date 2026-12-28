@@ -141,6 +141,7 @@ export interface RemoteInstallStateLike {
     | "verifying"
     | "extracting"
     | "authorizing"
+    | "installing"
     | "ready"
     | "failed";
   readonly progress?: number;
@@ -154,6 +155,16 @@ export interface RemoteInstallStateLike {
     | "declined"
     | "unavailable"
     | "cancelled"
+    | "no-curl"
+    | "temp-folder"
+    | "download-key"
+    | "download-list"
+    | "install-key"
+    | "install-list"
+    | "apt-update"
+    | "package-install"
+    | "service-enable"
+    | "operator-set"
     | "failed";
   readonly manualCommand?: string;
 }
@@ -261,19 +272,10 @@ export interface CloudflareWayOptions {
   readonly websocketSupport?: () => string | undefined;
 }
 
-function baseMissingProgram(platform: NodeJS.Platform): RemoteMissing {
-  if (platform === "darwin") {
-    return {
-      code: "program",
-      message: "cloudflared is not installed.",
-      instruction: CLOUDFLARED_MAC_INSTRUCTION,
-      link: CLOUDFLARED_DOWNLOAD_PAGE,
-    };
-  }
+function baseMissingProgram(): RemoteMissing {
   return {
     code: "program",
     message: "cloudflared is not installed.",
-    instruction: `Download cloudflared from ${CLOUDFLARED_DOWNLOAD_PAGE}`,
     link: CLOUDFLARED_DOWNLOAD_PAGE,
   };
 }
@@ -379,7 +381,7 @@ export class CloudflareWay implements ConnectionWay {
   }
 
   private async programMissing(): Promise<RemoteMissing> {
-    const base = baseMissingProgram(this.platform);
+    const base = baseMissingProgram();
     const system = await detectInstallSystem({
       platform: this.platform,
       ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
@@ -393,7 +395,9 @@ export class CloudflareWay implements ConnectionWay {
     });
     return {
       ...base,
-      ...(command ? { command } : {}),
+      ...(command
+        ? { command }
+        : { instruction: `Download cloudflared from ${CLOUDFLARED_DOWNLOAD_PAGE}` }),
       ...(install ? { install: "cloudflared" as const } : {}),
     };
   }
