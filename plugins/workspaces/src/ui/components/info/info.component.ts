@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/info/info.component
  * @description Icon of the session info in the top bar, and its floating box.
- * @summary Mounted in the `actions` region of `WorkspacePageModel`. Off until a conversation with a first message is
+ * @summary Mounted in the `actions` region of `WorkspacePage`. Off until a conversation with a first message is
  * open. The box is placed by `[dcfOverlayPanel]`; Escape, a click outside and the focus leaving it close it, as in the
  * popover of the generated UI. Another conversation draws new entries, so a late answer for the old one is dropped.
  */

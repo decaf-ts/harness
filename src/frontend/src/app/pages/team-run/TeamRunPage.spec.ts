@@ -1,5 +1,5 @@
 /**
- * @module app/pages/team-run/TeamRunPageModel.spec
+ * @module app/pages/team-run/TeamRunPage.spec
  * @description The approval question belongs to the screen that asked it: leaving the workflow canvas with its
  * question open and opening the team run keeps the question and its retry with the screen that asked them.
  */
@@ -62,7 +62,7 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   await settleFixture(fixture);
 }
 
-describe('TeamRunPageModel approval ownership', () => {
+describe('TeamRunPage approval ownership', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
   let transport: Record<string, ReturnType<typeof vi.fn>>;
   let updates: {

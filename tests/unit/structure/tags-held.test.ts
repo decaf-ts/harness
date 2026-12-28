@@ -280,7 +280,7 @@ describe("a component drawn by its tag is taken by its class", () => {
   });
 
   it("asks a file outside the core to use what it imports from it", () => {
-    const page = "src/frontend/src/app/pages/settings/SettingsPageModel.ts";
+    const page = "src/frontend/src/app/pages/settings/SettingsPage.ts";
     const source = readFileSync(join(ROOT, page), "utf8");
     const broken = source.replace(/(?<!import[^;]*)\bHarnessBrandingAssetRowComponent\b,?/g, "");
     expect(broken).not.toBe(source);

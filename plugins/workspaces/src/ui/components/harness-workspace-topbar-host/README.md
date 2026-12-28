@@ -1,6 +1,6 @@
 # HarnessWorkspaceTopbarHostComponent
 
-Host of the Workspace page `top` slot (`WorkspacePageModel`). It renders
+Host of the Workspace page `top` slot (`WorkspacePage`). It renders
 `ngx-decaf-harness-workspace-topbar` and projects every registered topbar action from the
 `workspaceTopbarEntries` signal registry after the new-session button.
 

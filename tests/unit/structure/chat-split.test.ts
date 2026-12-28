@@ -30,7 +30,7 @@ describe("the split of the chat", () => {
   });
 
   it("C34 the page mounts the workspace binding", () => {
-    const page = read("src/frontend/src/app/pages/workspace/WorkspacePageModel.ts");
+    const page = read("src/frontend/src/app/pages/workspace/WorkspacePage.ts");
     expect(page).toMatch(/@uislot\(DcfHarnessWorkspacesPanesComponent\)\s+override main!: string;/);
     const panes = read("plugins/workspaces/src/ui/components/panes/panes.component.ts");
     expect(panes).toMatch(/DcfHarnessWorkspacesChatComponent/);

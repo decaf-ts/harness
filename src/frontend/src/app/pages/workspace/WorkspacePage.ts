@@ -1,5 +1,5 @@
 /**
- * @module app/pages/workspace/WorkspacePageModel
+ * @module app/pages/workspace/WorkspacePage
  * @description Route model of the Workspace page.
  * @summary Rendered by the default lazy page through the route's `model` loader. Every part is declared with
  * `@uislot(Component)`: `main` is the page body the engine draws; the others are mounted by `PageSlotsService`
@@ -26,10 +26,10 @@ import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class WorkspacePageModel extends HarnessPageModel {
+export class WorkspacePage extends HarnessPageModel {
   static ngxProviders = [DcfHarnessWorkspacesPanesComponent];
 
-  constructor(args: ModelArg<WorkspacePageModel> = {}) {
+  constructor(args: ModelArg<WorkspacePage> = {}) {
     super(args);
   }
 

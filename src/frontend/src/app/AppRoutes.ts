@@ -35,8 +35,8 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "onboarding",
     model: () =>
-      import("./pages/onboarding/OnboardingPageModel").then(
-        (m) => m.OnboardingPageModel
+      import("./pages/onboarding/OnboardingPage").then(
+        (m) => m.OnboardingPage
       ),
     isCrud: false,
     showMenu: false,
@@ -48,7 +48,7 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "home",
     model: () =>
-      import("./pages/home/HomePageModel").then((m) => m.HomePageModel),
+      import("./pages/home/HomePage").then((m) => m.HomePage),
     isCrud: false,
     title: "menu.home",
     page: { fullscreen: true, card: "blank" },
@@ -68,8 +68,8 @@ export class AppRoutes {
     path: "workspace/:workspaceId",
     runGuardsAndResolvers: "paramsChange",
     model: () =>
-      import("./pages/workspace/WorkspacePageModel").then(
-        (m) => m.WorkspacePageModel
+      import("./pages/workspace/WorkspacePage").then(
+        (m) => m.WorkspacePage
       ),
     isCrud: false,
     title: "menu.workspace",
@@ -81,7 +81,7 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "usage",
     model: () =>
-      import("./pages/usage/UsagePageModel").then((m) => m.UsagePageModel),
+      import("./pages/usage/UsagePage").then((m) => m.UsagePage),
     isCrud: false,
     title: "harness.ai.usage.title",
     page: { fullscreen: true, card: "blank" },
@@ -92,8 +92,8 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "studio/team-run",
     model: () =>
-      import("./pages/team-run/TeamRunPageModel").then(
-        (m) => m.TeamRunPageModel
+      import("./pages/team-run/TeamRunPage").then(
+        (m) => m.TeamRunPage
       ),
     isCrud: false,
     title: "agents.run.title",
@@ -104,8 +104,8 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "studio/team-run/:runId",
     model: () =>
-      import("./pages/team-run/TeamRunPageModel").then(
-        (m) => m.TeamRunPageModel
+      import("./pages/team-run/TeamRunPage").then(
+        (m) => m.TeamRunPage
       ),
     isCrud: false,
     title: "agents.run.title",
@@ -116,8 +116,8 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "settings",
     model: () =>
-      import("./pages/settings/SettingsPageModel").then(
-        (m) => m.SettingsPageModel
+      import("./pages/settings/SettingsPage").then(
+        (m) => m.SettingsPage
       ),
     isCrud: false,
     title: "menu.settings",
@@ -128,8 +128,8 @@ export class AppRoutes {
   @uipage<DcfPageComponent>({
     path: "settings/:plugin",
     model: () =>
-      import("./pages/settings/SettingsPageModel").then(
-        (m) => m.SettingsPageModel
+      import("./pages/settings/SettingsPage").then(
+        (m) => m.SettingsPage
       ),
     isCrud: false,
     title: "menu.settings",

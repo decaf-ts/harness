@@ -1,5 +1,5 @@
 /**
- * @module app/pages/settings/SettingsPageModel
+ * @module app/pages/settings/SettingsPage
  * @description Route model of the Settings page.
  * @summary Rendered by the default lazy page through the route's `model` loader. Properties are
  * named after the shell positions: `left` binds the plugin menu (it publishes its items to the
@@ -15,7 +15,7 @@ import { DcfHarnessOnboardingRowComponent, HarnessBrandingAssetRowComponent } fr
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class SettingsPageModel extends HarnessPageModel {
+export class SettingsPage extends HarnessPageModel {
   static ngxProviders = [
     SettingsMenuComponent,
     DcfCheckboxComponent,
@@ -24,7 +24,7 @@ export class SettingsPageModel extends HarnessPageModel {
     DcfHarnessOnboardingRowComponent,
   ];
 
-  constructor(args: ModelArg<SettingsPageModel> = {}) {
+  constructor(args: ModelArg<SettingsPage> = {}) {
     super(args);
   }
 

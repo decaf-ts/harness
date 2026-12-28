@@ -1,5 +1,5 @@
 /**
- * @module app/pages/team-run/TeamRunPageModel
+ * @module app/pages/team-run/TeamRunPage
  * @description Route model of the Team run page.
  * @summary Rendered by the default lazy page through the route's `model` loader: the team-run screen of the
  * agents plugin in `main`. The screen draws its own title line. No guard: the screen asks the team of the
@@ -12,10 +12,10 @@ import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
 @uilayout("ngx-decaf-section", true, 1, { body: "blank", className: "mx-auto w-full max-w-[67rem] py-6" })
 @model()
-export class TeamRunPageModel extends HarnessPageModel {
+export class TeamRunPage extends HarnessPageModel {
   static ngxProviders = [DcfHarnessAgentsRunComponent];
 
-  constructor(args: ModelArg<TeamRunPageModel> = {}) {
+  constructor(args: ModelArg<TeamRunPage> = {}) {
     super(args);
   }
 

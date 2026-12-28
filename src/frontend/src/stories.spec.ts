@@ -64,7 +64,7 @@ import * as s57 from '../../../plugins/studio-workflows/src/ui/components/harnes
 import * as s58 from '../../../plugins/core/src/ui/components/harness-file-preview/harness-file-preview.stories';
 import * as s59 from '../../../plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session-page.stories';
 import * as s60 from '../../../plugins/workspaces/src/ui/undrawn/harness-workspaces-page/harness-workspaces-page.stories';
-import * as s61 from './app/pages/workspace/WorkspacePageModel.stories';
+import * as s61 from './app/pages/workspace/WorkspacePage.stories';
 import * as s62 from '../../../plugins/gen-ui/src/ui/components/file-tree/genui-file-tree.stories';
 import * as s63 from '../../../plugins/gen-ui/src/ui/components/icon/genui-icon.stories';
 import * as s64 from '../../../plugins/gen-ui/src/ui/components/popover/genui-popover.stories';
@@ -130,7 +130,7 @@ const FILES: Record<string, object> = {
   'plugins/core/src/ui/components/harness-file-preview/harness-file-preview.stories.ts': s58,
   'plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session-page.stories.ts': s59,
   'plugins/workspaces/src/ui/undrawn/harness-workspaces-page/harness-workspaces-page.stories.ts': s60,
-  'src/frontend/src/app/pages/workspace/WorkspacePageModel.stories.ts': s61,
+  'src/frontend/src/app/pages/workspace/WorkspacePage.stories.ts': s61,
   'plugins/gen-ui/src/ui/components/file-tree/genui-file-tree.stories.ts': s62,
   'plugins/gen-ui/src/ui/components/icon/genui-icon.stories.ts': s63,
   'plugins/gen-ui/src/ui/components/popover/genui-popover.stories.ts': s64,
@@ -250,7 +250,7 @@ const NEEDS_BROWSER: Record<string, string> = {
     'the Gantt of the library mounts no bar while the timeline has no width',
   'plugins/gen-ui/src/ui/components/map/genui-map.stories.ts#Default':
     'MapLibre is loaded from its CDN and draws with WebGL',
-  'src/frontend/src/app/pages/workspace/WorkspacePageModel.stories.ts#Default':
+  'src/frontend/src/app/pages/workspace/WorkspacePage.stories.ts#Default':
     'the page story mounts the whole application and its meta.component is the decorated page model, not an Angular component, so the AOT story harness cannot compose it; mock-app.spec.ts covers the same page',
 };
 

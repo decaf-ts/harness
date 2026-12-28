@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/harness-workspace-topbar-host/harness-workspace-topbar-host.component
  * @description Host of the Workspace page top slot.
- * @summary Mounted as the `top` shell slot entry of `WorkspacePageModel`. Renders
+ * @summary Mounted as the `top` shell slot entry of `WorkspacePage`. Renders
  * `ngx-decaf-harness-workspace-topbar` and projects every registered topbar action
  * (`workspaceTopbarEntries()`) after the new-session button, forwarding the active workspace id,
  * its folder path, the stored `defaultEditor`, the API base URL and the optional API token.

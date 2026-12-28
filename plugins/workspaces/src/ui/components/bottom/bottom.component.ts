@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/bottom/bottom.component
  * @description Bottom part of the Workspace page.
- * @summary Mounted as the `footer` shell slot of `WorkspacePageModel`, which the shell shows and hides.
+ * @summary Mounted as the `footer` shell slot of `WorkspacePage`, which the shell shows and hides.
  * Draws the component a plugin registered (`workspaceBottomEntry`), the terminal today. The shell builds
  * its regions even while they are hidden, so nothing is loaded or mounted before the part has a size.
  * After that the component stays mounted while the part is hidden, and a change of workspace while

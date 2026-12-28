@@ -40,7 +40,7 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   (`i18n/{en,pt}.json`, under `agents.*`) and the settings model `AgentsSettings` for the Limits
   tab; `shell.ts` is the light entry (`@decaf-ts/harness-agents/ui/shell`), `public-api.ts` the
   full one (`@decaf-ts/harness-agents/ui`). The team-run screen is also mounted by the
-  application at `/studio/team-run` through `src/frontend/src/app/pages/team-run/TeamRunPageModel.ts`
+  application at `/studio/team-run` through `src/frontend/src/app/pages/team-run/TeamRunPage.ts`
   (no guard), the one import of the plugin outside `plugins/agents` allowed by
   `tests/unit/structure/plugin-list.test.ts`.
 - Chat binding: `plugin.ts` `AgentsPlugin.start()` binds `HARNESS_CHAT_AGENTS` (from

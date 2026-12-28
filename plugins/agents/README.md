@@ -106,7 +106,7 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
 
 ## Team run screen (`/studio/team-run`)
 
-Mounted by `TeamRunPageModel` with no guard. `?team=<id>` chooses the team (its root becomes the
+Mounted by `TeamRunPage` with no guard. `?team=<id>` chooses the team (its root becomes the
 orchestrator); without a team the orchestrator is chosen by hand. The workspace the run works in is
 asked for and sent when workspaces exist. Run and Stop control the run; the screen follows it by
 `HARNESS_PAGE_UPDATES` and shows state, tokens, the delegation tree, each conversation (messages by

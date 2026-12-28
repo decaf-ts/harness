@@ -729,11 +729,11 @@ Production bundle: `cd src/frontend && npx ng build` produces the static app in 
 
 The merged client shell (`src/frontend`) exposes six route patterns in
 `AppRoutes.ts`: `/` redirects to `/login`; `/login` renders `LoginForm`;
-`/home` lists workspaces (`HomePageModel` → `@decaf-ts/harness-workspaces/ui` workspaces list);
-`/workspace` (also `/workspace/:workspaceId`) is the main product surface (`WorkspacePageModel` composed through
+`/home` lists workspaces (`HomePage` → `@decaf-ts/harness-workspaces/ui` workspaces list);
+`/workspace` (also `/workspace/:workspaceId`) is the main product surface (`WorkspacePage` composed through
 `@uislot` into topbar, sidebar, chat, and tabbed right panel); `/settings` and
-`/settings/:plugin` render `SettingsPageModel` over the `PLUGIN_SETTINGS`
-registry; `/usage` renders `UsagePageModel` while the usage plugin is on. The old first-open wizard (`FirstProviderPage`), `/chat`, `/plugins`,
+`/settings/:plugin` render `SettingsPage` over the `PLUGIN_SETTINGS`
+registry; `/usage` renders `UsagePage` while the usage plugin is on. The old first-open wizard (`FirstProviderPage`), `/chat`, `/plugins`,
 `/projects`, `/workspaces`, and plugin deep-link pages are not mounted in this
 merged shell; the REST APIs and plugin backends behind them remain. The
 `LoginForm` submit handler and logout action are still placeholders, so the app
@@ -1030,7 +1030,7 @@ There is deliberately **no upstream `plugin-market` registry discovery**: the op
 
 ### Plugin configuration in the web UI
 
-`/settings` and `/settings/:plugin` render `SettingsPageModel`, which binds the
+`/settings` and `/settings/:plugin` render `SettingsPage`, which binds the
 settings menu (`SettingsMenuComponent`, published through `MenuService`) and a
 main renderer (`MainComponent`) driven by the static `PLUGIN_SETTINGS` registry
 (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`). Each entry

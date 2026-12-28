@@ -1,5 +1,5 @@
 /**
- * @module app/pages/home/HomePageModel
+ * @module app/pages/home/HomePage
  * @description Route model of the Home page.
  * @summary Rendered by the default lazy page through the route's `model` loader; hosts the workspaces list.
  */
@@ -11,10 +11,10 @@ import { DcfSectionComponent } from "@decaf-ts/for-angular";
 
 @uilayout("ngx-decaf-section", true, 1, {body: 'blank'})
 @model()
-export class HomePageModel extends HarnessPageModel {
+export class HomePage extends HarnessPageModel {
   static ngxProviders = [HarnessWorkspacesList];
 
-  constructor(args: ModelArg<HomePageModel> = {}) {
+  constructor(args: ModelArg<HomePage> = {}) {
     super(args);
   }
 

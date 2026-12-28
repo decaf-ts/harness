@@ -32,7 +32,7 @@ Two sides, and each registers in its own plugin. The page says which places it h
 
 Example: the bottom part of the Workspace page.
 
-1. The page model mounts an empty host in a region of the shell, `src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`.
+1. The page model mounts an empty host in a region of the shell, `src/frontend/src/app/pages/workspace/WorkspacePage.ts`.
    It says nothing about who fills it:
 
 ```ts

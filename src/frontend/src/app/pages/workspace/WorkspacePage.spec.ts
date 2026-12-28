@@ -1,18 +1,18 @@
 /**
- * @module app/pages/workspace/WorkspacePageModel.spec
+ * @module app/pages/workspace/WorkspacePage.spec
  * @summary The regions of the application that each routed page fills.
  */
 import { getModelUiSlots } from "@decaf-ts/harness-core/ui/slots";
 import { describe, expect, it } from "vitest";
-import { HomePageModel } from "../home/HomePageModel";
-import { SettingsPageModel } from "../settings/SettingsPageModel";
-import { WorkspacePageModel } from "./WorkspacePageModel";
+import { HomePage } from "../home/HomePage";
+import { SettingsPage } from "../settings/SettingsPage";
+import { WorkspacePage } from "./WorkspacePage";
 
 describe("regions of the routed pages", () => {
   it.each([
-    [HomePageModel, []],
-    [SettingsPageModel, []],
-    [WorkspacePageModel, ["top", "left", "actions", "footer", "right"]],
+    [HomePage, []],
+    [SettingsPage, []],
+    [WorkspacePage, ["top", "left", "actions", "footer", "right"]],
   ] as const)("%o", (page, regions) => {
     expect(getModelUiSlots(page).map((entry) => entry.slot)).toEqual(regions);
   });

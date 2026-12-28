@@ -17,7 +17,7 @@ import { HARNESS_UI_API_BASE, setActivePlugins } from '@decaf-ts/harness-core/ui
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../../src/frontend/src/app/AppRoutes';
 import { usageGuard } from '../../../../src/frontend/src/app/guards/usage.guard';
-import { UsagePageModel } from '../../../../src/frontend/src/app/pages/usage/UsagePageModel';
+import { UsagePage } from '../../../../src/frontend/src/app/pages/usage/UsagePage';
 import { HarnessApiClient } from '../../../../src/frontend/src/app/services/harness-api.client';
 import { lastDays } from './helpers/period';
 import { UsagePlugin } from './plugin';
@@ -30,7 +30,7 @@ class SettingsHost {
 
 @Component({ imports: [DcfRendererComponent], template: '<ngx-decaf-renderer [model]="layout" />' })
 class PageHost {
-  readonly layout = new UsagePageModel();
+  readonly layout = new UsagePage();
 }
 
 @Component({ template: '' })

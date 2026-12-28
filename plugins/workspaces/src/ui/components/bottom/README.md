@@ -1,7 +1,7 @@
 # DcfHarnessWorkspacesBottomComponent
 
 `ngx-decaf-harness-workspaces-bottom`: the bottom part of the Workspace page, mounted in the shell `footer` region by
-`WorkspacePageModel`. The shell owns the region: the button of the top bar, the height, the resize handle and what is
+`WorkspacePage`. The shell owns the region: the button of the top bar, the height, the resize handle and what is
 remembered after a reload. This component only draws what a plugin registered for it.
 
 ## Filling it

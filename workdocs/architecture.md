@@ -433,10 +433,10 @@ composes these libraries and owns routing, shell layout, and transport.
 - **Routes (`app/AppRoutes.ts`).** Each page is a lazy `@uipage` whose `model`
   loads a `DcfPageComponent`; `AppRoutes` is an `@uiroutes` class:
   `/` redirects to `/login`; `/login` renders `LoginForm`
-  (`showMenu`/`showHeader` off); `/home` renders `HomePageModel`;
-  `/workspace` renders `WorkspacePageModel`; `/settings` and
-  `/settings/:plugin` both render `SettingsPageModel`. `HomePageModel` and
-  `SettingsPageModel` are menu entries; the workspace page is the full
+  (`showMenu`/`showHeader` off); `/home` renders `HomePage`;
+  `/workspace` renders `WorkspacePage`; `/settings` and
+  `/settings/:plugin` both render `SettingsPage`. `HomePage` and
+  `SettingsPage` are menu entries; the workspace page is the full
   three-region workspace shell. Note that the login form's submit handler and
   the logout action are placeholders in this merge snapshot — the app
   currently authenticates REST/SSE via the configured `HARNESS_API_TOKEN`
@@ -454,7 +454,7 @@ composes these libraries and owns routing, shell layout, and transport.
   `MenuService` (expanding/fixing the shell menu while the page is active), and
   disposes every registration on `NavigationStart`. `AppComponent` renders each
   shell region with `DcfHarnessSlotOutletComponent` and hides regions with no entries.
-- **Workspace page.** `WorkspacePageModel` composes the root shell through
+- **Workspace page.** `WorkspacePage` composes the root shell through
   `@uislot`: topbar, sidebar, `main` chat, and right panel. The topbar is the
   session tab bar (`WorkspaceTopbarComponent`); the sidebar hosts the session
   list; `WorkspaceChatComponent` projects `AgentChatService` into the chat plugin's conversation/composer
@@ -466,8 +466,8 @@ composes these libraries and owns routing, shell layout, and transport.
   The session info is not a tab: an icon of the top bar, between its two buttons
   (region `actions`), opens a floating box of `plugins/workspaces`. Shared page
   state lives in `WorkspacePageService`.
-- **Home and settings pages.** `HomePageModel` renders the
-  `@decaf-ts/harness-workspaces/ui` workspaces list under `main`; `SettingsPageModel` binds `left`
+- **Home and settings pages.** `HomePage` renders the
+  `@decaf-ts/harness-workspaces/ui` workspaces list under `main`; `SettingsPage` binds `left`
   to `SettingsMenuComponent` and `main` to `MainComponent`, which selects a
   settings model from the static `PLUGIN_SETTINGS` registry
   (`pages/settings/plugin-settings.registry.ts` — plugin key, decorated settings

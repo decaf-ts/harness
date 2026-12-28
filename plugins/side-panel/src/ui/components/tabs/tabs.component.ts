@@ -1,7 +1,7 @@
 /**
  * @module harness-side-panel/ui/components/tabs/tabs.component
  * @description Host of the Workspace right region as a tabbed multi-plugin panel.
- * @summary Mounted as the single `shell.right` entry of `WorkspacePageModel`. Renders a tab
+ * @summary Mounted as the single `shell.right` entry of `WorkspacePage`. Renders a tab
  * strip with the open tabs, a close button per tab and a `+` button that opens a launcher tab;
  * the launcher lists the panel plugins registered in `rightPanelEntries()` as "Open" cards and
  * opens the chosen plugin in a tab (entries with `showInLauncher: false` are never listed, only
