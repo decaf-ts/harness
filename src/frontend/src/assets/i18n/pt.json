@@ -2406,41 +2406,6 @@
       },
       "composer": {
         "error": "Os caminhos do espaço de trabalho não estão disponíveis."
-      },
-      "settings": {
-        "title": "Referências a ficheiros",
-        "subtitle": "Escreva @ para pesquisar e referenciar um caminho; apenas o caminho é enviado, nunca o conteúdo.",
-        "enabled": "Ativar referências @ a ficheiros",
-        "enabledDesc": "Ao desativar, o seletor @ e a barra de referências desaparecem e os caminhos deixam de ser marcados.",
-        "ignorePastedMentions": "Ignorar @ em texto colado",
-        "ignorePastedMentionsDesc": "Os tokens @ colados permanecem texto simples e não são tratados como referências.",
-        "scope": "Âmbito dos filtros",
-        "global": "Global",
-        "workspace": "Espaço de trabalho",
-        "globalDesc": "Aplicado a todos os espaços de trabalho.",
-        "workspaceDesc": "Aplicado apenas ao espaço de trabalho selecionado, em conjunto com as regras globais.",
-        "empty": "Não existem filtros neste âmbito.",
-        "ruleType": "Tipo de regra",
-        "kind": {
-          "exact": "Exata",
-          "regex": "Regex"
-        },
-        "caseSensitive": "Sensível a maiúsculas",
-        "caseInsensitive": "Insensível a maiúsculas",
-        "caseSensitiveOption": "Sensível a maiúsculas",
-        "namePlaceholder": "Por exemplo, desktop.ini",
-        "regexPlaceholder": "Por exemplo, ^test-",
-        "ignoreFiles": "Filtros de ficheiros",
-        "add": "Adicionar",
-        "remove": "Remover {name}",
-        "restoreDefaults": "Restaurar predefinições",
-        "clearWorkspace": "Limpar este espaço de trabalho",
-        "saving": "A guardar…",
-        "error": {
-          "duplicate": "Este filtro já existe.",
-          "pathSeparator": "Um filtro de nome de ficheiro não pode conter um separador de caminho.",
-          "regex": "Expressão regular inválida. Verifique o padrão e tente novamente."
-        }
       }
     }
   },

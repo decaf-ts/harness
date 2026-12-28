@@ -2,8 +2,7 @@
  * @module for-angular/stories/at-file-composer
  * @summary Storybook stories for the `@path` workspace reference composer.
  * @description Covers {@link AtFileComposerComponent} (draft, running, disabled and
- * settings-unavailable states) and {@link AtFileSettingsComponent} (the
- * standalone settings panel). The composer needs the files plugin backend for real
+ * settings-unavailable states). The composer needs the files plugin backend for real
  * `@path` suggestions; without it the settings request fails and the composer
  * renders its localized error state, which counts as a covered state. The
  * closing `Dark mode` story enters dark through `enterDarkMode()` and carries
@@ -12,7 +11,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
-import { AtFileSettingsComponent } from '../at-file-settings/at-file-settings.component';
 import { AtFileComposerComponent } from './at-file-composer.component';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate, enterDarkMode } from '@harness/stories/dark-mode';
@@ -27,7 +25,7 @@ const openPathEvent = fn();
 const meta: Meta<AtFileComposerComponent> = {
   title: 'Libraries/Files/At File Composer',
   component: AtFileComposerComponent,
-  ...getStoryMeta([AtFileSettingsComponent, DcfThemeToggleButtonComponent], [provideHttpClient()], {
+  ...getStoryMeta([DcfThemeToggleButtonComponent], [provideHttpClient()], {
     args: {
       value: 'Summarize @src/index.ts for the release notes',
       sessionId: null,
@@ -63,15 +61,6 @@ export const Disabled: Story = {
  * request fails and the localized error state renders.
  */
 export const BackendUnavailable: Story = {};
-
-/** The standalone settings panel for a workspace. */
-export const Settings: Story = {
-  name: 'Settings panel',
-  render: () => ({
-    template: '<ngx-decaf-harness-at-file-settings [workspace]="workspace" />',
-    props: { workspace: '/work/app' },
-  }),
-};
 
 /** The composer in dark mode, with the in-canvas theme toggle. */
 export const DarkMode: Story = {

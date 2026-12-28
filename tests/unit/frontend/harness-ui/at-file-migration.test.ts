@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const FILES_DIR = "plugins/files/src/ui/undrawn";
-const COMPONENTS = ["at-file-composer", "at-file-dock", "at-file-picker", "at-file-settings"] as const;
+const COMPONENTS = ["at-file-composer", "at-file-dock", "at-file-picker"] as const;
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }

@@ -32,7 +32,6 @@ import * as s21 from '../../../plugins/usage/src/ui/components/summary/harness-u
 import * as s22 from '../../../plugins/files/src/ui/undrawn/at-file-composer/at-file-composer.stories';
 import * as s23 from '../../../plugins/files/src/ui/undrawn/at-file-dock/at-file-dock.stories';
 import * as s24 from '../../../plugins/files/src/ui/undrawn/at-file-picker/at-file-picker.stories';
-import * as s25 from '../../../plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.stories';
 import * as s26 from '../../../plugins/board/src/ui/components/harness-board-page/harness-board-page.stories';
 import * as s27 from '../../../plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.stories';
 import * as s29 from '../../../plugins/core/src/ui/undrawn/session-activities/harness-session-activities.stories';
@@ -99,7 +98,6 @@ const FILES: Record<string, object> = {
   'plugins/files/src/ui/undrawn/at-file-composer/at-file-composer.stories.ts': s22,
   'plugins/files/src/ui/undrawn/at-file-dock/at-file-dock.stories.ts': s23,
   'plugins/files/src/ui/undrawn/at-file-picker/at-file-picker.stories.ts': s24,
-  'plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.stories.ts': s25,
   'plugins/board/src/ui/components/harness-board-page/harness-board-page.stories.ts': s26,
   'plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.stories.ts': s27,
   'plugins/core/src/ui/undrawn/session-activities/harness-session-activities.stories.ts': s29,

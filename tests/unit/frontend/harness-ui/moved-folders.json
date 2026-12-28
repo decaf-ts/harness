@@ -33,7 +33,6 @@
   "plugins/files/src/ui/undrawn/at-file-composer": "src/ui/files/components/at-file-composer",
   "plugins/files/src/ui/undrawn/at-file-dock": "src/ui/files/components/at-file-dock",
   "plugins/files/src/ui/undrawn/at-file-picker": "src/ui/files/components/at-file-picker",
-  "plugins/files/src/ui/undrawn/at-file-settings": "src/ui/files/components/at-file-settings",
   "plugins/memory/src/ui/components/harness-memory-skills": "src/ui/harness/memory/harness-memory-skills",
   "plugins/projects/src/ui/components/graph-canvas": "src/ui/harness/graph/graph-canvas",
   "plugins/projects/src/ui/components/harness-integrations": "src/ui/harness/integrations",

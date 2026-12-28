@@ -33,12 +33,8 @@ const texts = (language: "en" | "pt"): Record<string, string> => ({
 const en = texts("en");
 const pt = texts("pt");
 
-// Portuguese strings that are legitimately identical to English: a proper noun
-// ("Global") and a technical term ("Regex").
-const IDENTICAL_BY_DESIGN = new Set<string>([
-  "at.file.settings.global",
-  "at.file.settings.kind.regex",
-]);
+// Portuguese strings that are legitimately identical to English.
+const IDENTICAL_BY_DESIGN = new Set<string>();
 
 function keysWithPrefix(flat: Record<string, string>, prefix: string): string[] {
   return Object.keys(flat)
@@ -50,7 +46,7 @@ describe("files plugin i18n dictionaries", () => {
   const atFileKeys = keysWithPrefix(en, "at.file.");
 
   it("ships a non-trivial at.file dictionary in English", () => {
-    expect(atFileKeys.length).toBeGreaterThanOrEqual(30);
+    expect(atFileKeys.length).toBeGreaterThanOrEqual(7);
   });
 
   it("has every English at.file key in Portuguese, and no extra Portuguese-only keys", () => {
@@ -72,7 +68,7 @@ describe("files plugin i18n dictionaries", () => {
   });
 
   it("preserves the {name} interpolation token in both locales", () => {
-    for (const key of ["at.file.dock.remove", "at.file.settings.remove"]) {
+    for (const key of ["at.file.dock.remove"]) {
       expect(en[key]).toContain("{name}");
       expect(pt[key]).toContain("{name}");
     }

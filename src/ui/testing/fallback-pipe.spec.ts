@@ -13,7 +13,6 @@ import { describe, expect, it } from 'vitest';
 import { AtFileComposerComponent } from '@decaf-ts/harness-files/ui';
 import { AtFileDockComponent } from '@decaf-ts/harness-files/ui';
 import { AtFilePickerComponent } from '@decaf-ts/harness-files/ui';
-import { AtFileSettingsComponent } from '@decaf-ts/harness-files/ui';
 import { HarnessRecoverableGroupComponent } from '@decaf-ts/harness-session-auto-resume/ui';
 import { HarnessRecoveryCardComponent } from '@decaf-ts/harness-session-auto-resume/ui';
 import { HarnessSessionActivitiesComponent } from '@decaf-ts/harness-core/ui';
@@ -34,7 +33,6 @@ const CASES: Array<[string, Type<unknown>, Record<string, unknown>, string, ((co
   ],
   ['file picker', AtFilePickerComponent, { files: [], query: 'x' }, 'No matching workspace paths'],
   ['file dock', AtFileDockComponent, { draft: '@a.txt', indexed: ['a.txt'] }, 'Referenced workspace paths'],
-  ['file settings', AtFileSettingsComponent, {}, 'Workspace file mentions'],
   ['file composer', AtFileComposerComponent, {}, 'Workspace paths are unavailable.', (composer) => composer.error.set('harness.untranslated')],
 ];
 

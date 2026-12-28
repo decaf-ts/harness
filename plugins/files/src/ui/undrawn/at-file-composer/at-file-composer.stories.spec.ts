@@ -6,7 +6,6 @@ import stories, {
   Default,
   Disabled,
   Running,
-  Settings,
 } from './at-file-composer.stories';
 
 function argsOf(story: unknown): any {
@@ -21,7 +20,6 @@ describe('at-file-composer.stories — Storybook contract', () => {
     expect(Running).toBeDefined();
     expect(Disabled).toBeDefined();
     expect(BackendUnavailable).toBeDefined();
-    expect(Settings).toBeDefined();
     expect(DarkMode).toBeDefined();
   });
 
@@ -39,7 +37,6 @@ describe('at-file-composer.stories — Storybook contract', () => {
   it('wires the per-story args and the dark entry', () => {
     expect(argsOf(Running)).toEqual({ running: true });
     expect(argsOf(Disabled)).toEqual({ disabled: true });
-    expect((Settings as any).name).toBe('Settings panel');
     expect((DarkMode as any).name).toBe('Dark mode');
     expect((DarkMode as any).decorators).toHaveLength(1);
     expect(typeof (DarkMode as any).render).toBe('function');

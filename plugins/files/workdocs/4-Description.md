@@ -70,8 +70,8 @@ node bin/harness.cjs web
 
 The reusable UI lives in `plugins/files/src/ui/undrawn/` (`@decaf-ts/harness-files/ui`):
 `ngx-decaf-harness-at-file-composer` (wraps `ngx-decaf-harness-chat-composer`),
-`ngx-decaf-harness-at-file-picker`, `ngx-decaf-harness-at-file-dock`, and
-`ngx-decaf-harness-at-file-settings`, plus `AtFileService` (30 s index cache) and the
+`ngx-decaf-harness-at-file-picker` and `ngx-decaf-harness-at-file-dock`, plus
+`AtFileService` (30 s index cache) and the
 pure ranking/token utilities.
 
 ## Deliberate gaps

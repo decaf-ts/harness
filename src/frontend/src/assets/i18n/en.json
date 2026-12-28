@@ -2406,41 +2406,6 @@
       },
       "composer": {
         "error": "Workspace paths are unavailable."
-      },
-      "settings": {
-        "title": "Workspace file mentions",
-        "subtitle": "Type @ to search and reference a workspace path; only the path is sent, never the file content.",
-        "enabled": "Enable @ file mentions",
-        "enabledDesc": "Turning this off hides the @ picker and reference dock and stops marking selected paths.",
-        "ignorePastedMentions": "Ignore @ mentions in pasted text",
-        "ignorePastedMentionsDesc": "Pasted @ tokens stay plain text and are not treated as workspace references.",
-        "scope": "Filter scope",
-        "global": "Global",
-        "workspace": "Workspace",
-        "globalDesc": "Applied to every workspace.",
-        "workspaceDesc": "Applied only to the selected workspace, alongside the global rules.",
-        "empty": "There are no file filters in this scope.",
-        "ruleType": "Rule type",
-        "kind": {
-          "exact": "Exact",
-          "regex": "Regex"
-        },
-        "caseSensitive": "Case-sensitive",
-        "caseInsensitive": "Case-insensitive",
-        "caseSensitiveOption": "Case-sensitive",
-        "namePlaceholder": "For example, desktop.ini",
-        "regexPlaceholder": "For example, ^test-",
-        "ignoreFiles": "File filters",
-        "add": "Add",
-        "remove": "Remove {name}",
-        "restoreDefaults": "Restore defaults",
-        "clearWorkspace": "Clear this workspace",
-        "saving": "Saving…",
-        "error": {
-          "duplicate": "This filter already exists.",
-          "pathSeparator": "A file name filter cannot contain a path separator.",
-          "regex": "Invalid regular expression. Check the pattern and try again."
-        }
       }
     }
   },

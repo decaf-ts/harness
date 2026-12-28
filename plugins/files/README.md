@@ -158,8 +158,8 @@ tree and file view and hides search, reveal, add-to-chat, download and save-as.
 
 The `@path` picker UI is in this plugin's `src/ui/undrawn/` and is exported by
 `@decaf-ts/harness-files/ui`: `ngx-decaf-harness-at-file-composer` (wraps
-`ngx-decaf-harness-chat-composer`), `ngx-decaf-harness-at-file-picker`,
-`ngx-decaf-harness-at-file-dock`, and `ngx-decaf-harness-at-file-settings`, plus `AtFileService`
+`ngx-decaf-harness-chat-composer`), `ngx-decaf-harness-at-file-picker`
+and `ngx-decaf-harness-at-file-dock`, plus `AtFileService`
 (30 s index cache) and the pure ranking/token utilities.
 
 ## Deliberate gaps
