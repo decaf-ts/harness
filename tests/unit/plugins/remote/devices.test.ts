@@ -681,15 +681,88 @@ describe("RemoteCodesService", () => {
         },
       }),
     });
+    let entered: string | undefined;
+    let refused: unknown;
     try {
       await codes.setPin(pin);
       await expect(codes.setPin("12")).rejects.toMatchObject({ code: 400 });
+      entered = await codes.enterByPin(pin, PIN_CONTEXT, async () => null);
+      refused = await codes.enterByPin("000000", PIN_CONTEXT, async () => null).catch((error: unknown) => error);
     } finally {
       (codes as any).logCtx = original;
     }
+    expect(entered).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(refused).toMatchObject({ code: 401 });
+    const answers = JSON.stringify({
+      entered,
+      refused: String((refused as Error)?.message ?? refused),
+      name: (refused as Error)?.name,
+    });
+    expect(answers).not.toContain(pin);
     expect(JSON.stringify(seen)).not.toContain(pin);
     expect(await codes.pinEnabled()).toBe(true);
     expect(JSON.stringify(secrets.values.get("remote.entry-pin"))).not.toContain(pin);
+  });
+
+  it("a slow stored count serializes the tries and never compares more than ten at once", async () => {
+    const secrets = memorySecrets();
+    const pinState = memoryPinState();
+    const count = pinState.addPinWrong;
+    pinState.addPinWrong = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return count();
+    };
+    const { codes } = codesService(service, secrets, pinState);
+    await codes.setPin("4821");
+    let compared = 0;
+    const verifyPin = (codes as any).verifyPin.bind(codes);
+    (codes as any).verifyPin = async (...args: unknown[]) => {
+      compared += 1;
+      return verifyPin(...args);
+    };
+    const attempts: Array<Promise<unknown>> = [];
+    for (let index = 0; index < 30; index += 1) {
+      attempts.push(
+        codes
+          .enterByPin("0000", PIN_CONTEXT, async () => `100.64.20.${index + 1}`)
+          .catch((error: unknown) => error)
+      );
+      // Let the address lookup of each try settle so the five-place lookup limit does not refuse it.
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    const answers = await Promise.all(attempts);
+    expect(answers.every((answer: any) => answer?.code === 401)).toBe(true);
+    expect(compared).toBeLessThanOrEqual(PIN_MAX_WRONGS);
+    expect(pinState.wrongs).toBe(PIN_MAX_WRONGS);
+    expect(await codes.pinEnabled()).toBe(false);
+    expect(await codes.pinTurnedOff()).toBe(true);
+    expect(await service.views()).toHaveLength(0);
+  });
+
+  it("a stored count that cannot be written refuses the try without comparing the PIN", async () => {
+    const secrets = memorySecrets();
+    const pinState = memoryPinState();
+    pinState.addPinWrong = async () => {
+      throw new Error("store unavailable");
+    };
+    const { codes } = codesService(service, secrets, pinState);
+    const pin = "4821";
+    await codes.setPin(pin);
+    let compared = 0;
+    const verifyPin = (codes as any).verifyPin.bind(codes);
+    (codes as any).verifyPin = async (...args: unknown[]) => {
+      compared += 1;
+      return verifyPin(...args);
+    };
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, async () => "100.64.21.1")).rejects.toMatchObject({
+      code: 401,
+      message: expect.stringContaining("not valid"),
+    });
+    expect(compared).toBe(0);
+    expect(await service.views()).toHaveLength(0);
+    expect(await codes.pinEnabled()).toBe(true);
   });
 
   it("C48 what bounds waiting requests is 2 per address group and the large total; a clean address still enters", async () => {
