@@ -42,7 +42,7 @@ Server: `GET /board/usage?sessionId=` in `board.controller.ts` (`400` with no `s
 ```ts
 export interface OrchestrationUsage {
   totals: CostLine;
-  /** `taskId` is null for the calls of the lead before any task. */
+  /** `taskId` is null for the calls of a lead whose conversation has no main task yet. */
   tasks: (CostLine & { taskId: string | null; title: string; status: TaskStatus | null; attempts: number; rounds: number })[];
   /** `agentId` is null for a call that names none. */
   agents: (CostLine & { agentId: string | null })[];
@@ -51,7 +51,7 @@ export interface OrchestrationUsage {
 }
 ```
 - `rows` are the ones of `CostService.all()` whose `sessionId` is the one of the lead or whose `taskId` is one of `tasks`, once each: never the rows in memory, which a restart loses. `tasks` are `TaskService.list({ sessionId })`, the cancelled ones included.
-- Each row goes to one task, by `taskOfRow`, with its own calls and not the ones below it, so the sum of the tasks, the sum of the agents and the total are the same number. A line for each task, also with no call.
+- Each row goes to one task, by `taskOfRow` (the calls of the lead before its first main task go to that one, as for the caps), with its own calls and not the ones below it, so the sum of the tasks, the sum of the agents and the total are the same number. A line for each task, also with no call.
 - `CostLine` and the rule of two currencies are the ones of `sumCost`.
 - `attempts`: how many times its agent ended, the number of rows `report` in its thread. The field `attempts` of the task is not it: it goes back to 0. A new `TaskService.countReports(taskIds, ...args): Promise<Map<string, number>>` reads the messages once for all.
 - `finished`: the tasks `done` that have no subtask. `costPerFinished` is the total by that number, only when it is above 0 and every price is known.
@@ -84,7 +84,7 @@ The two board views register themselves in the slot by the plugin's own `panels`
 | `harness.board.usage.task` / `harness.board.usage.agent` / `harness.board.usage.status` | Task / Agent / State | Tarefa / Agente / Estado |
 | `harness.board.usage.input` / `harness.board.usage.output` / `harness.board.usage.cost` | Input tokens / Output tokens / Cost | Tokens de entrada / Tokens de saída / Custo |
 | `harness.board.usage.attempts` / `harness.board.usage.calls` / `harness.board.usage.rounds` | Tries / Calls / Review rounds | Tentativas / Chamadas / Rodadas de revisão |
-| `harness.board.usage.noTask` / `harness.board.usage.noAgent` | Before the first task / No agent | Antes da primeira tarefa / Sem agente |
+| `harness.board.usage.noTask` / `harness.board.usage.noAgent` | No task yet / No agent | Ainda sem tarefa / Sem agente |
 | `harness.board.usage.perFinished` | Cost of each finished task | Custo de cada tarefa concluída |
 | `harness.board.history.view` | History | Histórico |
 | `harness.board.history.empty` | No orchestration in this workspace yet. | Ainda não há orquestrações neste workspace. |
@@ -97,7 +97,7 @@ The two board views register themselves in the slot by the plugin's own `panels`
 
 ## Tests first
 
-`tests/unit/core/task/usage.test.ts`: "each row once, by task and by agent", with the sum of the tasks, the sum of the agents and the total equal, two main tasks in one conversation, and a call before the first task; "two currencies are not summed"; "an unknown price says so"; "the reviews and the lead count"; "a divided task is not counted as finished twice".
+`tests/unit/core/task/usage.test.ts`: "each row once, by task and by agent", with the sum of the tasks, the sum of the agents and the total equal, two main tasks in one conversation, the call that made the first one, and a conversation with no task; "two currencies are not summed"; "an unknown price says so"; "the reviews and the lead count"; "a divided task is not counted as finished twice".
 `tests/integration/core/task/task-store.test.ts` (add): "the reports of several tasks are counted in one reading".
 `tests/integration/server/orchestration-lead.test.ts` (add): the route, `200`, `400` and `401`, and the row of the table below.
 `plugins/agents/src/ui/helpers/team-state.spec.ts`: a table of states, with the reviewer, the agent at rest with open subtasks, the lead, and an agent with two tasks.
