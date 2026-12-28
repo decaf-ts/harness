@@ -41,10 +41,11 @@ in all of them.
   when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
 - `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace, or the rows of one group.
-- `ngx-decaf-harness-workspaces-view`: in one workspace, takes the place of the Sessões section while the view of
+- `ngx-decaf-harness-workspaces-view`: in one workspace, takes the place of the whole side menu while the view of
   the slot `workspace.sidebar.view` (the file tree) is chosen. The header button that changes it
-  (`sessions-list-view-toggle`) exists only with a registered view (`view.registry.ts`) of an active plugin. The
-  choice is kept in this browser (`dcf-harness-sidebar-view.v1`). Pinned stays, and search results show in both views.
+  (`sessions-list-view-toggle`) exists only in Sessions mode, with a registered view (`view.registry.ts`) of an
+  active plugin. The choice is kept in this browser (`dcf-harness-sidebar-view.v1`). In tree mode the header,
+  the filter and Pinned are not drawn; search results show while a session search is on.
 - `ngx-decaf-harness-workspaces-row`: one conversation (state, fork mark, title, time, menu) and its search
   result.
 - `ngx-decaf-harness-workspaces-archive-dialog`: the stop-and-archive question.
@@ -54,6 +55,11 @@ in all of them.
   `stopActivity` on the next press.
 - The list draws the loading, error and empty states, the orchestration pill, the refresh, new-session and
   switch buttons, the search results panel and the archived-only empty view.
+- In the scoped mode the header button `sessions-list-view-toggle` changes the Sessions section for the view a
+  plugin registered (`workspace.sidebar.view`, the file tree). In that tree mode the scoped branch draws only
+  `ngx-decaf-harness-workspaces-view`: no workspace header, no filter, no Pinned and no Sessions; the view gets
+  the workspace title and its `closeEvent` switches back to Sessions, focusing the toggle button. With the
+  files plugin off the Sessions mode shows. The choice stays in `dcf-harness-sidebar-view.v1`.
 
 The pure helpers of the list stay in `harness-session-list.model.ts` (groups, ordering, fork nesting, 5-row
 collapse, search); the live marks of the tab's notices in `helpers/workspace-session-notices.ts`; the rows of the

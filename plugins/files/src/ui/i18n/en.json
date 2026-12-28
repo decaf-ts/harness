@@ -136,6 +136,7 @@
           "hideHidden": "Hide hidden files"
         },
         "searchPlaceholder": "Search files and folders",
+        "searchShort": "Search files",
         "settings": {
           "toggle": "Search settings",
           "title": "Search exclusions",

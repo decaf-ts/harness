@@ -136,6 +136,7 @@
           "hideHidden": "Ocultar arquivos ocultos"
         },
         "searchPlaceholder": "Pesquisar arquivos e pastas",
+        "searchShort": "Buscar arquivos",
         "settings": {
           "toggle": "Configurações da pesquisa",
           "title": "Exclusões da pesquisa",

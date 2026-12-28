@@ -131,11 +131,16 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   file view (file tabs only): it joins or splits the panes and saves the setting.
 - **Tree alone (`treeOnly`, default `false`):** the same component in the side menu of the Workspace
   (`FilesSidebarPanel`, slot `workspace.sidebar.view`). A file always opens in the right panel, never in place
-  and with no side, whatever the settings say, and the last one opened from here stays marked. The header is one
-  line with the search field and one menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): hidden
+  and with no side, whatever the settings say, and the last one opened from here stays marked. The root row is
+  not drawn and the first level starts at indent 0; the empty area below the files takes the drop and the
+  context menu of the root. With `treeTitle` the component draws the first line (folder icon, the repository
+  name once, the menu and the `x` that emits `closeEvent`) and the search sits below it with the short
+  placeholder (`harness.workspaces.files.searchShort`). The header is then one line with the search field and
+  the menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): new file, new folder, copy path, hidden
   entries (checked), search settings, sort (submenu), refresh, upload files and upload folder; with the plugin
-  off, sort and refresh. The background is transparent (`rootMenu`, `treePaneMenu`). `Mod+P`, `savedState` and
-  `focusRequest` belong to the tab of the right panel only.
+  off, sort and refresh. Without `treeTitle` the menu sits on the search line. The background is transparent
+  (`rootMenu`, `treePaneMenu`). `Mod+P`, `savedState` and `focusRequest` belong to the tab of the right panel
+  only.
 - **One tab per file:** when the host
   provides `WORKSPACE_FILES_TABS`, choosing a file asks it for a tab and the
   `openRequest` input shows a file in the tab. Without the token the file opens

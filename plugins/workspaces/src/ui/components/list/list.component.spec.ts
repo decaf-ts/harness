@@ -8,7 +8,7 @@
  * not installed in this checkout; the spec stays self-contained on `harness-fixtures`.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { ChangeDetectionStrategy, Component, ElementRef, input, isSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, isSignal, output, signal } from '@angular/core';
 import type { Provider, Type, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -210,13 +210,18 @@ function rowsOf(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, co
 
 @Component({
   selector: 'dcf-test-sidebar-tree',
-  template: '<p data-testid="stub-tree">{{ workspaceId() }}|{{ workspacePath() }}|{{ treeOnly() }}</p>',
+  template:
+    '<p data-testid="stub-tree">{{ workspaceId() }}|{{ workspacePath() }}|{{ treeOnly() }}|{{ treeTitle() }}</p>' +
+    '<button type="button" data-testid="sessions-list-view-close" (click)="closeEvent.emit()">x</button>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubTreeComponent {
   readonly workspaceId = input('');
   readonly workspacePath = input('');
   readonly treeOnly = input(false);
+  readonly treeTitle = input('');
+  readonly focusRequest = input<number | string | null>(null);
+  readonly closeEvent = output<void>();
 }
 
 describe('side menu view', () => {
@@ -248,7 +253,7 @@ describe('side menu view', () => {
       icon: 'folders',
       pluginId: 'files',
       loadComponent: async () => StubTreeComponent,
-      hostInputs: ['workspaceId', 'workspacePath', 'treeOnly'],
+      hostInputs: ['workspaceId', 'workspacePath', 'treeOnly', 'treeTitle', 'focusRequest'],
     });
   };
 
@@ -265,29 +270,88 @@ describe('side menu view', () => {
     fixture.detectChanges();
   };
 
+  const close = async (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): Promise<void> => {
+    clickTestId(fixture, 'sessions-list-view-close');
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
   const shown = (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>) => ({
     pinned: !!byTestId(fixture, 'sessions-list-pinned-toggle'),
     sessions: !!byTestId(fixture, 'sessions-list-sessions-toggle'),
+    header: !!byTestId(fixture, 'sessions-list-header'),
+    filter: !!byTestId(fixture, 'sessions-list-search'),
+    toggle: !!byTestId(fixture, 'sessions-list-view-toggle'),
     tree: byTestId(fixture, 'stub-tree')?.textContent?.trim() ?? null,
   });
 
-  it('the button changes sessions for the tree and back, and Pinned stays', async () => {
+  it('in tree mode only the tree shows, with the name of the repository once', async () => {
     register();
     const fixture = await open();
-    expect(shown(fixture)).toEqual({ pinned: true, sessions: true, tree: null });
-    expect(clickable(fixture, 'sessions-list-view-toggle').getAttribute('aria-pressed')).toBe('false');
     await toggle(fixture);
-    expect(shown(fixture)).toEqual({ pinned: true, sessions: false, tree: 'ws-1|/home/user/angular|true' });
-    expect(clickable(fixture, 'sessions-list-view-toggle').getAttribute('aria-pressed')).toBe('true');
+    expect(shown(fixture)).toEqual({
+      pinned: false,
+      sessions: false,
+      header: false,
+      filter: false,
+      toggle: false,
+      tree: 'ws-1|/home/user/angular|true|Angular',
+    });
+    expect(byTestId(fixture, 'sessions-list-view-options')).toBeNull();
+  });
+
+  it('the close button goes back to sessions, with Pinned and the filter', async () => {
+    register();
+    const fixture = await open();
     await toggle(fixture);
-    expect(shown(fixture)).toEqual({ pinned: true, sessions: true, tree: null });
+    await close(fixture);
+    expect(shown(fixture)).toEqual({
+      pinned: true,
+      sessions: true,
+      header: true,
+      filter: true,
+      toggle: true,
+      tree: null,
+    });
+    expect(document.activeElement).toBe(clickable(fixture, 'sessions-list-view-toggle'));
+  });
+
+  it('the button changes sessions for the tree and back', async () => {
+    register();
+    const fixture = await open();
+    expect(shown(fixture)).toEqual({
+      pinned: true,
+      sessions: true,
+      header: true,
+      filter: true,
+      toggle: true,
+      tree: null,
+    });
+    await toggle(fixture);
+    expect(shown(fixture).tree).toBe('ws-1|/home/user/angular|true|Angular');
+    await close(fixture);
+    expect(shown(fixture)).toEqual({
+      pinned: true,
+      sessions: true,
+      header: true,
+      filter: true,
+      toggle: true,
+      tree: null,
+    });
   });
 
   it('without the files plugin there is no button and the sessions show', async () => {
     localStorage.setItem('dcf-harness-sidebar-view.v1', 'files');
     const fixture = await open();
     expect(byTestId(fixture, 'sessions-list-view-toggle')).toBeNull();
-    expect(shown(fixture)).toEqual({ pinned: true, sessions: true, tree: null });
+    expect(shown(fixture)).toEqual({
+      pinned: true,
+      sessions: true,
+      header: true,
+      filter: true,
+      toggle: false,
+      tree: null,
+    });
   });
 
   it('the choice is kept', async () => {

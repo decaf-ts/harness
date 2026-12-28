@@ -23,6 +23,7 @@
     </div>
   } @else {
     @if (store.scopedGroup(); as group) {
+      @if (!shownView()) {
       <div [ngClass]="[theme.header, theme.headerFixed]" data-testid="sessions-list-header">
         <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" />
         @if (showOrchestration() && group.workspaceId) {
@@ -38,18 +39,17 @@
         }
         <div [class]="theme.headerActions">
           @if (viewEntry(); as view) {
-            @let label = (shownView() ? 'harness.sessionsList.view.sessions' : 'harness.sessionsList.view.files') | translate;
+            @let label = ('harness.sessionsList.view.files' | translate);
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
               [className]="theme.iconButton"
               [ariaLabel]="label"
               [attr.title]="label"
-              [ariaPressed]="!!shownView()"
               data-testid="sessions-list-view-toggle"
               (clickEvent)="store.toggleSidebarView()"
             >
-              <ngx-decaf-icon [name]="shownView() ? 'messages' : view.icon" [size]="16" aria-hidden="true" />
+              <ngx-decaf-icon [name]="view.icon" [size]="16" aria-hidden="true" />
             </ngx-decaf-button>
           }
           <ngx-decaf-harness-workspaces-filter [showSearch]="headerActions()" (toggleSearch)="handleToggleSearch()" />
@@ -81,17 +81,18 @@
       @if (store.searchExpanded()) {
         <ngx-decaf-harness-workspaces-filter part="box" />
       }
+      }
 
       <div [class]="theme.list">
         @if (store.searching()) {
           <ng-container [ngTemplateOutlet]="searchResultsPanel" />
         } @else if (shownView() && group.workspaceId) {
-          <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
-
           <ngx-decaf-harness-workspaces-view
             [entry]="shownView()!"
             [workspaceId]="group.workspaceId"
             [workspacePath]="group.path"
+            [title]="group.title"
+            (closeEvent)="handleCloseView()"
           />
         } @else if (store.archivedFilter() === 'only' && !group.rows.length) {
           <ng-container [ngTemplateOutlet]="archivedEmpty" />

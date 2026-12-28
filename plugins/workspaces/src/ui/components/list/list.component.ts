@@ -4,7 +4,8 @@
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
  * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
  * null (one foldable group per workspace in host order plus an ungrouped bucket). In scoped mode a header button
- * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back.
+ * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back;
+ * in tree mode the scoped branch draws only that view, and its close goes back to Sessions focusing the toggle.
  * The state and
  * the actions live in {@link DcfHarnessWorkspacesListStore}, one instance for each list (given in
  * `providers`); the component keeps its inputs, its outputs and what needs the host element: the
@@ -250,6 +251,23 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
       hostElement?.removeEventListener?.("click", blockDialogClicks, {
         capture: true,
       })
+    );
+  }
+
+  /**
+   * Leaves the other view for the sessions when it asks to close; the toggle button takes the focus.
+   * @return {void}
+   * @method
+   */
+  handleCloseView(): void {
+    this.store.toggleSidebarView();
+    afterNextRender(
+      () => {
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[data-testid="sessions-list-view-toggle"] button')
+          ?.focus();
+      },
+      { injector: this.injector }
     );
   }
 

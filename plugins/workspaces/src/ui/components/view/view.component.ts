@@ -2,18 +2,37 @@
  * @module harness-workspaces/ui/components/view/view.component
  * @description The other view of the side menu of the Workspace (`ngx-decaf-harness-workspaces-view`).
  * @summary Draws the component a plugin registered for the slot `workspace.sidebar.view`, the file tree today,
- * one for each workspace, with its loading line and its failure with Retry.
+ * one for each workspace, with its loading line and its failure with Retry. It passes the repository title as
+ * `treeTitle` and the opening as `focusRequest`, and listens to the `closeEvent` output of the mounted component
+ * to emit its own.
  * @class DcfHarnessWorkspacesViewComponent
  * @memberOf module:harness-workspaces/ui/components/view/view.component
  */
-import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, input, untracked } from '@angular/core';
+import { CommonModule, NgComponentOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChildren,
+} from '@angular/core';
 import { DcfButtonComponent, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
 import { TranslatePipe } from '@ngx-translate/core';
 import { componentFailed, componentOf, requestComponent, retryComponent } from '@decaf-ts/harness-core/ui/common';
 import type { WorkspaceSidebarViewEntry } from '../list/view.registry';
 import { workspacesViewTheme } from './theme';
 import type { IWorkspacesViewTheme } from './theme';
+
+/** What a mounted view may carry for the close of its frame. */
+interface CloseableView {
+  readonly closeEvent?: { subscribe: (callback: () => void) => { unsubscribe(): void } };
+}
 
 @Dynamic()
 @Component({
@@ -24,6 +43,7 @@ import type { IWorkspacesViewTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessWorkspacesViewComponent {
+  private readonly injector = inject(Injector);
   /** Consumer theme override. */
   readonly theme = input<Partial<IWorkspacesViewTheme>>();
   /** Theme in force. */
@@ -37,6 +57,10 @@ export class DcfHarnessWorkspacesViewComponent {
   readonly workspaceId = input.required<string>();
   /** Root folder of that workspace. */
   readonly workspacePath = input('');
+  /** Title of the repository, drawn once in the first line of the tree. */
+  readonly title = input('');
+  /** Emitted when the mounted view asks to be closed (the `x` of the tree). */
+  readonly closeEvent = output<void>();
 
   protected readonly componentOf = componentOf;
   protected readonly componentFailed = componentFailed;
@@ -44,6 +68,8 @@ export class DcfHarnessWorkspacesViewComponent {
 
   /** The workspace as a list, so a change of it creates the component again. */
   protected readonly workspaces = computed(() => [this.workspaceId()]);
+  /** Outlets that mount the component, for its `closeEvent` output. */
+  private readonly outlets = viewChildren(NgComponentOutlet);
 
   /** Inputs of the mounted component: the host values its entry names. */
   protected readonly inputs = computed<Record<string, unknown>>(() => {
@@ -51,6 +77,8 @@ export class DcfHarnessWorkspacesViewComponent {
       workspaceId: this.workspaceId(),
       workspacePath: this.workspacePath(),
       treeOnly: true,
+      treeTitle: this.title(),
+      focusRequest: this.workspaceId(),
     };
     return Object.fromEntries(
       (this.entry().hostInputs ?? []).filter((name) => name in values).map((name) => [name, values[name]])
@@ -61,6 +89,26 @@ export class DcfHarnessWorkspacesViewComponent {
     effect(() => {
       const entry = this.entry();
       untracked(() => requestComponent(entry));
+    });
+    effect((onCleanup) => {
+      const type = componentOf(this.entry());
+      const workspaceId = this.workspaceId();
+      if (!type) return;
+      let active = true;
+      let subscription: { unsubscribe(): void } | undefined;
+      afterNextRender(
+        () => {
+          if (!active) return;
+          const instance = this.outlets()[0]?.componentInstance as CloseableView | undefined;
+          subscription = instance?.closeEvent?.subscribe(() => this.closeEvent.emit());
+        },
+        { injector: this.injector }
+      );
+      onCleanup(() => {
+        active = false;
+        subscription?.unsubscribe();
+      });
+      return workspaceId;
     });
   }
 }

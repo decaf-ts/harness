@@ -2318,7 +2318,8 @@
       },
       "view": {
         "files": "Mostrar arquivos",
-        "sessions": "Mostrar sessões"
+        "sessions": "Mostrar sessões",
+        "close": "Fechar arquivos"
       }
     },
     "common": {
