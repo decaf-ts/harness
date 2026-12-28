@@ -111,6 +111,10 @@ Every screen lives in the plugin that owns it (`plugins/<id>/src/ui`, `@decaf-ts
 - `tests/unit/structure/plugin-structure.test.ts` passes: export, template, spec, README, `@Dynamic`, selector and wiring of each
   component. Its table of pending work only goes down, and a new plugin starts at zero. How to run only it: skill `harness-plugin`,
   [decorators](../harness-plugin/references/decorators.md), The test.
+- **A new or changed component leaves with its documentation, in the same change:** its `README.md` (what it is, inputs, outputs,
+  handlers, behaviour, gotchas) and the skill that names it: the list of shared components here, and the slots, settings or
+  models of `harness-plugin` and `harness-settings` when it touches them. No skill covers it: add it to the closest one, or
+  create one. An internal fix that changes nothing for who uses it needs neither.
 - The spec ran: check its name in the output of `npm run test:frontend`.
 - Frontend typecheck and `npm run lint` pass.
 - Looked at in the running application, light and dark, wide and 390 px; report it in words and delete the screenshot.
