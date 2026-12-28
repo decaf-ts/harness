@@ -966,8 +966,10 @@ wait_home_card() {
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
+# The light "Start Session" button of the workspace card on Home; the
+# onboarding window is dark at this point.
 r, g, b = im.getpixel((535, 524))
-raise SystemExit(0 if (0.299 * r + 0.587 * g + 0.114 * b) < 150 else 1)
+raise SystemExit(0 if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else 1)
 PYHOME
     then return 0; fi
     sleep 0.5
@@ -1049,8 +1051,10 @@ PYPDF
     sleep 0.5
   done
   [ "$events_ok" = "1" ] || fail "the real server did not store the assistant visual message; events: $(head -c 400 "$env/events.json")"
-  # The first page opened the onboarding on an empty install. A provider and a
-  # workspace now exist: close the app and open it again so Home opens directly.
+  # The first page opened the onboarding on an empty install and stored the
+  # step it showed there. A provider and a workspace now exist: finish the
+  # onboarding progress and open the app again so Home opens directly.
+  api_json_file "$port" PUT /general-settings '{"onboarding":"done"}' "$env/onboarding.json" >/dev/null
   stop_app
   wait_no_servers "$env" 15 || fail "server left after the first visual setup"
   start_real_app "$env" "$env/resources" "$env/app.out" "$env/app.err" 1 LANG=C.UTF-8
