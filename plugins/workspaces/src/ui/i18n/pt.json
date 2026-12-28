@@ -117,7 +117,35 @@
         }
       }
     },
-    "workspaces": {}
+    "workspaces": {
+      "projects": {
+        "new": "Novo workspace",
+        "search": "Buscar por nome ou pasta",
+        "sort": "Ordem",
+        "sortActivity": "Última atividade",
+        "sortName": "Nome",
+        "active": "{count} ativas",
+        "archived": "{count} arquivadas",
+        "lastActivity": "Última atividade {date}",
+        "menu": "Ações de {name}",
+        "menuLabel": "Ações do workspace",
+        "open": "Abrir",
+        "newConversation": "Nova conversa",
+        "rename": "Renomear",
+        "openIn": "Abrir em",
+        "copyPath": "Copiar caminho",
+        "remove": "Remover da lista",
+        "copied": "Caminho copiado",
+        "removeTitle": "Remover workspace da lista",
+        "removeMessage": "Remover “{title}” da lista? A pasta e os arquivos continuam no disco. As conversas são mantidas, mas deixam de aparecer sob um workspace. Não dá para desfazer.",
+        "renameTitle": "Renomear workspace",
+        "renameLabel": "Nome",
+        "renameAction": "Renomear",
+        "loadError": "Não foi possível ler os workspaces.",
+        "empty": "Ainda não há workspaces.",
+        "noResults": "Nenhum workspace corresponde à busca."
+      }
+    }
   },
   "onboarding": {
     "workspace": {
@@ -138,6 +166,11 @@
       "status": {
         "creating": "Criando o workspace…"
       }
+    }
+  },
+  "settings": {
+    "menu": {
+      "projects": "Projetos"
     }
   }
 }

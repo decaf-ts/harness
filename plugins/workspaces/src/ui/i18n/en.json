@@ -117,7 +117,35 @@
         }
       }
     },
-    "workspaces": {}
+    "workspaces": {
+      "projects": {
+        "new": "New workspace",
+        "search": "Search by name or folder",
+        "sort": "Order",
+        "sortActivity": "Last activity",
+        "sortName": "Name",
+        "active": "{count} active",
+        "archived": "{count} archived",
+        "lastActivity": "Last activity {date}",
+        "menu": "Actions for {name}",
+        "menuLabel": "Workspace actions",
+        "open": "Open",
+        "newConversation": "New conversation",
+        "rename": "Rename",
+        "openIn": "Open in",
+        "copyPath": "Copy path",
+        "remove": "Remove from the list",
+        "copied": "Path copied",
+        "removeTitle": "Remove workspace from the list",
+        "removeMessage": "Remove “{title}” from the list? The folder and its files stay on disk. The conversations are kept, but they no longer appear under a workspace. This cannot be undone.",
+        "renameTitle": "Rename workspace",
+        "renameLabel": "Name",
+        "renameAction": "Rename",
+        "loadError": "Could not read the workspaces.",
+        "empty": "No workspaces yet.",
+        "noResults": "No workspace matches the search."
+      }
+    }
   },
   "onboarding": {
     "workspace": {
@@ -138,6 +166,11 @@
       "status": {
         "creating": "Creating the workspace…"
       }
+    }
+  },
+  "settings": {
+    "menu": {
+      "projects": "Projects"
     }
   }
 }

@@ -29,6 +29,15 @@ export class WorkspacesPlugin extends HarnessPlugin {
   ];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
+  override readonly sections = [
+    {
+      key: "projects",
+      title: "settings.menu.projects",
+      order: 20,
+      group: "data" as const,
+      layout: () => import("./layout/ProjectsLayoutModel").then((m) => m.ProjectsLayoutModel),
+    },
+  ];
 
   override start(): void {
     const destroyRef = inject(DestroyRef);

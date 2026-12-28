@@ -354,6 +354,36 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Rename one registered workspace
+   * @summary Calls `PATCH /workspaces/:workspaceId` with the new title.
+   * @param {string} workspaceId - the workspace id.
+   * @param {string} title - the new title.
+   * @return {Observable<{ workspace: WorkspaceView }>} the renamed workspace.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  renameWorkspace(workspaceId: string, title: string): Observable<{ workspace: WorkspaceView }> {
+    return this.http.patch<{ workspace: WorkspaceView }>(
+      this.url(`/workspaces/${encodeURIComponent(workspaceId)}`),
+      { title }
+    );
+  }
+
+  /**
+   * @description Read the current git branch of one workspace
+   * @summary Calls `GET /workspaces/:workspaceId/branch`; `branch` is `null` when the folder is not a git repository.
+   * @param {string} workspaceId - the workspace id.
+   * @return {Observable<{ branch: string | null }>} the checked-out branch or `null`.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workspaceBranch(workspaceId: string): Observable<{ branch: string | null }> {
+    return this.http.get<{ branch: string | null }>(
+      this.url(`/workspaces/${encodeURIComponent(workspaceId)}/branch`)
+    );
+  }
+
+  /**
    * @description Register a workspace pointing at a folder on disk.
    * @summary POSTs `{ path, title? }` to `/workspaces`; the server validates
    * the folder and returns the persisted workspace together with a `created`
