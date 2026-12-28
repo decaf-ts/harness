@@ -34,6 +34,7 @@ export { DcfHarnessWorkspacesPinnedComponent } from "./components/pinned/pinned.
 export { DcfHarnessWorkspacesFolderComponent } from "./components/folder/folder.component";
 export { DcfHarnessWorkspacesFolderBrowserComponent } from "./components/folder-browser/folder-browser.component";
 export { DcfHarnessWorkspacesOnboardingComponent } from "./components/onboarding/onboarding.component";
+export { DcfHarnessWorkspacesOnboardingSettingsComponent } from "./components/onboarding-settings/onboarding-settings.component";
 export {
   DcfHarnessWorkspacesOnboardingService,
   ONBOARDING_APPROVAL_MODES,
@@ -41,6 +42,7 @@ export {
   ONBOARDING_WORKSPACE_CREATING_KEY,
   onboardingFolderName,
 } from "./services/onboarding.service";
+export { DcfHarnessWorkspacesOnboardingSettingsService } from "./services/onboarding-settings.service";
 export type { OnboardingApprovalMode, OnboardingWorkspaceError } from "./services/onboarding.service";
 export { DcfHarnessWorkspacesRenameDialogComponent } from "./components/rename-dialog/rename-dialog.component";
 export { DcfHarnessWorkspacesRowComponent } from "./components/row/row.component";

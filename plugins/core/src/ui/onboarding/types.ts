@@ -46,7 +46,7 @@ export interface OnboardingStepHooks {
    */
   status?(): Signal<OnboardingStepStatus | null>;
   /**
-   * Where Skip (or the last step's finish) leads.
+   * Where finishing the last step leads. Skip stores `done` and opens Home.
    * @return {Promise<string>} the address to open.
    */
   leave?(): Promise<string>;
@@ -56,7 +56,7 @@ export interface OnboardingStepHooks {
 
 /** Data a step declares in `props` of its `@panel`. */
 export interface OnboardingStepProps {
-  /** The step may be skipped with "Skip for now". */
+  /** The step may be skipped with "Skip", which creates nothing and opens Home. */
   readonly skippable?: true;
   /** Without this step the window has no reason to open by itself. */
   readonly required?: true;

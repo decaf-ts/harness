@@ -139,38 +139,6 @@ button:focus-visible {
   app-region: drag;
 }
 
-/*
- * Soft glow of the brand behind the logo. It belongs to the brand block, so
- * it follows the logo when the failure state moves the block; still, never
- * animated. The box reaches 100 px past the card top and the gradient centres
- * move down with it, so the glow keeps the approved place and size around the
- * logo (ellipse 227.76 x 198 px at 50% / 102 px; 350.4 x 270 px at 50% /
- * 114 px from the old top) and its top edge never shows when the block sits
- * lower; the card clips the rest.
- */
-.dcf-splash-brand::before {
-  content: "";
-  position: absolute;
-  top: -140px;
-  left: 50%;
-  z-index: -1;
-  width: 438px;
-  height: 400px;
-  margin-left: -219px;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse 52% 49.5% at 50% 50.5%,
-      color-mix(in oklab, var(--dcf-harness-color-brand-primary) 16%, transparent),
-      transparent 76%
-    ),
-    radial-gradient(
-      ellipse 80% 67.5% at 50% 53.5%,
-      color-mix(in oklab, var(--dcf-harness-color-brand-primary) 6%, transparent),
-      transparent 82%
-    );
-}
-
 .dcf-splash-logo {
   display: block;
   width: 74px;

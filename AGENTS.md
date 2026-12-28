@@ -112,11 +112,13 @@ design; update it with every token or menu change.
     (`plugins/core/src/ui/components/onboarding`), which mounts the library `ngx-decaf-crud-wizard`
     changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` and the projected
     `[wizardActions]`. One page per panel of the slot `onboarding.step`, ordered by the panel's
-    `order`; `core` is the only plugin that names a slot (it owns the window) and its own step is
-    `core.onboarding` (order 20). A step's `hooks` (`OnboardingStepHooks`) run in the injector of its
-    plugin: `complete()` is the gate of Next, `action()` and `status()` draw the extra button and the
-    status line, `leave()` gives the address of Skip, `closed()` runs when the window is left without
-    finishing. A plugin says how the plugin step lists it in `decaf.plugin.onboarding` of its
+    `order`: providers 10, `core.onboarding` (the plugins step) 20, `workspaces.onboarding-settings`
+    (the general settings) 25, `workspaces.onboarding` (the first workspace, skippable) 30; `core` is
+    the only plugin that names a slot (it owns the window). A step's `hooks` (`OnboardingStepHooks`)
+    run in the injector of its plugin: `complete()` is the gate of Next, `action()` and `status()`
+    draw the extra button and the status line, `leave()` gives the address after finishing the last
+    step, `closed()` runs when the window is left without finishing. Skip (a step with
+    `props.skippable`) stores `done`, creates nothing and opens Home. A plugin says how the plugin step lists it in `decaf.plugin.onboarding` of its
     manifest (`{ order, optional, selected, title, description }`, both languages): no `optional` is
     information only, no `selected` is not ticked, absent is not listed; an invalid block is ignored
     with one warning. Progress is `GeneralSettings.onboarding`: `""` never opened, `"done"` finished,
@@ -132,17 +134,17 @@ design; update it with every token or menu change.
     id when Next shows its page; Back stores nothing; a refused write gives Home, marks the service
     blocked so it does not lead back, and a 403 never holds the person), and a reopened window (opened
     after the end, or from the row "First-run setup" of Settings > General) starts at step 1, keeps
-    `done` and stores nothing. Finishing or skipping stores `done` before leaving for the address of
-    `leave()`; a refused `done` (not 403) keeps the page with its text and the next press tries only what
+    `done` and stores nothing. Finishing stores `done` before leaving for the address of `leave()` (Skip
+    opens Home); a refused `done` (not 403) keeps the page with its text and the next press tries only what
     is missing. Each opening has a number that closes the last one and drops its late answers; leaving
     replaces the window in history and the route coming back starts it anew. The window is always dark,
     with no theme selector; the application default theme is dark (`DEFAULT_THEME_MODE` of
     `ThemeModeService`, passed to `provideDecafDarkMode`, dark first paint in `index.html`), holds when
     the system changes while the app runs, while a stored light, dark or `system` choice (stored
     explicitly) keeps its scheme; `color-scheme` follows the palette class on the root. The brand is the
-    same in the three steps (one line only by window size under 880 px) and the card top is aligned in
-    the three; on a window at least 640x900 the column of the tallest step is centred. Step services are
-    held by `OnboardingStepScope` of their plugin injector and disposed when the plugin is off.
+    same in every step (one line only by window size under 880 px) and the card top is aligned in every
+    step; on a window at least 640x900 the column is centred. Step services are held by
+    `OnboardingStepScope` of their plugin injector and disposed when the plugin is off.
 
 ## Upstream reference
 
@@ -350,7 +352,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   voice/       microphone dictation for the chat composer, default off: capture in the browser (the server opens no microphone), settings row, `/voice` routes (install and repair answer only to the machine), local engines downloaded into `externals`, the light model of `@decaf-ts/for-os` (optional dependency, one import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
-  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page. `components/folder-browser/` (`ngx-decaf-harness-workspaces-folder-browser`) is the shared server-side folder browser of the new-workspace dialog and the onboarding step; `components/onboarding/` is the first-workspace onboarding step (`workspaces.onboarding`, slot `onboarding.step`, order 30, skippable) whose rules live in `services/onboarding.service.ts`. The work folder field of the onboarding step stores `WorkspaceSettings.workFolder` (default `workdocs/ai`); treating it as one owner: `src/backend/core/workspace/workFolder.ts` resolves it for the `harness:workspace` prompt section (`Work folder: <workspace>/<workFolder> (relative to the workspace root: ...; read and write project documents, plans and specs there; created when you first write to it)`) and for the `project` skill layer of the server workspace root and its nearest `.git` project root (`<workspace>/<workFolder>/skills`, the same scope and trust as `.harness/skills`; other registered workspaces are not scanned); the folder is created only on the first write of the AI.
+  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), the side menu of the Workspace (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`, `services/session-list.store.ts`; the actions light entry `@decaf-ts/harness-workspaces/ui/menu`), the rest of the Workspace page (`services/workspace.service.ts` `WorkspaceService` and `leave-workspace.guard.ts`, the branch and worktree registries, `helpers/{workspace-*-state,workspace-activity-model,workspace-session-model,model-choice,harness-session-transcript,conversation-menu,session-list-theme,settings-section}`, `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}` with the workspace card, and the undrawn `undrawn/{harness-workspaces-page,harness-workspace-session}`; `@decaf-ts/harness-workspaces/ui/shell` is the light entry with the services and helpers and no component, `@decaf-ts/harness-workspaces/ui` the rest), the session info box of the top bar (slots `workspace.info.group` and `workspace.info.environment`) and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page. `components/folder-browser/` (`ngx-decaf-harness-workspaces-folder-browser`) is the shared server-side folder browser of the new-workspace dialog and the onboarding step; `components/onboarding-settings/` is the general-settings onboarding step (`workspaces.onboarding-settings`, slot `onboarding.step`, order 25) whose rules live in `services/onboarding-settings.service.ts` (work folder, global folder row and approval mode); `components/onboarding/` is the first-workspace onboarding step (`workspaces.onboarding`, slot `onboarding.step`, order 30, skippable) whose rules live in `services/onboarding.service.ts`; the shared state of both services is `services/onboarding-shared.ts`. The work folder field of the settings step stores `WorkspaceSettings.workFolder` (default `workdocs/ai`); treating it as one owner: `src/backend/core/workspace/workFolder.ts` resolves it for the `harness:workspace` prompt section (`Work folder: <workspace>/<workFolder> (relative to the workspace root: ...; read and write project documents, plans and specs there; created when you first write to it)`) and for the `project` skill layer of the server workspace root and its nearest `.git` project root (`<workspace>/<workFolder>/skills`, the same scope and trust as `.harness/skills`; other registered workspaces are not scanned); the folder is created only on the first write of the AI.
 desktop/       Linux desktop app: `runtime.json` (pinned Node, npm `ci` arguments and Bubblewrap),
                `scripts/pack.mjs` (pack, one-way door 4), `scripts/check-clean-start.mjs` (clean start
                under Bubblewrap), `server/{start.mjs,package-lock.json}`, `isolation/` (AppArmor rule and

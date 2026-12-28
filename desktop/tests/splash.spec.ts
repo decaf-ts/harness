@@ -425,6 +425,15 @@ test("card in two languages on the dark palette", async ({ browser }) => {
   expect(naturalWidth).toBeGreaterThan(0);
   expect(await readFile(path.join(distDir, "decaf.svg"))).toEqual(await readFile(sourceLogo));
 
+  // The glow dither noise ships with the page: two densities, copied to dist.
+  for (const [name, size] of [["glow-noise.png", 128], ["glow-noise@2x.png", 256]] as const) {
+    const source = await readFile(path.join(splashDir, name));
+    expect(await readFile(path.join(distDir, name))).toEqual(source);
+    const decoded = decodePng(source);
+    expect(decoded.width).toBe(size);
+    expect(decoded.height).toBe(size);
+  }
+
   // Tokens: dist tokens equal the source file, the page takes colours from
   // them, and the stylesheet carries no literal colour and no px radius.
   expect(await readFile(path.join(distDir, "tokens.css"))).toEqual(await readFile(sourceTokens));
@@ -528,6 +537,8 @@ test("card in two languages on the dark palette", async ({ browser }) => {
   expect(look.glow.backgroundImage).toContain("82%");
   expect(look.glow.backgroundImage).toContain("0.16");
   expect(look.glow.backgroundImage).toContain("0.06");
+  expect(look.glow.backgroundImage).toContain("glow-noise");
+  expect(look.glow.backgroundImage).toMatch(/glow-noise(?:@2x)?\.png/);
   expect(look.glow.backgroundImage.match(/radial-gradient\(/g)?.length).toBe(2);
   expect(look.logo.filter).toBe("none");
   expect(look.logo.boxShadow).toBe("none");

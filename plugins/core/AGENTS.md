@@ -82,8 +82,8 @@
   `complete()`) and the projected `[wizardActions]`; `DcfHarnessOnboardingStepHostComponent` mounts each step with the
   injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own step, `core.onboarding` (order 20). The
   window is always dark (the root carries `dcf-palette-dark`; there is no theme selector), keeps only the language menu below
-  the card, and a reopened window adds "Back to Settings"; the end stores `done` (first run) before leaving and keeps the page
-  with its alert when it cannot.
+  the card, and a reopened window adds "Back to Settings"; a step with `props.skippable` gets Skip, which stores `done` and
+  opens Home; the end stores `done` (first run) before leaving and keeps the page with its alert when it cannot.
 - `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
   `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
 - `plugins/core/src/ui/components/home-row/`: `ngx-decaf-harness-home-row`, the row of the global folder of the harness
@@ -103,10 +103,10 @@
   before the first frame; a stored `light` or `dark` keeps its scheme and a stored `system` (stored explicitly as `system`)
   follows the OS. With nothing stored the default holds while the OS changes and the app runs. `index.html` scopes the
   first-paint background to `html` and `html.dcf-palette-dark`; `color-scheme` belongs to the palette class of the library,
-  never to `body`. The onboarding window and its three steps live under `onboarding/` and `components/onboarding`; their
+  never to `body`. The onboarding window and its steps live under `onboarding/` and `components/onboarding`; their
   step rules load with the component (lazy panel hooks) and live in `OnboardingStepScope` of the plugin injector,
   disposed when the plugin is turned off; leaving replaces the window in history and the brand is the same
-  in the three steps. Home decides as soon as the general settings answer (`done` first, with a time limit that
+  in every step. Home decides as soon as the general settings answer (`done` first, with a time limit that
   leads Home); a first run whose general settings answer later in the same page load still opens the window if
   the person stayed on Home and touched nothing (`lateFirstRun` + the guard; never for a stored value).
 

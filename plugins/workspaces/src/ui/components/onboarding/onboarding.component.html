@@ -16,7 +16,7 @@
           [placeholder]="'onboarding.workspace.folder.placeholder'"
           [required]="true"
           [error]="!!service.error()"
-          [ariaDescribedBy]="service.error() ? folderErrorId : ''"
+          [ariaDescribedBy]="service.error() ? folderErrorId : folderHintId"
           (inputEvent)="handleFolderInput($event.value)"
         ></ngx-decaf-input>
       </div>
@@ -31,6 +31,9 @@
         {{ 'onboarding.workspace.folder.choose' | translate }}
       </ngx-decaf-button>
     </div>
+    <p [class]="theme.helper" [id]="folderHintId" data-testid="onboarding-workspace-folder-description">
+      {{ 'onboarding.workspace.folder.description' | translate }}
+    </p>
     @if (service.error(); as error) {
       <ngx-decaf-field-error
         [error]="error.key | translate: (error.params ?? {})"
@@ -47,61 +50,16 @@
       (closeEvent)="handleBrowserClose()"
     ></ngx-decaf-harness-workspaces-folder-browser>
   }
-  <div [class]="theme.row">
-    <div [class]="theme.cell">
-      <ngx-decaf-label [for]="nameInputId" [label]="'onboarding.workspace.name.label'"></ngx-decaf-label>
-      <ngx-decaf-input
-        [for]="nameInputId"
-        [name]="nameInputId"
-        type="text"
-        data-testid="onboarding-workspace-name"
-        [value]="service.name()"
-        [placeholder]="'onboarding.workspace.name.placeholder'"
-        (inputEvent)="handleNameInput($event.value)"
-      ></ngx-decaf-input>
-    </div>
-    <div [class]="theme.cell">
-      <ngx-decaf-select
-        [for]="modeSelectId"
-        [name]="modeSelectId"
-        [label]="'onboarding.workspace.mode.label'"
-        data-testid="onboarding-workspace-mode"
-        [options]="modeOptions"
-        [value]="service.mode()"
-        [disableClear]="true"
-        (changeEvent)="handleModeChange($event)"
-      ></ngx-decaf-select>
-      <p [class]="theme.modeDescription" data-testid="onboarding-workspace-mode-description">
-        {{ modeDescriptionKey() | translate }}
-      </p>
-    </div>
-  </div>
   <div [class]="theme.field">
-    <ngx-decaf-label
-      [for]="workFolderInputId"
-      [label]="'onboarding.workspace.workFolder.label'"
-    ></ngx-decaf-label>
+    <ngx-decaf-label [for]="nameInputId" [label]="'onboarding.workspace.name.label'"></ngx-decaf-label>
     <ngx-decaf-input
-      [for]="workFolderInputId"
-      [name]="workFolderInputId"
+      [for]="nameInputId"
+      [name]="nameInputId"
       type="text"
-      data-testid="onboarding-workspace-workfolder"
-      [value]="service.workFolder()"
-      [placeholder]="'onboarding.workspace.workFolder.placeholder'"
-      [error]="!!service.workFolderError()"
-      [ariaDescribedBy]="service.workFolderError() ? workFolderErrorId : workFolderHintId"
-      (inputEvent)="handleWorkFolderInput($event.value)"
+      data-testid="onboarding-workspace-name"
+      [value]="service.name()"
+      [placeholder]="'onboarding.workspace.name.placeholder'"
+      (inputEvent)="handleNameInput($event.value)"
     ></ngx-decaf-input>
-    <p [class]="theme.helper" [id]="workFolderHintId" data-testid="onboarding-workspace-workfolder-description">
-      {{ 'onboarding.workspace.workFolder.description' | translate }}
-    </p>
-    @if (service.workFolderError(); as error) {
-      <ngx-decaf-field-error
-        [error]="error.key | translate: (error.params ?? {})"
-        [errorId]="workFolderErrorId"
-        data-testid="onboarding-workspace-workfolder-error"
-      ></ngx-decaf-field-error>
-    }
   </div>
-  <ngx-decaf-harness-home-row [bordered]="true"></ngx-decaf-harness-home-row>
 </div>

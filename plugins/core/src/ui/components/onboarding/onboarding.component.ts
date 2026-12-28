@@ -5,8 +5,9 @@
  * @summary It names no plugin: the pages come from the slot `onboarding.step` through
  * {@link DcfHarnessOnboardingService}, and the wizard mounts each step with the injector of its plugin through
  * a small host. Next asks the gate (`complete()`) of the step once, keeps the page while it waits, with the
- * content inert, and moves only when it answers `true`. The window mounts the wizard only after the general
- * settings, the first list of plugins and the panels are there.
+ * content inert, and moves only when it answers `true`. A step with `props.skippable` gets Skip, which stores
+ * `done` and opens Home. The window mounts the wizard only after the general settings, the first list of
+ * plugins and the panels are there.
  */
 import {
   ChangeDetectionStrategy,
@@ -347,7 +348,7 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     }
   }
 
-  /** Skip of a step that declares itself skippable: stores `done` (first run), then leaves. */
+  /** Skip of a step that declares itself skippable: stores `done` (first run), then opens Home. */
   protected async skip(): Promise<void> {
     if (this.busy() || this.finishing) return;
     const step = this.current();
@@ -358,8 +359,7 @@ export class DcfHarnessOnboardingComponent implements OnInit {
         this.endError.set(true);
         return;
       }
-      const address = await this.leaveAddress();
-      await this.leaveWindow(address);
+      await this.leaveWindow(DEFAULT_LEAVE_ADDRESS);
     } finally {
       this.finishing = false;
     }

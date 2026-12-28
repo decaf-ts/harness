@@ -515,13 +515,7 @@ fn run_pipeline(app: AppHandle, generation: u64) {
         .unwrap_or_default();
     let spec = ServerSpec {
         program: prepared.node_bin.join("node"),
-        args: vec![
-            prepared.start_script.display().to_string(),
-            "--harness-home-default".into(),
-            state.folders.home.display().to_string(),
-            "--harness-home-record".into(),
-            state.folders.home_record.display().to_string(),
-        ],
+        args: vec![prepared.start_script.display().to_string()],
         env: server_env,
         cwd: state.folders.work.clone(),
         ready_timeout: READY_TIMEOUT,
