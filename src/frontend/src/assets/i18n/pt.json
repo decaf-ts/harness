@@ -3032,12 +3032,12 @@
       "workspaceSearch": "Buscar conversas",
       "workspaceNewConversation": "Nova conversa",
       "workspaceClosePane": "Fechar o painel dividido",
-      "voiceDictate": "Iniciar ou parar a ditado",
+      "voiceDictate": "Iniciar ou parar o ditado",
       "chatStop": "Parar o turno",
       "chatSend": "Enviar mensagem",
       "chatNewline": "Nova linha",
       "chatAlternateSend": "Enviar do outro jeito enquanto ocupado",
-      "menuOpen": "Abrir no menu",
+      "menuOpen": "Abrir o menu da conversa",
       "menuNewWindow": "Nova janela",
       "menuPin": "Fixar conversa",
       "menuUnread": "Marcar como não lida",
@@ -3045,8 +3045,21 @@
       "menuFork": "Bifurcar conversa",
       "menuExport": "Exportar conversa",
       "menuArchive": "Arquivar conversa",
-      "menuDelete": "Excluir conversa"
+      "menuDelete": "Excluir conversa",
+      "expandPanel": "Expandir o painel lateral"
     },
-    "invalid": "Essa tecla não pode ser usada aqui."
+    "invalid": "Essa tecla não pode ser usada aqui.",
+    "issues": {
+      "reserved": "Essa tecla é reservada pelo navegador ou pelo sistema.",
+      "unsupportedBrowser": "O navegador não permite essa tecla.",
+      "modifierRequired": "Pressione uma tecla modificadora junto com a tecla.",
+      "unsupportedKey": "Essa tecla não pode ser usada aqui."
+    },
+    "errors": {
+      "stale": "Os atalhos mudaram em outra janela. Tente novamente.",
+      "writeFailed": "Não foi possível salvar os atalhos.",
+      "unreadable": "Não foi possível ler os atalhos salvos.",
+      "notReady": "Os atalhos ainda não estão prontos. Tente novamente."
+    }
   }
 }

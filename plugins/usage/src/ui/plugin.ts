@@ -24,6 +24,7 @@ export class UsagePlugin extends HarnessPlugin {
     {
       key: "usage",
       title: "settings.menu.usage",
+      icon: "ti-chart-bar",
       order: 10,
       group: "data" as const,
       layout: () => import("./layout/SettingsLayoutModel").then((m) => m.UsageLayoutModel),

@@ -39,7 +39,7 @@ import {
   ShellModel,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_SHORTCUTS, HarnessPreferencesService, shortcutDefaults } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService, rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -343,6 +343,8 @@ export class RootShellComponent {
     width: typeof innerWidth === 'number' ? innerWidth : 1280,
     height: typeof innerHeight === 'number' ? innerHeight : 800,
   });
+  /** Registry of the shortcuts; absent in a standalone render: the default key holds. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   private readonly shellRoot = viewChild<ElementRef<HTMLElement>>('shellRoot');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -495,6 +497,15 @@ export class RootShellComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    if (this.shortcuts) {
+      const dispose = this.shortcuts.register({
+        id: 'app.expandPanel',
+        title: 'shortcuts.actions.expandPanel',
+        group: 'shortcuts.groups.general',
+        defaults: shortcutDefaults('BracketRight', ['primary', 'shift']),
+      });
+      destroyRef.onDestroy(dispose);
+    }
     // Library gap: the desktop paneModeEffect opens ion-menu and Ionic focuses its host on
     // load, stealing the first keyboard focus from the page. Keep the initial focus on the
     // page until the user interacts; once they do, the menu owns focus as usual.
@@ -745,14 +756,19 @@ export class RootShellComponent {
   }
 
   /**
-   * @description Toggles the expanded layout on Ctrl+Shift+], unless focus is in an editable field.
+   * @description Toggles the expanded layout on the `app.expandPanel` shortcut (Ctrl+Shift+] by
+   * default), unless focus is in an editable field.
    * @param {KeyboardEvent} event - Document keydown.
    * @returns {void}
    */
   @HostListener('document:keydown', ['$event'])
   protected handleKeydown(event: KeyboardEvent): void {
-    if (!event.ctrlKey || !event.shiftKey) return;
-    if (event.code !== 'BracketRight' && event.key !== ']' && event.key !== '}') return;
+    const matched = this.shortcuts
+      ? this.shortcuts.matches('app.expandPanel', event)
+      : event.ctrlKey &&
+        event.shiftKey &&
+        (event.code === 'BracketRight' || event.key === ']' || event.key === '}');
+    if (!matched) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
     if (!this.rightDocked()) return;

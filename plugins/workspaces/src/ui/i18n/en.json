@@ -76,8 +76,7 @@
       },
       "split": {
         "close": "Close pane",
-        "closeHint": "Close pane (Ctrl+Alt+W)",
-        "closeHintMac": "Close pane (Cmd+Ctrl+W)",
+        "closeHint": "Close pane ({keys})",
         "showOther": "Show the other pane",
         "resize": "Resize panes",
         "unsentKept": "What you had not sent is in the new conversation of {workspace}."
@@ -162,7 +161,8 @@
         "openSettings": "Open Settings",
         "loadError": "Could not read the archived conversations.",
         "empty": "No archived conversations.",
-        "noResults": "No archived conversation matches the search."
+        "noResults": "No archived conversation matches the search.",
+        "deleteSummary": "{deleted} deleted, {left} left."
       }
     }
   },

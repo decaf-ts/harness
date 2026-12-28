@@ -89,15 +89,23 @@ describe("DcfHarnessShortcutsComponent", () => {
     all("shortcuts-row").find((node) => node.getAttribute("data-shortcut-id") === id)!;
 
   it("lists one card for each owner, the keys of each row and fixed rows without a button", () => {
+    expect(byTestId("shortcuts-group-0")?.tagName.toLowerCase()).toBe("ngx-decaf-harness-settings-card");
     expect(byTestId("shortcuts-group-0")?.textContent).toContain(en.shortcuts.groups.files);
     expect(byTestId("shortcuts-group-1")?.textContent).toContain(en.shortcuts.groups.workspace);
     expect(byTestId("shortcuts-group-2")?.textContent).toContain(en.shortcuts.groups.chat);
+    expect(rowOf("files.open").querySelectorAll('[data-testid="settings-item"]')).toHaveLength(1);
     expect(rowOf("files.open").textContent).toContain("Ctrl");
     expect(rowOf("chat.send").querySelector('[data-testid="shortcuts-fixed"]')).not.toBeNull();
     expect(rowOf("chat.send").querySelector('[data-testid="shortcuts-change"]')).toBeNull();
     expect(rowOf("workspace.search").querySelector('[data-testid="shortcuts-restore"]')).not.toBeNull();
     expect(rowOf("files.open").querySelector('[data-testid="shortcuts-restore"]')).toBeNull();
     expect(byTestId("shortcuts-browser-only")).not.toBeNull();
+    expect(rowOf("files.open").querySelector('[data-testid="shortcuts-change"] button')?.getAttribute("aria-label")).toContain(
+      en.shortcuts.actions.filesOpen
+    );
+    expect(rowOf("workspace.search").querySelector('[data-testid="shortcuts-restore"] button')?.getAttribute("aria-label")).toContain(
+      en.shortcuts.actions.workspaceSearch
+    );
   });
 
   it("searches by name and by pressing the keys", () => {
@@ -160,5 +168,44 @@ describe("DcfHarnessShortcutsComponent", () => {
     ShortcutsHeadingHandler.state = fixture.componentInstance;
     new ShortcutsHeadingHandler().handleClick(undefined, undefined, "right");
     await vi.waitFor(() => expect(resetAll).toHaveBeenCalledOnce());
+  });
+
+  it("announces the recording with Escape cancelling", () => {
+    rowOf("files.open").querySelector<HTMLElement>('[data-testid="shortcuts-change"] button')!.click();
+    fixture.detectChanges();
+    const recording = rowOf("files.open").querySelector('[data-testid="shortcuts-recording"]')!;
+    expect(recording.getAttribute("role")).toBe("status");
+    expect(recording.textContent).toContain(en.shortcuts.recording);
+    expect(recording.textContent).toContain(en.shortcuts.cancel);
+  });
+
+  it("says why a change, a restore or Restore all could not be saved", async () => {
+    change.mockResolvedValueOnce({ ok: false, status: "write-failed" });
+    rowOf("files.open").querySelector<HTMLElement>('[data-testid="shortcuts-change"] button')!.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyM", ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(rowOf("files.open").querySelector('[data-testid="shortcuts-row-error"]')?.textContent).toBe(
+        en.shortcuts.errors.writeFailed
+      )
+    );
+    change.mockResolvedValueOnce({ ok: false, status: "conflict", issue: "reserved" });
+    rowOf("files.open").querySelector<HTMLElement>('[data-testid="shortcuts-change"] button')!.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyC", ctrlKey: true, bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(rowOf("files.open").querySelector('[data-testid="shortcuts-row-error"]')?.textContent).toBe(
+        en.shortcuts.issues.reserved
+      )
+    );
+    reset.mockResolvedValueOnce({ ok: false, status: "stale" });
+    rowOf("workspace.search").querySelector<HTMLElement>('[data-testid="shortcuts-restore"] button')!.click();
+    await vi.waitFor(() =>
+      expect(rowOf("workspace.search").querySelector('[data-testid="shortcuts-row-error"]')?.textContent).toBe(
+        en.shortcuts.errors.stale
+      )
+    );
+    resetAll.mockResolvedValueOnce({ ok: false, status: "write-failed" });
+    await fixture.componentInstance.resetAll();
+    fixture.detectChanges();
+    expect(byTestId("shortcuts-page-error")?.textContent).toBe(en.shortcuts.errors.writeFailed);
   });
 });

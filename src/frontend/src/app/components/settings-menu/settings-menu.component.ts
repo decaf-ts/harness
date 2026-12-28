@@ -183,7 +183,7 @@ export class SettingsMenuService {
         label: entry.label,
         title: entry.description ?? entry.label,
         url: `${this.base}/${encodeURIComponent(entry.key)}`,
-        icon: entry.icon ?? pluginIcon(entry.key),
+        icon: entry.icon ?? pluginIcon(entry.plugin ?? entry.key),
       });
     }
     return items;

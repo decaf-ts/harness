@@ -1,17 +1,18 @@
 /**
  * @module harness-workspaces/ui/components/archived
  * @description The Archived conversations section of the settings.
- * @summary Lists the archived conversations of every workspace in one card for each workspace, the
- * most recent first, with title, archive date and Open, Restore and Delete. It searches by title
- * and filters by workspace. Delete all of a card and Delete all of everything ask with the kit
- * confirmation that says how many and that it cannot be undone; deleting shows only while the
- * workspace setting allows it. The rules, the routes and the delete question are those of the side
- * menu: the section uses {@link DcfHarnessWorkspacesListStore} and its delete dialog.
+ * @summary Lists the archived conversations of every workspace in one settings card for each
+ * workspace, the most recent first, with title, last activity and Open, Restore and Delete. It
+ * searches by title and filters by workspace. Delete all of a card and Delete all of everything
+ * ask with the kit confirmation that says how many and that it cannot be undone; deleting shows
+ * only while the workspace setting allows it. A bulk delete goes through the store, which checks
+ * each id is still archived right before deleting it, continues after a conflict and reports how
+ * many were deleted and left. The rules, the routes and the delete question are those of the
+ * side menu: the section uses {@link DcfHarnessWorkspacesListStore} and its delete dialog.
  */
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   EnvironmentInjector,
   OnInit,
   computed,
@@ -25,7 +26,6 @@ import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
-  DcfCardComponent,
   DcfInputFieldComponent,
   DcfSelectComponent,
   DcfSpinnerComponent,
@@ -36,19 +36,18 @@ import {
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import {
-  HarnessInnerAriaDirective,
-  HarnessUiApi,
-  harnessErrorMessage,
-} from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
-import { firstValueFrom } from "rxjs";
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsItemComponent,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
 import { DcfHarnessWorkspacesDeleteDialogComponent } from "../delete-dialog/delete-dialog.component";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import type { IHarnessSessionListSession } from "../list/harness-session-list.model";
 import type { IHarnessSessionRow } from "../list/harness-session-list.model";
-import { isActiveArchiveConflict, isNotFoundError } from "../../helpers/workspace-activity-model";
-import { ArchivedHeadingHandler } from "../../handlers/archived-heading.handler";
 import { workspacesArchivedTheme } from "./theme";
 import type { IHarnessWorkspacesArchivedTheme } from "./theme";
 
@@ -102,12 +101,13 @@ function rowOf(session: IHarnessSessionListSession): IHarnessSessionRow {
   providers: [DcfHarnessWorkspacesListStore],
   imports: [
     DcfButtonComponent,
-    DcfCardComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsItemComponent,
     DcfHarnessWorkspacesDeleteDialogComponent,
     HarnessInnerAriaDirective,
   ],
@@ -117,6 +117,10 @@ function rowOf(session: IHarnessSessionListSession): IHarnessSessionRow {
 export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, OnInit {
   /** Theme slots of the section. */
   readonly theme: IHarnessWorkspacesArchivedTheme = workspacesArchivedTheme;
+  /** Theme of a row of the settings list. */
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  /** Class of the list around the rows: no line after the last. */
+  protected readonly rowsClass = harnessSettingsRowsClass;
   /** Caller-provided classes. */
   readonly className = input("");
   /** Unique component instance id. */
@@ -140,10 +144,8 @@ export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, O
 
   /** State and actions of the side menu, the one owner of the delete rule. */
   protected readonly store = inject(DcfHarnessWorkspacesListStore);
-  private readonly api = inject(HarnessUiApi);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(EnvironmentInjector);
 
   private readonly scopeWorkspaceId = signal<string | null>(null);
@@ -167,11 +169,25 @@ export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, O
       .map((session) => ({ session, row: rowOf(session) }));
   });
 
-  /** Workspace choices of the filter. */
-  protected readonly workspaceOptions = computed(() => [
-    { value: "all", text: "harness.workspaces.archived.allWorkspaces" },
-    ...this.groups().map((group) => ({ value: group.key, text: group.title })),
-  ]);
+  /** Workspace choices of the filter, from every archived conversation and not the filtered cards. */
+  protected readonly workspaceOptions = computed(() => {
+    const workspaces = this.store.workspaces();
+    const titleOf = (workspaceId: string): string => {
+      if (!workspaceId) return "harness.workspaces.archived.noWorkspace";
+      return workspaces.find((entry) => entry.workspaceId === workspaceId)?.title ?? workspaceId;
+    };
+    const keys = new Map<string, string>();
+    for (const { row } of this.archived()) {
+      const key = row.workspaceId ?? "";
+      if (!keys.has(key)) keys.set(key, titleOf(key));
+    }
+    return [
+      { value: "all", text: "harness.workspaces.archived.allWorkspaces" },
+      ...[...keys.entries()]
+        .sort((left, right) => left[1].localeCompare(right[1]))
+        .map(([value, text]) => ({ value, text })),
+    ];
+  });
 
   /** Archived conversations grouped by workspace, most recently archived first. */
   protected readonly groups = computed<IArchivedGroup[]>(() => {
@@ -214,7 +230,6 @@ export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, O
   protected readonly total = computed(() => this.archived().length);
 
   constructor() {
-    ArchivedHeadingHandler.state = this;
     this.store.connect(
       {
         workspaceId: this.scopeWorkspaceId,
@@ -236,9 +251,6 @@ export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, O
         sessionDeleted: this.sessionDeleted,
       }
     );
-    this.destroyRef.onDestroy(() => {
-      if (ArchivedHeadingHandler.state === this) ArchivedHeadingHandler.state = undefined;
-    });
   }
 
   /** Reads the workspaces and sessions when the section opens. */
@@ -318,7 +330,7 @@ export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, O
     }).format(date);
   }
 
-  /** Confirms with the kit question, then deletes each conversation for good. */
+  /** Confirms with the kit question, then deletes each listed conversation that is still archived. */
   private async removeMany(rows: readonly IHarnessSessionRow[], workspace: string | null): Promise<void> {
     if (!rows.length || this.busy() || !this.store.canDeleteConversations()) return;
     const count = rows.length;
@@ -340,23 +352,15 @@ export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent, O
     const { role } = await modal.onDidDismiss();
     if (role !== "confirm") return;
     this.busy.set(true);
-    let failed = false;
-    for (const row of rows) {
-      try {
-        await firstValueFrom(this.api.deleteSession(row.sessionId, { stopActivity: false }));
-      } catch (error: unknown) {
-        if (isNotFoundError(error)) continue;
-        if (isActiveArchiveConflict(error)) {
-          void getNgxToast().error(this.translate.instant("harness.sessionsList.delete.confirm.running"));
-        } else {
-          void getNgxToast().error(harnessErrorMessage(error));
-        }
-        failed = true;
-        break;
-      }
-    }
+    const result = await this.store.deleteArchivedSessions(rows.map((row) => row.sessionId));
     this.busy.set(false);
     this.store.refresh();
-    if (!failed) this.limits.set({});
+    if (!result.left) this.limits.set({});
+    const message = this.translate.instant("harness.workspaces.archived.deleteSummary", {
+      deleted: result.deleted,
+      left: result.left,
+    });
+    if (result.left > 0) void getNgxToast().error(message);
+    else void getNgxToast().success(message);
   }
 }

@@ -360,13 +360,26 @@
         "unusedRemoved": "Removed {count} unused worktrees.",
         "unusedSkipped": "{count} worktrees could not be removed.",
         "loadError": "Could not read the worktrees.",
-        "empty": "No worktrees yet."
+        "empty": "No worktrees yet.",
+        "removedBranchStays": "Worktree removed; branch \"{branch}\" stays.",
+        "unusedBranchesStay": "The worktree branches stay.",
+        "removeConfirmTitle": "Remove this worktree?",
+        "removeConfirmMessage": "Remove “{branch}” from {path}? This deletes the folder.",
+        "removeConfirmWithConversation": "Remove “{branch}” from {path}? It holds the conversation “{conversation}”; its folder is deleted.",
+        "runningConversation": "A conversation is running in this worktree. Stop it first.",
+        "makerUnknown": "Conversations could not be read",
+        "sessionsUnknown": "The worktree conversations could not be read, so Remove the unused ones is off."
       }
     }
   },
   "settings": {
     "menu": {
       "worktrees": "Worktrees"
+    },
+    "off": {
+      "about": {
+        "git": "Brings the Changes and Diff tabs, the branch selector, the isolation of new sessions and the Worktrees section."
+      }
     }
   }
 }

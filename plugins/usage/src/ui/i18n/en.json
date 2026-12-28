@@ -101,6 +101,11 @@
   "settings": {
     "menu": {
       "usage": "Usage"
+    },
+    "off": {
+      "about": {
+        "usage": "Shows what the AI calls cost, attributed by provider, model, project, task and agent."
+      }
     }
   }
 }

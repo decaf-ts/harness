@@ -26,6 +26,7 @@ export class CorePlugin extends HarnessPlugin {
     {
       key: "shortcuts",
       title: "settings.menu.shortcuts",
+      icon: "ti-keyboard",
       order: 10,
       group: "basics" as const,
       layout: () => import("./layout/ShortcutsLayoutModel").then((m) => m.ShortcutsLayoutModel),

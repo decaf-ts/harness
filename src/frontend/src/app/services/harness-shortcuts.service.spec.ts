@@ -97,6 +97,37 @@ describe("HarnessShortcutsService", () => {
     expect(service.rows().find((row) => row.id === "test.a")?.modified).toBe(false);
   });
 
+  it("finds a fixed row by the keys it shows and refuses a reserved key with its reason", async () => {
+    const service = setup();
+    service.register({
+      id: "voice.dictate",
+      title: "shortcuts.actions.voiceDictate",
+      group: "shortcuts.groups.voice",
+      fixed: [{ code: "F8", modifiers: [] }],
+      keys: ["F8"],
+    });
+    service.register({
+      id: "chat.alternateSend",
+      title: "shortcuts.actions.chatAlternateSend",
+      group: "shortcuts.groups.chat",
+      fixed: [{ code: "Enter", modifiers: ["primary"] }],
+    });
+    service.register({
+      id: "test.one",
+      title: "shortcuts.actions.filesOpen",
+      group: "shortcuts.groups.files",
+      defaults: shortcutDefaults("KeyP", ["primary"]),
+      run: vi.fn(),
+    });
+    await vi.waitFor(() => expect(service.rows()).toHaveLength(3));
+    expect(service.rowFor(press({ code: "F8", key: "F8" }))).toBe("voice.dictate");
+    expect(service.rowFor(press({ code: "Enter", key: "Enter", ctrlKey: true }))).toBe("chat.alternateSend");
+    await vi.waitFor(async () => {
+      const result = await service.change("test.one", { code: "KeyC", modifiers: ["control"] });
+      expect(result).toMatchObject({ ok: false, status: "conflict", issue: "reserved" });
+    });
+  });
+
   it("a plugin off takes its shortcuts away and they do nothing", async () => {
     const run = vi.fn();
     const plugin = {

@@ -312,14 +312,14 @@ export interface GitWorktree {
   main: boolean;
   /** Whether this checkout contains the workspace root. */
   current: boolean;
-  /** Number of changed rows in the checkout. */
-  changes: number;
+  /** Number of changed rows in the checkout; absent when git could not read the status. */
+  changes?: number;
   /** Whether the harness may remove it: a linked checkout under the worktrees folder. */
   managed?: boolean;
   /**
    * Commits of the checkout that exist only there (none on another branch, tag or remote); `0` for the
    * primary checkout. Read for the Worktrees settings section: a worktree with none, no change and no
-   * conversation is unused.
+   * conversation is unused. Absent when git could not read it.
    */
   ownCommits?: number;
 }

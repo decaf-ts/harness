@@ -42,6 +42,7 @@ export class GitPlugin extends HarnessPlugin {
     {
       key: "worktrees",
       title: "settings.menu.worktrees",
+      icon: "ti-git-branch",
       order: 30,
       group: "data" as const,
       layout: () => import("./layout/WorktreesLayoutModel").then((m) => m.WorktreesLayoutModel),

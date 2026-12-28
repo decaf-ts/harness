@@ -40,13 +40,20 @@ export class WorkspacesPlugin extends HarnessPlugin {
       id: "workspace.newConversation",
       title: "shortcuts.actions.workspaceNewConversation",
       group: "shortcuts.groups.workspace",
-      defaults: shortcutDefaults("KeyN", ["primary"]),
+      defaults: shortcutDefaults("KeyN", ["primary", "alt"]),
     },
     {
       id: "workspace.closePane",
       title: "shortcuts.actions.workspaceClosePane",
       group: "shortcuts.groups.workspace",
-      defaults: shortcutDefaults("KeyW", ["primary", "shift"]),
+      defaults: {
+        "web:macos": { code: "KeyW", modifiers: ["primary", "control"] as const },
+        "desktop:macos": { code: "KeyW", modifiers: ["primary", "control"] as const },
+        "web:windows": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+        "desktop:windows": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+        "web:linux": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+        "desktop:linux": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+      },
     },
     ...([
       ["conversation.menu.open", "shortcuts.actions.menuOpen", "O"],
@@ -70,6 +77,7 @@ export class WorkspacesPlugin extends HarnessPlugin {
     {
       key: "projects",
       title: "settings.menu.projects",
+      icon: "ti-folders",
       order: 20,
       group: "data" as const,
       layout: () => import("./layout/ProjectsLayoutModel").then((m) => m.ProjectsLayoutModel),
@@ -77,6 +85,7 @@ export class WorkspacesPlugin extends HarnessPlugin {
     {
       key: "archived",
       title: "settings.menu.archived",
+      icon: "ti-archive",
       order: 40,
       group: "data" as const,
       layout: () => import("./layout/ArchivedLayoutModel").then((m) => m.ArchivedLayoutModel),

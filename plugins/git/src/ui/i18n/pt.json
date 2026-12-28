@@ -337,7 +337,7 @@
         "gitSettings": "Abrir configurações do Git",
         "removeUnused": "Remover as não usadas",
         "unusedTitle": "Remover worktrees não usadas",
-        "unusedIntro": "Estas worktrees não têm alterações por enviar, nem commits próprios, nem conversa:",
+        "unusedIntro": "Estas worktrees não têm alterações sem commit, nem commits próprios, nem conversa:",
         "unusedConfirm": "Remover {count}",
         "openConversation": "Abrir conversa",
         "openIn": "Abrir em",
@@ -345,7 +345,7 @@
         "copied": "Caminho copiado",
         "remove": "Remover",
         "branchDetached": "HEAD destacado",
-        "changes": "{count} por enviar",
+        "changes": "{count} sem commit",
         "madeByConversation": "Da conversa “{title}”",
         "madeByAgent": "Feita pela ferramenta do agente",
         "madeByPerson": "Feita por uma pessoa",
@@ -353,20 +353,33 @@
         "neverUsed": "Ainda sem uso",
         "removeLossesTitle": "Remover esta worktree e perder alterações?",
         "removeLossesMessage": "Remover “{branch}” perde: {losses}. Remover mesmo assim?",
-        "lossUncommitted": "arquivos por enviar",
+        "lossUncommitted": "arquivos sem commit",
         "lossOwnCommits": "commits que só existem ali",
         "removed": "Worktree removida",
         "removedKeptBranch": "A worktree foi removida, mas a branch \"{branch}\" ficou: o git recusou apagá-la.",
         "unusedRemoved": "{count} worktrees não usadas removidas.",
         "unusedSkipped": "{count} worktrees não puderam ser removidas.",
         "loadError": "Não foi possível ler as worktrees.",
-        "empty": "Ainda não há worktrees."
+        "empty": "Ainda não há worktrees.",
+        "removedBranchStays": "Worktree removida; a branch \"{branch}\" fica.",
+        "unusedBranchesStay": "As branches das worktrees ficam.",
+        "removeConfirmTitle": "Remover esta worktree?",
+        "removeConfirmMessage": "Remover “{branch}” de {path}? Isso apaga a pasta.",
+        "removeConfirmWithConversation": "Remover “{branch}” de {path}? Ela contém a conversa “{conversation}”; a pasta é apagada.",
+        "runningConversation": "Uma conversa está em execução nesta worktree. Pare-a primeiro.",
+        "makerUnknown": "Não foi possível ler as conversas",
+        "sessionsUnknown": "Não foi possível ler as conversas das worktrees, então Remover as não usadas está desligado."
       }
     }
   },
   "settings": {
     "menu": {
       "worktrees": "Worktrees"
+    },
+    "off": {
+      "about": {
+        "git": "Oferece as abas de alterações e diff, o seletor de branch, o isolamento de novas sessões e a seção Worktrees."
+      }
     }
   }
 }

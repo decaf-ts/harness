@@ -76,8 +76,7 @@
       },
       "split": {
         "close": "Fechar painel",
-        "closeHint": "Fechar painel (Ctrl+Alt+W)",
-        "closeHintMac": "Fechar painel (Cmd+Ctrl+W)",
+        "closeHint": "Fechar painel ({keys})",
         "showOther": "Mostrar o outro painel",
         "resize": "Redimensionar painéis",
         "unsentKept": "O que você não enviou está na nova conversa de {workspace}."
@@ -162,7 +161,8 @@
         "openSettings": "Abrir Configurações",
         "loadError": "Não foi possível ler as conversas arquivadas.",
         "empty": "Não há conversas arquivadas.",
-        "noResults": "Nenhuma conversa arquivada corresponde à busca."
+        "noResults": "Nenhuma conversa arquivada corresponde à busca.",
+        "deleteSummary": "{deleted} excluídas, {left} restantes."
       }
     }
   },

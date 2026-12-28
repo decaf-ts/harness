@@ -118,7 +118,15 @@ export class DcfHarnessWorkspacesPanesComponent {
   }
 
   /** Text key of the tooltip of the close button, which says the keys. */
-  protected readonly closeHint = `harness.workspace.split.closeHint${IS_MAC ? 'Mac' : ''}`;
+  protected closeHint(): string {
+    const bound = this.shortcuts?.keysOf('workspace.closePane') ?? [];
+    const keys = bound.length
+      ? bound.filter((key) => key !== '+').join('+')
+      : IS_MAC
+        ? 'Cmd+Ctrl+W'
+        : 'Ctrl+Alt+W';
+    return this.translate.instant('harness.workspace.split.closeHint', { keys });
+  }
 
   /** Translated text of one key. */
   protected text(key: string): string {

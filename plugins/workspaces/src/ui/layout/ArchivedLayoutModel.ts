@@ -1,17 +1,17 @@
 /**
  * @module harness-workspaces/ui/layout/ArchivedLayoutModel
  * @description Layout of the Archived conversations section of the settings.
- * @summary `top` the title with Delete all; `main` the archived conversations grouped by workspace.
+ * @summary `top` the title; `main` the archived conversations grouped by workspace, with the
+ * filters and Delete all in the section component.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
+import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessWorkspacesArchivedComponent } from "../components/archived/archived.component";
-import { ArchivedHeadingHandler } from "../handlers/archived-heading.handler";
 
 /**
- * @description Title and Delete all button over the archived conversations
+ * @description Title over the archived conversations
  * @class ArchivedHeadingModel
  * @extends Model
  */
@@ -25,17 +25,6 @@ export class ArchivedHeadingModel extends Model {
   @uielement("ngx-decaf-card-title", { content: "settings.menu.archived", translatable: true, ariaLevel: "1" })
   @uilayoutprop("expand", 1)
   left!: string;
-
-  @uielement("ngx-decaf-button", {
-    label: "harness.workspaces.archived.deleteAll",
-    type: "button",
-    fill: "outline",
-    color: "error",
-    size: "small",
-  })
-  @uionclick(() => ArchivedHeadingHandler)
-  @uilayoutprop("auto", 1)
-  right!: string;
 }
 
 /**

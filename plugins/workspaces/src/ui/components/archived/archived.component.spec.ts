@@ -7,7 +7,7 @@
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
-import { provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { of, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
@@ -16,14 +16,17 @@ import { createHarnessApi, workspaceView } from "@harness/testing/harness-fixtur
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import en from "../../i18n/en.json";
 
-const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
+const { presentModalConfirm, getNgxToast, toast } = vi.hoisted(() => {
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+  return { presentModalConfirm: vi.fn(), getNgxToast: vi.fn(() => toast), toast };
+});
 vi.mock("@decaf-ts/for-angular", async (original) => ({
   ...(await original<typeof import("@decaf-ts/for-angular")>()),
   presentModalConfirm,
+  getNgxToast,
 }));
 
 import type { DcfHarnessWorkspacesArchivedComponent as Archived } from "./archived.component";
-import type { ArchivedHeadingHandler as HeadingHandler } from "../../handlers/archived-heading.handler";
 import type { DcfHarnessWorkspacesListStore as Store } from "../../services/session-list.store";
 
 const NOW = 1700000000000;
@@ -31,7 +34,6 @@ const waitFor = (check: () => void | Promise<void>) => vi.waitFor(check, { timeo
 
 describe("DcfHarnessWorkspacesArchivedComponent", () => {
   let DcfHarnessWorkspacesArchivedComponent: typeof Archived;
-  let ArchivedHeadingHandler: typeof HeadingHandler;
   let DcfHarnessWorkspacesListStore: typeof Store;
   let api: Record<HarnessApiMethod, Mock>;
   let deleteAllowed: ReturnType<typeof signal<{ deleteConversations: boolean }>>;
@@ -39,12 +41,14 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
 
   beforeAll(async () => {
     ({ DcfHarnessWorkspacesArchivedComponent } = await import("./archived.component"));
-    ({ ArchivedHeadingHandler } = await import("../../handlers/archived-heading.handler"));
     ({ DcfHarnessWorkspacesListStore } = await import("../../services/session-list.store"));
   });
 
   beforeEach(() => {
     presentModalConfirm.mockReset();
+    toast.success.mockReset();
+    toast.error.mockReset();
+    toast.info.mockReset();
     deleteAllowed = signal({ deleteConversations: true });
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
     api.workspaces.mockReturnValue(
@@ -184,13 +188,12 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     expect(api.deleteSession).toHaveBeenCalledWith("s2", { stopActivity: false });
   });
 
-  it("deletes everything after the heading's Delete all, when confirmed", async () => {
+  it("deletes everything after the Delete all button, when confirmed", async () => {
     const confirm = vi.fn(async () => ({ role: "confirm" }));
     presentModalConfirm.mockImplementation(async () => ({ present: async () => undefined, onDidDismiss: confirm }));
     api.deleteSession.mockImplementation((sessionId: string) => of({ sessionId, removed: [sessionId] }));
     await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
-    ArchivedHeadingHandler.state = fixture.componentInstance;
-    new ArchivedHeadingHandler().handleClick(undefined, undefined, "right");
+    byTestId("archived-delete-everything")!.querySelector("button")!.click();
     await waitFor(() => expect(api.deleteSession).toHaveBeenCalledTimes(3));
     expect(presentModalConfirm).toHaveBeenCalledOnce();
   });
@@ -202,6 +205,73 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     expect(byTestId("archived-delete-off")).not.toBeNull();
     expect(all("archived-delete")).toEqual([]);
     expect(byTestId("archived-delete-group-ws-1")).toBeNull();
+    expect(byTestId("archived-delete-everything")).toBeNull();
+  });
+
+  it("draws the groups and rows with the settings kit and names repeated buttons", async () => {
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    expect(byTestId("archived-group-ws-1")!.tagName.toLowerCase()).toBe("ngx-decaf-harness-settings-card");
+    const row = all("archived-row").find((entry) => entry.getAttribute("data-session-id") === "s1")!;
+    expect(row.querySelector('[data-testid="settings-item"]')).not.toBeNull();
+    expect(row.querySelector('[data-testid="archived-open"] button')?.getAttribute("aria-label")).toContain("First talk");
+    expect(row.querySelector('[data-testid="archived-restore"] button')?.getAttribute("aria-label")).toContain("First talk");
+    expect(row.querySelector('[data-testid="archived-delete"] button')?.getAttribute("aria-label")).toContain("First talk");
+  });
+
+  it("keeps every workspace in the filter after choosing one and searching", async () => {
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    const component = fixture.componentInstance as unknown as {
+      workspaceFilter: { set(value: string): void };
+      search: { set(value: string): void };
+      workspaceOptions: () => { value: string }[];
+    };
+    expect(component.workspaceOptions().map((option) => option.value)).toEqual(["all", "ws-1", "ws-2"]);
+    component.workspaceFilter.set("ws-2");
+    fixture.detectChanges();
+    expect(component.workspaceOptions().map((option) => option.value)).toEqual(["all", "ws-1", "ws-2"]);
+    component.search.set("beta");
+    fixture.detectChanges();
+    expect(component.workspaceOptions().map((option) => option.value)).toEqual(["all", "ws-1", "ws-2"]);
+  });
+
+  it("deletes only the archived ids the question listed and skips one restored meanwhile", async () => {
+    let answer!: (role: string) => void;
+    const dismissed = new Promise<{ role: string }>((resolve) => {
+      answer = (role) => resolve({ role });
+    });
+    presentModalConfirm.mockImplementation(async () => ({
+      present: async () => undefined,
+      onDidDismiss: () => dismissed,
+    }));
+    api.deleteSession.mockImplementation((sessionId: string) => of({ sessionId, removed: [sessionId] }));
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    byTestId("archived-delete-group-ws-1")!.querySelector("button")!.click();
+    await waitFor(() => expect(presentModalConfirm).toHaveBeenCalledOnce());
+    store().archivedSessionIds.update((current) => {
+      const next = new Set(current);
+      next.delete("s2");
+      return next;
+    });
+    answer("confirm");
+    await waitFor(() => expect(api.deleteSession).toHaveBeenCalledWith("s1", { stopActivity: false }));
+    expect(api.deleteSession).not.toHaveBeenCalledWith("s2", { stopActivity: false });
+  });
+
+  it("goes on after a conflict and reports how many were deleted and left", async () => {
+    const confirm = vi.fn(async () => ({ role: "confirm" }));
+    presentModalConfirm.mockImplementation(async () => ({ present: async () => undefined, onDidDismiss: confirm }));
+    api.deleteSession.mockImplementation((sessionId: string) =>
+      sessionId === "s1" ? throwError(() => ({ status: 409 })) : of({ sessionId, removed: [sessionId] })
+    );
+    await waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
+    const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
+    byTestId("archived-delete-group-ws-1")!.querySelector("button")!.click();
+    await waitFor(() => expect(api.deleteSession).toHaveBeenCalledTimes(2));
+    expect(api.deleteSession).toHaveBeenCalledWith("s1", { stopActivity: false });
+    expect(api.deleteSession).toHaveBeenCalledWith("s2", { stopActivity: false });
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast.error.mock.calls.at(-1)?.[0]).toContain("harness.workspaces.archived.deleteSummary");
+    expect(instant).toHaveBeenCalledWith("harness.workspaces.archived.deleteSummary", { deleted: 1, left: 1 });
   });
 
   it("shows 50 rows and more on Show more", async () => {

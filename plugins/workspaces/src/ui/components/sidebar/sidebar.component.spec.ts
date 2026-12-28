@@ -13,7 +13,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NgxMediaService } from "@decaf-ts/for-angular";
-import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_SHORTCUTS, HarnessUiApi, type HarnessShortcuts } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import type { HarnessSession, WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
 import { menuActions } from "../actions/actions.registry";
@@ -48,7 +48,7 @@ function pageStub(): PageStub {
   };
 }
 
-function configure(page: PageStub): void {
+function configure(page: PageStub, shortcuts?: Partial<HarnessShortcuts>): void {
   const mediaDark = signal(false);
   TestBed.configureTestingModule({
     imports: [DcfHarnessWorkspacesSidebarComponent, TranslateModule.forRoot()],
@@ -56,6 +56,7 @@ function configure(page: PageStub): void {
       provideRouter([]),
       { provide: WorkspaceService, useValue: page },
       { provide: HarnessUiApi, useValue: { workspaces: () => of([]), sessions: () => of([]) } },
+      ...(shortcuts ? [{ provide: HARNESS_SHORTCUTS, useValue: shortcuts }] : []),
       {
         provide: NgxMediaService,
         useValue: {
@@ -148,6 +149,26 @@ describe("HarnessWorkspaceSidebarComponent", () => {
 
     list.sessionDeleted.emit({ sessionId: "s4" });
     expect(page.forgetDeletedSession).toHaveBeenCalledWith("s4");
+  });
+
+  it("runs the search and new-conversation shortcuts through the registry", () => {
+    TestBed.resetTestingModule();
+    configure(page, {
+      matches: (id: string, event: KeyboardEvent) =>
+        (id === "workspace.search" && event.code === "KeyK") ||
+        (id === "workspace.newConversation" && event.code === "KeyN"),
+    });
+    const fixture = mount();
+    const sidebar = fixture.componentInstance;
+    const toggleSearch = vi.spyOn(sidebar, "toggleSearch");
+    const search = new KeyboardEvent("keydown", { code: "KeyK", ctrlKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(search);
+    expect(search.defaultPrevented).toBe(true);
+    expect(toggleSearch).toHaveBeenCalledOnce();
+    const create = new KeyboardEvent("keydown", { code: "KeyN", ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(create);
+    expect(create.defaultPrevented).toBe(true);
+    expect(page.newSession).toHaveBeenCalledOnce();
   });
 
   it("reads the list again when sessions() changes", async () => {

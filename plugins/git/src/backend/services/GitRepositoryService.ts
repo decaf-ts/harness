@@ -1081,23 +1081,14 @@ export class GitRepositoryService extends Service {
       )
       .catch(() => undefined);
     const rows = await Promise.all(
-      listed.map(async (entry, index) => ({
-        managed:
-          index > 0 &&
-          home !== undefined &&
-          isManagedWorktreeOf(home, await realpath(entry.path).catch(() => entry.path)),
-        path: entry.path,
-        branch: entry.branch,
-        head: entry.head,
-        main: index === 0,
-        current: pathIdentity(entry.path) === currentRoot,
-        changes: await this.gitRunner
+      listed.map(async (entry, index) => {
+        const changes = await this.gitRunner
           .run(statusPorcelainZArgv(), entry.path, { read: true })
           .then((result) =>
-            result.exitCode === 0 ? parsePorcelainZ(result.stdout).length : 0
+            result.exitCode === 0 ? parsePorcelainZ(result.stdout).length : undefined
           )
-          .catch(() => 0),
-        ownCommits:
+          .catch(() => undefined);
+        const ownCommits =
           index === 0
             ? 0
             : await this.gitRunner
@@ -1109,10 +1100,23 @@ export class GitRepositoryService extends Service {
                   { read: true, signal: options.signal }
                 )
                 .then((result) =>
-                  result.exitCode === 0 ? Number(result.stdout.trim()) || 0 : 0
+                  result.exitCode === 0 ? Number(result.stdout.trim()) || 0 : undefined
                 )
-                .catch(() => 0),
-      }))
+                .catch(() => undefined);
+        return {
+          managed:
+            index > 0 &&
+            home !== undefined &&
+            isManagedWorktreeOf(home, await realpath(entry.path).catch(() => entry.path)),
+          path: entry.path,
+          branch: entry.branch,
+          head: entry.head,
+          main: index === 0,
+          current: pathIdentity(entry.path) === currentRoot,
+          ...(changes === undefined ? {} : { changes }),
+          ...(ownCommits === undefined ? {} : { ownCommits }),
+        };
+      })
     );
     rows.sort((left, right) => Number(right.current) - Number(left.current));
     log.debug("Read git worktrees", { worktrees: rows.length });

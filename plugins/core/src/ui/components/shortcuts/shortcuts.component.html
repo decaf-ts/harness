@@ -2,6 +2,9 @@
   @if (browserOnly) {
     <p [class]="theme.notice" data-testid="shortcuts-browser-only">{{ "shortcuts.browserOnly" | translate }}</p>
   }
+  @if (pageError(); as message) {
+    <p [class]="theme.pageError" role="alert" data-testid="shortcuts-page-error">{{ message }}</p>
+  }
   <ngx-decaf-input
     type="search"
     [name]="uid() + '-search'"
@@ -19,55 +22,59 @@
   }
 
   @for (group of groups(); track group.title) {
-    <ngx-decaf-card [className]="theme.card" [attr.data-testid]="'shortcuts-group-' + $index">
-      <div [class]="theme.cardHead">
-        <h3 [class]="theme.cardTitle">{{ group.title | translate }}</h3>
-      </div>
-      @for (row of group.rows; track row.id) {
-        <div [class]="theme.row" data-testid="shortcuts-row" [attr.data-shortcut-id]="row.id">
-          <div [class]="theme.rowMain">
-            <p [class]="theme.rowTitle">{{ row.title }}</p>
-            @if (errorFor()?.id === row.id) {
-              <p [class]="theme.rowError" role="alert" data-testid="shortcuts-row-error">{{ errorFor()?.message }}</p>
-            }
-          </div>
-          <div [class]="theme.keys" data-testid="shortcuts-keys">
-            @if (recordingId() === row.id) {
-              <span [class]="theme.recording" data-testid="shortcuts-recording">{{ "shortcuts.recording" | translate }}</span>
-            } @else {
-              @for (key of row.keys; track $index) {
-                <kbd [class]="theme.key">{{ key }}</kbd>
-              }
-            }
-          </div>
-          <div [class]="theme.actions">
-            @if (row.fixed) {
-              <span [class]="theme.fixed" data-testid="shortcuts-fixed">{{ "shortcuts.fixed" | translate }}</span>
-            } @else {
-              <ngx-decaf-button
-                type="button"
-                size="small"
-                fill="outline"
-                data-testid="shortcuts-change"
-                (clickEvent)="startRecord(row)"
-              >
-                {{ "shortcuts.change" | translate }}
-              </ngx-decaf-button>
-              @if (row.modified) {
-                <ngx-decaf-button
-                  type="button"
-                  size="small"
-                  fill="clear"
-                  data-testid="shortcuts-restore"
-                  (clickEvent)="restore(row)"
-                >
-                  {{ "shortcuts.restore" | translate }}
-                </ngx-decaf-button>
-              }
-            }
-          </div>
-        </div>
-      }
-    </ngx-decaf-card>
+    <ngx-decaf-harness-settings-card [title]="group.title" [attr.data-testid]="'shortcuts-group-' + $index">
+      <ul [class]="rowsClass">
+        @for (row of group.rows; track row.id) {
+          <li role="listitem" data-testid="shortcuts-row" [attr.data-shortcut-id]="row.id">
+            <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="row.title">
+              <div itemText>
+                @if (errorFor()?.id === row.id) {
+                  <p [class]="theme.rowError" role="alert" data-testid="shortcuts-row-error">{{ errorFor()?.message }}</p>
+                }
+              </div>
+              <div [class]="theme.keys" data-testid="shortcuts-keys">
+                @if (recordingId() === row.id) {
+                  <span [class]="theme.recording" role="status" aria-live="polite" data-testid="shortcuts-recording">
+                    {{ "shortcuts.recording" | translate }} · {{ "shortcuts.cancel" | translate }}
+                  </span>
+                } @else {
+                  @for (key of row.keys; track $index) {
+                    <kbd [class]="theme.key">{{ key }}</kbd>
+                  }
+                }
+              </div>
+              <div [class]="theme.actions">
+                @if (row.fixed) {
+                  <span [class]="theme.fixed" data-testid="shortcuts-fixed">{{ "shortcuts.fixed" | translate }}</span>
+                } @else {
+                  <ngx-decaf-button
+                    type="button"
+                    size="small"
+                    fill="outline"
+                    [ariaLabel]="('shortcuts.change' | translate) + ' · ' + row.title"
+                    data-testid="shortcuts-change"
+                    (clickEvent)="startRecord(row)"
+                  >
+                    {{ "shortcuts.change" | translate }}
+                  </ngx-decaf-button>
+                  @if (row.modified) {
+                    <ngx-decaf-button
+                      type="button"
+                      size="small"
+                      fill="clear"
+                      [ariaLabel]="('shortcuts.restore' | translate) + ' · ' + row.title"
+                      data-testid="shortcuts-restore"
+                      (clickEvent)="restore(row)"
+                    >
+                      {{ "shortcuts.restore" | translate }}
+                    </ngx-decaf-button>
+                  }
+                }
+              </div>
+            </ngx-decaf-harness-settings-item>
+          </li>
+        }
+      </ul>
+    </ngx-decaf-harness-settings-card>
   }
 </div>

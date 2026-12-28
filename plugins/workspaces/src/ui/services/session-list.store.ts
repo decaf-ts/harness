@@ -27,7 +27,7 @@ import type { OutputEmitterRef } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { finalize, forkJoin, map, of } from "rxjs";
+import { finalize, firstValueFrom, forkJoin, map, of } from "rxjs";
 import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
@@ -1301,6 +1301,45 @@ export class DcfHarnessWorkspacesListStore {
     this.deleteDialog.set(null);
     this.deleteError.set(null);
     this.deleteNeighbor = null;
+  }
+
+  /**
+   * @description Delete archived conversations for good, one at a time, skipping any that is no longer archived
+   * @summary Used by the Delete all actions of the archived section: each id is checked against the archived set
+   * right before its delete, a conflict or failure does not stop the others, and the store's delete fold runs for
+   * each removed conversation so the right panel forgets it.
+   * @param {readonly string[]} ids - archived conversation ids the question listed.
+   * @return {Promise<{ deleted: number; left: number }>} how many were deleted and how many were left.
+   * @method
+   */
+  async deleteArchivedSessions(ids: readonly string[]): Promise<{ deleted: number; left: number }> {
+    let deleted = 0;
+    let left = 0;
+    const removedByOthers = new Set<string>();
+    for (const sessionId of new Set(ids)) {
+      if (removedByOthers.has(sessionId)) {
+        deleted += 1;
+        continue;
+      }
+      if (!this.archivedSessionIds().has(sessionId)) {
+        left += 1;
+        continue;
+      }
+      try {
+        const value = await firstValueFrom(this.api.deleteSession(sessionId, { stopActivity: false }));
+        for (const id of [sessionId, ...stringIds(value?.removed, [])]) removedByOthers.add(id);
+        this.applyDeleted(sessionId, value?.removed);
+        deleted += 1;
+      } catch (error: unknown) {
+        if (isNotFoundError(error)) {
+          this.applyDeleted(sessionId);
+          deleted += 1;
+          continue;
+        }
+        left += 1;
+      }
+    }
+    return { deleted, left };
   }
 
   /** Removes each deleted conversation from the list, tells the host and moves the focus on. */

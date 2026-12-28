@@ -26,6 +26,7 @@ import {
 } from "../runtime/shortcuts";
 import type {
   DesktopShortcutsApi,
+  NormalizedBinding,
   ShortcutBinding,
   ShortcutCommand,
   ShortcutEdit,
@@ -170,8 +171,11 @@ export class HarnessShortcutsService implements HarnessShortcuts {
   /** Whether a keyboard event is the current binding of an action. */
   matches(id: string, event: KeyboardEvent): boolean {
     const row = this.registry.catalog.getSnapshot().find((entry) => entry.id === id);
-    const binding = row?.binding;
-    if (!binding) return false;
+    return row?.binding ? this.matchesBinding(row.binding, event) : false;
+  }
+
+  /** Whether a normalized binding is the gesture of a keyboard event. */
+  private matchesBinding(binding: NormalizedBinding, event: KeyboardEvent): boolean {
     const mods = binding.modifiers;
     if (
       mods.includes("control") !== event.ctrlKey ||
@@ -188,12 +192,17 @@ export class HarnessShortcutsService implements HarnessShortcuts {
     return false;
   }
 
-  /** Id of the action whose current binding a keyboard event is. */
+  /** Id of the action whose current binding a keyboard event is; fixed rows included. */
   rowFor(event: KeyboardEvent): string | null {
-    const row = this.registry.catalog
+    const row = this.registry.catalog.getSnapshot().find((entry) => {
+      const binding = entry.binding;
+      return binding !== null && this.matchesBinding(binding, event);
+    });
+    if (row) return row.id;
+    const fixed = this.registry.fixedCatalog
       .getSnapshot()
-      .find((entry) => this.matches(entry.id, event));
-    return row?.id ?? null;
+      .find((entry) => entry.bindings.some((binding) => this.matchesBinding(binding, event)));
+    return fixed?.id ?? null;
   }
 
   /** Tells the desktop storage that the screen is recording keys; no-op in the browser. */
@@ -220,6 +229,7 @@ export class HarnessShortcutsService implements HarnessShortcuts {
     if (result.status === "saved") return { ok: true };
     return {
       ok: false,
+      ...(result.status ? { status: result.status } : {}),
       ...(result.conflicts?.length ? { conflicts: result.conflicts } : {}),
       ...(result.issue ? { issue: result.issue } : {}),
     };

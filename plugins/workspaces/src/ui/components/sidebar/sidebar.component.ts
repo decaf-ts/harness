@@ -25,11 +25,15 @@ import {
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
 import { WorkspaceService } from "../../services/workspace.service";
+import { HARNESS_SHORTCUTS } from "@decaf-ts/harness-core/ui/common";
 import type { WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
 import { registerMenuAction } from "../actions/actions.registry";
 import { DcfHarnessWorkspacesListComponent } from "../list/list.component";
 import { harnessWorkspacesSidebarTheme } from "./theme";
 import type { IHarnessWorkspacesSidebarTheme } from "./theme";
+
+/** Where the keys of the workspace actions belong to somebody else. */
+const KEYS_BLOCKED = '.xterm, [data-terminal], iframe, [role="dialog"], [aria-modal="true"], [data-shortcut-modal]';
 
 /**
  * @description Host of the Workspace side menu (`ngx-decaf-harness-workspaces-sidebar`).
@@ -42,7 +46,7 @@ import type { IHarnessWorkspacesSidebarTheme } from "./theme";
   standalone: true,
   imports: [DcfHarnessWorkspacesListComponent],
   templateUrl: "./sidebar.component.html",
-  host: { class: "contents" },
+  host: { class: "contents", "(document:keydown)": "handleKeydown($event)" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
@@ -50,6 +54,8 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
   readonly theme: IHarnessWorkspacesSidebarTheme = harnessWorkspacesSidebarTheme;
   /** Page service of the Workspace: active workspace/session and their actions. */
   protected readonly page = inject(WorkspaceService);
+  /** Registry of the shortcuts; absent in a standalone render: the actions keep their buttons. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   private readonly sessions = viewChild(DcfHarnessWorkspacesListComponent);
   private disposers: (() => void)[] = [];
 
@@ -108,6 +114,22 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
    */
   ngOnDestroy(): void {
     for (const dispose of this.disposers.splice(0).reverse()) dispose();
+  }
+
+  /** Runs the search or new-conversation action bound in the shortcuts registry. */
+  protected handleKeydown(event: KeyboardEvent): void {
+    if (!this.shortcuts || event.defaultPrevented || event.isComposing) return;
+    if ((event.target as Element | null)?.closest?.(KEYS_BLOCKED)) return;
+    if (event.getModifierState?.("AltGraph")) return;
+    if (this.shortcuts.matches("workspace.search", event)) {
+      event.preventDefault();
+      this.toggleSearch();
+      return;
+    }
+    if (this.shortcuts.matches("workspace.newConversation", event)) {
+      event.preventDefault();
+      this.newSession();
+    }
   }
 
   /**

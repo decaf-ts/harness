@@ -61,6 +61,8 @@ export interface HarnessShortcutEditResult {
   readonly conflicts?: readonly string[];
   /** Why the key cannot be used, when the refusal is not another action. */
   readonly issue?: string;
+  /** Why nothing was saved, for refusals that are not about another action or a reserved combination. */
+  readonly status?: "stale" | "write-failed" | "unreadable" | "not-ready" | "conflict";
 }
 
 /** The registry of what is in force, given to the plugins by the application. */

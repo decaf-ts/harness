@@ -20,6 +20,20 @@
       data-testid="archived-workspace-filter"
       (changeEvent)="onWorkspaceFilter($event)"
     ></ngx-decaf-select>
+    @if (store.canDeleteConversations() && total() > 0) {
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        color="error"
+        size="small"
+        [disabled]="busy()"
+        [ariaLabel]="'harness.workspaces.archived.deleteAll' | translate"
+        data-testid="archived-delete-everything"
+        (clickEvent)="deleteEverything()"
+      >
+        {{ "harness.workspaces.archived.deleteAll" | translate }}
+      </ngx-decaf-button>
+    }
   </div>
 
   @if (!store.canDeleteConversations()) {
@@ -61,12 +75,12 @@
     </p>
   } @else {
     @for (group of groups(); track group.key) {
-      <ngx-decaf-card [className]="theme.card" [attr.data-testid]="'archived-group-' + (group.key || 'none')">
-        <div [class]="theme.cardHead">
-          <h3 [class]="theme.cardTitle" [attr.title]="group.title" [attr.data-testid]="'archived-group-title-' + (group.key || 'none')">
-            {{ group.title | translate }}
-          </h3>
-          <span [class]="theme.cardCount">
+      <ngx-decaf-harness-settings-card
+        [title]="group.title"
+        [attr.data-testid]="'archived-group-' + (group.key || 'none')"
+      >
+        <div [class]="theme.groupHead">
+          <span [class]="theme.cardCount" [attr.data-testid]="'archived-group-title-' + (group.key || 'none')">
             {{ "harness.workspaces.archived.count" | translate: { count: group.rows.length } }}
           </span>
           @if (store.canDeleteConversations()) {
@@ -76,6 +90,7 @@
               color="error"
               size="small"
               [disabled]="busy()"
+              [ariaLabel]="('harness.workspaces.archived.deleteAll' | translate) + ' · ' + (group.title | translate)"
               [attr.data-testid]="'archived-delete-group-' + (group.key || 'none')"
               (clickEvent)="deleteGroup(group)"
             >
@@ -84,43 +99,73 @@
           }
         </div>
 
-        @for (row of group.rows.slice(0, limitOf(group)); track row.sessionId) {
-          <div [class]="theme.row" data-testid="archived-row" [attr.data-session-id]="row.sessionId">
-            <div [class]="theme.rowMain">
-              <p [class]="theme.rowTitle" [attr.title]="row.title">{{ row.title }}</p>
-              <time [class]="theme.rowDate" [attr.datetime]="isoOf(row.updatedAt)">
-                {{ dateOf(row.updatedAt) }}
-              </time>
-            </div>
-            <div [class]="theme.rowActions">
-              <ngx-decaf-button type="button" fill="outline" size="small" data-testid="archived-open" (clickEvent)="open(row)">
-                {{ "harness.workspaces.archived.open" | translate }}
-              </ngx-decaf-button>
-              <ngx-decaf-button type="button" fill="outline" size="small" data-testid="archived-restore" (clickEvent)="restore(row)">
-                {{ "harness.workspaces.archived.restore" | translate }}
-              </ngx-decaf-button>
-              @if (store.canDeleteConversations()) {
-                <ngx-decaf-button
-                  type="button"
-                  fill="outline"
-                  color="error"
-                  size="small"
-                  data-testid="archived-delete"
-                  (clickEvent)="remove(row)"
+        <ul [class]="rowsClass">
+          @for (row of group.rows.slice(0, limitOf(group)); track row.sessionId) {
+            <li
+              role="listitem"
+              data-testid="archived-row"
+              [attr.data-session-id]="row.sessionId"
+            >
+              <ngx-decaf-harness-settings-item
+                [theme]="rowTheme"
+                [literal]="true"
+                [label]="row.title"
+              >
+                <time
+                  itemText
+                  [class]="theme.rowDate"
+                  [attr.datetime]="isoOf(row.updatedAt)"
                 >
-                  {{ "harness.workspaces.archived.delete" | translate }}
-                </ngx-decaf-button>
-              }
-            </div>
-          </div>
-        }
+                  {{ dateOf(row.updatedAt) }}
+                </time>
+                <div [class]="theme.rowActions">
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    [ariaLabel]="('harness.workspaces.archived.open' | translate) + ' · ' + row.title"
+                    data-testid="archived-open"
+                    (clickEvent)="open(row)"
+                  >
+                    {{ "harness.workspaces.archived.open" | translate }}
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    [ariaLabel]="('harness.workspaces.archived.restore' | translate) + ' · ' + row.title"
+                    data-testid="archived-restore"
+                    (clickEvent)="restore(row)"
+                  >
+                    {{ "harness.workspaces.archived.restore" | translate }}
+                  </ngx-decaf-button>
+                  @if (store.canDeleteConversations()) {
+                    <ngx-decaf-button
+                      type="button"
+                      fill="outline"
+                      color="error"
+                      size="small"
+                      [ariaLabel]="('harness.workspaces.archived.delete' | translate) + ' · ' + row.title"
+                      data-testid="archived-delete"
+                      (clickEvent)="remove(row)"
+                    >
+                      {{ "harness.workspaces.archived.delete" | translate }}
+                    </ngx-decaf-button>
+                  }
+                </div>
+              </ngx-decaf-harness-settings-item>
+            </li>
+          }
+        </ul>
 
         @if (group.rows.length > limitOf(group)) {
-          <ngx-decaf-button type="button" fill="clear" size="small" data-testid="archived-show-more" (clickEvent)="showMore(group)">
-            {{ "harness.workspaces.archived.showMore" | translate }}
-          </ngx-decaf-button>
+          <div [class]="theme.showMore">
+            <ngx-decaf-button type="button" fill="clear" size="small" data-testid="archived-show-more" (clickEvent)="showMore(group)">
+              {{ "harness.workspaces.archived.showMore" | translate }}
+            </ngx-decaf-button>
+          </div>
         }
-      </ngx-decaf-card>
+      </ngx-decaf-harness-settings-card>
     }
   }
 

@@ -7,7 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
-import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_SHORTCUTS, HARNESS_UI_API_BASE, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { DcfHarnessSidePanelTabsComponent } from '@decaf-ts/harness-side-panel/ui';
 import {
@@ -172,8 +172,18 @@ const root = (el: HTMLElement) => q(el, 'root-shell')!;
 const grid = root;
 const collapseButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('.dcf-menu-collapse-button');
 
+const registeredShortcuts: { id: string; title: string; group: string; defaults?: Record<string, unknown> }[] = [];
+const shortcutMatches = vi.fn((id: string, event: KeyboardEvent) => {
+  if (id === 'app.expandPanel') return event.ctrlKey && event.shiftKey && event.code === 'BracketRight';
+  if (id === 'files.open')
+    return event.ctrlKey && !event.shiftKey && (event.code === 'KeyP' || event.key.toLowerCase() === 'p');
+  return false;
+});
+
 describe('RootShellComponent', () => {
   beforeEach(async () => {
+    registeredShortcuts.splice(0);
+    shortcutMatches.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -184,6 +194,16 @@ describe('RootShellComponent', () => {
           { path: 'closed', children: [], canActivate: [() => false] },
           { path: 'login', children: [], data: { showMenu: false, showHeader: false } },
         ]),
+        {
+          provide: HARNESS_SHORTCUTS,
+          useValue: {
+            register: (entry: { id: string; title: string; group: string; defaults?: Record<string, unknown> }) => {
+              registeredShortcuts.push(entry);
+              return () => undefined;
+            },
+            matches: shortcutMatches,
+          },
+        },
         {
           provide: HARNESS_PROVIDERS_API,
           useValue: {
@@ -473,6 +493,10 @@ describe('RootShellComponent', () => {
 
   it('toggles expand on Ctrl+Shift+] and ignores editable targets', () => {
     const { fixture, el } = create();
+    expect(registeredShortcuts.map((entry) => entry.id)).toContain('app.expandPanel');
+    expect(registeredShortcuts.find((entry) => entry.id === 'app.expandPanel')?.defaults).toMatchObject({
+      'web:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] },
+    });
     const press = (target: EventTarget) =>
       target.dispatchEvent(
         new KeyboardEvent('keydown', { key: ']', code: 'BracketRight', ctrlKey: true, shiftKey: true, bubbles: true }),
@@ -486,6 +510,7 @@ describe('RootShellComponent', () => {
       press(document.body);
       fixture.detectChanges();
       expect(root(el).dataset['rightExpanded']).toBe('true');
+      expect(shortcutMatches).toHaveBeenCalledWith('app.expandPanel', expect.any(KeyboardEvent));
     } finally {
       input.remove();
     }

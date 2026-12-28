@@ -1,18 +1,18 @@
 /**
  * @module harness-git/ui/components/worktrees
  * @description The Worktrees section of the settings.
- * @summary The worktrees of every registered workspace: branch, folder, who made it (a
- * conversation with a link, the agent tool or a person), changes not committed and last use. Row
- * actions: Open conversation, Open in, Copy path and Remove. Remove goes through the git plugin
- * transport; a worktree with something to lose is refused with `worktree-dirty` and asks again
- * naming each loss before accepting it. "Remove the unused ones" lists the worktrees with no
- * change, no commit of their own and no conversation before removing them. The worktree folder and
- * the isolation stay in the Git section, linked here.
+ * @summary The worktrees of every registered workspace, grouped by the main repository workspace:
+ * branch, folder, who made it (a conversation with a link, the agent tool or a person), changes
+ * not committed and last use. Row actions: Open conversation, Open in, Copy path and Remove.
+ * Remove always asks first, naming branch, folder and conversation, and reads the worktrees again
+ * before the question and before removing; a worktree with something to lose is refused with
+ * `worktree-dirty` and asks again naming each loss before accepting it. "Remove the unused ones"
+ * is enabled only when the conversations were read, lists the worktrees with no change, no commit
+ * of their own and no conversation, reads again on confirm and removes only rows still unused.
  */
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   EnvironmentInjector,
   OnInit,
   computed,
@@ -25,8 +25,6 @@ import { Router, RouterLink } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
-  DcfCardComponent,
-  DcfIconComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -44,25 +42,33 @@ import {
   type SessionSummary,
   type WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
+import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsItemComponent,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { OpenInAppClient, formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { firstValueFrom } from "rxjs";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { GitClient } from "../../transport/git.client";
-import type { GitRemovalLoss, GitWorktree } from "../../../shared/index";
+import { GIT_WORKTREE_BRANCH_PREFIX, type GitRemovalLoss, type GitWorktree } from "../../../shared/index";
 import { gitWorktreesTheme } from "./theme";
 import type { IHarnessGitWorktreesTheme } from "./theme";
 
 /** One worktree as the section draws it. */
 interface IWorktreeRow {
+  /** Workspace the removal goes through: the main checkout, never a worktree being removed. */
   readonly workspaceId: string;
   readonly worktree: GitWorktree;
   readonly registered?: WorkspaceView;
   readonly conversation?: SessionSummary;
-  readonly maker: "conversation" | "agent" | "person";
+  readonly maker: "conversation" | "agent" | "person" | "unknown";
   readonly lastUse?: string | number;
+  readonly running: boolean;
 }
 
 /** Worktrees of one registered workspace. */
@@ -71,6 +77,12 @@ interface IWorktreeGroup {
   readonly workspaceId: string;
   readonly title: string;
   readonly rows: readonly IWorktreeRow[];
+}
+
+/** What one read of the section produced, with whether the conversations could be read. */
+interface IWorktreesRead {
+  readonly groups: readonly IWorktreeGroup[];
+  readonly sessionsKnown: boolean;
 }
 
 /** Installed application offered by Open in. */
@@ -86,6 +98,11 @@ function millis(value: number | string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
+/** Path without its trailing separators, for comparisons. */
+function pathKey(path: string): string {
+  return path.replace(/\/+$/, "");
+}
+
 /**
  * @description Worktrees section (`ngx-decaf-harness-git-worktrees`).
  * @class DcfHarnessGitWorktreesComponent
@@ -98,12 +115,12 @@ function millis(value: number | string): number {
   imports: [
     RouterLink,
     DcfButtonComponent,
-    DcfCardComponent,
-    DcfIconComponent,
-    DcfSpinnerComponent,
+      DcfSpinnerComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsItemComponent,
     DcfHarnessMenuComponent,
   ],
   templateUrl: "./worktrees.component.html",
@@ -112,6 +129,10 @@ function millis(value: number | string): number {
 export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit {
   /** Theme slots of the section. */
   readonly theme: IHarnessGitWorktreesTheme = gitWorktreesTheme;
+  /** Theme of a row of the settings list. */
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  /** Class of the list around the rows: no line after the last. */
+  protected readonly rowsClass = harnessSettingsRowsClass;
   /** Caller-provided classes. */
   readonly className = input("");
   /** Unique component instance id. */
@@ -136,11 +157,13 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   protected readonly openInFor = signal<string | null>(null);
   protected readonly openInApps = signal<readonly IOpenInEntry[]>([]);
   protected readonly unusedOpen = signal(false);
+  /** Whether the conversations were read in the last load: unknown is never unused. */
+  protected readonly sessionsRead = signal(true);
+  private readonly unusedListed = signal<readonly string[]>([]);
 
   private readonly api = inject(HarnessUiApi);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(EnvironmentInjector);
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   private readonly baseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
@@ -149,16 +172,12 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   private openInClient: OpenInAppClient | null = null;
   private openInLoaded = false;
 
-  /** Worktrees with no change, no commit of their own and no conversation. */
+  /** Worktrees with no change, no commit of their own and no conversation, after the conversations were read. */
   protected readonly unused = computed<IWorktreeRow[]>(() =>
     this.groups()
       .flatMap((group) => group.rows)
       .filter((row) => this.isUnused(row))
   );
-
-  constructor() {
-    this.destroyRef.onDestroy(() => undefined);
-  }
 
   /** Reads the registered workspaces, their conversations and their worktrees. */
   ngOnInit(): void {
@@ -170,8 +189,9 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     this.loading.set(true);
     this.error.set(null);
     void this.fetch()
-      .then((groups) => {
-        this.groups.set(groups);
+      .then((read) => {
+        this.groups.set(read.groups);
+        this.sessionsRead.set(read.sessionsKnown);
         this.loading.set(false);
         this.loadOpenInApps();
       })
@@ -189,7 +209,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     return this.client;
   }
 
-  private async fetch(): Promise<IWorktreeGroup[]> {
+  private async fetch(): Promise<IWorktreesRead> {
     const [baselineResult, sessionsResult] = await Promise.allSettled([
       firstValueFrom(this.api.workspaceBaseline()),
       firstValueFrom(this.api.sessions()),
@@ -199,6 +219,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     }
     const workspaces = baselineResult.status === "fulfilled" ? (baselineResult.value?.items ?? []) : [];
     const sessions = sessionsResult.status === "fulfilled" ? (sessionsResult.value ?? []) : [];
+    const sessionsKnown = sessionsResult.status === "fulfilled";
     const seen = new Set<string>();
     const results = await Promise.allSettled(
       workspaces.map(async (workspace) => {
@@ -210,55 +231,74 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     if (workspaces.length > 0 && failures.length === workspaces.length) {
       throw failures[0].reason;
     }
-    const groups: IWorktreeGroup[] = [];
+    const groups = new Map<string, { key: string; workspaceId: string; title: string; rows: IWorktreeRow[] }>();
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
       const { workspace, list } = result.value;
-      const rows: IWorktreeRow[] = [];
-      for (const worktree of list?.worktrees ?? []) {
-        if (worktree.main) continue;
-        if (seen.has(worktree.path)) continue;
-        seen.add(worktree.path);
-        rows.push(this.rowOf(workspace, worktree, workspaces, sessions));
+      const entries = list?.worktrees ?? [];
+      const mainPath = entries.find((entry) => entry.main)?.path ?? list?.root;
+      const owner =
+        mainPath === undefined
+          ? workspace
+          : workspaces.find((candidate) => pathKey(candidate.path) === pathKey(mainPath)) ?? workspace;
+      let group = groups.get(owner.workspaceId);
+      if (!group) {
+        group = {
+          key: owner.workspaceId,
+          workspaceId: owner.workspaceId,
+          title: owner.title || owner.path || owner.workspaceId,
+          rows: [],
+        };
+        groups.set(owner.workspaceId, group);
       }
-      if (rows.length) {
-        groups.push({
-          key: workspace.workspaceId,
-          workspaceId: workspace.workspaceId,
-          title: workspace.title || workspace.path || workspace.workspaceId,
-          rows,
-        });
+      for (const worktree of entries) {
+        if (worktree.main) continue;
+        const key = pathKey(worktree.path);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        group.rows.push(this.rowOf(owner, worktree, workspaces, sessions, sessionsKnown));
       }
     }
-    return groups;
+    return {
+      groups: [...groups.values()].filter((group) => group.rows.length),
+      sessionsKnown,
+    };
   }
 
   private rowOf(
-    source: WorkspaceView,
+    owner: WorkspaceView,
     worktree: GitWorktree,
     workspaces: readonly WorkspaceView[],
-    sessions: readonly SessionSummary[]
+    sessions: readonly SessionSummary[],
+    sessionsKnown: boolean
   ): IWorktreeRow {
-    const registered = workspaces.find((workspace) => workspace.path.replace(/\/+$/, "") === worktree.path.replace(/\/+$/, ""));
+    const registered = workspaces.find((workspace) => pathKey(workspace.path) === pathKey(worktree.path));
     const bound = registered
       ? sessions
           .filter((session) => session.workspaceId === registered.workspaceId)
           .sort((left, right) => millis(right.updatedAt) - millis(left.updatedAt))
       : [];
     const conversation = bound[0];
-    const maker: IWorktreeRow["maker"] = conversation
-      ? "conversation"
-      : registered?.title?.startsWith("wt:")
-        ? "agent"
-        : "person";
+    const activeSessions = registered?.activity?.activeSessions ?? [];
+    const running = activeSessions.some(
+      (entry) => entry.running === true || entry.state === "running" || entry.state === "waiting"
+    );
+    const maker: IWorktreeRow["maker"] = !sessionsKnown
+      ? "unknown"
+      : conversation
+        ? "conversation"
+        : registered?.title?.startsWith("wt:")
+          ? "agent"
+          : "person";
     const lastUse = conversation?.updatedAt ?? registered?.updatedAt ?? undefined;
     return {
-      workspaceId: source.workspaceId,
+      workspaceId: owner.workspaceId,
       worktree,
       registered,
       conversation,
       maker,
       lastUse,
+      running,
     };
   }
 
@@ -287,13 +327,16 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     return !row.worktree.main && row.worktree.managed !== false;
   }
 
-  /** A worktree with no change, no commit of its own, no conversation and removable. */
+  /** A worktree with no change, no commit of its own, no conversation and removable; unknown is never unused. */
   protected isUnused(row: IWorktreeRow): boolean {
     return (
+      this.sessionsRead() &&
       this.removable(row) &&
+      row.maker !== "unknown" &&
+      row.maker !== "conversation" &&
+      !row.running &&
       row.worktree.changes === 0 &&
-      (row.worktree.ownCommits ?? 0) === 0 &&
-      row.maker !== "conversation"
+      row.worktree.ownCommits === 0
     );
   }
 
@@ -309,6 +352,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   protected makerText(row: IWorktreeRow): string {
     if (row.maker === "conversation") return "harness.git.worktrees.madeByConversation";
     if (row.maker === "agent") return "harness.git.worktrees.madeByAgent";
+    if (row.maker === "unknown") return "harness.git.worktrees.makerUnknown";
     return "harness.git.worktrees.madeByPerson";
   }
 
@@ -374,25 +418,55 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
       });
   }
 
-  /** Asks to remove one worktree; a worktree with losses asks again naming them. */
+  /**
+   * Asks to remove one worktree, reading the section again before the question and before the
+   * removal; a worktree with losses asks again naming them.
+   */
   protected async remove(row: IWorktreeRow): Promise<void> {
     if (this.busy() || !this.removable(row)) return;
     this.busy.set(true);
     try {
-      const result = await this.apiClient().removeWorktree(row.workspaceId, row.worktree.path, {});
+      const fresh = await this.freshRow(row.worktree.path);
+      if (!fresh) {
+        this.load();
+        return;
+      }
+      if (fresh.running) {
+        void getNgxToast().error(this.translate.instant("harness.git.worktrees.runningConversation"));
+        return;
+      }
+      if (!(await this.askRemove(fresh))) return;
+      const checked = await this.freshRow(row.worktree.path);
+      if (!checked) {
+        this.load();
+        return;
+      }
+      if (checked.running) {
+        void getNgxToast().error(this.translate.instant("harness.git.worktrees.runningConversation"));
+        return;
+      }
+      const result = await this.apiClient().removeWorktree(checked.workspaceId, checked.worktree.path, {});
       if (result.ok) {
-        await this.removed(row, result.keptBranch);
+        await this.removed(checked, result.keptBranch);
         return;
       }
       if (result.error.code === "worktree-dirty") {
         const losses = result.error.losses ?? [];
-        const confirmed = await this.askRemoveLosses(row, losses);
-        if (!confirmed) return;
-        const forced = await this.apiClient().removeWorktree(row.workspaceId, row.worktree.path, {
+        if (!(await this.askRemoveLosses(checked, losses))) return;
+        const confirmed = await this.freshRow(row.worktree.path);
+        if (!confirmed) {
+          this.load();
+          return;
+        }
+        if (confirmed.running) {
+          void getNgxToast().error(this.translate.instant("harness.git.worktrees.runningConversation"));
+          return;
+        }
+        const forced = await this.apiClient().removeWorktree(confirmed.workspaceId, confirmed.worktree.path, {
           acceptLosses: losses,
         });
         if (forced.ok) {
-          await this.removed(row, forced.keptBranch);
+          await this.removed(confirmed, forced.keptBranch);
           return;
         }
         void getNgxToast().error(this.errorText(forced.error.code, forced.error.message));
@@ -404,6 +478,42 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Reads the section again and returns the row of one worktree path, or `undefined`. */
+  private async freshRow(path: string): Promise<IWorktreeRow | undefined> {
+    const read = await this.fetch();
+    this.groups.set(read.groups);
+    this.sessionsRead.set(read.sessionsKnown);
+    const key = pathKey(path);
+    return read.groups.flatMap((group) => group.rows).find((row) => pathKey(row.worktree.path) === key);
+  }
+
+  /** Asks before removing a worktree, naming its branch, folder and conversation. */
+  private async askRemove(row: IWorktreeRow): Promise<boolean> {
+    const branch = this.branchLabel(row);
+    const path = row.worktree.path;
+    const conversation = this.conversationTitle(row);
+    const modal = await presentModalConfirm(
+      {
+        title: this.translate.instant("harness.git.worktrees.removeConfirmTitle"),
+        message: conversation
+          ? this.translate.instant("harness.git.worktrees.removeConfirmWithConversation", {
+              branch,
+              path,
+              conversation,
+            })
+          : this.translate.instant("harness.git.worktrees.removeConfirmMessage", { branch, path }),
+        translatable: false,
+        role: "delete",
+        buttonColor: "error",
+      } as unknown as Parameters<typeof presentModalConfirm>[0],
+      undefined,
+      this.injector
+    );
+    await modal.present();
+    const { role } = await modal.onDidDismiss();
+    return role === "confirm";
   }
 
   private async askRemoveLosses(row: IWorktreeRow, losses: readonly GitRemovalLoss[]): Promise<boolean> {
@@ -439,47 +549,77 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
         // The folder is gone; an orphan registration is reported on the next read.
       }
     }
-    void getNgxToast().success(
-      keptBranch
-        ? this.translate.instant("harness.git.worktrees.removedKeptBranch", { branch: keptBranch })
-        : this.translate.instant("harness.git.worktrees.removed")
-    );
+    const branch = row.worktree.branch;
+    const message = keptBranch
+      ? this.translate.instant("harness.git.worktrees.removedKeptBranch", { branch: keptBranch })
+      : branch && branch.startsWith(GIT_WORKTREE_BRANCH_PREFIX)
+        ? this.translate.instant("harness.git.worktrees.removedBranchStays", { branch })
+        : this.translate.instant("harness.git.worktrees.removed");
+    void getNgxToast().success(message);
     this.load();
   }
 
   /** Opens the question that lists the unused worktrees before removing them. */
   protected openUnused(): void {
-    if (!this.unused().length) return;
+    const listed = this.unused();
+    if (!listed.length) return;
+    this.unusedListed.set(listed.map((row) => row.worktree.path));
     this.unusedOpen.set(true);
   }
 
-  /** Removes every unused worktree the person confirmed. */
+  /** Removes every listed worktree that is still unused after reading the section again. */
   protected async removeUnused(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.unusedOpen.set(false);
+    const listed = [...this.unusedListed()];
     let removed = 0;
     let skipped = 0;
-    for (const row of this.unused()) {
-      try {
-        const result = await this.apiClient().removeWorktree(row.workspaceId, row.worktree.path, {});
-        if (!result.ok) {
-          skipped += 1;
-          continue;
-        }
-        removed += 1;
-        if (row.registered) {
+    let sessionsFailed = false;
+    try {
+      const read = await this.fetch();
+      this.groups.set(read.groups);
+      this.sessionsRead.set(read.sessionsKnown);
+      if (!read.sessionsKnown) {
+        sessionsFailed = true;
+      } else {
+        const rows = new Map(read.groups.flatMap((group) => group.rows).map((row) => [pathKey(row.worktree.path), row]));
+        for (const path of listed) {
+          const row = rows.get(pathKey(path));
+          if (!row || !this.isUnused(row)) {
+            skipped += 1;
+            continue;
+          }
           try {
-            await firstValueFrom(this.api.deleteWorkspace(row.registered.workspaceId));
+            const result = await this.apiClient().removeWorktree(row.workspaceId, row.worktree.path, {});
+            if (!result.ok) {
+              skipped += 1;
+              continue;
+            }
+            removed += 1;
+            if (row.registered) {
+              try {
+                await firstValueFrom(this.api.deleteWorkspace(row.registered.workspaceId));
+              } catch {
+                // Left for the next read.
+              }
+            }
           } catch {
-            // Left for the next read.
+            skipped += 1;
           }
         }
-      } catch {
-        skipped += 1;
       }
+    } catch (error: unknown) {
+      void getNgxToast().error(harnessErrorMessage(error));
+      skipped += listed.length;
+    } finally {
+      this.busy.set(false);
     }
-    this.busy.set(false);
+    if (sessionsFailed) {
+      void getNgxToast().error(this.translate.instant("harness.git.worktrees.sessionsUnknown"));
+      this.load();
+      return;
+    }
     if (removed > 0) {
       void getNgxToast().success(this.translate.instant("harness.git.worktrees.unusedRemoved", { count: removed }));
     }

@@ -2,10 +2,11 @@
  * @module harness-core/ui/components/shortcuts
  * @description The Keyboard shortcuts section of the settings.
  * @summary Lists the shortcuts the plugins declare, one card per owner, with their keys drawn for the
- * platform. It searches by name or by pressing the keys, records a new key on Change (Escape cancels, a
- * conflict is said with the other action's name and not saved), restores one row or all of them, and
- * shows fixed keys without a button. With a plugin off its shortcuts leave the list and do nothing:
- * the rows come from the registry the application fills while the plugin is on.
+ * platform. It searches by name or by pressing the keys (fixed rows included), records a new key on
+ * Change (Escape cancels, a conflict is said with the other action's name, and a refused key or a failed
+ * save says the real reason), restores one row or all of them, and shows fixed keys without a button.
+ * With a plugin off its shortcuts leave the list and do nothing: the rows come from the registry the
+ * application fills while the plugin is on.
  */
 import {
   ChangeDetectionStrategy,
@@ -22,7 +23,6 @@ import {
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
-  DcfCardComponent,
   DcfInputFieldComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -30,8 +30,15 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsItemComponent,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
+import {
   HARNESS_SHORTCUTS,
   type HarnessShortcutBinding,
+  type HarnessShortcutEditResult,
   type HarnessShortcutModifier,
   type HarnessShortcutRow,
 } from "../../common";
@@ -65,13 +72,24 @@ function modifiersOf(event: KeyboardEvent): readonly HarnessShortcutModifier[] {
 @Component({
   selector: "ngx-decaf-harness-shortcuts",
   standalone: true,
-  imports: [DcfButtonComponent, DcfCardComponent, DcfInputFieldComponent, DcfTranslatePipe, HarnessInnerAriaDirective],
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfTranslatePipe,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsItemComponent,
+    HarnessInnerAriaDirective,
+  ],
   templateUrl: "./shortcuts.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessShortcutsComponent implements IDecafComponent, OnInit, OnDestroy {
   /** Theme slots of the section. */
   readonly theme: IHarnessShortcutsTheme = harnessShortcutsTheme;
+  /** Theme of a row of the settings list. */
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  /** Class of the list around the rows: no line after the last. */
+  protected readonly rowsClass = harnessSettingsRowsClass;
   /** Caller-provided classes. */
   readonly className = input("");
   /** Unique component instance id. */
@@ -91,6 +109,7 @@ export class DcfHarnessShortcutsComponent implements IDecafComponent, OnInit, On
   protected readonly pressed = signal<string | null>(null);
   protected readonly recordingId = signal<string | null>(null);
   protected readonly errorFor = signal<{ id: string; message: string } | null>(null);
+  protected readonly pageError = signal<string | null>(null);
   private recordListener?: (event: KeyboardEvent) => void;
 
   /** Whether the changes are kept in this browser only. */
@@ -202,23 +221,45 @@ export class DcfHarnessShortcutsComponent implements IDecafComponent, OnInit, On
       this.errorFor.set(null);
       return;
     }
-    const rows = this.shortcuts?.rows() ?? [];
-    const other = result?.conflicts?.map((conflict) => rows.find((row) => row.id === conflict)?.title ?? conflict)[0];
-    const message = other
-      ? this.translate.instant("shortcuts.conflict", { name: other })
-      : this.translate.instant("shortcuts.invalid");
-    this.errorFor.set({ id, message });
+    this.errorFor.set({ id, message: this.messageOf(result) });
   }
 
-  /** Restores one row to its default. */
-  protected restore(row: HarnessShortcutRow): void {
+  /** Reason a change was not saved, from conflicts, binding issues and the storage result. */
+  private messageOf(result: HarnessShortcutEditResult | undefined): string {
+    if (!result) return this.translate.instant("shortcuts.invalid");
+    const rows = this.shortcuts?.rows() ?? [];
+    const other = result.conflicts?.map((conflict) => rows.find((row) => row.id === conflict)?.title ?? conflict)[0];
+    if (other) return this.translate.instant("shortcuts.conflict", { name: other });
+    const issues: Readonly<Record<string, string>> = {
+      reserved: "shortcuts.issues.reserved",
+      "unsupported-browser": "shortcuts.issues.unsupportedBrowser",
+      "modifier-required": "shortcuts.issues.modifierRequired",
+      "unsupported-key": "shortcuts.issues.unsupportedKey",
+    };
+    if (result.issue && issues[result.issue]) return this.translate.instant(issues[result.issue]);
+    const errors: Readonly<Record<string, string>> = {
+      stale: "shortcuts.errors.stale",
+      "write-failed": "shortcuts.errors.writeFailed",
+      unreadable: "shortcuts.errors.unreadable",
+      "not-ready": "shortcuts.errors.notReady",
+    };
+    if (result.status && errors[result.status]) return this.translate.instant(errors[result.status]);
+    return this.translate.instant("shortcuts.invalid");
+  }
+
+  /** Restores one row to its default, saying why when it was not saved. */
+  protected async restore(row: HarnessShortcutRow): Promise<void> {
     this.errorFor.set(null);
-    void this.shortcuts?.reset(row.id);
+    this.pageError.set(null);
+    const result = await this.shortcuts?.reset(row.id);
+    if (result && !result.ok) this.errorFor.set({ id: row.id, message: this.messageOf(result) });
   }
 
   /** Restores every row to its default, from the heading button. */
-  resetAll(): void {
+  async resetAll(): Promise<void> {
     this.errorFor.set(null);
-    void this.shortcuts?.resetAll();
+    this.pageError.set(null);
+    const result = await this.shortcuts?.resetAll();
+    if (result && !result.ok) this.pageError.set(this.messageOf(result));
   }
 }

@@ -44,7 +44,8 @@ export type SettingsGroup = "basics" | "agents" | "tools" | "data";
 
 /**
  * @description One settings section of a plugin besides `settings` and `layout`
- * @summary Each section has its own key (`/settings/<key>`) and its own layout, and is listed while its plugin is on.
+ * @summary Each section has its own key (`/settings/<key>`) and its own layout. It is listed whether its plugin is
+ * on or off; while the plugin is off a layout that is not `drawnWhileOff` shows only its switch and `settings.off.about.<id>`.
  * @interface SettingsSection
  */
 export interface SettingsSection {

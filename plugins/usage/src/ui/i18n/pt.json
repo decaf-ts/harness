@@ -101,6 +101,11 @@
   "settings": {
     "menu": {
       "usage": "Utilização"
+    },
+    "off": {
+      "about": {
+        "usage": "Mostra quanto custaram as chamadas da IA, atribuídas por provedor, modelo, projeto, tarefa e agente."
+      }
     }
   }
 }

@@ -130,12 +130,44 @@ export function parseShortcutDocument(
   }
 }
 
+const WEB_RESERVED_CODES = [
+  "KeyC",
+  "KeyV",
+  "KeyX",
+  "KeyZ",
+  "KeyY",
+  "KeyA",
+  "KeyR",
+  "KeyT",
+  "KeyW",
+  "KeyN",
+  "KeyF",
+  "KeyL",
+] as const;
+
+/** Browser keys a person can never take on the web: copy, paste, undo, reload, find, address, tab and window keys. */
+function isReservedWebBinding(
+  binding: NormalizedBinding,
+  platform: ShortcutPlatform,
+): boolean {
+  const primary = platform === "macos" ? "meta" : "control";
+  if (!binding.modifiers.includes(primary)) return false;
+  const rest = binding.modifiers.filter((modifier) => modifier !== primary);
+  if (rest.length === 0) {
+    return (WEB_RESERVED_CODES as readonly string[]).includes(binding.code);
+  }
+  return binding.code === "KeyW" && rest.length === 1 && rest[0] === "shift";
+}
+
 export function bindingIssue(
   binding: NormalizedBinding,
   runtime: ShortcutRuntime,
   platform: ShortcutPlatform,
 ): BindingIssue | null {
   const { code, modifiers } = binding;
+  if (runtime === "web" && isReservedWebBinding(binding, platform)) {
+    return "reserved";
+  }
   if (runtime === "desktop" && (platform === "windows" || platform === "macos")) {
     return null;
   }
@@ -144,13 +176,6 @@ export function bindingIssue(
     return "modifier-required";
   }
   if ((platform === "windows" || platform === "macos") && modifiers.length >= 3) {
-    return null;
-  }
-  if (
-    runtime === "web" &&
-    (platform === "windows" || platform === "macos") &&
-    isWebBindingAllowed(binding, platform)
-  ) {
     return null;
   }
   const primary = modifiers.includes(platform === "macos" ? "meta" : "control");
@@ -175,7 +200,8 @@ export function bindingIssue(
         (modifiers.includes("alt") && ["F4", "F2"].includes(code)))) ||
     (platform === "macos" &&
       modifiers.includes("control") &&
-      modifiers.includes("meta")) ||
+      modifiers.includes("meta") &&
+      !(code === "KeyW" && modifiers.length === 2)) ||
     (platform === "macos" && modifiers.includes("alt") && !primary)
   ) {
     return "reserved";
