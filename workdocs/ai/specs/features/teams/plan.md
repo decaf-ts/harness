@@ -155,6 +155,7 @@ Every route below keeps the guards of its controller: a server on this computer 
 | `POST /orchestrations` | `sessionId?`, `workspaceId`, `teamId`, `worktrees?`, `title?` | the session | `201`, `400`, `401`, `404` unknown team or workspace | person |
 | `GET /workspaces/:id/checks` and `PUT /workspaces/:id/checks` | setup and checks | what runs, and from where | `200`, `400`, `401`, `404` | person |
 | `POST /workspaces/:id/checks/approve-file` | `hash` | what runs | `201`, `401`, `404`, `409` when the file changed | person |
+| `GET /tasks/:id/checks` and `POST /tasks/:id/checks/approve` | the second takes `hash` | what runs in the folder of the task; the task | `200` or `201`, `401`, `404`, `409` when the file changed | person |
 
 ## Landing
 
