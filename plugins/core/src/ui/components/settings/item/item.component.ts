@@ -20,6 +20,9 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { TranslateService } from "@ngx-translate/core";
+import { EMPTY } from "rxjs";
 import type { FormControl } from "@angular/forms";
 import {
   AngularEngineKeys,
@@ -63,6 +66,9 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly page = inject(DcfHarnessSettingsStateService, { optional: true });
+  private readonly translate = inject(TranslateService, { optional: true });
+  /** The language of the interface; the option texts are translated again when it changes. */
+  private readonly language = toSignal(this.translate?.onLangChange ?? EMPTY);
   private readonly labelElement =
     viewChild.required<ElementRef<HTMLLabelElement>>("labelElement");
   private readonly controlElement =
@@ -112,6 +118,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly options = input<unknown>();
   readonly startEmpty = input<boolean>();
   readonly multiple = input<boolean>();
+  /** Whether option texts are translated with the language of the page; `false` keeps them as given. */
   readonly translatable = input<boolean>();
   readonly switcher = input<boolean>();
   readonly placeholder = input<string>();
@@ -127,17 +134,35 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly rows = input<number>();
 
   /**
-   * Options of the input, through `parseSelectOptions`. A function stays one, called when the input
-   * loads: its list may be filled later. Apart from `field`, so that another prop does not load again.
+   * Options of the input, through `parseSelectOptions`, with their texts in the current language. A
+   * function stays one, called when the input loads: its list may be filled later. Apart from `field`,
+   * so that another prop does not load again.
    */
   private readonly parsedOptions = computed<unknown>(() => {
+    this.language();
     const source = this.options();
-    if (typeof source !== "function") return parseOptions(source);
+    if (typeof source !== "function") return this.translatedOptions(parseOptions(source));
     return () => {
       const found: unknown = source();
-      return found instanceof Promise ? found.then(parseOptions) : parseOptions(found);
+      return found instanceof Promise
+        ? found.then(parseOptions).then((rows) => this.translatedOptions(rows))
+        : this.translatedOptions(parseOptions(found));
     };
   });
+
+  /**
+   * Translates the text of each option with the language of the page. The library translates the list
+   * once when it loads and would keep that language; the item follows a language change. With
+   * `translatable` false the texts stay as given.
+   */
+  private translatedOptions(source: unknown): unknown {
+    if (!Array.isArray(source) || this.translatable() === false || !this.translate) return source;
+    return source.map((option) => {
+      if (!option || typeof option !== "object") return option;
+      const row = option as { text?: unknown };
+      return typeof row.text === "string" ? { ...row, text: this.translate!.instant(row.text) } : option;
+    });
+  }
 
   /** Decaf input of a declared field, without label and helper; none when the control is projected. */
   protected readonly field = computed<FieldDefinition | undefined>(() => {
@@ -153,7 +178,9 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
       options: this.parsedOptions(),
       startEmpty: this.startEmpty(),
       multiple: this.multiple(),
-      translatable: this.translatable(),
+      // The row translates the option texts itself, following a language change: the library would
+      // translate the list once and keep the language of that load.
+      translatable: false,
       switcher: this.switcher(),
       placeholder: this.placeholder(),
       autocomplete: this.autocomplete(),

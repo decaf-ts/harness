@@ -11,6 +11,9 @@
 - A prop reaches the input only when the item declares it as an input: add the missing one there.
 - `options` (a list, or a function that gives one) go through `parseSelectOptions` of
   `@decaf-ts/harness-plugin-sdk/utils`: no option without a text, none repeated, a blank value is `default`.
+- The text of each option is translated with the language of the page and follows a change of language
+  (`translatable: false` keeps the texts as given). The library would translate the list once when it
+  loads, so the row translates it and passes `translatable: false` to the control.
 - In a template, it draws the control projected in it.
 - Inputs: `label`, `helperText` (text or translation key), `literal` (show both as given: a user's own names),
   `required` (mark only), `usableWhileOff`, `theme`, `className`. `[itemText]` projects more lines under the helper.

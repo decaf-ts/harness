@@ -2647,7 +2647,7 @@
     },
     "general": {
       "tabs": {
-        "general": "Generals",
+        "general": "Geral",
         "theme": "Tema"
       },
       "sections": {
@@ -2688,8 +2688,8 @@
         "label": "Menu lateral",
         "description": "Como o menu lateral abre, em todas as páginas",
         "options": {
-          "button": "Abre e recolhe pelo botão",
-          "hover": "Recolhido, abre com o mouse",
+          "button": "Alternar pelo botão",
+          "hover": "Abrir ao passar o mouse",
           "open": "Sempre aberto"
         }
       },
@@ -2714,7 +2714,7 @@
         "label": "Conexão",
         "description": "O que transporta as atualizações da página, como arquivos que mudam. Vale depois que a página for recarregada.",
         "options": {
-          "sse": "Server-sent events",
+          "sse": "Eventos do servidor (SSE)",
           "websocket": "WebSocket"
         }
       },

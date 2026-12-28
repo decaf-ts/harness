@@ -2688,8 +2688,8 @@
         "label": "Side menu",
         "description": "How the side menu opens, on every page",
         "options": {
-          "button": "Open and collapse with the button",
-          "hover": "Collapsed, opens with the mouse",
+          "button": "Toggle with the button",
+          "hover": "Open on hover",
           "open": "Always open"
         }
       },
