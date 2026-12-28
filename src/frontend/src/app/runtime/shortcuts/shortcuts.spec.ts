@@ -23,6 +23,11 @@ describe("reserved browser keys", () => {
     { code: "KeyF", modifiers: ["primary"] },
     { code: "KeyL", modifiers: ["primary"] },
     { code: "KeyW", modifiers: ["primary", "shift"] },
+    { code: "KeyT", modifiers: ["primary", "shift"] },
+    { code: "KeyN", modifiers: ["primary", "shift"] },
+    { code: "Digit1", modifiers: ["primary"] },
+    { code: "Digit5", modifiers: ["primary"] },
+    { code: "Digit9", modifiers: ["primary"] },
   ];
 
   for (const platform of PLATFORMS) {
