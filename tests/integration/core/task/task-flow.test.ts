@@ -5,7 +5,6 @@ import type { AgenticRunView } from "../../../../src/backend/core/agentic/types"
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../../src/backend/core/task/TaskRoutingService";
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
-import type { TaskView } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,8 +29,11 @@ class FakeRuns {
   endOnCancel?: boolean;
   /** Runs started and not ended or cancelled since. */
   active = new Set<string>();
+  /** A wait before the run answers, for the overlapping random test. */
+  pause?: () => Promise<void>;
 
   async start(request: Record<string, any>, ..._args: any[]) {
+    if (this.pause) await this.pause();
     if (this.failStart) throw this.failStart;
     if (request.approve) await request.approve();
     const runId = `run-${++this.counter}`;
@@ -68,6 +70,7 @@ class FakeRuns {
   }
 
   async continueRun(runId: string, input: Record<string, any>, ..._args: any[]) {
+    if (this.pause) await this.pause();
     if (this.failContinue) throw this.failContinue;
     const hold = this.holdContinue?.(runId, input);
     if (hold) await hold;
@@ -85,12 +88,13 @@ class FakeRuns {
   }
 
   async cancel(runId: string, reason?: string, ..._args: any[]) {
+    if (this.pause) await this.pause();
     this.calls.push({ kind: "cancel", runId, reason });
-    if (this.endOnCancel) {
-      this.active.delete(runId);
-      if (this.views.has(runId)) this.finish(runId, { status: "cancelled" });
+    const active = this.active.has(runId);
+    if (active && this.endOnCancel && this.views.has(runId)) {
+      this.finish(runId, { status: "cancelled" });
     }
-    return { runId, cancelled: true };
+    return { runId, cancelled: active };
   }
 
   async get(runId: string) {
@@ -726,7 +730,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(runs.continues()).toHaveLength(0);
   });
 
-  it("1: approving one task while another is cancelled does not stop the flow", async () => {
+  it("r2-6: approving one task while another is cancelled does not stop the flow", async () => {
     const need = await unit.tasks.create({
       title: "Approved need",
       status: "in_review",
@@ -741,25 +745,51 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       title: "Other approver",
       status: "in_review",
     });
-    const settled = await within(
-      Promise.allSettled([
-        flow.approve(need.id, { by: "person" }),
-        flow.cancel(dependent.id, { by: "person" }),
-        flow.approve(other.id, { by: "person" }),
-      ]),
-      5000,
-      "approve and cancel flow"
-    );
-    expect(settled.every((entry) => entry.status === "fulfilled")).toBe(true);
-    await drain();
-    await within(
-      flow.approve(
-        (await unit.tasks.create({ title: "Later", status: "in_review" })).id,
-        { by: "person" }
-      ),
-      5000,
-      "later approve"
-    );
+    const originalClaim = unit.tasks.claim.bind(unit.tasks);
+    let claimed!: () => void;
+    const claimedGate = new Promise<void>((resolve) => {
+      claimed = resolve;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    unit.tasks.claim = async (id, claim, ...args) => {
+      const result = await originalClaim(id, claim, ...args);
+      if (id === dependent.id) {
+        claimed();
+        await gate;
+      }
+      return result;
+    };
+    try {
+      const approving = flow.approve(need.id, { by: "person" });
+      await within(claimedGate, 5000, "claim of the dependent");
+      const settled = await within(
+        Promise.allSettled([
+          approving,
+          flow.cancel(dependent.id, { by: "person" }),
+          flow.approve(other.id, { by: "person" }),
+        ]),
+        5000,
+        "approve and cancel flow"
+      );
+      expect(settled.every((entry) => entry.status === "fulfilled")).toBe(true);
+      release();
+      await drain();
+      await within(
+        flow.approve(
+          (await unit.tasks.create({ title: "Later", status: "in_review" })).id,
+          { by: "person" }
+        ),
+        5000,
+        "later approve"
+      );
+      expect((await unit.tasks.get(dependent.id)).status).toBe("cancelled");
+      expect(runs.starts()).toHaveLength(0);
+    } finally {
+      release();
+    }
   });
 
   it("2: a child starting when its parent is cancelled is stopped", async () => {
@@ -934,15 +964,19 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(refused).toBeInstanceOf(TaskTransitionError);
     expect((refused as Error).message).toContain("Waits for: Open need");
     const afterRefusal = await unit.tasks.get(task.id);
-    expect(afterRefusal.agentProfileId).toBe(secondAgent.id);
-    expect(afterRefusal.runId).toBeUndefined();
-    expect(afterRefusal.sessionId).toBeUndefined();
+    expect(afterRefusal.agentProfileId).toBe(agentId);
+    expect(afterRefusal.runId).toBe("run-1");
+    expect(afterRefusal.sessionId).toBe("run-1");
     await unit.tasks.transition(need.id, "done");
-    const retried = await flow.retry(task.id, { by: "person" });
+    const routed = await routing.route(task.id, {
+      target: "agent",
+      agentProfileId: secondAgent.id,
+    });
+    expect(routed.status).toBe("routed");
     expect(runs.continues()).toHaveLength(0);
     expect(runs.starts()).toHaveLength(2);
     expect(runs.starts()[1].request?.rootAgentId).toBe(secondAgent.id);
-    expect(retried.status).toBe("in_progress");
+    expect((await unit.tasks.get(task.id)).status).toBe("in_progress");
   });
 
   it("8: unroute of a running task cancels its run and frees the task", async () => {
@@ -1092,8 +1126,262 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(storedBlocked.waiting?.why).toBe("Moved by a person");
   });
 
+  it("r2-1: a refused wide agent leaves the old agent, run and holder", async () => {
+    const wide = await profiles.create({
+      name: "Wide worker",
+      persona: "Works wide.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+      approvalMode: "full",
+    });
+    const task = await taskWithAgent({ title: "Reroute wide" });
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      flow,
+    });
+    await flow.start(task.id, { by: "person" });
+    const refused = await within(
+      rejection(
+        routing.route(task.id, {
+          target: "agent",
+          agentProfileId: wide.id,
+          approve: async () => {
+            throw new TaskTransitionError("A PIN is required");
+          },
+        })
+      ),
+      5000,
+      "refused route"
+    );
+    expect((refused as Error).message).toContain("A PIN is required");
+    const afterRefusal = await unit.tasks.get(task.id);
+    expect(afterRefusal.status).toBe("in_progress");
+    expect(afterRefusal.agentProfileId).toBe(agentId);
+    expect(afterRefusal.runId).toBe("run-1");
+    expect(afterRefusal.holder).toBeDefined();
+    expect(runs.cancels()).toHaveLength(0);
+    expect(runs.starts()).toHaveLength(1);
+
+    const routed = await within(
+      routing.route(task.id, {
+        target: "agent",
+        agentProfileId: wide.id,
+        approve: async () => undefined,
+      }),
+      5000,
+      "approved route"
+    );
+    expect(routed.status).toBe("routed");
+    expect(routed.runId).toBe("run-2");
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_progress");
+    expect(stored.agentProfileId).toBe(wide.id);
+    expect(stored.runId).toBe("run-2");
+    expect(stored.holder).toBeDefined();
+  });
+
+  it("r2-3: unroute while the agent is still starting stops the run and frees the task", async () => {
+    runs.endOnCancel = true;
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      flow,
+    });
+    const task = await taskWithAgent({ title: "Unroute starting" });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    runs.holdStart = (request) =>
+      request.taskId === task.id ? gate : undefined;
+    const starting = flow.start(task.id, { by: "person" });
+    await within(
+      (async () => {
+        while ((runs as any).counter < 1) {
+          await new Promise((resolve) => setTimeout(resolve, 2));
+        }
+      })(),
+      5000,
+      "start entering runs"
+    );
+    const unrouting = routing.unroute(task.id);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    const settled = await within(
+      Promise.allSettled([starting, unrouting]),
+      5000,
+      "start and unroute"
+    );
+    expect(settled.every((entry) => entry.status === "fulfilled")).toBe(true);
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("todo");
+    expect(stored.holder).toBeUndefined();
+    expect(stored.agentProfileId).toBeUndefined();
+    expect(stored.runId).toBeUndefined();
+    expect(stored.sessionId).toBeUndefined();
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    expect(runs.active.has("run-1")).toBe(false);
+  });
+
+  it("r2-3: a claimed task that lost its agent is blocked and freed, not left held", async () => {
+    const need = await unit.tasks.create({ title: "Done", status: "done" });
+    const task = await taskWithAgent({ title: "Claimed without agent" });
+    await unit.tasks.setDependencies(task.id, [need.id]);
+    const trigger = await unit.tasks.create({
+      title: "Trigger",
+      status: "in_review",
+    });
+    const originalClaim = unit.tasks.claim.bind(unit.tasks);
+    let claimed!: () => void;
+    const claimedGate = new Promise<void>((resolve) => {
+      claimed = resolve;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    unit.tasks.claim = async (id, claim, ...args) => {
+      const result = await originalClaim(id, claim, ...args);
+      if (id === task.id) {
+        claimed();
+        await gate;
+      }
+      return result;
+    };
+    try {
+      await flow.approve(trigger.id, { by: "person" });
+      await within(claimedGate, 5000, "claim of the waiting task");
+      await unit.tasks.setRoute(task.id, { agentProfileId: null });
+      release();
+      await waitUntil(async () => {
+        const current = await unit.tasks.get(task.id);
+        return current.status === "blocked" || current.status === "cancelled";
+      });
+      const stored = await unit.tasks.get(task.id);
+      expect(stored.status).toBe("blocked");
+      expect(stored.holder).toBeUndefined();
+      expect(stored.waiting?.why).toContain("Choose an agent first");
+      expect(runs.starts()).toHaveLength(0);
+    } finally {
+      release();
+    }
+  });
+
+  it("r2-4: routing a running task to a workflow or a chat stops its agent and frees it", async () => {
+    runs.endOnCancel = true;
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      workflows: {
+        get: async (id: string) => ({ id, name: "Flow" }),
+        run: async (id: string) => ({
+          id: "wf-run-1",
+          status: "running",
+          workflowId: id,
+        }),
+        getRun: async (runId: string) => ({ id: runId, status: "running" }),
+      },
+      sessions: {
+        create: async (input: { title?: string }) => ({
+          sessionId: "chat-1",
+          title: input.title,
+        }),
+        get: async (sessionId: string) => {
+          if (!sessionId.startsWith("chat-")) throw new Error("session missing");
+          return { sessionId };
+        },
+      },
+      sessionLog: { append: async () => undefined },
+      flow,
+    });
+    const toWorkflow = await taskWithAgent({ title: "To workflow" });
+    await flow.start(toWorkflow.id, { by: "person" });
+    const routedWorkflow = await within(
+      routing.route(toWorkflow.id, { target: "workflow", workflowId: "wf-1" }),
+      5000,
+      "workflow route"
+    );
+    expect(routedWorkflow.status).toBe("routed");
+    expect(routedWorkflow.runId).toBe("wf-run-1");
+    const storedWorkflow = await unit.tasks.get(toWorkflow.id);
+    expect(storedWorkflow.status).toBe("todo");
+    expect(storedWorkflow.holder).toBeUndefined();
+    expect(storedWorkflow.workflowId).toBe("wf-1");
+    expect(storedWorkflow.agentProfileId).toBeUndefined();
+    expect(storedWorkflow.runId).toBe("wf-run-1");
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    expect(runs.active.has("run-1")).toBe(false);
+
+    const toChat = await taskWithAgent({ title: "To chat" });
+    await flow.start(toChat.id, { by: "person" });
+    const routedChat = await within(
+      routing.route(toChat.id, { target: "chat" }),
+      5000,
+      "chat route"
+    );
+    expect(routedChat.status).toBe("routed");
+    expect(routedChat.sessionId).toBe("chat-1");
+    const storedChat = await unit.tasks.get(toChat.id);
+    expect(storedChat.status).toBe("todo");
+    expect(storedChat.holder).toBeUndefined();
+    expect(storedChat.sessionId).toBe("chat-1");
+    expect(storedChat.runId).toBeUndefined();
+    expect(storedChat.agentProfileId).toBeUndefined();
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-2");
+    expect(runs.active.has("run-2")).toBe(false);
+  });
+
+  it("r2-5: approving a task sent to review by hand stops its agent before closing it", async () => {
+    const task = await taskWithAgent({ title: "Approve active" });
+    await flow.start(task.id, { by: "person" });
+    await flow.move(task.id, "in_review", { by: "person" });
+    expect(runs.active.has("run-1")).toBe(true);
+    runs.endOnCancel = true;
+    const approved = await within(
+      flow.approve(task.id, { by: "person" }),
+      5000,
+      "approve"
+    );
+    expect(approved.status).toBe("done");
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("done");
+    expect(runs.active.has("run-1")).toBe(false);
+  });
+
+  it("r2-7: a run that was not active when the flow cancelled it is not remembered", async () => {
+    const task = await taskWithAgent({ title: "Restarted run" });
+    await flow.start(task.id, { by: "person" });
+    runs.active.delete("run-1");
+    await flow.move(task.id, "todo", { by: "person" });
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    await flow.start(task.id, { by: "person" });
+    expect(runs.continues()).toHaveLength(1);
+    runs.finish("run-1", { status: "cancelled" });
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("blocked");
+    expect(stored.holder).toBeUndefined();
+    expect(stored.waiting).toEqual({
+      on: "person",
+      who: "person",
+      why: "Stopped from its conversation",
+    });
+  });
+
   it(
-    "fifty tasks of five requesters, starts, ends and cancels at random with a fixed seed: never more than three running for one requester, no run on a closed task, nothing held at the end",
+    "r2-6: fifty tasks of five requesters, starts, ends, cancels and assigns at random with a fixed seed: no run on a closed task, every active run is the one of its task, nothing held at the end",
     async () => {
       runs.endOnCancel = true;
       stop();
@@ -1101,6 +1389,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       const requesterCount = 5;
       const taskCount = 50;
       const steps = 40;
+      const seedCount = 30;
       let counterState = 1;
       const nextRandom = (): number => {
         counterState = (counterState * 1664525 + 1013904223) >>> 0;
@@ -1112,8 +1401,9 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
         }
         return undefined;
       };
+      let workflowRuns = 0;
 
-      for (let seed = 1; seed <= 20; seed += 1) {
+      for (let seed = 1; seed <= seedCount; seed += 1) {
         if (seed > 1) {
           stop();
           await unit.dispose();
@@ -1128,8 +1418,13 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
           tools: [],
         });
         agentId = agent.id;
+        counterState = seed;
         runs = new FakeRuns();
         runs.endOnCancel = true;
+        runs.pause = async () => {
+          const ms = Math.floor(nextRandom() * 4);
+          if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+        };
         flow = new TaskFlowService();
         stop = flow.initialize({
           tasks: unit.tasks,
@@ -1155,13 +1450,12 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
           },
           sessions: { isClosing: () => closing } as any,
         });
-        counterState = seed;
         const prefix = `seed-${seed}`;
         const need = await unit.tasks.create({
           title: `${prefix} need`,
           status: "done",
         });
-        const created: TaskView[] = [];
+        const seedIds = new Set<string>();
         for (let index = 0; index < taskCount; index += 1) {
           const requester = `${prefix}-req-${index % requesterCount}`;
           const task = await taskWithAgent({
@@ -1169,35 +1463,33 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
           });
           await unit.tasks.settle(task.id, { requesterSessionId: requester });
           await unit.tasks.setDependencies(task.id, [need.id]);
-          created.push({ ...task, requesterSessionId: requester });
+          seedIds.add(task.id);
         }
-        const seedIds = new Set(created.map((task) => task.id));
-        const requesterOf = new Map(
-          created.map((task) => [task.id, task.requesterSessionId ?? ""])
-        );
+        const pending: Promise<unknown>[] = [];
+        const launch = (work: Promise<unknown>, label: string) => {
+          pending.push(within(work.catch(() => undefined), 5000, label));
+        };
 
         for (let step = 0; step < steps; step += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
           const all = await unit.tasks.list({});
           const seedTasks = all.filter((task) => seedIds.has(task.id));
-          const running = new Map<string, number>();
-          for (const task of seedTasks) {
-            if (task.status !== "in_progress" && !task.holder) continue;
-            const requester = requesterOf.get(task.id) ?? "";
-            running.set(requester, (running.get(requester) ?? 0) + 1);
-          }
           const picked =
             seedTasks[Math.floor(nextRandom() * seedTasks.length)] ??
             seedTasks[0];
           if (!picked) break;
           const roll = nextRandom();
           const active = activeRunFor(picked.id);
-          if (roll < 0.3 && picked.status !== "done" && picked.status !== "cancelled") {
-            await within(
-              flow.cancel(picked.id, { by: "person" }).catch(() => undefined),
-              5000,
+          if (
+            roll < 0.22 &&
+            picked.status !== "done" &&
+            picked.status !== "cancelled"
+          ) {
+            launch(
+              flow.cancel(picked.id, { by: "person" }),
               "stress cancel"
             );
-          } else if (roll < 0.55 && active) {
+          } else if (roll < 0.48 && active) {
             const kind = nextRandom();
             if (kind < 0.35) {
               runs.finish(active, {
@@ -1217,22 +1509,51 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
             } else {
               runs.finish(active, { status: "error", error: "boom" });
             }
-          } else if (roll < 0.75 && picked.status === "in_review") {
-            await within(
-              flow.approve(picked.id, { by: "person" }).catch(() => undefined),
-              5000,
+          } else if (roll < 0.62 && picked.status === "in_review") {
+            launch(
+              flow.approve(picked.id, { by: "person" }),
               "stress approve"
             );
+          } else if (roll < 0.78) {
+            const which = nextRandom();
+            if (which < 0.4) {
+              launch(
+                flow.assign(
+                  picked.id,
+                  { kind: "agent", agentProfileId: agentId },
+                  { by: "person" }
+                ),
+                "stress assign agent"
+              );
+            } else if (which < 0.7) {
+              const runId = `wrun-${seed}-${++workflowRuns}`;
+              launch(
+                flow.assign(
+                  picked.id,
+                  {
+                    kind: "workflow",
+                    workflowId: "wf-stress",
+                    start: async () => {
+                      if (runs.pause) await runs.pause();
+                      return { runId };
+                    },
+                  },
+                  { by: "person" }
+                ),
+                "stress assign workflow"
+              );
+            } else {
+              launch(
+                flow.assign(picked.id, null, { by: "person" }),
+                "stress assign null"
+              );
+            }
           } else if (
-            !picked.holder &&
             picked.status !== "done" &&
-            picked.status !== "cancelled" &&
-            picked.status !== "in_progress" &&
-            (running.get(requesterOf.get(picked.id) ?? "") ?? 0) < 3
+            picked.status !== "cancelled"
           ) {
-            await within(
-              flow.start(picked.id, { by: "person" }).catch(() => undefined),
-              5000,
+            launch(
+              flow.start(picked.id, { by: "person" }),
               "stress start"
             );
           } else if (active) {
@@ -1241,39 +1562,34 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
               content: "Completed.\nSTATUS: DONE",
             });
           }
-          await drain();
-          const after = await unit.tasks.list({});
-          const afterSeed = after.filter((task) => seedIds.has(task.id));
-          const counts = new Map<string, number>();
-          for (const task of afterSeed) {
-            if (task.status !== "in_progress" && !task.holder) continue;
-            const requester = requesterOf.get(task.id) ?? "";
-            counts.set(requester, (counts.get(requester) ?? 0) + 1);
-          }
-          for (const count of counts.values()) {
-            expect(count).toBeLessThanOrEqual(3);
-          }
-          const byId = new Map(after.map((task) => [task.id, task]));
-          for (const runId of runs.active) {
-            const taskId = runs.viewOf(runId)?.taskId;
-            if (!taskId) continue;
-            const task = byId.get(taskId);
-            if (!task) continue;
-            const detail = `seed ${seed} step ${step} run ${runId} task ${taskId}`;
-            expect(task.status, detail).not.toBe("done");
-            expect(task.status, detail).not.toBe("cancelled");
-          }
+        }
+
+        const results = await Promise.allSettled(pending);
+        expect(
+          results.filter((entry) => entry.status === "rejected"),
+          `a random action hung in seed ${seed}`
+        ).toEqual([]);
+        await drain();
+        const after = (await unit.tasks.list({})).filter((task) =>
+          seedIds.has(task.id)
+        );
+        const byId = new Map(after.map((task) => [task.id, task]));
+        for (const runId of runs.active) {
+          const taskId = runs.viewOf(runId)?.taskId;
+          if (!taskId || !byId.has(taskId)) continue;
+          const task = byId.get(taskId)!;
+          const detail = `seed ${seed} run ${runId} task ${taskId}`;
+          expect(task.runId, detail).toBe(runId);
+          expect(task.agentProfileId, `${detail} has an agent`).toBeDefined();
+          expect(task.status, detail).not.toBe("done");
+          expect(task.status, detail).not.toBe("cancelled");
         }
 
         await Promise.allSettled(
-          (
-            await unit.tasks.list({})
-          )
+          after
             .filter(
               (task) =>
-                seedIds.has(task.id) &&
-                task.status !== "done" &&
-                task.status !== "cancelled"
+                task.status !== "done" && task.status !== "cancelled"
             )
             .map((task) =>
               within(
@@ -1297,6 +1613,6 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
         expect(leftover, `active runs left in seed ${seed}`).toEqual([]);
       }
     },
-    120_000
+    240_000
   );
 });

@@ -86,7 +86,7 @@ const PROGRAM_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: [...ALLOWED_TRANSITIONS.backlog, "in_progress"],
   todo: [...ALLOWED_TRANSITIONS.todo],
   in_progress: [...ALLOWED_TRANSITIONS.in_progress, "done"],
-  in_review: [...ALLOWED_TRANSITIONS.in_review],
+  in_review: [...ALLOWED_TRANSITIONS.in_review, "todo"],
   blocked: [...ALLOWED_TRANSITIONS.blocked],
   done: [],
   cancelled: [],
@@ -108,6 +108,7 @@ export interface TaskSettlePatch {
   runId?: string | null;
   sessionId?: string | null;
   agentProfileId?: string | null;
+  workflowId?: string | null;
   requesterSessionId?: string | null;
   teamId?: string | null;
   notice?: "due" | "sent" | null;
@@ -960,6 +961,12 @@ export class TaskService extends Service {
           : patch.agentProfileId === null
             ? undefined
             : optionalText(patch.agentProfileId, "agentProfileId", 120);
+      const workflowId =
+        patch.workflowId === undefined
+          ? current.workflowId
+          : patch.workflowId === null
+            ? undefined
+            : optionalText(patch.workflowId, "workflowId", 120);
       const requesterSessionId =
         patch.requesterSessionId === undefined
           ? current.requesterSessionId
@@ -1033,6 +1040,7 @@ export class TaskService extends Service {
         runId: clearedValue(current.runId, runId),
         sessionId: clearedValue(current.sessionId, sessionId),
         agentProfileId: clearedValue(current.agentProfileId, agentProfileId),
+        workflowId: clearedValue(current.workflowId, workflowId),
         requesterSessionId: clearedValue(
           current.requesterSessionId,
           requesterSessionId

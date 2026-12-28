@@ -16,13 +16,26 @@ export type TaskEnding =
   | { status: "missing"; report: string };
 
 const STATUS_LINE =
-  /^STATUS:\s*(DONE|BLOCKED|QUESTION)\b\s*(?:[-–—:]\s*(.*))?$/i;
+  /^[\s*_`]*STATUS[\s*_`]*:[\s*_`]*(DONE|BLOCKED|QUESTION)[\s*_`]*(?:[-–—:]\s*([\s\S]*))?$/i;
 
 /**
- * @description Read the ending a report declares on its last non-empty line.
- * @summary The line is taken without `*`, backticks and `>` around its ends (an asterisk
- * inside the reason is kept) and matched against `STATUS: DONE`, `STATUS: BLOCKED - <reason>`
- * or `STATUS: QUESTION - <reason>`. `BLOCKED` or `QUESTION` with no reason reads as `missing`.
+ * Whether a trimmed line carries only marks of the document: empty, a code fence with or
+ * without a language, a rule or a quote marker.
+ */
+function isMarkOnly(line: string): boolean {
+  if (!line) return true;
+  if (/^(?:`{3,}|~{3,})\s*[\w#+.-]*$/.test(line)) return true;
+  return /^[\s*_`>~=-]+$/.test(line);
+}
+
+/**
+ * @description Read the ending a report declares on its last line that is not only marks.
+ * @summary Lines are read from the end; empty lines and lines made only of marks (a code fence
+ * with or without a language, `---`, `***`, `>`) are skipped. From the first other line, the
+ * marks at both ends (`*`, `_`, backticks, `>`, spaces) and the ones around `STATUS:` and the
+ * word are taken away; marks inside the reason stay. It is matched against `STATUS: DONE`,
+ * `STATUS: BLOCKED - <reason>` or `STATUS: QUESTION - <reason>`. `BLOCKED` or `QUESTION` with
+ * no reason reads as `missing`.
  * @param {string} text - the whole report.
  * @returns {TaskEnding} the ending, with the whole text as its report.
  * @function readStatusLine
@@ -30,15 +43,18 @@ const STATUS_LINE =
  */
 export function readStatusLine(text: string): TaskEnding {
   const report = typeof text === "string" ? text : "";
-  const line = report
-    .split(/\r?\n/)
-    .map((entry) => entry.trim())
-    .reverse()
-    .find((entry) => entry.length > 0);
-  if (!line) return { status: "missing", report };
-  const cleaned = line
-    .replace(/^[\s>*`]+/, "")
-    .replace(/[\s*`]+$/, "")
+  const lines = report.split(/\r?\n/);
+  let raw: string | undefined;
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const trimmed = lines[index].trim();
+    if (isMarkOnly(trimmed)) continue;
+    raw = trimmed;
+    break;
+  }
+  if (!raw) return { status: "missing", report };
+  const cleaned = raw
+    .replace(/^[\s*_`>]+/, "")
+    .replace(/[\s*_`>]+$/, "")
     .trim();
   const match = STATUS_LINE.exec(cleaned);
   if (!match) return { status: "missing", report };

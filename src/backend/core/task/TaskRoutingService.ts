@@ -149,8 +149,8 @@ export interface TaskRoutingDependencies {
   workflows?: TaskRoutingWorkflows;
   sessions?: TaskRoutingSessions;
   sessionLog?: TaskRoutingSessionLog;
-  /** Task flow that starts the run of an agent route, when wired. */
-  flow?: Pick<TaskFlowService, "start" | "move">;
+  /** Task flow that changes who has a task, when wired. */
+  flow?: Pick<TaskFlowService, "assign">;
 }
 
 function requiredText(
@@ -243,8 +243,11 @@ function requireDependency<T>(
  * credential scope, so the run resolves its LLM credential against the task's
  * project → workspace → organization chain. Every route is idempotent:
  * repeating the same target returns the existing link unless `force` is set.
- * References are validated before the task is written, and {@link unroute}
- * clears the link without touching the underlying run or conversation.
+ * References are validated before the task is written. With a
+ * {@link TaskFlowService} wired, `setRoute` is called only by the flow:
+ * {@link TaskFlowService.assign} writes the new route and stops what the task
+ * had in the queue of the task; {@link unroute} is the same step with no
+ * target.
  * @class TaskRoutingService
  * @category Tasks
  * @example
@@ -336,9 +339,10 @@ export class TaskRoutingService {
 
   /**
    * @description Clear every routing link on a task.
-   * @summary A task with a run in progress goes through the flow first: its run is
-   * cancelled, the task is freed and goes back to `todo`; then every routing link is
-   * removed so the task can be routed again.
+   * @summary With a flow wired the whole change runs in the queue of the task through
+   * {@link TaskFlowService.assign}: its active run is cancelled, the task is freed and goes
+   * back to `todo`, and the links are cleared in one write. Without a flow the links are
+   * cleared here and the run is left alone.
    * @param {string} taskId - the task to unroute.
    * @param {...MaybeContextualArg<any>} args - decaf request context.
    * @returns {Promise<TaskView>} the updated task.
@@ -349,10 +353,7 @@ export class TaskRoutingService {
   ): Promise<TaskView> {
     const id = requiredText(taskId, "taskId", 120);
     if (this.deps.flow) {
-      const current = await this.deps.tasks.get(id, ...args);
-      if (current.status === "in_progress") {
-        await this.deps.flow.move(id, "todo", { by: "person" }, ...args);
-      }
+      return this.deps.flow.assign(id, null, { by: "person" }, ...args);
     }
     return this.deps.tasks.setRoute(
       id,
@@ -368,9 +369,11 @@ export class TaskRoutingService {
 
   /**
    * @description Start (or link) the task's agentic run.
-   * @summary Validates the profile, seeds the run prompt from the task
-   * context, and starts the run with `task.projectId` when it is set so the
-   * run's root and delegated turns resolve the project-scoped LLM credential.
+   * @summary Validates the profile and, with a flow wired and no `wait`, hands the route
+   * to {@link TaskFlowService.assign}, which writes the route and starts the run in the
+   * queue of the task after every check passed. Without a flow it seeds the run prompt from
+   * the task context and starts the run with `task.projectId` when it is set so the run's
+   * root and delegated turns resolve the project-scoped LLM credential.
    * An unchanged existing route returns the current link unless `force` is set.
    * @param {TaskView} task - the task being routed.
    * @param {RouteTaskRequest} request - the agent route options.
@@ -420,59 +423,29 @@ export class TaskRoutingService {
           runStatus,
         });
       }
+      if (this.deps.flow && request.wait !== true) {
+        const updated = await this.deps.flow.assign(
+          current.id,
+          { kind: "agent", agentProfileId },
+          {
+            by: "person",
+            ...(request.approve ? { approve: request.approve } : {}),
+          },
+          ...args
+        );
+        const runStatus = await this.runStatus("agent", updated, ...args);
+        return this.view(updated, "agent", "routed", {
+          agentProfileId,
+          runId: updated.runId,
+          sessionId: updated.sessionId,
+          runStatus,
+        });
+      }
       const prompt = bound(
         optionalText(request.prompt, "prompt", MAX_PROMPT_CHARS) ??
           this.taskContext(current),
         MAX_PROMPT_CHARS
       );
-      if (this.deps.flow && request.wait !== true) {
-        const routeChanged =
-          Boolean(current.workflowId) ||
-          Boolean(
-            current.agentProfileId &&
-              current.agentProfileId !== agentProfileId
-          ) ||
-          Boolean(
-            !current.agentProfileId &&
-              !current.workflowId &&
-              current.sessionId
-          );
-        const force =
-          Boolean(request.force) ||
-          Boolean(current.workflowId) ||
-          Boolean(
-            current.agentProfileId &&
-              current.agentProfileId !== agentProfileId
-          );
-        const previousRunId =
-          routeChanged && current.runId ? current.runId : undefined;
-        await this.deps.tasks.setRoute(
-          current.id,
-          {
-            agentProfileId,
-            workflowId: null,
-            ...(routeChanged ? { runId: null, sessionId: null } : {}),
-          },
-          ...args
-        );
-        const started = await this.deps.flow.start(
-          current.id,
-          {
-            by: "person",
-            ...(request.approve ? { approve: request.approve } : {}),
-            force,
-            ...(previousRunId ? { previousRunId } : {}),
-          },
-          ...args
-        );
-        const runStatus = await this.runStatus("agent", started, ...args);
-        return this.view(started, "agent", "routed", {
-          agentProfileId,
-          runId: started.runId,
-          sessionId: started.sessionId,
-          runStatus,
-        });
-      }
       const agentic = requireDependency(this.deps.agentic, "agentic run");
       const run = await agentic.start(
         {
@@ -509,100 +482,127 @@ export class TaskRoutingService {
     request: RouteTaskRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskRouteView> {
-    const workflowId = requiredText(
-      request.workflowId,
-      "workflowId",
-      120
-    );
-    const workflows = requireDependency(this.deps.workflows, "workflow");
-    try {
-      await workflows.get(workflowId, ...args);
-    } catch (error: unknown) {
-      if (error instanceof HarnessError) {
-        if (error.code === 404) {
-          throw new TaskRouteReferenceError(
-            `Workflow "${workflowId}" was not found`
-          );
-        }
-        throw error;
-      }
-      throw new TaskRouteReferenceError(
-        `Workflow "${workflowId}" was not found`
-      );
-    }
-    const workflowAgentProfileId = optionalText(
-      request.agentProfileId,
-      "agentProfileId",
-      120
-    );
-    if (workflowAgentProfileId) {
-      const profiles = requireDependency(this.deps.profiles, "agent profile");
+    return this.serializeTask(task.id, async () => {
+      const current = await this.deps.tasks.get(task.id, ...args);
+      const workflowId = requiredText(request.workflowId, "workflowId", 120);
+      const workflows = requireDependency(this.deps.workflows, "workflow");
       try {
-        await profiles.runtimeOf(workflowAgentProfileId, undefined, undefined, ...args);
+        await workflows.get(workflowId, ...args);
       } catch (error: unknown) {
         if (error instanceof HarnessError) {
           if (error.code === 404) {
             throw new TaskRouteReferenceError(
-              `Agent profile "${workflowAgentProfileId}" was not found`
+              `Workflow "${workflowId}" was not found`
             );
           }
           throw error;
         }
         throw new TaskRouteReferenceError(
-          `Agent profile "${workflowAgentProfileId}" was not found`
+          `Workflow "${workflowId}" was not found`
         );
       }
-    }
-    const variables = boundedVariables(request.variables);
-    if (!request.force && task.workflowId === workflowId && task.runId) {
-      const runStatus = await this.runStatus("workflow", task, ...args);
-      return this.view(task, "workflow", "linked", {
-        workflowId,
-        runId: task.runId,
-        sessionId: task.sessionId,
-        runStatus,
-      });
-    }
-    const run = await workflows.run(
-      workflowId,
-      {
-        input: bound(
-          optionalText(request.input, "input", MAX_PROMPT_CHARS) ??
-            this.taskContext(task),
-          MAX_PROMPT_CHARS
-        ),
-        variables: {
-          taskId: task.id,
-          ...(variables ?? {}),
+      const workflowAgentProfileId = optionalText(
+        request.agentProfileId,
+        "agentProfileId",
+        120
+      );
+      if (workflowAgentProfileId) {
+        const profiles = requireDependency(this.deps.profiles, "agent profile");
+        try {
+          await profiles.runtimeOf(
+            workflowAgentProfileId,
+            undefined,
+            undefined,
+            ...args
+          );
+        } catch (error: unknown) {
+          if (error instanceof HarnessError) {
+            if (error.code === 404) {
+              throw new TaskRouteReferenceError(
+                `Agent profile "${workflowAgentProfileId}" was not found`
+              );
+            }
+            throw error;
+          }
+          throw new TaskRouteReferenceError(
+            `Agent profile "${workflowAgentProfileId}" was not found`
+          );
+        }
+      }
+      const variables = boundedVariables(request.variables);
+      if (!request.force && current.workflowId === workflowId && current.runId) {
+        const runStatus = await this.runStatus("workflow", current, ...args);
+        return this.view(current, "workflow", "linked", {
+          workflowId,
+          runId: current.runId,
+          sessionId: current.sessionId,
+          runStatus,
+        });
+      }
+      const startRun = async (fresh: TaskView) =>
+        workflows.run(
+          workflowId,
+          {
+            input: bound(
+              optionalText(request.input, "input", MAX_PROMPT_CHARS) ??
+                this.taskContext(fresh),
+              MAX_PROMPT_CHARS
+            ),
+            variables: {
+              taskId: fresh.id,
+              ...(variables ?? {}),
+            },
+            ...(optionalText(request.provider, "provider", 120)
+              ? { provider: request.provider as string }
+              : {}),
+            ...(optionalText(request.model, "model", 200)
+              ? { model: request.model as string }
+              : {}),
+            ...(workflowAgentProfileId
+              ? { agentProfileId: workflowAgentProfileId }
+              : {}),
+            ...(request.wait !== undefined ? { wait: request.wait } : {}),
+          },
+          request.approve ? { approve: request.approve } : {},
+          ...args
+        );
+      if (this.deps.flow && request.wait !== true) {
+        const updated = await this.deps.flow.assign(
+          current.id,
+          {
+            kind: "workflow",
+            workflowId,
+            start: async (fresh) => ({ runId: (await startRun(fresh)).id }),
+          },
+          {
+            by: "person",
+            ...(request.approve ? { approve: request.approve } : {}),
+          },
+          ...args
+        );
+        const runStatus = await this.runStatus("workflow", updated, ...args);
+        return this.view(updated, "workflow", "routed", {
+          workflowId,
+          runId: updated.runId,
+          runStatus,
+        });
+      }
+      const run = await startRun(current);
+      const updated = await this.deps.tasks.setRoute(
+        current.id,
+        {
+          workflowId,
+          agentProfileId: null,
+          runId: run.id,
+          sessionId: null,
         },
-        ...(optionalText(request.provider, "provider", 120)
-          ? { provider: request.provider as string }
-          : {}),
-        ...(optionalText(request.model, "model", 200)
-          ? { model: request.model as string }
-          : {}),
-        ...(workflowAgentProfileId
-          ? { agentProfileId: workflowAgentProfileId }
-          : {}),
-        ...(request.wait !== undefined ? { wait: request.wait } : {}),
-      },
-      request.approve ? { approve: request.approve } : {},
-      ...args
-    );
-    const updated = await this.deps.tasks.setRoute(
-      task.id,
-      {
+        ...args
+      );
+      return this.view(updated, "workflow", "routed", {
         workflowId,
-        agentProfileId: null,
         runId: run.id,
-        sessionId: null,
-      },
-      ...args
-    );
-    return this.view(updated, "workflow", "routed", {
-      workflowId,
-      runId: run.id,
-      runStatus: run.status,
+        runStatus: run.status,
+      });
     });
   }
 
@@ -611,40 +611,63 @@ export class TaskRoutingService {
     request: RouteTaskRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskRouteView> {
-    const sessions = requireDependency(this.deps.sessions, "session");
-    if (!request.force && task.sessionId) {
-      const existing = await this.sessionExists(task.sessionId, ...args);
-      if (existing) {
-        return this.view(task, "chat", "linked", {
-          sessionId: task.sessionId,
+    return this.serializeTask(task.id, async () => {
+      const current = await this.deps.tasks.get(task.id, ...args);
+      const sessions = requireDependency(this.deps.sessions, "session");
+      if (!request.force && current.sessionId) {
+        const existing = await this.sessionExists(current.sessionId, ...args);
+        if (existing) {
+          return this.view(current, "chat", "linked", {
+            sessionId: current.sessionId,
+          });
+        }
+      }
+      const createSession = async (fresh: TaskView) => {
+        const title = bound(
+          optionalText(request.title, "title", 240) ?? `Task: ${fresh.title}`,
+          240
+        );
+        const model = optionalText(request.model, "model", 200);
+        const session = await sessions.create(
+          {
+            title,
+            ...(model ? { model } : {}),
+          },
+          ...args
+        );
+        await this.seedTaskContext(session.sessionId, fresh, ...args);
+        return session;
+      };
+      if (this.deps.flow) {
+        const updated = await this.deps.flow.assign(
+          current.id,
+          {
+            kind: "chat",
+            start: async (fresh) => ({
+              sessionId: (await createSession(fresh)).sessionId,
+            }),
+          },
+          { by: "person" },
+          ...args
+        );
+        return this.view(updated, "chat", "routed", {
+          sessionId: updated.sessionId,
         });
       }
-    }
-    const title = bound(
-      optionalText(request.title, "title", 240) ?? `Task: ${task.title}`,
-      240
-    );
-    const model = optionalText(request.model, "model", 200);
-    const session = await sessions.create(
-      {
-        title,
-        ...(model ? { model } : {}),
-      },
-      ...args
-    );
-    await this.seedTaskContext(session.sessionId, task, ...args);
-    const updated = await this.deps.tasks.setRoute(
-      task.id,
-      {
-        agentProfileId: null,
-        workflowId: null,
-        runId: null,
+      const session = await createSession(current);
+      const updated = await this.deps.tasks.setRoute(
+        current.id,
+        {
+          agentProfileId: null,
+          workflowId: null,
+          runId: null,
+          sessionId: session.sessionId,
+        },
+        ...args
+      );
+      return this.view(updated, "chat", "routed", {
         sessionId: session.sessionId,
-      },
-      ...args
-    );
-    return this.view(updated, "chat", "routed", {
-      sessionId: session.sessionId,
+      });
     });
   }
 

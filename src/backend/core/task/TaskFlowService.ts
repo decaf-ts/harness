@@ -61,27 +61,48 @@ export interface TaskFlowDependencies {
 
 /**
  * @description Who ordered one change of a task
- * @summary `by` is `person`, `program`, or the id of an agent profile. `previousRunId`
- * names the run of the route being replaced; with `force`, the flow cancels it when the
- * stored run does not name it.
+ * @summary `by` is `person`, `program`, or the id of an agent profile; `approve` is the
+ * human check of a wide agent start.
  * @interface TaskOrder
  * @category Tasks
  */
 export interface TaskOrder {
   by: string;
   approve?: () => Promise<unknown>;
-  previousRunId?: string;
 }
 
 /**
+ * @description Where {@link TaskFlowService.assign} sends a task
+ * @summary `agent` starts the agent in the queue of the task; `workflow` and `chat` run the
+ * start the caller gives once the old route and run are stopped; `null` unassigns the task.
+ * @typedef {object} TaskAssignTarget
+ * @category Tasks
+ */
+export type TaskAssignTarget =
+  | { kind: "agent"; agentProfileId: string }
+  | {
+      kind: "workflow";
+      workflowId: string;
+      /** Starts the workflow run and answers the run id to store on the task. */
+      start: (task: TaskView) => Promise<{ runId: string }>;
+    }
+  | {
+      kind: "chat";
+      /** Creates the conversation and answers its session id to store on the task. */
+      start: (task: TaskView) => Promise<{ sessionId: string }>;
+    }
+  | null;
+
+/**
  * @description Decides what happens next to a task after a run ends or a person acts on it
- * @summary Starts a task on its agent, continues the conversation when the run ended or was
- * cut, reads the status line of the report, retries a failed run, starts the tasks that waited
- * for the ones that ended and cancels the open tasks below a cancelled one. Two kinds of queue,
- * never one inside the other: one queue for each task, for what changes that one task, and one
- * choosing queue for the whole service, which reads, counts, chooses and claims and nothing
- * else. `next()` enters the choosing queue and starts each claimed task afterwards, in its own
- * queue. No model is called to decide any of it.
+ * @summary The only place that changes who has a task ({@link assign}). Starts a task on its
+ * agent, continues the conversation when the run ended or was cut, reads the status line of
+ * the report, retries a failed run, starts the tasks that waited for the ones that ended and
+ * cancels the open tasks below a cancelled one. Two kinds of queue, never one inside the other:
+ * one queue for each task, for what changes that one task, and one choosing queue for the whole
+ * service, which reads, counts, chooses and claims and nothing else. `next()` enters the
+ * choosing queue and starts each claimed task afterwards, in its own queue. No model is called
+ * to decide any of it.
  * @class TaskFlowService
  * @extends Service
  * @category Tasks
@@ -223,7 +244,8 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Approve a task in review
-   * @summary Only from `in_review`; closes it with a `status` row in the thread and starts what waited.
+   * @summary Only from `in_review`; cancels a run still active, closes the task with a `status`
+   * row in the thread and starts what waited.
    * @param {string} taskId - the task.
    * @param {TaskOrder & { note?: string }} order - who approves and an optional note.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -244,6 +266,36 @@ export class TaskFlowService extends Service {
     );
     void this.follow(this.next(...args));
     return approved;
+  }
+
+  /**
+   * @description Give a task to an agent, a workflow or a chat, or take it away
+   * @summary The only place that changes who has a task. In the queue of the task: it reads
+   * the task and refuses a closed one; checks what may refuse (the agent exists, the open
+   * needs of an agent start, the human check of a wide agent); stops what the task had (an
+   * active run is cancelled, a claim not yet started is lost); writes the new route once,
+   * with `runId` and `sessionId` clear, `todo` when the old status was `in_progress`,
+   * `blocked` or `in_review`, and a new holder for an agent (the old one is gone); then starts
+   * an agent as {@link start}, runs the start given for a workflow or a chat and stores the
+   * run or session it answers. A refusal leaves the old route, run and holder as they were.
+   * @param {string} taskId - the task.
+   * @param {TaskAssignTarget} target - the agent, workflow or chat to give it to, or `null` to unassign.
+   * @param {TaskOrder} order - who asks and the human check.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task with its new route.
+   * @throws {TaskTransitionError} (409) when the task is done or cancelled, or a check refuses the change.
+   * @category Tasks
+   * @memberOf module:harness/core/task
+   */
+  async assign(
+    taskId: string,
+    target: TaskAssignTarget,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "assign", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, () => this.assignNow(id, target, order, ...args));
   }
 
   private enqueueTask<T>(taskId: string, work: () => Promise<T>): Promise<T> {
@@ -283,6 +335,84 @@ export class TaskFlowService extends Service {
       const { log } = this.logCtx(withHarnessContext([]), this.follow);
       log.error("Task flow step failed", error);
     });
+  }
+
+  /** Cancels a run and remembers it as the flow's own only when the run was active. */
+  private async cancelRun(
+    runId: string,
+    reason: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const result = await this.deps.runs.cancel(runId, reason, ...args);
+    if (result?.cancelled) this.cancelledByFlow.add(runId);
+  }
+
+  private async assignNow(
+    taskId: string,
+    target: TaskAssignTarget,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.status === "done" || task.status === "cancelled") {
+      throw new TaskTransitionError(
+        `Task "${taskId}" cannot be claimed from ${task.status}`
+      );
+    }
+    const approveOnce = this.memoizedApproval(order);
+    if (target?.kind === "agent") {
+      const runtime = await this.deps.profiles.runtimeForRun(
+        target.agentProfileId,
+        undefined,
+        ...args
+      );
+      await this.assertNoOpenNeeds(taskId, ...args);
+      await this.checkApproval(order, runtime.approvalMode, approveOnce);
+    }
+    if (task.runId) {
+      await this.cancelRun(task.runId, undefined, ...args);
+    }
+    const agentTarget = target?.kind === "agent";
+    const reset =
+      task.status === "in_progress" ||
+      task.status === "blocked" ||
+      task.status === "in_review"
+        ? "todo"
+        : undefined;
+    // An agent route claims the task in the same write, so the choosing queue never sees a
+    // free slot while the new run starts; every other target frees it here.
+    const holder = agentTarget ? `flow-${randomUUID()}` : null;
+    await this.deps.tasks.settle(
+      taskId,
+      {
+        agentProfileId: target?.kind === "agent" ? target.agentProfileId : null,
+        workflowId: target?.kind === "workflow" ? target.workflowId : null,
+        sessionId: null,
+        runId: null,
+        holder,
+        ...(reset ? { status: reset } : {}),
+      },
+      ...args
+    );
+    if (!target) return this.deps.tasks.get(taskId, ...args);
+    if (target.kind === "agent") {
+      return this.runStart(taskId, order, holder as string, ...args);
+    }
+    const fresh = await this.deps.tasks.get(taskId, ...args);
+    if (target.kind === "workflow") {
+      const started = await target.start(fresh);
+      return this.deps.tasks.setRoute(
+        taskId,
+        { runId: started.runId },
+        ...args
+      );
+    }
+    const started = await target.start(fresh);
+    return this.deps.tasks.setRoute(
+      taskId,
+      { sessionId: started.sessionId },
+      ...args
+    );
   }
 
   private async startNow(
@@ -361,7 +491,6 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
-    this.assertAgent(task);
     const originalStatus = task.status;
     const fallbackStatus: TaskStatus =
       originalStatus === "in_progress" ? "todo" : originalStatus;
@@ -370,49 +499,56 @@ export class TaskFlowService extends Service {
     let holder = preclaimed;
 
     if (preclaimed) {
-      if (task.status !== "todo" || task.holder !== preclaimed) return task;
-    } else if (force) {
-      // Every check that may refuse happens before the old run is cancelled or any field cleared.
-      const runtime = await this.deps.profiles.runtimeForRun(
-        task.agentProfileId!,
-        undefined,
-        ...args
-      );
-      await this.assertNoOpenNeeds(taskId, ...args);
-      await this.checkApproval(order, runtime.approvalMode, approveOnce);
-      const current = await this.deps.tasks.get(taskId, ...args);
-      if (!CLAIMABLE.includes(current.status)) {
-        throw new TaskTransitionError(
-          `Task "${taskId}" cannot be claimed from ${current.status}`
+      if (
+        (task.status !== "todo" && task.status !== "backlog") ||
+        task.holder !== preclaimed
+      ) {
+        return task;
+      }
+    } else {
+      this.assertAgent(task);
+      if (force) {
+        // Every check that may refuse happens before the old run is cancelled or any field cleared.
+        const runtime = await this.deps.profiles.runtimeForRun(
+          task.agentProfileId!,
+          undefined,
+          ...args
+        );
+        await this.assertNoOpenNeeds(taskId, ...args);
+        await this.checkApproval(order, runtime.approvalMode, approveOnce);
+        const current = await this.deps.tasks.get(taskId, ...args);
+        if (!CLAIMABLE.includes(current.status)) {
+          throw new TaskTransitionError(
+            `Task "${taskId}" cannot be claimed from ${current.status}`
+          );
+        }
+        holder = `flow-${randomUUID()}`;
+        if (current.runId) {
+          await this.cancelRun(current.runId, undefined, ...args);
+        }
+        await this.deps.tasks.settle(
+          taskId,
+          {
+            holder,
+            runId: null,
+            sessionId: null,
+            ...(current.status === "in_progress" ? { status: "todo" } : {}),
+            expectedHolder: current.holder ?? null,
+          },
+          ...args
+        );
+      } else {
+        holder = `flow-${randomUUID()}`;
+        await this.deps.tasks.claim(
+          taskId,
+          { holder, from: ["backlog", "todo", "blocked", "in_review"] },
+          ...args
         );
       }
-      holder = `flow-${randomUUID()}`;
-      const obsolete = current.runId ?? order.previousRunId;
-      if (obsolete) {
-        this.cancelledByFlow.add(obsolete);
-        await this.deps.runs.cancel(obsolete, undefined, ...args);
-      }
-      await this.deps.tasks.settle(
-        taskId,
-        {
-          holder,
-          runId: null,
-          sessionId: null,
-          ...(current.status === "in_progress" ? { status: "todo" } : {}),
-          expectedHolder: current.holder ?? null,
-        },
-        ...args
-      );
-    } else {
-      holder = `flow-${randomUUID()}`;
-      await this.deps.tasks.claim(
-        taskId,
-        { holder, from: ["backlog", "todo", "blocked", "in_review"] },
-        ...args
-      );
     }
 
     try {
+      if (preclaimed) this.assertAgent(task);
       if (!force) {
         await this.deps.profiles.runtimeForRun(
           task.agentProfileId!,
@@ -429,7 +565,9 @@ export class TaskFlowService extends Service {
       ) {
         return fresh;
       }
-      if (preclaimed && fresh.status !== "todo") return fresh;
+      if (preclaimed && fresh.status !== "todo" && fresh.status !== "backlog") {
+        return fresh;
+      }
       this.assertAgent(fresh);
       const prompt = await this.promptOf(fresh, ...args);
       let started: { runId: string; rootSessionId: string };
@@ -463,8 +601,7 @@ export class TaskFlowService extends Service {
       }
       const after = await this.deps.tasks.get(taskId, ...args);
       if (after.status === "cancelled") {
-        this.cancelledByFlow.add(started.runId);
-        await this.deps.runs.cancel(started.runId, undefined, ...args);
+        await this.cancelRun(started.runId, undefined, ...args);
         return await this.deps.tasks.settle(
           taskId,
           { runId: started.runId },
@@ -659,10 +796,7 @@ export class TaskFlowService extends Service {
       return;
     }
     if (view.status === "cancelled") {
-      if (byFlow || this.cancelledByFlow.has(view.runId)) {
-        this.cancelledByFlow.delete(view.runId);
-        return;
-      }
+      if (byFlow) return;
       if (this.deps.sessions.isClosing()) return;
       await this.deps.tasks.settle(
         taskId,
@@ -780,8 +914,7 @@ export class TaskFlowService extends Service {
       (status === "todo" || status === "blocked" || status === "in_review")
     ) {
       if (status !== "in_review" && task.runId) {
-        this.cancelledByFlow.add(task.runId);
-        await this.deps.runs.cancel(task.runId, undefined, ...args);
+        await this.cancelRun(task.runId, undefined, ...args);
       }
       if (task.holder) {
         await this.deps.tasks.release(taskId, task.holder, ...args);
@@ -802,8 +935,7 @@ export class TaskFlowService extends Service {
     }
     if (task.status === "cancelled") return task;
     if (task.runId) {
-      this.cancelledByFlow.add(task.runId);
-      await this.deps.runs.cancel(task.runId, order.reason, ...args);
+      await this.cancelRun(task.runId, order.reason, ...args);
     }
     return this.deps.tasks.transition(taskId, "cancelled", ...args);
   }
@@ -878,6 +1010,9 @@ export class TaskFlowService extends Service {
       throw new TaskTransitionError(
         `Task "${taskId}" cannot be approved from ${task.status}`
       );
+    }
+    if (task.runId) {
+      await this.cancelRun(task.runId, undefined, ...args);
     }
     const approved = await this.deps.tasks.transition(
       taskId,
