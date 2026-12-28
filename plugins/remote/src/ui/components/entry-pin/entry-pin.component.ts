@@ -12,7 +12,9 @@ import {
   signal,
 } from "@angular/core";
 import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import type { RemoteState } from "../../../shared/contracts";
+import { remoteEntryPinTheme } from "./theme";
 import {
   REMOTE_TRANSPORT,
   type RemoteActionRunner,
@@ -23,10 +25,10 @@ import {
 @Component({
   selector: "ngx-decaf-harness-remote-entry-pin",
   standalone: true,
-  imports: [DcfButtonComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfTranslatePipe, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent],
   templateUrl: "./entry-pin.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: "block" },
+  host: { class: "contents" },
 })
 export class DcfHarnessRemoteEntryPinComponent {
   protected readonly transport = inject<RemoteTransport>(REMOTE_TRANSPORT);
@@ -38,6 +40,7 @@ export class DcfHarnessRemoteEntryPinComponent {
   /** Tells the panel to reload its state after a PIN change. */
   readonly changed = output<void>();
 
+  protected readonly theme = remoteEntryPinTheme;
   protected readonly shownPin = signal<string | undefined>(undefined);
   protected readonly on = computed(() => this.state()?.pin === true);
 

@@ -15,6 +15,7 @@
         "on": "Ligado",
         "failed": "Falhou"
       },
+      "about": "Sobre",
       "notice": "Um dispositivo admitido é uma chave deste computador: com acesso total controla este computador até ser posto fora ou sair; com acesso limitado não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e o terminal só quando o ligar. No HTTPS da Tailscale, o nome desta máquina vai para uma lista pública de certificados.",
       "devices": "Dispositivos",
       "empty": "Ainda não entrou nenhum dispositivo.",
@@ -46,13 +47,10 @@
       "port": "Porta",
       "restore": "Abrir de novo quando o servidor arrancar",
       "terminal": "Terminal nos dispositivos",
-      "saveSettings": "Guardar definições",
       "enteredBy": "Entrou por",
       "leave": "Sair deste dispositivo",
       "deviceNotice": "As definições do controle remoto estão no computador. Sair termina este dispositivo nele.",
       "pinPrompt": "Esta ação precisa do PIN de confirmação.",
-      "pinSend": "Enviar",
-      "pinCancel": "Cancelar",
       "ways": {
         "tailscale": "Tailscale",
         "cloudflare": "Cloudflare"
@@ -100,6 +98,7 @@
       "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria."
     },
     "qr": {
+      "title": "Conexão",
       "show": "Mostrar código QR",
       "label": "Código QR para entrar neste computador",
       "timeLeft": "{{seconds}} s restantes",

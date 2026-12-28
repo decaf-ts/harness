@@ -1,13 +1,16 @@
 /**
- * @module harness-remote/ui/components/panel.spec
- * @summary The panel draws the state, the notice, the devices, the requests and the empty state.
+ * @module harness-remote/ui/components/section.spec
+ * @summary The page draws the state, the notice, the settings, the devices, the requests and the empty state.
  */
+import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
-import { DcfHarnessRemotePanelComponent } from "./panel.component";
+import { DcfHarnessRemoteAboutComponent } from "../about/about.component";
+import { DcfHarnessRemoteStatusComponent } from "../status/status.component";
+import { DcfHarnessRemoteSectionComponent } from "./section.component";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
 import { REMOTE_CONFIRM } from "../../services/confirm";
 
@@ -15,6 +18,14 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
+
+/** The three parts the layout places. */
+@Component({
+  standalone: true,
+  imports: [DcfHarnessRemoteStatusComponent, DcfHarnessRemoteSectionComponent, DcfHarnessRemoteAboutComponent],
+  template: "<ngx-decaf-harness-remote-status /><ngx-decaf-harness-remote-section /><ngx-decaf-harness-remote-about />",
+})
+class PageHost {}
 
 function build(
   devices: unknown[] = [],
@@ -76,7 +87,7 @@ function build(
   const confirm = vi.fn().mockResolvedValue(true);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    imports: [DcfHarnessRemotePanelComponent],
+    imports: [PageHost],
     providers: [
       provideTranslateService(),
       { provide: REMOTE_TRANSPORT, useValue: transport },
@@ -86,7 +97,7 @@ function build(
   });
   TestBed.inject(TranslateService).setTranslation("en", en);
   TestBed.inject(TranslateService).use("en");
-  const fixture = TestBed.createComponent(DcfHarnessRemotePanelComponent);
+  const fixture = TestBed.createComponent(PageHost);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
   const until = (check: () => void): Promise<void> =>
@@ -97,7 +108,7 @@ function build(
   return { fixture, root, transport, until, now, confirm };
 }
 
-describe("DcfHarnessRemotePanelComponent", () => {
+describe("DcfHarnessRemoteSectionComponent", () => {
   it("draws the state, the notice, the devices and the requests, and its buttons work", async () => {
     const now = Date.now();
     const { root, transport, until } = build(
@@ -176,7 +187,7 @@ describe("DcfHarnessRemotePanelComponent", () => {
     await until(() => expect(root.querySelector('[data-testid="remote-request"]')).not.toBeNull());
     (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
     await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
-    const input = root.querySelector<HTMLInputElement>('input[name="harness-pin"]')!;
+    const input = root.querySelector<HTMLInputElement>('[data-testid="remote-pin-pin"] input')!;
     input.value = "2468";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
@@ -185,7 +196,7 @@ describe("DcfHarnessRemotePanelComponent", () => {
     await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
   });
 
-  it("refreshes when the Remote update source changes and saves every setting control", async () => {
+  it("refreshes when the Remote update source changes and saves every setting control on change", async () => {
     let changed: (() => void) | undefined;
     const updates = {
       observe: vi.fn((_type: string, _id: string, callback: () => void) => {
@@ -225,17 +236,16 @@ describe("DcfHarnessRemotePanelComponent", () => {
     const hostname = root.querySelector<HTMLInputElement>('input[name="remote-hostname"]')!;
     hostname.value = "box.example.test";
     hostname.dispatchEvent(new Event("input", { bubbles: true }));
+    hostname.dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
+    await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ hostname: "box.example.test" }));
     const port = root.querySelector<HTMLInputElement>('input[name="remote-port"]')!;
     port.value = "8443";
     port.dispatchEvent(new Event("input", { bubbles: true }));
+    port.dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
-    (root.querySelector<HTMLElement>('[data-testid="remote-save-settings"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-save-settings"]'))!.click();
-    await until(() =>
-      expect(transport.saveSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ hostname: "box.example.test", port: 8443 })
-      )
-    );
+    await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ port: 8443 }));
+    expect(root.querySelector('[data-testid="remote-save-settings"]')).toBeNull();
   });
 
 

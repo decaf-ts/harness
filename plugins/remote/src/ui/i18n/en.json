@@ -15,6 +15,7 @@
         "on": "On",
         "failed": "Failed"
       },
+      "about": "About",
       "notice": "An admitted device is a key to this computer: with full access it controls this computer until you put it out or it leaves; with limited access it cannot use the full mode, secrets, plugins or add workspaces, and the terminal only when you turn it on. For Tailscale HTTPS, the name of this machine goes to a public list of certificates.",
       "devices": "Devices",
       "empty": "No device has entered yet.",
@@ -46,13 +47,10 @@
       "port": "Port",
       "restore": "Open again when the server starts",
       "terminal": "Terminal on devices",
-      "saveSettings": "Save settings",
       "enteredBy": "Entered by",
       "leave": "Leave this device",
       "deviceNotice": "Remote control settings are on the computer. Leave ends this device on it.",
       "pinPrompt": "This action needs the confirmation PIN.",
-      "pinSend": "Send",
-      "pinCancel": "Cancel",
       "ways": {
         "tailscale": "Tailscale",
         "cloudflare": "Cloudflare"
@@ -100,6 +98,7 @@
       "requestsFull": "The waiting list is full. Use the QR code to enter: it has a way of its own."
     },
     "qr": {
+      "title": "Connection",
       "show": "Show QR code",
       "label": "QR code to enter this computer",
       "timeLeft": "{{seconds}} s left",

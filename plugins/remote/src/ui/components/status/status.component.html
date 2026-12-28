@@ -1,0 +1,15 @@
+@if (page.state(); as current) {
+  <div [class]="theme.root" aria-live="polite">
+    <span class="sr-only">{{ "remote.panel.state" | translate }}:</span>
+    <span data-testid="remote-state" [class]="theme.badge">{{ "remote.panel.states." + current.status | translate }}</span>
+    @if (current.status === "on" || current.status === "starting") {
+      <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-stop" (clickEvent)="page.stop()">
+        {{ "remote.panel.stop" | translate }}
+      </ngx-decaf-button>
+    } @else {
+      <ngx-decaf-button type="button" size="small" color="primary" data-testid="remote-start" (clickEvent)="page.start()">
+        {{ "remote.panel.start" | translate }}
+      </ngx-decaf-button>
+    }
+  </div>
+}

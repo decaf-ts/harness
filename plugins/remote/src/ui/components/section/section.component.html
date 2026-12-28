@@ -1,0 +1,93 @@
+@if (page.error(); as reason) {
+  <ngx-decaf-alert
+    data-testid="remote-error"
+    color="danger"
+    [message]="'remote.panel.error' | translate: { reason: reason }"
+    [translatable]="false"
+    [closable]="false"
+    [animated]="false"
+  />
+}
+
+@if (page.state(); as current) {
+  @if (current.missing; as missing) {
+    <ngx-decaf-alert
+      data-testid="remote-missing"
+      color="warning"
+      [header]="('remote.panel.missing' | translate) + ': ' + ('remote.panel.missingCodes.' + missing.code | translate)"
+      [translatable]="false"
+      [closable]="false"
+      [animated]="false"
+    >
+      @if (missing.instruction) {
+        <p data-testid="remote-instruction" [class]="theme.line"><code>{{ missing.instruction }}</code></p>
+      }
+      @if (missing.command) {
+        <p data-testid="remote-command" [class]="theme.line"><code>{{ missing.command }}</code></p>
+      }
+      @if (missing.link) {
+        <a data-testid="remote-link" [class]="theme.link" [href]="missing.link" target="_blank" rel="noopener noreferrer">
+          {{ "remote.panel.open" | translate }}
+        </a>
+      }
+    </ngx-decaf-alert>
+  }
+  @if (current.reason; as reason) {
+    <ngx-decaf-alert
+      data-testid="remote-reason"
+      color="danger"
+      [header]="'remote.panel.reason' | translate"
+      [message]="reason"
+      [translatable]="false"
+      [closable]="false"
+      [animated]="false"
+    />
+  }
+
+  <ngx-decaf-harness-remote-qr [state]="current" [quick]="page.quick()" [run]="page.run" (changed)="page.reload()" />
+
+  @if (page.form(); as form) {
+    <ngx-decaf-harness-remote-settings />
+    @if (form.way === "cloudflare") {
+      <ngx-decaf-harness-remote-cloudflare [state]="current" [settings]="form" [run]="page.run" (changed)="page.reload()" />
+    }
+  }
+
+  <ngx-decaf-harness-remote-entry-pin [state]="current" [run]="page.run" (changed)="page.reload()" />
+  <ngx-decaf-harness-remote-requests />
+  <ngx-decaf-harness-remote-devices />
+}
+
+@if (page.onDevice()) {
+  <ngx-decaf-harness-settings-card>
+    <div [class]="theme.leave" aria-live="polite">
+      @if (!page.state()) {
+        <p data-testid="remote-device-notice" [class]="theme.note">{{ "remote.panel.deviceNotice" | translate }}</p>
+      }
+      <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-leave" (clickEvent)="page.leave()">
+        {{ "remote.panel.leave" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-settings-card>
+}
+
+@if (page.pinOpen()) {
+  <ngx-decaf-harness-modal
+    [open]="true"
+    size="small"
+    [title]="'remote.panel.pinPrompt' | translate"
+    (closeEvent)="page.cancelPin()"
+  >
+    <div data-testid="remote-pin-dialog">
+      <ngx-decaf-harness-approval-question
+        testId="remote-pin"
+        [prompt]="pinPrompt"
+        (submitEvent)="page.submitPin($event)"
+        (cancelEvent)="page.cancelPin()"
+      />
+      @if (page.pinError(); as reason) {
+        <p role="alert" data-testid="remote-pin-error" [class]="theme.error">{{ reason }}</p>
+      }
+    </div>
+  </ngx-decaf-harness-modal>
+}

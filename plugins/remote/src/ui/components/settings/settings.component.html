@@ -1,0 +1,131 @@
+@if (page.form(); as form) {
+  <ngx-decaf-harness-settings-card title="remote.panel.settings" data-testid="remote-settings">
+    <ngx-decaf-harness-settings-item
+      data-testid="remote-access-help"
+      label="remote.panel.access"
+      [helperText]="'remote.panel.accesses.' + (form.access ?? 'full')"
+    >
+      <ngx-decaf-select
+        name="remote-access"
+        [options]="accessOptions"
+        [value]="form.access ?? 'full'"
+        [translatable]="true"
+        [required]="true"
+        [clearInput]="false"
+        [ariaLabel]="'remote.panel.access' | translate"
+        data-testid="remote-setting-access"
+        (changeEvent)="page.save('access', inputValue($event))"
+      />
+      @if (page.rowFailure()?.field === "access") {
+        <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+
+    <ngx-decaf-harness-settings-item label="remote.panel.way">
+      <ngx-decaf-select
+        name="remote-way"
+        [options]="wayOptions"
+        [value]="form.way"
+        [translatable]="false"
+        [required]="true"
+        [clearInput]="false"
+        [ariaLabel]="'remote.panel.way' | translate"
+        data-testid="remote-setting-way"
+        (changeEvent)="page.save('way', inputValue($event))"
+      />
+      @if (page.rowFailure()?.field === "way") {
+        <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+
+    @if (form.way === "cloudflare") {
+      <ngx-decaf-harness-settings-item label="remote.panel.tunnel">
+        <ngx-decaf-select
+          name="remote-tunnel"
+          [options]="tunnelOptions"
+          [value]="form.tunnel"
+          [translatable]="true"
+          [required]="true"
+          [clearInput]="false"
+          [ariaLabel]="'remote.panel.tunnel' | translate"
+          data-testid="remote-setting-tunnel"
+          (changeEvent)="page.save('tunnel', inputValue($event))"
+        />
+        @if (form.tunnel === "quick") {
+          <p itemText data-testid="remote-temp-notice" [class]="theme.note">{{ "remote.panel.tempNotice" | translate }}</p>
+        }
+        @if (page.rowFailure()?.field === "tunnel") {
+          <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+        }
+      </ngx-decaf-harness-settings-item>
+
+      @if (form.tunnel !== "quick") {
+        <ngx-decaf-harness-settings-item label="remote.panel.hostname">
+          <div (change)="commitHostname()" (keydown.enter)="commitHostname()">
+            <ngx-decaf-input
+              name="remote-hostname"
+              type="text"
+              [value]="form.hostname ?? ''"
+              [ariaLabel]="'remote.panel.hostname' | translate"
+              data-testid="remote-setting-hostname"
+              (inputEvent)="page.edit('hostname', inputValue($event))"
+            />
+          </div>
+          @if (page.rowFailure()?.field === "hostname") {
+            <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+      }
+    }
+
+    <ngx-decaf-harness-settings-item label="remote.panel.port">
+      <div (change)="commitPort()" (keydown.enter)="commitPort()">
+        <ngx-decaf-input
+          name="remote-port"
+          type="number"
+          [value]="form.port ?? 3085"
+          [ariaLabel]="'remote.panel.port' | translate"
+          data-testid="remote-setting-port"
+          (inputEvent)="page.edit('port', +inputValue($event))"
+        />
+      </div>
+      @if (page.rowFailure()?.field === "port") {
+        <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+
+    @if (!page.quick()) {
+      <ngx-decaf-harness-settings-item label="remote.panel.restore">
+        <ngx-decaf-checkbox
+          name="remote-restore"
+          [switcher]="true"
+          [(checked)]="restoreShown"
+          [disabled]="page.busy()"
+          [ariaLabel]="'remote.panel.restore' | translate"
+          data-testid="remote-setting-restore"
+          (changeEvent)="toggle('restore', $event)"
+        />
+        @if (page.rowFailure()?.field === "restore") {
+          <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+        }
+      </ngx-decaf-harness-settings-item>
+    }
+
+    @if ((form.access ?? "full") === "limited") {
+      <ngx-decaf-harness-settings-item label="remote.panel.terminal">
+        <ngx-decaf-checkbox
+          name="remote-terminal"
+          [switcher]="true"
+          [(checked)]="terminalShown"
+          [disabled]="page.busy()"
+          [ariaLabel]="'remote.panel.terminal' | translate"
+          data-testid="remote-setting-terminal"
+          (changeEvent)="toggle('terminal', $event)"
+        />
+        @if (page.rowFailure()?.field === "terminal") {
+          <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
+        }
+      </ngx-decaf-harness-settings-item>
+    }
+  </ngx-decaf-harness-settings-card>
+}

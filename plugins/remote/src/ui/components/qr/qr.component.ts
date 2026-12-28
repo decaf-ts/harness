@@ -1,6 +1,6 @@
 /**
  * @module harness-remote/ui/components/qr
- * @description Shows the one-use entry QR code and its link while remote control is on.
+ * @description The connection card: the address, and the one-use entry QR code and its link, while remote control is on.
  */
 import {
   ChangeDetectionStrategy,
@@ -16,6 +16,8 @@ import {
 } from "@angular/core";
 import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
 import { BarcodeTypes, DcfBarcodeComponent } from "@decaf-ts/for-angular/barcode";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { remoteQrTheme } from "./theme";
 import type { RemoteQrView, RemoteState } from "../../../shared/contracts";
 import {
   REMOTE_TRANSPORT,
@@ -27,10 +29,16 @@ import {
 @Component({
   selector: "ngx-decaf-harness-remote-qr",
   standalone: true,
-  imports: [DcfButtonComponent, DcfTranslatePipe, DcfBarcodeComponent],
+  imports: [
+    DcfButtonComponent,
+    DcfTranslatePipe,
+    DcfBarcodeComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsItemComponent,
+  ],
   templateUrl: "./qr.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: "block" },
+  host: { class: "contents" },
 })
 export class DcfHarnessRemoteQrComponent {
   protected readonly transport = inject<RemoteTransport>(REMOTE_TRANSPORT);
@@ -38,11 +46,15 @@ export class DcfHarnessRemoteQrComponent {
 
   /** Current remote state; the button exists only while remote control is on. */
   readonly state = input<RemoteState | undefined>(undefined);
-  /** The panel's action runner, which owns the confirmation PIN dialog. */
+  /** Whether the address is the temporary one, which can be copied. */
+  readonly quick = input(false);
+  /** The page's action runner, which owns the confirmation PIN question. */
   readonly run = input.required<RemoteActionRunner>();
-  /** Tells the panel to reload its state after a code change. */
+  /** Tells the page to reload its state after a code change. */
   readonly changed = output<void>();
 
+  protected readonly theme = remoteQrTheme;
+  protected readonly copiedAddress = signal<string | undefined>(undefined);
   protected readonly qrType = BarcodeTypes.qrcode;
   protected readonly qrOptions = { scale: 4, barcolor: "000000", backgroundcolor: "ffffff" };
   protected readonly shown = signal<RemoteQrView | undefined>(undefined);
@@ -97,6 +109,15 @@ export class DcfHarnessRemoteQrComponent {
       this.copied.set(true);
     } catch {
       this.copied.set(false);
+    }
+  }
+
+  protected async copyAddress(address: string): Promise<void> {
+    try {
+      await globalThis.navigator?.clipboard?.writeText(address);
+      this.copiedAddress.set(address);
+    } catch {
+      this.copiedAddress.set(undefined);
     }
   }
 

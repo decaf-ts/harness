@@ -4,7 +4,9 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
 import { DcfButtonComponent, DcfInputFieldComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import type { RemoteState } from "../../../shared/contracts";
+import { remoteCloudflareTheme } from "./theme";
 import type { RemoteSettings } from "../../../shared/models/RemoteSettings";
 import {
   REMOTE_TRANSPORT,
@@ -16,10 +18,16 @@ import {
 @Component({
   selector: "ngx-decaf-harness-remote-cloudflare",
   standalone: true,
-  imports: [DcfButtonComponent, DcfInputFieldComponent, DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfTranslatePipe,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsItemComponent,
+  ],
   templateUrl: "./cloudflare.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: "block" },
+  host: { class: "contents" },
 })
 export class DcfHarnessRemoteCloudflareComponent {
   protected readonly transport = inject<RemoteTransport>(REMOTE_TRANSPORT);
@@ -28,11 +36,12 @@ export class DcfHarnessRemoteCloudflareComponent {
   readonly state = input<RemoteState | undefined>(undefined);
   /** Saved settings, for the port of the service URL. */
   readonly settings = input<Partial<RemoteSettings> | undefined>(undefined);
-  /** The panel's action runner, which owns the confirmation PIN dialog. */
+  /** The page's action runner, which owns the confirmation PIN question. */
   readonly run = input.required<RemoteActionRunner>();
-  /** Tells the panel to reload the state after a token or download change. */
+  /** Tells the page to reload the state after a token or download change. */
   readonly changed = output<void>();
 
+  protected readonly theme = remoteCloudflareTheme;
   protected readonly token = signal("");
   protected readonly copied = signal(false);
   protected readonly justSaved = signal(false);
