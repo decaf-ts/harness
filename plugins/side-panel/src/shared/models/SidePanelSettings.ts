@@ -26,7 +26,7 @@ export const DEFAULT_SIDE_PANEL_SETTINGS = {
   slot: "sidebar",
   title: "sidePanel.settings.title",
   description: "sidePanel.settings.description",
-  order: 55,
+  order: 20,
 })
 @uimodel("ngx-decaf-crud-form")
 @model()

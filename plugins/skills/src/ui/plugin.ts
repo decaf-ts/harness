@@ -13,9 +13,10 @@ import pt from "./i18n/pt.json";
  * @class SkillsPlugin
  * @extends HarnessPlugin
  */
-@panel({ id: "skills.settings", pluginId: "skills", slot: "sidebar.settings", title: "settings.menu.skills", order: -1 })
+@panel({ id: "skills.settings", pluginId: "skills", slot: "sidebar.settings", title: "settings.menu.skills", order: 30 })
 export class SkillsPlugin extends HarnessPlugin {
   readonly id = "skills";
+  override readonly settingsGroup = "agents";
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/SkillsLayoutModel").then((m) => m.SkillsLayoutModel);
 }

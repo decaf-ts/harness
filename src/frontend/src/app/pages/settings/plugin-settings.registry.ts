@@ -25,6 +25,7 @@ import type {
   HarnessSettingsSection,
 } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
+import type { SettingsGroup } from "@decaf-ts/harness-core/ui/shell";
 import { HARNESS_PLUGINS } from "../../plugins/plugins.generated";
 /** Constructor of a decorated settings model. */
 export type PluginSettingsModel = new (
@@ -62,8 +63,10 @@ export interface PluginSettingsEntry {
   readonly belowHeading?: string;
   /** Component rendered over the form of a model-backed section, in the same card and with no inputs. */
   readonly above?: Type<unknown>;
-  /** Order of a section of the catalogue. */
+  /** Order of a section of the catalogue, inside its group. */
   readonly order?: number;
+  /** Group of the settings menu; a section with no plugin goes to `tools`. */
+  readonly group?: SettingsGroup;
   /** Menu icon; the one of the plugin by default. */
   readonly icon?: string;
   /** Tabs of the section, each one with its own model, load and save. */
@@ -100,6 +103,21 @@ export interface PluginSettingsEntry {
   /** Whether each change is saved on its own; without it the form has an Update button. */
   readonly autosave?: boolean;
 }
+
+/**
+ * Place in the settings menu of the sections whose plugin does not declare its group or order.
+ * `remote` and `terminal` are kept out of this change while another session edits those plugins.
+ */
+const MENU_PLACEMENT: Readonly<Record<string, { group: SettingsGroup; order: number }>> = {
+  remote: { group: "basics", order: 40 },
+  terminal: { group: "tools", order: 20 },
+};
+
+/** Group and order of a section, overridden by {@link MENU_PLACEMENT}; a section with no group goes to `tools`. */
+const groupOf = (key: string, declared: SettingsGroup | undefined): SettingsGroup =>
+  MENU_PLACEMENT[key]?.group ?? declared ?? "tools";
+const orderOf = (key: string, declared: number | undefined): number | undefined =>
+  MENU_PLACEMENT[key]?.order ?? declared;
 
 /** What the sections ask the providers plugin, on the address and token of the application. */
 function providersOf(api: HarnessApiClient) {
@@ -164,18 +182,44 @@ const withAddedTabs = (entry: PluginSettingsEntry): PluginSettingsEntry =>
  * Sections of the plugins that draw a layout, sorted by the order of the `@panel` of the plugin class. The
  * server does not know these layouts, so they still come from the generated list.
  */
-const LAYOUT_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap(({ id, layout, constructor }) => {
-  if (!layout) return [];
+const LAYOUT_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap((plugin) => {
+  const { id, layout, constructor } = plugin;
   const panel = getPluginContributions(constructor, "panel")[0] as PanelContribution | undefined;
-  const entry: PluginSettingsEntry = {
-    key: id,
-    plugin: id,
-    label: panel?.title ?? id,
-    // A layout is drawn by the renderer, outside the form of the settings models.
-    component: DcfRendererComponent,
-    load: async () => ({ model: new (await layout())() }),
-  };
-  return [{ entry, order: panel?.order ?? 0 }];
+  const entries: { entry: PluginSettingsEntry; order: number }[] = [];
+  if (layout) {
+    const order = orderOf(id, panel?.order ?? 0)!;
+    entries.push({
+      order,
+      entry: {
+        key: id,
+        plugin: id,
+        label: panel?.title ?? id,
+        order,
+        group: groupOf(id, plugin.settingsGroup),
+        // A layout is drawn by the renderer, outside the form of the settings models.
+        component: DcfRendererComponent,
+        load: async () => ({ model: new (await layout())() }),
+      },
+    });
+  }
+  for (const section of plugin.sections ?? []) {
+    const order = orderOf(section.key, section.order ?? 0)!;
+    entries.push({
+      order,
+      entry: {
+        key: section.key,
+        plugin: id,
+        label: section.title,
+        title: section.title,
+        icon: section.icon,
+        order,
+        group: section.group ?? plugin.settingsGroup ?? "tools",
+        component: DcfRendererComponent,
+        load: async () => ({ model: new (await section.layout())() }),
+      },
+    });
+  }
+  return entries;
 })
   .sort((left, right) => left.order - right.order)
   .map(({ entry }) => entry);
@@ -192,7 +236,8 @@ function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSe
       withAddedTabs({
         key: pluginId,
         plugin: pluginId,
-        order,
+        order: orderOf(pluginId, order),
+        group: groupOf(pluginId, plugin.settingsGroup),
         label: title,
         title,
         description,
@@ -234,6 +279,8 @@ const generalGroup = (group: GeneralSettingsGroup): PluginSettingsEntry => ({
  */
 const GENERAL_ENTRY: PluginSettingsEntry = {
   ...GENERAL_SECTION,
+  group: "basics",
+  order: 0,
   tabs: GENERAL_SECTION.tabs.map((tab) => ({
     ...generalGroup(tab),
     blocks: [
@@ -264,8 +311,15 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
  * @param {ReadonlyArray<HarnessSettingsSection>} sections - sections listed by the catalogue of the server.
  * @returns {PluginSettingsEntry[]} the static sections, then the published ones, in the catalogue order.
  */
+const GROUP_ORDER: readonly SettingsGroup[] = ["basics", "agents", "tools", "data"];
+
 export function settingsEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
-  return [...PLUGIN_SETTINGS, ...publishedEntries(sections)];
+  return [...PLUGIN_SETTINGS, ...publishedEntries(sections)].sort(
+    (left, right) =>
+      GROUP_ORDER.indexOf(left.group ?? "tools") - GROUP_ORDER.indexOf(right.group ?? "tools") ||
+      (left.order ?? 0) - (right.order ?? 0) ||
+      left.label.localeCompare(right.label)
+  );
 }
 
 /** Finds the entry of a section key, among the static ones by default. */

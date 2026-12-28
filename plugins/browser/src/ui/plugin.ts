@@ -25,6 +25,7 @@ const NUMBERS = new Set([
 /** The Browser tab of the right panel and its settings section. */
 export class BrowserPlugin extends HarnessPlugin {
   readonly id = "browser";
+  override readonly settingsGroup = "tools";
   override readonly settings = BrowserSettings;
   override readonly panels = [BrowserPanel];
   override readonly texts = { en, pt };

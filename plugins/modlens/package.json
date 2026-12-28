@@ -100,7 +100,7 @@
         "id": "modlens.settings",
         "title": "Modlens",
         "description": "Configure image understanding providers and failover.",
-        "order": 8
+        "order": 80
       }
     }
   },

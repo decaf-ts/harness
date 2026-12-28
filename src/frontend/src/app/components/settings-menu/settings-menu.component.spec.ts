@@ -177,18 +177,21 @@ describe('SettingsMenuService search', () => {
       ],
     });
     const service = TestBed.inject(SettingsMenuService);
-    const shown = (): string[] => menu.set.mock.lastCall![0].map((item: { label: string }) => item.label);
+    const items = (): { label: string; separator?: boolean; url?: string }[] => menu.set.mock.lastCall![0];
+    const shown = (): string[] => items().filter((item) => !item.separator).map((item) => item.label);
     TestBed.tick();
     expect(shown()).toEqual(['Configurações', 'Git']);
+    expect(items().filter((item) => item.separator)).toEqual([{ label: 'settings.groups.tools', separator: true }]);
 
     service.query.set('CONFIGURACOES');
     TestBed.tick();
     expect(shown()).toEqual(['Configurações']);
+    expect(items().filter((item) => item.separator)).toEqual([{ label: 'settings.groups.tools', separator: true }]);
     expect(service.nothingFound()).toBe(false);
 
     service.query.set('zzz');
     TestBed.tick();
-    expect(shown()).toEqual([]);
+    expect(items()).toEqual([]);
     expect(service.nothingFound()).toBe(true);
     expect(router.navigateByUrl).not.toHaveBeenCalled();
 
@@ -196,5 +199,86 @@ describe('SettingsMenuService search', () => {
     router.events.next(new NavigationEnd(1, '/home', '/home'));
     expect(service.query()).toBe('');
     expect(menu.setTop).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('SettingsMenuService groups', () => {
+  let saved: PluginSettingsEntry[] = [];
+
+  beforeEach(() => {
+    saved = (PLUGIN_SETTINGS as PluginSettingsEntry[]).splice(0);
+    vi.stubGlobal('fetch', async () => new Response('{}'));
+  });
+
+  afterEach(() => {
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).splice(0, PLUGIN_SETTINGS.length, ...saved);
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
+
+  function configure(url: string): { menu: { set: ReturnType<typeof vi.fn> }; router: { url: string; events: Subject<Event>; navigateByUrl: ReturnType<typeof vi.fn> } } {
+    const router = { url, events: new Subject<Event>(), navigateByUrl: vi.fn(async () => true) };
+    const menu = { set: vi.fn(), setTop: vi.fn(), clear: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: router },
+        { provide: MenuService, useValue: menu },
+        { provide: HarnessApiClient, useValue: { baseUrl: 'http://harness.test' } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key, onLangChange: new Subject() } },
+        {
+          provide: DcfHarnessNoticesService,
+          useValue: { settingsSections: signal([]), readSettingsSections: vi.fn(async () => undefined), pluginStatuses: vi.fn(async () => []), statuses: signal([]).asReadonly() },
+        },
+      ],
+    });
+    return { menu, router };
+  }
+
+  it('a heading for each group with sections', async () => {
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
+      { key: 'providers', label: 'Providers', group: 'agents' } as PluginSettingsEntry,
+      { key: 'browser', label: 'Browser', group: 'tools' } as PluginSettingsEntry,
+      { key: 'terminal', label: 'Terminal', group: 'tools' } as PluginSettingsEntry
+    );
+    const { menu } = configure('/settings/browser');
+    TestBed.inject(SettingsMenuService);
+    await vi.waitFor(() => expect(menu.set).toHaveBeenCalled());
+    const items = menu.set.mock.lastCall![0] as { label: string; separator?: boolean; url?: string }[];
+    expect(items.map(({ label, separator }) => [label, !!separator])).toEqual([
+      ['settings.groups.agents', true],
+      ['Providers', false],
+      ['settings.groups.tools', true],
+      ['Browser', false],
+      ['Terminal', false],
+    ]);
+    expect(items.filter((item) => item.separator).every((item) => !item.url)).toBe(true);
+  });
+
+  it('the search keeps only the groups with results', async () => {
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
+      { key: 'providers', label: 'Providers', group: 'agents' } as PluginSettingsEntry,
+      { key: 'browser', label: 'Browser', group: 'tools' } as PluginSettingsEntry
+    );
+    const { menu } = configure('/settings/browser');
+    const service = TestBed.inject(SettingsMenuService);
+    await vi.waitFor(() => expect(menu.set).toHaveBeenCalled());
+    service.query.set('brow');
+    TestBed.tick();
+    const items = menu.set.mock.lastCall![0] as { label: string; separator?: boolean }[];
+    expect(items.map(({ label, separator }) => [label, !!separator])).toEqual([
+      ['settings.groups.tools', true],
+      ['Browser', false],
+    ]);
+  });
+
+  it('the bare address opens the first section of the first group', async () => {
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
+      { key: 'providers', label: 'Providers', group: 'agents' } as PluginSettingsEntry,
+      { key: 'browser', label: 'Browser', group: 'tools' } as PluginSettingsEntry
+    );
+    configure('/settings');
+    const pages = TestBed.inject(PageService);
+    TestBed.inject(SettingsMenuService);
+    await vi.waitFor(() => expect(pages.select('settings', 'section')()).toBe('providers'));
   });
 });

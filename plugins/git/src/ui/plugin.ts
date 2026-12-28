@@ -28,6 +28,7 @@ const FORM_FIELDS = [
 /** The Changes and Diff tabs, the branch selector, the isolation of new sessions, the branch and changes of the session info box and the settings section. */
 export class GitPlugin extends HarnessPlugin {
   readonly id = "git";
+  override readonly settingsGroup = "tools";
   override readonly settings = GitSettings;
   override readonly panels = GIT_PANELS;
   override readonly texts = { en, pt };

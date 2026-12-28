@@ -13,9 +13,10 @@ import pt from "./i18n/pt.json";
  * @class HooksPlugin
  * @extends HarnessPlugin
  */
-@panel({ id: "hooks.settings", pluginId: "hooks", slot: "sidebar.settings", title: "settings.menu.hooks", order: -2 })
+@panel({ id: "hooks.settings", pluginId: "hooks", slot: "sidebar.settings", title: "settings.menu.hooks", order: 50 })
 export class HooksPlugin extends HarnessPlugin {
   readonly id = "hooks";
+  override readonly settingsGroup = "agents";
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/HooksLayoutModel").then((m) => m.HooksLayoutModel);
 }

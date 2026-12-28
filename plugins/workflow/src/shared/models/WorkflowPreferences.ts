@@ -40,7 +40,7 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
 // The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
 // `decaf.plugin.settings` of package.json repeats them for when the plugin is off. The order keeps the section last.
 @table(WORKFLOW_PREFERENCES_TABLE)
-@panel({ id: "workflow.preferences", pluginId: "workflow", slot: "sidebar.settings", title: "Workflow", description: "Configure workflow skills, roles, and subagents.", order: 100 })
+@panel({ id: "workflow.preferences", pluginId: "workflow", slot: "sidebar.settings", title: "Workflow", description: "Configure workflow skills, roles, and subagents.", order: 70 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-workflow-preferences-model" })
 @model()
 export class WorkflowPreferences extends Model {

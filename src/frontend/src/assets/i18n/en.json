@@ -2731,6 +2731,12 @@
         "label": "Start with the computer",
         "description": "Opens Decaf Harness when you log in, hidden in the tray while closing to the tray is on."
       }
+    },
+    "groups": {
+      "basics": "Basics",
+      "agents": "AI and agents",
+      "tools": "Tools",
+      "data": "Data and statistics"
     }
   },
   "main": {

@@ -19,6 +19,7 @@ import { WORKSPACE_SLOTS } from "./slots";
  */
 export class WorkspacesPlugin extends HarnessPlugin {
   readonly id = "workspaces";
+  override readonly settingsGroup = "data";
   override readonly panels = [
     EnvironmentPanel,
     ConnectorsPanel,

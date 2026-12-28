@@ -58,7 +58,7 @@
         "id": "browser.settings",
         "title": "Browser",
         "description": "Browser launch, viewport, approval, time and output limits.",
-        "order": 5
+        "order": 10
       }
     }
   },

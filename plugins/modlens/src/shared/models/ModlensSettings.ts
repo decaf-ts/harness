@@ -97,7 +97,7 @@ export const DEFAULT_MODLENS_SETTINGS: ModlensSettingsData = {
 // The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
 // `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(MODLENS_SETTINGS_TABLE)
-@panel({ id: MODLENS_SETTINGS_PANEL_ID, pluginId: "modlens", slot: "sidebar.settings", title: "Modlens", description: "Configure image understanding providers and failover.", order: 8 })
+@panel({ id: MODLENS_SETTINGS_PANEL_ID, pluginId: "modlens", slot: "sidebar.settings", title: "Modlens", description: "Configure image understanding providers and failover.", order: 80 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-modlens-settings-model" })
 @model()
 export class ModlensSettings extends Model {

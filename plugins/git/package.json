@@ -99,7 +99,7 @@
         "id": "git.settings",
         "title": "Git",
         "description": "Worktree isolation, the agent worktree tool, AI commit messages and pull request texts.",
-        "order": 10
+        "order": 30
       }
     }
   },
