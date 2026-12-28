@@ -72,6 +72,27 @@ export class AgentHierarchy extends Model {
   @required()
   @column("updated_at")
   updatedAt!: number;
+
+  @column("reviewer_agent_id")
+  reviewerAgentId?: string;
+
+  @column("approve_subtasks")
+  approveSubtasks?: "reviewer" | "person";
+
+  @column("approve_main")
+  approveMain?: "person" | "reviewer";
+
+  @column("review_rounds")
+  reviewRounds?: number;
+
+  @column("tasks_at_once")
+  tasksAtOnce?: number;
+
+  @column("delivery")
+  delivery?: "merge" | "pull-request";
+
+  @column("rules")
+  rules?: string;
 }
 
 /**
@@ -135,4 +156,10 @@ export class AgentHierarchyNode extends Model {
   @required()
   @column("updated_at")
   updatedAt!: number;
+
+  @column("reviewer_agent_id")
+  reviewerAgentId?: string;
+
+  @column("on_failure")
+  onFailure?: "requester" | "person";
 }

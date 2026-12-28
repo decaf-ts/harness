@@ -15,6 +15,8 @@ export interface AgentHierarchyNodeInput {
   instructions?: string;
   label?: string;
   order?: number;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
 }
 
 /**
@@ -35,6 +37,13 @@ export interface CreateAgentHierarchyRequest {
   maxNodes?: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string;
+  approveSubtasks?: "reviewer" | "person";
+  approveMain?: "person" | "reviewer";
+  reviewRounds?: number;
+  tasksAtOnce?: number;
+  delivery?: "merge" | "pull-request";
+  rules?: string;
   nodes?: AgentHierarchyNodeInput[];
 }
 
@@ -56,6 +65,13 @@ export interface UpdateAgentHierarchyRequest {
   maxNodes?: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string | null;
+  approveSubtasks?: "reviewer" | "person" | null;
+  approveMain?: "person" | "reviewer" | null;
+  reviewRounds?: number | null;
+  tasksAtOnce?: number | null;
+  delivery?: "merge" | "pull-request" | null;
+  rules?: string | null;
 }
 
 /**
@@ -74,6 +90,8 @@ export interface AgentHierarchyNodeView {
   order: number;
   instructions?: string;
   label?: string;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
   createdAt: number;
   updatedAt: number;
 }
@@ -95,6 +113,13 @@ export interface AgentHierarchyView {
   maxNodes: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string;
+  approveSubtasks?: "reviewer" | "person";
+  approveMain?: "person" | "reviewer";
+  reviewRounds?: number;
+  tasksAtOnce?: number;
+  delivery?: "merge" | "pull-request";
+  rules?: string;
   revision: number;
   nodeCount: number;
   createdAt: number;
@@ -115,6 +140,8 @@ export interface AddAgentHierarchyNodeRequest {
   instructions?: string;
   label?: string;
   order?: number;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
 }
 
 /**
@@ -127,9 +154,11 @@ export interface AddAgentHierarchyNodeRequest {
  */
 export interface UpdateAgentHierarchyNodeRequest {
   parentAgentProfileId?: string | null;
-  instructions?: string;
-  label?: string;
+  instructions?: string | null;
+  label?: string | null;
   order?: number;
+  reviewerAgentId?: string | null;
+  onFailure?: "requester" | "person" | null;
 }
 
 /**
@@ -172,6 +201,8 @@ export interface ResolvedAgentHierarchyNode {
   settings?: Record<string, any>;
   instructions?: string;
   label?: string;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
   depth: number;
   order: number;
   children: ResolvedAgentHierarchyNode[];
@@ -194,5 +225,45 @@ export interface ResolvedAgentHierarchy {
   maxNodes: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string;
+  approveSubtasks?: "reviewer" | "person";
+  approveMain?: "person" | "reviewer";
+  reviewRounds?: number;
+  tasksAtOnce?: number;
+  delivery?: "merge" | "pull-request";
+  rules?: string;
   root: ResolvedAgentHierarchyNode;
+}
+
+/**
+ * @description The rules of a team, as they apply to each agent of its tree.
+ * @summary What the flow of a task reads: who reviews a place, who is told when
+ * it fails, how approvals and delivery work, how many review rounds and tasks at
+ * once it allows, and the rules every agent of the team receives. An absent
+ * stored field is answered with its default, so a team stored before the rules
+ * existed behaves as one with the defaults. The one place that says what holds:
+ * the rules of a place win over the rules of the team.
+ * @interface TeamRules
+ * @category Hierarchy
+ * @memberOf module:harness/core/hierarchy
+ */
+export interface TeamRules {
+  teamId: string;
+  leadAgentId: string;
+  /** The one of the place, else of the team; never the agent itself. */
+  reviewerOf(agentId: string): string | undefined;
+  onFailureOf(agentId: string): "requester" | "person";
+  approveSubtasks: "reviewer" | "person";
+  approveMain: "person" | "reviewer";
+  reviewRounds: number;
+  tasksAtOnce: number;
+  delivery: "merge" | "pull-request";
+  rules: string;
+  /** Agents under one, at any depth. */
+  under(agentId: string): string[];
+  /** The one above; absent for the lead. */
+  above(agentId: string): string | undefined;
+  /** Every agent of the team. */
+  members(): string[];
+  instructionsOf(agentId: string): string | undefined;
 }
