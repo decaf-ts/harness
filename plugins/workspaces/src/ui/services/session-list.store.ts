@@ -85,6 +85,21 @@ import type {
 
 const UNGROUPED_KEY = "ungrouped";
 
+/** Where this browser keeps what the side menu shows below Pinned. */
+const SIDEBAR_VIEW_KEY = "dcf-harness-sidebar-view.v1";
+
+/** What the side menu shows below Pinned. */
+export type HarnessSidebarView = "sessions" | "files";
+
+/** The kept view; anything else, or no storage, reads as `sessions`. */
+function readSidebarView(): HarnessSidebarView {
+  try {
+    return localStorage.getItem(SIDEBAR_VIEW_KEY) === "files" ? "files" : "sessions";
+  } catch {
+    return "sessions";
+  }
+}
+
 /** One change applied to the list while a load may be in flight, replayed on the fresh baseline. */
 type SessionListMutation =
   | { kind: "archive"; sessionId: string }
@@ -218,6 +233,8 @@ export class DcfHarnessWorkspacesListStore {
   readonly queryInput = signal("");
   /** Whether the inline search box is expanded. */
   readonly searchExpanded = signal(false);
+  /** What the menu shows below Pinned, kept in this browser. */
+  readonly sidebarView = signal<HarnessSidebarView>(readSidebarView());
   /** Whether the Fixadas section is folded. */
   readonly foldedPinned = signal(false);
   /** Whether the Sessões section is folded. */
@@ -386,6 +403,17 @@ export class DcfHarnessWorkspacesListStore {
       limit: this.searchResultLimit(),
     })
   );
+  /** Changes what the menu shows below Pinned and keeps the choice. */
+  toggleSidebarView(): void {
+    const view: HarnessSidebarView = this.sidebarView() === "files" ? "sessions" : "files";
+    this.sidebarView.set(view);
+    try {
+      localStorage.setItem(SIDEBAR_VIEW_KEY, view);
+    } catch {
+      // No storage: the choice holds for this page only.
+    }
+  }
+
   /** Whether a search query is active. */
   readonly searching = computed(() => this.query().length > 0);
   /** Search toggle disabled when no session is available. */

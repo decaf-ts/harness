@@ -2315,6 +2315,10 @@
         "days": "{n}d",
         "months": "{n}mo",
         "years": "{n}y"
+      },
+      "view": {
+        "files": "Show files",
+        "sessions": "Show sessions"
       }
     },
     "common": {
@@ -2745,6 +2749,9 @@
     "settingsSaveError": "Could not save the settings."
   },
   "component": {
+    "crud_wizard": {
+      "steps": "Steps"
+    },
     "agent": {
       "attachment_input": {
         "add": "Attach",

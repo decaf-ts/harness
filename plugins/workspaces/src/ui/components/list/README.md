@@ -41,6 +41,10 @@ in all of them.
   when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
 - `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace, or the rows of one group.
+- `ngx-decaf-harness-workspaces-view`: in one workspace, takes the place of the Sessões section while the view of
+  the slot `workspace.sidebar.view` (the file tree) is chosen. The header button that changes it
+  (`sessions-list-view-toggle`) exists only with a registered view (`view.registry.ts`) of an active plugin. The
+  choice is kept in this browser (`dcf-harness-sidebar-view.v1`). Pinned stays, and search results show in both views.
 - `ngx-decaf-harness-workspaces-row`: one conversation (state, fork mark, title, time, menu) and its search
   result.
 - `ngx-decaf-harness-workspaces-archive-dialog`: the stop-and-archive question.

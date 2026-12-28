@@ -96,3 +96,7 @@ dividers resize with `ngx-decaf-harness-resize-handle`. Panels stay mounted whil
   focused pane, `"down"` in the lower pane (split once, joined afterwards).
 - `RightPanelEntry.badge(key?, context?)`: count or short text on the entry's tabs; nothing when empty.
 - `hostInputs: ["savedState", "saveState"]`: state kept with the tab while the page lives.
+- `hostInputs: ["split", "setSplit"]`: `split` is `true` when the pane of the tab has a pane beside
+  it (a pane below is not beside), `false` when it has none but the panel has another tab to put
+  beside, `null` otherwise. `setSplit(true)` opens the tab at the right; `setSplit(false)` joins every
+  tab of its pane to the pane beside, and the tab stays the active one. One function per tab.

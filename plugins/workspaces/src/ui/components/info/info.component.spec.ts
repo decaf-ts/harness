@@ -107,17 +107,23 @@ describe("DcfHarnessWorkspacesInfoComponent", () => {
     await settle();
   }
 
-  it("C17 is off without a conversation and says why", async () => {
+  it("C17 with no session the info button is disabled and says nothing more", async () => {
     activeSessionId.set(null);
     draftSessionId.set("draft");
     await mount();
-    expect(icon().getAttribute("aria-disabled")).toBe("true");
-    expect(icon().disabled).toBe(false);
-    expect(icon().getAttribute("aria-label")).toBe("harness.workspace.info.labelOff");
-    icon().focus();
-    expect(document.activeElement).toBe(icon());
+    expect(icon().disabled).toBe(true);
+    expect(icon().getAttribute("aria-disabled")).toBeNull();
+    expect(icon().getAttribute("aria-label")).toBe("harness.workspace.info.label");
+    expect(icon().getAttribute("title")).toBeNull();
+    expect(fixture.nativeElement.querySelector(".dcf-tooltip")).toBeNull();
+    expect(fixture.nativeElement.textContent.trim()).toBe("");
     await open();
     expect(dialog()).toBeNull();
+    activeSessionId.set("s1");
+    await settle();
+    expect(icon().disabled).toBe(false);
+    expect(icon().getAttribute("title")).toBe("harness.workspace.info.label");
+    expect(fixture.nativeElement.querySelector(".dcf-tooltip")).toBeNull();
   });
 
   it("C18 opens with the focus inside", async () => {

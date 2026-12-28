@@ -67,6 +67,7 @@ describe("FilesSettingsService over a real filesystem adapter", () => {
       gitGutter: true,
       pinnedApps: [],
       openInPlace: false,
+      splitView: true,
       askUnsaved: false,
     });
     await expect(service.get()).resolves.toEqual(settings);
@@ -225,6 +226,7 @@ describe("FilesSettingsService over a real filesystem adapter", () => {
       gitGutter: true,
       pinnedApps: [],
       openInPlace: false,
+      splitView: true,
       askUnsaved: false,
     });
 
@@ -239,6 +241,7 @@ describe("FilesSettingsService over a real filesystem adapter", () => {
       gitGutter: false,
       pinnedApps: ["code"],
       openInPlace: true,
+      splitView: true,
     });
 
     const refused: unknown[] = [

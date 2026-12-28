@@ -860,6 +860,7 @@ describe('settings form save', () => {
       gitGutter: true,
       pinnedApps: [],
       openInPlace: false,
+      splitView: true,
     };
     api['filesSettings'].mockResolvedValue(full);
     const input = await open('files-form', 'excludedPatterns', '.DS_Store, Thumbs.db');
@@ -869,6 +870,7 @@ describe('settings form save', () => {
     expect(control('gitGutter')).not.toBeNull();
     expect(field('pinnedApps')).not.toBeNull();
     expect(control('openInPlace')).not.toBeNull();
+    expect(control('splitView')).not.toBeNull();
     type(input, '*.log');
     submit();
     await until(() => expect(api['saveFilesSetting']).toHaveBeenCalledWith('excludedPatterns', ['*.log']));

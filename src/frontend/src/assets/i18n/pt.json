@@ -397,7 +397,7 @@
     "ai": {
       "budget": {
         "title": "Orçamentos e limites",
-        "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por fornecedor. O medidor de utilização lê o orçamento persistido no servidor.",
+        "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por provedor. O medidor de utilização lê o orçamento persistido no servidor.",
         "scope": {
           "company": "Orçamento da empresa",
           "project": "Orçamento do projeto"
@@ -415,12 +415,12 @@
         "thresholdHint": "Os limites são uma percentagem do limite de gasto. O aviso não pode exceder a paragem.",
         "warningAt": "Aviso a {percent}% · {amount}",
         "hardStopAt": "Paragem a {percent}% · {amount}",
-        "providerCaps": "Limites por fornecedor",
+        "providerCaps": "Limites por provedor",
         "providerCapsHint": "Deixe um limite em branco para o remover. Os limites usam a moeda do orçamento.",
         "capFor": "Limite para {provider}",
         "capPlaceholder": "Sem limite",
-        "noCaps": "Nenhum limite por fornecedor configurado.",
-        "newProvider": "Fornecedor",
+        "noCaps": "Nenhum limite por provedor configurado.",
+        "newProvider": "Provedor",
         "newCap": "Limite",
         "addProvider": "Adicionar limite",
         "removeCap": "Remover",
@@ -436,7 +436,7 @@
           "warning": "Introduza um limite de aviso superior a zero.",
           "hardStop": "Introduza um limite de paragem superior a zero.",
           "order": "O limite de aviso não pode exceder a paragem.",
-          "cap": "Os limites por fornecedor têm de ser números não negativos."
+          "cap": "Os limites por provedor têm de ser números não negativos."
         },
         "fallback": {
           "title": "Fallback de modelos",
@@ -621,7 +621,7 @@
     "routing": {
       "eyebrow": "Modelos de IA",
       "title": "Precedência e fallback de encaminhamento",
-      "subtitle": "Reveja o fornecedor e o modelo resolvidos para cada função e edite a política global. As funções resolvem por ordem de precedência e uma função com falha passa para a seguinte.",
+      "subtitle": "Reveja o provedor e o modelo resolvidos para cada função e edite a política global. As funções resolvem por ordem de precedência e uma função com falha passa para a seguinte.",
       "loading": "A carregar o plano de encaminhamento…",
       "retry": "Tentar novamente",
       "saved": "Política de encaminhamento guardada. O plano abaixo reflete a nova seleção.",
@@ -635,31 +635,31 @@
       },
       "plan": {
         "title": "Plano resolvido",
-        "hint": "O plano que o servidor resolve a partir da política global e das predefinições dos fornecedores.",
-        "caption": "Fornecedor e modelo resolvidos por função de encaminhamento",
+        "hint": "O plano que o servidor resolve a partir da política global e das predefinições dos provedores.",
+        "caption": "Provedor e modelo resolvidos por função de encaminhamento",
         "role": "Função",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "model": "Modelo",
         "reason": "Motivo",
         "order": "Ordem de fallback",
-        "none": "Ainda não foi possível resolver nenhuma função. Defina um fornecedor e um modelo abaixo para criar um plano."
+        "none": "Ainda não foi possível resolver nenhuma função. Defina um provedor e um modelo abaixo para criar um plano."
       },
       "empty": {
         "title": "Não está configurada nenhuma política de encaminhamento",
-        "body": "Defina pelo menos o fornecedor e o modelo da função principal e guarde para criar a política global."
+        "body": "Defina pelo menos o provedor e o modelo da função principal e guarde para criar a política global."
       },
       "editor": {
         "title": "Política global",
-        "hint": "Deixe uma função vazia para herdar a predefinição do fornecedor. Ao editar um fornecedor, os seus modelos são sugeridos.",
+        "hint": "Deixe uma função vazia para herdar a predefinição do provedor. Ao editar um provedor, os seus modelos são sugeridos.",
         "order": "Precedência: principal → económica → fallback. Cada função é tentada nessa ordem antes do failover.",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "model": "Modelo",
         "providerPlaceholder": "ex.: deepseek",
         "modelPlaceholder": "ex.: deepseek-flash"
       },
       "validation": {
-        "providerRequired": "Escolha um fornecedor para a função {role} antes de definir um modelo.",
-        "unknownProvider": "O fornecedor \"{provider}\" não está registado. Escolha um dos fornecedores disponíveis."
+        "providerRequired": "Escolha um provedor para a função {role} antes de definir um modelo.",
+        "unknownProvider": "O provedor \"{provider}\" não está registado. Escolha um dos provedores disponíveis."
       }
     },
     "chat": {
@@ -745,8 +745,8 @@
       "currentModel": "Modelo atual",
       "account": {
         "name": "Conta local do harness",
-        "help": "Estado do fornecedor e das credenciais para este espaço de trabalho.",
-        "provider": "Fornecedor",
+        "help": "Estado do provedor e das credenciais para este espaço de trabalho.",
+        "provider": "Provedor",
         "baseUrl": "URL base",
         "auth": "Autenticação",
         "environment": "As credenciais são lidas do ambiente do servidor.",
@@ -920,10 +920,10 @@
         "gen-ui": "Renderiza especificações decaf-ui no transcript com validação e ações.",
         "inbox": "Caixa de entrada para acompanhamento do marketplace e do creator.",
         "memory": "Memória em camadas de sessão, projeto e entre sessões com recibos.",
-        "modlens": "Ponte de visão para ler imagens com failover de fornecedores.",
+        "modlens": "Ponte de visão para ler imagens com failover de provedores.",
         "office": "Ferramentas sandbox de renderização e conversão de documentos Office.",
         "projects": "Gestão multi-projeto com âmbito, credenciais e predefinições.",
-        "providers": "Fornecedores de modelos, política de encaminhamento e limites.",
+        "providers": "Provedores de modelos, política de encaminhamento e limites.",
         "runners": "Runners do harness e estado de saúde para execução de agentes.",
         "studio-workflows": "Biblioteca de fluxos e editor único de blocos mistos.",
         "terminal": "Perguntas de agentes, aprovações e a superfície de shell interativa.",
@@ -1183,7 +1183,7 @@
         "mixed": "Misto"
       },
       "class": {
-        "control": "Controlo",
+        "control": "Controle",
         "deterministic": "Determinístico",
         "llm": "LLM"
       },
@@ -1566,7 +1566,7 @@
       "caseInput": "Entrada do caso (dados fixos)",
       "cases": "Casos",
       "comparison": "Comparação de modelo / prompt",
-      "control": "controlo",
+      "control": "controle",
       "costDelta": "Delta de custo",
       "costPerRun": "Custo / execução",
       "dataset": "Dados",
@@ -1922,7 +1922,7 @@
         "agent": "agente",
         "unassigned": "Ainda sem agentes atribuídos.",
         "credentials": "Âmbito das credenciais",
-        "credentialsHint": "As chaves Jira, GitHub e dos fornecedores resolvem-se ao nível do projeto; as substituições pessoais são opcionais.",
+        "credentialsHint": "As chaves Jira, GitHub e dos provedores resolvem-se ao nível do projeto; as substituições pessoais são opcionais.",
         "scopeUser": "Utilizador",
         "scopeProject": "Projeto",
         "workspace": "Workspace",
@@ -2165,25 +2165,25 @@
       "field": {
         "key": "Chave",
         "secretRef": "Referência do segredo",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "description": "Descrição"
       },
       "validation": {
         "key": "É necessária uma chave de credencial.",
         "secretRef": "Use uma referência como secretRef:NOME ou ${credential:NOME}; segredos em bruto são rejeitados.",
         "keyFormat": "As chaves só podem conter letras, dígitos, ponto, sublinhado, dois-pontos e hífen, até 120 caracteres.",
-        "provider": "Os ids de fornecedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
+        "provider": "Os ids de provedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
       },
       "removeConfirm": "Remover a associação de credencial “{key}” deste âmbito?"
     },
     "intBindings": {
       "title": "Integrações",
-      "subtitle": "Associe um fornecedor e a credencial que usa neste âmbito; os valores herdados seguem a hierarquia.",
+      "subtitle": "Associe um provedor e a credencial que usa neste âmbito; os valores herdados seguem a hierarquia.",
       "add": "Adicionar integração",
       "loading": "A carregar integrações…",
       "empty": "Sem integrações neste âmbito nem nos seus ascendentes.",
       "field": {
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "credential": "Credencial",
         "description": "Descrição",
         "enabled": "Ativa"
@@ -2200,8 +2200,8 @@
         "workspaceOverride": "Substituição do workspace"
       },
       "validation": {
-        "provider": "É necessário um id de fornecedor.",
-        "providerFormat": "Os ids de fornecedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
+        "provider": "É necessário um id de provedor.",
+        "providerFormat": "Os ids de provedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
       },
       "removeConfirm": "Remover a associação de integração “{provider}” deste âmbito?"
     },
@@ -2315,6 +2315,10 @@
         "days": "{n}d",
         "months": "{n} mês",
         "years": "{n}s"
+      },
+      "view": {
+        "files": "Mostrar arquivos",
+        "sessions": "Mostrar sessões"
       }
     },
     "common": {
@@ -2564,8 +2568,8 @@
         "description": "Aplicação aberta pela ação \"Abrir com\" do workspace."
       },
       "defaultModel": {
-        "label": "Fornecedor e modelo predefinidos",
-        "description": "Fornecedor e modelo usados ao iniciar uma nova conversa."
+        "label": "Provedor e modelo predefinidos",
+        "description": "Provedor e modelo usados ao iniciar uma nova conversa."
       },
       "sidebarCollapse": {
         "label": "Barra lateral recolhida",
@@ -2745,6 +2749,9 @@
     "settingsSaveError": "Não foi possível guardar as definições."
   },
   "component": {
+    "crud_wizard": {
+      "steps": "Passos"
+    },
     "agent": {
       "attachment_input": {
         "add": "Anexar",

@@ -4,9 +4,9 @@
   (keydown)="handleRootKeydown($event)"
 >
   @if (headerShown()) {
-  <header [class]="theme.header" data-testid="workspace-files-header">
+  <header [class]="treeOnly() ? theme.headerMenu : theme.header" data-testid="workspace-files-header">
     @if (!filesPluginDisabled()) {
-      <div [class]="theme.searchField">
+      <div [class]="treeOnly() ? theme.searchFieldMenu : theme.searchField">
         <ngx-decaf-searchbar
           [debounce]="0"
           [showShortcutBadge]="false"
@@ -17,6 +17,34 @@
         />
       </div>
     }
+    @if (treeOnly()) {
+    <span #moreAnchor [class]="theme.tooltipHost">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="'harness.workspaces.files.moreActions' | translate"
+        [attr.title]="'harness.workspaces.files.moreActions' | translate"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="moreMenuOpen()"
+        [ariaControls]="uid() + '-more'"
+        data-testid="workspace-files-more"
+        (clickEvent)="moreMenuOpen.set(!moreMenuOpen())"
+      >
+        <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    </span>
+    <ngx-decaf-harness-menu
+      [open]="moreMenuOpen()"
+      [anchor]="moreAnchor"
+      [uid]="uid() + '-more'"
+      label="harness.workspaces.files.moreActions"
+      testId="workspace-files-more-menu"
+      [items]="moreItems()"
+      (selectEvent)="handleMoreItem($event)"
+      (closeEvent)="moreMenuOpen.set(false)"
+    />
+    } @else {
     <div [class]="theme.headerActions">
       @if (!filesPluginDisabled()) {
       <span
@@ -129,10 +157,13 @@
         >
           <ngx-decaf-icon name="folder-up" [size]="16" aria-hidden="true" />
         </ngx-decaf-button>
-        <input #filePicker type="file" multiple hidden data-testid="workspace-files-picker" (change)="handlePicked($event)" />
-        <input #folderPicker type="file" webkitdirectory hidden (change)="handlePicked($event)" />
       }
     </div>
+    }
+    @if (!filesPluginDisabled()) {
+      <input #filePicker type="file" multiple hidden data-testid="workspace-files-picker" (change)="handlePicked($event)" />
+      <input #folderPicker type="file" webkitdirectory hidden (change)="handlePicked($event)" />
+    }
   </header>
   }
 
@@ -641,31 +672,39 @@
       [unstyled]="true"
       [className]="theme.iconButton"
       [ariaLabel]="'harness.workspaces.files.actions.reload' | translate"
+      [attr.title]="'harness.workspaces.files.actions.reload' | translate"
       data-testid="workspace-files-file-reload"
       (clickEvent)="handleRetryFile()"
     >
       <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
-    <span
-      [class]="theme.tooltipHost"
-      [ngx-decaf-tooltip]="{
-        text: ('harness.workspaces.files.toggleNavigator' | translate),
-        limit: 0,
-        position: 'bottom'
-      }"
-    >
+    @if (openRequest() && setSplit()) {
       <ngx-decaf-button
         type="button"
         [unstyled]="true"
         [className]="theme.iconButton"
-        [ariaLabel]="'harness.workspaces.files.toggleNavigator' | translate"
-        [ariaExpanded]="treeVisible()"
-        data-testid="workspace-files-tree-toggle"
-        (clickEvent)="handleToggleTree()"
+        [ariaLabel]="(split() ? 'harness.workspaces.files.splitOff' : 'harness.workspaces.files.splitOn') | translate"
+        [attr.title]="(split() ? 'harness.workspaces.files.splitOff' : 'harness.workspaces.files.splitOn') | translate"
+        [ariaPressed]="split() === true"
+        [disabled]="split() === null"
+        data-testid="workspace-files-split"
+        (clickEvent)="handleToggleSplit()"
       >
-        <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
+        <ngx-decaf-icon [name]="split() ? 'square' : 'layout-columns'" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
-    </span>
+    }
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.workspaces.files.toggleNavigator' | translate"
+      [attr.title]="'harness.workspaces.files.toggleNavigator' | translate"
+      [ariaExpanded]="treeVisible()"
+      data-testid="workspace-files-tree-toggle"
+      (clickEvent)="handleToggleTree()"
+    >
+      <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
     @if (!hostedInTabs) {
       <ngx-decaf-button
         type="button"

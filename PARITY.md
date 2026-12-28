@@ -457,6 +457,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   `DEFAULT_TERMINAL_SETTINGS` (`plugins/terminal/src/shared/settings.ts`) holds every default of the row; the `TERMINAL__*` settings
   values only fill the first row, and `TERMINAL__SURFACE__ENABLED` also decides at each start whether the routes exist, `/terminal/settings` excepted. The persisted model, approval handler, controller and update source (`TerminalSource`, the
   `Terminal` updates item) remain imperative registrations in the `terminalBundle` escape hatch.
+- Side menu file tree: `FilesSidebarPanel` (slot `workspace.sidebar.view`) puts the Files tree, the same component with `treeOnly`, in place of the Sessions section of the Workspace side menu; a file opens in the right panel.
 - Workspace bottom part: `TerminalBottomPanel` (`plugins/terminal/src/ui/panels.ts`, slot `workspace.dock.bottom`) puts one terminal per
   workspace in the shell `footer` region, hidden until its button in the top bar shows it and drawn by
   `DcfHarnessWorkspacesBottomComponent` (`plugins/workspaces/src/ui/components/bottom`). It follows the `Terminal` updates item of the page and keeps running while hidden;

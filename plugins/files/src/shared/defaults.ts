@@ -181,6 +181,7 @@ export function defaultAtFileSettings(): AtFileSettings {
     gitGutter: true,
     pinnedApps: [],
     openInPlace: false,
+    splitView: true,
     askUnsaved: false,
   };
 }

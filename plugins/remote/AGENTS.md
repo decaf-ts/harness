@@ -15,11 +15,13 @@ Remote control of the harness of this computer from another device.
   contract and foreground child runner; `ways/TailscaleWay.ts` runs `tailscale serve` and `ways/CloudflareWay.ts` runs
   the pinned `cloudflared` named tunnel with an own `0600` configuration, token only in the child environment and the
   official release plan of `ctx.installer` (no download on macOS, where the missing piece tells `brew install cloudflared`).
-- `src/ui/`: the settings layout and its components: `components/panel` draws the state, devices, requests and settings
-  (tunnel and domain only under Cloudflare; under Cloudflare the owner types the phone code instead of seeing it) and
-  hosts `components/qr` (the entry QR code through `ngx-decaf-barcode`; its link stays only in that component's signal),
-  `components/entry-pin` (the entry PIN controls, always named entry PIN) and `components/cloudflare` (token password
-  field, the three dashboard steps with the `127.0.0.1` service URL and the download box). `panels.ts` adds
+- `src/ui/`: the settings layout and its components: `components/status` (state and Start or Stop, at the right of the
+  title), `components/section` (alerts and the cards in order, the PIN question in the harness window),
+  `components/settings` (one row for each field, saved on change; tunnel and domain only under Cloudflare),
+  `components/qr` (the Connection card: address and entry QR code; the link stays only in that component's signal),
+  `components/cloudflare` (token, dashboard steps and download), `components/entry-pin` (always named entry PIN),
+  `components/requests` (under Cloudflare the owner types the phone code instead of seeing it), `components/devices` and
+  `components/about`; `services/page.service.ts` holds what they share. `plugin.ts` adds the menu footer shortcut. `panels.ts` adds
   `components/line` as the `remote.info.line` panel in `workspace.info.environment` (no `settingsKey`: off, nothing is
   drawn); `services/info.service.ts` (`DcfHarnessRemoteInfoService`, a plugin provider) holds the row state and any
   question while the session info box closes or a dialog takes focus, reads `state()` and observes `Remote`/`all`, and

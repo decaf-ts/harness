@@ -37,18 +37,42 @@
       }
     </ngx-decaf-button>
   }
-  <ngx-decaf-button
-    type="button"
-    [unstyled]="true"
-    [class]="collapsed() ? '' : theme.actionHost"
-    [className]="collapsed() ? theme.actionCollapsed : theme.action"
-    [ariaLabel]="'shell.menuFooter.logout' | translate"
-    data-testid="shell-menu-footer-logout"
-    (clickEvent)="handleLogout()"
-  >
-    <ngx-decaf-icon name="logout" [class]="collapsed() ? theme.iconCollapsed : theme.icon" size="1em" aria-hidden="true" />
-    @if (!collapsed()) {
-      <span>{{ "shell.menuFooter.logout" | translate }}</span>
+  <div [class]="collapsed() ? theme.logoutLineCollapsed : theme.logoutLine">
+    @if (collapsed()) {
+      <ng-container [ngTemplateOutlet]="footerActions" />
     }
-  </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [class]="collapsed() ? '' : theme.logoutHost"
+      [className]="collapsed() ? theme.actionCollapsed : theme.action"
+      [ariaLabel]="'shell.menuFooter.logout' | translate"
+      data-testid="shell-menu-footer-logout"
+      (clickEvent)="handleLogout()"
+    >
+      <ngx-decaf-icon name="logout" [class]="collapsed() ? theme.iconCollapsed : theme.icon" size="1em" aria-hidden="true" />
+      @if (!collapsed()) {
+        <span>{{ "shell.menuFooter.logout" | translate }}</span>
+      }
+    </ngx-decaf-button>
+    @if (!collapsed()) {
+      <ng-container [ngTemplateOutlet]="footerActions" />
+    }
+  </div>
 </div>
+
+<ng-template #footerActions>
+  @for (action of actions(); track action.id) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="action.active?.() ? theme.iconActionActive : theme.actionCollapsed"
+      [ariaLabel]="action.labelKey | translate"
+      [attr.title]="action.labelKey | translate"
+      [attr.data-testid]="'shell-menu-footer-action-' + action.id"
+      (clickEvent)="handleAction(action.route)"
+    >
+      <ngx-decaf-icon [name]="action.icon" [class]="theme.iconCollapsed" size="1em" aria-hidden="true" />
+    </ngx-decaf-button>
+  }
+</ng-template>

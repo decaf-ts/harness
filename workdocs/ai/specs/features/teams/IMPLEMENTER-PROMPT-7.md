@@ -19,12 +19,12 @@ You work only in the worktree you were given, from its root. Lines were read on 
 **`harness-session-list.model.ts`**
 - `IHarnessSessionListSession` gains `orchestration?: { teamId: string; worktrees: boolean }`.
 - `IHarnessSessionRow` gains `orchestration: boolean`, filled in `buildSessionRow` with `!!session.orchestration`.
-- `IHarnessSessionGroup` gains `orchestrationRows: IHarnessSessionRow[]`. In `buildGroup`: from `partitioned.rest`, the rows with `orchestration` go there and the others stay in `unpinnedRows`, each list through `nestForkedRows`. A pinned orchestration stays only in `pinnedRows`. `rows` does not change: the search and the mode of all workspaces go on as today.
+- `IHarnessSessionGroup` gains `orchestrationRows: IHarnessSessionRow[]`. In `buildGroup`: from `partitioned.rest`, the rows with `orchestration` that are **not archived** go there and the others stay in `unpinnedRows` (the section hides with the filter "only archived", and an archived orchestration would be in no list), each list through `nestForkedRows`. A pinned orchestration stays only in `pinnedRows`. `rows` does not change: the search and the mode of all workspaces go on as today.
 - A fork of an orchestration is an ordinary conversation: its own row says it, nothing to do.
 
-**`session-list.store.ts`**: `readonly foldedOrchestrations = signal(false)`, `handleToggleOrchestrations()` copied from `handleTogglePinned`; `readonly orchestrationOn = computed(() => isPluginActive("board"))` (`isPluginActive` is already imported); `openOrchestration(row: IHarnessSessionRow)`: `router.navigate(["/orchestration", row.workspaceId], { queryParams: { sessionId: row.sessionId } })`.
+**`session-list.store.ts`**: `readonly foldedOrchestrations = signal(false)`, `handleToggleOrchestrations()` copied from `handleTogglePinned`; `readonly orchestrationOn = computed(() => isPluginActive("board"))` (`isPluginActive` is already imported); `openOrchestration(row: IHarnessSessionRow)`: with `workspaceId = row.workspaceId ?? this.workspaceId()`, `this.router?.navigate(["/orchestration", workspaceId], { queryParams: { sessionId: row.sessionId } })`; with no workspace, the notice of `openNewWindow` (line 1301).
 
-**New component** `plugins/workspaces/src/ui/components/orchestrations/`: `DcfHarnessWorkspacesOrchestrationsComponent`, `ngx-decaf-harness-workspaces-orchestrations`. Copy the folder `pinned` file by file and change only: the names, the test ids (`sessions-list-orchestrations-toggle`, `sessions-list-orchestrations-list`), the text key, the list (`group.orchestrationRows`), the fold, and the empty case: with no row it draws **nothing**, not even the heading.
+**New component** `plugins/workspaces/src/ui/components/orchestrations/`: `DcfHarnessWorkspacesOrchestrationsComponent`, `ngx-decaf-harness-workspaces-orchestrations`. Copy the folder `pinned` file by file and change only: the names, the test ids (`sessions-list-orchestrations-toggle`, `sessions-list-orchestrations-list`), the text key, the list (`group.orchestrationRows`), the fold, and the empty case: with no row it draws **nothing**, not even the heading. Its `theme.ts` is the one of `pinned` with other names: it picks slots of `helpers/session-list-theme.ts` and writes no class.
 
 | Part of the section | Component that exists | Inputs |
 | --- | --- | --- |
@@ -34,11 +34,11 @@ You work only in the worktree you were given, from its root. Lines were read on 
 **`list.component.html`**: between `<ngx-decaf-harness-workspaces-pinned>` and `<ngx-decaf-harness-workspaces-conversations>`, in the mode of one workspace, `<ngx-decaf-harness-workspaces-orchestrations [sessionGroup]="group" />`.
 
 **`row.component.html`**, only when `row.orchestration`:
-- before the title, the mark: copy the template `forkMark`, with the icon `sitemap` and the text `harness.sessionsList.session.orchestration`, `data-testid="sessions-list-orchestration-icon"`;
-- inside `theme.rowActions`, before the button of the menu, `ngx-decaf-button` with `[unstyled]="true"`, `[className]="theme.iconButtonCompact"`, the icon `external-link`, `[ariaLabel]` = `harness.sessionsList.session.openOrchestration`, `data-testid="'sessions-list-open-orchestration-' + row.sessionId"`, `(clickEvent)="store.openOrchestration(row)"`, only while `store.orchestrationOn()`.
+- before the title, the mark, in the two places where `forkMark` is drawn (the ordinary row and the result of a search): copy the template `forkMark`, with the icon `sitemap` and the text `harness.sessionsList.session.orchestration`, `data-testid="sessions-list-orchestration-icon"`;
+- inside `theme.rowActions`, before the button of the menu, `ngx-decaf-button` with `[unstyled]="true"`, `[className]="theme.iconButtonCompact"`, the icon `external-link`, `[ariaLabel]` = `harness.sessionsList.session.openOrchestration`, `data-testid="'sessions-list-open-orchestration-' + row.sessionId"`, `(clickEvent)="store.openOrchestration(row)"`, only while `store.orchestrationOn()` and the row is not archived.
 A click on the row does what it does today.
 
-**`sidebar.component`**: `[showOrchestration]="orchestrationOn()"` and `(orchestrationClick)="handleOrchestration($event)"`, which navigates to `/orchestration/<workspaceId>`; `orchestrationOn = computed(() => isPluginActive("board"))`.
+**`sidebar.component`**: `[showOrchestration]="orchestrationOn()"` and `(orchestrationClick)="handleOrchestration($event)"`, which navigates to `/orchestration/<workspaceId>` with the `Router` the component injects; `orchestrationOn = computed(() => isPluginActive("board"))`.
 
 | Key (`src/frontend/src/assets/i18n`, beside the ones of the list) | en | pt |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ A click on the row does what it does today.
 ## Tests first
 
 `plugins/workspaces/src/ui/components/orchestrations/orchestrations.component.spec.ts` (copy the spec of `pinned`): "lists the orchestrations and folds"; "draws nothing when there is none"; "hides with the filter of the archived".
-`plugins/workspaces/src/ui/components/list/harness-session-list.model.spec.ts` (add): "an orchestration is in its own list, and not in the ordinary one"; "a pinned one is only in the pinned list"; "a fork of it is ordinary"; "a conversation of a task is in no list" (origin `agentic`).
+`plugins/workspaces/src/ui/components/list/harness-session-list.model.spec.ts` (add): "an orchestration is in its own list, and not in the ordinary one"; "a pinned one is only in the pinned list"; "a fork of it is ordinary"; "an archived one is in the ordinary list"; "a conversation of a task is in no list" (origin `agentic`).
 `components/list/list.component.spec.ts` (add): "the section is between the pinned and the ordinary ones".
 `components/row/row.component.spec.ts` (add): "marks an orchestration, and its link opens the page without opening the conversation"; "no link while the board plugin is off".
 `components/sidebar/sidebar.component.spec.ts` (add): "the button opens the page of the workspace, and is absent while the plugin is off".

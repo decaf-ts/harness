@@ -415,17 +415,21 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   }
 
   /**
-   * Enter in a field presses Next, for every step: a button, a text area, a select or a menu keeps its own Enter.
+   * Enter in a field presses Next, for every step. A button, a link, a text area and an editable region keep their own
+   * Enter, as do an open list, a menu or a dialog, a composition (IME) and a key held down.
    * @param {KeyboardEvent} event - the keydown event of the field.
    * @return {void}
    * @method
    */
   @HostListener("keydown.enter", ["$event"])
   protected nextOnEnter(event: Event): void {
-    if (!this.ready() || this.busy() || this.finishing || event.defaultPrevented) return;
-    const target = event.target as HTMLElement | null;
-    if (!target || target.tagName !== "INPUT") return;
-    if (target.closest("button, [role='listbox'], [role='combobox'], [role='option']")) return;
+    const key = event as KeyboardEvent;
+    if (!this.ready() || this.busy() || this.finishing) return;
+    if (key.defaultPrevented || key.isComposing || key.repeat) return;
+    const target = event.target as HTMLInputElement | null;
+    if (!target || target.tagName !== "INPUT" || ["button", "submit", "reset"].includes(target.type)) return;
+    if (target.getAttribute("aria-expanded") === "true") return;
+    if (target.closest("button, a, [role='listbox'], [role='menu'], [role='option'], [role='dialog']")) return;
     const next = this.nextButton();
     if (!next || next.disabled) return;
     event.preventDefault();

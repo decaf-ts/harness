@@ -24,7 +24,7 @@ export const FILES_PANEL_ID = "files.panel";
     icon: "folder-open",
     settingsKey: "files",
     shortcut: "Mod+P",
-    hostInputs: ["workspaceId", "workspacePath", "savedState", "saveState"],
+    hostInputs: ["workspaceId", "workspacePath", "savedState", "saveState", "split", "setSplit"],
   },
 })
 export class FilesPanel {
@@ -39,4 +39,20 @@ export class FilesPanel {
       return !!path && isFileUnsaved(`${workspacePath || workspaceId}::${path}`);
     },
   };
+}
+
+/** The file tree as the other view of the side menu of the Workspace: the same component as the tab. */
+@panel({
+  id: "files.sidebar",
+  pluginId: "files",
+  slot: "workspace.sidebar.view",
+  title: "harness.workspaces.files.sidebarView",
+  component: "HarnessWorkspaceFilesTab",
+  props: {
+    icon: "folders",
+    hostInputs: ["workspaceId", "workspacePath", "treeOnly"],
+  },
+})
+export class FilesSidebarPanel {
+  static readonly components = FilesPanel.components;
 }

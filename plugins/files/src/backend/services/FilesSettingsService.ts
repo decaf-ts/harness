@@ -109,6 +109,7 @@ export class FilesSettingsService extends Service {
       gitGutter: patch.gitGutter ?? current.gitGutter,
       pinnedApps: patch.pinnedApps ?? current.pinnedApps,
       openInPlace: patch.openInPlace ?? current.openInPlace,
+      splitView: patch.splitView ?? current.splitView,
       askUnsaved: patch.askUnsaved ?? current.askUnsaved,
       updatedAt: Date.now(),
     });
@@ -161,6 +162,7 @@ export class FilesSettingsService extends Service {
       case "compactFolders":
       case "gitGutter":
       case "openInPlace":
+      case "splitView":
       case "askUnsaved": {
         const { field, value } = update;
         if (typeof value !== "boolean") {
@@ -209,6 +211,7 @@ export class FilesSettingsService extends Service {
       gitGutter: row.gitGutter !== false,
       pinnedApps: row.pinnedApps ?? [],
       openInPlace: row.openInPlace === true,
+      splitView: row.splitView !== false,
       askUnsaved: row.askUnsaved === true,
     };
   }

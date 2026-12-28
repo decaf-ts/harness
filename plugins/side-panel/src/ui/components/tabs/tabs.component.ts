@@ -84,6 +84,7 @@ import {
   MIN_RATIO,
   activate,
   addTab,
+  besideOf,
   geometry,
   keepTabs,
   leafOf,
@@ -174,6 +175,7 @@ export class DcfHarnessSidePanelTabsComponent {
   private readonly layout = computed(() => this.layouts()[this.store.key()] ?? ROOT_PANE);
   private splitSeq = 0;
   private readonly savers = new Map<string, (state: unknown) => void>();
+  private readonly splitters = new Map<string, (on: boolean) => void>();
   /** Whether a tab of the panel is being dragged. */
   protected readonly dragging = signal(false);
   /** Where a dragged tab would land. */
@@ -358,6 +360,8 @@ export class DcfHarnessSidePanelTabsComponent {
       savedState: tab?.state,
       saveState: tab ? this.saverOf(tab.id) : undefined,
       instanceKey: tab?.instance?.key,
+      split: tab ? this.splitOf(tab.id) : null,
+      setSplit: tab ? this.splitterOf(tab.id) : undefined,
     };
     for (const name of entry.hostInputs) {
       if (name in context) inputs[name] = context[name];
@@ -410,6 +414,36 @@ export class DcfHarnessSidePanelTabsComponent {
       this.savers.set(id, saver);
     }
     return saver;
+  }
+
+  /** `true` with a pane beside the one of the tab, `false` with a tab to put beside it, else `null`. */
+  private splitOf(id: string): boolean | null {
+    const tree = keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id)));
+    const own = leafOf(tree, id);
+    if (!own) return null;
+    if (besideOf(tree, id)) return true;
+    return own.tabs.length > 1 || leaves(tree).length > 1 ? false : null;
+  }
+
+  private splitterOf(id: string): (on: boolean) => void {
+    let splitter = this.splitters.get(id);
+    if (!splitter) {
+      splitter = (on: boolean): void => (on ? this.toSide(id, "right") : this.joinBeside(id));
+      this.splitters.set(id, splitter);
+    }
+    return splitter;
+  }
+
+  /** Every tab of the pane of this one joins the pane beside it; this one stays the active one. */
+  private joinBeside(id: string): void {
+    const tree = keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id)));
+    const own = leafOf(tree, id);
+    const target = besideOf(tree, id);
+    if (!own || !target) return;
+    this.updateLayout((node) =>
+      own.tabs.reduce((next, tab) => moveTab(next, tab, target.id, "center", target.id), node)
+    );
+    this.handleActivate(id);
   }
 
   /** The tabs of a pane, in strip order: instance tabs (files) first, then the panel tabs. */

@@ -3,7 +3,6 @@
     "workspace": {
       "info": {
         "label": "Informação da sessão",
-        "labelOff": "Informação da sessão: abra uma conversa para usar",
         "failed": "Não foi possível carregar.",
         "environment": "Ambiente",
         "conversation": "Conversa",
@@ -21,10 +20,10 @@
         "stateLabel": "Estado",
         "updated": "Atualizada",
         "model": "Modelo",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "effort": "Raciocínio",
         "approval": "Modo de aprovação",
-        "providerDefault": "Predefinição do fornecedor",
+        "providerDefault": "Predefinição do provedor",
         "totalCost": "Custo total",
         "inputTokens": "Tokens de entrada",
         "outputTokens": "Tokens de saída",

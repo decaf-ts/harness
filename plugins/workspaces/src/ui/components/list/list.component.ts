@@ -3,7 +3,9 @@
  * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-sessions-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
  * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
- * null (one foldable group per workspace in host order plus an ungrouped bucket). The state and
+ * null (one foldable group per workspace in host order plus an ungrouped bucket). In scoped mode a header button
+ * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back.
+ * The state and
  * the actions live in {@link DcfHarnessWorkspacesListStore}, one instance for each list (given in
  * `providers`); the component keeps its inputs, its outputs and what needs the host element: the
  * search and selector focus, the palette class and the click blocked while the stop-and-archive
@@ -39,6 +41,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { isPluginActive } from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
@@ -50,6 +53,8 @@ import { DcfHarnessWorkspacesFolderComponent } from "../folder/folder.component"
 import { DcfHarnessWorkspacesPinnedComponent } from "../pinned/pinned.component";
 import { DcfHarnessWorkspacesRenameDialogComponent } from "../rename-dialog/rename-dialog.component";
 import { DcfHarnessWorkspacesRowComponent } from "../row/row.component";
+import { DcfHarnessWorkspacesViewComponent } from "../view/view.component";
+import { workspaceSidebarViewEntry } from "./view.registry";
 import type { IHarnessRowFocusRequest, IHarnessWorkspaceOption } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "./harness-session-list.model";
 import { harnessWorkspacesListTheme } from "./theme";
@@ -88,6 +93,7 @@ import type { IHarnessWorkspacesListTheme } from "./theme";
     DcfHarnessWorkspacesPinnedComponent,
     DcfHarnessWorkspacesRenameDialogComponent,
     DcfHarnessWorkspacesRowComponent,
+    DcfHarnessWorkspacesViewComponent,
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",
@@ -174,6 +180,14 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   readonly archiveBusy = this.store.archiveBusy;
   /** Last stop-and-archive failure shown inside the confirmation. */
   readonly archiveError = this.store.archiveError;
+
+  /** The view a plugin offers in place of the sessions; `null` without one or while its plugin is off. */
+  protected readonly viewEntry = computed(() => {
+    const entry = workspaceSidebarViewEntry();
+    return entry && isPluginActive(entry.pluginId) ? entry : null;
+  });
+  /** That view while it is the chosen one. */
+  protected readonly shownView = computed(() => (this.store.sidebarView() === "files" ? this.viewEntry() : null));
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>

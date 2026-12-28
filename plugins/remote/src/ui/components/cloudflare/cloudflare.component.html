@@ -1,75 +1,62 @@
-<section data-testid="remote-cloudflare" class="flex flex-col gap-3 rounded border border-gray-200 p-3 dark:border-gray-700">
-  <h3 class="text-sm font-semibold">{{ (quick() ? "remote.cloudflare.titleQuick" : "remote.cloudflare.title") | translate }}</h3>
-
+<ngx-decaf-harness-settings-card [title]="quick() ? 'remote.cloudflare.titleQuick' : 'remote.cloudflare.title'" data-testid="remote-cloudflare">
   @if (!quick()) {
-  <div class="flex flex-col gap-2">
-    <h4 class="text-sm font-medium">{{ "remote.cloudflare.token" | translate }}</h4>
-    <div class="flex flex-wrap items-center gap-2">
-      <ngx-decaf-input
-        name="remote-tunnel-token"
-        type="password"
-        [value]="token()"
-        [placeholder]="'remote.cloudflare.tokenPlaceholder' | translate"
-        [ariaLabel]="'remote.cloudflare.token' | translate"
-        data-testid="remote-token"
-        (inputEvent)="setToken($event)"
-      />
-      <ngx-decaf-button type="button" size="small" data-testid="remote-token-save" (clickEvent)="saveToken()">
-        {{ "remote.cloudflare.saveToken" | translate }}
-      </ngx-decaf-button>
+    <ngx-decaf-harness-settings-item label="remote.cloudflare.token">
       @if (saved()) {
-        <span data-testid="remote-token-saved" class="text-sm text-green-700 dark:text-green-400">{{ "remote.cloudflare.saved" | translate }}</span>
+        <span itemText data-testid="remote-token-saved" [class]="theme.saved">{{ "remote.cloudflare.saved" | translate }}</span>
       }
-    </div>
-  </div>
-
-  <div class="flex flex-col gap-2">
-    <h4 class="text-sm font-medium">{{ "remote.cloudflare.steps.title" | translate }}</h4>
-    <ol class="list-decimal space-y-1 pl-5 text-sm">
-      <li>{{ "remote.cloudflare.steps.one" | translate }}</li>
-      <li>
-        {{ "remote.cloudflare.steps.two" | translate }}
-        <code data-testid="remote-service-url" class="font-mono">{{ serviceUrl() }}</code>
-        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-service-copy" (clickEvent)="copy()">
-          {{ "remote.cloudflare.copy" | translate }}
+      <div [class]="theme.side">
+        <ngx-decaf-input
+          name="remote-tunnel-token"
+          type="password"
+          [value]="token()"
+          [placeholder]="'remote.cloudflare.tokenPlaceholder' | translate"
+          [ariaLabel]="'remote.cloudflare.token' | translate"
+          data-testid="remote-token"
+          (inputEvent)="setToken($event)"
+        />
+        <ngx-decaf-button type="button" size="small" data-testid="remote-token-save" (clickEvent)="saveToken()">
+          {{ "remote.cloudflare.saveToken" | translate }}
         </ngx-decaf-button>
-        @if (copied()) {
-          <span data-testid="remote-service-copied" class="text-sm text-gray-600 dark:text-gray-300">{{ "remote.cloudflare.copied" | translate }}</span>
-        }
-      </li>
-      <li>{{ "remote.cloudflare.steps.three" | translate }}</li>
-    </ol>
-  </div>
+      </div>
+    </ngx-decaf-harness-settings-item>
+
+    <div [class]="theme.block">
+      <h3 [class]="theme.heading">{{ "remote.cloudflare.steps.title" | translate }}</h3>
+      <ol [class]="theme.steps">
+        <li>{{ "remote.cloudflare.steps.one" | translate }}</li>
+        <li>
+          {{ "remote.cloudflare.steps.two" | translate }}
+          <code data-testid="remote-service-url" [class]="theme.code">{{ serviceUrl() }}</code>
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-service-copy" (clickEvent)="copy()">
+            {{ "remote.cloudflare.copy" | translate }}
+          </ngx-decaf-button>
+          @if (copied()) {
+            <span data-testid="remote-service-copied" role="status" [class]="theme.note">{{ "remote.cloudflare.copied" | translate }}</span>
+          }
+        </li>
+        <li>{{ "remote.cloudflare.steps.three" | translate }}</li>
+      </ol>
+    </div>
   }
 
   @if (download(); as box) {
-    <div data-testid="remote-download" class="flex flex-col gap-2 rounded border border-gray-200 p-2 dark:border-gray-700">
-      <h4 class="text-sm font-medium">{{ "remote.cloudflare.download.title" | translate }}</h4>
-      <p data-testid="remote-download-version" class="text-sm">
-        {{ "remote.cloudflare.download.version" | translate: { version: box.version } }}
-      </p>
-      <p data-testid="remote-download-source" class="text-sm break-all">
-        {{ "remote.cloudflare.download.source" | translate: { source: box.source } }}
-      </p>
-      <p data-testid="remote-download-size" class="text-sm">
-        {{ "remote.cloudflare.download.size" | translate: { size: sizeLabel(box.bytes) } }}
-      </p>
+    <div data-testid="remote-download" [class]="theme.block">
+      <h3 [class]="theme.heading">{{ "remote.cloudflare.download.title" | translate }}</h3>
+      <p data-testid="remote-download-version" [class]="theme.note">{{ "remote.cloudflare.download.version" | translate: { version: box.version } }}</p>
+      <p data-testid="remote-download-source" [class]="theme.note">{{ "remote.cloudflare.download.source" | translate: { source: box.source } }}</p>
+      <p data-testid="remote-download-size" [class]="theme.note">{{ "remote.cloudflare.download.size" | translate: { size: sizeLabel(box.bytes) } }}</p>
       @if (box.code; as code) {
-        <p data-testid="remote-download-error" role="alert" class="text-sm text-red-600 dark:text-red-400">
-          {{ errorKey(code) | translate }}
-        </p>
+        <p data-testid="remote-download-error" role="alert" [class]="theme.error">{{ errorKey(code) | translate }}</p>
       }
       @if (busy()) {
-        <p data-testid="remote-download-progress" class="text-sm">
-          {{ "remote.cloudflare.download.progress" | translate: { percent: percent() } }}
-        </p>
-        <div>
+        <p data-testid="remote-download-progress" role="status" [class]="theme.note">{{ "remote.cloudflare.download.progress" | translate: { percent: percent() } }}</p>
+        <div [class]="theme.side">
           <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-download-cancel" (clickEvent)="cancelDownload()">
             {{ "remote.cloudflare.download.cancel" | translate }}
           </ngx-decaf-button>
         </div>
       } @else {
-        <div>
+        <div [class]="theme.side">
           <ngx-decaf-button type="button" size="small" data-testid="remote-download-start" (clickEvent)="downloadProgram()">
             {{ "remote.cloudflare.download.download" | translate }}
           </ngx-decaf-button>
@@ -77,4 +64,4 @@
       }
     </div>
   }
-</section>
+</ngx-decaf-harness-settings-card>

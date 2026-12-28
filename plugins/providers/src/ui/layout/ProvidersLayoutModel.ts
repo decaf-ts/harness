@@ -25,6 +25,19 @@ import { PROVIDER_FORM } from "../handlers/form.handler";
 import { ProvidersHeadingHandler } from "../handlers/heading.handler";
 
 /**
+ * @description Literal Tailwind classes that collapse the grid to its first child while the list is empty,
+ * loading or failed and has no row. Written out because Tailwind reads the source text.
+ */
+export const FULL_FRAME_STATES = [
+  "[&:has([data-testid=provider-empty]):not(:has([data-testid^=provider-tab-]))>*:first-child]:w-full!",
+  "[&:has([data-testid=provider-empty]):not(:has([data-testid^=provider-tab-]))>*:not(:first-child)]:hidden!",
+  "[&:has([data-testid=provider-loading]):not(:has([data-testid^=provider-tab-]))>*:first-child]:w-full!",
+  "[&:has([data-testid=provider-loading]):not(:has([data-testid^=provider-tab-]))>*:not(:first-child)]:hidden!",
+  "[&:has([data-testid=provider-load-error]):not(:has([data-testid^=provider-tab-]))>*:first-child]:w-full!",
+  "[&:has([data-testid=provider-load-error]):not(:has([data-testid^=provider-tab-]))>*:not(:first-child)]:hidden!",
+].join(" ");
+
+/**
  * @description Title, text and buttons over the frame
  * @summary `left` the title, `main` the refresh button, `right` the add button, `bottom` the text. The
  * handler of the buttons receives the name of the position.
@@ -177,7 +190,8 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
 
   // The frame and the columns of this position. `theme.layout` reaches the grid and replaces the row gap of the section theme, so
   // it gives that gap back, for the stacked columns. Then the library divider, in the border colour
-  // of the theme (its own colour is a fixed light grey), hidden below the `@m` width of the columns.
+  // of the theme (its own colour is a fixed light grey), hidden below the `@m` width of the columns. An empty, loading
+  // or failed list uses the whole frame.
   @uislot(ProvidersBodyModel, {
     framed: true,
     className: harnessSettingsCardSurfaceClass,
@@ -186,7 +200,9 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
     gap: "small",
     centered: false,
     theme: {
-      layout: "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden",
+      layout:
+        "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden " +
+        FULL_FRAME_STATES,
     },
   })
   override main!: string;

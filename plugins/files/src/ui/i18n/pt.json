@@ -40,6 +40,9 @@
         },
         "openInPlace": {
           "label": "Abrir arquivos no lugar"
+        },
+        "splitView": {
+          "label": "Abrir arquivos ao lado da árvore"
         }
       },
       "extras": {
@@ -177,6 +180,8 @@
         "resizeTree": "Redimensionar a árvore de arquivos",
         "fileView": "Visualização do arquivo",
         "toggleNavigator": "Alternar árvore de arquivos",
+        "splitOn": "Mostrar ao lado da árvore",
+        "splitOff": "Usar um painel só",
         "closeTree": "Fechar árvore de arquivos",
         "closeFile": "Fechar arquivo",
         "fileError": "Não foi possível abrir o arquivo: {reason}",
@@ -259,7 +264,9 @@
           "failed": "Falha no envio: {reason}",
           "replaceTitle": "Substituir arquivos",
           "replaceMessage": "Estes arquivos já existem: {names}. Substituir?"
-        }
+        },
+        "sidebarView": "Arquivos",
+        "moreActions": "Mais ações"
       }
     },
     "workspace": {

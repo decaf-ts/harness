@@ -28,6 +28,10 @@ Two sides, and each registers in its own plugin. The page says which places it h
 | The plugin that owns the page | "this page has these places (slots)" | `plugins/<owner>/src/ui/slots.ts` and `plugin.ts` | `plugins/workspaces/src/ui/` |
 | The plugin that adds something | "put my panel in that place" | `plugins/<id>/src/ui/panels.ts` and `plugin.ts` | `plugins/terminal/src/ui/`; the smallest one is `plugins/dummy/src/ui/` |
 
+**Menu footer shortcut.** An icon button on the line of Log out, not a slot: `registerMenuFooterAction({ id, labelKey,
+icon, order, route, active? })` of `@decaf-ts/harness-core/ui/common`, called in `start()` and undone with
+`inject(DestroyRef).onDestroy(...)` (`plugins/remote/src/ui/plugin.ts`).
+
 ### The page side: declare the places
 
 Example: the bottom part of the Workspace page.
@@ -110,6 +114,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `chat-region.footer.branch` | branch seat of the new-conversation row above the composer (slot name kept from the old footer); one component | `hostInputs` | nothing |
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
 | `chat-region.composer.worktree` | worktree checkbox seat at the end of the new-conversation row above the composer; one component | `hostInputs` | nothing |
+| `workspace.sidebar.view` | takes the place of the Sessions section of the side menu of the Workspace, chosen by a header button; one component. Example: `plugins/files/src/ui/panels.ts` | `icon`, `hostInputs` (`workspaceId`, `workspacePath`, `treeOnly`) | no button, the sessions show |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
 | `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
 | `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |

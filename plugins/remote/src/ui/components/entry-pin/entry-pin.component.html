@@ -1,28 +1,29 @@
-<section data-testid="remote-entry-pin" class="flex flex-col gap-2 rounded border border-gray-200 p-3 dark:border-gray-700">
-  <h3 class="text-sm font-semibold">{{ "remote.entryPin.title" | translate }}</h3>
-  <p data-testid="remote-entry-pin-state" class="text-sm text-gray-600 dark:text-gray-300">
-    {{ (on() ? "remote.entryPin.on" : "remote.entryPin.off") | translate }}
-  </p>
-  <p data-testid="remote-entry-pin-qr-better" class="text-sm text-gray-600 dark:text-gray-300">
-    {{ "remote.entryPin.qrBetter" | translate }}
-  </p>
-  @if (shownPin(); as pin) {
-    <div data-testid="remote-entry-pin-shown" role="status" class="flex flex-col gap-2">
-      <p data-testid="remote-entry-pin-value" class="font-mono text-base">{{ "remote.entryPin.shown" | translate: { pin: pin } }}</p>
-      <ngx-decaf-button type="button" size="small" data-testid="remote-entry-pin-written" (clickEvent)="wrote()">
-        {{ "remote.entryPin.written" | translate }}
-      </ngx-decaf-button>
+<ngx-decaf-harness-settings-card title="remote.entryPin.title" data-testid="remote-entry-pin">
+  <ngx-decaf-harness-settings-item label="remote.entryPin.title">
+    <div itemText [class]="theme.text">
+      <p data-testid="remote-entry-pin-state" [class]="theme.note">{{ (on() ? "remote.entryPin.on" : "remote.entryPin.off") | translate }}</p>
+      <p data-testid="remote-entry-pin-qr-better" [class]="theme.note">{{ "remote.entryPin.qrBetter" | translate }}</p>
+      @if (shownPin(); as pin) {
+        <div data-testid="remote-entry-pin-shown" role="status">
+          <p data-testid="remote-entry-pin-value" [class]="theme.pin">{{ "remote.entryPin.shown" | translate: { pin: pin } }}</p>
+        </div>
+      }
     </div>
-  } @else {
-    <div class="flex flex-wrap gap-2">
-      <ngx-decaf-button type="button" size="small" data-testid="remote-entry-pin-enable" (clickEvent)="enable()">
-        {{ (on() ? "remote.entryPin.new" : "remote.entryPin.enable") | translate }}
-      </ngx-decaf-button>
-      @if (on()) {
-        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-entry-pin-disable" (clickEvent)="disable()">
-          {{ "remote.entryPin.disable" | translate }}
+    <div [class]="theme.actions">
+      @if (shownPin()) {
+        <ngx-decaf-button type="button" size="small" data-testid="remote-entry-pin-written" (clickEvent)="wrote()">
+          {{ "remote.entryPin.written" | translate }}
+        </ngx-decaf-button>
+      } @else {
+        @if (on()) {
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-entry-pin-disable" (clickEvent)="disable()">
+            {{ "remote.entryPin.disable" | translate }}
+          </ngx-decaf-button>
+        }
+        <ngx-decaf-button type="button" size="small" data-testid="remote-entry-pin-enable" (clickEvent)="enable()">
+          {{ (on() ? "remote.entryPin.new" : "remote.entryPin.enable") | translate }}
         </ngx-decaf-button>
       }
     </div>
-  }
-</section>
+  </ngx-decaf-harness-settings-item>
+</ngx-decaf-harness-settings-card>

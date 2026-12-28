@@ -26,6 +26,7 @@ import { WORKSPACE_FILES_EXTRAS } from "../../transport/extras.transport";
 import { SEARCH_PREFERENCES_STORAGE_KEY } from "../../helpers/search-preferences";
 import { HarnessWorkspaceFilesTab } from "./tab.component";
 import { dropFileBuffer, keepFileBuffer } from "../../helpers/buffers";
+import { filesSplitView } from "../../helpers/split-view";
 import { harnessWorkspaceFilesTabTheme } from "./theme";
 
 type FakeTransport = {
@@ -404,6 +405,7 @@ function entriesFixture(
 }
 
 beforeEach(() => {
+  filesSplitView.set(true);
   observed.clear();
   updates.observe.mockClear();
   resizeWidth = 800;
@@ -1715,6 +1717,40 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     fixture.destroy();
   });
 
+  it("in the menu a file opens in the right panel, also with open in place on", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts"), entry("b.ts")] });
+    transport.settings.mockResolvedValue({ pinnedApps: [], openInPlace: true });
+    const openFile = vi.fn();
+    TestBed.overrideProvider(WORKSPACE_FILES_TABS, { useValue: { openFile } });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws", treeOnly: true });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    expect(openFile.mock.calls).toEqual([["a.ts"]]);
+    expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
+    expect(rowHost(fixture, "a.ts")?.getAttribute("aria-current")).toBe("true");
+    expect(rowHost(fixture, "b.ts")?.getAttribute("aria-current")).toBeNull();
+    fixture.destroy();
+  });
+
+  it("in the menu the header has the search and one menu", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws", treeOnly: true });
+    await flush(fixture);
+    const header = byTestId(fixture, "workspace-files-header")!;
+    expect(header.querySelector('[data-testid="workspace-files-search"]')).not.toBeNull();
+    expect(header.querySelectorAll("ngx-decaf-button")).toHaveLength(1);
+    byTestId(fixture, "workspace-files-more")?.querySelector("button")?.click();
+    await flush(fixture);
+    const rows = allByTestId(fixture, "workspace-files-more-menu").flatMap((menu) =>
+      Array.from(menu.querySelectorAll('[role^="menuitem"]'), (row) => row.getAttribute("data-testid"))
+    );
+    expect(rows).toEqual(
+      ["hidden", "settings", "sort", "reload", "upload", "upload-folder"].map((id) => `workspace-files-more-menu-${id}`)
+    );
+    fixture.destroy();
+  });
+
   it("C84 with a host of tabs a file opens in its own tab, and a tab shows what it is asked", async () => {
     entriesFixture(transport, { ".": [entry("a.ts")] });
     const openFile = vi.fn();
@@ -1724,7 +1760,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     await flush(fixture);
     rowButton(fixture, "a.ts")?.click();
     await flush(fixture);
-    expect(openFile).toHaveBeenCalledWith("a.ts");
+    expect(openFile).toHaveBeenCalledWith("a.ts", true);
     expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
     await openRowMenu(fixture, "a.ts");
     expect(menuItemIds(fixture)).toContain("workspace-files-menu-open-tab");
@@ -2308,5 +2344,92 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       );
       fixture.destroy();
     }
+  });
+
+  describe("split view", () => {
+    const tabsHost = () => {
+      const openFile = vi.fn();
+      TestBed.overrideProvider(WORKSPACE_FILES_TABS, { useValue: { openFile } });
+      entriesFixture(transport, { ".": [entry("a.ts"), entry("b.ts")] });
+      return openFile;
+    };
+
+    it("opens a file beside the tree", async () => {
+      const openFile = tabsHost();
+      const fixture = mount({ workspaceId: "w1" });
+      await flush(fixture);
+      rowButton(fixture, "a.ts")?.click();
+      expect(openFile).toHaveBeenCalledWith("a.ts", true);
+      filesSplitView.set(false);
+      rowButton(fixture, "b.ts")?.click();
+      expect(openFile).toHaveBeenLastCalledWith("b.ts", false);
+      fixture.destroy();
+    });
+
+    it("a file clicked beside a file never makes a third pane", async () => {
+      const openFile = tabsHost();
+      const fixture = mount({ workspaceId: "w1", openRequest: { path: "a.ts", token: 1 } });
+      await flush(fixture);
+      await showTree(fixture);
+      rowButton(fixture, "b.ts")?.click();
+      expect(openFile).toHaveBeenCalledWith("b.ts", false);
+      fixture.destroy();
+    });
+
+    it("a narrow panel opens it in a tab", async () => {
+      const openFile = tabsHost();
+      const fixture = mount({ workspaceId: "w1" });
+      await flush(fixture);
+      resizeViewport(400);
+      await flush(fixture);
+      rowButton(fixture, "a.ts")?.click();
+      expect(openFile).toHaveBeenCalledWith("a.ts", false);
+      fixture.componentRef.setInput("split", true);
+      rowButton(fixture, "b.ts")?.click();
+      expect(openFile).toHaveBeenLastCalledWith("b.ts", true);
+      fixture.destroy();
+    });
+
+    it("the button joins the panes and splits them again, and the choice is saved", async () => {
+      tabsHost();
+      const setSplit = vi.fn();
+      const fixture = mount({ workspaceId: "w1", openRequest: { path: "a.ts", token: 1 }, setSplit, split: true });
+      await flush(fixture);
+      const button = () => byTestId(fixture, "workspace-files-split")?.querySelector("button") as HTMLButtonElement;
+      expect(button().getAttribute("aria-pressed")).toBe("true");
+      button().click();
+      expect(setSplit).toHaveBeenLastCalledWith(false);
+      expect(filesSplitView()).toBe(false);
+      expect(transport.saveSetting).toHaveBeenLastCalledWith({ field: "splitView", value: false });
+      fixture.componentRef.setInput("split", false);
+      await flush(fixture);
+      button().click();
+      expect(setSplit).toHaveBeenLastCalledWith(true);
+      expect(transport.saveSetting).toHaveBeenLastCalledWith({ field: "splitView", value: true });
+      fixture.componentRef.setInput("split", null);
+      await flush(fixture);
+      expect(button().disabled).toBe(true);
+      fixture.destroy();
+    });
+
+    it("draws no split button on the tree tab", async () => {
+      tabsHost();
+      const fixture = mount({ workspaceId: "w1", setSplit: vi.fn(), split: false });
+      await flush(fixture);
+      expect(byTestId(fixture, "workspace-files-split")).toBeNull();
+      fixture.destroy();
+    });
+  });
+
+  it("the file view holds no tooltip that would widen its scroll box", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1" });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    const view = byTestId(fixture, "workspace-files-file-view");
+    expect(view).not.toBeNull();
+    expect(view?.querySelector("[ngx-decaf-tooltip], .dcf-tooltip")).toBeNull();
+    fixture.destroy();
   });
 });

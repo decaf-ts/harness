@@ -66,7 +66,7 @@ node bin/harness.cjs web
 | Surface | Description |
 |:--|:--|
 | `harness-files-search` (`FileSearchService`) | Bounded workspace walk (`maxIndexedFiles`, `ignoreDirs`, exact/regex file filters) over the server-configured workspace root. |
-| `harness-files-settings` (`FilesSettingsService`) | Persisted singleton settings row: `enabled`, `ignoreFiles`, `workspaceIgnoreFiles`, `ignorePastedMentions`, `excludedPatterns`, `compactFolders`, `gitGutter`, `pinnedApps`, `openInPlace`, `askUnsaved`. |
+| `harness-files-settings` (`FilesSettingsService`) | Persisted singleton settings row: `enabled`, `ignoreFiles`, `workspaceIgnoreFiles`, `ignorePastedMentions`, `excludedPatterns`, `compactFolders`, `gitGutter`, `pinnedApps`, `openInPlace`, `splitView`, `askUnsaved`. |
 | `GET /files/search?sessionId=` | `{ files: { path, relative, kind }[], truncated }`. The optional session must exist; no client agent/workspace identity is trusted. |
 | `GET /workspaces/:workspaceId/files/search` | Workspace search: required `q`, repeatable `exclude`, `hidden=false`, `gitignore=true`; budgets: 512 matches, 100000 entries, 30 s timeout (503). |
 | `WorkspaceFolder` updates (`/updates`, not a route of the plugin) | A folder of a workspace as a source of `harness-update-sources`; item `[workspaceId, dir]`. The update says only that the folder changed; at most 1024 watched folders per workspace. |

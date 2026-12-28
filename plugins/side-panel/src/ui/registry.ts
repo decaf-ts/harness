@@ -83,7 +83,10 @@ export interface RightPanelEntry {
    * `sessionId` (active Workspace session id, when one is open), `workspaceId` (active workspace
    * id), `workspacePath` (active workspace folder path), `defaultEditor` (stored workspace default
    * editor), `apiBaseUrl` (harness server base URL) and `apiToken` (bearer token, when configured);
-   * names not listed here are not passed.
+   * names not listed here are not passed. Also `savedState` and `saveState`, `instanceKey`,
+   * `split` (`true` with a pane beside the one of the tab, `false` with another tab to put beside
+   * it, `null` otherwise) and `setSplit(on)` (puts the tab in a pane at the right, or joins its
+   * pane with the one beside it).
    */
   readonly hostInputs?: readonly string[];
   /**

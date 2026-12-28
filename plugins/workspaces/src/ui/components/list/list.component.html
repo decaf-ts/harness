@@ -37,6 +37,21 @@
           </ngx-decaf-button>
         }
         <div [class]="theme.headerActions">
+          @if (viewEntry(); as view) {
+            @let label = (shownView() ? 'harness.sessionsList.view.sessions' : 'harness.sessionsList.view.files') | translate;
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              [ariaLabel]="label"
+              [attr.title]="label"
+              [ariaPressed]="!!shownView()"
+              data-testid="sessions-list-view-toggle"
+              (clickEvent)="store.toggleSidebarView()"
+            >
+              <ngx-decaf-icon [name]="shownView() ? 'messages' : view.icon" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
           <ngx-decaf-harness-workspaces-filter [showSearch]="headerActions()" (toggleSearch)="handleToggleSearch()" />
           @if (headerActions()) {
             <ngx-decaf-button
@@ -70,6 +85,14 @@
       <div [class]="theme.list">
         @if (store.searching()) {
           <ng-container [ngTemplateOutlet]="searchResultsPanel" />
+        } @else if (shownView() && group.workspaceId) {
+          <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
+
+          <ngx-decaf-harness-workspaces-view
+            [entry]="shownView()!"
+            [workspaceId]="group.workspaceId"
+            [workspacePath]="group.path"
+          />
         } @else if (store.archivedFilter() === 'only' && !group.rows.length) {
           <ng-container [ngTemplateOutlet]="archivedEmpty" />
         } @else {

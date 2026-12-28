@@ -697,6 +697,39 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
   });
 
+  it("Enter presses Next once, and not in an open list", async () => {
+    const complete = vi.fn(async () => false);
+    addStep("first", 10, "test.titles.one", { hooks: { complete } });
+    const { fixture, root } = await create();
+    await settle(fixture);
+    const typed = root.querySelector<HTMLInputElement>('[data-testid="typed"]')!;
+    const enter = async (target: HTMLElement, more: KeyboardEventInit = {}): Promise<void> => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...more }));
+      await settle(fixture);
+    };
+    await enter(typed, { isComposing: true });
+    await enter(typed, { repeat: true });
+    typed.setAttribute("aria-expanded", "true");
+    await enter(typed);
+    typed.removeAttribute("aria-expanded");
+    const inside = (holder: string): HTMLInputElement => {
+      const box = region(root).appendChild(document.createElement("div"));
+      box.setAttribute("role", holder);
+      return box.appendChild(document.createElement("input"));
+    };
+    for (const holder of ["listbox", "menu", "dialog"]) await enter(inside(holder));
+    const button = region(root).appendChild(document.createElement("input"));
+    button.type = "button";
+    await enter(button);
+    for (const tag of ["textarea", "button", "a", "div"]) await enter(region(root).appendChild(document.createElement(tag)));
+    expect(complete).not.toHaveBeenCalled();
+    // A closed list is a field like any other.
+    typed.setAttribute("role", "combobox");
+    typed.setAttribute("aria-expanded", "false");
+    await enter(typed);
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
   it("C9 the window gives the focus back to Next when a kept step asks for none", async () => {
     addStep("first", 10, "test.titles.one", { hooks: { complete: async () => false } });
     const { fixture, root } = await create();

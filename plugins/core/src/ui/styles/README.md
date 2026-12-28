@@ -46,7 +46,7 @@ naming rule N1) lives in `TOKEN-MAP.md` next to this file.
 ## Side menu
 
 The look of the side menu is the library's (`ngx-decaf-imenu`): no stylesheet here restyles it. `variables.css` only sets
-`--dcf-menu-background` (the sidebar surface, not the page colour) and `--dcf-menu-text` (the harness foreground); hover,
+`--dcf-menu-background` (the sidebar surface, not the page colour) and `--dcf-menu-text` (the palette's `--dcf-harness-color-menu-text`, which keeps an entry at rest at 4.5:1, else the harness foreground); hover,
 active and widths are the library's. A set background makes the glass of the `hover` mode a 60% mix of it. The parts of
 ours inside the menu (actions, sessions list, footer controls) style themselves in their `theme.ts`. The scrollbar skin of
 `src/frontend/src/global.scss` leaves the two menu scrollers to the library.

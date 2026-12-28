@@ -31,6 +31,7 @@ export function filesFormValues(settings: AtFileSettings) {
     gitGutter: settings.gitGutter !== false,
     pinnedApps: idsToText(settings.pinnedApps),
     openInPlace: settings.openInPlace === true,
+    splitView: settings.splitView !== false,
     askUnsaved: settings.askUnsaved === true,
   };
 }
@@ -76,6 +77,7 @@ export function filesSettingsUpdates(
   add({ field: "gitGutter", value: values["gitGutter"] !== false }, current.gitGutter !== false);
   add({ field: "pinnedApps", value: parseIdsText(values["pinnedApps"]) }, current.pinnedApps ?? []);
   add({ field: "openInPlace", value: values["openInPlace"] === true }, current.openInPlace === true);
+  add({ field: "splitView", value: values["splitView"] !== false }, current.splitView !== false);
   add({ field: "askUnsaved", value: values["askUnsaved"] === true }, current.askUnsaved === true);
   return changes
     .filter(([, next, stored]) => JSON.stringify(next) !== JSON.stringify(stored))

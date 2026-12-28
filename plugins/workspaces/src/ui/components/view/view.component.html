@@ -1,0 +1,21 @@
+<div [class]="resolvedTheme().root" data-testid="workspaces-view">
+  @if (componentFailed(entry())) {
+    <div role="alert" [class]="resolvedTheme().message" data-testid="workspaces-view-failed">
+      <span>{{ 'harness.workspace.rightPanel.loadFailed' | translate }}</span>
+      <ngx-decaf-button type="button" data-testid="workspaces-view-retry" (clickEvent)="retryComponent(entry())">
+        {{ 'harness.workspace.rightPanel.retry' | translate }}
+      </ngx-decaf-button>
+    </div>
+  } @else {
+    <!-- One component per workspace: another workspace gets its own. -->
+    @for (id of workspaces(); track id) {
+      @if (componentOf(entry()); as type) {
+        <ng-container [ngComponentOutlet]="type" [ngComponentOutletInputs]="inputs()" [ngComponentOutletEnvironmentInjector]="entry().injector" />
+      } @else {
+        <div role="status" [class]="resolvedTheme().message" data-testid="workspaces-view-loading">
+          {{ 'harness.workspace.rightPanel.loading' | translate }}
+        </div>
+      }
+    }
+  }
+</div>

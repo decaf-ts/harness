@@ -35,7 +35,7 @@ describe("side menu look", () => {
   it("gives the menu its two colours by token", () => {
     const vars = code(read(`${STYLES_REL}/variables.css`));
     expect(vars).toContain("--dcf-menu-background: var(--dcf-harness-color-bg-sidebar);");
-    expect(vars).toContain("--dcf-menu-text: var(--dcf-harness-fg);");
+    expect(vars).toContain("--dcf-menu-text: var(--dcf-harness-color-menu-text, var(--dcf-harness-fg));");
   });
 
   it("draws every rail button of ours as a square and fills the open footer rows", () => {

@@ -43,7 +43,7 @@ allowlist.
   and the transport seams (`transport/`: `WORKSPACE_FILES_TRANSPORT`,
   `WORKSPACE_FILES_EXTRAS`, optional `WORKSPACE_FILES_CHAT` and
   `WORKSPACE_FILES_TABS`). `FilesPlugin` (`plugin.ts`, `panels.ts`) declares the
-  tab, `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
+  tab and the file tree of the Workspace side menu (the same component with `treeOnly`), `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
   plugins and the generated UI with the plugin on or off, `FILES_SECTION`
   (`helpers/settings-section.ts`) is the settings group, texts are in `i18n/`. The chat service
   (`services/chat.service.ts`) reads the open conversation through `HARNESS_WORKSPACE_PAGE`,
@@ -83,6 +83,8 @@ allowlist.
   the shared renderer and shows `DcfHarnessFilesExtrasComponent` below the form.
   `openInPlace` defaults to off (one right-panel tab per file); on, a file opens
   in place inside the Files tab.
+  `splitView` defaults to on: a file clicked in the tree tab opens in a pane at its
+  right when there is room (a pane beside, or 560 px).
 - The right-panel entry `files.panel` is a `@panel` of `src/ui/panels.ts`, with host inputs
   `workspaceId`, `workspacePath` and `shortcut: "Mod+P"`.
 

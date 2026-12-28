@@ -72,7 +72,7 @@ A new page, `/orchestration/:workspaceId`, with its own page model and its own i
 | Region | What it has | Component that fills it | Shared by |
 | --- | --- | --- | --- |
 | `top` | team, new orchestration, what waits for the person, link to the Workspace | `DcfHarnessBoardTopbarComponent` (new; made of `ngx-decaf-select`, `ngx-decaf-label`, `ngx-decaf-button`, `ngx-decaf-badge`) | - |
-| body, left | the conversation with the lead, with its composer and worktree box | `ngx-decaf-harness-workspaces-chat` (exists) | import from `@decaf-ts/harness-workspaces/ui` in the page model |
+| body, left | the conversation with the lead, with its composer and worktree box | `ngx-decaf-harness-workspaces-panes` (exists), which draws `ngx-decaf-harness-workspaces-chat` in its pane | import from `@decaf-ts/harness-workspaces/ui` in the page model |
 | body, right | the views: Board, then Graph, Team, Usage and History as their slices bring them | `DcfHarnessBoardViewsComponent` (new; made of `ngx-decaf-tab` and `ngx-decaf-harness-slot-outlet`) | slot `orchestration.view` |
 | view Board | columns, cards, drawer | `ngx-decaf-harness-board-page` (exists) | same plugin |
 | view Graph | the subtasks and their needs | `ngx-decaf-harness-graph-canvas` (exists, projects plugin) | slot |
@@ -155,6 +155,7 @@ Every route below keeps the guards of its controller: a server on this computer 
 | `POST /orchestrations` | `sessionId?`, `workspaceId`, `teamId`, `worktrees?`, `title?` | the session | `201`, `400`, `401`, `404` unknown team or workspace | person |
 | `GET /workspaces/:id/checks` and `PUT /workspaces/:id/checks` | setup and checks | what runs, and from where | `200`, `400`, `401`, `404` | person |
 | `POST /workspaces/:id/checks/approve-file` | `hash` | what runs | `201`, `401`, `404`, `409` when the file changed | person |
+| `GET /tasks/:id/checks` and `POST /tasks/:id/checks/approve` | the second takes `hash` | what runs in the folder of the task; the task | `200` or `201`, `401`, `404`, `409` when the file changed | person |
 
 ## Landing
 
@@ -250,6 +251,7 @@ The person opens Orchestration in the side menu and sees the real tasks.
    - an agent that is not under the caller → refused, naming those who are; a circle of needs → refused; the same title still open → the existing one is answered and nothing is created
 34. The tools `task_*` SHALL be offered only in a conversation of a team, and `subagent_*` and `team_*` SHALL not be offered there
 35. WHEN every subtask a conversation waits for ended THEN the system SHALL wake it once, with one line for each task and the way to its report, and never the report itself
+   - one that was already told as blocked, failed or asking, and one behind it, do not hold the wake of the others
 36. WHEN a subtask is blocked, failed or asks THEN the system SHALL wake who asked for it at once
 37. WHILE the requester has a turn running THEN the wake SHALL wait for it to end; a wake SHALL be stored before the turn and never be delivered twice, also after a restart
 38. IF an agent asks to give work to one above it that waits for it THEN the system SHALL refuse it

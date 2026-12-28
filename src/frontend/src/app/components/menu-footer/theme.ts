@@ -52,6 +52,10 @@ export const shellMenuFooterThemeModeTheme = {
  * @memberOf module:app/components/shell-menu-footer/theme
  * @property {string} actionHost - Host of an expanded action: its wrapper and button fill the row. Never in the rail,
  * where it would shrink the square to its glyph.
+ * @property {string} logoutLine - Line of Log out and the plugin actions.
+ * @property {string} logoutLineCollapsed - The same in the rail: the actions above Log out, one under the other.
+ * @property {string} logoutHost - Host of the expanded Log out: it takes the space the actions leave.
+ * @property {string} iconActionActive - Square of an active plugin action.
  * @property {string} icon - Glyph of an expanded action.
  * @property {string} iconCollapsed - Glyph of an action in the rail.
  */
@@ -63,6 +67,10 @@ export interface IShellMenuFooterTheme {
   readonly action: string;
   readonly actionCollapsed: string;
   readonly actionHost: string;
+  readonly logoutLine: string;
+  readonly logoutLineCollapsed: string;
+  readonly logoutHost: string;
+  readonly iconActionActive: string;
   readonly icon: string;
   readonly iconCollapsed: string;
 }
@@ -83,6 +91,11 @@ export const shellMenuFooterTheme = {
   actionCollapsed:
     "flex size-(--dcf-control-height) shrink-0 cursor-pointer items-center justify-center rounded-lg text-menu-muted hover:bg-menu-hover hover:text-menu-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-menu-text",
   actionHost: "[&>div]:w-full [&>div>button]:w-full",
+  logoutLine: "flex w-full items-center gap-1",
+  logoutLineCollapsed: "flex w-full flex-col items-center gap-1",
+  logoutHost: "min-w-0 flex-1 [&>div]:w-full [&>div>button]:w-full",
+  iconActionActive:
+    "flex size-(--dcf-control-height) shrink-0 cursor-pointer items-center justify-center rounded-lg bg-menu-active text-menu-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-menu-text",
   icon: "shrink-0 text-[length:calc(var(--dcf-control-height)*7/18)]",
   iconCollapsed: "shrink-0 text-[length:calc(var(--dcf-control-height)*4/9)]",
 } as const satisfies IShellMenuFooterTheme;
