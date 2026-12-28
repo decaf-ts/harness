@@ -47,7 +47,6 @@ export class HooksFilterModel extends Model {
   }
 
   @uielement("ngx-decaf-select", {
-    ariaLabel: "settings.hooks.scopeLabel",
     placeholder: "settings.hooks.scopeLabel",
     required: true,
     col: 1,
@@ -62,7 +61,6 @@ export class HooksFilterModel extends Model {
   @uielement("ngx-decaf-input", {
     type: "search",
     placeholder: "settings.hooks.manage.filter",
-    ariaLabel: "settings.hooks.manage.filter",
     col: 2,
   })
   @uionrender(() => HooksSectionHandler)
@@ -101,7 +99,7 @@ export class HooksPreferencesModel extends Model {
  * @class HooksLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class HooksLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and cards. */

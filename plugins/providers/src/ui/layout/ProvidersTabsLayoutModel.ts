@@ -12,7 +12,7 @@ import { DcfHarnessProvidersTabsComponent } from "../components/tabs/tabs.compon
  * @class ProvidersTabsLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", 1, 1)
 @model()
 export class ProvidersTabsLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: each tab draws its own title and frame. */

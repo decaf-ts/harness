@@ -49,7 +49,7 @@ export class CliHeadingModel extends Model {
  * @class CliLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class CliLayoutModel extends HarnessLayoutModel {
   // Components drawn by name: listed here, the build keeps them.

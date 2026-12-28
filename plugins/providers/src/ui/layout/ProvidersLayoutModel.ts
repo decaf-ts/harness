@@ -165,7 +165,7 @@ export class ProvidersBodyModel extends Model {
  * @class ProvidersLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and frame. */
