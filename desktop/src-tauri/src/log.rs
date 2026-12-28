@@ -499,7 +499,8 @@ fn mask_named_secrets(text: &str) -> String {
 /// Error words that may introduce a bare `key:`/`token:` reason in natural
 /// language (`Unknown key: sessionId`, `Invalid token: reason-word`). Any
 /// other preceding word keeps the value masked.
-const ERROR_WORDS: [&str; 16] = [
+const ERROR_WORDS: [&str; 17] = [
+    "error",
     "unknown",
     "invalid",
     "missing",
@@ -526,27 +527,46 @@ const ERROR_PHRASES: [&str; 5] = [
     "failed to find",
 ];
 
-/// Whether the words immediately before a bare secret name are an error word
-/// or a closed error phrase. Time stamps and levels before the phrase do not
-/// change that: only the words right before the key count.
+fn ends_with_word(text: &str, word: &str) -> bool {
+    if !text.ends_with(word) {
+        return false;
+    }
+    let prefix_len = text.len() - word.len();
+    prefix_len == 0 || {
+        let c = text.as_bytes()[prefix_len - 1];
+        !(c.is_ascii_alphanumeric() || c == b'\'')
+    }
+}
+
+/// Whether an error word or a closed error phrase sits directly before a bare
+/// secret name, separated only by whitespace. The severity label `Error:`
+/// is also accepted directly before the key (`Error: key: workspaceId`); any
+/// other colon-separated word (`invalid: token: ...`) is not adjacent and the
+/// value masks. Time stamps and levels before the phrase do not change that:
+/// only the words right before the key count.
 fn preceded_by_error_word(text: &str, key_start: usize) -> bool {
     let mut before = &text[..key_start];
     if let Some(line_start) = before.rfind(['\n', '\r']) {
         before = &before[line_start + 1..];
     }
-    let words: Vec<String> = before
-        .split(|c: char| !c.is_ascii_alphanumeric() && c != '\'')
-        .filter(|word| !word.is_empty())
-        .map(|word| word.to_ascii_lowercase())
-        .collect();
-    if words.is_empty() {
+    let adjacent = before.trim_end_matches(|c: char| c.is_whitespace());
+    if adjacent.is_empty() {
         return false;
     }
-    if ERROR_WORDS.contains(&words[words.len() - 1].as_str()) {
+    let lower = adjacent.to_ascii_lowercase();
+    if lower.ends_with(':') {
+        let label = lower[..lower.len() - 1].trim_end();
+        return ends_with_word(label, "error");
+    }
+    if ERROR_WORDS
+        .iter()
+        .any(|word| ends_with_word(&lower, word))
+    {
         return true;
     }
-    let tail = words.join(" ");
-    ERROR_PHRASES.iter().any(|phrase| tail.ends_with(phrase))
+    ERROR_PHRASES.iter().any(|phrase| {
+        lower.ends_with(phrase) && ends_with_word(&lower, phrase)
+    })
 }
 
 fn trim_line_end(text: &str, start: usize, end: usize) -> usize {
@@ -748,6 +768,7 @@ mod tests {
         // a level before them.
         for reason in [
             "Error: Unknown key: sessionId",
+            "Error: key: workspaceId",
             "Unknown token: foo",
             "Invalid password: missing",
             "Error: bad auth: expired",
@@ -760,6 +781,7 @@ mod tests {
         // Any other word before a bare generic name masks the value.
         for (line, secret) in [
             ("OAuth refresh token: refresh-secret-12345", "refresh-secret-12345"),
+            ("invalid: token: colon-secret", "colon-secret"),
             ("the password: pw-secret-999", "pw-secret-999"),
             ("2026-12-27T23:04:00.000Z ERROR OAuth refresh token: refresh-secret-12345", "refresh-secret-12345"),
             ("23:04:00 WARN the password: pw-secret-999", "pw-secret-999"),

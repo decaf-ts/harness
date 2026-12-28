@@ -1978,13 +1978,18 @@ check_tray_follows() {
 RUNNING=0
 run_check() {
   if [ -n "${SMOKE_ONLY:-}" ]; then
-    [ "$1" = "$SMOKE_ONLY" ] && "$@"
-    return
+    if [ "$1" = "$SMOKE_ONLY" ]; then
+      "$@"
+      return $?
+    fi
+    return 0
   fi
   if [ -z "${SMOKE_FROM:-}" ] || [ "$RUNNING" = "1" ] || [ "$1" = "$SMOKE_FROM" ]; then
     RUNNING=1
     "$@"
+    return $?
   fi
+  return 0
 }
 run_check check_c21
 run_check check_c22
