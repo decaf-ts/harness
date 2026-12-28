@@ -1,4 +1,7 @@
 import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
+import { HarnessError } from "../../../../src/shared/errors";
+import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import {
   TaskNotFoundError,
   TaskCycleError,
@@ -7,7 +10,7 @@ import {
 } from "../../../../src/backend/core/task/errors";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { bootTaskUnit, type TaskUnit } from "./support";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -292,6 +295,65 @@ describe("TaskService workspaces, listeners and needs over a RAM adapter (integr
     const view = await board.view({ workspaceId: firstWorkspace });
     expect(view.columns.flatMap((column) => column.tasks).map((task) => task.id)).toEqual([first.id]);
     expect(second.id).not.toBe(first.id);
+  });
+
+  it("an error of the project store that is not 404 is not hidden", async () => {
+    const { tasks, projects, newWorkspace } = unit;
+    const workspaceId = await newWorkspace("Failing project store");
+    const failure = new HarnessError(
+      "project store down",
+      "ProjectStoreError",
+      500
+    );
+    const spy = vi.spyOn(projects, "get").mockRejectedValue(failure);
+    try {
+      const error = await rejection(
+        tasks.create({
+          title: "Task with failing project",
+          projectId: "project-1",
+          workspaceId,
+        })
+      );
+      expect(error).toBe(failure);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("an unknown agent is refused with 422 and another error passes as it is", async () => {
+    const { tasks } = unit;
+    const agents = Service.get<AgentProfileService>("harness-agent-profiles");
+
+    const missing = await rejection(
+      tasks.create({ title: "Missing agent", agentProfileId: "missing" })
+    );
+    expect(missing).toBeInstanceOf(TaskRouteReferenceError);
+    expect((missing as TaskRouteReferenceError).code).toBe(422);
+
+    const failure = new Error("agent store down");
+    const spy = vi.spyOn(agents, "getStored").mockRejectedValue(failure);
+    try {
+      const error = await rejection(
+        tasks.create({ title: "Failing agent", agentProfileId: "any" })
+      );
+      expect(error).toBe(failure);
+    } finally {
+      spy.mockRestore();
+    }
+    const serverFailure = new HarnessError(
+      "agent store down",
+      "AgentStoreError",
+      500
+    );
+    const second = vi.spyOn(agents, "getStored").mockRejectedValue(serverFailure);
+    try {
+      const error = await rejection(
+        tasks.create({ title: "Failing agent twice", agentProfileId: "any" })
+      );
+      expect(error).toBe(serverFailure);
+    } finally {
+      second.mockRestore();
+    }
   });
 
   it("a change tells the listeners once, and a listener that throws breaks nothing", async () => {

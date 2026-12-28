@@ -286,7 +286,9 @@ export class TaskService extends Service {
             );
           }
         } catch (error: unknown) {
-          if (error instanceof TaskRouteReferenceError) throw error;
+          if (!(error instanceof HarnessError && error.code === 404)) {
+            throw error;
+          }
           // An unknown project leaves the project id the caller gave.
         }
       }
@@ -302,10 +304,12 @@ export class TaskService extends Service {
           "harness-agent-profiles"
         ).getStored(agentProfileId, ...args);
       } catch (error: unknown) {
-        if (error instanceof HarnessError && error.code !== 404) throw error;
-        throw new TaskRouteReferenceError(
-          `Agent profile "${agentProfileId}" was not found`
-        );
+        if (error instanceof HarnessError && error.code === 404) {
+          throw new TaskRouteReferenceError(
+            `Agent profile "${agentProfileId}" was not found`
+          );
+        }
+        throw error;
       }
     }
     const existing = (await this.tasks()

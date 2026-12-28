@@ -189,6 +189,8 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly routeError = signal<string | null>(null);
 
   private lastRoutedSelectionId: string | null = null;
+  private request = 0;
+  private lastWorkspaceId: string | null | undefined = undefined;
 
   readonly sources = computed<readonly BoardSourceDescriptor[]>(
     () => this.view()?.sources ?? []
@@ -285,9 +287,14 @@ export class HarnessBoardPage implements IDecafComponent {
     });
     effect(() => {
       const projectId = this.projectId();
-      this.workspaceId();
+      const workspaceId = this.workspaceId();
       this.scope();
       untracked(() => {
+        if (workspaceId !== this.lastWorkspaceId) {
+          this.lastWorkspaceId = workspaceId;
+          this.scope.set("workspace");
+          this.knownProjectId.set(null);
+        }
         this.load();
         this.loadRoutingCatalogs(projectId ?? undefined);
       });
@@ -631,19 +638,27 @@ export class HarnessBoardPage implements IDecafComponent {
     if (!this.view()) this.loading.set(true);
     this.error.set(null);
     this.loadCosts();
-    const projectId = this.scope() === "project" ? this.knownProjectId() : null;
-    const workspaceId = this.scope() === "workspace" ? this.workspaceId() : null;
+    const request = ++this.request;
+    const scope = this.scope();
+    const projectId = scope === "project" ? this.knownProjectId() : null;
+    const workspaceId = scope === "workspace" ? this.workspaceId() : null;
     this.api
       .board(projectId, workspaceId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
+          if (request !== this.request) return;
           this.view.set(view);
-          const first = view.columns.flatMap((column) => column.tasks)[0];
-          if (first?.projectId) this.knownProjectId.set(first.projectId);
+          if (scope === "workspace") {
+            const first = view.columns
+              .flatMap((column) => column.tasks)
+              .find((task) => task.projectId);
+            this.knownProjectId.set(first?.projectId ?? null);
+          }
           this.loading.set(false);
         },
         error: (error: unknown) => {
+          if (request !== this.request) return;
           this.error.set(harnessErrorMessage(error));
           this.loading.set(false);
         },

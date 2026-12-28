@@ -93,14 +93,30 @@ describe("orchestration board on the real server", () => {
     expect(first.status, first.text).toBe(201);
     const second = await postJson("/tasks", { title: "Second task", workspaceId: secondWorkspace });
     expect(second.status, second.text).toBe(201);
+    const needs = await postJson(`/tasks/${first.body.id}/dependencies`, {
+      dependsOnTaskIds: [second.body.id],
+    });
+    expect(needs.status, needs.text).toBe(201);
 
     const view = await request<any>(
       `${baseUrl}/board?workspaceId=${encodeURIComponent(firstWorkspace)}`
     );
     expect(view.status, view.text).toBe(200);
+    expect(view.body.columns.map((column: any) => column.id)).toEqual([
+      "backlog",
+      "todo",
+      "in_progress",
+      "in_review",
+      "blocked",
+      "done",
+    ]);
     const shown = view.body.columns.flatMap((column: any) => column.tasks).map((task: any) => task.id);
     expect(shown).toEqual([first.body.id]);
     expect(shown).not.toContain(second.body.id);
+    const firstShown = view.body.columns
+      .flatMap((column: any) => column.tasks)
+      .find((task: any) => task.id === first.body.id);
+    expect(firstShown.openNeeds).toBe(1);
   });
 
   it("the board plugin is on by default and can be turned off", async () => {

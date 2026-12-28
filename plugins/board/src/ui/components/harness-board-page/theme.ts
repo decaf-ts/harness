@@ -28,7 +28,6 @@
  * @property {string} header - Header row holding the title and the toolbar.
  * @property {string} title - Page title typography.
  * @property {string} toolbar - Toolbar row aligned to the end of the header.
- * @property {string} chip - Non-interactive chip (project scope) surface.
  * @property {string} chipAction - Clickable chip (source intake), repeating the chip base.
  * @property {string} sources - Intake source group row.
  * @property {string} newTask - Brand primary action of the toolbar.
@@ -112,7 +111,6 @@ export interface IHarnessBoardPageTheme {
   readonly header: string;
   readonly title: string;
   readonly toolbar: string;
-  readonly chip: string;
   readonly chipAction: string;
   readonly sources: string;
   readonly newTask: string;
@@ -189,8 +187,6 @@ export const harnessBoardPageTheme = {
   header: 'flex flex-wrap items-center gap-2',
   title: 'm-0 text-[length:calc(var(--dcf-font-size)*17.6/14)] font-bold text-gray-900 dark:text-white',
   toolbar: 'ms-auto flex flex-wrap items-center gap-1.5',
-  chip:
-    'inline-flex min-h-7 items-center gap-1.5 rounded-[7px] border border-gray-200 bg-white px-2.5 text-[length:calc(var(--dcf-font-size)*11.5/14)] text-gray-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-400',
   chipAction:
     'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-[7px] border border-gray-200 bg-white px-2.5 text-[length:calc(var(--dcf-font-size)*11.5/14)] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
   sources: 'flex flex-wrap gap-1.5',

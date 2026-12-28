@@ -13,6 +13,7 @@ import "../../../../src/backend/core/scoping/CredentialBindingService";
 import "../../../../src/backend/core/scoping/EffectiveBindingResolver";
 import "../../../../src/backend/core/scoping/IntegrationBindingService";
 import "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import "../../../../src/backend/core/studio/AgentProfileService";
 import "../../../../src/backend/core/task/TaskService";
 import "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import type { BoardService } from "../../../../src/backend/core/board/BoardService";
@@ -33,6 +34,7 @@ const SERVICE_KEYS = [
   "harness-board-sources",
   "harness-tasks",
   "harness-workspace-registry",
+  "harness-agent-profiles",
   // ModelService singletons bind a repository to the adapter current when the
   // first service using them is constructed, so they must be dropped per boot.
   "ProjectService",
@@ -40,6 +42,7 @@ const SERVICE_KEYS = [
   "IntegrationBindingService",
   "TaskService",
   "TaskDependencyService",
+  "AgentProfileService",
 ] as const;
 
 interface RegistryCache {

@@ -435,6 +435,98 @@ describe('HarnessBoardPage', () => {
     expect(harnessRoot(empty).querySelector('[data-testid="board-scope"]')).toBeNull();
   });
 
+  it('an older answer does not replace a newer one', () => {
+    const older = new Subject<BoardView>();
+    const newer = new Subject<BoardView>();
+    api.board.mockReturnValueOnce(older.asObservable()).mockReturnValueOnce(newer.asObservable());
+    const fixture = mount();
+    boardChanged();
+    fixture.detectChanges();
+
+    const newest = viewFor(taskView({ id: 't2', title: 'Newer task', status: 'todo' }));
+    const stale = viewFor(taskView({ id: 't1', title: 'Older task', status: 'todo' }));
+    newer.next(newest);
+    newer.complete();
+    older.next(stale);
+    older.complete();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.tasks().map((task) => task.id)).toEqual(['t2']);
+    fixture.destroy();
+
+    api = createFakeHarnessApi();
+    boardChanged = () => undefined;
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [HarnessBoardPage],
+      providers: [
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+      ],
+    });
+    const olderError = new Subject<BoardView>();
+    const newerAnswer = new Subject<BoardView>();
+    api.board.mockReturnValueOnce(olderError.asObservable()).mockReturnValueOnce(newerAnswer.asObservable());
+    const second = mount();
+    boardChanged();
+    second.detectChanges();
+
+    newerAnswer.next(newest);
+    newerAnswer.complete();
+    olderError.error({ status: 500, error: 'stale boom' });
+    second.detectChanges();
+
+    expect(second.componentInstance.error()).toBeNull();
+    expect(second.componentInstance.tasks().map((task) => task.id)).toEqual(['t2']);
+  });
+
+  it('offers the scope when only the second task has a project', () => {
+    const noProject = taskView({ id: 't1', title: 'No project', status: 'todo' });
+    const withProject = taskView({
+      id: 't2',
+      title: 'Second task',
+      status: 'todo',
+      projectId: 'project-2',
+    });
+    api.board.mockReturnValue(
+      of(boardView([boardColumn('todo', ['todo'], [noProject, withProject])]))
+    );
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+
+    expect(root.querySelector('[data-testid="board-scope"]')).not.toBeNull();
+    expect(fixture.componentInstance.knownProjectId()).toBe('project-2');
+  });
+
+  it('forgets the project of the workspace before', () => {
+    const withProject = taskView({
+      id: 't1',
+      title: 'Project task',
+      status: 'todo',
+      projectId: 'project-1',
+    });
+    api.board.mockReturnValue(of(viewFor(withProject)));
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+
+    pickDrawerOption(fixture, root, 'board-scope', 'harness.board.scope.project');
+    fixture.detectChanges();
+    expect(api.board).toHaveBeenLastCalledWith('project-1', null);
+
+    const pending = new Subject<BoardView>();
+    api.board.mockReturnValue(pending.asObservable());
+    fixture.componentRef.setInput('workspaceId', 'workspace-2');
+    fixture.detectChanges();
+
+    expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-2');
+    expect(fixture.componentInstance.scope()).toBe('workspace');
+    expect(fixture.componentInstance.knownProjectId()).toBeNull();
+    pending.next(viewFor(taskView({ id: 't2', title: 'Other', status: 'todo' })));
+    pending.complete();
+  });
+
   it('shows the needs of a card', () => {
     const waiting = taskView({
       id: 't1',
