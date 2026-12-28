@@ -83,7 +83,7 @@ describe("batch B7 standards and native elements", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(7);
+    expect(components.length).toBe(5);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");

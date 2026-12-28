@@ -75,7 +75,7 @@ describe("batch B16 standards", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(8);
+    expect(components.length).toBe(3);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");

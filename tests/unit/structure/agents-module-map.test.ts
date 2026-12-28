@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
-const UI_AREAS = ["agent/", "stories/", "testing/"];
+const UI_AREAS = ["stories/", "testing/"];
 
 /**
  * Read a repository-relative file as UTF-8.

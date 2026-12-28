@@ -108,8 +108,8 @@ describe("ui homes", () => {
   });
 
   it("src/ui holds only what belongs to no plugin", () => {
-    expect(readdirSync(join(ROOT, "src/ui")).sort()).toEqual(["agent", "stories", "testing"]);
-    for (const folder of ["agent", "stories", "testing"]) {
+    expect(readdirSync(join(ROOT, "src/ui")).sort()).toEqual(["stories", "testing"]);
+    for (const folder of ["stories", "testing"]) {
       expect(existsSync(join(ROOT, "src/ui", folder)), folder).toBe(true);
     }
   });

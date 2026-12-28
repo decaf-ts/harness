@@ -74,7 +74,7 @@ describe("batch B8 standards and native elements", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(6);
+    expect(components.length).toBe(1);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
