@@ -7,9 +7,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <style>
-      /* Dark is the default theme: paint the page dark before the stylesheets and Angular boot. */
-      html, body { background: var(--dcf-harness-bg, #18191a); color-scheme: dark; }
+      /* Dark is the default theme: paint the page dark before the stylesheets and Angular boot.
+         The palette class and the library stylesheet own `color-scheme`; body takes none of its own. */
+      html { background: var(--dcf-harness-bg, #ffffff); }
+      html.dcf-palette-dark { background: var(--dcf-harness-bg, #18191a); }
     </style>
+    <script>
+      // Paint the stored theme before the first frame: nothing stored is the dark default,
+      // `system` follows the operating system, and light or dark keep their choice.
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = localStorage.getItem("dcf-color-scheme");
+        } catch (error) {
+          stored = null;
+        }
+        var dark = true;
+        if (stored === "light") dark = false;
+        else if (stored === "dark") dark = true;
+        else if (stored === "system") {
+          dark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        }
+        root.classList.toggle("dcf-palette-dark", dark);
+      })();
+    </script>
     <script>
       globalThis.ENV = globalThis.ENV || { NODE_ENV: "development" };
       if (!globalThis.process) globalThis.process = { env: globalThis.ENV };

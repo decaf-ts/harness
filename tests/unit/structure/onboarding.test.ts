@@ -124,6 +124,19 @@ describe("onboarding structure", () => {
     }
   });
 
+  it("C58 the first paint follows the stored theme and leaves color-scheme to the palette class", () => {
+    const html = readFileSync(join(ROOT, "src/frontend/src/index.html"), "utf8");
+    // The root carries the dark class by default; body takes no color-scheme of its own.
+    expect(html).toContain('class="dcf-palette-dark');
+    expect(html).not.toMatch(/body[^{]*\{[^}]*color-scheme/i);
+    expect(html).not.toMatch(/\{\s*color-scheme:\s*dark/i);
+    // The palette class scopes the first-paint background; the script reads the stored choice before paint.
+    expect(html).toContain("html.dcf-palette-dark");
+    expect(html).toContain("dcf-color-scheme");
+    expect(html).toContain("prefers-color-scheme: dark");
+    expect(html).toMatch(/classList\.toggle\("dcf-palette-dark"/);
+  });
+
   it("C14 manifests of the onboarding", () => {
     const listed = pluginManifests().filter((plugin) => plugin.onboarding !== undefined);
     const information = listed.filter((plugin) => plugin.onboarding?.optional !== true).map((plugin) => plugin.id);
