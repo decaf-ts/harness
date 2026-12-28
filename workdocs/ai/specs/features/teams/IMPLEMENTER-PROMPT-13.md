@@ -56,7 +56,7 @@ Each cut leaves a row `status`, id `cut-<the same end of the id>`, `facts: { cut
 A main task of a lead has no `runId`: rules 3, 10 and 12 never fit it, and the leads come below. Everything else waits for a person, for an agent, or for the approval of the file of the checks (`checks` with `who: "person"`): leave it.
 
 **Then**, once, in this order:
-- **The leads.** `sessions.listSessions()`, the ones with `orchestration` that are not archived, or whose main task is open. The last `turn/start` has no `turn/end` → it was cut: the text above by `wake.ts`, in the queue of the wake of that conversation. Two in a row → its open main task goes to `blocked` as above; with no main task nothing is sent. This also holds for a lead cut before it divided the work.
+- **The leads.** `sessions.listSessions()`, the ones with `orchestration` that are not archived (`WorkspaceRegistry.isSessionArchived`), or whose main task is open. The last `turn/start` has no `turn/end` → it was cut: the text above by `wake.ts`, in the queue of the wake of that conversation. Two in a row → its open main task goes to `blocked` as above; with no main task nothing is sent. This also holds for a lead cut before it divided the work.
 - **The wakes.** `wake` for each requester with a notice `due`; an id already in the log only settles it (slice 5). A lead or an agent that was just continued is at work, and its wake waits for the end of the turn. Then item 9 of "The notice and the wake" of slice 5 for each lead that rests.
 - `next()` for each requester, and once for the tasks with none.
 There is no other limit of how many continue: they are the ones that worked before the stop, and `next()` counts them as running.
