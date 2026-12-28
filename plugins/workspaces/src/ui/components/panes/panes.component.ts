@@ -3,8 +3,9 @@
  * @description Split panes of the Workspace page: one or two conversations side by side.
  * @summary Draws the chat of each pane that does not rest, always in the same place of the template, so
  * opening or closing the other never makes it again. Alone, a pane is only wrappers without a box. With two
- * there are headings and a divider; without room for two the pane with the focus stays and its heading offers
- * the other. The pointer and the keyboard give a pane the focus on the capture phase.
+ * the region fills the positioned page (`inset-0`) with headings and a divider; without room for two the pane
+ * with the focus stays and its heading offers the other. The pointer and the keyboard give a pane the focus
+ * on the capture phase.
  */
 import { NgComponentOutlet, NgStyle } from '@angular/common';
 import {

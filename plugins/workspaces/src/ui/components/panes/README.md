@@ -9,7 +9,9 @@ wrapper is `display: contents`, or two side by side with a heading for each and 
   has room for two (721 px). The width is the one of the inner element: the host has no box and measures 0.
 - Until the region is measured each pane takes half. The least for each is 360 px.
 - The body of each pane is positioned (`relative`), so the absolutely placed chat fills its own pane alone; one pane
-  keeps the `contents` wrappers and the chat fills the page region as before.
+  keeps the `contents` wrappers and the chat fills the page region as before. With two panes the region itself is
+  `absolute inset-0` in the positioned page (`.dcf-page`): the library page wrappers between the card and the slot have
+  no height, so a `h-full` chain collapses to 0 and only the headings show.
 - The pointer and the keyboard give a pane the focus on the capture phase. The close-pane shortcut of Settings >
   Keyboard shortcuts (`Ctrl+Alt+W`, or Control+Command+W (⌃+⌘+W) on a Mac by default) closes the one with the focus, and the composer
   that stays takes the keyboard.

@@ -22,7 +22,9 @@ const TITLE = 'min-w-0 flex-1 truncate px-2 py-1 text-sm font-medium';
 
 export const harnessWorkspacesPanesTheme = {
   alone: 'contents',
-  root: 'flex h-full min-h-0 w-full min-w-0 bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
+  // The library page wrappers between the card and the slot have no height, so `h-full` collapses to 0:
+  // like the chat of a single pane, the region fills the positioned page (`.dcf-page`) through `inset-0`.
+  root: 'absolute inset-0 flex min-h-0 min-w-0 bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
   pane: 'flex min-h-0 min-w-0 basis-0 flex-col',
   heading: 'flex h-9 shrink-0 items-center gap-1 border-b border-[var(--dcf-harness-color-border)] px-2',
   titleFocused: `${TITLE} text-[var(--dcf-harness-fg)]`,
