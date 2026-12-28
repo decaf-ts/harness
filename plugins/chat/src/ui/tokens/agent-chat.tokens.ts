@@ -15,14 +15,7 @@ import type {
   FeedbackCategory,
 } from '@decaf-ts/harness/shared';
 import { GraphRunAgentChatTransport } from '../services/GraphRunAgentChatTransport';
-import { InMemoryAgentChatHistorySource } from '../services/InMemoryAgentChatHistorySource';
-import { InMemoryAgentKnowledgeBaseSource } from '../services/InMemoryAgentKnowledgeBaseSource';
-import type {
-  AgentChatHistorySource,
-  AgentChatKnowledgeBaseSource,
-  AgentChatStagedAttachment,
-  AgentChatTransport,
-} from '../../shared/types';
+import type { AgentChatStagedAttachment, AgentChatTransport } from '../../shared/types';
 
 /**
  * Root-provided transport used by {@link AgentChatService} to create, stream,
@@ -142,18 +135,3 @@ export interface AgentCommandTransport {
  */
 export const AGENT_COMMAND_TRANSPORT =
   new InjectionToken<AgentCommandTransport>('AGENT_COMMAND_TRANSPORT');
-
-/** Root-provided chat history data source; defaults to an empty in-memory store. */
-export const AGENT_CHAT_HISTORY_SOURCE = new InjectionToken<AgentChatHistorySource>('AGENT_CHAT_HISTORY_SOURCE', {
-  providedIn: 'root',
-  factory: () => new InMemoryAgentChatHistorySource(),
-});
-
-/** Root-provided knowledge-base data source; defaults to an empty in-memory store. */
-export const AGENT_CHAT_KNOWLEDGE_BASE_SOURCE = new InjectionToken<AgentChatKnowledgeBaseSource>(
-  'AGENT_CHAT_KNOWLEDGE_BASE_SOURCE',
-  {
-    providedIn: 'root',
-    factory: () => new InMemoryAgentKnowledgeBaseSource(),
-  }
-);
