@@ -12,7 +12,7 @@ import { DcfHarnessUsageScreensComponent } from "../components/screens/screens.c
  * @class UsageLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", 1, 1)
 @model()
 export class UsageLayoutModel extends HarnessLayoutModel {
   static ngxProviders = [DcfHarnessUsageScreensComponent];
