@@ -486,6 +486,41 @@ describe('DcfHarnessSidePanelTabsComponent external requests', () => {
     fixture.destroy();
   });
 
+  it('shows a file already open in its own pane again without moving it into the pane of the tree', async () => {
+    configure();
+    disposeExtraEntries.push(registerRightPanelEntry(entry()));
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const fixture = mount();
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
+    const strips = () =>
+      Array.from(element(fixture).querySelectorAll('[role="tablist"]')).map((strip) =>
+        Array.from(strip.querySelectorAll('[role="tab"] span.truncate')).map((tab) => tab.textContent?.trim())
+      );
+    store.panelWidth.set(640);
+    requestRightPanelEntry(SKILL_SOURCE_ID, {}, { key: 'tree', title: 'tree' });
+    TestBed.tick();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'b' }, { key: 'b.ts', title: 'b.ts' });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts', 'b.ts']]);
+    // A click on the tree tab makes the pane of the tree the active one again.
+    Array.from(element(fixture).querySelectorAll<HTMLElement>('[role="tab"]'))
+      .find((tab) => tab.textContent?.trim() === 'tree')
+      ?.click();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts', 'b.ts']]);
+    fixture.destroy();
+  });
+
   it('splits the pane where a tab is dropped', () => {
     Element.prototype.scrollIntoView ??= () => undefined;
     configure();

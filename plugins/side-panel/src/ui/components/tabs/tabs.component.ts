@@ -618,8 +618,9 @@ export class DcfHarnessSidePanelTabsComponent {
   /**
    * Opens a panel entry from the launcher or an external request: activates the existing tab of
    * that entry (updating its request data when supplied) and closes the launcher tab, or turns
-   * the launcher tab into the entry tab. An existing tab that shares its pane with others and a
-   * request with `side` asks to move it to the side; a tab already beside only receives the focus.
+   * the launcher tab into the entry tab. An existing tab that shares its pane with others and is
+   * in the pane focused when the request came is moved to the side when `side` is asked; a tab
+   * already in its own pane only receives the focus.
    */
   protected handleOpenEntry(
     entry: RightPanelEntry,
@@ -651,12 +652,16 @@ export class DcfHarnessSidePanelTabsComponent {
           )
         );
       }
+      const tree = keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id)));
+      const askedFrom = activeId ? leafOf(tree, activeId)?.id : undefined;
       this.handleActivate(existing.id);
       const launcher = this.tabs().find((tab) => tab.id === activeId && tab.entryId === null);
       if (launcher) this.handleClose(launcher.id);
       if (instance?.side) {
-        const own = leafOf(keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id))), existing.id);
-        if (own && own.tabs.length > 1) this.openSide(existing.id, instance.side, instance.minWidth);
+        const own = leafOf(tree, existing.id);
+        if (own && own.tabs.length > 1 && own.id === askedFrom) {
+          this.openSide(existing.id, instance.side, instance.minWidth);
+        }
       }
       this.scrollActiveIntoView();
       return;
