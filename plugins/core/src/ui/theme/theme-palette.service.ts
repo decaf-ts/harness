@@ -39,12 +39,12 @@ const blend = (color: string, amount: number, base: string): string =>
     })
     .join("")}`;
 
+const toLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const fromLinear = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
 /** WCAG relative luminance of a `#rrggbb` colour. */
 function luminance(hex: string): number {
-  const [r, g, b] = channels(hex).map((value) => {
-    const c = value / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
+  const [r, g, b] = channels(hex).map((value) => toLinear(value / 255));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
@@ -52,8 +52,47 @@ function luminance(hex: string): number {
 const textOn = (fill: string): string =>
   luminance(fill) > 0.179 ? "#000000" : "#ffffff";
 
-/** The colour, moved towards black or white only as far as it needs `ratio` on every surface. */
-function legible(color: string, surfaces: readonly string[], ratio: number): string {
+function toOklab(hex: string): number[] {
+  const [r, g, b] = channels(hex).map((value) => toLinear(value / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+/** What `color-mix(in oklab, color amount%, base)` draws, as `#rrggbb`. */
+function blendOklab(color: string, amount: number, base: string): string {
+  const under = toOklab(base);
+  const [L, a, b] = toOklab(color).map((value, at) => (value * amount) / 100 + under[at] * (1 - amount / 100));
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return `#${[
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+    .map((value) => Math.round(Math.min(1, Math.max(0, fromLinear(value))) * 255).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/** Share of the menu text the library mixes into the menu background for an entry at rest. */
+const MENU_RESTING_SHARE = 72;
+
+/**
+ * The colour, moved towards black or white only as far as it needs `ratio` on every surface.
+ * `seen` gives what is drawn of the colour on a surface, when it is not the colour itself.
+ */
+function legible(
+  color: string,
+  surfaces: readonly string[],
+  ratio: number,
+  seen: (hex: string, surface: string) => string = (hex) => hex
+): string {
   const target = channels(textOn(surfaces[0]));
   const from = channels(color);
   for (let step = 0; step <= 20; step += 1) {
@@ -65,7 +104,7 @@ function legible(color: string, surfaces: readonly string[], ratio: number): str
       )
       .join("")}`;
     const enough = surfaces.every((surface) => {
-      const [low, high] = [luminance(hex), luminance(surface)].sort((a, b) => a - b);
+      const [low, high] = [luminance(seen(hex, surface)), luminance(surface)].sort((a, b) => a - b);
       return (high + 0.05) / (low + 0.05) >= ratio;
     });
     if (enough) return hex;
@@ -106,6 +145,10 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
     [p.element, "bg-2 alias-code-bg"],
     [popover, "color-bg-elevated color-bg-settings-menu decaf-surface-alt"],
     [p.sidebar, "color-bg-sidebar"],
+    [
+      legible(p.text, [p.sidebar], 4.6, (hex, surface) => blendOklab(hex, MENU_RESTING_SHARE, surface)),
+      "color-menu-text",
+    ],
     [p.text, "fg alias-text-primary alias-code-text decaf-text-color card-foreground"],
     [p.muted, "fg-muted decaf-muted-color color-medium"],
     [mix(dark ? p.bg : p.text, dark ? 85 : 45), "alias-surface-scrim"],

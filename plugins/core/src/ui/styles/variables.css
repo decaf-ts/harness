@@ -114,7 +114,7 @@ body.dark {
 .dark,
 body.dark {
   --dcf-menu-background: var(--dcf-harness-color-bg-sidebar);
-  --dcf-menu-text: var(--dcf-harness-fg);
+  --dcf-menu-text: var(--dcf-harness-color-menu-text, var(--dcf-harness-fg));
 }
 
 /* ==========================================================================
