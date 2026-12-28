@@ -10,7 +10,7 @@ You work only in the worktree you were given, from its root. Lines were read on 
 
 ## Read first
 
-1. Skills: `workdocs/ai/skills/harness-settings/SKILL.md` with its references; `workdocs/ai/skills/harness-plugin/references/decorators.md`; `workdocs/ai/skills/harness-ui-components/SKILL.md`.
+1. Skills: `workdocs/ai/skills/harness-plugin/SKILL.md` with `references/decorators.md`; `workdocs/ai/skills/harness-settings/SKILL.md` with its references and the library documents it names; `workdocs/ai/skills/decaf-angular/SKILL.md`, `workdocs/ai/skills/decaf-angular-renderer/SKILL.md` and `workdocs/ai/skills/decaf-angular-testing/SKILL.md`; `workdocs/ai/skills/harness-ui-components/SKILL.md`.
 2. `src/backend/core/hierarchy/`: `models.ts`, `types.ts`, `AgentHierarchyService.ts` (`create` 281, `update` 393, `addNode` 511, `updateNode` 584, `resolve` 839, `view` 1180, `nodeView` 1203).
 3. `harness-plugin-sdk/src/shared/agents.ts`: the table `AGENTS_SETTINGS_LIMITS` and what reads it.
 4. `plugins/agents/src/shared/models/AgentsSettings.ts`, `plugins/agents/src/backend/settings.service.ts`, `plugins/agents/src/ui/handlers/settings.handler.ts`, `plugins/agents/src/ui/layout/AgentsLimitsModel.ts`.
@@ -31,9 +31,9 @@ You work only in the worktree you were given, from its root. Lines were read on 
 ```
 `AgentHierarchyNode`: `reviewerAgentId?: string` (`"reviewer_agent_id"`), `onFailure?: "requester" | "person"` (`"on_failure"`).
 
-The same names in `CreateAgentHierarchyRequest`, `UpdateAgentHierarchyRequest`, `AgentHierarchyView`, `UpdateAgentHierarchyNodeRequest`, `AddAgentHierarchyNodeRequest`, `AgentHierarchyNodeView`, `ResolvedAgentHierarchy` and `ResolvedAgentHierarchyNode`. In an update, `null` clears a field and an absent one keeps it. Answered only when stored.
+The same names in `CreateAgentHierarchyRequest`, `UpdateAgentHierarchyRequest`, `AgentHierarchyView`, `UpdateAgentHierarchyNodeRequest`, `AddAgentHierarchyNodeRequest`, `AgentHierarchyNodeView`, `ResolvedAgentHierarchy` and `ResolvedAgentHierarchyNode`. `AgentHierarchyNodeInput` (the places given while a team is created) takes the two fields of the place, in the server and in `plugins/core/src/ui/api/types.ts`; `create` validates and stores them as `addNode` does. In an update, `null` clears a field and an absent one keeps it. Answered only when stored.
 
-Validation, in the service: an unknown value, or a number out of its bounds → `HierarchyError` `400` with the name of the field. A reviewer must exist (`AgentProfileService.getStored`), else `400`. The reviewer of a place is never the agent of that place, else `400` "An agent cannot review its own work". A reviewer does not have to be in the tree.
+Validation, in the service: an unknown value, or a number out of its bounds → `HierarchyError` `400` with the name of the field. A reviewer must exist (`AgentProfileService.getStored`), else `400`. The reviewer of a place is never the agent of that place, else `400` "An agent cannot review its own work". A reviewer does not have to be in the tree. The reviewer of the **team** may be one of its agents: nothing is refused, and `reviewerOf` answers `undefined` for that agent alone when its place names no other, so its work goes to the person as in a team with no reviewer.
 
 New, the one place that says what holds:
 
@@ -61,7 +61,7 @@ export interface TeamRules {
 rulesOf(teamId: string, ...args): Promise<TeamRules>
 configureTeamDefaults(defaults: { reviewRounds: number; tasksAtOnce: number }): void
 ```
-`rulesOf` resolves the tree once with `resolve` and fills what is absent with the defaults of the settings (2 and 3 before anybody configures them).
+`rulesOf` resolves the tree once with `resolve` and fills what is absent: `reviewRounds` and `tasksAtOnce` with the defaults of the settings (2 and 3 before anybody configures them), `approveSubtasks` with `reviewer`, `approveMain` with `person`, `delivery` with `merge`, `rules` with an empty text, and `onFailureOf` with `requester`.
 
 ## Part 2: the defaults, one settings row
 
@@ -101,7 +101,7 @@ In `pane.component.html`, inside the section `hierarchy-team-details` (line 250)
 | Place: reviewer of this agent; what happens after 3 failures | `ngx-decaf-label` + `ngx-decaf-select`, twice | `hierarchy-root` |
 | Save, aligned to the right | the buttons that exist | `theme.saveRow`: if it is aligned to the left today, change it to `justify-end` |
 
-The drafts, the "dirty" state and the save stay in `teams.service.ts`: `saveMetadata` and `saveNode` send the new fields. The guard for changes not saved covers them (`teamDirty`, `nodeDirty`). An empty number means "the default", is stored as absent, and its placeholder is `agents.team.rules.default`.
+The drafts, the "dirty" state and the save stay in `teams.service.ts`: `saveMetadata` and `saveNode` send the new fields. The guard for changes not saved covers them (`teamDirty`, `nodeDirty`). An empty number means "the default" and its placeholder is `agents.team.rules.default`. In the update, a field the person emptied (a number, the reviewer, the rules, the failure of a place) is sent as `null`, so that the stored value goes away; a field he did not change is not sent.
 
 `plugins/core/src/ui/api/types.ts`: the fields in the views and requests of the hierarchies.
 
@@ -148,9 +148,9 @@ The keys `agents.settings.*` go beside `maxDepth` (line 132 of `en.json`).
 
 ## Tests first
 
-`tests/integration/core/studio/hierarchy.test.ts` (add): "keeps the rules of a team and of a place"; "null clears, absent keeps"; "refuses a reviewer that does not exist and one that reviews itself"; "a team of before reads with the defaults"; "the rules of a place win over the ones of the team"; "under and above follow the tree with three levels".
+`tests/integration/core/studio/hierarchy.test.ts` (add): "keeps the rules of a team and of a place"; "null clears, absent keeps"; "refuses a reviewer that does not exist and one that reviews itself"; "a team of before reads with the defaults"; "the rules of a place win over the ones of the team"; "under and above follow the tree with three levels"; "a team created with its places keeps their reviewer and failure"; "a reviewer of the team that is one of its agents has no reviewer for its own work".
 `tests/integration/server/agents-plugin.test.ts` (add): "the settings answer the new fields with their defaults"; "a switch, an option and a text are stored, and a wrong one is refused with its name"; "the new defaults reach the teams with no restart".
-`plugins/agents/src/ui/components/teams/pane.component.spec.ts` (add): "saves the rules of the team in one request"; "asks before leaving with a rule not saved"; "saves the reviewer of a place".
+`plugins/agents/src/ui/components/teams/pane.component.spec.ts` (add): "saves the rules of the team in one request"; "asks before leaving with a rule not saved"; "saves the reviewer of a place"; "a number emptied is sent as null".
 `plugins/agents/src/ui/layout/AgentsLayoutModel.spec.ts` (add): "draws the card of the tasks with its six fields". The handler: `plugins/agents/src/ui/handlers/settings.handler.spec.ts` (new): "sends a switch as true or false and a number as a number".
 
 ## Checks
@@ -160,12 +160,12 @@ npm run build:plugins   # the SDK and the agents plugin changed
 npx vitest run tests/integration/core/studio/hierarchy.test.ts tests/integration/server/agents-plugin.test.ts tests/integration/core/studio/agentic-run.test.ts   # all pass
 npm run test:frontend -- '../../../plugins/agents/src/ui/**/*.spec.ts'   # all pass
 npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tests/unit/structure/settings-number-required.test.ts tests/unit/structure/settings-manifests.test.ts tests/unit/structure/own-texts.test.ts   # all pass
-grep -nE '<(input|select|textarea|button)[ >]' plugins/agents/src/ui/components/teams/pane.component.html   # prints nothing
+grep -nE '<(input|select|textarea|button)[ >]' plugins/agents/src/ui/components/teams/pane.component.html   # prints nothing and exits 1; exit 0 is a failure
 ```
 
 ## Documentation in the same change
 
-`plugins/agents/README.md` and `AGENTS.md`; README of `components/teams`; `src/backend/core/AGENTS.md` (`hierarchy/`); door 6 to `STATE.md`; `PARITY.md`.
+`plugins/agents/README.md` and `plugins/agents/AGENTS.md`; README of `components/teams`; door 6 to `STATE.md`; `PARITY.md`. Do **not** change the root `AGENTS.md` nor `src/backend/core/AGENTS.md`: other slices write them at the same time. Write in the report the exact line for the `hierarchy/` entry of `src/backend/core/AGENTS.md`.
 
 ### Rules of a screen (all of them, always)
 

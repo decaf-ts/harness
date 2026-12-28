@@ -28,12 +28,12 @@ You work only in the worktree you were given, from its root. Lines were read on 
   placeInstructions?: string;
 ```
 
-`AgenticRunView` gains `content?: string` (the last text of the root agent) and `taskId?: string`.
+`AgenticRunView` gains `content?: string` (the last text of the root agent), `taskId?: string` and `turn: number`: 1 for the start, plus 1 for each `agentic/run-continue`. `turn` says which end a view speaks of, because every turn of a run has the same `runId`.
 
 **`AgenticRunService.start`**, only when `taskId` is given:
 - skip `loadHierarchy`; `rootRuntime = await this.profiles.runtimeForRun(rootAgentId, request.placeInstructions, ...args)`;
 - `createSession` gets also `origin: "agentic"`, `taskId`, and `parentSessionId` when there is one;
-- the state keeps `taskId`; `resolveChildren` answers `[]`;
+- the state keeps `taskId`, and the data of the event `agentic/run-start` has it too; `loadRun` reads it from there. `resolveChildren` answers `[]`;
 - in `runAgent` the options are `{ agentId, runId, taskId, signal, projectId?, systemPrompt }` and **not** `maxSteps`, `toolLimits`, `maxTokens` or `wrapClient`. The model of the agent goes as today. The usage of the turn (`turn.usage`) is added to `state.usage` with `addUsage`.
 
 Without `taskId` nothing changes: the tests that exist prove it.
@@ -44,7 +44,8 @@ Without `taskId` nothing changes: the tests that exist prove it.
 /** Another turn in the conversation of a run of a task that ended or was cut. */
 continueRun(runId: string, input: { prompt: string; messageId: string; source: { kind: "task"; taskId: string } }, ...args): Promise<AgenticRunView>
 ```
-- a run that is active → `AgenticRunError("...", "BUSY")`; add the code `BUSY` with status `409` in `errors.ts`;
+- one continuation of a run at a time: a private `Set<string>` of the run ids being continued. The test of the set and of the active map, and the entry in the set, are done before the first `await`; the id leaves the set when the turn is in the active map or the call failed. The message id is read from the log after that;
+- a run that is active, or in that set → `AgenticRunError("...", "BUSY")`; add the code `BUSY` with status `409` in `errors.ts`;
 - a run without `taskId` in its start event → `INVALID_REQUEST`;
 - rebuild the state from the session: `AgentProfileService.runtimeOfSession(session)`; append the durable event `agentic/run-continue` (`{ runId, startedAt }`), a new constant `AGENTIC_RUN_CONTINUE_EVENT` registered in `events.ts`; then run the turn with `{ content: prompt, id: messageId, message: { id: messageId, role: "user", content: prompt, source } }`; it returns at once, as `start` without `wait`;
 - when the message id is already in the log, run nothing and answer the present view.
@@ -95,14 +96,16 @@ approve(taskId: string, order: TaskOrder & { note?: string }, ...args): Promise<
 **One queue for each task.** `start`, `ended`, `failed`, `cancel`, `retry` and `approve` of the same task run one after the other: a private `Map<string, Promise<void>>` by task id, removed when it is empty. The reason: a short run can end before `start` stored its `runId`; its end waits in the queue, finds the `runId` stored, and is never taken for the end of an old run. So that nothing waits for itself:
 - the listener given to `onRunEnd` returns at once (`void this.follow(...)`), and `ended` enters the queue there;
 - `runs.start` and `runs.continueRun` are called without `wait`;
-- `next()` runs outside the queue of the task that ended, and each task it starts enters its own queue.
+- `next()` runs outside the queue of the task that ended, and each task it starts enters its own queue;
+- a rule that starts the same task from inside the queue (`retry`, and `move` to `in_progress`) calls the private `startNow`, which has no queue. Only the public methods enter the queue, and none awaits another public one of the same task;
+- `next()` has a queue of its own for each requester (the key is `requesterSessionId`, or an empty text): counting what runs, choosing, and waiting for the `claim` of each chosen task are one step in it, so two tasks that end together never start more than three.
 A server that stops between `claim` and the storing of `runId` leaves a task with a `holder` and no new run: slice 13 finds it. Do nothing for it here.
 
 Rules. Each one is one private method with that name:
 
-1. **`start`**: no `agentProfileId` → `TaskTransitionError` "Choose an agent first". Open needs → `TaskTransitionError` "Waits for: <titles>". It takes the task with `tasks.claim(id, { holder: <new id>, from: ["backlog", "todo", "blocked", "in_review"] })`; who loses gets the `409` and does nothing more. With no run yet: `runs.start({ taskId, rootAgentId, prompt, label: title, workspaceId, parentSessionId: requesterSessionId, projectId, approve })`. With a run: `runs.continueRun`. Then `settle` with `runId`, `sessionId`, `status: "in_progress"`. If the start throws: a `warning` in the thread with the reason, then
+1. **`start`**: no `agentProfileId` → `TaskTransitionError` "Choose an agent first". Open needs → `TaskTransitionError` "Waits for: <titles>". It takes the task with `tasks.claim(id, { holder: <new id>, from: ["backlog", "todo", "blocked", "in_review"] })`; who loses gets the `409` and does nothing more. With no run yet: `runs.start({ taskId, rootAgentId, prompt, label: title, workspaceId, parentSessionId: requesterSessionId, projectId, approve })`. With a run: `runs.continueRun`. With `force`: first cancel the run if it is active, `settle` with `holder`, `runId` and `sessionId` `null` (and `status: "todo"` when it was `in_progress`), and then start as with no run; the end of the old run is ignored, for it is not the present one. Then `settle` with `runId`, `sessionId`, `status: "in_progress"`. If the start throws: a `warning` in the thread with the reason, then
    - ordered by a person (`by: "person"`): `settle` back to the status it had, and throw, so that he sees it;
-   - ordered by the program or by an agent: `settle` to `blocked`, `waiting: { on: "person", who: "person", why: "It could not start: <reason>" }`, and do not throw. A task that failed to start never stays `todo` in silence.
+   - ordered by the program or by an agent: `settle` to `blocked`, `waiting: { on: "person", who: "person", why: "It could not start: <reason>" }`, and do not throw. A task that was in `backlog` is settled to `todo` first, because the table of transitions has no step from `backlog` to `blocked`. A task that failed to start never stays `todo` in silence.
 
    **The mode of the agent.** `AgenticRunService.start` already asks `approveAgentStart(mode, approve)`, which asks nothing without `approve`. A start by the program for a task **with** a `requesterSessionId` gives no `approve`: the conversation is a child, never wider than the one that asked. A start by the program for a task **without** one (its card was made by a person) gives `approve: async () => { throw new TaskTransitionError("This agent has a wider mode: start it yourself") }`, so an agent wider than the default waits for the person, by the rule above.
 2. **`promptOf`**: title, description, criteria as a list, needs that are done with their last status line, and then exactly:
@@ -112,7 +115,7 @@ Rules. Each one is one private method with that name:
    STATUS: BLOCKED - <who or what unblocks it, and why>
    STATUS: QUESTION - <what you need to know>
    ```
-3. **`ended(view)`** (from `onRunEnd`; ignores a run without `taskId`, and one that is not the present run of its task): store the text as `report` in the thread (id `report-<runId>-<number of continues>`), free the holder, and read the status line only when `view.status` is `done`:
+3. **`ended(view)`** (from `onRunEnd`; ignores a run without `taskId`, and one that is not the present run of its task). An end counts once: when the thread already has the row `report-<runId>-<view.turn>`, or `view.turn` is lower than the `turn` that `runs.get(runId)` answers now, do nothing. Else store the text as `report` in the thread with that id, free the holder, and read the status line only when `view.status` is `done`:
    - `done` → `in_review`, `waiting: { on: "person", who: "person", why: "Ready for approval" }`, `attempts: 0`;
    - `blocked` → `blocked`, `waiting: { on: "external", who: "person", why: reason }`;
    - `question` → `in_review`, `waiting: { on: "person", who: "person", why: reason }` (slice 12 makes it a real question);
@@ -122,10 +125,10 @@ Rules. Each one is one private method with that name:
    - `cancelled` while the server closes (`sessions.isClosing()`) → nothing: the task stays `in_progress` with its run, and slice 13 continues it;
    - any other `cancelled` (somebody stopped that conversation) → `blocked`, `waiting: { on: "person", who: "person", why: "Stopped from its conversation" }`. It is not a failure and is not tried again by itself.
 4. **`failed(task, why)`**: `attempts + 1`; below 3, `continueRun` with "The last run stopped: <why>. Check what is already done, do not repeat it, and go on."; at 3, `blocked` with `waiting: { on: "person", who: "person", why: "Failed 3 times: <why>" }`.
-5. **`next()`**: after a task became `done`: every task `todo`, with an agent, with at least one need and all of them `done`, is started by the program, by priority (critical first) and then the oldest, while less than 3 tasks of the same requester run (slice 5 reads the number from the team). A cancelled need: `settle` to `blocked`, `waiting: { on: "task", who: <id of the need>, why: "<title> was cancelled" }`. Never use `graph().order`: its edges point from the task to its need.
+5. **`next()`**: after a task became `done` or was cancelled: every task `todo`, with an agent, with at least one need and all of them `done`, is started by the program, by priority (critical first) and then the oldest, while less than 3 tasks of the same requester run (slice 5 reads the number from the team). A cancelled need: `settle` to `blocked`, `waiting: { on: "task", who: <id of the need>, why: "<title> was cancelled" }`. Never use `graph().order`: its edges point from the task to its need.
    A task **with no need** is started only by a person or by the lead (slice 5), never by `next()`.
 6. **`move`**: to `in_progress` → `start`; to `done` from `in_review` → `approve`; to `cancelled` → `cancel`; any other → `tasks.transition`.
-7. **`cancel`**: cancels the run (`runs.cancel`), then the open tasks below it, the deepest first. Nothing queued starts it again: a cancelled task is never claimed.
+7. **`cancel`**: cancels the run (`runs.cancel`), then the open tasks below it, the deepest first, and then `next()`, so that each task that needed a cancelled one becomes `blocked` as rule 5 says. Nothing queued starts it again: a cancelled task is never claimed.
 8. **`retry`**: only from `blocked` or `in_review` with no holder; `attempts: 0`, then `start`.
 9. **`approve`**: only from `in_review`; `tasks.transition(id, "done")`, a `status` row in the thread with who approved, then `next()`.
 
@@ -133,9 +136,9 @@ Work that follows a run is started with `void this.follow(...)`, which logs a fa
 
 Wire it in `src/backend/server/bootstrap.ts` right after the update sources: `Service.get<TaskFlowService>("harness-task-flow").initialize({...})`, undone with the others at close.
 
-**`TaskRoutingService`**: `TaskRoutingDependencies` gains `flow?: Pick<TaskFlowService, "start">`; `routeToAgent` with a flow: validate the agent as today, `tasks.setRoute` with the agent, then `flow.start`; answer the same `TaskRouteView`. `wait: true` keeps the old path. `src/backend/server/module.ts` (line 408) gives it `tryService("harness-task-flow")`.
+**`TaskRoutingService`**: `TaskRoutingDependencies` gains `flow?: Pick<TaskFlowService, "start">`; `routeToAgent` with a flow: validate the agent as today, `tasks.setRoute` with the agent, then `flow.start`; answer the same `TaskRouteView`. When the task had a workflow, another agent, or `force` was asked, `setRoute` gives `workflowId: null` and the start is made with `force: true`, so that the run of the old route is never continued as one of the agent. The same agent without `force` answers `linked`, as today. `wait: true` keeps the old path. `src/backend/server/module.ts` (line 408) gives it `tryService("harness-task-flow")`.
 
-**Routes**, `tasks.controller.ts`: `POST :id/start` `{ force? }`, `POST :id/cancel` `{ reason? }`, `POST :id/retry`, `POST :id/approve` `{ note? }`, each with `approve: personCheck(headers)` as `route` has; `POST :id/transition` calls `flow.move`. None in `device-routes.ts`; `transition` there stays, and a limited device that asks for `in_progress`, `done` or `cancelled` gets `403`: use `assertAgentsComputerOnly` of `plugins/agents/src/backend/contracts.ts` as the example of the test of the visitor, written in the controller with the same helpers (`remoteVisitorOf`, `remoteVisitorIsLimited` of `@decaf-ts/harness-plugin-sdk/shared`).
+**Routes**, `tasks.controller.ts`: `POST :id/start` `{ force? }`, `POST :id/cancel` `{ reason? }`, `POST :id/retry`, `POST :id/approve` `{ note? }`, each with `approve: personCheck(headers)` as `route` has; `POST :id/transition` calls `flow.move`. `PATCH :id` with a `status` different from the present one does the same: the controller calls `flow.move` for the status (with the test of the limited device below) and never gives `status` to `tasks.update`. None in `device-routes.ts`; `transition` there stays, and a limited device that asks for `in_progress`, `done` or `cancelled`, by `transition` or by `PATCH`, gets `403`: use `assertAgentsComputerOnly` of `plugins/agents/src/backend/contracts.ts` as the example of the test of the visitor, written in the controller with the same helpers (`remoteVisitorOf`, `remoteVisitorIsLimited` of `@decaf-ts/harness-plugin-sdk/shared`).
 
 ## Part 4: the board
 
@@ -151,7 +154,7 @@ Wire it in `src/backend/server/bootstrap.ts` right after the update sources: `Se
 `harness-board-page.component.ts`:
 - `transition(task, "in_progress")` asks `startTask`, with the same approval question as `submitRoute`; every other status asks `transitionTask` as today.
 - `NEXT_ACTIONS.in_review` uses `approveTask`; `blocked` uses `retryTask`; Cancel (`board-action-cancel`) shows in every open status.
-- A tool approval that waits: `TaskView` gets `approvalWaiting?: boolean`, filled by the controllers of the board and of the tasks from `InteractionService.answerable(task.sessionId)`; the card then shows `harness.board.waiting.approval`. The board is told when it changes: `BoardSource` also takes the `SseBridgeService` in its constructor and subscribes to `noticeStream()`, as `src/backend/server/updates/NoticeSource.ts` does (lines 19 and 38); it tells the board only for a notice whose `type` is `session-live`.
+- A tool approval that waits: `TaskView` gets `approvalWaiting?: boolean`, filled by the controllers of the board and of the tasks: true only when the task has a `sessionId` and `InteractionService.answerable(task.sessionId)` has one with `kind === "approval"` (with no `sessionId` that method answers the ones of every conversation, and it also answers questions); the card then shows `harness.board.waiting.approval`. The board is told when it changes: `BoardSource` also takes the `SseBridgeService` in its constructor and subscribes to `noticeStream()`, as `src/backend/server/updates/NoticeSource.ts` does (lines 19 and 38); it tells the board only for a notice whose `type` is `session-live`.
 
 | Key (`plugins/board/src/ui/i18n`) | en | pt |
 | --- | --- | --- |
@@ -178,14 +181,15 @@ Wire it in `src/backend/server/bootstrap.ts` right after the update sources: `Se
 ## Tests first
 
 `tests/unit/core/task/status-line.test.ts`: a table: done; blocked with reason; question; in bold; in backticks; lower case; a line after it (missing); no reason (missing); empty text (missing).
-`tests/integration/core/task/task-flow.test.ts` (new): real `TaskService` on RAM, a fake `runs` that records calls and ends a run when told. "starts once when asked twice at the same time"; "done goes to review with the report in the thread"; "blocked keeps the reason and who"; "asks once for the status line, then counts a failure"; "tries again twice and stops at the third failure"; "starts what waited when the last need is done, by priority and age, three at a time"; "a cancelled need blocks and names it"; "cancel stops the run and the open tasks below, and they never start again"; "the end of an older run changes nothing"; "a run that ends before `start` stored its id still finishes its task" (the fake ends the run inside `runs.start`, before it answers); "a start by the program that fails is blocked with the reason, and one by a person throws and goes back"; "the program does not start a card of a person whose agent is wider than the default"; "no agent and open needs are refused with their reason"; "a run stopped from its conversation waits for the person and is not tried again"; "a run cut by the closing server is left as it is".
-`tests/integration/core/studio/task-run.test.ts` (new; boot as `agentic-run.test.ts`): "a run of a task takes no limit of steps", with an agent whose mock answers call a tool 9 times; "its conversation has origin agentic, its task and its parent, and is not wider than it"; "continues in the same conversation, and the same message id runs once"; "the stream of a continued run ends at the last end"; "a cost row has the task"; "the stop of the parent leaves the conversation of a task running, and stops an ordinary subagent".
+`tests/integration/core/task/task-flow.test.ts` (new): real `TaskService` on RAM, a fake `runs` that records calls and ends a run when told. "starts once when asked twice at the same time"; "done goes to review with the report in the thread"; "blocked keeps the reason and who"; "asks once for the status line, then counts a failure"; "tries again twice and stops at the third failure"; "starts what waited when the last need is done, by priority and age, three at a time"; "a cancelled need blocks and names it"; "cancel stops the run and the open tasks below, and they never start again"; "the end of an older run changes nothing"; "the same end delivered twice counts once, also after a continue"; "retry does not wait for itself" (less than 2 s); "two needs that end together start three tasks and no more"; "a task of a workflow given to an agent starts a new run"; "a run that ends before `start` stored its id still finishes its task" (the fake ends the run inside `runs.start`, before it answers); "a start by the program that fails is blocked with the reason, and one by a person throws and goes back"; "the program does not start a card of a person whose agent is wider than the default"; "no agent and open needs are refused with their reason"; "a run stopped from its conversation waits for the person and is not tried again"; "a run cut by the closing server is left as it is".
+`tests/integration/core/studio/task-run.test.ts` (new; boot as `agentic-run.test.ts`): "a run of a task takes no limit of steps", with an agent whose mock answers call a tool 9 times; "its conversation has origin agentic, its task and its parent, and is not wider than it"; "continues in the same conversation, and the same message id runs once"; "two continues at the same time: one runs, the other gets 409"; "a run read again after a restart still has its task and its turn"; "the stream of a continued run ends at the last end"; "a cost row has the task"; "the stop of the parent leaves the conversation of a task running, and stops an ordinary subagent".
+`tests/integration/server/orchestration-board.test.ts` (exists; add): "a limited device cannot start, finish or cancel by transition nor by PATCH"; "a change of status by PATCH goes through the flow". Copy how `grep -rln "limited" tests/integration/server` signs a device in.
 `harness-board-page.component.spec.ts` (add): "dragging to In progress asks to start and shows the refusal"; "shows for whom a card waits"; "asks before cancelling".
 
 ## Checks
 
 ```bash
-npx vitest run tests/unit/core/task tests/integration/core/task tests/integration/core/studio tests/unit/core/agentic   # all pass, the ones that existed included
+npx vitest run tests/unit/core/task tests/integration/core/task tests/integration/core/studio tests/unit/core/agentic tests/integration/server/orchestration-board.test.ts   # all pass, the ones that existed included
 npm run test:frontend -- '../../../plugins/board/src/ui/**/*.spec.ts'   # all pass
 npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/plugin-links.test.ts tests/unit/structure/own-texts.test.ts tests/unit/structure/session-owners.test.ts   # all pass
 grep -rn "setInterval" src/backend/core/task   # prints nothing

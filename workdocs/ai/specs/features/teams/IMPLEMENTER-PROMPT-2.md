@@ -15,6 +15,18 @@ You work only in the worktree you were given, from its root. Lines were read on 
 3. The example to copy: `src/backend/core/team/TeamTaskService.ts`, `updateTask` (from line 283) for the revision and `enqueue` (line 927) for one change at a time.
 4. `workdocs/ai/artifacts/BUG-26-12-2026-12-two-requests-at-once-start-two-runs-of-o.md` (it may not be in your worktree; it says this): two calls of `route` for one task and one agent both see no `runId`, both start, and only the last run is kept.
 
+## Part 0: five corrections of slice 1, in one commit of their own, before anything else
+
+Commit: `DECAF-895 fix(board): errors kept, one answer at a time and the project of the workspace`.
+
+1. `src/backend/core/task/TaskService.ts`, `create`, the `catch` around `projects.get(projectId)`: swallow only a `HarnessError` with `code === 404` (an unknown project keeps the id that was given); throw every other error again.
+2. The same method, the `catch` around `getStored(agentProfileId)`: only a `HarnessError` with `code === 404` becomes `TaskRouteReferenceError`; throw every other error again.
+3. `plugins/board/src/ui/components/harness-board-page/harness-board-page.component.ts`, `load`: an old answer never replaces a newer one. Keep `private request = 0`; each `load` takes `const request = ++this.request`, and its answer and its error do nothing when `request !== this.request`.
+4. The same file, the project of the scope: while `scope()` is `workspace`, each answer sets `knownProjectId` to the first `projectId` found in **any** task shown, or `null` when none has one. While it is `project`, `knownProjectId` stays. When `workspaceId` changes, `scope` goes back to `workspace` and `knownProjectId` to `null` before the reading.
+5. The same folder, `theme.ts`: remove the slot `chip` and its line of documentation; nothing draws it.
+
+Tests, first: `task-service.test.ts` (add): "an error of the project store that is not 404 is not hidden", "an unknown agent is refused with 422 and another error passes as it is". `harness-board-page.component.spec.ts` (add): "an older answer does not replace a newer one" (two `Subject`s answered in the inverse order, for an answer and for an error), "offers the scope when only the second task has a project", "forgets the project of the workspace before". `orchestration-board.test.ts`: the test of the workspace filter also asserts the six columns and one `openNeeds` of 1.
+
 ## Literal shapes
 
 **`src/backend/core/task/types.ts`**
