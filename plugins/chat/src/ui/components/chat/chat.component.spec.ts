@@ -155,6 +155,25 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(chat.host.sendMessage).toHaveBeenCalledWith('hello', [], false);
   });
 
+  it('clears the composer after the first message of a new conversation gives it its id, and after the second', async () => {
+    chat.host.sessionId.set(null);
+    chat.service.sessionId = 'new-session';
+    chat.host.sendMessage.mockImplementation(async () => {
+      chat.host.sessionId.set('new-session');
+    });
+    chat.type('first message');
+    chat.key('Enter');
+    await chat.flush();
+    expect(chat.host.sendMessage).toHaveBeenLastCalledWith('first message', [], false);
+    expect(chat.textarea().value).toBe('');
+
+    chat.type('second message');
+    (root().querySelector('[data-action="send"] button') as HTMLButtonElement).click();
+    await chat.flush();
+    expect(chat.host.sendMessage).toHaveBeenLastCalledWith('second message', [], false);
+    expect(chat.textarea().value).toBe('');
+  });
+
   it('draws the page goal above the composer and delegates its verbs', async () => {
     expect(root().querySelector('[data-testid="workspace-goal-bar"]')).toBeNull();
     chat.host.goal.set({

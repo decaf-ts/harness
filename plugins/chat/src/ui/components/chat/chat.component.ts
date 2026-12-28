@@ -318,7 +318,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   /** Reference chips of the open conversation. */
   protected readonly references = computed(() =>
-    this.composerInsert.readReferences(this.host().sessionId() ?? "")
+    this.composerInsert.readReferences(this.openSessionId())
   );
   private readonly picker = viewChild(DcfHarnessChatAtFilePickerComponent);
   private readonly slashMenu = viewChild(DcfHarnessChatSlashCommandsComponent);
@@ -638,7 +638,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   }
   /** Removes one reference chip of the open conversation. */
   protected handleRemoveReference(writer: string): void {
-    const session = this.host().sessionId() ?? "";
+    const session = this.openSessionId();
     this.composerInsert.readReference(session, writer)?.remove?.();
     this.composerInsert.writeReference(session, null, writer);
     this.composer()?.focus();
@@ -654,7 +654,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       {
         busy: () => this.host().composerBusy(),
         attachments: () => this.attachments(),
-        sessionId: () => this.host().sessionId() ?? "",
+        sessionId: () => this.openSessionId(),
         readDraft: () => this.readDraft(),
         showDraft: (draft) => {
           this.showDraft(draft);
