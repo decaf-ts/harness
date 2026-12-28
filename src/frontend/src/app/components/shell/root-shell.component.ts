@@ -39,7 +39,7 @@ import {
   ShellModel,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HARNESS_SHORTCUTS, HarnessPreferencesService, shortcutDefaults } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_SHORTCUTS, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService, rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -502,7 +502,14 @@ export class RootShellComponent {
         id: 'app.expandPanel',
         title: 'shortcuts.actions.expandPanel',
         group: 'shortcuts.groups.general',
-        defaults: shortcutDefaults('BracketRight', ['primary', 'shift']),
+        defaults: {
+          'web:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] as const },
+          'desktop:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] as const },
+          'web:windows': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+          'desktop:windows': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+          'web:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+          'desktop:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+        },
       });
       destroyRef.onDestroy(dispose);
     }

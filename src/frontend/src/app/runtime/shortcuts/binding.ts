@@ -164,6 +164,7 @@ export function isWebBindingAllowed(
       { code: "Slash", modifiers: ["primary"] as const },
       { code: "Comma", modifiers: ["primary", "shift"] as const },
       { code: "Period", modifiers: ["primary", "shift"] as const },
+      { code: "BracketRight", modifiers: ["control", "shift"] as const },
     ].some(
       (candidate) =>
         bindingKey(binding) === bindingKey(normalizeBinding(candidate, platform)),

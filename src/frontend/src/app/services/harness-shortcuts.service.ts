@@ -41,6 +41,11 @@ interface ShortcutMeta {
   readonly keys?: readonly string[];
 }
 
+/** Characters a punctuation key can type on another physical layout. */
+const TYPED_KEY_CHARACTERS: Readonly<Record<string, readonly string[]>> = {
+  BracketRight: ["]", "}"],
+};
+
 /**
  * @description The one owner of what is in force for the keyboard shortcuts.
  * @class HarnessShortcutsService
@@ -186,6 +191,8 @@ export class HarnessShortcutsService implements HarnessShortcuts {
       return false;
     }
     if (binding.code === event.code) return true;
+    // A punctuation key can sit on another physical key on local layouts (ABNT2): accept the typed character.
+    if (TYPED_KEY_CHARACTERS[binding.code]?.includes(event.key)) return true;
     if (!event.code && binding.code.startsWith("Key")) {
       return binding.code.slice(3).toLowerCase() === event.key.toLowerCase();
     }

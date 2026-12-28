@@ -202,6 +202,8 @@ describe('RootShellComponent', () => {
               return () => undefined;
             },
             matches: shortcutMatches,
+            rows: () => [],
+            keysOf: () => [],
           },
         },
         {
