@@ -81,9 +81,7 @@ const activation = defineBundle({
     ctx.effect(gpu.attach(ctx.gpu, settings, health));
     const transcription = Service.get<VoiceTranscriptionService>("harness-voice-transcription");
     const stop = transcription.attach(settings, models, gpu);
-    ctx.effect(() => {
-      void stop();
-    });
+    ctx.effect(() => stop());
     const voice = Service.get<VoiceService>("harness-voice");
     voice.describeWith((row, locale) => transcription.describe(row, locale));
     voice.attach(settings);

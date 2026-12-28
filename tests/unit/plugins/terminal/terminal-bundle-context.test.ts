@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
 import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { TerminalPtyService } from "../../../../plugins/terminal/src/backend/pty/TerminalPtyService";
 import { UpdateSourceService } from "../../../../src/backend/core/updates/UpdateSourceService";
 import { commandEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import {
@@ -80,6 +81,40 @@ describe("terminal bundle under the capabilities of its manifest", () => {
     expect(user).toHaveProperty("FAKE_PROVIDER_API_KEY", "fake-provider-key");
     expect(user).not.toHaveProperty("HARNESS__X");
     await live.dispose();
+  });
+
+  it("waits for the terminal and pty disposers when the plugin unwinds", async () => {
+    let releasePty!: () => void;
+    let releaseLive!: () => void;
+    const ptyGate = new Promise<void>((resolve) => (releasePty = resolve));
+    const liveGate = new Promise<void>((resolve) => (releaseLive = resolve));
+    const ptySpy = vi
+      .spyOn(TerminalPtyService.prototype, "dispose")
+      .mockImplementation(() => ptyGate);
+    const liveSpy = vi
+      .spyOn(TerminalLiveService.prototype, "dispose")
+      .mockImplementation(() => liveGate);
+    await terminalBundle.register(
+      restricted(manifest.capabilities) as unknown as TerminalBundleContext
+    );
+    const collected = effects.splice(0);
+    const results = collected.reverse().map((dispose) => dispose());
+    expect(ptySpy).toHaveBeenCalled();
+    expect(liveSpy).toHaveBeenCalled();
+    let settled = false;
+    const unwind = Promise.all(results).then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    releasePty();
+    releaseLive();
+    await unwind;
+    expect(settled).toBe(true);
+    ptySpy.mockRestore();
+    liveSpy.mockRestore();
+    resetTerminalServices();
   });
 
   it("does not open the LLM core to the terminal plugin", () => {

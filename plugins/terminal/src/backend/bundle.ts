@@ -103,9 +103,7 @@ export const terminalBundle: TerminalHarnessBundle = {
       ctx.effect(ctx.registerController(TerminalController));
     }
     const pty = Service.get<TerminalPtyService>("harness-terminal-pty");
-    ctx.effect(() => {
-      void pty.dispose();
-    });
+    ctx.effect(() => pty.dispose());
     const live = Service.get<TerminalLiveService>("harness-terminal-live");
     // Without the builders a terminal gets no variable of the server.
     if (ctx.commandEnvironment) {
@@ -149,9 +147,7 @@ export const terminalBundle: TerminalHarnessBundle = {
         syncAgentTools(next.agentTools);
       })
     );
-    ctx.effect(() => {
-      void live.dispose();
-    });
+    ctx.effect(() => live.dispose());
     // After the service, so it leaves first: the pages hear that the stream is gone, not that it ended.
     if (settings.surface.enabled) {
       const updates = Service.get<Service & { register(source: TerminalSource): () => void }>(

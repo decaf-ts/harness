@@ -653,9 +653,7 @@ export const baseBundle: HarnessBundle = {
         ctx.context
       )
     );
-    ctx.effect(() => {
-      void sandbox.dispose();
-    });
+    ctx.effect(() => sandbox.dispose());
 
     const { ProcessManager } = await import("@decaf-ts/integrations");
     const processes = new ProcessManager();
@@ -739,12 +737,8 @@ export const baseBundle: HarnessBundle = {
         ctx.context
       )
     );
-    ctx.effect(() => {
-      void pty.dispose();
-    });
-    ctx.effect(() => {
-      void shell.dispose();
-    });
+    ctx.effect(() => pty.dispose());
+    ctx.effect(() => shell.dispose());
     const workspaceRootUsable = await isUsableWorkspaceRoot(workspaceRoot);
     const fsLimits = settings.tools.fs;
     const fsToolConfig = {
@@ -1129,19 +1123,18 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const indexLimit = workspaceIndexSetting(
       "HARNESS__WORKSPACES__INDEX_LIMIT"
     );
-    await workspaces.initialize(
-      { bus: ctx.bus, sessions: ctx.sessions },
-      {
-        alias: ctx.sessions.adapterAlias,
-        allowedRoots: resolveWorkspaceAllowedRoots(workspaceRoot),
-        ...(indexConcurrency === undefined ? {} : { indexConcurrency }),
-        ...(indexLimit === undefined ? {} : { indexLimit }),
-      },
-      ctx.context
+    ctx.effect(
+      await workspaces.initialize(
+        { bus: ctx.bus, sessions: ctx.sessions },
+        {
+          alias: ctx.sessions.adapterAlias,
+          allowedRoots: resolveWorkspaceAllowedRoots(workspaceRoot),
+          ...(indexConcurrency === undefined ? {} : { indexConcurrency }),
+          ...(indexLimit === undefined ? {} : { indexLimit }),
+        },
+        ctx.context
+      )
     );
-    ctx.effect(() => {
-      void workspaces.dispose();
-    });
     await Service.get<SessionDeletionService>(
       "harness-session-deletion"
     ).finishCutDeletions(ctx.context);

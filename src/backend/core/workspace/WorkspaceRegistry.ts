@@ -273,7 +273,7 @@ export class WorkspaceRegistry extends Service {
     deps: WorkspaceRegistryDependencies = {},
     config: WorkspaceRegistryConfig = {},
     ...args: MaybeContextualArg<any>
-  ): Promise<() => void> {
+  ): Promise<() => Promise<void>> {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.deps = { ...this.deps, ...deps };
     this.config = { ...this.config, ...config };
@@ -287,9 +287,7 @@ export class WorkspaceRegistry extends Service {
     await this.ensureReady();
     this.ensureIndexStarted();
     log.debug(`Workspace registry ready on adapter "${this.adapterAlias ?? "none"}"`);
-    return () => {
-      void this.dispose();
-    };
+    return () => this.dispose();
   }
 
   /**

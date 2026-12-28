@@ -105,9 +105,7 @@ export const sessionAutoResumeBundle = {
         { description: "Removes the recovery marker of a deleted conversation." }
       )
     );
-    ctx.effect(() => {
-      void service.stop();
-    });
+    ctx.effect(() => service.stop());
 
     try {
       await service.start(ctx.context);

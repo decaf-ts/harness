@@ -72,9 +72,7 @@ export const officeBundle: OfficeHarnessBundle = {
       maxBytes: config.limits.maxOutputStoreBytes,
     });
     await outputStore.initialize();
-    ctx.effect(() => {
-      void outputStore.dispose();
-    });
+    ctx.effect(() => outputStore.dispose());
 
     const runner = config.sandbox.enabled
       ? createOfficeSandboxRunner({
