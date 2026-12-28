@@ -31,7 +31,7 @@
           [switcher]="true"
           [(checked)]="shown"
           [disabled]="info.busy()"
-          [ariaLabel]="'remote.info.switch' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('remote.info.switch' | translate) }"
           data-testid="remote-info-switch"
           (changeEvent)="handleToggle($event)"
         ></ngx-decaf-checkbox>

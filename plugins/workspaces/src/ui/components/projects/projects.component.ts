@@ -29,6 +29,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
+  HarnessInnerAriaDirective,
   HarnessUiApi,
   harnessErrorMessage,
   isPluginActive,
@@ -83,6 +84,7 @@ function cutPath(path: string): string {
     DcfHarnessModalComponent,
     DcfHarnessMenuComponent,
     DcfHarnessNewWorkspaceDialogComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./projects.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

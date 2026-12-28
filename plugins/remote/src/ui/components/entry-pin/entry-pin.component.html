@@ -16,7 +16,7 @@
         [switcher]="true"
         [(checked)]="shown"
         [disabled]="switching()"
-        [ariaLabel]="'remote.entryPin.title' | translate"
+        [harnessInnerAria]="{ 'aria-label': ('remote.entryPin.title' | translate) }"
         data-testid="remote-entry-pin-switch"
         (changeEvent)="toggle($event)"
       />

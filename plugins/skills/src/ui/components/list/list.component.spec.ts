@@ -209,6 +209,8 @@ describe("DcfHarnessSkillsListComponent", () => {
 
     await view.click(view.all("skills-group-toggle")[0]);
     expect(view.all("skills-candidate")).toHaveLength(2);
+    expect(view.all("skills-group-check")[0].querySelector("input")!.getAttribute("aria-label")).toContain("Select all");
+    expect(view.all("skills-candidate")[1].querySelector("input")!.getAttribute("aria-label")).toBe("two");
     expect(view.all("skills-candidate")[1].textContent).toContain(
       "A folder with this name already exists"
     );

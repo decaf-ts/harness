@@ -12,7 +12,7 @@
         [clearInput]="false"
         [className]="theme.input"
         data-testid="hooks-file"
-        [ariaLabel]="'settings.hooks.manage.settingsFile' | translate"
+        [placeholder]="'settings.hooks.manage.settingsFile'"
         [options]="fileOptions"
         [value]="file()"
         (changeEvent)="selectFile($event)"

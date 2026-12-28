@@ -3,7 +3,7 @@
     <ngx-decaf-input
       type="search"
       [name]="uid() + '-search'"
-      [ariaLabel]="'harness.workspaces.projects.search' | translate"
+      [harnessInnerAria]="{ 'aria-label': ('harness.workspaces.projects.search' | translate) }"
       [placeholder]="'harness.workspaces.projects.search' | translate"
       [className]="theme.search"
       [value]="search()"

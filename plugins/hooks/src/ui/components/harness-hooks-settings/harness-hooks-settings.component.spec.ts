@@ -89,6 +89,14 @@ async function mount(transport = makeTransport()) {
 }
 
 describe("DcfHarnessHooksSettingsComponent", () => {
+  it("names the project settings file select for a screen reader", async () => {
+    const view = await mount();
+    view.fixture.componentInstance.workspaceId.set("/tmp/demo");
+    await view.settle();
+    const select = view.q("hooks-file")!;
+    expect(select.querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("Settings file");
+  });
+
   afterEach(() => {
     for (const fixture of fixtures.splice(0)) fixture.destroy();
   });

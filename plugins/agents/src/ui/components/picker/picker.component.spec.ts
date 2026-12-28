@@ -130,6 +130,7 @@ describe("the tools and skills windows", () => {
     await tick("gone_tool");
     // The search filters the long list.
     const search = byId("agents-picker-search")!.querySelector<HTMLInputElement>("input")!;
+    expect(search.getAttribute("aria-label")).toBe("Search tools");
     search.value = "shell";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();

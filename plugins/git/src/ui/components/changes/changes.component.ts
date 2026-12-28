@@ -30,6 +30,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type {
   GitGraphEntry,
   GitLogEntry,
@@ -145,6 +146,7 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
     DcfHarnessGitCommitRowsComponent,
     DcfHarnessGitDiffComponent,
     DcfHarnessGitSessionComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./changes.component.html",
   styleUrl: "./changes.component.scss",

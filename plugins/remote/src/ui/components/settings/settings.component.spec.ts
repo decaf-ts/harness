@@ -66,4 +66,16 @@ describe("DcfHarnessRemoteSettingsComponent", () => {
     expect(quick.root.querySelector('[data-testid="remote-setting-tunnel"]')!.textContent).not.toContain("no account");
     expect(quick.root.querySelector('[data-testid="remote-tunnel-help"]')!.textContent).toContain("No account");
   });
+
+  it("names each select, field and switch for a screen reader", async () => {
+    const named = await draw({ way: "cloudflare", tunnel: "named" }, { way: "cloudflare", tunnel: "named", access: "limited" });
+    await named.until(() => expect(named.root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull());
+    expect(named.root.querySelector('[data-testid="remote-setting-access"] [role="combobox"]')!.getAttribute("aria-label")).toBe("Device access");
+    expect(named.root.querySelector('[data-testid="remote-setting-way"] [role="combobox"]')!.getAttribute("aria-label")).toBe("Way");
+    expect(named.root.querySelector('[data-testid="remote-setting-tunnel"] [role="combobox"]')!.getAttribute("aria-label")).toBe("Tunnel");
+    expect(named.root.querySelector('[data-testid="remote-setting-hostname"] input')!.getAttribute("aria-label")).toBe("Domain");
+    expect(named.root.querySelector('[data-testid="remote-setting-port"] input')!.getAttribute("aria-label")).toBe("Port");
+    expect(named.root.querySelector('[data-testid="remote-setting-restore"] input')!.getAttribute("aria-label")).toBe("Open again when the server starts");
+    expect(named.root.querySelector('[data-testid="remote-setting-terminal"] input')!.getAttribute("aria-label")).toBe("Terminal on devices");
+  });
 });

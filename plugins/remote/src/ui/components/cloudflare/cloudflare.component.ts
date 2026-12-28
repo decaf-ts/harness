@@ -5,6 +5,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
 import { DcfButtonComponent, DcfInputFieldComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { RemoteState } from "../../../shared/contracts";
 import { remoteCloudflareTheme } from "./theme";
 import type { RemoteSettings } from "../../../shared/models/RemoteSettings";
@@ -24,6 +25,7 @@ import {
     DcfTranslatePipe,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./cloudflare.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

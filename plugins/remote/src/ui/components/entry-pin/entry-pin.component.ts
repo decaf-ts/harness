@@ -24,7 +24,7 @@ import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { RemoteState } from "../../../shared/contracts";
 import { switchPosition } from "../../helpers/switch";
 import { remoteEntryPinTheme } from "./theme";
@@ -50,6 +50,7 @@ const PIN_PATTERN = /^\d{4,12}$/;
     DcfHarnessPinComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./entry-pin.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

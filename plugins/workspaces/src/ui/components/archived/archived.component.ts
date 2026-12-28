@@ -37,6 +37,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
+  HarnessInnerAriaDirective,
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
@@ -108,6 +109,7 @@ function rowOf(session: IHarnessSessionListSession): IHarnessSessionRow {
     DcfTranslatePipe,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessWorkspacesDeleteDialogComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./archived.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

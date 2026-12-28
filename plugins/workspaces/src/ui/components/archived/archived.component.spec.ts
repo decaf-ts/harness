@@ -112,6 +112,7 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
   it("searches by title and filters by workspace", async () => {
     await vi.waitFor(() => expect(byTestId("archived-group-ws-1")).not.toBeNull());
     const search = byTestId("archived-search")!.querySelector("input")!;
+    expect(search.getAttribute("aria-label")).toBe("harness.workspaces.archived.search");
     search.value = "beta";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();

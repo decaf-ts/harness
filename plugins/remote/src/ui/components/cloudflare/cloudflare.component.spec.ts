@@ -71,6 +71,7 @@ describe("DcfHarnessRemoteCloudflareComponent", () => {
     const { fixture, root, transport } = build();
     const input = root.querySelector<HTMLInputElement>('input[name="remote-tunnel-token"]')!;
     expect(input).not.toBeNull();
+    expect(input.getAttribute("aria-label")).toBe("Tunnel token");
     expect(input.type).toBe("password");
     input.value = "tunnel-token-value";
     input.dispatchEvent(new Event("input", { bubbles: true }));

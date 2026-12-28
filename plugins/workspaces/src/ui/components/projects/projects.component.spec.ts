@@ -95,6 +95,7 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
 
   it("searches by name or folder and orders by name", async () => {
     const search = byTestId("projects-search")!.querySelector("input")!;
+    expect(search.getAttribute("aria-label")).toBe("harness.workspaces.projects.search");
     search.value = "beta";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();

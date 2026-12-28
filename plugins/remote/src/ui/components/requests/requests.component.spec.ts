@@ -3,9 +3,10 @@
  * @summary The requests to enter, or the empty line.
  */
 import { TestBed } from "@angular/core/testing";
-import { provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import en from "../../i18n/en.json";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
 import { DcfHarnessRemoteRequestsComponent } from "./requests.component";
 
@@ -22,6 +23,8 @@ async function draw(state: Record<string, unknown>) {
     imports: [DcfHarnessRemoteRequestsComponent],
     providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) }), { provide: REMOTE_TRANSPORT, useValue: transport }],
   });
+  TestBed.inject(TranslateService).setTranslation("en", en);
+  TestBed.inject(TranslateService).use("en");
   const fixture = TestBed.createComponent(DcfHarnessRemoteRequestsComponent);
   const root: HTMLElement = fixture.nativeElement;
   const until = (check: () => void) =>
@@ -36,5 +39,14 @@ describe("DcfHarnessRemoteRequestsComponent", () => {
   it("says that no request is waiting", async () => {
     const { root, until } = await draw({});
     await until(() => expect(root.querySelector("[data-testid=remote-no-requests]")).not.toBeNull());
+  });
+
+  it("names the phone code field for a screen reader", async () => {
+    const { root, until } = await draw({
+      way: "cloudflare",
+      requests: [{ id: "r1", label: "Phone", address: null, code: "ABC", createdAt: 1, expiresAt: 2, timeLeftMs: 1000 }],
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-request-phone-code"] input')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-request-phone-code"] input')!.getAttribute("aria-label")).toBe("Code shown on the phone");
   });
 });

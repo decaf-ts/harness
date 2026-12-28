@@ -164,6 +164,7 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
       const view = setup(state);
       await view.until(() => expect(view.text()).toContain(label));
       expect(view.root.querySelector('[data-testid="remote-info-switch"]')).not.toBeNull();
+      expect(view.control().getAttribute("aria-label")).toBe("Turn remote control on or off");
       const link = view.root.querySelector<HTMLAnchorElement>('a[data-testid="remote-info-state"]');
       if (state.status === "on" || state.status === "missing" || state.status === "failed") {
         expect(link).not.toBeNull();

@@ -171,11 +171,9 @@
           <ngx-decaf-checkbox
             [for]="uid() + '-group-' + group.id"
             [name]="'group-' + group.id"
-            [ariaLabel]="
-              ('settings.skills.harness.' + group.id | translate) +
+            [harnessInnerAria]="{ 'aria-label': (('settings.skills.harness.' + group.id | translate) +
               ' · ' +
-              ('settings.skills.selectAll' | translate)
-            "
+              ('settings.skills.selectAll' | translate)) }"
             [className]="theme.toggle"
             [checked]="groupChecked(group)"
             [disabled]="!importablePaths(group).length"
@@ -229,7 +227,7 @@
                 <ngx-decaf-checkbox
                   [for]="uid() + '-' + group.id + '-' + $index"
                   [name]="candidate.path"
-                  [ariaLabel]="candidate.name"
+                  [harnessInnerAria]="{ 'aria-label': candidate.name }"
                   [className]="theme.toggle"
                   [checked]="selected().has(candidate.path)"
                   [disabled]="!candidate.importable"

@@ -62,6 +62,7 @@ describe("DcfHarnessRemoteEntryPinComponent", () => {
   it("turns on only with two equal PINs", async () => {
     const { fixture, root, transport, changed, switchInput, type, click } = build();
     expect(root.textContent).toContain("At least 4 digits");
+    expect(switchInput().getAttribute("aria-label")).toBe("Entry PIN");
     expect(root.querySelector('[data-testid="remote-entry-pin-change"]')).toBeNull();
     switchInput().click();
     fixture.detectChanges();

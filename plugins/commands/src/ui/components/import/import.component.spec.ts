@@ -125,6 +125,7 @@ describe("DcfHarnessCommandsImportComponent", () => {
     const transport = await mount();
     await click(toggle("claude-code"));
     const mode = byId("commands-import-mode")!;
+    expect(mode.querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("Import mode");
     await click(mode.querySelector<HTMLElement>('[role="combobox"]')!);
     await click(all('[role="option"]').find((option) => option.textContent!.trim() === "Symlink")!);
     await click(byId("commands-select-all")!);

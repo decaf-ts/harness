@@ -39,7 +39,11 @@ import {
   DcfHarnessSettingsRowsComponent,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessSettingsItemTheme, IHarnessSettingsRowsTheme } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessConfirmService,
+  DcfHarnessModalComponent,
+  HarnessInnerAriaDirective,
+} from "@decaf-ts/harness-core/ui/common";
 import type { AgentToolsMode } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { textOf } from "../../helpers/values";
@@ -76,6 +80,7 @@ interface PickerRow {
     DcfSpinnerComponent,
     DcfTranslatePipe,
     SlicePipe,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./picker.component.html",
   styleUrl: "./picker.component.scss",

@@ -12,7 +12,7 @@
         [translatable]="true"
         [required]="true"
         [clearInput]="false"
-        [ariaLabel]="'remote.panel.access' | translate"
+        [placeholder]="'remote.panel.access'"
         data-testid="remote-setting-access"
         (changeEvent)="page.save('access', inputValue($event))"
       />
@@ -29,7 +29,7 @@
         [translatable]="false"
         [required]="true"
         [clearInput]="false"
-        [ariaLabel]="'remote.panel.way' | translate"
+        [placeholder]="'remote.panel.way'"
         data-testid="remote-setting-way"
         (changeEvent)="page.save('way', inputValue($event))"
       />
@@ -51,7 +51,7 @@
           [translatable]="true"
           [required]="true"
           [clearInput]="false"
-          [ariaLabel]="'remote.panel.tunnel' | translate"
+          [placeholder]="'remote.panel.tunnel'"
           data-testid="remote-setting-tunnel"
           (changeEvent)="page.save('tunnel', inputValue($event))"
         />
@@ -67,7 +67,7 @@
               name="remote-hostname"
               type="text"
               [value]="form.hostname ?? ''"
-              [ariaLabel]="'remote.panel.hostname' | translate"
+              [harnessInnerAria]="{ 'aria-label': ('remote.panel.hostname' | translate) }"
               data-testid="remote-setting-hostname"
               (inputEvent)="page.edit('hostname', inputValue($event))"
             />
@@ -85,7 +85,7 @@
           name="remote-port"
           type="number"
           [value]="form.port ?? 3085"
-          [ariaLabel]="'remote.panel.port' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('remote.panel.port' | translate) }"
           data-testid="remote-setting-port"
           (inputEvent)="page.edit('port', +inputValue($event))"
         />
@@ -102,7 +102,7 @@
           [switcher]="true"
           [(checked)]="restoreShown"
           [disabled]="page.busy()"
-          [ariaLabel]="'remote.panel.restore' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('remote.panel.restore' | translate) }"
           data-testid="remote-setting-restore"
           (changeEvent)="toggle('restore', $event)"
         />
@@ -119,7 +119,7 @@
           [switcher]="true"
           [(checked)]="terminalShown"
           [disabled]="page.busy()"
-          [ariaLabel]="'remote.panel.terminal' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('remote.panel.terminal' | translate) }"
           data-testid="remote-setting-terminal"
           (changeEvent)="toggle('terminal', $event)"
         />
