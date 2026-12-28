@@ -251,7 +251,34 @@ function requireDependency<T>(
  * ```
  */
 export class TaskRoutingService {
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+
   constructor(private readonly deps: TaskRoutingDependencies) {}
+
+  /**
+   * @description Run one agent route at a time for a task.
+   * @summary A second call waits for the first, then reads the task again.
+   * @param {string} taskId - the task being routed.
+   * @param {function(): Promise<T>} run - the route step.
+   * @returns {Promise<T>} the result of the step.
+   * @private
+   */
+  private serializeTask<T>(
+    taskId: string,
+    run: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.inFlight.get(taskId) ?? Promise.resolve();
+    const result = previous.then(run, run);
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    this.inFlight.set(taskId, tail);
+    void tail.finally(() => {
+      if (this.inFlight.get(taskId) === tail) this.inFlight.delete(taskId);
+    });
+    return result;
+  }
 
   /**
    * @description Route a task to an agent, workflow, or chat.
@@ -347,72 +374,75 @@ export class TaskRoutingService {
     request: RouteTaskRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskRouteView> {
-    const agentProfileId = requiredText(
-      request.agentProfileId,
-      "agentProfileId",
-      120
-    );
-    const profiles = requireDependency(this.deps.profiles, "agent profile");
-    const agentic = requireDependency(this.deps.agentic, "agentic run");
-    try {
-      await profiles.runtimeOf(agentProfileId, undefined, undefined, ...args);
-    } catch (error: unknown) {
-      if (error instanceof HarnessError) {
-        if (error.code === 404) {
-          throw new TaskRouteReferenceError(
-            `Agent profile "${agentProfileId}" was not found`
-          );
-        }
-        throw error;
-      }
-      throw new TaskRouteReferenceError(
-        `Agent profile "${agentProfileId}" was not found`
+    return this.serializeTask(task.id, async () => {
+      const current = await this.deps.tasks.get(task.id, ...args);
+      const agentProfileId = requiredText(
+        request.agentProfileId,
+        "agentProfileId",
+        120
       );
-    }
-    if (
-      !request.force &&
-      task.agentProfileId === agentProfileId &&
-      task.runId
-    ) {
-      const runStatus = await this.runStatus("agent", task, ...args);
-      return this.view(task, "agent", "linked", {
+      const profiles = requireDependency(this.deps.profiles, "agent profile");
+      const agentic = requireDependency(this.deps.agentic, "agentic run");
+      try {
+        await profiles.runtimeOf(agentProfileId, undefined, undefined, ...args);
+      } catch (error: unknown) {
+        if (error instanceof HarnessError) {
+          if (error.code === 404) {
+            throw new TaskRouteReferenceError(
+              `Agent profile "${agentProfileId}" was not found`
+            );
+          }
+          throw error;
+        }
+        throw new TaskRouteReferenceError(
+          `Agent profile "${agentProfileId}" was not found`
+        );
+      }
+      if (
+        !request.force &&
+        current.agentProfileId === agentProfileId &&
+        current.runId
+      ) {
+        const runStatus = await this.runStatus("agent", current, ...args);
+        return this.view(current, "agent", "linked", {
+          agentProfileId,
+          runId: current.runId,
+          sessionId: current.sessionId,
+          runStatus,
+        });
+      }
+      const prompt = bound(
+        optionalText(request.prompt, "prompt", MAX_PROMPT_CHARS) ??
+          this.taskContext(current),
+        MAX_PROMPT_CHARS
+      );
+      const run = await agentic.start(
+        {
+          rootAgentId: agentProfileId,
+          prompt,
+          label: current.title,
+          ...(current.projectId ? { projectId: current.projectId } : {}),
+          ...(request.wait === true ? { wait: true } : {}),
+          ...(request.approve ? { approve: request.approve } : {}),
+        },
+        ...args
+      );
+      const updated = await this.deps.tasks.setRoute(
+        current.id,
+        {
+          agentProfileId,
+          workflowId: null,
+          runId: run.runId,
+          sessionId: run.rootSessionId,
+        },
+        ...args
+      );
+      return this.view(updated, "agent", "routed", {
         agentProfileId,
-        runId: task.runId,
-        sessionId: task.sessionId,
-        runStatus,
-      });
-    }
-    const prompt = bound(
-      optionalText(request.prompt, "prompt", MAX_PROMPT_CHARS) ??
-        this.taskContext(task),
-      MAX_PROMPT_CHARS
-    );
-    const run = await agentic.start(
-      {
-        rootAgentId: agentProfileId,
-        prompt,
-        label: task.title,
-        ...(task.projectId ? { projectId: task.projectId } : {}),
-        ...(request.wait === true ? { wait: true } : {}),
-        ...(request.approve ? { approve: request.approve } : {}),
-      },
-      ...args
-    );
-    const updated = await this.deps.tasks.setRoute(
-      task.id,
-      {
-        agentProfileId,
-        workflowId: null,
         runId: run.runId,
         sessionId: run.rootSessionId,
-      },
-      ...args
-    );
-    return this.view(updated, "agent", "routed", {
-      agentProfileId,
-      runId: run.runId,
-      sessionId: run.rootSessionId,
-      runStatus: run.status,
+        runStatus: run.status,
+      });
     });
   }
 

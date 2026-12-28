@@ -80,6 +80,7 @@ export type HarnessApiMethod =
   | 'unrouteTask'
   | 'decomposeTask'
   | 'taskDependencies'
+  | 'taskThread'
   | 'setTaskDependencies'
   | 'graph'
   | 'validateGraph'
@@ -961,6 +962,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     unrouteTask: spy(() => of(taskView({ id: 'task-1', title: 'Task', status: 'todo' }))),
     decomposeTask: spy(() => of([])),
     taskDependencies: spy(() => of([])),
+    taskThread: spy(() => of([])),
     setTaskDependencies: spy(() => of([])),
     graph: spy(() => of(graphView())),
     validateGraph: spy(() => of(cycle)),

@@ -92,8 +92,9 @@ export class BoardService extends Service {
    * @description Import external items from one board source.
    * @summary Pulls the provider rows and upserts them by `(source, externalId)`.
    * New rows are created with the provider's source; existing rows have their
-   * title/description/assignee/link refreshed without clobbering their local
-   * workflow status.
+   * description/assignee/link refreshed, and their title only when the item
+   * carries one, without clobbering their local workflow status or the fields
+   * the program owns.
    *
    * When a scoped call resolves an intake project, both upsert branches are
    * attributed: a newly imported row is stamped with that `projectId`, and an
@@ -172,7 +173,9 @@ export class BoardService extends Service {
           await this.tasks().update(
             current.id,
             {
-              title: item.title ?? current.title,
+              ...(item.title !== undefined && item.title !== null
+                ? { title: item.title }
+                : {}),
               description: item.description,
               assignee: item.assignee,
               branch: item.branch,

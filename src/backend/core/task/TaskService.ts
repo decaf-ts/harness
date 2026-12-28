@@ -18,7 +18,7 @@ import {
 import type { ProjectService } from "../project/ProjectService";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { findCycle, topologicalOrder } from "./graph";
-import { dependencyId, Task, TaskDependency } from "./models";
+import { dependencyId, Task, TaskDependency, TaskMessage } from "./models";
 import type {
   BoardColumnView,
   CreateTaskRequest,
@@ -28,18 +28,30 @@ import type {
   TaskEdgeKind,
   TaskGraphEdge,
   TaskGraphView,
+  TaskKind,
+  TaskMessageKind,
+  TaskMessageView,
   TaskPriority,
   TaskStatus,
   TaskView,
+  TaskWaiting,
+  TaskWorktree,
   UpdateTaskRequest,
 } from "./types";
 import {
   ACTIVE_TASK_STATUSES,
+  TASK_KINDS,
+  TASK_MESSAGE_KINDS,
   TASK_PRIORITIES,
   TASK_STATUSES,
 } from "./types";
 
 const DEFAULT_PRIORITY: TaskPriority = "medium";
+const DEFAULT_WAITING: TaskWaiting = {
+  on: "person",
+  who: "person",
+  why: "Moved by a person",
+};
 
 const ALLOWED_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: ["todo", "cancelled"],
@@ -51,7 +63,44 @@ const ALLOWED_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   cancelled: [],
 };
 
+const PROGRAM_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
+  backlog: [...ALLOWED_TRANSITIONS.backlog, "in_progress"],
+  todo: [...ALLOWED_TRANSITIONS.todo],
+  in_progress: [...ALLOWED_TRANSITIONS.in_progress, "done"],
+  in_review: [...ALLOWED_TRANSITIONS.in_review],
+  blocked: [...ALLOWED_TRANSITIONS.blocked],
+  done: [],
+  cancelled: [],
+};
+
 const TERMINAL: ReadonlySet<TaskStatus> = new Set(["done", "cancelled"]);
+
+/**
+ * @description Fields the program owns when it settles a task.
+ * @summary `null` clears a field; `undefined` leaves it unchanged.
+ * `expectedRevision` and `expectedHolder` refuse the write when the stored
+ * task differs.
+ * @interface TaskSettlePatch
+ */
+export interface TaskSettlePatch {
+  status?: TaskStatus;
+  waiting?: TaskWaiting | null;
+  holder?: string | null;
+  runId?: string | null;
+  sessionId?: string | null;
+  agentProfileId?: string | null;
+  requesterSessionId?: string | null;
+  teamId?: string | null;
+  notice?: "due" | "sent" | null;
+  worktrees?: boolean | null;
+  worktree?: TaskWorktree | null;
+  branch?: string | null;
+  attempts?: number | null;
+  rounds?: number | null;
+  kind?: TaskKind | null;
+  expectedRevision?: number;
+  expectedHolder?: string | null;
+}
 
 function nullableRoute(
   value: unknown,
@@ -122,6 +171,74 @@ function priority(value: unknown): TaskPriority {
   return value as TaskPriority;
 }
 
+function kindValue(value: unknown, fallback: TaskKind = "work"): TaskKind {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== "string" || !TASK_KINDS.includes(value as TaskKind)) {
+    throw new TaskError(
+      `kind must be one of ${TASK_KINDS.join(", ")}; received "${String(value)}"`
+    );
+  }
+  return value as TaskKind;
+}
+
+function messageKind(value: unknown): TaskMessageKind {
+  if (
+    typeof value !== "string" ||
+    !TASK_MESSAGE_KINDS.includes(value as TaskMessageKind)
+  ) {
+    throw new TaskError(
+      `kind must be one of ${TASK_MESSAGE_KINDS.join(", ")}; received "${String(
+        value
+      )}"`
+    );
+  }
+  return value as TaskMessageKind;
+}
+
+function stringList(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new TaskError(`${field} must be a list of strings`);
+  }
+  return [...(value as string[])];
+}
+
+function budgetUsd(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new TaskError("budgetUsd must be a non-negative number");
+  }
+  return value;
+}
+
+function budgetTokens(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new TaskError("budgetTokens must be a non-negative integer");
+  }
+  return value;
+}
+
+function noticeValue(value: unknown): "due" | "sent" {
+  if (value !== "due" && value !== "sent") {
+    throw new TaskError('notice must be one of due, sent');
+  }
+  return value;
+}
+
+function countValue(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new TaskError(`${field} must be a non-negative integer`);
+  }
+  return value;
+}
+
+function clearedValue<T>(
+  previous: T | undefined,
+  next: T | undefined
+): T | undefined {
+  return next === undefined && previous !== undefined
+    ? (null as unknown as T)
+    : next;
+}
+
 /**
  * @description Board task engine.
  * @summary Owns the persisted `harness_tasks`/`harness_task_dependencies`
@@ -146,6 +263,8 @@ function priority(value: unknown): TaskPriority {
 export class TaskService extends Service {
   private taskRepo?: ModelService<Task>;
   private dependencyRepo?: ModelService<TaskDependency>;
+  private messageRepo?: ModelService<TaskMessage>;
+  private queue: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
 
   constructor() {
@@ -189,6 +308,119 @@ export class TaskService extends Service {
       >(TaskDependency);
     }
     return this.dependencyRepo;
+  }
+
+  private messages(): ModelService<TaskMessage> {
+    if (!this.messageRepo) {
+      this.messageRepo = ModelService.forModel<
+        TaskMessage,
+        ModelService<TaskMessage>
+      >(TaskMessage);
+    }
+    return this.messageRepo;
+  }
+
+  /**
+   * @description Runs one change of the store at a time.
+   * @param {function(): Promise<T>} run - the change to run.
+   * @returns {Promise<T>} the result of the change.
+   * @private
+   */
+  private enqueue<T>(run: () => Promise<T>): Promise<T> {
+    const previous = this.queue;
+    const result = previous.then(run, run);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
+  }
+
+  /**
+   * @description Write the task and tell the listeners once.
+   * @param {Task} next - the task row to store.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Task>} the stored row.
+   * @private
+   */
+  private async write(
+    next: Task,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Task> {
+    const updated = await this.tasks().update(next, ...args);
+    this.notify();
+    return updated;
+  }
+
+  private nextRevision(current: Task): number {
+    return (current.revision ?? 0) + 1;
+  }
+
+  private assertRevision(
+    id: string,
+    current: Task,
+    expectedRevision: number | undefined
+  ): void {
+    if (expectedRevision === undefined) return;
+    const present = current.revision ?? 0;
+    if (expectedRevision !== present) {
+      throw new TaskTransitionError(
+        `Task "${id}" changed: revision ${expectedRevision} is now ${present}`
+      );
+    }
+  }
+
+  private async assertProjectWorkspace(
+    projectId: string | undefined,
+    workspaceId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!workspaceId || !projectId) return;
+    const projects = Service.get<ProjectService>("harness-projects");
+    try {
+      const project = await projects.get(projectId, ...args);
+      if (project.workspaceId && project.workspaceId !== workspaceId) {
+        throw new TaskRouteReferenceError(
+          "The workspace belongs to another project"
+        );
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof HarnessError && error.code === 404)) {
+        throw error;
+      }
+      // An unknown project leaves the project id the caller gave.
+    }
+  }
+
+  private async assertAgentProfile(
+    agentProfileId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await Service.get<AgentProfileService>(
+        "harness-agent-profiles"
+      ).getStored(agentProfileId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError && error.code === 404) {
+        throw new TaskRouteReferenceError(
+          `Agent profile "${agentProfileId}" was not found`
+        );
+      }
+      throw error;
+    }
+  }
+
+  private messageView(row: TaskMessage): TaskMessageView {
+    return {
+      id: row.id,
+      taskId: row.taskId,
+      kind: row.kind,
+      author: row.author,
+      text: row.text ?? "",
+      ...(row.question ? { question: row.question } : {}),
+      ...(row.facts ? { facts: row.facts } : {}),
+      createdAt: row.createdAt,
+    };
   }
 
   /**
@@ -266,6 +498,13 @@ export class TaskService extends Service {
     request: CreateTaskRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
+    return this.enqueue(() => this.createRow(request, ...args));
+  }
+
+  private async createRow(
+    request: CreateTaskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
     if (!request || typeof request !== "object") {
       throw new TaskError("A task create request is required");
     }
@@ -278,19 +517,7 @@ export class TaskService extends Service {
         const matches = await projects.listByWorkspace(workspaceId, ...args);
         if (matches.length === 1) projectId = matches[0].id;
       } else {
-        try {
-          const project = await projects.get(projectId, ...args);
-          if (project.workspaceId && project.workspaceId !== workspaceId) {
-            throw new TaskRouteReferenceError(
-              "The workspace belongs to another project"
-            );
-          }
-        } catch (error: unknown) {
-          if (!(error instanceof HarnessError && error.code === 404)) {
-            throw error;
-          }
-          // An unknown project leaves the project id the caller gave.
-        }
+        await this.assertProjectWorkspace(projectId, workspaceId, ...args);
       }
     }
     const agentProfileId = optionalText(
@@ -298,20 +525,24 @@ export class TaskService extends Service {
       "agentProfileId",
       120
     );
-    if (agentProfileId) {
-      try {
-        await Service.get<AgentProfileService>(
-          "harness-agent-profiles"
-        ).getStored(agentProfileId, ...args);
-      } catch (error: unknown) {
-        if (error instanceof HarnessError && error.code === 404) {
-          throw new TaskRouteReferenceError(
-            `Agent profile "${agentProfileId}" was not found`
-          );
-        }
-        throw error;
-      }
-    }
+    if (agentProfileId) await this.assertAgentProfile(agentProfileId, ...args);
+    const acceptance =
+      request.acceptance === undefined
+        ? []
+        : stringList(request.acceptance, "acceptance");
+    const writeScopes =
+      request.writeScopes === undefined
+        ? undefined
+        : stringList(request.writeScopes, "writeScopes");
+    const usd =
+      request.budgetUsd === undefined
+        ? undefined
+        : budgetUsd(request.budgetUsd);
+    const tokens =
+      request.budgetTokens === undefined
+        ? undefined
+        : budgetTokens(request.budgetTokens);
+    const statusValue = status(request.status, "todo");
     const existing = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
@@ -325,7 +556,7 @@ export class TaskService extends Service {
       id: randomUUID(),
       title: text(request.title, "title", 240),
       description: optionalText(request.description, "description", 20000),
-      status: status(request.status, "todo"),
+      status: statusValue,
       priority: priority(request.priority),
       projectId,
       workspaceId,
@@ -337,6 +568,13 @@ export class TaskService extends Service {
       externalUrl: optionalText(request.externalUrl, "externalUrl", 2000),
       branch: optionalText(request.branch, "branch", 240),
       order,
+      kind: kindValue(request.kind),
+      revision: 0,
+      acceptance,
+      writeScopes,
+      waiting: statusValue === "blocked" ? { ...DEFAULT_WAITING } : undefined,
+      budgetUsd: usd,
+      budgetTokens: tokens,
       createdAt: now,
       updatedAt: now,
     });
@@ -349,7 +587,9 @@ export class TaskService extends Service {
    * @description Patch mutable task fields.
    * @summary Every supplied field replaces the stored value; an omitted field
    * keeps the current value. A supplied `projectId` is normalized and persisted,
-   * which lets board intake attribute an existing row to a project.
+   * which lets board intake attribute an existing row to a project. A change
+   * whose `expectedRevision` is not the present one is refused with 409. A
+   * supplied `status` goes through the transition gate.
    * @param {string} id - task id.
    * @param {UpdateTaskRequest} patch - fields to change; a supplied `projectId`
    * is persisted, an omitted one is left unchanged.
@@ -361,10 +601,28 @@ export class TaskService extends Service {
     patch: UpdateTaskRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
+    return this.enqueue(() => this.updateRow(id, patch, ...args));
+  }
+
+  private async updateRow(
+    id: string,
+    patch: UpdateTaskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
     const current = await this.row(id, ...args);
+    this.assertRevision(id, current, patch.expectedRevision);
     if (patch.status && patch.status !== current.status) {
-      return this.transition(id, patch.status, ...args);
+      return this.transitionRow(id, patch.status, ...args);
     }
+    const projectId =
+      patch.projectId === undefined
+        ? current.projectId
+        : optionalText(patch.projectId, "projectId", 120);
+    const workspaceId =
+      patch.workspaceId === undefined
+        ? current.workspaceId
+        : optionalText(patch.workspaceId, "workspaceId", 120);
+    await this.assertProjectWorkspace(projectId, workspaceId, ...args);
     const next = new Task({
       ...current,
       title:
@@ -375,14 +633,8 @@ export class TaskService extends Service {
         patch.description === undefined
           ? current.description
           : optionalText(patch.description, "description", 20000),
-      projectId:
-        patch.projectId === undefined
-          ? current.projectId
-          : optionalText(patch.projectId, "projectId", 120),
-      workspaceId:
-        patch.workspaceId === undefined
-          ? current.workspaceId
-          : optionalText(patch.workspaceId, "workspaceId", 120),
+      projectId,
+      workspaceId,
       priority:
         patch.priority === undefined
           ? current.priority
@@ -395,10 +647,22 @@ export class TaskService extends Service {
         patch.branch === undefined
           ? current.branch
           : optionalText(patch.branch, "branch", 240),
+      acceptance:
+        patch.acceptance === undefined
+          ? current.acceptance
+          : stringList(patch.acceptance, "acceptance"),
+      budgetUsd:
+        patch.budgetUsd === undefined
+          ? current.budgetUsd
+          : budgetUsd(patch.budgetUsd),
+      budgetTokens:
+        patch.budgetTokens === undefined
+          ? current.budgetTokens
+          : budgetTokens(patch.budgetTokens),
+      revision: this.nextRevision(current),
       updatedAt: Date.now(),
     });
-    const updated = await this.tasks().update(next, ...args);
-    this.notify();
+    const updated = await this.write(next, ...args);
     return this.view(updated);
   }
 
@@ -415,6 +679,14 @@ export class TaskService extends Service {
    * @throws {TaskNotFoundError} when the id is unknown.
    */
   async setRoute(
+    id: string,
+    patch: SetTaskRouteRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(() => this.setRouteRow(id, patch, ...args));
+  }
+
+  private async setRouteRow(
     id: string,
     patch: SetTaskRouteRequest,
     ...args: MaybeContextualArg<any>
@@ -444,17 +716,19 @@ export class TaskService extends Service {
         "runId",
         120
       ),
+      revision: this.nextRevision(current),
       updatedAt: Date.now(),
     } as any);
-    const updated = await this.tasks().update(next, ...args);
-    this.notify();
+    const updated = await this.write(next, ...args);
     return this.view(updated);
   }
 
   /**
    * @description Apply a validated status transition.
    * @summary Enforces {@link ALLOWED_TRANSITIONS}; moving to `done` is refused
-   * while a child task is still open.
+   * while a child task is still open. A move to `blocked` by the person names
+   * the person, leaving `blocked` or `in_review` clears `waiting`, and `done`
+   * or `cancelled` clear `holder` and `waiting`.
    * @param {string} id - task id.
    * @param {TaskStatus} target - next status.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -462,6 +736,14 @@ export class TaskService extends Service {
    * @throws {TaskTransitionError} when the transition is not allowed.
    */
   async transition(
+    id: string,
+    target: TaskStatus,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(() => this.transitionRow(id, target, ...args));
+  }
+
+  private async transitionRow(
     id: string,
     target: TaskStatus,
     ...args: MaybeContextualArg<any>
@@ -486,14 +768,399 @@ export class TaskService extends Service {
         );
       }
     }
+    let waiting: TaskWaiting | undefined = current.waiting;
+    let holder: string | undefined = current.holder;
+    if (nextStatus === "blocked") {
+      waiting = { ...DEFAULT_WAITING };
+    } else if (current.status === "blocked" || current.status === "in_review") {
+      waiting = undefined;
+    }
+    if (nextStatus === "done" || nextStatus === "cancelled") {
+      holder = undefined;
+      waiting = undefined;
+    }
+    if (nextStatus === "blocked" && !waiting?.who) {
+      throw new TaskError("A blocked task names who unblocks it");
+    }
     const next = new Task({
       ...current,
       status: nextStatus,
+      waiting: clearedValue(current.waiting, waiting),
+      holder: clearedValue(current.holder, holder),
+      revision: this.nextRevision(current),
       updatedAt: Date.now(),
     });
-    const updated = await this.tasks().update(next, ...args);
-    this.notify();
+    const updated = await this.write(next, ...args);
     return this.view(updated);
+  }
+
+  /**
+   * @description Takes a task for one run.
+   * @summary Succeeds only from one of `from` and while nobody holds it. Writes
+   * only `holder`; the status stays, and `settle` changes it after the run began.
+   * @param {string} id - task id.
+   * @param {object} claim - who takes the task and the statuses it may be claimed from.
+   * @param {string} claim.holder - the holder that takes the task.
+   * @param {readonly TaskStatus[]} claim.from - statuses the claim is allowed from.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the claimed task.
+   * @throws {TaskTransitionError} when the task is held or its status is not in `from`.
+   */
+  async claim(
+    id: string,
+    claim: { holder: string; from: readonly TaskStatus[] },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(async () => {
+      const holder = text(claim?.holder, "holder", 120);
+      const current = await this.row(id, ...args);
+      if (current.holder) {
+        throw new TaskTransitionError(
+          `Task "${id}" is already held by "${current.holder}"`
+        );
+      }
+      if (!claim?.from?.includes(current.status)) {
+        throw new TaskTransitionError(
+          `Task "${id}" cannot be claimed from ${current.status}`
+        );
+      }
+      const next = new Task({
+        ...current,
+        holder,
+        revision: this.nextRevision(current),
+        updatedAt: Date.now(),
+      });
+      return this.view(await this.write(next, ...args));
+    });
+  }
+
+  /**
+   * @description Frees a task only for who holds it.
+   * @summary A holder that is not the present one changes nothing and answers `false`.
+   * @param {string} id - task id.
+   * @param {string} holder - who asks to be released.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} whether the holder was released.
+   */
+  async release(
+    id: string,
+    holder: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    return this.enqueue(async () => {
+      const key = text(holder, "holder", 120);
+      const current = await this.row(id, ...args);
+      if (current.holder !== key) return false;
+      const next = new Task({
+        ...current,
+        holder: clearedValue(current.holder, undefined),
+        revision: this.nextRevision(current),
+        updatedAt: Date.now(),
+      });
+      await this.write(next, ...args);
+      return true;
+    });
+  }
+
+  /**
+   * @description Changes fields the program owns, in the same step as an optional status.
+   * @summary Obeys {@link PROGRAM_TRANSITIONS}; `expectedRevision` and
+   * `expectedHolder` refuse the write when the stored task differs. `null`
+   * clears a field and `undefined` leaves it unchanged.
+   * @param {string} id - task id.
+   * @param {TaskSettlePatch} patch - fields the program owns.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the updated task.
+   * @throws {TaskTransitionError} on a refused transition, revision or holder.
+   * @throws {TaskError} (400) when a task is blocked with nobody to unblock it.
+   */
+  async settle(
+    id: string,
+    patch: TaskSettlePatch,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(async () => {
+      if (!patch || typeof patch !== "object") {
+        throw new TaskError("A settle patch is required");
+      }
+      const current = await this.row(id, ...args);
+      this.assertRevision(id, current, patch.expectedRevision);
+      if (patch.expectedHolder !== undefined) {
+        if ((current.holder ?? null) !== patch.expectedHolder) {
+          throw new TaskTransitionError(
+            `Task "${id}" is held by "${current.holder ?? "nobody"}"`
+          );
+        }
+      }
+      const nextStatus =
+        patch.status === undefined ? current.status : status(patch.status);
+      const nextKind =
+        patch.kind === undefined
+          ? current.kind
+          : patch.kind === null
+            ? undefined
+            : kindValue(patch.kind);
+      if (nextStatus !== current.status) {
+        let allowed = PROGRAM_TRANSITIONS[current.status].includes(nextStatus);
+        if (current.status === "in_progress" && nextStatus === "done") {
+          allowed = (nextKind ?? "work") === "consult";
+        }
+        if (!allowed) {
+          throw new TaskTransitionError(
+            `Task "${id}" cannot move from ${current.status} to ${nextStatus}`
+          );
+        }
+      }
+      let waiting: TaskWaiting | undefined =
+        patch.waiting === undefined
+          ? current.waiting
+          : patch.waiting === null
+            ? undefined
+            : patch.waiting;
+      let holder: string | undefined =
+        patch.holder === undefined
+          ? current.holder
+          : patch.holder === null
+            ? undefined
+            : text(patch.holder, "holder", 120);
+      const runId =
+        patch.runId === undefined
+          ? current.runId
+          : patch.runId === null
+            ? undefined
+            : optionalText(patch.runId, "runId", 120);
+      const sessionId =
+        patch.sessionId === undefined
+          ? current.sessionId
+          : patch.sessionId === null
+            ? undefined
+            : optionalText(patch.sessionId, "sessionId", 120);
+      const agentProfileId =
+        patch.agentProfileId === undefined
+          ? current.agentProfileId
+          : patch.agentProfileId === null
+            ? undefined
+            : optionalText(patch.agentProfileId, "agentProfileId", 120);
+      const requesterSessionId =
+        patch.requesterSessionId === undefined
+          ? current.requesterSessionId
+          : patch.requesterSessionId === null
+            ? undefined
+            : optionalText(patch.requesterSessionId, "requesterSessionId", 120);
+      const teamId =
+        patch.teamId === undefined
+          ? current.teamId
+          : patch.teamId === null
+            ? undefined
+            : optionalText(patch.teamId, "teamId", 120);
+      const notice =
+        patch.notice === undefined
+          ? current.notice
+          : patch.notice === null
+            ? undefined
+            : noticeValue(patch.notice);
+      const worktrees =
+        patch.worktrees === undefined
+          ? current.worktrees
+          : patch.worktrees === null
+            ? undefined
+            : patch.worktrees;
+      if (worktrees !== undefined && typeof worktrees !== "boolean") {
+        throw new TaskError("worktrees must be a boolean");
+      }
+      const worktree =
+        patch.worktree === undefined
+          ? current.worktree
+          : patch.worktree === null
+            ? undefined
+            : patch.worktree;
+      const branch =
+        patch.branch === undefined
+          ? current.branch
+          : patch.branch === null
+            ? undefined
+            : optionalText(patch.branch, "branch", 240);
+      const attempts =
+        patch.attempts === undefined
+          ? current.attempts
+          : patch.attempts === null
+            ? undefined
+            : countValue(patch.attempts, "attempts");
+      const rounds =
+        patch.rounds === undefined
+          ? current.rounds
+          : patch.rounds === null
+            ? undefined
+            : countValue(patch.rounds, "rounds");
+      if (
+        nextStatus !== current.status &&
+        (current.status === "blocked" || current.status === "in_review") &&
+        patch.waiting === undefined
+      ) {
+        waiting = undefined;
+      }
+      if (nextStatus === "done" || nextStatus === "cancelled") {
+        holder = undefined;
+        waiting = undefined;
+      }
+      if (nextStatus === "blocked" && !waiting?.who) {
+        throw new TaskError("A blocked task names who unblocks it");
+      }
+      const next = new Task({
+        ...current,
+        status: nextStatus,
+        waiting: clearedValue(current.waiting, waiting),
+        holder: clearedValue(current.holder, holder),
+        runId: clearedValue(current.runId, runId),
+        sessionId: clearedValue(current.sessionId, sessionId),
+        agentProfileId: clearedValue(current.agentProfileId, agentProfileId),
+        requesterSessionId: clearedValue(
+          current.requesterSessionId,
+          requesterSessionId
+        ),
+        teamId: clearedValue(current.teamId, teamId),
+        notice: clearedValue(current.notice, notice),
+        worktrees: clearedValue(current.worktrees, worktrees),
+        worktree: clearedValue(current.worktree, worktree),
+        branch: clearedValue(current.branch, branch),
+        attempts: clearedValue(current.attempts, attempts),
+        rounds: clearedValue(current.rounds, rounds),
+        kind: clearedValue(current.kind, nextKind),
+        revision: this.nextRevision(current),
+        updatedAt: Date.now(),
+      });
+      return this.view(await this.write(next, ...args));
+    });
+  }
+
+  /**
+   * @description Adds one row to the thread of a task.
+   * @summary An id that exists answers the stored row and adds nothing.
+   * @param {Omit<TaskMessageView, "id" | "createdAt"> & { id?: string }} message - the row to say.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskMessageView>} the stored row.
+   */
+  async say(
+    message: Omit<TaskMessageView, "id" | "createdAt"> & { id?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView> {
+    return this.enqueue(async () => {
+      if (!message || typeof message !== "object") {
+        throw new TaskError("A task message is required");
+      }
+      const id =
+        message.id === undefined ? undefined : text(message.id, "id", 120);
+      if (id) {
+        const existing = await this.findMessage(id, ...args);
+        if (existing) return this.messageView(existing);
+      }
+      const taskId = text(message.taskId, "taskId", 120);
+      await this.row(taskId, ...args);
+      const kind = messageKind(message.kind);
+      const author = text(message.author, "author", 120);
+      if (typeof message.text !== "string") {
+        throw new TaskError("text must be a string");
+      }
+      if (message.text.length > 20000) {
+        throw new TaskError("text must be at most 20000 characters");
+      }
+      const row = new TaskMessage({
+        id: id ?? randomUUID(),
+        taskId,
+        kind,
+        author,
+        text: message.text,
+        question: message.question,
+        facts: message.facts,
+        createdAt: Date.now(),
+      });
+      const created = await this.messages().create(row, ...args);
+      return this.messageView(created);
+    });
+  }
+
+  /**
+   * @description Rewrites the `question` of one row, only while it has no answer.
+   * @param {string} messageId - row of the thread.
+   * @param {object} answer - what was answered and by whom.
+   * @param {string} answer.answer - the answer.
+   * @param {string} answer.answeredBy - who answered.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskMessageView>} the answered row.
+   * @throws {TaskNotFoundError} when the row is unknown.
+   * @throws {TaskTransitionError} (409) when the question was already answered.
+   */
+  async closeQuestion(
+    messageId: string,
+    answer: { answer: string; answeredBy: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView> {
+    return this.enqueue(async () => {
+      const id = text(messageId, "messageId", 120);
+      const reply = text(answer?.answer, "answer", 20000);
+      const answeredBy = text(answer?.answeredBy, "answeredBy", 120);
+      const current = await this.findMessage(id, ...args);
+      if (!current) {
+        throw new TaskNotFoundError(`Task message "${id}" was not found`);
+      }
+      if (!current.question) {
+        throw new TaskError(`Task message "${id}" is not a question`);
+      }
+      if (current.question.answer !== undefined) {
+        throw new TaskTransitionError(
+          `Task message "${id}" was already answered`
+        );
+      }
+      const next = new TaskMessage({
+        ...current,
+        question: { ...current.question, answer: reply, answeredBy },
+      });
+      const updated = await this.messages().update(next, ...args);
+      return this.messageView(updated);
+    });
+  }
+
+  /**
+   * @description Read the thread of one task, oldest first.
+   * @summary Ordered by `createdAt` and then `id`.
+   * @param {string} taskId - task id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskMessageView[]>} the rows of the thread.
+   * @throws {TaskNotFoundError} when the task is unknown.
+   */
+  async thread(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView[]> {
+    const key = optionalText(taskId, "taskId", 120);
+    if (!key) throw new TaskNotFoundError("A task id is required");
+    await this.row(key, ...args);
+    const rows = ((await this.messages()
+      .select()
+      .execute(...args)) as TaskMessage[]).filter((row) => row.taskId === key);
+    return rows
+      .sort((left, right) =>
+        left.createdAt !== right.createdAt
+          ? left.createdAt - right.createdAt
+          : left.id < right.id
+            ? -1
+            : left.id > right.id
+              ? 1
+              : 0
+      )
+      .map((row) => this.messageView(row));
+  }
+
+  private async findMessage(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessage | undefined> {
+    try {
+      return await this.messages().read(id, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return undefined;
+      throw error instanceof HarnessError ? error : new TaskError(error);
+    }
   }
 
   /**
@@ -506,6 +1173,14 @@ export class TaskService extends Service {
    * @returns {Promise<TaskView[]>} the created children.
    */
   async decompose(
+    id: string,
+    request: DecomposeRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView[]> {
+    return this.enqueue(() => this.decomposeRow(id, request, ...args));
+  }
+
+  private async decomposeRow(
     id: string,
     request: DecomposeRequest,
     ...args: MaybeContextualArg<any>
@@ -523,7 +1198,7 @@ export class TaskService extends Service {
       }
       seen.add(title.toLowerCase());
       created.push(
-        await this.create(
+        await this.createRow(
           {
             title,
             description: item.description,
@@ -556,60 +1231,62 @@ export class TaskService extends Service {
     dependsOnTaskIds: string[],
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView[]> {
-    await this.row(id, ...args);
-    const requested = [...new Set((dependsOnTaskIds ?? []).map(String))];
-    for (const target of requested) {
-      if (target === id) {
-        throw new TaskCycleError(`Task "${id}" cannot depend on itself`);
+    return this.enqueue(async () => {
+      await this.row(id, ...args);
+      const requested = [...new Set((dependsOnTaskIds ?? []).map(String))];
+      for (const target of requested) {
+        if (target === id) {
+          throw new TaskCycleError(`Task "${id}" cannot depend on itself`);
+        }
+        await this.row(target, ...args);
       }
-      await this.row(target, ...args);
-    }
-    const allDeps = (await this.dependencies()
-      .select()
-      .execute(...args)) as TaskDependency[];
-    const others = allDeps.filter((row) => row.taskId !== id);
-    const nodes = [
-      ...new Set([
-        ...((await this.tasks().select().execute(...args)) as Task[]).map(
-          (row) => row.id
-        ),
-        ...requested,
-      ]),
-    ];
-    const proposed = [
-      ...others.map((row) => ({
-        from: row.taskId,
-        to: row.dependsOnTaskId,
-      })),
-      ...requested.map((target) => ({ from: id, to: target })),
-    ];
-    const report = findCycle(nodes, proposed);
-    if (report.hasCycle) {
-      throw new TaskCycleError(
-        `Dependencies for "${id}" would create a cycle: ${report.cycle.join(
-          " -> "
-        )}`
-      );
-    }
-    const current = allDeps.filter((row) => row.taskId === id);
-    for (const row of current) {
-      await this.dependencies().delete(row.id, ...args);
-    }
-    const created: TaskView[] = [];
-    for (const target of requested) {
-      await this.dependencies().create(
-        new TaskDependency({
-          id: dependencyId(id, target),
-          taskId: id,
-          dependsOnTaskId: target,
-          createdAt: Date.now(),
-        }),
-        ...args
-      );
-      created.push(this.view(await this.row(target, ...args)));
-    }
-    this.notify();
-    return created;
+      const allDeps = (await this.dependencies()
+        .select()
+        .execute(...args)) as TaskDependency[];
+      const others = allDeps.filter((row) => row.taskId !== id);
+      const nodes = [
+        ...new Set([
+          ...((await this.tasks().select().execute(...args)) as Task[]).map(
+            (row) => row.id
+          ),
+          ...requested,
+        ]),
+      ];
+      const proposed = [
+        ...others.map((row) => ({
+          from: row.taskId,
+          to: row.dependsOnTaskId,
+        })),
+        ...requested.map((target) => ({ from: id, to: target })),
+      ];
+      const report = findCycle(nodes, proposed);
+      if (report.hasCycle) {
+        throw new TaskCycleError(
+          `Dependencies for "${id}" would create a cycle: ${report.cycle.join(
+            " -> "
+          )}`
+        );
+      }
+      const current = allDeps.filter((row) => row.taskId === id);
+      for (const row of current) {
+        await this.dependencies().delete(row.id, ...args);
+      }
+      const created: TaskView[] = [];
+      for (const target of requested) {
+        await this.dependencies().create(
+          new TaskDependency({
+            id: dependencyId(id, target),
+            taskId: id,
+            dependsOnTaskId: target,
+            createdAt: Date.now(),
+          }),
+          ...args
+        );
+        created.push(this.view(await this.row(target, ...args)));
+      }
+      this.notify();
+      return created;
+    });
   }
 
   /**
@@ -773,6 +1450,46 @@ export class TaskService extends Service {
       order: row.order,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      kind: row.kind ?? "work",
+      revision: row.revision ?? 0,
+      acceptance: row.acceptance ?? [],
+      ...(row.writeScopes !== undefined && row.writeScopes !== null
+        ? { writeScopes: row.writeScopes }
+        : {}),
+      ...(row.waiting !== undefined && row.waiting !== null
+        ? { waiting: row.waiting }
+        : {}),
+      ...(row.holder !== undefined && row.holder !== null
+        ? { holder: row.holder }
+        : {}),
+      ...(row.requesterSessionId !== undefined &&
+      row.requesterSessionId !== null
+        ? { requesterSessionId: row.requesterSessionId }
+        : {}),
+      ...(row.teamId !== undefined && row.teamId !== null
+        ? { teamId: row.teamId }
+        : {}),
+      ...(row.notice !== undefined && row.notice !== null
+        ? { notice: row.notice }
+        : {}),
+      ...(row.worktrees !== undefined && row.worktrees !== null
+        ? { worktrees: row.worktrees }
+        : {}),
+      ...(row.worktree !== undefined && row.worktree !== null
+        ? { worktree: row.worktree }
+        : {}),
+      ...(row.attempts !== undefined && row.attempts !== null
+        ? { attempts: row.attempts }
+        : {}),
+      ...(row.rounds !== undefined && row.rounds !== null
+        ? { rounds: row.rounds }
+        : {}),
+      ...(row.budgetUsd !== undefined && row.budgetUsd !== null
+        ? { budgetUsd: row.budgetUsd }
+        : {}),
+      ...(row.budgetTokens !== undefined && row.budgetTokens !== null
+        ? { budgetTokens: row.budgetTokens }
+        : {}),
     };
   }
 }

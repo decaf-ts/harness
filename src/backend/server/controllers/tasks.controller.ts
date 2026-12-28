@@ -10,10 +10,12 @@ import {
   Post,
   Query,
 } from "@nestjs/common";
-import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { TaskService } from "../../core/task/TaskService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
+import { TaskMessage } from "../../core/task/models";
+import { TaskError } from "../../core/task/errors";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { personCheck } from "../auth/approval-access";
 import type {
@@ -23,6 +25,61 @@ import type {
   TaskStatus,
   UpdateTaskRequest,
 } from "../../core/task/types";
+
+// Core cannot import `expose`; a generated route would write rows around the service.
+expose("never")(TaskMessage);
+
+const CREATE_TASK_FIELDS: readonly (keyof CreateTaskRequest)[] = [
+  "title",
+  "description",
+  "projectId",
+  "workspaceId",
+  "parentId",
+  "priority",
+  "assignee",
+  "agentProfileId",
+  "status",
+  "source",
+  "externalId",
+  "externalUrl",
+  "branch",
+  "kind",
+  "acceptance",
+  "writeScopes",
+  "budgetUsd",
+  "budgetTokens",
+];
+
+const UPDATE_TASK_FIELDS: readonly (keyof UpdateTaskRequest)[] = [
+  "title",
+  "description",
+  "projectId",
+  "workspaceId",
+  "priority",
+  "assignee",
+  "status",
+  "branch",
+  "acceptance",
+  "budgetUsd",
+  "budgetTokens",
+  "expectedRevision",
+];
+
+function pick<T extends object>(
+  body: unknown,
+  fields: readonly (keyof T)[]
+): T {
+  const source =
+    body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const picked: Record<string, unknown> = {};
+  for (const field of fields) {
+    const key = field as string;
+    if (Object.prototype.hasOwnProperty.call(source, key)) {
+      picked[key] = source[key];
+    }
+  }
+  return picked as T;
+}
 
 function tasks(): TaskService {
   return Service.get<TaskService>("harness-tasks");
@@ -71,7 +128,10 @@ export class TaskController {
    */
   @Post()
   create(@Body() body: CreateTaskRequest) {
-    return tasks().create(body, this.context);
+    return tasks().create(
+      pick<CreateTaskRequest>(body, CREATE_TASK_FIELDS),
+      this.context
+    );
   }
 
   /**
@@ -83,11 +143,48 @@ export class TaskController {
   }
 
   /**
+   * @description Read the thread of one task, oldest first.
+   */
+  @Get(":id/thread")
+  thread(@Param("id") id: string) {
+    return tasks().thread(id, this.context);
+  }
+
+  /**
+   * @description Add one message of the person to the thread of a task.
+   * @throws {TaskError} (400) when the text is missing, empty or over 20000 characters.
+   */
+  @Post(":id/message")
+  message(@Param("id") id: string, @Body() body: { text?: string }) {
+    const text = body?.text;
+    if (
+      typeof text !== "string" ||
+      !text.trim().length ||
+      text.length > 20000
+    ) {
+      throw new TaskError("text must be between 1 and 20000 characters");
+    }
+    return tasks().say(
+      {
+        taskId: id,
+        kind: "message",
+        author: "person",
+        text,
+      },
+      this.context
+    );
+  }
+
+  /**
    * @description Patch mutable task fields; a changed status goes through the transition gate.
    */
   @Patch(":id")
   update(@Param("id") id: string, @Body() body: UpdateTaskRequest) {
-    return tasks().update(id, body ?? {}, this.context);
+    return tasks().update(
+      id,
+      pick<UpdateTaskRequest>(body, UPDATE_TASK_FIELDS),
+      this.context
+    );
   }
 
   /**

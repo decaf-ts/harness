@@ -53,6 +53,7 @@ const STAYS: Readonly<Record<string, string>> = {
   MemoryEntry:
     "memory belongs to its layer (workspace/project/user), not to a conversation",
   Task: "tasks have a life of their own; a dead link shows nothing",
+  TaskMessage: "the thread of a task, which has a life of its own",
   WorkflowRun: "workflow runs belong to a workflow, not a conversation",
   WorkflowRunEvent: "append-only workflow run log, not owned by a conversation",
 };

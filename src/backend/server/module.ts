@@ -39,7 +39,7 @@ import { BrandingAsset } from "./models/BrandingAsset";
 import { LastUsedModel } from "./models/LastUsedModel";
 import { Attachment } from "../core/attachment/models";
 import { Secret, SecretPepper } from "@decaf-ts/integrations/secrets";
-import { Task, TaskDependency } from "../core/task/models";
+import { Task, TaskDependency, TaskMessage } from "../core/task/models";
 import { Project } from "../core/project/models";
 import {
   CredentialBinding,
@@ -149,6 +149,7 @@ export const HARNESS_SERVER_MODELS = [
   SecretPepper,
   Task,
   TaskDependency,
+  TaskMessage,
   Project,
   CredentialBinding,
   IntegrationBinding,
@@ -306,6 +307,7 @@ export function resolveHarnessControllerExposure(
     LastUsedModel: false,
     Task: false,
     TaskDependency: false,
+    TaskMessage: false,
     Project: false,
     AgentProfile: false,
     AgentProfileVersion: false,

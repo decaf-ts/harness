@@ -19,8 +19,7 @@ line) and, when the board has them, an agent, and creates the task through `Harn
   with Cancel (`fill="outline"`) first and Create task (`color="primary"`) last.
 - Fields are the kit pieces `ngx-decaf-label`, `ngx-decaf-input`, `ngx-decaf-text-area` and
   `ngx-decaf-select`, each label linked to its field by a uid-derived id.
-- The criteria go in the description under the line `Acceptance criteria:` (a later slice gives
-  them a field of their own).
+- The criteria travel as the `acceptance` list of the request, one item for each non-empty line.
 - An empty title shows `harness.board.form.titleRequired` beside the field and sends nothing.
 - A failure of the server keeps what was typed and shows `harness.board.form.failed` with the
   reason in the window.

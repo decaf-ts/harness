@@ -290,6 +290,34 @@ describe("TaskRoutingService (unit, injected doubles)", () => {
     expect(unit.store.snapshot().runId).toBe("run-2");
   });
 
+  it("two routes at once start one run and the second is linked", async () => {
+    const unit = harness();
+    unit.agentic.start.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return {
+        runId: "run-slow",
+        status: "running",
+        rootSessionId: "run-session-slow",
+      };
+    });
+    const request = {
+      target: "agent" as TaskRouteTarget,
+      agentProfileId: "profile-known",
+    };
+
+    const results = await Promise.all([
+      unit.routing.route("task-1", request),
+      unit.routing.route("task-1", request),
+    ]);
+
+    expect(unit.agentic.start).toHaveBeenCalledTimes(1);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "linked",
+      "routed",
+    ]);
+    expect(results.every((result) => result.runId === "run-slow")).toBe(true);
+  });
+
   it("rejects an unknown agent profile (422) before writing route fields", async () => {
     const unit = harness();
 

@@ -16,9 +16,17 @@ const SERVICE_KEYS = [
   "harness-board",
 ];
 
-const MODEL_SERVICE_KEYS = ["TaskService", "TaskDependencyService"];
+const MODEL_SERVICE_KEYS = [
+  "TaskService",
+  "TaskDependencyService",
+  "TaskMessageService",
+];
 
-const TABLE_PREFIXES = ["harness_tasks", "harness_task_dependencies"];
+const TABLE_PREFIXES = [
+  "harness_tasks",
+  "harness_task_dependencies",
+  "harness_task_messages",
+];
 
 interface RegistryCache {
   cache: Record<symbol, { instance?: unknown }>;

@@ -98,7 +98,8 @@ describe('DcfHarnessBoardNewTaskComponent', () => {
     expect(api.createTask).toHaveBeenCalledTimes(1);
     expect(api.createTask).toHaveBeenCalledWith({
       title: 'Ship it',
-      description: 'Body text\n\nAcceptance criteria:\nline one\nline two',
+      description: 'Body text',
+      acceptance: ['line one', 'line two'],
       workspaceId: 'workspace-7',
       agentProfileId: 'agent-1',
     });

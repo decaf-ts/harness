@@ -4,7 +4,7 @@
  * @summary The window asks for the title, what has to be done, how to know that it is done (one in
  * each line) and, when the board has them, an agent. An empty title is refused beside the field and
  * nothing is sent; a failure of the server keeps what was typed and shows the reason in the window.
- * The criteria travel in the description under the line `Acceptance criteria:` in this slice.
+ * The criteria travel as the `acceptance` list of the request, one item per line.
  */
 import {
   ChangeDetectionStrategy,
@@ -156,14 +156,12 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
     this.agentProfileId.set(this.textOf(value));
   }
 
-  /** The body description: what was typed and, under its line, how to know that it is done. */
-  private composedDescription(): string {
-    const description = this.description().trim();
-    const acceptance = this.acceptance().trim();
-    const parts: string[] = [];
-    if (description) parts.push(description);
-    if (acceptance) parts.push(`Acceptance criteria:\n${acceptance}`);
-    return parts.join("\n\n");
+  /** The criteria typed, one item for each non-empty line. */
+  private acceptanceLines(): string[] {
+    return this.acceptance()
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
   }
 
   protected submit(): void {
@@ -175,12 +173,14 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
       this.titleError.set(this.translate.instant("harness.board.form.titleRequired"));
       return;
     }
-    const description = this.composedDescription();
+    const description = this.description().trim();
+    const acceptance = this.acceptanceLines();
     const workspaceId = this.workspaceId();
     const agentProfileId = this.agentProfileId();
     const body: CreateTaskRequest = {
       title,
       ...(description ? { description } : {}),
+      ...(acceptance.length ? { acceptance } : {}),
       ...(workspaceId ? { workspaceId } : {}),
       ...(agentProfileId ? { agentProfileId } : {}),
     };

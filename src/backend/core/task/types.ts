@@ -69,6 +69,102 @@ export type TaskSource = "local" | "jira" | "github";
 export type TaskEdgeKind = "decomposes" | "depends";
 
 /**
+ * @description What a task asks for. Absent on an older row reads `work`.
+ * @const TASK_KINDS
+ */
+export const TASK_KINDS = ["work", "code", "consult"] as const;
+
+/**
+ * @description Union of valid task kinds.
+ * @typedef {('work'|'code'|'consult')} TaskKind
+ */
+export type TaskKind = (typeof TASK_KINDS)[number];
+
+/**
+ * @description For whom, or for what, a task waits.
+ * @interface TaskWaiting
+ */
+export interface TaskWaiting {
+  on: "person" | "agent" | "reviewer" | "task" | "checks" | "folder" | "budget" | "external";
+  /** Agent profile id, task id, or `person`. */
+  who?: string;
+  why: string;
+  /** Row of the thread that asks. */
+  messageId?: string;
+}
+
+/**
+ * @description Folder and branch of a task.
+ * @interface TaskWorktree
+ */
+export interface TaskWorktree {
+  path: string;
+  branch: string;
+  /** Branch it goes back to. */
+  base: string;
+  /** Commit or tree it started from. */
+  baseCommit: string;
+  /** Registered workspace of the folder. */
+  workspaceId: string;
+}
+
+/**
+ * @description Kinds of rows kept in the thread of a task.
+ * @typedef {('report'|'question'|'answer'|'message'|'verdict'|'check'|'merge'|'status'|'warning')} TaskMessageKind
+ */
+export type TaskMessageKind =
+  | "report" | "question" | "answer" | "message" | "verdict" | "check" | "merge" | "status" | "warning";
+
+/**
+ * @description Every kind of row the thread of a task accepts.
+ * @const TASK_MESSAGE_KINDS
+ */
+export const TASK_MESSAGE_KINDS: readonly TaskMessageKind[] = [
+  "report",
+  "question",
+  "answer",
+  "message",
+  "verdict",
+  "check",
+  "merge",
+  "status",
+  "warning",
+];
+
+/**
+ * @description Question asked in the thread of a task.
+ * @interface TaskQuestion
+ */
+export interface TaskQuestion {
+  /** `person`, or the id of an agent profile. */
+  to: string;
+  options: { label: string; consequence?: string; estimate?: string }[];
+  recommendation?: string;
+  /** Epoch ms when the recommendation is taken; absent waits for ever. */
+  followAt?: number;
+  /** What was answered; absent while it waits. */
+  answer?: string;
+  answeredBy?: string;
+}
+
+/**
+ * @description One row of the thread of a task.
+ * @interface TaskMessageView
+ */
+export interface TaskMessageView {
+  id: string;
+  taskId: string;
+  kind: TaskMessageKind;
+  /** `person`, `program`, or the id of an agent profile. */
+  author: string;
+  text: string;
+  question?: TaskQuestion;
+  /** Facts of a check, a merge or a verdict. */
+  facts?: Record<string, string | number | boolean>;
+  createdAt: number;
+}
+
+/**
  * @description Request to create a task.
  * @interface CreateTaskRequest
  */
@@ -88,6 +184,14 @@ export interface CreateTaskRequest {
   externalId?: string;
   externalUrl?: string;
   branch?: string;
+  /** What the task asks for; absent reads `work`. */
+  kind?: TaskKind;
+  /** Criteria the task is done by. */
+  acceptance?: string[];
+  /** Paths the task may write, when narrowed. */
+  writeScopes?: string[];
+  budgetUsd?: number;
+  budgetTokens?: number;
 }
 
 /**
@@ -127,6 +231,12 @@ export interface UpdateTaskRequest {
   assignee?: string;
   status?: TaskStatus;
   branch?: string;
+  /** Criteria the task is done by. */
+  acceptance?: string[];
+  budgetUsd?: number;
+  budgetTokens?: number;
+  /** Revision the caller changed from; a different present one is refused with 409. */
+  expectedRevision?: number;
 }
 
 /**
@@ -170,6 +280,24 @@ export interface TaskView {
   order: number;
   createdAt: number;
   updatedAt: number;
+  /** What the task asks for. */
+  kind: TaskKind;
+  /** Increases by one on every change of the task. */
+  revision: number;
+  /** Criteria the task is done by. */
+  acceptance: string[];
+  writeScopes?: string[];
+  waiting?: TaskWaiting;
+  holder?: string;
+  requesterSessionId?: string;
+  teamId?: string;
+  notice?: "due" | "sent";
+  worktrees?: boolean;
+  worktree?: TaskWorktree;
+  attempts?: number;
+  rounds?: number;
+  budgetUsd?: number;
+  budgetTokens?: number;
 }
 
 /**

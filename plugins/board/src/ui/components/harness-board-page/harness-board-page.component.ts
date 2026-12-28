@@ -168,7 +168,7 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly costRows = signal<readonly HarnessCostRow[]>([]);
   /** Whether the board shows the tasks of the workspace or of its whole project. */
   readonly scope = signal<"workspace" | "project">("workspace");
-  /** Project of the tasks shown, kept when found so the project scope can read them. */
+  /** Project of the tasks shown, kept when found so the project scope can read them; follows the first task with a project while the scope is `workspace`. */
   readonly knownProjectId = signal<string | null>(null);
   /** Whether the new-task window is open. */
   readonly creating = signal(false);
@@ -632,6 +632,7 @@ export class HarnessBoardPage implements IDecafComponent {
 
   /**
    * @description Read the board for the current scope without dropping the columns already shown.
+   * @summary Answers and errors of an older read that arrive late are dropped.
    * @return {void}
    */
   load(): void {

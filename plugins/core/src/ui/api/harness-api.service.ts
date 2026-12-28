@@ -40,6 +40,7 @@ import type {
   SessionSummary,
   TaskGraphEdge,
   TaskGraphView,
+  TaskMessageView,
   TaskRouteCurrentView,
   TaskRouteView,
   TaskStatus,
@@ -297,6 +298,16 @@ export class HarnessUiApi {
 
   taskDependencies(id: string): Observable<TaskView[]> {
     return this.http.get<TaskView[]>(this.url(`/tasks/${encodeURIComponent(id)}/dependencies`));
+  }
+
+  /**
+   * @description Read the thread of a task, oldest first.
+   * @param {string} id - the task id.
+   * @return {Observable<TaskMessageView[]>} the rows said about the task.
+   * @method
+   */
+  taskThread(id: string): Observable<TaskMessageView[]> {
+    return this.http.get<TaskMessageView[]>(this.url(`/tasks/${encodeURIComponent(id)}/thread`));
   }
 
   setTaskDependencies(id: string, dependsOnTaskIds: string[]): Observable<TaskView[]> {

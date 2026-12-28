@@ -1,13 +1,23 @@
 import "reflect-metadata";
 import { column, pk, table } from "@decaf-ts/core";
 import {
+  list,
   Model,
   type ModelArg,
   model,
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import type { TaskPriority, TaskSource, TaskStatus } from "./types";
+import type {
+  TaskKind,
+  TaskMessageKind,
+  TaskPriority,
+  TaskQuestion,
+  TaskSource,
+  TaskStatus,
+  TaskWaiting,
+  TaskWorktree,
+} from "./types";
 
 /**
  * @description Persisted board task.
@@ -96,6 +106,72 @@ export class Task extends Model {
   @column()
   order!: number;
 
+  /** What the task asks for. Absent on an older row reads `work`. */
+  @prop()
+  @column()
+  kind?: TaskKind;
+
+  /** Revision of the row; absent on an older row reads 0. */
+  @prop()
+  revision?: number;
+
+  /** Criteria the task is done by. */
+  @prop()
+  @list(() => String)
+  acceptance?: string[];
+
+  /** Paths the task may write, when narrowed. */
+  @prop()
+  @list(() => String)
+  writeScopes?: string[];
+
+  /** For whom, or for what, the task waits. */
+  @prop()
+  waiting?: TaskWaiting;
+
+  /** Who holds the task for a run. */
+  @prop()
+  @column()
+  holder?: string;
+
+  /** Conversation that asked for the task. */
+  @prop()
+  @column()
+  requesterSessionId?: string;
+
+  /** Team that owns the task. */
+  @prop()
+  @column()
+  teamId?: string;
+
+  /** State of the wake notice of the task. */
+  @prop()
+  notice?: "due" | "sent";
+
+  /** Whether worktrees are asked for the task. */
+  @prop()
+  worktrees?: boolean;
+
+  /** Folder and branch of the task. */
+  @prop()
+  worktree?: TaskWorktree;
+
+  /** Attempts spent on the task. */
+  @prop()
+  attempts?: number;
+
+  /** Review rounds spent on the task. */
+  @prop()
+  rounds?: number;
+
+  /** Dollar cap of the task. */
+  @prop()
+  budgetUsd?: number;
+
+  /** Token cap of the task. */
+  @prop()
+  budgetTokens?: number;
+
   @prop()
   createdAt!: number;
 
@@ -131,6 +207,39 @@ export class TaskDependency extends Model {
 
   @prop()
   createdAt!: number;
+}
+
+/**
+ * @description One row of the thread of a task.
+ * @summary Kept in `harness_task_messages`, one row for each report, question,
+ * answer, verdict, check, merge and message said about a task. An id is never
+ * stored twice.
+ * @class TaskMessage
+ * @extends Model
+ * @category Tasks
+ */
+@table("harness_task_messages")
+@model()
+export class TaskMessage extends Model {
+  constructor(data?: ModelArg<TaskMessage>) {
+    super(data);
+  }
+
+  @pk() id!: string;
+
+  @required() @column() taskId!: string;
+
+  @required() @column() kind!: TaskMessageKind;
+
+  @required() @prop() author!: string;
+
+  @prop() text!: string;
+
+  @prop() question?: TaskQuestion;
+
+  @prop() facts?: Record<string, string | number | boolean>;
+
+  @required() @prop() createdAt!: number;
 }
 
 /**
