@@ -68,6 +68,12 @@ export type {
   IHarnessOnboardingTheme,
   IHarnessOnboardingWizardTheme,
 } from "./components/onboarding/theme";
+export { DcfHarnessFolderFieldComponent } from "./components/folder-field/folder-field.component";
+export { folderFieldTheme } from "./components/folder-field/theme";
+export type { IFolderFieldTheme } from "./components/folder-field/theme";
+export { DcfHarnessFolderBrowserComponent } from "./components/folder-browser/folder-browser.component";
+export { folderBrowserTheme } from "./components/folder-browser/theme";
+export type { FolderBrowserEntry, FolderBrowserListing, IFolderBrowserTheme } from "./components/folder-browser/theme";
 export { DcfHarnessHomeRowComponent } from "./components/home-row/home-row.component";
 export { harnessHomeRowTheme } from "./components/home-row/theme";
 export type { HomeRowErrorText, IHarnessHomeRowTheme } from "./components/home-row/theme";
@@ -77,6 +83,9 @@ export type { IHarnessOnboardingRowTheme } from "./components/onboarding-row/the
 export { DcfHarnessOnboardingPluginsComponent } from "./components/onboarding-plugins/onboarding-plugins.component";
 export { harnessOnboardingPluginsTheme } from "./components/onboarding-plugins/theme";
 export type { IHarnessOnboardingPluginsTheme } from "./components/onboarding-plugins/theme";
+export { DcfHarnessOnboardingSettingsComponent } from "./components/onboarding-settings/onboarding-settings.component";
+export { onboardingSettingsTheme } from "./components/onboarding-settings/theme";
+export type { IOnboardingSettingsTheme } from "./components/onboarding-settings/theme";
 export { DcfHarnessSlotOutletComponent } from "./components/slot-outlet/slot-outlet.component";
 export type { IHarnessSlotOutletTheme } from "./components/slot-outlet/theme";
 export { HarnessSettingsHandler, settingsFailureReason } from "./handlers/settings.handler";

@@ -8,20 +8,20 @@ import { OnboardingStepScope } from "./onboarding/step-scope";
 import { registerPanelSlots } from "./plugin/panels";
 import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
 import { registerOnboardingStep } from "./onboarding/registry";
-import { OnboardingPluginsPanel } from "./panels";
+import { OnboardingPluginsPanel, OnboardingSettingsPanel } from "./panels";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 
 /**
  * @description Core plugin of the browser
  * @summary It owns the window of the first-run onboarding, so it names the one slot `onboarding.step`; its own
- * step is the plugins one.
+ * steps are the general settings one (`core.onboarding-settings`, order 25) and the plugins one (`core.onboarding`, order 20).
  * @class CorePlugin
  * @extends HarnessPlugin
  */
 export class CorePlugin extends HarnessPlugin {
   readonly id = "core";
-  override readonly panels = [OnboardingPluginsPanel];
+  override readonly panels = [OnboardingPluginsPanel, OnboardingSettingsPanel];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
 

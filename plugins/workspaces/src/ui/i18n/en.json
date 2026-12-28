@@ -118,31 +118,15 @@
         }
       }
     },
-    "workspaces": {
-      "picker": {
-        "up": "Up one folder",
-        "path": "Folder path",
-        "list": "Folders",
-        "git": "Git",
-        "empty": "No folders here.",
-        "loading": "Loading folders…",
-        "truncated": "Only the first {count} folders are shown.",
-        "newFolder": "New folder"
-      }
-    }
+    "workspaces": {}
   },
   "onboarding": {
-    "general": {
-      "title": "General settings",
-      "description": "They apply to every workspace."
-    },
     "workspace": {
       "title": "Create your first workspace",
       "description": "Choose the folder where the AI will work.",
       "folder": {
         "label": "Folder",
         "placeholder": "/path/to/folder",
-        "choose": "Choose",
         "empty": "Choose a folder.",
         "protected": "This folder is protected. Choose the folder of a project.",
         "notFound": "This folder does not exist, or it is a file.",
@@ -152,20 +136,8 @@
         "label": "Name",
         "placeholder": "e.g. My project"
       },
-      "mode": {
-        "label": "Approval mode"
-      },
       "status": {
         "creating": "Creating the workspace…"
-      },
-      "error": {
-        "failed": "It failed: {reason}"
-      },
-      "workFolder": {
-        "label": "Work folder",
-        "placeholder": "workdocs/ai",
-        "description": "Where the AI keeps documents, plans and specs, relative to the workspace. Created when the AI first writes there.",
-        "invalid": "Use a relative path inside the workspace."
       }
     }
   }

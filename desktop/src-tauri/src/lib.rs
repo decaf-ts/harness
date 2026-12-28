@@ -1,12 +1,14 @@
 //! Desktop shell of the Decaf Harness for Linux.
 //!
-//! `log`, `linux`, `messages`, `provision`, `server`, `tray`, `window` and
-//! `instance` hold the rules with no window in them, tested by `cargo test`;
+//! `locale`, `log`, `linux`, `messages`, `provision`, `server`, `tray`,
+//! `window` and `instance` hold the rules with no window in them, tested by
+//! `cargo test`;
 //! `app` wires them to Tauri.
 
 pub mod app;
 pub mod instance;
 pub mod linux;
+pub mod locale;
 pub mod log;
 pub mod messages;
 pub mod provision;

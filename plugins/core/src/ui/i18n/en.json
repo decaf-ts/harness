@@ -37,6 +37,22 @@
     },
     "end": {
       "error": "It could not be saved. Try again."
+    },
+    "error": {
+      "failed": "It failed: {reason}"
+    },
+    "general": {
+      "title": "General settings",
+      "description": "They apply to every workspace.",
+      "workFolder": {
+        "label": "Work folder",
+        "placeholder": "workdocs/ai",
+        "description": "Where the AI keeps documents, plans and specs, relative to the workspace. Created when the AI first writes there.",
+        "invalid": "Use a relative path inside the workspace."
+      },
+      "mode": {
+        "label": "Approval mode"
+      }
     }
   },
   "home": {
@@ -72,5 +88,21 @@
     "retry": "Try again",
     "unsaved": "There is a folder change not saved. Press Save or Cancel.",
     "returnsEarlier": "Going back to {path}: the older content of that folder is kept beside it as {path}.previous-<date>; nothing is deleted."
+  },
+  "folder": {
+    "title": "Choose a folder",
+    "up": "Up one folder",
+    "path": "Folder path",
+    "list": "Folders",
+    "git": "Git",
+    "empty": "No folders here.",
+    "loading": "Loading folders…",
+    "truncated": "Only the first {count} folders are shown.",
+    "newFolder": "New folder",
+    "newName": "New folder name",
+    "create": "Create folder",
+    "cancel": "Cancel",
+    "use": "Use this folder",
+    "choose": "Choose"
   }
 }

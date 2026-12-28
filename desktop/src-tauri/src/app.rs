@@ -30,7 +30,7 @@ use tauri::{
     WindowEvent,
 };
 use webkit2gtk::glib::prelude::Cast;
-use webkit2gtk::{NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt, WebViewExt};
+use webkit2gtk::{NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt, WebContextExt, WebViewExt};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
 /// Seconds the server gives itself to finish an orderly stop after its input
@@ -187,17 +187,9 @@ impl AppState {
     }
 }
 
-/// Locale of the system: Portuguese when the message locale says so.
+/// Whether the interface language of the system is Portuguese.
 fn locale_is_pt() -> bool {
-    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(value) = std::env::var(key) {
-            if value.trim().is_empty() {
-                continue;
-            }
-            return value.to_lowercase().starts_with("pt");
-        }
-    }
-    false
+    crate::locale::is_portuguese(&crate::locale::interface_language())
 }
 
 /// Emits one event to the opening window.
@@ -789,10 +781,17 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     // on WebKit's own decision, where the gesture and the frame scheme are
     // known. The policy is attached before the app page is loaded.
     let policy_origin = origin.clone();
+    let preferred_languages = crate::locale::preferred_languages();
     window.with_webview(move |platform| {
         let webview = platform.inner();
         let origin = policy_origin;
         let load = origin.as_str().to_string();
+        // The interface language reaches the page before it loads: `navigator.languages`
+        // follows the message locale, never the regional format of the computer.
+        let preferred: Vec<&str> = preferred_languages.iter().map(String::as_str).collect();
+        if let Some(context) = webview.context() {
+            context.set_preferred_languages(&preferred);
+        }
         // Tauri installs its own `decide-policy` handler at creation (one that
         // sees only the address) and it stops the signal for navigation
         // actions. Remove the handlers of that signal and connect ours, so

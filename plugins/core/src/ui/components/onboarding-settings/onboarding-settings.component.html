@@ -1,43 +1,26 @@
 <div [class]="theme.content">
   <div [class]="theme.field">
-    <ngx-decaf-label
-      [for]="workFolderInputId"
-      [label]="'onboarding.workspace.workFolder.label'"
-    ></ngx-decaf-label>
-    <ngx-decaf-input
-      [for]="workFolderInputId"
-      [name]="workFolderInputId"
-      type="text"
-      data-testid="onboarding-settings-workfolder"
+    <ngx-decaf-harness-folder-field
+      [label]="'onboarding.general.workFolder.label'"
+      [placeholder]="'onboarding.general.workFolder.placeholder'"
+      [helperText]="'onboarding.general.workFolder.description'"
+      [testId]="'onboarding-settings-workfolder'"
+      [browse]="false"
       [value]="service.workFolder()"
-      [placeholder]="'onboarding.workspace.workFolder.placeholder'"
-      [error]="!!service.workFolderError()"
-      [ariaDescribedBy]="
-        service.workFolderError() ? workFolderErrorId : workFolderHintId
+      [errorText]="
+        service.workFolderError()
+          ? ((service.workFolderError()?.key ?? '') | translate: (service.workFolderError()?.params ?? {}))
+          : ''
       "
       (inputEvent)="handleWorkFolderInput($event.value)"
-    ></ngx-decaf-input>
-    <p
-      [class]="theme.helper"
-      [id]="workFolderHintId"
-      data-testid="onboarding-settings-workfolder-description"
-    >
-      {{ "onboarding.workspace.workFolder.description" | translate }}
-    </p>
-    @if (service.workFolderError(); as error) {
-      <ngx-decaf-field-error
-        [error]="error.key | translate: error.params ?? {}"
-        [errorId]="workFolderErrorId"
-        data-testid="onboarding-settings-workfolder-error"
-      ></ngx-decaf-field-error>
-    }
+    ></ngx-decaf-harness-folder-field>
   </div>
   <ngx-decaf-harness-home-row [bordered]="true"></ngx-decaf-harness-home-row>
   <div [class]="theme.field">
     <ngx-decaf-select
       [for]="modeSelectId"
       [name]="modeSelectId"
-      [label]="'onboarding.workspace.mode.label'"
+      [label]="'onboarding.general.mode.label'"
       data-testid="onboarding-settings-mode"
       [options]="modeOptions"
       [value]="service.mode()"

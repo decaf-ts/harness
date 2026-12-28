@@ -76,6 +76,8 @@ export class HarnessPreferencesService {
   readonly workspace = signal<HarnessWorkspaceValues>({ ...this.api.workspaceDefaults });
   /** General settings, kept by the core plugin. */
   readonly general = signal<HarnessGeneralValues>({ ...this.api.generalDefaults });
+  /** Default of each workspace setting, given by the application. */
+  readonly workspaceDefaults = this.api.workspaceDefaults;
   /** Default of each general setting, given by the application. */
   readonly generalDefaults = this.api.generalDefaults;
   private readonly versions = signal<BrandingVersions>(brandingVersions(undefined));

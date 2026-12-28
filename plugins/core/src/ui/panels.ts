@@ -9,6 +9,7 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
 import { OnboardingStepScope } from "./onboarding/step-scope";
 import type { DcfHarnessOnboardingPluginsService } from "./onboarding/onboarding-plugins.service";
+import type { DcfHarnessOnboardingSettingsService } from "./onboarding/onboarding-settings.service";
 import type { OnboardingStepHooks, OnboardingStepStatus } from "./onboarding/types";
 
 /** Service of the plugins step loaded with its component, per plugin injector. */
@@ -18,6 +19,40 @@ interface PluginsStepHolder {
 }
 
 const pluginsStepHolders = new WeakMap<Injector, PluginsStepHolder>();
+
+/** Service of the general-settings step loaded with its component, per plugin injector. */
+interface SettingsStepHolder {
+  readonly loaded: ReturnType<typeof signal<DcfHarnessOnboardingSettingsService | null>>;
+  loading: Promise<DcfHarnessOnboardingSettingsService> | null;
+}
+
+const settingsStepHolders = new WeakMap<Injector, SettingsStepHolder>();
+
+function settingsStepHolder(injector: Injector): SettingsStepHolder {
+  let holder = settingsStepHolders.get(injector);
+  if (!holder) {
+    holder = { loaded: signal<DcfHarnessOnboardingSettingsService | null>(null), loading: null };
+    settingsStepHolders.set(injector, holder);
+  }
+  return holder;
+}
+
+function loadSettingsStep(): Promise<DcfHarnessOnboardingSettingsService> {
+  const scope = inject(OnboardingStepScope);
+  const holder = settingsStepHolder(inject(Injector));
+  const current = holder.loaded();
+  if (current) return Promise.resolve(current);
+  holder.loading ??= import("./onboarding/onboarding-settings.service").then((module) => {
+    const service = scope.get(module.DcfHarnessOnboardingSettingsService);
+    holder.loaded.set(service);
+    return service;
+  });
+  return holder.loading;
+}
+
+function closeSettingsStep(): void {
+  settingsStepHolder(inject(Injector)).loaded()?.closed();
+}
 
 function pluginsStepHolder(injector: Injector): PluginsStepHolder {
   let holder = pluginsStepHolders.get(injector);
@@ -45,6 +80,30 @@ function pluginsStatus(): Signal<OnboardingStepStatus | null> {
   const holder = pluginsStepHolder(inject(Injector));
   void loadPluginsStep().catch(() => undefined);
   return computed(() => holder.loaded()?.status() ?? null);
+}
+
+/** Step of the onboarding window with the general settings that apply to every workspace. */
+@panel({
+  id: "core.onboarding-settings",
+  pluginId: "core",
+  slot: ONBOARDING_STEP_SLOT,
+  title: "onboarding.general.title",
+  description: "onboarding.general.description",
+  order: 25,
+  component: "OnboardingSettingsComponent",
+})
+export class OnboardingSettingsPanel {
+  static readonly components = {
+    OnboardingSettingsComponent: () =>
+      import("./components/onboarding-settings/onboarding-settings.component").then(
+        (m) => m.DcfHarnessOnboardingSettingsComponent
+      ),
+  };
+
+  static readonly hooks: OnboardingStepHooks = {
+    complete: () => loadSettingsStep().then((service) => service.complete()),
+    closed: () => closeSettingsStep(),
+  };
 }
 
 /** Plugins step of the onboarding window: lists the plugins of the manifests and turns on the chosen ones. */

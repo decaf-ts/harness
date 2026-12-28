@@ -371,7 +371,7 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(root.querySelector('[data-testid="onboarding-language"]')).not.toBeNull();
   });
 
-  it("C59 the brand is inside the card, above the steps, the same in the three steps; one line only by window size", async () => {
+  it("C59 the brand is inside the card, above the steps, the same in every step; the column is centred at any size and the brand is one line only by window size", async () => {
     addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
     addStep("second", 20, "test.titles.two", { hooks: { complete: async () => true } });
     const { fixture, root } = await create();
@@ -379,12 +379,18 @@ describe("DcfHarnessOnboardingComponent", () => {
     const brand = root.querySelector("h1")!;
     const inner = root.querySelector('[data-testid="onboarding-window"] > div')!;
     const column = root.querySelector('[data-testid="onboarding-column"]')!;
-    expect(inner.className).toContain("min-width:640px");
-    expect(inner.className).toContain("min-height:900px");
-    expect(inner.className).toContain("justify-center");
-    expect(column.className).toContain("min-h-[52.25rem]");
-    expect(column.className).toContain("min-width:2400px");
-    expect(column.className).toContain("min-h-[58rem]!");
+    const page = root.querySelector('[data-testid="onboarding-window"]')!;
+    expect(page.className).toContain("fixed");
+    expect(page.className).toContain("inset-0");
+    expect(page.className).toContain("overflow-y-auto");
+    expect(page.className).toContain("[scrollbar-width:none]!");
+    expect(page.className).toContain("[&::-webkit-scrollbar]:hidden!");
+    expect(inner.className).toContain("min-h-full");
+    expect(inner.className).toContain("items-center");
+    expect(column.className).toContain("my-auto");
+    expect(column.className).toContain("w-full");
+    expect(column.className).toContain("items-center");
+    expect(column.className).not.toContain("min-h-");
     for (const page of [1, 2]) {
       const card = root.querySelector('[data-testid="onboarding-card"]')!;
       expect(card.contains(brand)).toBe(true);
@@ -392,10 +398,10 @@ describe("DcfHarnessOnboardingComponent", () => {
       expect(brand.compareDocumentPosition(wizard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // Stacked in every step at a tall window; one line only by window size, never by the step.
       expect(brand.className).toContain("flex-col");
-      expect(brand.className).toContain("max-height:880px");
+      expect(brand.className).toContain("[@media(max-height:880px)]:flex-row");
       expect(brand.className).not.toContain("group-has");
-      expect(brand.className).not.toContain("940px");
       expect(brand.querySelector("img")!.className).toContain("size-14");
+      expect(brand.querySelector("img")!.className).toContain("[@media(max-height:880px)]:size-8");
       expect(brand.querySelector("img")!.className).not.toContain("group-has");
       expect(root.querySelectorAll("h1")).toHaveLength(1);
       if (page === 1) {
@@ -544,20 +550,18 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(navigateAt).toBeGreaterThan(leaveAt);
   });
 
-  it("C55 done is stored before leaving: skipping stores done too and creates nothing", async () => {
+  it("C55 done is stored before leaving: skipping stores done too, creates nothing and opens Home", async () => {
     const trace: string[] = [];
     let refuseDone = true;
     const completeSecond = vi.fn(async () => true);
+    const leave = vi.fn(async () => {
+      trace.push("leave");
+      return "/workspace/active";
+    });
     addStep("first", 10, "test.titles.one", { hooks: { complete: async () => true } });
     addStep("second", 20, "test.titles.two", {
       props: { skippable: true },
-      hooks: {
-        complete: completeSecond,
-        leave: async () => {
-          trace.push("leave");
-          return "/workspace/active";
-        },
-      },
+      hooks: { complete: completeSecond, leave },
     });
     const { fixture, root, navigate, saveGeneral } = await create({
       onboarding: "",
@@ -580,9 +584,10 @@ describe("DcfHarnessOnboardingComponent", () => {
     skip.click();
     await settle(fixture);
     expect(completeSecond).not.toHaveBeenCalled();
+    expect(leave).not.toHaveBeenCalled();
     expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
-    expect(navigate).toHaveBeenCalledWith("/workspace/active", { replaceUrl: true });
-    expect(trace.lastIndexOf("save:done")).toBeLessThan(trace.lastIndexOf("navigate:/workspace/active"));
+    expect(navigate).toHaveBeenCalledWith("/home", { replaceUrl: true });
+    expect(trace.lastIndexOf("save:done")).toBeLessThan(trace.lastIndexOf("navigate:/home"));
   });
 
   it("C56 the reopened window leaves by Back to Settings, calling closed of each step and storing nothing", async () => {

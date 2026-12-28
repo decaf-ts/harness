@@ -9,7 +9,6 @@ import type { Signal } from "@angular/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { ONBOARDING_STEP_SLOT, OnboardingStepScope } from "@decaf-ts/harness-core/ui/shell";
 import type { OnboardingScopedService, OnboardingStepHooks, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
-import type { DcfHarnessWorkspacesOnboardingSettingsService } from "./services/onboarding-settings.service";
 import type { DcfHarnessWorkspacesOnboardingService } from "./services/onboarding.service";
 
 /** Folder, and what other plugins say of it. */
@@ -85,7 +84,6 @@ interface StepHolder<T> {
   loading: Promise<T> | null;
 }
 
-const settingsStepHolders = new WeakMap<Injector, StepHolder<DcfHarnessWorkspacesOnboardingSettingsService>>();
 const workspacesStepHolders = new WeakMap<Injector, StepHolder<DcfHarnessWorkspacesOnboardingService>>();
 
 function stepHolder<T>(holders: WeakMap<Injector, StepHolder<T>>, injector: Injector): StepHolder<T> {
@@ -112,19 +110,8 @@ function loadStep<T extends OnboardingScopedService>(
   return holder.loading;
 }
 
-function settingsStepHolder(injector: Injector): StepHolder<DcfHarnessWorkspacesOnboardingSettingsService> {
-  return stepHolder(settingsStepHolders, injector);
-}
-
 function workspacesStepHolder(injector: Injector): StepHolder<DcfHarnessWorkspacesOnboardingService> {
   return stepHolder(workspacesStepHolders, injector);
-}
-
-function loadSettingsStep(): Promise<DcfHarnessWorkspacesOnboardingSettingsService> {
-  const holder = settingsStepHolder(inject(Injector));
-  return loadStep(holder, () =>
-    import("./services/onboarding-settings.service").then((module) => module.DcfHarnessWorkspacesOnboardingSettingsService)
-  );
 }
 
 function loadWorkspacesStep(): Promise<DcfHarnessWorkspacesOnboardingService> {
@@ -141,37 +128,9 @@ function lazyStatus(): Signal<OnboardingStepStatus | null> {
   return computed(() => holder.loaded()?.status() ?? null);
 }
 
-function closeSettingsStep(): void {
-  const holder = settingsStepHolder(inject(Injector));
-  holder.loaded()?.closed();
-}
-
 function closeWorkspacesStep(): void {
   const holder = workspacesStepHolder(inject(Injector));
   holder.loaded()?.closed();
-}
-
-/** Step of the onboarding window with the general settings that apply to every workspace. */
-@panel({
-  id: "workspaces.onboarding-settings",
-  pluginId: "workspaces",
-  slot: ONBOARDING_STEP_SLOT,
-  title: "onboarding.general.title",
-  description: "onboarding.general.description",
-  order: 25,
-  component: "OnboardingSettingsComponent",
-})
-export class WorkspacesOnboardingSettingsPanel {
-  static readonly components = {
-    OnboardingSettingsComponent: () =>
-      import("./components/onboarding-settings/onboarding-settings.component").then(
-        (m) => m.DcfHarnessWorkspacesOnboardingSettingsComponent
-      ),
-  };
-  static readonly hooks: OnboardingStepHooks = {
-    complete: () => loadSettingsStep().then((service) => service.complete()),
-    closed: () => closeSettingsStep(),
-  };
 }
 
 /** Step of the onboarding window that creates the first workspace; it may be skipped. */

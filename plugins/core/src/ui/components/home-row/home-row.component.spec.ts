@@ -110,11 +110,11 @@ describe("DcfHarnessHomeRowComponent", () => {
 
       click("home-change");
       expect(find('[data-testid="home-path-input"]')).toBeTruthy();
-      expect(find('[data-testid="home-hint"]')?.textContent).toContain("restarts");
+      expect(find('[data-testid="home-path-input-helper"]')?.textContent).toContain("restarts");
       expect(input().value).toBe(DEFAULT_HOME);
       rendered.push(...Array.from(root().querySelectorAll<HTMLElement>("*")));
       for (const [name, slot] of Object.entries(harnessHomeRowTheme)) {
-        if (["pairs", "pair", "pairLabel"].includes(name)) continue;
+        if (["pairs", "pair", "pairLabel", "helper"].includes(name)) continue;
         if (bordered ? name === "settingsControl" : ["root", "head", "grow", "label", "description", "actions"].includes(name)) {
           continue;
         }
@@ -166,7 +166,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     expect(find('[data-testid="home-restart"]')?.textContent).toContain("restarts");
     expect(find('[data-testid="home-path-input"]')).toBeNull();
     const rendered = Array.from(root().querySelectorAll<HTMLElement>("*"));
-    for (const slot of [harnessHomeRowTheme.pairs, harnessHomeRowTheme.pair, harnessHomeRowTheme.pairLabel]) {
+    for (const slot of [harnessHomeRowTheme.pairs, harnessHomeRowTheme.pair, harnessHomeRowTheme.pairLabel, harnessHomeRowTheme.helper]) {
       const tokens = slot.split(/\s+/).filter(Boolean);
       expect(
         rendered.some((candidate) => tokens.every((token) => candidate.classList.contains(token))),
@@ -187,7 +187,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     );
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(find('[data-testid="home-error"]')?.textContent).toContain("inside a workspace");
+    expect(find('[data-testid="home-path-input-error"]')?.textContent).toContain("inside a workspace");
     expect(find('[data-testid="home-path-input"]')).toBeTruthy();
 
     fixture.destroy();
@@ -247,7 +247,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     type("   ");
     click("home-save");
     http.expectNone("/api/harness-home");
-    expect(find('[data-testid="home-error"]')?.textContent).toContain("Type the folder path");
+    expect(find('[data-testid="home-path-input-error"]')?.textContent).toContain("Type the folder path");
   });
 
   it("focus: returns to Change after Save and after Cancel", async () => {
@@ -326,7 +326,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     try {
       outside.click();
       fixture.detectChanges();
-      expect(find('[data-testid="home-error"]')?.textContent).toContain("not saved");
+      expect(find('[data-testid="home-path-input-error"]')?.textContent).toContain("not saved");
       expect(find('[data-testid="home-path-input"]')).toBeTruthy();
     } finally {
       outside.remove();

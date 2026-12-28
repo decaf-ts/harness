@@ -1,8 +1,8 @@
 # folder-browser
 
-`ngx-decaf-harness-workspaces-folder-browser`: the server-side folder browser of the workspaces
-plugin. The onboarding workspace step and the new-workspace dialog both draw this one component,
-inside the form under the folder field (not as a modal).
+`ngx-decaf-harness-folder-browser`: the shared server-side folder browser of the core plugin.
+The folder field (`ngx-decaf-harness-folder-field`), the workspace onboarding step, the
+new-workspace dialog and the global folder row draw it inside the form, not as a modal.
 
 ## Consumer API
 
@@ -39,5 +39,5 @@ inside the form under the folder field (not as a modal).
 adds `git: true` on directory entries that hold a `.git` entry and returns the canonical `home`
 directory for `~`. `POST /workspaces/picker/create` is unchanged.
 
-Tests select by `data-testid` (`new-workspace-browser-*`). Contract spec:
+Tests select by `data-testid` (`folder-browser-*`). Contract spec:
 `folder-browser.component.spec.ts` (`npm run test:frontend`).
