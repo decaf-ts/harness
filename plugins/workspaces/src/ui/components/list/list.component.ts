@@ -264,13 +264,17 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   }
 
   /**
-   * Changes the Sessions section for the registered view and back; showing the tree raises its search focus request.
+   * Changes the Sessions section for the registered view and back; showing the tree raises its search focus request,
+   * cleared after the tree received it so another workspace does not take the focus to its search.
    * @return {void}
    * @method
    */
   protected handleToggleView(): void {
     this.store.toggleSidebarView();
-    if (this.shownView()) this.viewFocus.update((value) => (value ?? 0) + 1);
+    if (this.shownView()) {
+      this.viewFocus.update((value) => (value ?? 0) + 1);
+      afterNextRender(() => setTimeout(() => this.viewFocus.set(null), 0), { injector: this.injector });
+    }
   }
 
   /**
@@ -313,15 +317,18 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
 
   /**
    * @description Toggle the inline search box; collapsing clears the query.
+   * @summary From the tree it leaves the tree first and opens the box with the focus, even when a search box
+   * hidden behind the tree was still expanded.
    * @return {void}
    * @method
    */
   handleToggleSearch(): void {
-    if (this.store.searchExpanded()) {
+    const fromTree = !!this.shownView();
+    this.leaveTreeForSearch();
+    if (!fromTree && this.store.searchExpanded()) {
       this.store.closeSearch();
       return;
     }
-    this.leaveTreeForSearch();
     this.store.searchExpanded.set(true);
     this.focusSearchInput();
   }

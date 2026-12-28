@@ -8,7 +8,7 @@
  * not installed in this checkout; the spec stays self-contained on `harness-fixtures`.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { ChangeDetectionStrategy, Component, ElementRef, input, isSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, input, isSignal, output, signal } from '@angular/core';
 import type { Provider, Type, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -212,7 +212,8 @@ function rowsOf(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, co
   selector: 'dcf-test-sidebar-tree',
   template:
     '<p data-testid="stub-tree">{{ workspaceId() }}|{{ workspacePath() }}|{{ treeOnly() }}|{{ treeTitle() }}</p>' +
-    '<p data-testid="stub-tree-focus">{{ focusRequest() }}</p>' +
+    '<p data-testid="stub-tree-focus">{{ asked() }}</p>' +
+    '<p data-testid="stub-tree-request">{{ focusRequest() }}</p>' +
     '<button type="button" data-testid="sessions-list-view-close" (click)="closeEvent.emit()">x</button>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -223,6 +224,14 @@ class StubTreeComponent {
   readonly treeTitle = input('');
   readonly focusRequest = input<number | string | null>(null);
   readonly closeEvent = output<void>();
+  /** Last non-null focus request this tree received. */
+  readonly asked = signal<number | string | null>(null);
+  constructor() {
+    effect(() => {
+      const request = this.focusRequest();
+      if (request !== null && request !== undefined) this.asked.set(request);
+    });
+  }
 }
 
 describe('side menu view', () => {
@@ -378,6 +387,26 @@ describe('side menu view', () => {
     expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
   });
 
+  it('pressing search from the tree leaves it and opens the search box with the focus', async () => {
+    register();
+    const fixture = await open();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-view-toggle')).not.toBeNull();
+    });
+    fixture.componentInstance.handleToggleSearch();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
+    await toggle(fixture);
+    expect(shown(fixture).tree).not.toBeNull();
+    fixture.componentInstance.handleToggleSearch();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shown(fixture)).toMatchObject({ header: true, filter: true, tree: null });
+    expect(document.activeElement).toBe(searchInput(fixture));
+  });
+
   it('keeps the header while the tree is loading or failed, and closes the failed tree', async () => {
     let fail!: () => void;
     let settle!: (component: Type<unknown>) => void;
@@ -424,7 +453,36 @@ describe('side menu view', () => {
     localStorage.removeItem('dcf-harness-sidebar-view.v1');
     const fixture = await open();
     await toggle(fixture);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'stub-tree-request')?.textContent?.trim()).toBe('');
+    });
     expect(Number(byTestId(fixture, 'stub-tree-focus')?.textContent?.trim())).toBeGreaterThan(0);
+  });
+
+  it('uses the focus wish once: another workspace opens the tree without taking the focus to its search', async () => {
+    register();
+    localStorage.removeItem('dcf-harness-sidebar-view.v1');
+    const fixture = await open();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-view-toggle')).not.toBeNull();
+    });
+    await toggle(fixture);
+    expect(shown(fixture).tree).not.toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'stub-tree-request')?.textContent?.trim()).toBe('');
+    });
+    expect(Number(byTestId(fixture, 'stub-tree-focus')?.textContent?.trim())).toBeGreaterThan(0);
+    expect(byTestId(fixture, 'stub-tree')?.textContent?.trim()).toContain('ws-1|');
+    await fixture.whenStable();
+    fixture.componentRef.setInput('workspaceId', 'ws-2');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'stub-tree')?.textContent?.trim()).toContain('ws-2|');
+    expect(byTestId(fixture, 'stub-tree-focus')?.textContent?.trim()).toBe('');
+    expect(byTestId(fixture, 'stub-tree-request')?.textContent?.trim()).toBe('');
   });
 });
 

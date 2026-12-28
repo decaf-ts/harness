@@ -37,8 +37,8 @@ in all of them.
   fold button of all-workspaces mode.
 - `ngx-decaf-harness-workspaces-filter`: the view options button and menu of archived rows, the search toggle and
   the search box (`part="box"`). The search toggle emits `toggleSearch`; this component answers with
-  `handleToggleSearch()`, which opens the box and asks for the focus on that gesture (the box never takes the focus
-  when it is created again after an error).
+  `handleToggleSearch()`, which leaves the tree first, opens the box and asks for the focus on that gesture (the box
+  never takes the focus when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
 - `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace, or the rows of one group.
 - `ngx-decaf-harness-workspaces-view`: in one workspace, takes the place of the whole side menu while the view of
@@ -46,8 +46,9 @@ in all of them.
   (`sessions-list-view-toggle`) exists only in Sessions mode, with a registered view (`view.registry.ts`) of an
   active plugin. The choice is kept in this browser (`dcf-harness-sidebar-view.v1`). The header, the filter and
   Pinned are hidden only while the tree is really drawn (not searching, loaded and not failed); pressing Search
-  leaves the tree for the sessions and opens the search box. The button raises `focusRequest` for the tree; a
-  reload of the page with the tree stored does not.
+  leaves the tree for the sessions and opens the search box. The button raises `focusRequest` for the tree once: it
+  is cleared after the tree received it, so another workspace does not take the focus to its search. A reload of the
+  page with the tree stored does not raise it.
 - `ngx-decaf-harness-workspaces-row`: one conversation (state, fork mark, title, time, menu) and its search
   result.
 - `ngx-decaf-harness-workspaces-archive-dialog`: the stop-and-archive question.
