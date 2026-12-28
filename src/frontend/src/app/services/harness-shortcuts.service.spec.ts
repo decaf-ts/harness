@@ -11,6 +11,7 @@ import { HARNESS_SHORTCUTS, shortcutDefaults, setActivePlugins } from "@decaf-ts
 import type { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { HarnessShortcutsService } from "./harness-shortcuts.service";
+import { detectEnvironment } from "../runtime/shortcuts";
 
 @Component({ selector: "test-shortcuts-host", standalone: true, template: "" })
 class ShortcutsHost {}
@@ -78,6 +79,49 @@ describe("HarnessShortcutsService", () => {
     expect(service.matches("app.expandPanel", press({ code: "IntlRo", key: "]", ctrlKey: true, shiftKey: true }))).toBe(true);
     expect(service.matches("app.expandPanel", press({ code: "IntlRo", key: "}", ctrlKey: true, shiftKey: true }))).toBe(true);
     expect(service.matches("app.expandPanel", press({ code: "IntlRo", key: "]", ctrlKey: true }))).toBe(false);
+  });
+
+  it("does not match a stored key that has an issue or a conflict", async () => {
+    const env = detectEnvironment(document, navigator);
+    window.localStorage.setItem(
+      "harness.keybindings.v1",
+      JSON.stringify({
+        schemaVersion: 2,
+        profiles: {
+          [`${env.runtime}:${env.platform}`]: {
+            "test.one": { code: "KeyC", modifiers: ["control"] },
+            "test.a": { code: "KeyM", modifiers: ["control", "alt"] },
+            "test.b": { code: "KeyM", modifiers: ["control", "alt"] },
+          },
+        },
+      })
+    );
+    const service = setup();
+    service.register({
+      id: "test.one",
+      title: "shortcuts.actions.filesOpen",
+      group: "shortcuts.groups.files",
+      defaults: shortcutDefaults("KeyP", ["primary"]),
+      run: vi.fn(),
+    });
+    service.register({
+      id: "test.a",
+      title: "shortcuts.actions.workspaceSearch",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyJ", ["primary", "alt"]),
+      run: vi.fn(),
+    });
+    service.register({
+      id: "test.b",
+      title: "shortcuts.actions.workspaceNewConversation",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyL", ["primary", "alt"]),
+      run: vi.fn(),
+    });
+    await vi.waitFor(() => expect(service.rows().find((row) => row.id === "test.one")?.issue).toBe("reserved"));
+    await vi.waitFor(() => expect(service.rows().find((row) => row.id === "test.a")?.conflicts).toContain("test.b"));
+    expect(service.matches("test.one", press({ code: "KeyC", key: "c", ctrlKey: true }))).toBe(false);
+    expect(service.matches("test.a", press({ code: "KeyM", key: "m", ctrlKey: true, altKey: true }))).toBe(false);
   });
 
   it("refuses a conflicting key with the id and name of the other action", async () => {
