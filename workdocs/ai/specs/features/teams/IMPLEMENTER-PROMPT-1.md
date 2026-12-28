@@ -31,7 +31,7 @@ You work only in the worktree you were given, from its root. Lines were read on 
 
 **`src/backend/core/task/TaskService.ts`**
 - `create`, `update`, `view`: carry `workspaceId` as `projectId` is carried (`optionalText(..., "workspaceId", 120)`).
-- `create`: when `workspaceId` is given and `projectId` is not, take the project of the workspace: `Service.get<ProjectService>("harness-projects").listByWorkspace(workspaceId, ...args)`; exactly one project gives its id, none or more than one leaves it empty. When both are given and the project has another `workspaceId`, throw `new TaskRouteReferenceError("The workspace belongs to another project")` (it is `422`).
+- `create`: when `workspaceId` is given and `projectId` is not, take the project of the workspace: `Service.get<ProjectService>("harness-projects").listByWorkspace(workspaceId, ...args)`; exactly one project gives its id, none or more than one leaves it empty. When both are given and the project has another `workspaceId`, throw `new TaskRouteReferenceError("The workspace belongs to another project")` (it is `422`). `update` makes the same test on the pair that results from the change (the new value of each field, or the stored one), before it writes.
 - `decompose`: the children take the `workspaceId` of the parent.
 - `list`, `columns`, `graph`: accept `workspaceId` in the filter, as `projectId`.
 - `list`: fill `openNeeds` with the number of needs whose status is not `done`, reading the dependencies once.
