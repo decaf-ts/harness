@@ -7,12 +7,12 @@
     aria-haspopup="dialog"
     [attr.aria-expanded]="open()"
     [attr.aria-controls]="open() ? panelId : null"
-    [attr.aria-disabled]="sessionId() ? null : 'true'"
-    [attr.aria-label]="(sessionId() ? 'harness.workspace.info.label' : 'harness.workspace.info.labelOff') | translate"
-    [ngx-decaf-tooltip]="(sessionId() ? 'harness.workspace.info.label' : 'harness.workspace.info.labelOff') | translate"
+    [disabled]="!sessionId()"
+    [attr.aria-label]="'harness.workspace.info.label' | translate"
+    [attr.title]="sessionId() ? ('harness.workspace.info.label' | translate) : null"
     (click)="handleToggle()"
   >
-    <ngx-decaf-icon name="info-circle" size="small" aria-hidden="true" />
+    <ngx-decaf-icon name="list" size="small" aria-hidden="true" />
   </button>
   @if (open()) {
     <div

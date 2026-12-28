@@ -3,7 +3,6 @@
     "workspace": {
       "info": {
         "label": "Informação da sessão",
-        "labelOff": "Informação da sessão: abra uma conversa para usar",
         "failed": "Não foi possível carregar.",
         "environment": "Ambiente",
         "conversation": "Conversa",

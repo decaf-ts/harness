@@ -3,7 +3,6 @@
     "workspace": {
       "info": {
         "label": "Session info",
-        "labelOff": "Session info: open a conversation to use it",
         "failed": "This could not be loaded.",
         "environment": "Environment",
         "conversation": "Conversation",

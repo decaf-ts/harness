@@ -18,7 +18,7 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { DcfIconComponent, DcfOverlayPanelDirective, DcfTooltipDirective, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
+import { DcfIconComponent, DcfOverlayPanelDirective, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -28,7 +28,7 @@ import { harnessWorkspacesInfoTheme } from "./theme";
 
 /**
  * @description Session info icon and box (`ngx-decaf-harness-workspaces-info`)
- * @summary A native `button`: the library button has no `aria-disabled`, which keeps the icon that is off in the tab order.
+ * @summary A native `button`, `disabled` with no conversation, with its name as `title` while it can be used.
  * @class DcfHarnessWorkspacesInfoComponent
  */
 @Dynamic()
@@ -38,7 +38,6 @@ import { harnessWorkspacesInfoTheme } from "./theme";
   imports: [
     DcfIconComponent,
     DcfOverlayPanelDirective,
-    DcfTooltipDirective,
     TranslatePipe,
     DcfHarnessWorkspacesInfoEntriesComponent,
   ],
