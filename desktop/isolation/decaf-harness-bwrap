@@ -49,7 +49,7 @@ profile decaf-harness-bwrap /usr/lib/decaf-harness/bwrap flags=(attach_disconnec
   # Bubblewrap may signal its own helper processes.
   signal peer=decaf-harness-bwrap,
   # The harness reads /proc of the processes it started; only the harness.
-  ptrace (readby) peer=unconfined,
+  ptrace (readby),
   # Bubblewrap reads /proc of its own processes during set-up.
   ptrace (read) peer=decaf-harness-bwrap,
   ptrace (readby) peer=decaf-harness-bwrap,
@@ -106,7 +106,7 @@ profile decaf-harness-bwrap-child flags=(attach_disconnected) {
   # The Bubblewrap parent may signal the command it started (setup failure, stop).
   signal (receive) peer=decaf-harness-bwrap,
   # The harness reads /proc of the processes it started to end their tree.
-  ptrace (readby) peer=unconfined,
+  ptrace (readby),
   # A confined shell reads /proc of its own children (the same stacked profile).
   ptrace (read) peer=decaf-harness-bwrap//&decaf-harness-bwrap-child,
   ptrace (readby) peer=decaf-harness-bwrap//&decaf-harness-bwrap-child,
