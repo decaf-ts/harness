@@ -9,7 +9,6 @@ import { DcfChatAgentStepComponent } from './chat-agent-step/chat-agent-step.com
 import { DcfChatApprovalComponent } from './chat-approval/chat-approval.component';
 import { DcfChatArtifactEditorComponent } from './chat-artifact-editor/chat-artifact-editor.component';
 import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-core/ui';
-import { DcfChatHistoryItemComponent } from './chat-history-item/chat-history-item.component';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent/chat-nested-agent.component';
 import { DcfChatNotificationComponent } from './chat-notification/chat-notification.component';
 import { DcfHarnessChatTelemetryComponent } from '@decaf-ts/harness-chat/ui';
@@ -45,20 +44,6 @@ describe('agent chat icons resolve to existing sprite symbols', () => {
     });
   });
   afterEach(() => TestBed.resetTestingModule());
-
-  it('history item shows the robot avatar', () => {
-    const host = mount(DcfChatHistoryItemComponent, {
-      entry: {
-        id: 'c1',
-        title: 'T',
-        preview: 'p',
-        updatedAt: '2026-10-25T10:30:00.000Z',
-        messageCount: 1,
-        visibility: 'private',
-      },
-    }).nativeElement;
-    expect(symbols(host)).toContain('tabler-robot');
-  });
 
   it('nested agent shows the robot avatar and the info status', () => {
     expect(symbols(mount(DcfChatNestedAgentComponent, { status: 'success' }).nativeElement)).toEqual(

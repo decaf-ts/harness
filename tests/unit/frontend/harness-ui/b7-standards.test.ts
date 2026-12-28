@@ -10,12 +10,10 @@ const BASE_COMMIT = "11ac144";
 
 const B7_FOLDERS = [
   "plugins/chat/src/ui/components/composer",
-  "src/ui/agent/components/chat-knowledge-base-selector",
   "plugins/chat/src/ui/components/message-actions",
   "plugins/chat/src/ui/components/model-selector",
   "plugins/chat/src/ui/components/skill-row",
   "plugins/chat/src/ui/components/slash-commands",
-  "src/ui/agent/components/chat-visibility-selector",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;

@@ -10,13 +10,11 @@ const BASE_COMMIT = "11ac144";
 
 const B15_FOLDERS = [
   "plugins/chat/src/ui/components/message",
-  "src/ui/agent/components/chat-message-editor",
   "src/ui/agent/components/chat-nested-agent",
   "src/ui/agent/components/chat-notification",
   "src/ui/agent/components/chat-progress",
   "plugins/chat/src/ui/components/reasoning",
   "plugins/chat/src/ui/components/reference-text",
-  "src/ui/agent/components/chat-structured-object",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -175,11 +173,6 @@ describe("batch B15 standards (agent chat message family)", () => {
         }
       }
     }
-    const editor = read("src/ui/agent/components/chat-message-editor/chat-message-editor.component.html");
-    expect(editor).toContain('data-action="save"');
-    expect(editor).toContain('data-action="cancel"');
-    const structured = read("src/ui/agent/components/chat-structured-object/chat-structured-object.component.html");
-    expect(structured).toContain("[ngStyle]=");
     const progress = read("src/ui/agent/components/chat-progress/chat-progress.component.html");
     expect(progress).toContain("[ngStyle]=");
   });
@@ -221,15 +214,6 @@ describe("batch B15 standards (agent chat message family)", () => {
         failing: false,
       });
     }
-    const structured = read(
-      "src/ui/agent/components/chat-structured-object/theme.ts"
-    );
-    expect(structured).toContain(
-      "emptyIcon: 'shrink-0 text-[var(--dcf-harness-fg)]'"
-    );
-    expect(structured).toContain(
-      "border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]"
-    );
   });
 
   it("keeps tests and component specs free of the removed B15 class hooks", () => {

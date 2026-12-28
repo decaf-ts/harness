@@ -13,9 +13,6 @@ const B14_FOLDERS = [
   "plugins/core/src/ui/components/code-block",
   "plugins/chat/src/ui/components/conversation",
   "plugins/chat/src/ui/components/greeting",
-  "src/ui/agent/components/chat-header",
-  "src/ui/agent/components/chat-history",
-  "src/ui/agent/components/chat-history-item",
   "plugins/chat/src/ui/components/icon",
 ];
 
@@ -171,17 +168,12 @@ describe("batch B14 standards", () => {
     }
     const attachmentInputTheme = read("plugins/chat/src/ui/components/attachment-input/theme.ts");
     expect(attachmentInputTheme).toMatch(/error:\s*'[^']*text-\[var\(--dcf-harness-color-text-danger\)\]/);
-    const historyItemTheme = read("src/ui/agent/components/chat-history-item/theme.ts");
-    expect(historyItemTheme).toMatch(/active:\s*'[^']*forced-colors:outline-1/);
   });
 
   it("keeps dark accents on the AA-safe primary-300 step and the attachment root positioned", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
       expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
     }
-    expect(read("src/ui/agent/components/chat-history-item/theme.ts")).toContain(
-      "border-[var(--dcf-harness-color-primary)]"
-    );
     expect(read("plugins/chat/src/ui/components/greeting/theme.ts")).toContain(
       "border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]"
     );

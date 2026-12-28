@@ -9,7 +9,6 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B16_FOLDERS = [
-  "src/ui/agent/components/chat-suggested-actions",
   "src/ui/agent/components/chat-suggestion-dialog",
   "plugins/chat/src/ui/components/telemetry",
   "plugins/chat/src/ui/components/thinking-message",
@@ -190,9 +189,6 @@ describe("batch B16 standards", () => {
   });
 
   it("keeps the reviewed AA colour and outline decisions on the B16 themes", () => {
-    const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
-    expect(suggested).toContain("root: 'dcf-chat-suggested-actions");
-    expect(suggested).toContain("disabled:bg-[var(--dcf-harness-interactive-active)] disabled:text-[var(--dcf-harness-fg-muted)]");
     const dialog = read("src/ui/agent/components/chat-suggestion-dialog/theme.ts");
     expect(dialog).toContain("bg-[var(--dcf-harness-color-primary)]");
     expect(dialog).toContain("bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-sm font-semibold text-[var(--dcf-harness-fg-muted)]");
@@ -254,10 +250,6 @@ describe("batch B16 standards", () => {
         }
       }
     }
-    const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
-    expect(suggested).toContain(
-      "focus-visible:outline-[var(--dcf-harness-alias-border-focus)]"
-    );
     const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
     expect(tracker).toContain("connectorFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
     expect(tracker).toContain("progressFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
