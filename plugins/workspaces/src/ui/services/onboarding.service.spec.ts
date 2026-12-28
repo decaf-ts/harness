@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { EnvironmentInjector, isSignal, runInInjectionContext, signal } from '@angular/core';
+import { EnvironmentInjector, createEnvironmentInjector, isSignal, runInInjectionContext, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
@@ -19,7 +19,7 @@ import {
 } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessGeneralValues } from '@decaf-ts/harness-core/ui/common';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
-import { DcfHarnessOnboardingService } from '@decaf-ts/harness-core/ui/shell';
+import { DcfHarnessOnboardingService, OnboardingStepScope } from '@decaf-ts/harness-core/ui/shell';
 import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import {
@@ -63,7 +63,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: DcfHarnessOnboardingService, useValue: core },
-        DcfHarnessWorkspacesOnboardingService,
+        OnboardingStepScope,
         provideTranslateService(),
         { provide: HarnessUiApi, useValue: api },
         {
@@ -76,7 +76,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
   }
 
   function service(): DcfHarnessWorkspacesOnboardingService {
-    return TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    return TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
   }
 
   beforeEach(() => {
@@ -253,7 +253,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: DcfHarnessOnboardingService, useValue: core },
-        DcfHarnessWorkspacesOnboardingService,
+        OnboardingStepScope,
         provideTranslateService(),
         { provide: HarnessUiApi, useValue: api },
         { provide: HarnessPreferencesService, useValue: { general, workspace, loaded, saveGeneral, saveWorkspace } },
@@ -368,6 +368,26 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     subject.closed();
     expect(subject.folder()).toBe('');
     expect(subject.created()).toBeNull();
+  });
+
+  it('N1 the workspace step service is disposed with the plugin injector', async () => {
+    const child = createEnvironmentInjector(
+      [OnboardingStepScope],
+      TestBed.inject(EnvironmentInjector)
+    );
+    const scoped = child.get(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
+    scoped.setFolder('/tmp/old');
+    scoped.setName('Antigo');
+    expect(scoped.folder()).toBe('/tmp/old');
+    child.destroy();
+    expect(scoped.folder()).toBe('');
+    expect(scoped.name()).toBe('');
+    expect(scoped.created()).toBeNull();
+    core.opening.set(2);
+    TestBed.tick();
+    await loaded;
+    expect(scoped.folder()).toBe('');
+    expect(api.createWorkspace).not.toHaveBeenCalled();
   });
 
   it('asks the window to focus the field with the error', async () => {

@@ -14,7 +14,7 @@ import type { ProviderModelsResult, ProviderSettingsView, ProviderWriteRequest }
 import en from '../../i18n/en.json';
 import { DcfHarnessProvidersOnboardingService } from '../../services/onboarding.service';
 import { PROVIDERS_TRANSPORT } from '../../transport/providers.transport';
-import { DcfHarnessOnboardingService } from '@decaf-ts/harness-core/ui/shell';
+import { DcfHarnessOnboardingService, OnboardingStepScope } from '@decaf-ts/harness-core/ui/shell';
 import { DcfHarnessProvidersOnboardingComponent } from './onboarding.component';
 
 const settle = async (): Promise<void> => {
@@ -96,7 +96,7 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService({ parser: { provide: TranslateParser, useClass: I18nParser } }),
-        DcfHarnessProvidersOnboardingService,
+        OnboardingStepScope,
         { provide: PROVIDERS_TRANSPORT, useValue: api },
         { provide: CLI_TRANSPORT, useValue: cli },
       ],
@@ -107,7 +107,7 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
       harness: { ai: { cli: { install: en.harness.ai.cli.install } } },
     });
     translate.use('en');
-    service = TestBed.inject(DcfHarnessProvidersOnboardingService);
+    service = TestBed.inject(OnboardingStepScope).get(DcfHarnessProvidersOnboardingService);
   });
 
   afterEach(() => {

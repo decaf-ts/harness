@@ -27,7 +27,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessHomeRowComponent } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessOnboardingService, OnboardingStepScope } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessWorkspacesFolderBrowserComponent } from "../folder-browser/folder-browser.component";
 import { DcfHarnessWorkspacesOnboardingService } from "../../services/onboarding.service";
 import type { OnboardingApprovalMode } from "../../services/onboarding.service";
@@ -66,7 +66,7 @@ import type { IOnboardingTheme } from "./theme";
 export class DcfHarnessWorkspacesOnboardingComponent {
   /** Theme slots of the step content. */
   readonly theme: IOnboardingTheme = onboardingTheme;
-  protected readonly service = inject(DcfHarnessWorkspacesOnboardingService);
+  protected readonly service = inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
   private readonly onboarding = inject(DcfHarnessOnboardingService);
 
   /** Id of the folder input, shared with its label. */

@@ -5,6 +5,7 @@
  * @summary It reads the plugin statuses from {@link DcfHarnessNoticesService}, which carries the onboarding
  * block of each manifest also while the plugin is off. Moving a switch changes only the choice; Next calls
  * {@link complete}, which asks the server for one plugin at a time and keeps the page if one is refused.
+ * Its instance is held by `OnboardingStepScope` of the core plugin injector and dies with the plugin.
  */
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
@@ -52,7 +53,7 @@ interface WorkingPlugin {
  * @class DcfHarnessOnboardingPluginsService
  * @category Harness UI
  */
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class DcfHarnessOnboardingPluginsService {
   private readonly notices = inject(DcfHarnessNoticesService);
   private readonly preferences = inject(HarnessPreferencesService);
@@ -196,6 +197,15 @@ export class DcfHarnessOnboardingPluginsService {
     const first = this.optional().find((row) => failures[row.name]);
     if (first) this.onboarding?.requestFocus(`[data-testid="onboarding-plugin-${first.id}"] input[role="switch"]`);
     return Object.keys(failures).length === 0;
+  }
+
+  /**
+   * @description The plugin was turned off: forget choices, failures and work in progress
+   * @return {void}
+   * @method
+   */
+  dispose(): void {
+    this.reset();
   }
 
   /** Starts the step again: no choice, no failure, nothing working. */

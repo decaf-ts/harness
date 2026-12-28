@@ -11,6 +11,7 @@ import type {
 import { DcfHarnessOnboardingPluginsService } from "../../onboarding/onboarding-plugins.service";
 import { DcfHarnessOnboardingPluginsComponent } from "./onboarding-plugins.component";
 import { DcfHarnessOnboardingService } from "../../onboarding/onboarding.service";
+import { OnboardingStepScope } from "../../onboarding/step-scope";
 
 const text = (en: string, pt: string) => ({ en, pt });
 
@@ -51,6 +52,7 @@ function setup(list: readonly HarnessPluginStatusView[], setPluginEnabled = vi.f
     imports: [DcfHarnessOnboardingPluginsComponent],
     providers: [
       provideTranslateService(),
+      OnboardingStepScope,
       { provide: DcfHarnessOnboardingService, useValue: { requestFocus: focus, opening: signal(1) } },
       { provide: DcfHarnessNoticesService, useValue: { statuses: signal(list), ready: Promise.resolve(), setPluginEnabled } },
       { provide: HarnessPreferencesService, useValue: { general: signal({ onboarding: "", language: "en" }), loaded: Promise.resolve() } },
@@ -59,7 +61,7 @@ function setup(list: readonly HarnessPluginStatusView[], setPluginEnabled = vi.f
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation("en", TRANSLATIONS);
   translate.use("en");
-  const service = TestBed.inject(DcfHarnessOnboardingPluginsService);
+  const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessOnboardingPluginsService);
   const fixture: ComponentFixture<DcfHarnessOnboardingPluginsComponent> = TestBed.createComponent(
     DcfHarnessOnboardingPluginsComponent
   );

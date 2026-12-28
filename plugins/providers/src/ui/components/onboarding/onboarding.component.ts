@@ -36,7 +36,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessOnboardingService, OnboardingStepScope } from "@decaf-ts/harness-core/ui/shell";
 import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { cliProviderId } from "../../../cli/shared/provider-id";
@@ -96,7 +96,7 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
   readonly enableDarkMode = input(true);
 
   /** The rules of the step. */
-  protected readonly state = inject(DcfHarnessProvidersOnboardingService);
+  protected readonly state = inject(OnboardingStepScope).get(DcfHarnessProvidersOnboardingService);
   private readonly translate = inject(TranslateService);
   private readonly onboarding = inject(DcfHarnessOnboardingService);
   private readonly change = inject(ChangeDetectorRef);

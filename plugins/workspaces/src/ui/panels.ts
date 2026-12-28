@@ -7,7 +7,7 @@
 import { Injector, computed, inject, signal } from "@angular/core";
 import type { Signal } from "@angular/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { ONBOARDING_STEP_SLOT } from "@decaf-ts/harness-core/ui/shell";
+import { ONBOARDING_STEP_SLOT, OnboardingStepScope } from "@decaf-ts/harness-core/ui/shell";
 import type { OnboardingStepHooks, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
 import type { DcfHarnessWorkspacesOnboardingService } from "./services/onboarding.service";
 
@@ -96,12 +96,12 @@ function workspacesStepHolder(injector: Injector): WorkspacesStepHolder {
 }
 
 function loadWorkspacesStep(): Promise<DcfHarnessWorkspacesOnboardingService> {
-  const injector = inject(Injector);
-  const holder = workspacesStepHolder(injector);
+  const scope = inject(OnboardingStepScope);
+  const holder = workspacesStepHolder(inject(Injector));
   const current = holder.loaded();
   if (current) return Promise.resolve(current);
   holder.loading ??= import("./services/onboarding.service").then((module) => {
-    const service = injector.get(module.DcfHarnessWorkspacesOnboardingService);
+    const service = scope.get(module.DcfHarnessWorkspacesOnboardingService);
     holder.loaded.set(service);
     return service;
   });

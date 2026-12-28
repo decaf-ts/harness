@@ -7,6 +7,7 @@ import { Injector, computed, inject, signal } from "@angular/core";
 import type { Signal } from "@angular/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
+import { OnboardingStepScope } from "./onboarding/step-scope";
 import type { DcfHarnessOnboardingPluginsService } from "./onboarding/onboarding-plugins.service";
 import type { OnboardingStepHooks, OnboardingStepStatus } from "./onboarding/types";
 
@@ -28,12 +29,12 @@ function pluginsStepHolder(injector: Injector): PluginsStepHolder {
 }
 
 function loadPluginsStep(): Promise<DcfHarnessOnboardingPluginsService> {
-  const injector = inject(Injector);
-  const holder = pluginsStepHolder(injector);
+  const scope = inject(OnboardingStepScope);
+  const holder = pluginsStepHolder(inject(Injector));
   const current = holder.loaded();
   if (current) return Promise.resolve(current);
   holder.loading ??= import("./onboarding/onboarding-plugins.service").then((module) => {
-    const service = injector.get(module.DcfHarnessOnboardingPluginsService);
+    const service = scope.get(module.DcfHarnessOnboardingPluginsService);
     holder.loaded.set(service);
     return service;
   });

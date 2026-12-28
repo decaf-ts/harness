@@ -27,6 +27,7 @@ import {
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { HarnessPreferencesService } from "../../preferences/harness-preferences.service";
 import { DcfHarnessOnboardingPluginsService } from "../../onboarding/onboarding-plugins.service";
+import { OnboardingStepScope } from "../../onboarding/step-scope";
 import type { OnboardingPluginRow } from "../../onboarding/onboarding-plugins.service";
 import type { IHarnessOnboardingPluginsTheme } from "./theme";
 import { harnessOnboardingPluginsTheme } from "./theme";
@@ -53,7 +54,7 @@ export class DcfHarnessOnboardingPluginsComponent {
     mergeTheme<IHarnessOnboardingPluginsTheme>(harnessOnboardingPluginsTheme, this.theme())
   );
 
-  private readonly service = inject(DcfHarnessOnboardingPluginsService);
+  private readonly service = inject(OnboardingStepScope).get(DcfHarnessOnboardingPluginsService);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly translate = inject(TranslateService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);

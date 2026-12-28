@@ -28,7 +28,7 @@ import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtur
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import en from '../../i18n/en.json';
 import { DcfHarnessWorkspacesOnboardingComponent } from './onboarding.component';
-import { DcfHarnessOnboardingService } from '@decaf-ts/harness-core/ui/shell';
+import { DcfHarnessOnboardingService, OnboardingStepScope } from '@decaf-ts/harness-core/ui/shell';
 import { DcfHarnessWorkspacesOnboardingService } from '../../services/onboarding.service';
 import type { OnboardingApprovalMode } from '../../services/onboarding.service';
 import { onboardingTheme } from './theme';
@@ -128,7 +128,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfHarnessWorkspacesOnboardingComponent],
       providers: [
-        DcfHarnessWorkspacesOnboardingService,
+        OnboardingStepScope,
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
@@ -212,7 +212,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
       })
     );
     const fixture = mount();
-    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
     type(fixture, 'onboarding-workspace-folder', '/home/voce/projetos/loja');
     expect(service.name()).toBe('loja');
@@ -227,7 +227,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
 
   it('marks and focuses the folder field when it is empty', async () => {
     const fixture = mount();
-    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
     await expect(service.complete()).resolves.toBe(false);
     fixture.detectChanges();
@@ -254,7 +254,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
       })
     );
     const fixture = mount();
-    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
     click(fixture, 'onboarding-workspace-choose');
     expect(root(fixture).querySelector('ngx-decaf-harness-workspaces-folder-browser')).not.toBeNull();
@@ -309,7 +309,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
       configure();
       api.createWorkspace.mockReturnValue(throwError(() => ({ status: entry.status, error: entry.body })));
       const fixture = mount();
-      const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+      const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
       type(fixture, 'onboarding-workspace-folder', '/etc');
       await expect(service.complete()).resolves.toBe(false);
@@ -326,7 +326,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     TestBed.resetTestingModule();
     configure({ sessionPermission: 'auto' });
     const fixture = mount();
-    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
     expect(service.mode()).toBe('auto');
     expect(root(fixture).textContent).toContain('Auto-approve');
@@ -353,7 +353,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     TestBed.resetTestingModule();
     configure({ sessionPermission: '' });
     const empty = mount();
-    expect(TestBed.inject(DcfHarnessWorkspacesOnboardingService).mode()).toBe('edits');
+    expect(TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService).mode()).toBe('edits');
     expect(root(empty).textContent).toContain('Accept edits');
     expect(root(empty).textContent).toContain('File edits apply without asking');
   });
@@ -362,7 +362,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     TestBed.resetTestingModule();
     configure({}, 'docs/ai');
     const fixture = mount();
-    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -395,7 +395,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
       of({ workspace: workspaceView({ workspaceId: 'ws-first', title: 'loja' }), created: true })
     );
     const fixture = mount();
-    const service = TestBed.inject(DcfHarnessWorkspacesOnboardingService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
     type(fixture, 'onboarding-workspace-folder', '/tmp/loja');
     await expect(service.complete()).resolves.toBe(true);

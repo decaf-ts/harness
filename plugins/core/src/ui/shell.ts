@@ -41,6 +41,8 @@ export {
   registerOnboardingStep,
 } from "./onboarding";
 export { DcfHarnessOnboardingService } from "./onboarding/onboarding.service";
+export { OnboardingStepScope } from "./onboarding/step-scope";
+export type { OnboardingScopedService } from "./onboarding/step-scope";
 export type {
   OnboardingStep,
   OnboardingStepAction,

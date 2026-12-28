@@ -3,7 +3,9 @@
  * @description Rules of the first-workspace step of the onboarding window.
  * @summary Owns the folder, name and approval mode typed in the step, stores the mode, creates the
  * workspace and tells the address the window leaves for. The step component only draws it; the
- * window calls its hooks (`complete`, `status`, `leave`) in the injector of the workspaces plugin.
+ * window calls its hooks (`complete`, `status`, `leave`, `closed`) in the injector of the
+ * workspaces plugin. The instance is held by `OnboardingStepScope` of that injector and dies with
+ * the plugin.
  */
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import type { Signal } from "@angular/core";
@@ -60,7 +62,8 @@ export function onboardingFolderName(path: string): string {
 
 /**
  * @description Rules and state of the first-workspace onboarding step
- * @summary Lives in the injector of the workspaces plugin. "Create and start" stores the work
+ * @summary Held by `OnboardingStepScope` of the workspaces plugin injector, so it lives and dies with
+ * the plugin. "Create and start" stores the work
  * folder in the workspace settings, stores the approval mode in `sessionPermission` of the
  * general settings, creates the workspace (or takes the one an already-registered folder gives
  * back), refreshes the workspace list of the page and leaves for `/workspace/<id>`. Skipping stores and creates nothing and leaves for the workspace in use, or
@@ -68,7 +71,7 @@ export function onboardingFolderName(path: string): string {
  * @class DcfHarnessWorkspacesOnboardingService
  * @category Harness UI
  */
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class DcfHarnessWorkspacesOnboardingService {
   private readonly api = inject(HarnessUiApi);
   private readonly preferences = inject(HarnessPreferencesService);
@@ -149,6 +152,15 @@ export class DcfHarnessWorkspacesOnboardingService {
     this.session += 1;
     this.openedAt = -1;
     this.clear();
+  }
+
+  /**
+   * @description The plugin was turned off: forget what was typed and the workspace created
+   * @return {void}
+   * @method
+   */
+  dispose(): void {
+    this.closed();
   }
 
   /** Forgets the typed and derived state of the step. */

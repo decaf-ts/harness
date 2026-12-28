@@ -2,10 +2,11 @@
  * @module harness-providers/ui/services/onboarding.service
  * @description Rules of the first step of the onboarding window: the default provider.
  * @summary It owns the state of the step and every call it makes: it asks the programs on this
- * computer, turns one on to read its models, lists the models of a provider with a key, stores
- * the provider turned off, asks the chosen model one message and only then turns the provider
- * on and sets the default. The typed key lives in the memory of this service alone and is
- * dropped when the provider is stored and when the window closes.
+ * computer, turns one on to read its models, lists the models of a provider with a key, asks the
+ * chosen model one message with the values of the form (`POST /providers/test-model`) before
+ * storing anything, then stores the provider turned off (or updates the one that exists), turns it
+ * on and sets the default. The typed key lives in the memory of this service alone and is dropped
+ * when the provider is stored, when the window closes and when the plugin is turned off.
  */
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
@@ -99,12 +100,13 @@ const FIELD_ERRORS = {
 /**
  * @description Rules of the default provider step of the onboarding window
  * @summary The window owns Next, the extra button and the status line; this service owns what
- * they do. Its hooks run in it through `inject` in the injector of the plugin.
+ * they do. Its panel hooks load this module lazily and ask `OnboardingStepScope` of the providers
+ * plugin injector for the one instance, which dies with the plugin.
  * @class DcfHarnessProvidersOnboardingService
  * @implements {OnboardingStepHooks}
  * @category Harness UI
  */
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class DcfHarnessProvidersOnboardingService {
   private readonly providers = inject(PROVIDERS_TRANSPORT);
   private readonly cli = inject(CLI_TRANSPORT);
@@ -251,12 +253,27 @@ export class DcfHarnessProvidersOnboardingService {
    */
   closed(): void {
     const off = [...this.enabledHere].filter((id) => id !== this.chosenCli);
+    // Taken out before the request: a late answer of the opening already ended asks nothing.
+    for (const id of off) this.enabledHere.delete(id);
     this.enabledHere.clear();
     this.chosenCli = null;
     this.session += 1;
     this.openedAt = -1;
     this.reset();
     for (const id of off) void this.cli.update(id, { on: false }).catch(() => undefined);
+  }
+
+  /**
+   * @description The plugin was turned off: clears the state and the typed key, asking the server nothing
+   * @return {void}
+   * @method
+   */
+  dispose(): void {
+    this.enabledHere.clear();
+    this.chosenCli = null;
+    this.session += 1;
+    this.openedAt = -1;
+    this.reset();
   }
 
   /** Choose the key provider or a ready CLI card. */
@@ -686,8 +703,9 @@ export class DcfHarnessProvidersOnboardingService {
         view = await this.cli.update(id, { on: true });
       }
       if (session !== this.session) {
-        // The window ended while the program was being turned on: turn it off again.
-        if (turnedOn) void this.cli.update(id, { on: false }).catch(() => undefined);
+        // The window ended while the program was being turned on: turn it off once, unless the
+        // end of the opening already took it out and asked for it.
+        if (turnedOn && this.enabledHere.delete(id)) void this.cli.update(id, { on: false }).catch(() => undefined);
         return;
       }
       const models = view.models.filter((model) => model.enabled !== false);

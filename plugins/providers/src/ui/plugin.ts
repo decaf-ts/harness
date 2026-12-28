@@ -3,7 +3,7 @@
  * @description The providers plugin in the browser.
  */
 import { DestroyRef, inject } from "@angular/core";
-import { HarnessPlugin, registerPanelSlots } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessPlugin, OnboardingStepScope, registerPanelSlots } from "@decaf-ts/harness-core/ui/shell";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
@@ -20,6 +20,7 @@ import { PROVIDERS_SLOTS } from "./slots";
 export class ProvidersPlugin extends HarnessPlugin {
   readonly id = "providers";
   override readonly panels = [ProvidersOnboardingPanel];
+  override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/ProvidersTabsLayoutModel").then((m) => m.ProvidersTabsLayoutModel);
 

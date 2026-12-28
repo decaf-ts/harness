@@ -9,6 +9,7 @@ import type {
   HarnessPluginStatusView,
 } from "../services/notices.service";
 import { DcfHarnessOnboardingPluginsService } from "./onboarding-plugins.service";
+import { OnboardingStepScope } from "./step-scope";
 
 const text = (en: string, pt: string) => ({ en, pt });
 
@@ -51,11 +52,12 @@ describe("DcfHarnessOnboardingPluginsService", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        OnboardingStepScope,
         { provide: DcfHarnessNoticesService, useValue: { statuses, ready: Promise.resolve(), setPluginEnabled } },
         { provide: HarnessPreferencesService, useValue: { general, loaded: Promise.resolve() } },
       ],
     });
-    service = TestBed.inject(DcfHarnessOnboardingPluginsService);
+    service = TestBed.inject(OnboardingStepScope).get(DcfHarnessOnboardingPluginsService);
   };
 
   beforeEach(() => {

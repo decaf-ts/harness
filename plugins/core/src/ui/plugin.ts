@@ -4,6 +4,7 @@
  */
 import { DestroyRef, inject } from "@angular/core";
 import { HarnessPlugin } from "./plugin/plugin";
+import { OnboardingStepScope } from "./onboarding/step-scope";
 import { registerPanelSlots } from "./plugin/panels";
 import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
 import { registerOnboardingStep } from "./onboarding/registry";
@@ -21,6 +22,7 @@ import pt from "./i18n/pt.json";
 export class CorePlugin extends HarnessPlugin {
   readonly id = "core";
   override readonly panels = [OnboardingPluginsPanel];
+  override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
 
   override start(): void {

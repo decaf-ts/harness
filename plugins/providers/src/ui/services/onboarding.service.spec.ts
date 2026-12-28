@@ -4,6 +4,8 @@
  * key provider, the order of Next, a refused model and the key that does not outlive the save.
  */
 import { TestBed } from '@angular/core/testing';
+import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
+import { DcfHarnessOnboardingService, OnboardingStepScope } from '@decaf-ts/harness-core/ui/shell';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { I18nParser } from '@decaf-ts/for-angular';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -652,7 +654,44 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     await opening;
     await settle();
     expect(cli.update).toHaveBeenLastCalledWith('claude', { on: false });
+    expect(cli.update.mock.calls.filter(([, body]) => body?.on === false)).toHaveLength(1);
     expect(service.choice()).toBe('');
+  });
+
+  it('N1 the step service is created and disposed with the plugin injector', async () => {
+    const opening = signal(1);
+    const childApi = { ...api, list: vi.fn(async () => []), getDefault: vi.fn(async () => undefined) };
+    const childCli = {
+      list: vi.fn(async () => summaries.map((entry) => ({ ...entry }))),
+      get: vi.fn(async (id: string) => cliView({ id, on: true, models: cliModels })),
+      update: vi.fn(async (id: string, body: { on?: boolean }) => cliView({ id, on: body.on ?? false, models: cliModels })),
+    };
+    const scopedChild = createEnvironmentInjector(
+      [
+        OnboardingStepScope,
+        { provide: DcfHarnessOnboardingService, useValue: { opening, requestFocus: vi.fn() } },
+        { provide: PROVIDERS_TRANSPORT, useValue: childApi },
+        { provide: CLI_TRANSPORT, useValue: childCli },
+      ],
+      TestBed.inject(EnvironmentInjector)
+    );
+    const scoped = scopedChild.get(OnboardingStepScope).get(DcfHarnessProvidersOnboardingService);
+    await scoped.open(opening());
+    await settle();
+    expect(childApi.list).toHaveBeenCalledTimes(1);
+    scoped.setKey('sk-secret');
+    expect(scoped.currentKey).toBe('sk-secret');
+    scopedChild.destroy();
+    expect(scoped.currentKey).toBe('');
+    expect(scoped.choice()).toBe('');
+    expect(scoped.clis()).toEqual([]);
+    childApi.list.mockClear();
+    childCli.list.mockClear();
+    opening.set(2);
+    TestBed.tick();
+    await settle();
+    expect(childApi.list).not.toHaveBeenCalled();
+    expect(childCli.list).not.toHaveBeenCalled();
   });
 
   it('C43 leaving while Claude Code is asked turns nothing on when the answer arrives', async () => {
