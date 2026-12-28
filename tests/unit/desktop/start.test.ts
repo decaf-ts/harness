@@ -202,7 +202,7 @@ describe("desktop server entry", () => {
     10_000
   );
 
-  it("passes the app home default and record file to the server start options", async () => {
+  it("does not pass app home options; the server uses the shared global folder owner", async () => {
     const root = fixture();
     const marker = join(root, "harness-home-options.json");
     write(
@@ -219,13 +219,7 @@ describe("desktop server entry", () => {
     );
     const child = spawn(
       process.execPath,
-      [
-        join(root, "desktop/server/start.mjs"),
-        "--harness-home-default",
-        "/data/decaf-harness/home",
-        "--harness-home-record",
-        "/config/decaf-harness/desktop-home.json",
-      ],
+      [join(root, "desktop/server/start.mjs")],
       {
         cwd: root,
         env: { PATH: process.env.PATH ?? "", HOME: root },
@@ -242,10 +236,7 @@ describe("desktop server entry", () => {
       }
       await new Promise((done) => setTimeout(done, 20));
     }
-    expect(JSON.parse(readFileSync(marker, "utf8"))).toEqual({
-      defaultHome: "/data/decaf-harness/home",
-      configFile: "/config/decaf-harness/desktop-home.json",
-    });
+    expect(JSON.parse(readFileSync(marker, "utf8"))).toBeNull();
     child.kill("SIGKILL");
     await exited;
   });
