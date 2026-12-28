@@ -137,6 +137,29 @@ describe("onboarding structure", () => {
     expect(html).toMatch(/classList\.toggle\("dcf-palette-dark"/);
   });
 
+  it("C18 the step rules load with their component, not in the light entries", () => {
+    const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
+    // No static import of a step service in a panel, a plugin class or a light entry.
+    for (const [path, service] of [
+      ["plugins/providers/src/ui/panels.ts", "DcfHarnessProvidersOnboardingService"],
+      ["plugins/providers/src/ui/plugin.ts", "DcfHarnessProvidersOnboardingService"],
+      ["plugins/workspaces/src/ui/panels.ts", "DcfHarnessWorkspacesOnboardingService"],
+      ["plugins/workspaces/src/ui/plugin.ts", "DcfHarnessWorkspacesOnboardingService"],
+      ["plugins/core/src/ui/panels.ts", "DcfHarnessOnboardingPluginsService"],
+    ] as const) {
+      const text = read(path);
+      expect(text, `${path} static import of ${service}`).not.toMatch(
+        new RegExp(`import\\s+\\{[^}]*${service}[^}]*\\}\\s+from`)
+      );
+      if (path.endsWith("/panels.ts")) {
+        expect(text, `${path} dynamic import of the step`).toMatch(
+          /import\(["']\.\/(\.\.\/)?(services\/onboarding\.service|onboarding\/onboarding-plugins\.service)/
+        );
+      }
+    }
+    expect(read("plugins/core/src/ui/shell.ts")).not.toContain("DcfHarnessOnboardingPluginsService");
+  });
+
   it("C14 manifests of the onboarding", () => {
     const listed = pluginManifests().filter((plugin) => plugin.onboarding !== undefined);
     const information = listed.filter((plugin) => plugin.onboarding?.optional !== true).map((plugin) => plugin.id);
