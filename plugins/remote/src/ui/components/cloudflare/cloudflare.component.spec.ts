@@ -26,6 +26,7 @@ function build(overrides: Partial<RemoteState> = {}, settings: Record<string, un
     port: 3085,
     terminal: false,
     pin: false,
+    pinTurnedOff: false,
     qrExpiresAt: null,
     tokenSaved: false,
     download: null,

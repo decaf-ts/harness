@@ -49,6 +49,7 @@ function build(
     port: 3085,
     terminal: false,
     pin: false,
+    pinTurnedOff: false,
     qrExpiresAt: null,
     tokenSaved: false,
     download: null,
@@ -81,7 +82,7 @@ function build(
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
     cancelQr: vi.fn().mockResolvedValue({ ...state, qrExpiresAt: null }),
-    setPin: vi.fn().mockResolvedValue({ pin: "1234567890" }),
+    setPin: vi.fn().mockResolvedValue({}),
     leave: vi.fn().mockResolvedValue(undefined),
   };
   const confirm = vi.fn().mockResolvedValue(true);

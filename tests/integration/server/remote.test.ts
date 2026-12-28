@@ -1515,13 +1515,14 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(enteredByQr.status).toBe(200);
     expect(enteredByQr.headers["set-cookie"]).toBeDefined();
     expect((await mainJson("DELETE", "/remote/qr")).status).toBe(200);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "1234567890" } })).status).toBe(401);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "4821" } })).status).toBe(401);
     expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
     expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
-    const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
-    expect(pinOn.status).toBe(200);
-    const entryPin = String(pinOn.body.pin);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: entryPin } })).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/pin", { on: true })).status).toBe(400);
+    const pinOn = await mainFetch("PUT", "/remote/pin", { on: true, pin: "4821" });
+    expect(pinOn.status, pinOn.text).toBe(200);
+    expect(pinOn.body).toEqual({});
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "4821" } })).status).toBe(200);
     expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
 
     expect((await entryCall(entryPort, "POST", "/api/remote/qr", { body: {} })).status).toBe(401);
@@ -1626,19 +1627,30 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
   });
 
 
-  it("C33 the entry PIN is off at first, is shown once, enters, changes and turns off", async () => {
+  it("C33 the entry PIN is off at first, takes a chosen 4 to 12 digit PIN, enters, changes and turns off", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const fresh = await state();
     expect(fresh.pin).toBe(false);
+    expect(fresh.pinTurnedOff).toBe(false);
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "1234567890" } })).status).toBe(401);
     expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
     expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
 
-    const turnedOn = await mainFetch("PUT", "/remote/pin", { on: true });
+    // A PIN of 3 digits, of 13 or with a letter is refused, and none of them reaches an answer or the state.
+    for (const bad of ["123", "1234567890123", "12ab"]) {
+      const refused = await mainFetch("PUT", "/remote/pin", { on: true, pin: bad });
+      expect(refused.status, bad).toBe(400);
+      expect(refused.text).toContain("The entry PIN needs 4 to 12 digits");
+      expect(refused.text).not.toContain(bad);
+      expect((await state()).pin).toBe(false);
+    }
+
+    const firstPin = "4821";
+    const turnedOn = await mainFetch("PUT", "/remote/pin", { on: true, pin: firstPin });
     expect(turnedOn.status, turnedOn.text).toBe(200);
     expect(turnedOn.headers["cache-control"]).toContain("no-store");
-    expect(turnedOn.body.pin).toMatch(/^\d{10}$/);
-    const firstPin = String(turnedOn.body.pin);
+    expect(turnedOn.body).toEqual({});
+    expect(turnedOn.text).not.toContain(firstPin);
     const afterOn = await state();
     expect(afterOn.pin).toBe(true);
     expect(JSON.stringify(afterOn)).not.toContain(firstPin);
@@ -1664,15 +1676,15 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     // A phone that is already in gets 200 and spends nothing.
     const again = await entryCall(entryPort, "POST", "/sign-in/pin", {
       cookie: firstCookie as string,
-      body: { pin: "0000000000" },
+      body: { pin: "0000" },
     });
     expect(again.status).toBe(200);
     expect((await state()).devices.length).toBe(devicesAfterFirst);
 
-    const changed = await mainFetch("PUT", "/remote/pin", { on: true });
+    const secondPin = "9137";
+    const changed = await mainFetch("PUT", "/remote/pin", { on: true, pin: secondPin });
     expect(changed.status, changed.text).toBe(200);
-    expect(changed.body.pin).toMatch(/^\d{10}$/);
-    const secondPin = String(changed.body.pin);
+    expect(changed.body).toEqual({});
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: firstPin } })).status).toBe(401);
     const second = await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } });
     expect(second.status, second.text).toBe(200);
@@ -1686,28 +1698,50 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } })).status).toBe(401);
     expect((await state()).devices.length).toBe(devicesAfterFirst + 1);
 
-    // A PIN stored by an earlier version (8 digits, no 10-digit marker) counts as off.
+    // A PIN of before (10-digit hash marker) still enters until it is changed.
     await Service.get<any>("harness-remote-settings").setPinOff(false);
+    // A restart forgets the in-memory off flag of the service; the vault and the marker decide.
+    (Service.get<any>("harness-remote-codes") as any).pinDisabled = false;
     const secrets = Service.get<any>("harness-secret-store");
-    const legacyPin = "12345678";
+    const legacyPin = "1234567890";
     const salt = randomBytes(16);
     const legacyHash = scryptSync(legacyPin, salt, 32);
-    const legacyValue = `${salt.toString("base64url")}:${legacyHash.toString("base64url")}`;
+    const legacyValue = `10:${salt.toString("base64url")}:${legacyHash.toString("base64url")}`;
     try {
       await secrets.store("remote.entry-pin", legacyValue);
     } catch {
       await secrets.store("remote-entry-pin", legacyValue);
     }
+    expect((await state()).pin).toBe(true);
+    expect(
+      (await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: legacyPin } })).status
+    ).toBe(200);
+    expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
+
+    // An older hash without a marker (8 digits) counts as off.
+    await Service.get<any>("harness-remote-settings").setPinOff(false);
+    const oldPin = "12345678";
+    const oldSalt = randomBytes(16);
+    const oldHash = scryptSync(oldPin, oldSalt, 32);
+    const oldValue = `${oldSalt.toString("base64url")}:${oldHash.toString("base64url")}`;
+    try {
+      await secrets.store("remote.entry-pin", oldValue);
+    } catch {
+      await secrets.store("remote-entry-pin", oldValue);
+    }
     expect((await state()).pin).toBe(false);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: legacyPin } })).status).toBe(401);
-    const freshPin = await mainFetch("PUT", "/remote/pin", { on: true });
-    expect(freshPin.status, freshPin.text).toBe(200);
-    expect(freshPin.body.pin).toMatch(/^\d{10}$/);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: oldPin } })).status).toBe(401);
+
+    // The sign-in page takes 4 to 12 digits and says nothing about the length or the tries left.
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin: firstPin })).status).toBe(200);
     const page = await entryCall(entryPort, "GET", "/sign-in");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('pattern="[0-9]{10}"');
-    expect(page.text).toContain('minlength="10"');
+    expect(page.text).toContain('pattern="[0-9]{4,12}"');
+    expect(page.text).toContain('minlength="4"');
+    expect(page.text).toContain('maxlength="12"');
     expect(page.text).toContain("When away from the computer, the QR code is the better way to enter.");
+    expect(page.text).not.toContain("tries left");
+    expect(page.text).not.toContain("10 wrong");
     expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
   });
 
@@ -1738,11 +1772,12 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(JSON.stringify(await state())).not.toContain(code);
 
-      const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
+      const pin = "482137";
+      const pinOn = await mainFetch("PUT", "/remote/pin", { on: true, pin });
       expect(pinOn.status, pinOn.text).toBe(200);
       expect(pinOn.headers["cache-control"]).toContain("no-store");
-      const pin = String(pinOn.body.pin);
-      expect(pin).toMatch(/^\d{10}$/);
+      expect(pinOn.body).toEqual({});
+      expect(pinOn.text).not.toContain(pin);
       const current = await state();
       expect(current.pin).toBe(true);
       expect(current.qrExpiresAt).toBe(shown.body.expiresAt);
@@ -2356,9 +2391,10 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     try {
       expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true })).status).toBe(200);
       entryPort = await startDeviceBoot();
-      const turned = await mainFetch("PUT", "/remote/pin", { on: true });
+      const pin = "4821";
+      const turned = await mainFetch("PUT", "/remote/pin", { on: true, pin });
       expect(turned.status, turned.text).toBe(200);
-      const pin = String(turned.body.pin);
+      expect(turned.body).toEqual({});
       const secrets = Service.get<any>("harness-secret-store");
       const originalDelete = secrets.delete;
       secrets.delete = vi.fn().mockRejectedValue(new Error("vault delete failed"));

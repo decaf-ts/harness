@@ -32,7 +32,7 @@ function build(status: "on" | "off" = "on", qrExpiresAt: number | null = null, e
   TestBed.inject(TranslateService).setTranslation("en", en);
   TestBed.inject(TranslateService).use("en");
   const fixture = TestBed.createComponent(DcfHarnessRemoteQrComponent);
-  fixture.componentRef.setInput("state", { status, qrExpiresAt, pin: false });
+  fixture.componentRef.setInput("state", { status, qrExpiresAt, pin: false, pinTurnedOff: false });
   fixture.componentRef.setInput("run", runner);
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
@@ -83,7 +83,7 @@ describe("DcfHarnessRemoteQrComponent", () => {
       fixture.detectChanges();
       expect(root.querySelector('[data-testid="remote-qr-drawing"]')).not.toBeNull();
     });
-    fixture.componentRef.setInput("state", { status: "on", qrExpiresAt: null, pin: false });
+    fixture.componentRef.setInput("state", { status: "on", qrExpiresAt: null, pin: false, pinTurnedOff: false });
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="remote-qr-drawing"]')).toBeNull();
   });

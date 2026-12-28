@@ -121,16 +121,16 @@ export class RemoteController {
     return this.shown(this.service().cancelQr(this.context), headers);
   }
 
-  /** Turns the entry PIN on with a new PIN, or off; a new PIN is returned once. */
+  /** Turns the entry PIN on with the chosen 4 to 12 digit PIN, or off; the PIN is never answered back. */
   @Put("pin")
   async setPin(
-    @Body() body: { on?: unknown } = {},
+    @Body() body: { on?: unknown; pin?: unknown } = {},
     @Headers() headers: ApprovalAccessHeaders = {},
     @Res({ passthrough: true }) response?: HeaderWriter
   ): Promise<{ pin?: string }> {
     await requireApproval(headers);
     response?.setHeader("cache-control", "no-store");
-    return this.service().setPin(body?.on, this.context);
+    return this.service().setPin(body?.on, body?.pin, this.context);
   }
 
   /** Saves the Cloudflare tunnel token in the vault; empty text keeps it. */

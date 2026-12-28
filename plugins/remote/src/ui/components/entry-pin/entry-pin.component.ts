@@ -1,6 +1,6 @@
 /**
  * @module harness-remote/ui/components/entry-pin
- * @description Turns the entry PIN on or off and shows a new PIN once.
+ * @description The entry PIN row of Settings, Remote control: switch and chosen PIN.
  */
 import {
   ChangeDetectionStrategy,
@@ -10,10 +10,23 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from "@angular/core";
-import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import {
+  DcfAlertComponent,
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
+import {
+  DcfHarnessPinComponent,
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsItemComponent,
+} from "@decaf-ts/harness-core/ui";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import type { RemoteState } from "../../../shared/contracts";
+import { switchPosition } from "../../helpers/switch";
 import { remoteEntryPinTheme } from "./theme";
 import {
   REMOTE_TRANSPORT,
@@ -21,11 +34,23 @@ import {
   type RemoteTransport,
 } from "../../transport/remote.transport";
 
+/** Text the person chooses an entry PIN with: 4 to 12 digits. */
+const PIN_PATTERN = /^\d{4,12}$/;
+
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-remote-entry-pin",
   standalone: true,
-  imports: [DcfButtonComponent, DcfTranslatePipe, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent],
+  imports: [
+    DcfAlertComponent,
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfTranslatePipe,
+    DcfHarnessModalComponent,
+    DcfHarnessPinComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsItemComponent,
+  ],
   templateUrl: "./entry-pin.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: "contents" },
@@ -41,27 +66,70 @@ export class DcfHarnessRemoteEntryPinComponent {
   readonly changed = output<void>();
 
   protected readonly theme = remoteEntryPinTheme;
-  protected readonly shownPin = signal<string | undefined>(undefined);
   protected readonly on = computed(() => this.state()?.pin === true);
+  protected readonly turnedOff = computed(() => this.state()?.pinTurnedOff === true);
+  protected readonly switching = signal(false);
+  protected readonly dialog = signal<"on" | "change" | undefined>(undefined);
+  protected readonly error = signal<string | undefined>(undefined);
+  /** Position of the switch: clicked while the request runs, then the saved value. */
+  protected readonly shown = switchPosition(() => ({ value: this.on(), busy: this.switching() }));
+  private readonly newPin = viewChild<DcfHarnessPinComponent>("newPin");
+  private readonly againPin = viewChild<DcfHarnessPinComponent>("againPin");
 
-  protected enable(): void {
-    void this.run()(async (pin) => {
-      const answer = pin ? await this.transport.setPin(true, pin) : await this.transport.setPin(true);
-      this.shownPin.set(answer.pin);
-      this.changed.emit();
-    });
+  protected toggle(event: unknown): void {
+    const value = (event as { value?: unknown } | null)?.value;
+    const next = value === true || String(value) === "true";
+    if (next) this.open("on");
+    else void this.disable();
   }
 
-  protected disable(): void {
-    void this.run()(async () => {
-      await this.transport.setPin(false);
-      this.shownPin.set(undefined);
-      this.changed.emit();
-    });
+  protected open(mode: "on" | "change"): void {
+    this.error.set(undefined);
+    this.dialog.set(mode);
   }
 
-  protected wrote(): void {
-    this.shownPin.set(undefined);
-    this.changed.emit();
+  protected close(): void {
+    this.dialog.set(undefined);
+    this.error.set(undefined);
+  }
+
+  /** Turns the entry PIN on only with two equal PINs of 4 to 12 digits. */
+  protected submit(): void {
+    const pin = this.newPin()?.value() ?? "";
+    const again = this.againPin()?.value() ?? "";
+    if (!PIN_PATTERN.test(pin)) {
+      this.error.set("remote.entryPin.errorDigits");
+      return;
+    }
+    if (pin !== again) {
+      this.error.set("remote.entryPin.errorMismatch");
+      return;
+    }
+    if (!this.dialog()) return;
+    this.error.set(undefined);
+    this.switching.set(true);
+    void (async () => {
+      try {
+        await this.run()(async (approvalPin) => {
+          await this.transport.setPin(true, pin, approvalPin);
+          this.dialog.set(undefined);
+          this.changed.emit();
+        });
+      } finally {
+        this.switching.set(false);
+      }
+    })();
+  }
+
+  private async disable(): Promise<void> {
+    this.switching.set(true);
+    try {
+      await this.run()(async (approvalPin) => {
+        await this.transport.setPin(false, undefined, approvalPin);
+        this.changed.emit();
+      });
+    } finally {
+      this.switching.set(false);
+    }
   }
 }

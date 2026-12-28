@@ -108,14 +108,17 @@
     },
     "entryPin": {
       "title": "PIN de entrada",
-      "on": "O PIN de entrada está ligado. Escreva-o na página de entrada para entrar.",
-      "off": "O PIN de entrada está desligado. Um PIN de 8 dígitos de uma versão anterior já não funciona; ligue-o para criar um novo PIN de entrada de 10 dígitos.",
+      "help": "No mínimo 4 dígitos. Depois de 10 erros ele se desliga. Fora de casa, o QR code é o melhor jeito de entrar.",
       "enable": "Ligar o PIN de entrada",
-      "new": "Novo PIN de entrada",
-      "disable": "Desligar o PIN de entrada",
-      "shown": "PIN de entrada: {{pin}}",
-      "written": "Anotei-o",
-      "qrBetter": "Fora do computador, o código QR é a melhor forma de entrar."
+      "change": "Mudar o PIN",
+      "setTitle": "Escolha o PIN de entrada",
+      "changeTitle": "Mudar o PIN de entrada",
+      "newPin": "Novo PIN de entrada",
+      "repeatPin": "PIN de entrada de novo",
+      "cancel": "Cancelar",
+      "errorDigits": "O PIN de entrada precisa de 4 a 12 dígitos.",
+      "errorMismatch": "Os dois PINs de entrada não são iguais.",
+      "turnedOff": "O PIN de entrada foi desligado depois de 10 tentativas erradas. Ligue de novo para usar."
     },
     "cloudflare": {
       "title": "Túnel nomeado da Cloudflare",

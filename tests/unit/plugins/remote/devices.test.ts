@@ -19,6 +19,7 @@ import {
   parseDeviceCookie,
 } from "../../../../plugins/remote/src/backend/services/RemoteDevicesService";
 import {
+  PIN_MAX_WRONGS,
   PIN_RATE_LIMIT,
   PIN_SPACE,
   RemoteCodesService,
@@ -296,10 +297,24 @@ const PIN_CONTEXT = { label: "iPhone", way: "tailscale" as const, host: "box.tai
 
 function memoryPinState(initial = false) {
   let off = initial;
+  let wrongs = 0;
+  let chain: Promise<unknown> = Promise.resolve();
   return {
     pinIsOff: async () => off,
     setPinOff: async (value: boolean) => {
       off = value;
+    },
+    pinWrongCount: async () => wrongs,
+    addPinWrong: async () => {
+      const run = chain.then(() => ++wrongs);
+      chain = run.catch(() => undefined);
+      return run;
+    },
+    resetPinWrongs: async () => {
+      wrongs = 0;
+    },
+    get wrongs() {
+      return wrongs;
     },
   };
 }
@@ -373,7 +388,8 @@ describe("RemoteCodesService", () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const { codes, secrets } = codesService(service);
-    const pin = await codes.createPin();
+    const pin = "4821";
+    await codes.setPin(pin);
     expect([...secrets.values.keys()]).toContain("remote.entry-pin");
     expect(secrets.values.get("remote.entry-pin")).toBeTruthy();
     expect(secrets.values.get("remote.entry-pin")).not.toContain(pin);
@@ -390,15 +406,12 @@ describe("RemoteCodesService", () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const { codes } = codesService(service);
-    const pin = await codes.createPin();
+    const pin = "4821";
+    await codes.setPin(pin);
     let next = 0;
     const distinct = async () => `100.64.11.${++next}`;
-    for (let batch = 0; batch < 10; batch += 1) {
-      await Promise.all(
-        Array.from({ length: 5 }, () =>
-          codes.enterByPin("0000000000", PIN_CONTEXT, distinct).catch((error: unknown) => error)
-        )
-      );
+    for (let index = 0; index < 9; index += 1) {
+      await expect(codes.enterByPin("0000", PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 401 });
     }
     const qr = codes.createCode();
     expect(await codes.enterByCode(qr.code, QR_CONTEXT, async () => null)).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -411,10 +424,11 @@ describe("RemoteCodesService", () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const { codes } = codesService(service);
-    const pin = await codes.createPin();
+    const pin = "4821";
+    await codes.setPin(pin);
     for (let index = 0; index < 5; index += 1) {
       await expect(
-        codes.enterByPin("0000000000", PIN_CONTEXT, async () =>
+        codes.enterByPin("0000", PIN_CONTEXT, async () =>
           `2001:db8:1:2:${index.toString(16).padStart(4, "0")}::1`
         )
       ).rejects.toMatchObject({ code: 401 });
@@ -456,7 +470,8 @@ describe("RemoteCodesService", () => {
 
   it("C34 a right QR code enters while wrong codes and PINs hold every lookup place", async () => {
     const { codes } = codesService(service);
-    const pin = await codes.createPin();
+    const pin = "4821";
+    await codes.setPin(pin);
     const waiting: Array<(value: string | null) => void> = [];
     let lookups = 0;
     const hold = () => {
@@ -465,14 +480,13 @@ describe("RemoteCodesService", () => {
     };
     const pending = [
       ...Array.from({ length: 3 }, () => codes.enterByCode("wrong-code", QR_CONTEXT, hold).catch((error: unknown) => error)),
-      ...Array.from({ length: 2 }, () => codes.enterByPin("0000000000", PIN_CONTEXT, hold).catch((error: unknown) => error)),
+      ...Array.from({ length: 2 }, () => codes.enterByPin("0000", PIN_CONTEXT, hold).catch((error: unknown) => error)),
     ];
     for (let index = 0; index < 5; index += 1) await Promise.resolve();
     const right = codes.createCode();
     const cookie = await codes.enterByCode(right.code, QR_CONTEXT, hold);
     expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(lookups).toBe(5);
-    expect(pin).toMatch(/^\d{10}$/);
     expect(await service.views()).toHaveLength(1);
     for (const resolve of waiting) resolve(null);
     const answers = await Promise.all(pending);
@@ -482,15 +496,18 @@ describe("RemoteCodesService", () => {
 
   it("C34 a PIN turned off or changed while compared rejects that try", async () => {
     const { codes } = codesService(service);
-    const first = await codes.createPin();
+    const first = "4821";
+    await codes.setPin(first);
     const offTry = expect(codes.enterByPin(first, PIN_CONTEXT, async () => "100.64.10.2")).rejects.toMatchObject({ code: 401 });
     await codes.clearPin();
     await offTry;
     expect(await service.views()).toHaveLength(0);
 
-    const second = await codes.createPin();
+    const second = "5713";
+    await codes.setPin(second);
     const oldTry = expect(codes.enterByPin(second, PIN_CONTEXT, async () => "100.64.10.3")).rejects.toMatchObject({ code: 401 });
-    const replacement = await codes.createPin();
+    const replacement = "9137";
+    await codes.setPin(replacement);
     await oldTry;
     expect(await service.views()).toHaveLength(0);
     const entered = await codes.enterByPin(replacement, PIN_CONTEXT, async () => "100.64.10.4");
@@ -513,7 +530,8 @@ describe("RemoteCodesService", () => {
     };
     const pinState = memoryPinState();
     const { codes } = codesService(service, secrets, pinState);
-    const pin = await codes.createPin();
+    const pin = "4821";
+    await codes.setPin(pin);
     failing = true;
     await expect(codes.clearPin()).rejects.toMatchObject({ code: 500 });
     expect(await codes.pinEnabled()).toBe(false);
@@ -528,37 +546,150 @@ describe("RemoteCodesService", () => {
     await expect(restarted.enterByPin(pin, PIN_CONTEXT, async () => "100.64.10.6")).rejects.toMatchObject({ code: 401 });
     expect(await service.views()).toHaveLength(0);
     failing = false;
-    const fresh = await restarted.createPin();
+    const fresh = "7391";
+    await restarted.setPin(fresh);
     expect(await restarted.pinEnabled()).toBe(true);
     expect(await restarted.enterByPin(fresh, PIN_CONTEXT, async () => "100.64.10.7")).toMatch(
       /^[A-Za-z0-9_-]{43}$/
     );
   });
 
-  it("D every way makes a 10-digit PIN; its sign-in page asks for 10 digits with the QR hint; an older 8-digit hash counts as off", async () => {
-    const { codes, secrets } = codesService(service);
-    const pin = await codes.createPin();
-    expect(pin).toMatch(/^\d{10}$/);
-    expect(secrets.values.get("remote.entry-pin")).toMatch(/^10:/);
-    const page = signInPage(true);
-    expect(page).toContain('pattern="[0-9]{10}"');
-    expect(page).toContain('minlength="10"');
-    expect(page).toContain("When away from the computer, the QR code is the better way to enter.");
-    // An older stored hash (salt:hash without the 10-digit marker) is off and cannot enter.
-    const legacyPin = "12345678";
-    const salt = randomBytes(16);
-    const hash = scryptSync(legacyPin, salt, 32);
-    secrets.values.set("remote.entry-pin", `${salt.toString("base64url")}:${hash.toString("base64url")}`);
+  it("a PIN of 3 digits, of 13 or with a letter is refused", async () => {
+    const { codes, secrets } = codesService(service, memorySecrets(), memoryPinState());
+    for (const bad of ["123", "1234567890123", "12ab", "1234a", "", " 1234", 1234 as unknown]) {
+      await expect(codes.setPin(bad), String(bad)).rejects.toMatchObject({
+        code: 400,
+        message: expect.stringContaining("The entry PIN needs 4 to 12 digits"),
+      });
+    }
+    expect(secrets.values.size).toBe(0);
+    expect(await codes.pinEnabled()).toBe(false);
+  });
+
+  it("the tenth wrong try in a row turns the PIN off, also from different addresses, and a restart keeps the count", async () => {
+    const secrets = memorySecrets();
+    const pinState = memoryPinState();
+    const { codes } = codesService(service, secrets, pinState);
+    const pin = "4821";
+    await codes.setPin(pin);
+    expect(secrets.values.get("remote.entry-pin")).toMatch(/^v2:/);
+    let next = 0;
+    const distinct = async () => `100.64.12.${++next}`;
+    for (let index = 0; index < PIN_MAX_WRONGS - 1; index += 1) {
+      await expect(codes.enterByPin("0000", PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 401 });
+    }
+    expect(await codes.pinEnabled()).toBe(true);
+    expect(await codes.pinTurnedOff()).toBe(false);
+    await expect(codes.enterByPin("0000", PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 401 });
+    expect(await codes.pinEnabled()).toBe(false);
+    expect(await codes.pinTurnedOff()).toBe(true);
+    expect(pinState.wrongs).toBe(PIN_MAX_WRONGS);
+    await expect(codes.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 401 });
+
     const restarted = new RemoteCodesService();
     restarted.attachDevices(service);
     restarted.attachSecrets(secrets);
+    restarted.attachPinState(pinState);
     expect(await restarted.pinEnabled()).toBe(false);
-    await expect(restarted.enterByPin(legacyPin, PIN_CONTEXT, async () => "100.64.10.8")).rejects.toMatchObject({ code: 401 });
-    // The odds of the 10-digit space at the 191-a-minute bound: about 99 years, 0.003% a day.
-    expect(PIN_SPACE).toBe(10_000_000_000);
+    expect(await restarted.pinTurnedOff()).toBe(true);
+    await expect(restarted.enterByPin(pin, PIN_CONTEXT, distinct)).rejects.toMatchObject({ code: 401 });
+  });
+
+  it("two wrong tries at the same instant count two", async () => {
+    const secrets = memorySecrets();
+    const pinState = memoryPinState();
+    const { codes } = codesService(service, secrets, pinState);
+    await codes.setPin("4821");
+    const answers = await Promise.all([
+      codes.enterByPin("0000", PIN_CONTEXT, async () => "100.64.13.1").catch((error: unknown) => error),
+      codes.enterByPin("0000", PIN_CONTEXT, async () => "100.64.13.2").catch((error: unknown) => error),
+    ]);
+    expect(answers.every((answer: any) => answer?.code === 401)).toBe(true);
+    expect(pinState.wrongs).toBe(2);
+  });
+
+  it("a right PIN clears the count", async () => {
+    const secrets = memorySecrets();
+    const pinState = memoryPinState();
+    const { codes } = codesService(service, secrets, pinState);
+    const pin = "4821";
+    await codes.setPin(pin);
+    for (let index = 0; index < 3; index += 1) {
+      await expect(codes.enterByPin("0000", PIN_CONTEXT, async () => `100.64.14.${index + 1}`)).rejects.toMatchObject({ code: 401 });
+    }
+    expect(pinState.wrongs).toBe(3);
+    const cookie = await codes.enterByPin(pin, PIN_CONTEXT, async () => "100.64.14.9");
+    expect(cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(pinState.wrongs).toBe(0);
+    expect(await codes.pinTurnedOff()).toBe(false);
+  });
+
+  it("a PIN of before still enters and the sign-in page asks for 4 to 12 digits", async () => {
+    const secrets = memorySecrets();
+    const { codes } = codesService(service, secrets, memoryPinState());
+    await codes.setPin("4821");
+    expect(secrets.values.get("remote.entry-pin")).toMatch(/^v2:/);
+    const page = signInPage(true);
+    expect(page).toContain('pattern="[0-9]{4,12}"');
+    expect(page).toContain('minlength="4"');
+    expect(page).toContain('maxlength="12"');
+    expect(page).toContain("When away from the computer, the QR code is the better way to enter.");
+
+    // A hash with the earlier 10-digit marker and its 10-digit PIN still enters.
+    const legacyPin = "1234567890";
+    const salt = randomBytes(16);
+    const hash = scryptSync(legacyPin, salt, 32);
+    secrets.values.set("remote.entry-pin", `10:${salt.toString("base64url")}:${hash.toString("base64url")}`);
+    const restarted = new RemoteCodesService();
+    restarted.attachDevices(service);
+    restarted.attachSecrets(secrets);
+    restarted.attachPinState(memoryPinState());
+    expect(await restarted.pinEnabled()).toBe(true);
+    expect(await restarted.enterByPin(legacyPin, PIN_CONTEXT, async () => "100.64.15.1")).toMatch(
+      /^[A-Za-z0-9_-]{43}$/
+    );
+
+    // An older stored hash without a prefix (8 digits) is off and cannot enter.
+    const oldPin = "12345678";
+    const oldSalt = randomBytes(16);
+    const oldHash = scryptSync(oldPin, oldSalt, 32);
+    secrets.values.set("remote.entry-pin", `${oldSalt.toString("base64url")}:${oldHash.toString("base64url")}`);
+    const fresh = new RemoteCodesService();
+    fresh.attachDevices(service);
+    fresh.attachSecrets(secrets);
+    fresh.attachPinState(memoryPinState());
+    expect(await fresh.pinEnabled()).toBe(false);
+    await expect(fresh.enterByPin(oldPin, PIN_CONTEXT, async () => "100.64.15.2")).rejects.toMatchObject({ code: 401 });
+    // Odds of the 4-digit space: ten wrong tries in 10,000 are at most 0.1%, then the PIN turns off.
+    expect(PIN_SPACE).toBe(10_000);
+    expect(PIN_MAX_WRONGS).toBe(10);
+    expect((PIN_MAX_WRONGS / PIN_SPACE) * 100).toBeCloseTo(0.1, 6);
     expect(PIN_RATE_LIMIT).toBe(191);
-    expect(Math.floor(PIN_SPACE / (PIN_RATE_LIMIT * 525_600))).toBe(99);
-    expect((PIN_RATE_LIMIT * 1_440 / PIN_SPACE) * 100).toBeCloseTo(0.00275, 4);
+  });
+
+  it("the PIN is in no answer, log or error", async () => {
+    const secrets = memorySecrets();
+    const { codes } = codesService(service, secrets, memoryPinState());
+    const pin = "482137";
+    const seen: unknown[] = [];
+    const original = (codes as any).logCtx;
+    (codes as any).logCtx = async () => ({
+      for: () => ({
+        log: {
+          info: (message: string, meta?: unknown) => seen.push(message, meta),
+          warn: (message: string, meta?: unknown) => seen.push(message, meta),
+        },
+      }),
+    });
+    try {
+      await codes.setPin(pin);
+      await expect(codes.setPin("12")).rejects.toMatchObject({ code: 400 });
+    } finally {
+      (codes as any).logCtx = original;
+    }
+    expect(JSON.stringify(seen)).not.toContain(pin);
+    expect(await codes.pinEnabled()).toBe(true);
+    expect(JSON.stringify(secrets.values.get("remote.entry-pin"))).not.toContain(pin);
   });
 
   it("C48 what bounds waiting requests is 2 per address group and the large total; a clean address still enters", async () => {

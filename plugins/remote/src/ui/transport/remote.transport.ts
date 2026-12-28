@@ -40,7 +40,8 @@ export interface RemoteTransport {
   revokeAll(): Promise<RemoteState>;
   showQr(pin?: string): Promise<RemoteQrView>;
   cancelQr(): Promise<RemoteState>;
-  setPin(on: boolean, pin?: string): Promise<{ pin?: string }>;
+  /** Turns the entry PIN on with the chosen 4 to 12 digit PIN, or off; the PIN is never answered back. */
+  setPin(on: boolean, entryPin?: string, pin?: string): Promise<{ pin?: string }>;
   leave(): Promise<void>;
 }
 
@@ -111,8 +112,8 @@ export class RemoteClient implements RemoteTransport {
     return this.call("DELETE", "/remote/qr");
   }
 
-  setPin(on: boolean, pin?: string): Promise<{ pin?: string }> {
-    return this.call("PUT", "/remote/pin", { on }, pin);
+  setPin(on: boolean, entryPin?: string, pin?: string): Promise<{ pin?: string }> {
+    return this.call("PUT", "/remote/pin", entryPin === undefined ? { on } : { on, pin: entryPin }, pin);
   }
 
   async leave(): Promise<void> {

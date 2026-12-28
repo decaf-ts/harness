@@ -23,6 +23,7 @@ const BASE: RemoteState = {
   port: 3085,
   terminal: false,
   pin: false,
+  pinTurnedOff: false,
   qrExpiresAt: null,
   tokenSaved: false,
   download: null,

@@ -98,6 +98,8 @@ export interface RemoteState {
   readonly terminal: boolean;
   /** Whether the entry PIN is on; never the PIN itself. */
   readonly pin: boolean;
+  /** True when the entry PIN turned itself off after 10 wrong tries in a row. */
+  readonly pinTurnedOff: boolean;
   /** When the one entry code ends, or null when none is current. */
   readonly qrExpiresAt: number | null;
   /** Whether a Cloudflare tunnel token is in the vault; never the token. */

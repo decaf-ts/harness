@@ -108,14 +108,17 @@
     },
     "entryPin": {
       "title": "Entry PIN",
-      "on": "The entry PIN is on. Type it on the sign-in page to enter.",
-      "off": "The entry PIN is off. An 8-digit PIN from an earlier version no longer works; turn it on to make a new 10-digit entry PIN.",
+      "help": "At least 4 digits. After 10 wrong tries it turns itself off. When away from the computer, the QR code is the better way to enter.",
       "enable": "Turn on entry PIN",
-      "new": "New entry PIN",
-      "disable": "Turn off entry PIN",
-      "shown": "Entry PIN: {{pin}}",
-      "written": "I wrote it down",
-      "qrBetter": "When away from the computer, the QR code is the better way to enter."
+      "change": "Change PIN",
+      "setTitle": "Choose the entry PIN",
+      "changeTitle": "Change the entry PIN",
+      "newPin": "New entry PIN",
+      "repeatPin": "Entry PIN again",
+      "cancel": "Cancel",
+      "errorDigits": "The entry PIN needs 4 to 12 digits.",
+      "errorMismatch": "The two entry PINs are not the same.",
+      "turnedOff": "The entry PIN was turned off after 10 wrong tries. Turn it on again to use it."
     },
     "cloudflare": {
       "title": "Cloudflare named tunnel",

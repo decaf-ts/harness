@@ -28,7 +28,7 @@ import {
   deviceCookieHeader,
   parseDeviceCookie,
 } from "./RemoteDevicesService.js";
-import { RemoteCodesService, type RemoteSecretStoreLike } from "./RemoteCodesService.js";
+import { PIN_PATTERN, RemoteCodesService, type RemoteSecretStoreLike } from "./RemoteCodesService.js";
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
 import { TailscaleWay } from "../ways/TailscaleWay.js";
 import {
@@ -488,6 +488,7 @@ export class RemoteService extends Service {
       port: this.port,
       terminal: settings.terminal,
       pin,
+      pinTurnedOff: await codes.pinTurnedOff(...args),
       qrExpiresAt: codes.qrExpiresAt(),
       tokenSaved,
       download,
@@ -571,21 +572,27 @@ export class RemoteService extends Service {
   }
 
   /**
-   * @description Turn the entry PIN on with a new 10-digit PIN, or off
+   * @description Turn the entry PIN on with the PIN the person chose, or off
+   * @summary Turning on takes a PIN of 4 to 12 digits; it is never answered back,
+   * logged or kept in the state. Turning off kills it at once.
    * @param {unknown} on - true or false.
+   * @param {unknown} [pin] - the entry PIN the person chose; required when turning on.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
-   * @return {Promise<{ pin?: string }>} the new PIN once when on; empty when off.
-   * @throws {RemoteValidationError} 400 when `on` is not a boolean.
+   * @return {Promise<{ pin?: string }>} empty; the PIN is never answered back.
+   * @throws {RemoteValidationError} 400 when `on` is not a boolean or the PIN is not 4 to 12 digits.
    * @method
    */
-  async setPin(on: unknown, ...args: MaybeContextualArg<any>): Promise<{ pin?: string }> {
+  async setPin(on: unknown, pin?: unknown, ...args: MaybeContextualArg<any>): Promise<{ pin?: string }> {
     if (typeof on !== "boolean") {
       throw new RemoteValidationError("on must be true or false");
     }
     if (on) {
-      const pin = await this.codes().createPin(...args);
+      if (typeof pin !== "string" || !PIN_PATTERN.test(pin)) {
+        throw new RemoteValidationError("The entry PIN needs 4 to 12 digits");
+      }
+      await this.codes().setPin(pin, ...args);
       this.notifyChanged();
-      return { pin };
+      return {};
     }
     try {
       await this.codes().clearPin(...args);
