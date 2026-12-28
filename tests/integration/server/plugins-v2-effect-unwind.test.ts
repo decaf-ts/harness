@@ -82,7 +82,7 @@ describe("harness server integration: plugin v2 effect unwind on disable", () =>
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
+        [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
         emptyCatalog.panels,
         "only the locked chat and side-panel plugin panels are in the catalog before the effect plugin activates"
       );

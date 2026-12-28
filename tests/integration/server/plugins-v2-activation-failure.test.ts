@@ -80,7 +80,7 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
+        [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
         catalog.panels,
         "no panel leaked after failure; the locked chat and side-panel plugins keep their own"
       );
@@ -118,7 +118,7 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
+        [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
         afterRetry.panels,
         "retry failure leaves no catalog entry; the locked chat and side-panel plugins keep their own"
       );

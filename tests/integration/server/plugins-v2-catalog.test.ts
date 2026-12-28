@@ -231,7 +231,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
         report.assertToEqual(
-          [CHAT_SKILL_SOURCE_PANEL, SIDE_PANEL_SETTINGS_PANEL],
+          [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
           afterDisable.panels,
           "panels unwound on disable; the locked chat and side-panel plugins keep their own"
         );

@@ -107,7 +107,7 @@ describe("harness server integration: voice health routes", () => {
     expect(answer.status).toBe(202);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls.map(({ command, args }) => [command, args])).toEqual([
-      ["pkexec", ["apt-get", "install", "-y", "libvulkan1"]],
+      ["pkexec", ["/usr/bin/apt-get", "install", "-y", "libvulkan1"]],
     ]);
     calls[0]!.child.emit("close", 0);
   });

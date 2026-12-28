@@ -39,7 +39,7 @@ describe("harness server integration: git settings of a plugin turned off", () =
         });
         return response.body.settings.find((section: { id: string }) => section.id === "git.settings");
       };
-      expect(await listed()).toMatchObject({ pluginId: "git", title: "Git", order: 10, enabled: true });
+      expect(await listed()).toMatchObject({ pluginId: "git", title: "Git", order: 30, enabled: true });
       expect((await save({ autoIsolate: false })).status).toBe(200);
       await booted.server.loader.disable("@decaf-ts/harness-git");
       expect(await listed()).toMatchObject({ enabled: false });

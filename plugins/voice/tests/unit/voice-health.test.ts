@@ -206,7 +206,7 @@ describe("voice health", () => {
     expect(calls).toEqual([]);
     expect((await controller.fix("admin", local)).state).toBe("authorizing");
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(calls).toEqual([["pkexec", ["apt-get", "install", "-y", "libvulkan1"]]]);
+    expect(calls).toEqual([["pkexec", ["/usr/bin/apt-get", "install", "-y", "libvulkan1"]]]);
     child.emit("close", 0);
   });
 });
