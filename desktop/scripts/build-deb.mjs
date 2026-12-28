@@ -28,6 +28,7 @@ import { homedir, userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { runClean } from "../../bin/clean.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
@@ -286,3 +287,6 @@ run("dpkg-deb", ["--root-owner-group", "-Zxz", "--build", stage, output]);
 rmSync(stage, { recursive: true, force: true });
 const megabytes = (statSync(output).size / (1024 * 1024)).toFixed(1);
 console.log(`built ${path.relative(root, output)} (${megabytes} MB)`);
+// The package is complete: clean the desktop intermediates only (the .deb and
+// the download cache stay). A failed build left everything to look at.
+runClean({ root, light: true, desktopOnly: true });

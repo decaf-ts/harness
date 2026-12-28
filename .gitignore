@@ -268,6 +268,13 @@ tests/resources/credentials.json
 **/test-results
 **/workdocs/reports/evidences
 **/playwright-report
+**/blob-report
+
+# Working outputs removed by `npm run clean` (light group)
+/logs/
+/.tmp-*
+/.reset-guard-*
+/chromium/
 
 
 # ============================================================

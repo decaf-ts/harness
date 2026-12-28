@@ -90,6 +90,7 @@
     "plugin-list": "node bin/plugin-list.mjs",
     "prestart": "npm run check:deps",
     "init": "npm install && npm run build:plugins && npm run build && npm run onboard",
+    "clean": "node ./bin/clean.mjs",
     "start": "node bin/ng-serve.mjs",
     "start:web": "npm run patch-env && npm run plugin-list && cd src/frontend && ng serve --port 4220",
     "start:creator": "PLUGINS__ENABLED__0=@decaf-ts/harness-creator CREATOR__WITH_AI__KEY=\"$(cat .with-ai 2>/dev/null)\" npm run start",

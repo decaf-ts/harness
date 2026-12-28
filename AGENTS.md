@@ -524,12 +524,21 @@ plus the plugin context types; the public shared subpath is
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
   `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring
 - `npm run lint`
+- `npm run clean` — `bin/clean.mjs` removes the logs and temporary folders this
+  repository generates from one list (`light`: logs, Playwright, test/coverage
+  output, desktop intermediates and `desktop/pack`, root temp fixtures, old
+  system-temp test folders of this user; `heavy`: `desktop/src-tauri/target`
+  with finished installers moved to `desktop/`, `desktop/.cache`, Angular
+  caches). `-- --light` removes only the light group, `-- --dry-run` lists
+  sizes; never removes installers at `desktop/*.deb`, `node_modules`,
+  `angular-lib`, `lib`, `dist`, `workdocs/**`, `graphify-out`, `.codegraph`,
+  worktrees, env files, harness homes or any versioned file. A successful
+  `desktop:deb` runs the light clean of `desktop/`; a failed one leaves all.
 - `npm run hooks:install` — run once per clone; sets `core.hooksPath` to
-  `.githooks`, whose `pre-push` hook runs `bin/pre-push-clean.mjs` to remove
-  only the Playwright temp folders at the repo root (`.playwright-cli`,
-  `.playwright-mcp`, `playwright-report`, `test-results`, `blob-report`). It
-  never touches `workdocs/reports/**`, `dist`, `.angular`, `coverage` or
-  `node_modules`, and never blocks a push.
+  `.githooks`, whose `pre-push` hook runs `bin/pre-push-clean.mjs`, which calls
+  the light clean of `bin/clean.mjs` with a 10 s limit. It never blocks a push,
+  never takes long, and never touches `workdocs/**`, `dist`, `node_modules` or
+  a versioned file.
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;
   the separately built Angular client is excluded there and is typechecked with
   `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`.
