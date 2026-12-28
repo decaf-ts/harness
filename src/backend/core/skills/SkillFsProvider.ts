@@ -384,6 +384,7 @@ export class SkillFsProvider implements SkillProvider {
     { watcher: FSWatcher; path: string }
   >();
   private readonly pendingWatches = new Set<string>();
+  private readonly running = new Set<Promise<unknown>>();
   private onChange?: () => void;
   private timer?: ReturnType<typeof setTimeout>;
   private disposed = false;
@@ -487,11 +488,26 @@ export class SkillFsProvider implements SkillProvider {
    * @return {Promise<SkillDiscoveryResult>} candidates and whether every root could be read.
    * @category Skills
    */
-  async discover(): Promise<SkillDiscoveryResult> {
+  discover(): Promise<SkillDiscoveryResult> {
+    if (this.disposed) {
+      return Promise.resolve({ skills: [], complete: false });
+    }
+    const run = this.discoverNow();
+    this.running.add(run);
+    void run.then(
+      () => this.running.delete(run),
+      () => this.running.delete(run)
+    );
+    return run;
+  }
+
+  private async discoverNow(): Promise<SkillDiscoveryResult> {
     const candidates: SkillCandidate[] = [];
     let complete = true;
     for (const layer of SKILL_LAYERS) {
+      if (this.disposed) return { skills: [], complete: false };
       for (const root of await this.rootsFor(layer)) {
+        if (this.disposed) return { skills: [], complete: false };
         let entries;
         try {
           entries = await readdir(root, { withFileTypes: true });
@@ -772,7 +788,7 @@ export class SkillFsProvider implements SkillProvider {
    * @return {function(): void} a disposer that stops watching and clears the callback.
    * @category Skills
    */
-  watch(onChange: () => void): () => void {
+  watch(onChange: () => void): () => void | Promise<void> {
     this.onChange = onChange;
     if (this.watchEnabled) void this.startWatchers();
     return () => this.dispose();
@@ -1001,7 +1017,7 @@ export class SkillFsProvider implements SkillProvider {
     }, this.debounceMs);
   }
 
-  private dispose(): void {
+  private async dispose(): Promise<void> {
     this.disposed = true;
     if (this.timer) {
       clearTimeout(this.timer);
@@ -1012,6 +1028,7 @@ export class SkillFsProvider implements SkillProvider {
     for (const entry of this.ancestorWatchers.values()) entry.watcher.close();
     this.ancestorWatchers.clear();
     this.onChange = undefined;
+    await Promise.allSettled([...this.running]);
   }
 }
 

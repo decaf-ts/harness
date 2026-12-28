@@ -109,6 +109,7 @@ export interface SessionChange {
 export class EventBus extends Service {
   private readonly channels = new Map<string, EventChannel>();
   private readonly subjects = new Map<string, Subject<unknown>>();
+  private readonly inFlight = new Set<Promise<unknown>>();
 
   constructor() {
     super();
@@ -190,7 +191,65 @@ export class EventBus extends Service {
    * @method
    * @memberOf EventBus
    */
-  async dispatch<C>(
+  dispatch<C>(
+    event: string,
+    payload: C,
+    ...args: MaybeContextualArg<any>
+  ): Promise<C> {
+    const run = this.dispatchNow(event, payload, ...args);
+    this.inFlight.add(run);
+    void run.then(
+      () => this.inFlight.delete(run),
+      () => this.inFlight.delete(run)
+    );
+    return run;
+  }
+
+  /**
+   * @description Wait, up to a bound, for every dispatch already running
+   * @summary A handler started by an unawaited `bus.dispatch(...)` is still
+   * work of the caller. `close()` waits here, after the doors and watchers
+   * stopped and before services and plugins are torn down, so no handler keeps
+   * using the persistence layer after shutdown answered. A dispatch that
+   * starts while waiting is waited for too, until the deadline.
+   * @param {number} [timeoutMs] - longest wait in milliseconds.
+   * @return {Promise<boolean>} true when no dispatch is in flight, false on the deadline.
+   * @method
+   * @memberOf EventBus
+   */
+  async whenIdle(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + Math.max(0, timeoutMs);
+    while (this.inFlight.size > 0) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const settled = await Promise.race([
+          Promise.allSettled([...this.inFlight]).then(() => true),
+          new Promise<boolean>((resolve) => {
+            timer = setTimeout(() => resolve(false), remaining);
+            (timer as { unref?: () => void }).unref?.();
+          }),
+        ]);
+        if (!settled) return false;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    return true;
+  }
+
+  /**
+   * @description Number of dispatches currently running
+   * @return {number} the in-flight dispatch count.
+   * @method
+   * @memberOf EventBus
+   */
+  pendingDispatches(): number {
+    return this.inFlight.size;
+  }
+
+  private async dispatchNow<C>(
     event: string,
     payload: C,
     ...args: MaybeContextualArg<any>

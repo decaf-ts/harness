@@ -640,7 +640,7 @@ installer_pids() {
 window_id_by_size() {
   xwininfo -root -tree 2>/dev/null | grep '"decaf-harness"' | grep -E -- "$1" | awk '{print $1}' | head -1
 }
-main_window_id() { window_id_by_size "1280x800"; }
+main_window_id() { window_id_by_size "1280x900"; }
 splash_window_id() { window_id_by_size "440x(300|500)"; }
 splash_expanded() { [ -n "$(window_id_by_size '440x500')" ]; }
 has_splash() { [ -n "$(splash_window_id)" ]; }
@@ -959,16 +959,19 @@ api_json_file() {
 }
 
 wait_home_card() {
-  local env="$1" i
+  local env="$1" i wid wy
   for i in $(seq 1 50); do
+    wid="$(main_window_id)"
+    [ -n "$wid" ] || { sleep 0.5; continue; }
+    wy="$(xwininfo -id "$wid" | awk -F: '/Absolute upper-left Y/{gsub(/ /,"",$2); print $2}')"
     ffmpeg -loglevel error -y -f x11grab -video_size 1280x1024 -i "$DISPLAY" -frames:v 1 "$env/home.png" >/dev/null 2>&1 || true
-    if python3 - "$env/home.png" <<'PYHOME'
+    if python3 - "$env/home.png" "$wy" <<'PYHOME'
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
 # The light "Start Session" button of the workspace card on Home; the
 # onboarding window is dark at this point.
-r, g, b = im.getpixel((535, 524))
+r, g, b = im.getpixel((535, int(sys.argv[2]) + 412))
 raise SystemExit(0 if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else 1)
 PYHOME
     then return 0; fi
@@ -1207,7 +1210,7 @@ check_c28() {
   [ "$loaded" != "17489" ] || fail "the main window used the ready line of standard error"
   local wid
   wid="$(main_window_id)"
-  [ -n "$wid" ] || fail "no main window at 1280x800"
+  [ -n "$wid" ] || fail "no main window at 1280x900"
   window_mapped "$wid" || fail "main window not visible"
   [ -z "$(splash_window_id)" ] || fail "the opening window is still there"
   # The log is masked and keeps the tokenizer name.

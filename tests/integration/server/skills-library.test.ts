@@ -55,9 +55,6 @@ describe("harness server integration: skill library", () => {
 
   afterAll(async () => {
     await server.close();
-    // Let a debounced discovery started by the watcher finish before the
-    // folders go away; its late warning would otherwise land after this file.
-    await new Promise((resolve) => setTimeout(resolve, 250));
     rmSync(homeRoot, { recursive: true, force: true });
     rmSync(workspaceRoot, { recursive: true, force: true });
   });

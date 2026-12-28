@@ -245,8 +245,8 @@ export interface SkillProvider {
   load(name: string): Promise<SkillContent | undefined>;
   /** Optional write support for one layer of this provider. */
   save?(name: string, content: string, layer: SkillLayer): Promise<void>;
-  /** Optional change subscription returning a disposer that stops watching. */
-  watch?(onChange: () => void): () => void;
+  /** Optional change subscription returning a disposer that stops watching; an async disposer is awaited at unload. */
+  watch?(onChange: () => void): () => void | Promise<void>;
   /** Optional live preferences update (custom roots, watching). */
   configure?(preferences: SkillPreferences): void;
 }
@@ -326,7 +326,7 @@ export class SkillRegistryService extends Service {
 
   private readonly providers = new Map<
     string,
-    { provider: SkillProvider; disposeWatch?: () => void }
+    { provider: SkillProvider; disposeWatch?: () => void | Promise<void> }
   >();
   private cached?: ResolvedWinners;
   private revision = 0;
@@ -360,7 +360,7 @@ export class SkillRegistryService extends Service {
   registerProvider(
     provider: SkillProvider,
     ...args: MaybeContextualArg<any>
-  ): () => void {
+  ): () => void | Promise<void> {
     const { log } = this.logCtx(withHarnessContext(args), this.registerProvider);
     if (!provider || typeof provider.name !== "string" || !provider.name) {
       throw new SkillError("A skill provider requires a non-empty name");
@@ -393,7 +393,7 @@ export class SkillRegistryService extends Service {
       }
     }
 
-    let disposeWatch: (() => void) | undefined;
+    let disposeWatch: (() => void | Promise<void>) | undefined;
     if (provider.watch) {
       try {
         disposeWatch = provider.watch(() => this.invalidate());
@@ -420,8 +420,9 @@ export class SkillRegistryService extends Service {
       const current = this.providers.get(provider.name);
       if (current?.provider !== provider) return;
       this.providers.delete(provider.name);
-      current.disposeWatch?.();
+      const stopped = current.disposeWatch?.();
       this.invalidate();
+      return stopped;
     };
   }
 

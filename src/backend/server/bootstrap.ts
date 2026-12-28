@@ -414,6 +414,8 @@ export interface HarnessCommandLineResult {
 }
 
 const HARNESS_FLAG_PREFIXES = ["--harness-", "--decaf-harness-"];
+/** Longest `close()` waits for event handlers already running before stopping services. */
+const EVENT_BUS_IDLE_WAIT_MS = 5_000;
 
 function commandLineError(message: string): HarnessError {
   return new HarnessError(message, "ConfigurationError", 400);
@@ -2809,6 +2811,21 @@ export async function bootstrapHarnessServer(
         } catch {
           void 0;
         }
+      }
+      // Nothing new starts once the doors and watchers are closed; what an
+      // unawaited dispatch had already begun ends here, bounded, while the
+      // services and plugins it uses are still up.
+      try {
+        const idle = await bus.whenIdle(EVENT_BUS_IDLE_WAIT_MS);
+        if (!idle) {
+          log.warn("Event handlers were still running when the server stopped", {
+            pending: bus.pendingDispatches(),
+          });
+        }
+      } catch (error: unknown) {
+        log.warn("Failed to wait for running event handlers at shutdown", {
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
       const stopDeadline = Date.now() + PLUGIN_STOP_BUDGET_MS;
       try {

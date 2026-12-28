@@ -43,6 +43,10 @@ const QUIT_GRACE: Duration = Duration::from_secs(SERVER_STOP_LIMIT_SECS + 5);
 const SPLASH_WIDTH: f64 = 440.0;
 const SPLASH_HEIGHT: f64 = 300.0;
 const SPLASH_HEIGHT_EXPANDED: f64 = 500.0;
+/// First size of the main window: the onboarding shows its stacked brand at
+/// 900 px high; a smaller screen keeps what fits in its free area.
+const MAIN_WIDTH: f64 = 1280.0;
+const MAIN_HEIGHT: f64 = 900.0;
 const TRAY_ID: &str = "decaf-harness";
 /// Dark page background of the kit (dark `--dcf-harness-bg`, `#18191a`): the
 /// window paints it before its page is drawn, so no white flash shows.
@@ -701,6 +705,17 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
     }
 }
 
+fn main_window_size(work_area: Option<(u32, u32, f64)>) -> (f64, f64) {
+    match work_area {
+        Some((width, height, scale)) if width > 0 && height > 0 && scale > 0.0 => {
+            let logical_width = (width as f64 / scale).floor();
+            let logical_height = (height as f64 / scale).floor();
+            (MAIN_WIDTH.min(logical_width), MAIN_HEIGHT.min(logical_height))
+        }
+        _ => (MAIN_WIDTH, MAIN_HEIGHT),
+    }
+}
+
 fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     if let Some(existing) = app.get_webview_window("main") {
         let _ = existing.show();
@@ -718,13 +733,22 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     let hide = tray::starts_hidden(hidden, close_to_tray, tray_present);
 
     let origin_perm = origin.clone();
+    let work_area = app.primary_monitor().ok().flatten().map(|monitor| {
+        let area = monitor.work_area();
+        (
+            area.size.width,
+            area.size.height,
+            monitor.scale_factor(),
+        )
+    });
+    let (width, height) = main_window_size(work_area);
     let window = WebviewWindowBuilder::new(
         app,
         "main",
         WebviewUrl::External(Url::parse("about:blank").expect("about:blank parses")),
     )
     .title("Decaf Harness")
-    .inner_size(1280.0, 800.0)
+    .inner_size(width, height)
     .min_inner_size(640.0, 480.0)
     .center()
     .visible(false)
@@ -1215,5 +1239,15 @@ mod tests {
             QUIT_GRACE > server_stop_limit,
             "the app must give the server longer than its own stop limit"
         );
+    }
+
+    #[test]
+    fn first_main_window_size_fits_the_work_area() {
+        assert_eq!(main_window_size(None), (1280.0, 900.0));
+        assert_eq!(main_window_size(Some((1920, 1080, 1.0))), (1280.0, 900.0));
+        assert_eq!(main_window_size(Some((3840, 2160, 2.0))), (1280.0, 900.0));
+        assert_eq!(main_window_size(Some((1366, 768, 1.0))), (1280.0, 768.0));
+        assert_eq!(main_window_size(Some((1280, 1024, 1.0))), (1280.0, 900.0));
+        assert_eq!(main_window_size(Some((800, 600, 1.0))), (800.0, 600.0));
     }
 }
