@@ -34,7 +34,8 @@ import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { AgentsHeadingHandler } from "../../handlers/heading.handler";
 import { groupAgents, searchAgents, type AgentGroup } from "../../helpers/list";
 import { followTheme } from "../../helpers/theme";
-import { initialsOf, isNoAnswerReason, textOf } from "../../helpers/values";
+import { retryAlertButtons } from "../../helpers/actions";
+import { initialsOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsListTheme, type IHarnessAgentsListTheme } from "./theme";
 
@@ -99,22 +100,10 @@ export class DcfHarnessAgentsListComponent implements IDecafComponent, OnInit {
     void this.state.load();
   }
 
-  /** Reason of the failed read, in the language of the page: no answer is the translated sentence. */
-  protected loadReason(message: string): string {
-    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
-  }
-
   /** Retry at the end of the alert line (below the text when the line has no room). */
-  protected readonly retryButtons = computed(() => [
-    {
-      text: this.translate.instant("settings.retry"),
-      fill: "outline" as const,
-      handler: (): boolean => {
-        void this.state.load();
-        return false;
-      },
-    },
-  ]);
+  protected readonly retryButtons = computed(() =>
+    retryAlertButtons(this.translate, () => void this.state.load())
+  );
 
   /** Updates the search with what is typed. */
   protected onSearch(event: unknown): void {

@@ -145,4 +145,12 @@ describe("the agents section", () => {
     expect(find('input[name="avatar"], [name="avatar"]')).toBeNull();
     expect(document.body.textContent).not.toMatch(/\bagents\.[a-zA-Z]/);
   });
+
+  it("S8 gives the stacked columns 24 px below 640 px", async () => {
+    await open();
+    const list = find('[data-testid="agents-list"]')!;
+    const grid = list.closest("ngx-decaf-grid");
+    expect(grid?.className).toContain("max-[640px]:gap-y-6");
+  });
+
 });

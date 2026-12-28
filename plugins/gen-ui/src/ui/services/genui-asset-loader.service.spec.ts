@@ -70,6 +70,19 @@ describe('GenuiAssetLoaderService first use', () => {
     });
   });
 
+  it('loads the engine again when a tag was left without its global', async () => {
+    const left = document.createElement('script');
+    left.id = 'genui-engine-mermaid.js';
+    document.head.appendChild(left);
+    loadScriptGlobal('mermaid');
+
+    // Its own address: loaded engines are cached by engine and address across tests.
+    await expect(
+      setup().load('mermaid', 'https://harness.test/left-over/mermaid.js')
+    ).resolves.toMatchObject({ loaded: true });
+    expect(left.isConnected).toBe(false);
+  });
+
   it('uses a files-extra source before the route and never downloads', async () => {
     loadScriptGlobal('THREE');
     const fetchMock = vi.fn();

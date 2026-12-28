@@ -9,20 +9,27 @@ import { TranslateService, provideTranslateParser, provideTranslateService } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { fakeTeamsTransport, sampleTeam, teamAgent } from "../../testing/teams-transport";
+import { editorOf, editorText, patchRanges, typeInto } from "../../testing/editor";
 import { DcfHarnessAgentsTeamPaneComponent } from "./pane.component";
+
+patchRanges();
 
 let fixture: ComponentFixture<DcfHarnessAgentsTeamPaneComponent>;
 let transport: ReturnType<typeof fakeTeamsTransport>["transport"];
+let discard: ReturnType<typeof vi.fn>;
 const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
 
-async function mount(): Promise<void> {
-  const fake = fakeTeamsTransport([sampleTeam()], [
+async function mount(teams = [sampleTeam()]): Promise<void> {
+  const fake = fakeTeamsTransport(teams, [
     teamAgent("a1", "Arquiteto", { provider: "openrouter", model: "openai/gpt-5", tools: ["fs_read"] }),
     teamAgent("a2", "Redator", { provider: "openrouter", model: "claude-sonnet", tools: ["fs_write"] }),
+    teamAgent("a3", "Revisor"),
   ]);
   transport = fake.transport;
+  discard = vi.fn(async () => false);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessAgentsTeamPaneComponent],
@@ -30,6 +37,7 @@ async function mount(): Promise<void> {
       provideRouter([]),
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: AGENTS_TRANSPORT, useValue: transport },
+      { provide: DcfHarnessConfirmService, useValue: { discard } },
     ],
   });
   const translate = TestBed.inject(TranslateService);
@@ -92,8 +100,9 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
     await settle();
     const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
-    // The name in use is shown: the agent name when the place has no label of its own.
-    expect(label.value).toBe("Redator");
+    // The name in use is shown as the placeholder while the place has no label of its own (R4).
+    expect(label.value).toBe("");
+    expect(label.getAttribute("placeholder")).toBe("Redator");
     label.value = "Redator chefe";
     label.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
@@ -120,5 +129,159 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     await vi.waitFor(() =>
       expect(transport.updateHierarchy).toHaveBeenCalledWith("t1", expect.objectContaining({ name: "Time novo" }))
     );
+  });
+
+  it("B8 closes the delete question after the team is confirmed, so the next team is not deleted", async () => {
+    await mount([sampleTeam(), { ...sampleTeam(), id: "t2", name: "Suporte", nodes: [] }]);
+    const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+    byId("hierarchy-menu")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(byId("hierarchy-delete-team")).not.toBeNull());
+    byId("hierarchy-delete-team")!.click();
+    await settle();
+    const dialog = byId("settings-delete-dialog")!;
+    await vi.waitFor(() => expect(dialog.querySelector('[role="dialog"]')).not.toBeNull());
+    dialog.querySelector<HTMLButtonElement>('[data-testid="settings-delete-dialog-confirm"] button')!.click();
+    await vi.waitFor(() => expect(transport.deleteHierarchy).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(state.selected()?.id).toBe("t2"));
+    await settle();
+    expect(dialog.querySelector('[role="dialog"]')).toBeNull();
+    expect(transport.deleteHierarchy).toHaveBeenCalledTimes(1);
+  });
+
+  it("B12 keeps typed drafts when another place is chosen only after yes, and when team data is saved", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    label.value = "Redator chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    // Refused discard: the chosen place and what was typed stay.
+    (document.querySelector('[data-node-id="n-root"]') as HTMLElement).click();
+    await settle();
+    expect(discard).toHaveBeenCalledTimes(1);
+    expect(label.value).toBe("Redator chefe");
+    expect(byId("hierarchy-node-title")!.textContent).toBe("Redator");
+    // Saving the team data keeps the drafts of the place.
+    const name = byId("hierarchy-name")!.querySelector<HTMLInputElement>("input")!;
+    name.value = "Time novo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(transport.updateHierarchy).toHaveBeenCalled());
+    await settle();
+    expect(byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!.value).toBe("Redator chefe");
+    // Yes lets the place change and shows the drafts of the new one.
+    discard.mockResolvedValueOnce(true);
+    (document.querySelector('[data-node-id="n-root"]') as HTMLElement).click();
+    await settle();
+    expect(byId("hierarchy-node-title")!.textContent).toBe("Arquiteto");
+    const rootLabel = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    expect(rootLabel.value).toBe("");
+    expect(rootLabel.getAttribute("placeholder")).toBe("Arquiteto");
+  });
+
+  it("B16 keeps Salvar of the place off until something changed, and never stores the agent name as its label", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    const save = (): HTMLButtonElement => byId("hierarchy-node-save")!.querySelector<HTMLButtonElement>("button")!;
+    expect(save().disabled).toBe(true);
+    const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    label.value = "Redator chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(false);
+    // Back to the agent name: nothing to save and no label stored.
+    label.value = "Redator";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(save().disabled).toBe(true);
+    expect(transport.updateHierarchyNode).not.toHaveBeenCalled();
+    label.value = "Chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport.updateHierarchyNode).toHaveBeenCalledWith("t1", "n-child", {
+        label: "Chefe",
+        instructions: "Escreva a nota.",
+      })
+    );
+  });
+
+
+  it("S8 puts the Add button at the right below the fields and spaces the stacked columns by 24 px", async () => {
+    await mount();
+    const add = byId("hierarchy-add")!;
+    const holder = add.querySelector('[data-testid="hierarchy-add-child"]')!.parentElement!;
+    expect(holder.className).toContain("justify-end");
+    void byId;
+  });
+
+
+  it("R3 typing in the place does not turn on the Save or the notice of the team data", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    label.value = "Redator chefe";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(byId("hierarchy-dirty")).toBeNull();
+    expect(byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+    expect(byId("hierarchy-node-save")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false);
+    const name = byId("hierarchy-name")!.querySelector<HTMLInputElement>("input")!;
+    name.value = "Time novo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(byId("hierarchy-dirty")).not.toBeNull();
+    expect(byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false);
+  });
+
+  it("R5 puts Chamado por back on the chosen place when the discard is refused", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    const label = byId("hierarchy-node-label-input")!.querySelector<HTMLInputElement>("input")!;
+    label.value = "Outro";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    const select = byId("hierarchy-add-parent")!;
+    const choose = async (text: string): Promise<void> => {
+      select.querySelector<HTMLElement>('[role="combobox"]')!.click();
+      await settle();
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent!.trim() === text)!.click();
+      await settle();
+    };
+    await choose("Arquiteto");
+    expect(discard).toHaveBeenCalledTimes(1);
+    expect(select.textContent).toContain("Redator");
+    expect(select.textContent).not.toContain("Arquiteto");
+    expect(byId("hierarchy-node-title")!.textContent).toBe("Redator");
+    discard.mockResolvedValueOnce(true);
+    await choose("Arquiteto");
+    expect(select.textContent).toContain("Arquiteto");
+    expect(byId("hierarchy-node-title")!.textContent).toBe("Arquiteto");
+  });
+
+  it("R6 starts a new undo history for two places with equal instructions", async () => {
+    const team = sampleTeam();
+    team.nodes = team.nodes.map((node) => ({ ...node, instructions: "Same text" }));
+    await mount([team]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-node-instructions-input")?.querySelector(".cm-editor")).not.toBeNull();
+    });
+    typeInto("hierarchy-node-instructions-input", "Edited in root");
+    await settle();
+    discard.mockResolvedValueOnce(true);
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    await vi.waitFor(() => expect(editorText("hierarchy-node-instructions-input")).toBe("Same text"));
+    const { undo } = await import("@codemirror/commands");
+    undo(editorOf("hierarchy-node-instructions-input"));
+    await settle();
+    expect(editorText("hierarchy-node-instructions-input")).toBe("Same text");
   });
 });

@@ -13,7 +13,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -40,10 +39,9 @@ import {
   DcfHarnessSettingsRowsComponent,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessSettingsItemTheme, IHarnessSettingsRowsTheme } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import type { AgentToolsMode } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import { confirmDiscard } from "../../helpers/confirm";
 import { textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsPickerTheme, type IHarnessAgentsPickerTheme } from "./theme";
@@ -111,7 +109,7 @@ export class DcfHarnessAgentsPickerComponent implements IDecafComponent {
   protected readonly state = inject(DcfHarnessAgentsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
-  private readonly injector = inject(EnvironmentInjector);
+  private readonly confirm = inject(DcfHarnessConfirmService);
 
   protected readonly shown = linkedSignal(() => this.open());
   protected readonly textOf = textOf;
@@ -237,7 +235,7 @@ export class DcfHarnessAgentsPickerComponent implements IDecafComponent {
   protected async requestClose(): Promise<void> {
     if (this.saving()) return;
     if (!this.dirty()) return this.close();
-    const accepted = await confirmDiscard(this.translate, this.injector);
+    const accepted = await this.confirm.discard();
     if (accepted) this.close();
     else this.shown.set(true);
   }

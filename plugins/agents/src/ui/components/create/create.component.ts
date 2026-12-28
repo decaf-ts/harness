@@ -11,7 +11,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -31,9 +30,8 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import { confirmDiscard } from "../../helpers/confirm";
 import { textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsCreateTheme, type IHarnessAgentsCreateTheme } from "./theme";
@@ -79,7 +77,7 @@ export class DcfHarnessAgentsCreateComponent implements IDecafComponent {
 
   protected readonly state = inject(DcfHarnessAgentsService);
   private readonly translate = inject(TranslateService);
-  private readonly injector = inject(EnvironmentInjector);
+  private readonly confirm = inject(DcfHarnessConfirmService);
   protected readonly textOf = textOf;
   /** The window on screen; the modal writes it false on a user close, which asks when there are changes. */
   protected readonly shown = linkedSignal(() => this.state.create().open);
@@ -126,7 +124,7 @@ export class DcfHarnessAgentsCreateComponent implements IDecafComponent {
       return;
     }
     if (!this.dirty()) return this.close();
-    const accepted = await confirmDiscard(this.translate, this.injector);
+    const accepted = await this.confirm.discard();
     if (accepted) this.close();
     else this.shown.set(true);
   }

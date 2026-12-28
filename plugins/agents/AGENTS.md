@@ -90,8 +90,8 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   on a `401`, released when the screen is destroyed; `conversation.component` draws the transcript
   separated by lines, who spoke in muted text and tool input in a code box). Every window stores its
   whole content in one `PATCH` through `state.save()`, closes on Cancel without a question, and asks
-  (`helpers/confirm.ts`, `presentModalConfirm`) on Escape, the mask or the close button when
-  something changed; focus starts in the first field and returns to the opener.
+  (`DcfHarnessConfirmService`, from `@decaf-ts/harness-core/ui/common`) on Escape, the mask or the
+  close button when something changed; focus starts in the first field and returns to the opener.
 - `src/ui/services/teams.service.ts` (`DcfHarnessAgentsTeamsService`, root injector): the teams,
   the selected one with its resolved tree, the metadata draft, the chosen place and its drafts; it
   creates, saves, deletes and reorders through `AGENTS_TRANSPORT`, keeps the 422 issues and resolves
@@ -104,7 +104,7 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   mounted agents screen and is released when the pane header is destroyed). It also owns the open window (`window`, `showWindow`, `closeWindow`), the
   published versions, the draft test (waits for a save on its way first) and restore.
 - `src/ui/helpers/`: `values.ts` (`textOf`, `initialsOf`, `reasonOf`), `theme.ts`, `list.ts`
-  (search and grouping), `confirm.ts` (the discard question), `versions.ts` (the text of a version
+  (search and grouping), `versions.ts` (the text of a version
   for the diff), `tree.ts` (graph layout: positions only), `run.ts` (transcript entries, delegation
   tree and status keys).
 - `src/ui/transport/`: `AGENTS_TRANSPORT` (`AgentsTransport`), the one place the screens reach the

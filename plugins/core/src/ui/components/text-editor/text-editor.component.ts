@@ -109,6 +109,8 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
 
   /** Text of the editor. */
   readonly value = model("");
+  /** Names the document on screen: a new one always starts a new state, with no undo history. */
+  readonly documentId = input("");
   /** Whether the field cannot be changed. */
   readonly disabled = input(false);
   /** Whether the text can be read but not changed. */
@@ -188,21 +190,32 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
 
   private editor: TextEditorHandle | null = null;
   private text = "";
+  private currentDocument = "";
   private destroyed = false;
+  private finalSnapshot: { doc?: string } | undefined;
+  private finalScrollTop: number | undefined;
 
   constructor() {
     effect(() => {
       const dark = this.enableDarkMode() && this.media.isDarkModeSignal();
       untracked(() => this.media.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
     });
-    // A value from outside (a discard, a buffer of another tab) reaches the editor; the echo of what
-    // was typed is skipped so the cursor never moves.
+    // A value from outside (another agent, a discard, a buffer of another tab) reaches the editor;
+    // the echo of what was typed is skipped so the cursor never moves.
     effect(() => {
       const next = this.value() ?? "";
+      const document = this.documentId();
       untracked(() => {
-        if (!this.editor || next === this.text) return;
+        if (!this.editor) return;
+        if (document !== this.currentDocument) {
+          this.currentDocument = document;
+          this.text = next;
+          this.editor.setExternalText(next);
+          return;
+        }
+        if (next === this.text) return;
         this.text = next;
-        this.editor.setText(next);
+        this.editor.setExternalText(next);
       });
     });
     effect(() => {
@@ -223,6 +236,11 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
     });
     afterNextRender(() => void this.mountEditor());
     inject(DestroyRef).onDestroy(() => {
+      // Hand over what belongs to the file before the view goes: cursor, undo history and scroll.
+      if (this.editor) {
+        this.finalSnapshot = this.editor.snapshot();
+        this.finalScrollTop = this.editor.scrollTop();
+      }
       this.destroyed = true;
       this.editor?.destroy();
       this.editor = null;
@@ -233,6 +251,7 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
   private accessibleName(): string {
     if (this.ariaLabel()) return this.ariaLabel();
     if (this.label()) return this.translate?.instant(this.label()) ?? this.label();
+    if (this.path()) return this.path();
     return this.placeholder();
   }
 
@@ -253,10 +272,10 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
     const target = this.path() || (language === "plain" ? "" : (VIRTUAL_PATHS[language] ?? (language ? `editor.${language}` : "")));
     const resolved = target ? await this.languages.extensionsFor(target).catch(() => []) : [];
     if (this.destroyed) return;
-    this.text = this.value() ?? "";
+    const text = this.value() ?? "";
     const editor = await createTextEditor({
       parent: this.mount().nativeElement,
-      text: this.text,
+      text,
       contentId: this.inputId(),
       ariaLabel: this.accessibleName(),
       placeholder: this.placeholder(),
@@ -266,11 +285,10 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
       wrap: this.wrap(),
       path: target,
       language: resolved,
-      state: this.state()?.doc === this.text ? this.state() : undefined,
+      state: this.state()?.doc === text ? this.state() : undefined,
       events: {
         change: (text) => {
           this.text = text;
-          this.value.set(text);
           this.valueChange.emit(text);
         },
         save: () => this.save.emit(),
@@ -283,8 +301,18 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
       return;
     }
     this.editor = editor;
-    this.editor.setAttributes(this.contentAttributes());
-    this.editor.setPlaceholder(this.placeholder());
+    // The value, document, read-only state and palette may have changed while CodeMirror was loading.
+    this.text = text;
+    this.currentDocument = this.documentId();
+    const latest = this.value() ?? "";
+    if (latest !== this.text) {
+      this.text = latest;
+      editor.setExternalText(latest);
+    }
+    editor.setReadOnly(this.readOnly() || this.disabled());
+    editor.setDark(untracked(() => this.media.isDarkModeSignal()));
+    editor.setAttributes(this.contentAttributes());
+    editor.setPlaceholder(this.placeholder());
     this.ready.set(true);
   }
 
@@ -305,7 +333,7 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
 
   /** Current scroll offset of the editor body. */
   scrollTop(): number {
-    return this.editor?.scrollTop() ?? 0;
+    return this.editor?.scrollTop() ?? this.finalScrollTop ?? 0;
   }
 
   /** Restores the scroll offset of the editor body. */
@@ -326,7 +354,7 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
 
   /** Document, cursor and undo history. */
   snapshot(): { doc?: string } {
-    return this.editor?.snapshot() ?? { doc: this.value() };
+    return this.editor?.snapshot() ?? this.finalSnapshot ?? { doc: this.value() };
   }
 
   /** Puts the focus in the editable content (or in the preview). */

@@ -15,8 +15,9 @@ import { DcfHarnessAgentsTeamListComponent } from "./list.component";
 let fixture: ComponentFixture<DcfHarnessAgentsTeamListComponent>;
 const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
 
-async function mount(teams = [sampleTeam()]): Promise<Record<string, ReturnType<typeof vi.fn>>> {
+async function mount(teams = [sampleTeam()], failFirst = false): Promise<Record<string, ReturnType<typeof vi.fn>>> {
   const { transport } = fakeTeamsTransport(teams);
+  if (failFirst) transport["hierarchies"].mockRejectedValueOnce(new TypeError("Failed to fetch"));
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessAgentsTeamListComponent],
@@ -26,7 +27,10 @@ async function mount(teams = [sampleTeam()]): Promise<Record<string, ReturnType<
     ],
   });
   const translate = TestBed.inject(TranslateService);
-  translate.setTranslation("en", { agents: pluginEn.agents });
+  translate.setTranslation("en", {
+    agents: pluginEn.agents,
+    settings: { retry: "Try again", failure: { offline: "The server did not answer." } },
+  });
   translate.use("en");
   fixture = TestBed.createComponent(DcfHarnessAgentsTeamListComponent);
   document.body.appendChild(fixture.nativeElement);
@@ -69,4 +73,21 @@ describe("DcfHarnessAgentsTeamListComponent", () => {
     expect(byId("hierarchy-empty")).not.toBeNull();
     expect(byId("hierarchy-empty")!.querySelector("button")).toBeNull();
   });
+
+  it("B9 shows a read failure in the list, translates no answer and Retry reads again", async () => {
+    const transport = await mount([sampleTeam()], true);
+    expect(byId("hierarchy-load-error")).not.toBeNull();
+    expect(byId("hierarchy-load-error")!.textContent).toContain("The server did not answer.");
+    expect(byId("hierarchy-load-error")!.textContent).not.toContain("Failed to fetch");
+    byId("hierarchy-load-error")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(byId("hierarchy-item")).not.toBeNull());
+    expect(transport["hierarchies"]).toHaveBeenCalledTimes(2);
+    // A refused change never shows as a failure to read the teams.
+    transport["addHierarchyNode"].mockRejectedValueOnce(new Error("place refused"));
+    const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+    await state.addChild("a3");
+    fixture.detectChanges();
+    expect(byId("hierarchy-load-error")).toBeNull();
+  });
+
 });

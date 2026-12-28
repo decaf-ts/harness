@@ -1,0 +1,190 @@
+# SPEC: first-run onboarding, drawing to implement
+
+Drawing: `onboarding.html` (real size; the address chooses the state: `#state=08-provider-connected&theme=dark&lang=en`). Pictures: `pictures/<state>[-en]-<width>-<light|dark>.png`, at 1440x900, 1024x768 and 390x844 (touch screen), taller when the content is taller. The approved layout is in `mock/`.
+Where the text and the picture differ, this file wins. Paths are relative to the repository; `core/` means `plugins/core/src/ui/`.
+
+The drawing uses the compiled styles of the application, its tokens and its Montserrat, and the class strings of the library components. A dot of a key, a caret or a font of the system may differ; nothing else should.
+
+## 1. Reference map
+
+| Part | Component or source |
+|:--|:--|
+| Wizard, bar, titles, Back, Next | `ngx-decaf-crud-wizard` of the library, by `theme` |
+| Buttons | `ngx-decaf-button`: Next `color="primary"`, Back, Test, Choose and "Check again" `fill="outline"`, Skip `fill="clear" color="default"` |
+| Fields | `ngx-decaf-input`, `ngx-decaf-password-field`, `ngx-decaf-select` (`[disableClear]="true"`), `ngx-decaf-label` |
+| Switch of a plugin | `ngx-decaf-checkbox` with `[switcher]="true"`, as in `core/components/settings/switch` |
+| Refused connection | `ngx-decaf-alert color="danger" [closable]="false" [animated]="false"` |
+| Waiting | `ngx-decaf-spinner size="small"` |
+| Language and theme | `ngx-decaf-harness-menu` (`core/components/menu`) opened by a small clear button; `HarnessPreferencesService.saveGeneral({ language })`, `ThemeModeService.setMode` |
+| Mark of Claude Code | `resolveProviderMark("claude-cli")` of `@decaf-ts/harness-chat/shared`; the key is the icon `key` |
+| Choice between two cards | the pattern of `plugins/providers/src/ui/components/list`: unstyled `ngx-decaf-button` with `harnessInnerAria` (`role="radio"`, `aria-checked`) |
+| Folder browser | taken out of `harness-new-workspace-dialog`, same classes |
+| Copy of a command | `plugins/providers/src/ui/helpers/clipboard.ts` |
+| Name and logo | `HarnessPreferencesService`: `branding().harnessName`, or `shell.menuActions.brand`; `logoUrl()`, or the icon of the library (`decaf-logo-icon.svg`), as the menu does |
+| Rules | skills `harness-ui-components`, `decaf-angular-styling` |
+
+New components, and why the kit does not have them: the window (`core/components/onboarding`), the step of the plugins (`core/components/onboarding-plugins`), the row that reopens it (`core/components/onboarding-row`), the step of each of the two plugins, the folder browser (extracted). No new colour, font, radius or shadow.
+
+## 2. Window
+
+All in px at the 14 px base; write Tailwind steps. Classes go in `theme.ts`.
+
+| Part | Measure | Classes |
+|:--|:--|:--|
+| Page | centred both ways, 16 at the sides, 32 above and below, 16 between brand, card and footer; the page scrolls when taller | `flex min-h-full flex-col items-center justify-center gap-4 bg-[var(--dcf-harness-bg)] px-4 py-8 text-[var(--dcf-harness-fg)]` |
+| Brand | `h1`, logo 24, name 18 medium, gap 8 | `m-0 flex items-center gap-2 text-lg font-medium` |
+| Card | 680 wide at most, radius 14, padding 28 (20 below 640) | `w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]` |
+| Footer | two small clear buttons, 12 muted, chevron 14; "Back to Settings" third when reopened | `flex flex-wrap items-center justify-center gap-1` |
+
+**Theme of the wizard** (only these slots; the others keep the default)
+
+| Slot | Value |
+|:--|:--|
+| `steps` | `mb-6 flex gap-2` |
+| `step` | `min-w-0 flex-1` |
+| `stepBadge` | `h-1 overflow-hidden rounded-full text-[0px]` |
+| `stepActive`, `stepPassed` | `bg-[var(--dcf-harness-color-primary)] forced-colors:bg-[Highlight]` |
+| `stepUpcoming` | `bg-black/15 dark:bg-white/15 forced-colors:bg-[GrayText]` |
+| `stepConnector`, `stepConnectorPassed`, `stepDescription` | `hidden` |
+| `stepInfo` | `sr-only` |
+| `stepTitle` | empty: the names stay for a screen reader |
+| `currentStep` | `mb-5 flex flex-col gap-1` |
+| `currentStepTitle` | `m-0 text-xl font-semibold text-[var(--dcf-harness-fg)]` |
+| `currentStepDescription` | `m-0 text-sm text-[var(--dcf-harness-fg-muted)]` |
+| `buttonsContainer` | `mt-6 flex flex-wrap items-center gap-2` |
+| `backButton` | `hidden!` on the first page, else `[&_button]:normal-case!` |
+| `nextButton` | `ms-auto [&_button]:normal-case!` |
+
+The button of the library writes each word with a capital: every button of the window takes `normal-case!` ("Criar e começar", not "Criar E Começar").
+
+**Region for actions**, between Back and Next: `flex min-w-0 flex-auto flex-wrap items-center gap-3`. It holds, in this order, the extra button of the step (outline), its status line (12, `role="status"`, muted while busy, `--dcf-harness-color-text-success` with a check when good) and Skip. With Skip it takes `justify-end`; with an extra button, `max-sm:basis-full`, so at 390 Test has its own line and Next the one below.
+
+**Content of a step**: `flex flex-col gap-4`. Two fields side by side: `grid grid-cols-1 gap-4 sm:grid-cols-2`, 303 each. Field: label 14/20 medium, 6, control 36 (42 on a touch screen), 4, text 12.
+
+## 3. Step 1, default provider (01 to 09, 17)
+
+- Two cards, 10 apart, radius 8, padding 16, box of the mark 36, name 14 medium, text 12 muted. Chosen: border `--dcf-harness-color-primary` and `--dcf-harness-interactive-hover`; the other: `--dcf-harness-color-border`.
+- Right of the Claude Code card: spinner while asking; "Ready" with a check; or "Check again" (`size="small"`). The button is beside the radio, never inside it. At 390 it goes under the name when the card also has a command.
+- Command: a line of 12 muted, then the command in `font-mono!` 12 over `--dcf-harness-alias-code-bg` with the copy button. The `!` is needed: the application sets the font of every element.
+- Below the cards, only what the choice needs: with Claude Code, the model; with the key, the four fields, and the model after a passing test. With nothing chosen, nothing.
+- The refused test is an alert at the full width under the fields. A field that is missing or wrong has its text under it. While testing, the fields stay as they are and can be changed: a change drops the answer on its way.
+- While Next works, the content takes `inert` and does not fade. The words of the status say what is happening.
+
+## 4. Step 2, plugins (10 to 12)
+
+- Heading 14 medium muted, 8, then the information list: 4 columns (2 below 640), gap 6, each 34 high, radius 8, check 14 and name 12, surface `--dcf-harness-interactive-hover`.
+- Optional: 2 columns, 24 between them (1 below 640); row with padding 12 0 and a line below, none in the last row; name 14 medium, text 12 muted, switch at the right.
+- Busy: spinner left of the switch, status line "Turning on Browser…". Refused: error text under the text of that row.
+
+## 5. Step 3, workspace (13 to 16)
+
+- Folder: field and "Choose" on one line at every width. "Choose" opens the folder browser below the line and closes it when pressed again; "Use this folder" fills the field and closes it. Its list has at most 200 px of height, then scrolls.
+- Name and approval mode side by side; under the mode, the text of the chosen one.
+
+## 6. Texts
+
+Keys start with `onboarding.` and live in the i18n of the plugin that draws them (`plugins/{core,providers,workspaces}/src/ui/i18n`). Do not use the group `harness.onboarding` of the application: it is another text, used by nobody.
+
+| Where | English | Brazilian Portuguese |
+|:--|:--|:--|
+| Buttons of the wizard | Back · Next · Create and start · Saving… | Voltar · Próximo · Criar e começar · Salvando… |
+| Skip, Test, Check again | Skip for now · Test · Check again | Pular por enquanto · Testar · Verificar de novo |
+| Footer | language by its own name · Theme: system, light, dark · Back to Settings | Tema: sistema, claro, escuro · Voltar às Configurações |
+| Step 1 | Connect an AI | Conecte uma IA |
+| | It becomes the default provider of your conversations. You can change it later. | Ela será o provedor padrão das suas conversas. Dá para trocar depois. |
+| Group of the two cards | How to connect | Como conectar |
+| Claude Code, asking | Looking on this computer… | Procurando neste computador… |
+| ready | Installed on this computer and signed in · Ready | Instalado neste computador, com login feito · Pronto |
+| absent | Not found on this computer | Não encontrado neste computador |
+| | Install it with this command in a terminal, then check again: | Instale com este comando no terminal e verifique de novo: |
+| not signed in | Installed, not signed in | Instalado, sem login |
+| | Sign in with this command in a terminal, then check again: | Entre na sua conta com este comando no terminal e verifique de novo: |
+| login to renew | The login expired. Send it a message in a terminal to renew it, then check again. | O login expirou. Mande uma mensagem a ele no terminal para renovar e verifique de novo. |
+| no answer | It did not answer. Check again. | Ele não respondeu. Verifique de novo. |
+| reading the models | Reading the models… | Lendo os modelos… |
+| no model | It gave no model. Check again, or use a provider with a key. | Ele não informou nenhum modelo. Verifique de novo ou use um provedor com chave. |
+| Copy | Copy the command · Copied | Copiar o comando · Copiado |
+| Provider with a key | Provider with a key · An API address and your key | Provedor com chave · Um endereço de API e a sua chave |
+| Fields | Name · API type · Address · Key · Default model · Model id | Nome · Tipo de API · Endereço · Chave · Modelo padrão · ID do modelo |
+| Examples | e.g. OpenRouter · https://api.example.com/v1 · Paste the API key · Choose a model | ex.: OpenRouter · https://api.example.com/v1 · Cole a chave da API · Escolha um modelo |
+| Under the model | The others are in Settings, Providers. | Os outros ficam em Configurações, Provedores. |
+| Provider with no list | This provider does not list its models. Type the id of one. | Este provedor não lista os modelos. Digite o ID de um. |
+| Key kept | A key is stored. Type another to change it. | Há uma chave guardada. Digite outra para trocar. |
+| Test | Testing the connection… · Connected, {n} models · Connected, 1 model · Connected | Testando a conexão… · Conectou, {n} modelos · Conectou, 1 modelo · Conectou |
+| Next | Saving the provider… · Asking the model… | Salvando o provedor… · Perguntando ao modelo… |
+| Step 2 | Plugins | Plugins |
+| | What comes with the app and what you can turn on. You can change it in Settings. | O que já vem no app e o que você pode ligar. Dá para mudar nas Configurações. |
+| Headings | Already on · Optional | Já vêm ligados · Opcionais |
+| Status | Turning on {name}… · Turning off {name}… | Ligando {name}… · Desligando {name}… |
+| Step 3 | Your first workspace | Seu primeiro workspace |
+| | Choose the folder where the AI will work. | Escolha a pasta onde a IA vai trabalhar. |
+| Fields | Folder · Choose · Name · Approval mode | Pasta · Escolher · Nome · Modo de aprovação |
+| Examples | /path/to/folder · e.g. My project | /caminho/da/pasta · ex.: Meu projeto |
+| Next | Creating the workspace… | Criando o workspace… |
+| Row in Settings, General | First-run setup · Opens the three steps of the first start again. · Open | Configuração inicial · Abre de novo os três passos do primeiro uso. · Abrir |
+
+The approval modes and their texts are the keys that exist, `harness.workspace.approval.{mode,description}.*`; those of the folder browser, `harness.workspaces.field.*`. The types of API come from `PROVIDER_PROTOCOLS` and are not translated.
+
+**Plugins**, in the manifests
+
+| Plugin | English | Brazilian Portuguese |
+|:--|:--|:--|
+| chat, workspaces, side-panel, agents | Chat · Workspaces · Side panel · Agents | Chat · Workspaces · Painel lateral · Agentes |
+| files, git, skills, commands | Files · Git · Skills · Commands | Arquivos · Git · Habilidades · Comandos |
+| providers, usage, genui, open-in-app | Providers · Usage and costs · AI screens · Open in other app | Provedores · Uso e custos · Telas da IA · Abrir em outro app |
+| terminal, ticked | Terminal: A terminal inside the app | Terminal: Terminal dentro do app |
+| browser, ticked | Browser: The AI opens and uses pages. Downloads a browser if there is none | Navegador: A IA abre e usa páginas. Baixa um navegador se faltar |
+| memory, ticked | Memory: Remembers between conversations | Memória: Lembra entre conversas |
+| voice | Voice: Dictate in the chat. May download a voice model | Voz: Ditar no chat. Pode baixar um modelo de voz |
+| remote | Remote control: Use it from your phone. May download a program | Controle remoto: Usar pelo celular. Pode baixar um programa |
+| office | Office: Word, Excel and PowerPoint. Needs LibreOffice | Office: Word, Excel e PowerPoint. Precisa do LibreOffice |
+| modlens | Image reading: For models that cannot see | Leitura de imagens: Para modelos que não enxergam |
+| session-auto-resume | Resume conversations: Continues what stopped | Retomar conversas: Continua o que parou |
+
+## 7. What each error says
+
+| When | English | Brazilian Portuguese | Where |
+|:--|:--|:--|:--|
+| Nothing chosen | Choose how to connect. | Escolha como conectar. | alert |
+| Name, address, key, model empty | Give it a name. · Type the address. · Paste the API key. · Choose a model. | Dê um nome. · Informe o endereço. · Cole a chave da API. · Escolha um modelo. | under the field |
+| Address not valid | Type an http:// or https:// address, with no user, query or fragment. | Informe um endereço http:// ou https://, sem usuário, query ou fragmento. | under the field |
+| 401, 403 | The provider refused the key. Check the key and the address, then test again. | O provedor recusou a chave. Confira a chave e o endereço e teste de novo. | alert |
+| No answer in time | The provider took too long. Check the address and your network, then test again. | O provedor demorou demais. Confira o endereço e a sua rede e teste de novo. | alert |
+| Not reached | The address did not answer. Check it, then test again. | O endereço não respondeu. Confira e teste de novo. | alert |
+| Other status | The provider answered with status {status}. Check the address and the API type. | O provedor respondeu com o status {status}. Confira o endereço e o tipo de API. | alert |
+| Empty list | The provider gave no model. Check the address and the API type. | O provedor não deu nenhum modelo. Confira o endereço e o tipo de API. | alert |
+| The model refused | {model} did not answer. Choose another model or check your account at the provider. | {model} não respondeu. Escolha outro modelo ou confira a sua conta no provedor. | alert |
+| Stored, default failed | The provider was saved, but it could not become the default. Try again. | O provedor foi salvo, mas não virou o padrão. Tente de novo. | alert |
+| Plugin refused | It could not be turned on. Try again, or untick it to go on. (turned off: It could not be turned off. Try again, or tick it to go on.) | Não foi possível ligar. Tente de novo ou desmarque para seguir. (Não foi possível desligar. Tente de novo ou marque para seguir.) | under the row |
+| Folder empty | Choose a folder. | Escolha uma pasta. | under the field |
+| Folder, 403 | This folder is protected. Choose the folder of a project. | Esta pasta é protegida. Escolha a pasta de um projeto. | under the field |
+| Folder, 400 | This folder does not exist, or it is a file. | Esta pasta não existe ou é um arquivo. | under the field |
+| End not stored | It could not be saved. Try again. | Não foi possível salvar. Tente de novo. | alert |
+| Any other | It failed: {reason} | Falhou: {reason} | alert |
+
+401 or 403 of our own server, on any call, means a credential of the harness and not of the provider: the reason is the one of the server, never "refused the key". The test of the provider always answers 200 with its own `status`.
+
+## 8. Focus, keyboard and names
+
+- Order of Tab: content of the step from top to bottom, Back, the extra button, Skip, Next, language, theme, Back to Settings. The order on the screen is the same at every width.
+- The two cards are one stop: a `radiogroup` with a name; arrows move and choose, a card that cannot be chosen has `aria-disabled` and is passed over. "Check again" and "Copy" are stops of their own.
+- When a page is shown, the focus goes to the region of the content (`tabindex="-1"`, `role="group"`, named by the title of the step, no outline of its own). When the gate refuses, it goes to the first field with an error, or to the alert (`tabindex="-1"`).
+- After "Check again", the focus stays on the button; when the button goes away, it goes to the card.
+- Enter in a field presses Next, but not in a list that is open. Escape closes a list, a menu or the folder browser, and never the window.
+- Every field is tied to its text and its error by `aria-describedby`; required fields have `aria-required` and the mark of the kit. The switch is named by the name of the plugin and described by its text.
+- One `h1` (the brand), `h2` for the step, `h3` for the two headings of the plugins. The page is a `main`.
+- Measured contrast of the drawing: the lowest text has 6.09:1 in light and 5.83:1 in dark. The disabled Back, Test and Next are the ones of the kit (`TICKET-27-12-2026-08`).
+- On a touch screen the fields and the buttons of normal size have 42 (`--dcf-control-height`); the small buttons 34; the switches 28 high; no target is under 24 by 24.
+- Movement: only the spinner, stopped by the global rule of reduced motion.
+
+## 9. What changed from the approved layout, and why
+
+| Approved picture | Here | Why |
+|:--|:--|:--|
+| Font, logo, icons | those of the application | the owner said they were provisional |
+| Green switch, shadow, radius, greys | those of the kit and the tokens | components of the kit, tokens |
+| "Aprovar edições" | "Aceitar edições", with the text the chat has for it | the same option has one name; the text of the mode is the one that exists |
+| Texts of Voice, Browser, Remote control and Office | say what they download or need | asked by the owner; read in the code of each plugin |
+| Nothing under the model | "The others are in Settings, Providers." | only the chosen one is turned on |
+| "Verificar de novo" of normal size, no command | small, with the command and Copy | asked: say what to do |
+| "OpenAI Completions" | "OpenAI Chat Completions" | the name the option has in the application |

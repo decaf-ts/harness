@@ -34,6 +34,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import type { AgentTestBenchResult } from "@decaf-ts/harness/shared";
+import { TranslateService } from "@ngx-translate/core";
 import { reasonOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsBenchTheme, type IHarnessAgentsBenchTheme } from "./theme";
@@ -83,6 +84,7 @@ export class DcfHarnessAgentsBenchComponent implements IDecafComponent {
   readonly closed = output<void>();
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly translate = inject(TranslateService, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly shown = linkedSignal(() => this.open());
   protected readonly textOf = textOf;
@@ -151,7 +153,7 @@ export class DcfHarnessAgentsBenchComponent implements IDecafComponent {
       const answer = await this.state.testDraft(agent.id, message);
       if (turn === this.turn) this.result.set(answer);
     } catch (failure: unknown) {
-      if (turn === this.turn) this.error.set(reasonOf(failure));
+      if (turn === this.turn) this.error.set(reasonOf(failure, this.translate ?? undefined));
     } finally {
       this.busy.set(false);
     }

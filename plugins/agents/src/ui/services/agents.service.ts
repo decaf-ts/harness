@@ -25,7 +25,7 @@ import type {
 import { TranslateService } from "@ngx-translate/core";
 import type { AgentApprovalHeaders, AgentToolView } from "../../shared/contracts.js";
 import { groupAgents } from "../helpers/list";
-import { reasonOf } from "../helpers/values";
+import { fieldRefusals, reasonOf, sentence } from "../helpers/values";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
 
 /** Outcome of the last save of an agent. */
@@ -98,7 +98,7 @@ export class DcfHarnessAgentsService {
   private readonly failed = signal<Readonly<Record<string, UpdateAgentProfileRequest>>>({});
   /** Changes of the queue or refused since the last read: recomputes the rows on screen. */
   private readonly tick = signal(0);
-  private readonly failures = new Map<string, string>();
+  private readonly failures = new Map<string, Map<string, string>>();
   private loadTurn = 0;
   private inFlight?: Promise<void>;
   private loaded = false;
@@ -204,7 +204,7 @@ export class DcfHarnessAgentsService {
         this.selectedId.set(this.ordered()[0]?.id ?? "");
     } catch (error: unknown) {
       if (turn !== this.loadTurn) return;
-      this.loadError.set(reasonOf(error));
+      this.loadError.set(sentence(reasonOf(error, this.translate)));
     } finally {
       if (turn === this.loadTurn) this.loading.set(false);
     }
@@ -279,15 +279,15 @@ export class DcfHarnessAgentsService {
   async createAgent(values: { name: string; role?: string; description?: string }): Promise<boolean> {
     const create = this.create();
     if (create.busy) return false;
-    const name = values.name.trim();
-    if (!name) {
-      this.create.set({
-        ...create,
-        field: "name",
-        text: this.translate.instant("agents.create.nameRequired"),
-      });
+    const refusals = fieldRefusals(
+      { name: values.name ?? "", role: values.role ?? "", description: values.description ?? "" },
+      this.translate
+    );
+    if (refusals.length) {
+      this.create.set({ ...create, busy: false, field: refusals[0].field, text: refusals[0].message });
       return false;
     }
+    const name = values.name.trim();
     this.create.set({ ...create, busy: true, field: "", text: "" });
     try {
       const body: CreateAgentProfileRequest = {
@@ -304,7 +304,7 @@ export class DcfHarnessAgentsService {
       this.refreshChatAgents();
       return true;
     } catch (error: unknown) {
-      const reason = reasonOf(error);
+      const reason = sentence(reasonOf(error, this.translate));
       const field = ["name", "role", "description"].find((name) => reason.startsWith(`${name} `)) ?? "";
       this.create.set({ ...this.create(), busy: false, field, text: reason });
       return false;
@@ -330,6 +330,11 @@ export class DcfHarnessAgentsService {
     }
     if (!Object.keys(diff).length) return;
     this.supersede(id, diff);
+    const refusals = fieldRefusals(diff as unknown as Record<string, unknown>, this.translate);
+    if (refusals.length) {
+      this.keepRefused(id, diff, refusals);
+      return;
+    }
     this.setSave(id, { saving: true, error: "", field: "" });
     this.tick.update((turn) => turn + 1);
     void this.queue.push(this.queueKey(id), diff, (next) => this.update(id, next), {
@@ -341,6 +346,11 @@ export class DcfHarnessAgentsService {
   /** Save state of an agent. */
   saveOf(id: string): AgentSaveState {
     return this.saves()[id] ?? IDLE;
+  }
+
+  /** Why one field of an agent is refused, empty when it is not. */
+  fieldErrorOf(id: string, field: string): string {
+    return this.failures.get(id)?.get(field) ?? "";
   }
 
   /** What runs on an agent beyond a field save. */
@@ -368,6 +378,11 @@ export class DcfHarnessAgentsService {
   retry(id: string): void {
     const refused = this.failed()[id];
     if (!refused || !Object.keys(refused).length) return;
+    const refusals = fieldRefusals(refused as unknown as Record<string, unknown>, this.translate);
+    if (refusals.length) {
+      this.keepRefused(id, refused, refusals);
+      return;
+    }
     this.failed.update((all) => {
       const rest = { ...all };
       delete rest[id];
@@ -415,9 +430,9 @@ export class DcfHarnessAgentsService {
     } catch (error: unknown) {
       const current = this.rows().find((row) => row.id === id);
       if ((error as { code?: number } | null)?.code === 422 && !(current?.persona ?? "").trim()) {
-        this.fieldRefusal.set({ agentId: id, field: "persona", message: reasonOf(error) });
+        this.fieldRefusal.set({ agentId: id, field: "persona", message: sentence(reasonOf(error, this.translate)) });
       } else {
-        this.setActionError(id, reasonOf(error));
+        this.setActionError(id, sentence(reasonOf(error, this.translate)));
       }
     } finally {
       this.setAction(id, { publishing: false });
@@ -436,7 +451,7 @@ export class DcfHarnessAgentsService {
     try {
       await withinLimit(this.transport.remove(id));
     } catch (error: unknown) {
-      this.setActionError(id, reasonOf(error));
+      this.setActionError(id, sentence(reasonOf(error, this.translate)));
       return false;
     }
     const ordered = this.ordered();
@@ -546,10 +561,15 @@ export class DcfHarnessAgentsService {
    * @return {Promise<void>} resolves once the save was answered or refused.
    * @method
    */
-  async save(id: string, change: UpdateAgentProfileRequest): Promise<void> {
+  async save(id: string, change: UpdateAgentProfileRequest): Promise<boolean> {
     const row = this.agents().find((agent) => agent.id === id);
-    if (!row) return;
+    if (!row) return false;
     this.supersede(id, change);
+    const refusals = fieldRefusals(change as unknown as Record<string, unknown>, this.translate);
+    if (refusals.length) {
+      this.keepRefused(id, change, refusals);
+      return false;
+    }
     this.setSave(id, { saving: true, error: "", field: "" });
     this.tick.update((turn) => turn + 1);
     void this.queue.push(this.queueKey(id), change, (next) => this.update(id, next), {
@@ -557,6 +577,8 @@ export class DcfHarnessAgentsService {
     });
     this.tick.update((turn) => turn + 1);
     await this.settled(id);
+    const map = this.failures.get(id);
+    return !(map && (map.has("") || Object.keys(change).some((field) => map.has(field))));
   }
 
   /**
@@ -601,7 +623,7 @@ export class DcfHarnessAgentsService {
       return true;
     } catch (error: unknown) {
       await this.needsApproval(error, () => void this.restore(id, revision));
-      this.setActionError(id, reasonOf(error));
+      this.setActionError(id, sentence(reasonOf(error, this.translate)));
       return false;
     }
   }
@@ -654,33 +676,79 @@ export class DcfHarnessAgentsService {
     });
   }
 
+  private failureMap(id: string): Map<string, string> {
+    let map = this.failures.get(id);
+    if (!map) {
+      map = new Map();
+      this.failures.set(id, map);
+    }
+    return map;
+  }
+
+  /** Keeps refused fields on screen, with one sentence for each. */
+  private keepRefused(id: string, patch: UpdateAgentProfileRequest, refusals: ReadonlyArray<{ readonly field: string; readonly message: string }>): void {
+    this.failed.update((all) => ({ ...all, [id]: { ...(all[id] ?? {}), ...patch } }));
+    const map = this.failureMap(id);
+    for (const refusal of refusals) map.set(refusal.field, refusal.message);
+    this.syncSave(id, false);
+  }
+
   /** A newer value replaces what was refused for the same fields. */
   private supersede(id: string, change: UpdateAgentProfileRequest): void {
     const refused = this.failed()[id];
-    if (!refused) return;
-    const rest = { ...refused } as Record<string, unknown>;
-    for (const field of Object.keys(change)) delete rest[field];
-    this.failed.update((all) => {
-      const next = { ...all };
-      if (Object.keys(rest).length) next[id] = rest as UpdateAgentProfileRequest;
-      else delete next[id];
-      return next;
-    });
+    if (refused) {
+      const rest = { ...refused } as Record<string, unknown>;
+      for (const field of Object.keys(change)) delete rest[field];
+      this.failed.update((all) => {
+        const next = { ...all };
+        if (Object.keys(rest).length) next[id] = rest as UpdateAgentProfileRequest;
+        else delete next[id];
+        return next;
+      });
+    }
+    const map = this.failures.get(id);
+    if (map) {
+      for (const field of Object.keys(change)) map.delete(field);
+      if (!map.size) this.failures.delete(id);
+    }
   }
 
-  /** Keeps a refused change on screen, with its reason. */
+  /** Keeps a refused change on screen, with its reason under the field it names. */
   private keepFailed(id: string, patch: UpdateAgentProfileRequest, error: unknown): void {
+    const message = sentence(reasonOf(error, this.translate));
+    const field = Object.keys(patch).find((name) => message.startsWith(`${name} `)) ?? "";
     this.failed.update((all) => ({ ...all, [id]: { ...(all[id] ?? {}), ...patch } }));
-    this.failures.set(id, reasonOf(error));
+    this.failureMap(id).set(field, message);
   }
 
-  /** The notice once nothing waits: the refusal still there, or nothing. */
+  /** The notice once nothing waits: one refused field still there, or nothing. */
   private settle(id: string): void {
     const refused = this.failed()[id];
-    const error = refused ? (this.failures.get(id) ?? "") : "";
-    if (!refused) this.failures.delete(id);
-    const field = error ? (Object.keys(refused ?? {}).find((name) => error.startsWith(`${name} `)) ?? "") : "";
-    this.setSave(id, { saving: false, error, field });
+    if (!refused || !Object.keys(refused).length) {
+      this.failures.delete(id);
+      this.setSave(id, { saving: false, error: "", field: "" });
+      this.tick.update((turn) => turn + 1);
+      return;
+    }
+    this.syncSave(id, false);
+  }
+
+  /** Writes the notice of the first refused field still on screen. */
+  private syncSave(id: string, saving: boolean): void {
+    const refused = this.failed()[id];
+    const map = this.failures.get(id);
+    let error = "";
+    let field = "";
+    if (refused && map) {
+      const named = Object.keys(refused).find((key) => map.has(key));
+      if (named) {
+        field = named;
+        error = map.get(named) ?? "";
+      } else if (map.has("")) {
+        error = map.get("") ?? "";
+      }
+    }
+    this.setSave(id, { saving, error, field });
     this.tick.update((turn) => turn + 1);
   }
 

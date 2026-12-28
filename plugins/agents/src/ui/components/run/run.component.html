@@ -32,7 +32,7 @@
           [placeholder]="'agents.run.field.orchestratorPlaceholder' | translate"
           [disabled]="isRunning() || teamLocked()"
           [disableClear]="true"
-          (changeEvent)="orchestratorId.set(valueOf($event))"
+          (changeEvent)="orchestratorId.set(textOf($event))"
         ></ngx-decaf-select>
       </div>
 
@@ -50,7 +50,7 @@
             [placeholder]="'agents.run.field.workspacePlaceholder' | translate"
             [disabled]="isRunning()"
             [disableClear]="true"
-            (changeEvent)="workspaceId.set(valueOf($event))"
+            (changeEvent)="workspaceId.set(textOf($event))"
           ></ngx-decaf-select>
         </div>
       }
@@ -66,7 +66,7 @@
           [value]="request()"
           [placeholder]="'agents.run.placeholder.request' | translate"
           [disabled]="isRunning()"
-          (inputEvent)="request.set(valueOf($event))"
+          (inputEvent)="request.set(textOf($event))"
         ></ngx-decaf-text-area>
       </div>
 

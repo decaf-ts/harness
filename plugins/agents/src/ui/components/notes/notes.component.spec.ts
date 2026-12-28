@@ -123,4 +123,21 @@ describe("the notes and handoff window", () => {
     await until(() => expect(byId("agents-notes-memory")).toBeNull());
     await until(() => expect(byId("agents-notes-value")!.textContent).toContain("2 of 2 texts"));
   });
+
+  it("C57 refuses Notes and Handoff over their limits on the screen, in the language of the page", async () => {
+    await mount();
+    button("agents-open-notes").click();
+    await until(() => expect(byId("agents-notes-memory")).not.toBeNull());
+    await until(() => expect(byId("agents-notes-memory")!.querySelector(".cm-editor")).not.toBeNull());
+    await until(() => expect(byId("agents-notes-handoff")!.querySelector(".cm-editor")).not.toBeNull());
+    typeInto("agents-notes-memory", "m".repeat(20001));
+    typeInto("agents-notes-handoff", "h".repeat(20001));
+    await settle();
+    button("agents-notes-save").click();
+    await until(() => expect(byId("agents-notes-memory-error")).not.toBeNull());
+    expect(byId("agents-notes-memory-error")!.textContent).toContain("Notes must be at most 20000 characters.");
+    expect(byId("agents-notes-handoff-error")!.textContent).toContain("Handoff must be at most 20000 characters.");
+    expect(transport["update"]).not.toHaveBeenCalled();
+    expect(byId("agents-notes-memory")).not.toBeNull();
+  });
 });

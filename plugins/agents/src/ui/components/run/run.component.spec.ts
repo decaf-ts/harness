@@ -395,6 +395,13 @@ describe('DcfHarnessAgentsRunComponent', () => {
     expect(updates.stop).toHaveBeenCalledTimes(1);
   });
 
+  it('S5 translates the browser no-answer text when the run read fails', async () => {
+    api.agenticRun.mockReturnValue(throwError(() => new TypeError('Failed to fetch')));
+    const fixture = mount({ runId: 'run-offline' });
+    await settle(fixture);
+    expect(fixture.componentInstance.error()).toBe('The server did not answer.');
+  });
+
   it('renders a finished run without an error alert', async () => {
     api.agenticRun.mockReturnValue(
       of(

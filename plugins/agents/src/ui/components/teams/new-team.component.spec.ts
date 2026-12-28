@@ -8,6 +8,7 @@ import { TranslateService, provideTranslateParser, provideTranslateService } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
+import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { fakeTeamsTransport } from "../../testing/teams-transport";
 import { DcfHarnessAgentsTeamNewComponent } from "./new-team.component";
@@ -15,8 +16,12 @@ import { DcfHarnessAgentsTeamNewComponent } from "./new-team.component";
 let fixture: ComponentFixture<DcfHarnessAgentsTeamNewComponent>;
 const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
 
-async function mount(agents = true): Promise<ReturnType<typeof fakeTeamsTransport>["transport"]> {
+async function mount(
+  agents = true,
+  failAgents = false
+): Promise<ReturnType<typeof fakeTeamsTransport>["transport"]> {
   const { transport } = fakeTeamsTransport([], agents ? undefined : []);
+  if (failAgents) transport.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessAgentsTeamNewComponent],
@@ -26,7 +31,10 @@ async function mount(agents = true): Promise<ReturnType<typeof fakeTeamsTranspor
     ],
   });
   const translate = TestBed.inject(TranslateService);
-  translate.setTranslation("en", { agents: pluginEn.agents });
+  translate.setTranslation("en", {
+    agents: pluginEn.agents,
+    settings: { retry: "Try again", failure: { offline: "The server did not answer." } },
+  });
   translate.use("en");
   const state = TestBed.inject(DcfHarnessAgentsTeamsService);
   await state.ensureLoaded();
@@ -87,5 +95,68 @@ describe("DcfHarnessAgentsTeamNewComponent", () => {
     await mount(false);
     expect(byId("hierarchy-new-no-agents")!.textContent).toContain("Create an agent first.");
     expect(byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+  });
+
+  it("B10 draws a refused create in the window with its reason and issues", async () => {
+    const transport = await mount();
+    const name = byId("hierarchy-new-name")!.querySelector<HTMLInputElement>("input")!;
+    name.value = "Time novo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    byId("hierarchy-new-root")!.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
+    });
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent!.trim() === "Arquiteto")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false);
+    });
+    const refusal = Object.assign(new Error("A team cannot close a cycle"), {
+      status: 422,
+      error: { issues: [{ code: "cycle", message: "The team does not close" }] },
+    });
+    transport.createHierarchy.mockRejectedValueOnce(refusal);
+    byId("hierarchy-new-create")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-error")).not.toBeNull();
+    });
+    expect(byId("hierarchy-new-error")).not.toBeNull();
+    expect(byId("hierarchy-new-issues")!.textContent).toContain("The team does not close");
+    expect(byId("hierarchy-new-issues")!.querySelector('[data-issue-code="cycle"]')).not.toBeNull();
+    expect(byId("hierarchy-new-modal")!.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+
+  it("R2 says the agents could not be read instead of saying to create one first, and Retry reads again", async () => {
+    const transport = await mount(true, true);
+    expect(byId("hierarchy-new-agents-error")).not.toBeNull();
+    expect(byId("hierarchy-new-agents-error")!.textContent).toContain("The server did not answer.");
+    expect(byId("hierarchy-new-no-agents")).toBeNull();
+    transport.list.mockResolvedValueOnce([] as never);
+    byId("hierarchy-new-agents-error")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-agents-error")).toBeNull();
+    });
+    expect(transport.list).toHaveBeenCalledTimes(2);
+    expect(byId("hierarchy-new-no-agents")).not.toBeNull();
+  });
+
+  it("T1 keeps the agent select when the agents are known but their later read failed", async () => {
+    const transport = await mount();
+    const agents = TestBed.inject(DcfHarnessAgentsService);
+    transport.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await agents.load();
+    const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+    await state.reload();
+    state.openNewTeam();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-new-root")).not.toBeNull();
+    });
+    expect(byId("hierarchy-new-agents-error")).not.toBeNull();
+    expect(byId("hierarchy-new-no-agents")).toBeNull();
   });
 });

@@ -8,7 +8,6 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import type {
   AddAgentHierarchyNodeRequest,
@@ -23,6 +22,8 @@ import type {
 } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { AGENTS_TRANSPORT, type AgentsTransport } from "../transport/agents.transport";
+import { reasonOf, sentence } from "../helpers/values";
+import { DcfHarnessAgentsService } from "./agents.service";
 
 /** A sibling order the pane sends to the server. */
 export interface AgentTreeReorder {
@@ -53,6 +54,7 @@ export function validationIssues(error: unknown): AgentHierarchyValidationIssue[
 @Injectable({ providedIn: "root" })
 export class DcfHarnessAgentsTeamsService {
   private readonly transport = inject<AgentsTransport>(AGENTS_TRANSPORT);
+  private readonly agentsOwner = inject(DcfHarnessAgentsService);
   private readonly translate = inject(TranslateService);
   private readonly confirm = inject(DcfHarnessConfirmService);
   private readonly router = inject(Router, { optional: true });
@@ -60,8 +62,14 @@ export class DcfHarnessAgentsTeamsService {
   /** Id of the right position of the section, which the list controls. */
   readonly panelId = "dcf-harness-agents-team-panel";
 
-  /** Agent profiles available as main agent or child places. */
-  readonly agents = signal<readonly AgentProfileView[]>([]);
+  /** Agent profiles available as main agent or child places, from the one source of the Agents tab. */
+  readonly agents = computed<readonly AgentProfileView[]>(() => this.agentsOwner.agents());
+  /** Why the agents could not be read, as the Agents tab says it. */
+  readonly agentsError = computed(() => this.agentsOwner.loadError());
+  /** Sentence that introduces the read error shown by the list, by its source. */
+  readonly loadErrorKey = computed(() =>
+    this.readTarget()?.kind === "agents" ? "agents.loadError" : "agents.tree.loadError"
+  );
   /** Persisted teams shown on the left. */
   readonly hierarchies = signal<readonly AgentHierarchyView[]>([]);
   /** Selected team, when one is being edited. */
@@ -88,13 +96,15 @@ export class DcfHarnessAgentsTeamsService {
 
   /** Whether teams are being listed or read. */
   readonly loading = signal(false);
+  /** Why the teams could not be read; Retry reads again. */
+  readonly loadError = signal<string | undefined>(undefined);
   /** Whether metadata is being saved. */
   readonly saving = signal(false);
   /** Whether a place or team change is in flight. */
   readonly mutating = signal(false);
   /** Whether the tree is being resolved. */
   readonly resolving = signal(false);
-  /** Latest load or change error. */
+  /** Latest change error. */
   readonly error = signal<string | undefined>(undefined);
   /** Validation issues of the latest refused change. */
   readonly issues = signal<AgentHierarchyValidationIssue[]>([]);
@@ -102,10 +112,16 @@ export class DcfHarnessAgentsTeamsService {
   readonly message = signal<string | undefined>(undefined);
   /** Why the tree could not be resolved. */
   readonly resolvedError = signal<string | undefined>(undefined);
+  /** Draft of the name of the chosen place in this team. */
+  readonly labelDraft = signal("");
+  /** Draft of the instructions of the chosen place in this team. */
+  readonly instructionsDraft = signal("");
 
   private loaded = false;
   private loadingOnce?: Promise<void>;
   private resolveSeq = 0;
+  private selectSeq = 0;
+  private readonly readTarget = signal<{ readonly kind: "list" } | { readonly kind: "team"; readonly id: string } | { readonly kind: "agents" } | null>(null);
 
   /** True while any request is in flight. */
   readonly busy = computed(() => this.loading() || this.saving() || this.mutating() || this.resolving());
@@ -149,8 +165,24 @@ export class DcfHarnessAgentsTeamsService {
     const nodes = this.selected()?.nodes ?? [];
     return nodes.length ? Math.max(...nodes.map((node) => node.depth)) + 1 : 0;
   });
-  /** Whether the metadata draft differs from the selected team. */
-  readonly dirty = computed(() => {
+  /** Whether the chosen place has a name or instructions not saved yet. */
+  readonly nodeDirty = computed(() => {
+    const current = this.selected();
+    const node = this.selectedNode();
+    if (!current || !node) return false;
+    const typed = this.labelDraft().trim();
+    const agentName = this.agentName(node.agentProfileId).trim();
+    // An empty label, or the agent name, is the name in use: no label of its own.
+    const label = typed && typed !== agentName ? typed : "";
+    const storedRaw = (node.label ?? "").trim();
+    const stored = storedRaw && storedRaw !== agentName ? storedRaw : "";
+    return (
+      label !== stored ||
+      this.instructionsDraft().trim() !== (node.instructions ?? "").trim()
+    );
+  });
+  /** Whether the team data draft differs from the selected team. */
+  readonly teamDirty = computed(() => {
     const current = this.selected();
     if (!current) return false;
     return (
@@ -161,6 +193,8 @@ export class DcfHarnessAgentsTeamsService {
       this.maxNodes() !== current.maxNodes
     );
   });
+  /** Whether anything of the team or the chosen place is unsaved: the questions use both. */
+  readonly dirty = computed(() => this.teamDirty() || this.nodeDirty());
 
   /** Reads the agents and the teams once. */
   ensureLoaded(): Promise<void> {
@@ -170,17 +204,44 @@ export class DcfHarnessAgentsTeamsService {
     return this.loadingOnce;
   }
 
+  /** Reads the teams and the agents again, after a failed read. */
+  reload(): Promise<void> {
+    this.loaded = false;
+    this.loadingOnce = undefined;
+    return this.ensureLoaded();
+  }
+
+  /** Retry of the read error shown by the list: the team that failed, the list, or both sources. */
+  async retryRead(): Promise<void> {
+    const target = this.readTarget();
+    this.loadError.set(undefined);
+    this.readTarget.set(null);
+    if (target?.kind === "team") {
+      await this.selectTeam(target.id);
+      return;
+    }
+    if (this.agentsError()) await this.agentsOwner.load();
+    await this.reload();
+  }
+
   private async loadAll(): Promise<void> {
     this.loading.set(true);
+    this.loadError.set(undefined);
+    this.readTarget.set(null);
     try {
-      const [agents, teams] = await Promise.all([this.transport.list(), this.transport.hierarchies()]);
-      this.agents.set(agents);
-      if (!this.rootAgentId() && agents.length) this.rootAgentId.set(agents[0].id);
+      await this.agentsOwner.ensureLoaded();
+      const agentsError = this.agentsOwner.loadError();
+      const teams = await this.transport.hierarchies();
       this.hierarchies.set(teams);
       this.loaded = true;
       if (!this.selected() && teams.length) await this.selectTeam(teams[0].id);
+      if (agentsError && !this.loadError()) {
+        this.loadError.set(agentsError);
+        this.readTarget.set({ kind: "agents" });
+      }
     } catch (error: unknown) {
-      this.fail(error);
+      this.loadError.set(this.reason(error));
+      this.readTarget.set({ kind: "list" });
     } finally {
       this.loading.set(false);
     }
@@ -203,34 +264,59 @@ export class DcfHarnessAgentsTeamsService {
     await this.selectTeam(hierarchy.id);
   }
 
-  /** Reads and shows one team and resolves its tree. */
+  /**
+   * Reads and shows one team and resolves its tree
+   * @summary A slower answer of a team chosen before is ignored, so it never draws over this one.
+   * @param {string} id - the team to show.
+   * @return {Promise<void>} resolves once the team is on screen or refused.
+   */
   async selectTeam(id: string): Promise<void> {
+    const turn = ++this.selectSeq;
+    this.loadError.set(undefined);
+    this.readTarget.set(null);
+    this.keepAgentsError();
     this.resetFeedback();
     this.selected.set(undefined);
     this.resolved.set(undefined);
     this.selectedNodeId.set(undefined);
+    this.fillNodeDraft(undefined);
     this.loading.set(true);
     try {
       const hierarchy = await this.transport.hierarchy(id);
+      if (turn !== this.selectSeq) return;
       this.selected.set(hierarchy);
       this.upsert(hierarchy);
       this.fillForm(hierarchy);
+      this.keepAgentsError();
       this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
       void this.resolveSelected();
     } catch (error: unknown) {
-      this.fail(error);
+      if (turn !== this.selectSeq) return;
+      this.loadError.set(this.reason(error));
+      this.readTarget.set({ kind: "team", id });
     } finally {
-      this.loading.set(false);
+      if (turn === this.selectSeq) this.loading.set(false);
     }
   }
 
-  /** Chooses a place of the tree. */
+  /** Chooses a place of the tree, with its drafts. */
   chooseNode(nodeId: string | undefined): void {
+    if (nodeId === this.selectedNodeId()) return;
     this.selectedNodeId.set(nodeId);
+    this.fillNodeDraft(this.selectedNode());
   }
 
-  /** Opens the new team window. */
-  openNewTeam(): void {
+  /** Chooses another place, asking first when the chosen one has unsaved text; false when refused. */
+  async requestChooseNode(nodeId: string | undefined): Promise<boolean> {
+    if (nodeId === this.selectedNodeId()) return true;
+    if (this.nodeDirty() && !(await this.confirm.discard())) return false;
+    this.chooseNode(nodeId);
+    return true;
+  }
+
+  /** Opens the new team window, asking first when there are unsaved changes. */
+  async openNewTeam(): Promise<void> {
+    if (this.dirty() && !(await this.confirm.discard())) return;
     this.resetFeedback();
     this.newTeam.set(true);
   }
@@ -248,17 +334,23 @@ export class DcfHarnessAgentsTeamsService {
   /** Creates a team from the window, selects it and resolves it. */
   async createHierarchy(body: CreateAgentHierarchyRequest): Promise<AgentHierarchyView | undefined> {
     if (this.busy()) return undefined;
+    const shown = this.selected()?.id;
     this.resetFeedback();
     this.saving.set(true);
     try {
       const hierarchy = await this.transport.createHierarchy(body);
       this.closeNewTeam();
-      this.selected.set(hierarchy);
       this.upsert(hierarchy);
-      this.fillForm(hierarchy);
-      this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
-      this.message.set("agents.tree.status.created");
-      void this.resolveSelected();
+      if (this.selected()?.id === shown) {
+        // The new team is on screen: an old read error and its Retry belong to a team that is gone.
+        this.loadError.set(undefined);
+        this.readTarget.set(null);
+        this.selected.set(hierarchy);
+        this.fillForm(hierarchy);
+        this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
+        this.message.set("agents.tree.status.created");
+        void this.resolveSelected();
+      }
       return hierarchy;
     } catch (error: unknown) {
       this.fail(error);
@@ -271,7 +363,7 @@ export class DcfHarnessAgentsTeamsService {
   /** Saves the metadata draft and resolves the tree again. */
   async saveMetadata(): Promise<void> {
     const current = this.selected();
-    if (!current || !this.dirty() || this.busy()) return;
+    if (!current || !this.teamDirty() || this.busy()) return;
     this.resetFeedback();
     this.saving.set(true);
     const body: UpdateAgentHierarchyRequest = {
@@ -283,8 +375,9 @@ export class DcfHarnessAgentsTeamsService {
     };
     try {
       const hierarchy = await this.transport.updateHierarchy(current.id, body);
-      this.selected.set(hierarchy);
       this.upsert(hierarchy);
+      if (!this.isCurrent(current.id)) return;
+      this.selected.set(hierarchy);
       this.fillForm(hierarchy);
       this.message.set("agents.tree.status.saved");
       void this.resolveSelected();
@@ -304,9 +397,11 @@ export class DcfHarnessAgentsTeamsService {
     try {
       await this.transport.deleteHierarchy(current.id);
       this.hierarchies.update((rows) => rows.filter((row) => row.id !== current.id));
+      if (!this.isCurrent(current.id)) return;
       this.selected.set(undefined);
       this.resolved.set(undefined);
       this.selectedNodeId.set(undefined);
+      this.fillNodeDraft(undefined);
       this.message.set("agents.tree.status.deleted");
       const next = this.hierarchies()[0];
       if (next) await this.selectTeam(next.id);
@@ -330,8 +425,9 @@ export class DcfHarnessAgentsTeamsService {
     this.mutating.set(true);
     try {
       const hierarchy = await this.transport.addHierarchyNode(current.id, body);
-      this.selected.set(hierarchy);
       this.upsert(hierarchy);
+      if (!this.isCurrent(current.id)) return;
+      this.selected.set(hierarchy);
       this.message.set("agents.tree.status.nodeAdded");
       void this.resolveSelected();
     } catch (error: unknown) {
@@ -352,8 +448,9 @@ export class DcfHarnessAgentsTeamsService {
         parentNodeId: change.parentNodeId,
         nodeIds: [...change.nodeIds],
       });
-      this.selected.set(hierarchy);
       this.upsert(hierarchy);
+      if (!this.isCurrent(current.id)) return;
+      this.selected.set(hierarchy);
       void this.resolveSelected();
     } catch (error: unknown) {
       this.fail(error);
@@ -370,8 +467,12 @@ export class DcfHarnessAgentsTeamsService {
     this.mutating.set(true);
     try {
       const hierarchy = await this.transport.updateHierarchyNode(current.id, nodeId, body);
-      this.selected.set(hierarchy);
       this.upsert(hierarchy);
+      if (!this.isCurrent(current.id)) return;
+      this.selected.set(hierarchy);
+      if (this.selectedNodeId() === nodeId) {
+        this.fillNodeDraft(hierarchy.nodes.find((node) => node.id === nodeId));
+      }
       this.message.set("agents.tree.status.nodeSaved");
       void this.resolveSelected();
     } catch (error: unknown) {
@@ -389,8 +490,9 @@ export class DcfHarnessAgentsTeamsService {
     this.mutating.set(true);
     try {
       const hierarchy = await this.transport.removeHierarchyNode(current.id, nodeId);
-      this.selected.set(hierarchy);
       this.upsert(hierarchy);
+      if (!this.isCurrent(current.id)) return;
+      this.selected.set(hierarchy);
       if (this.selectedNodeId() === nodeId) {
         this.chooseNode(hierarchy.nodes.find((node) => !node.parentNodeId)?.id ?? hierarchy.nodes[0]?.id);
       }
@@ -434,7 +536,28 @@ export class DcfHarnessAgentsTeamsService {
   }
 
   private reason(error: unknown): string {
-    return harnessErrorMessage(error).replace(/^(?:\[[^\]]*\]\s*)+/, "");
+    return sentence(reasonOf(error, this.translate));
+  }
+
+  private isCurrent(id: string): boolean {
+    return this.selected()?.id === id;
+  }
+
+  private fillNodeDraft(node: AgentHierarchyNodeView | undefined): void {
+    // A label equal to the agent name is no label of its own; the field shows the agent name.
+    const stored = node?.label ?? "";
+    const agentName = node ? this.agentName(node.agentProfileId) : "";
+    this.labelDraft.set(stored && stored !== agentName ? stored : "");
+    this.instructionsDraft.set(node?.instructions ?? "");
+  }
+
+  /** Keeps the agents read error in view while teams are read or chosen. */
+  private keepAgentsError(): void {
+    const problem = this.agentsError();
+    if (problem) {
+      this.loadError.set(problem);
+      this.readTarget.set({ kind: "agents" });
+    }
   }
 
   private fail(error: unknown): void {

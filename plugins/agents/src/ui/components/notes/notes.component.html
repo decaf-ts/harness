@@ -12,7 +12,9 @@
         label="agents.field.memory"
         language="markdown"
         height="md"
+        [documentId]="(state.current()?.id ?? '') + ':memory'"
         [value]="memory()"
+        [error]="state.fieldErrorOf(state.current()?.id ?? '', 'memory')"
         [help]="'agents.field.memoryHelp' | translate"
         (valueChange)="memory.set($event)"
       ></ngx-decaf-harness-text-editor>
@@ -21,7 +23,9 @@
         label="agents.field.handoff"
         language="markdown"
         height="md"
+        [documentId]="(state.current()?.id ?? '') + ':handoff'"
         [value]="handoff()"
+        [error]="state.fieldErrorOf(state.current()?.id ?? '', 'handoff')"
         [help]="'agents.field.handoffHelp' | translate"
         (valueChange)="handoff.set($event)"
       ></ngx-decaf-harness-text-editor>

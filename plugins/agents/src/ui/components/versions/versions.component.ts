@@ -80,6 +80,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
   protected readonly restoreError = signal("");
   protected readonly selected = signal<number | null>(null);
   protected readonly restoring = signal(false);
+  private loadSeq = 0;
 
   /** The version chosen for the difference. */
   protected readonly chosen = computed<AgentProfileVersionView | undefined>(() =>
@@ -113,6 +114,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
   protected async load(): Promise<void> {
     const agent = this.state.current();
     if (!agent) return;
+    const turn = ++this.loadSeq;
     this.loading.set(true);
     this.error.set("");
     this.restoreError.set("");
@@ -120,6 +122,7 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
     this.selected.set(null);
     try {
       const versions = await this.state.versions(agent.id);
+      if (turn !== this.loadSeq || this.state.current()?.id !== agent.id) return;
       this.versions.set(versions);
       const use = agent.publishedRevision;
       this.selected.set(versions.find((version) => version.revision === use)?.revision ?? versions[0]?.revision ?? null);
@@ -127,9 +130,10 @@ export class DcfHarnessAgentsVersionsComponent implements IDecafComponent {
         this.host?.nativeElement.querySelector<HTMLElement>('[data-testid^="agents-version-"] button')?.focus()
       );
     } catch (failure: unknown) {
-      this.error.set(reasonOf(failure));
+      if (turn !== this.loadSeq || this.state.current()?.id !== agent.id) return;
+      this.error.set(reasonOf(failure, this.translate));
     } finally {
-      this.loading.set(false);
+      if (turn === this.loadSeq) this.loading.set(false);
     }
   }
 

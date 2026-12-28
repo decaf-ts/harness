@@ -27,7 +27,8 @@
  * @property {string} link - the link to Settings > Providers.
  * @property {string} notice - what the model section says with no provider configured.
  * @property {string} row - one settings row, no side inset and a line below.
- * @property {string} rowLast - the last row of a section: no line below.
+ * @property {string} rowFirst - the first row under a heading: no top padding.
+ * @property {string} rowLast - the last row of a section: no bottom padding and no line below.
  * @property {string} rowControl - the control column of a row.
  */
 export interface IHarnessAgentsPaneTheme {
@@ -52,6 +53,7 @@ export interface IHarnessAgentsPaneTheme {
   readonly link: string;
   readonly notice: string;
   readonly row: string;
+  readonly rowFirst: string;
   readonly rowLast: string;
   readonly rowControl: string;
 }
@@ -83,6 +85,7 @@ export const harnessAgentsPaneTheme = {
     "text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   notice: "flex min-w-0 flex-col gap-1",
   row: ROW,
-  rowLast: `${ROW.replace("border-b ", "border-b-0 ")}`,
+  rowFirst: ROW.replace("py-3", "pt-0 pb-3"),
+  rowLast: ROW.replace("py-3", "pt-3 pb-0").replace("border-b ", "border-b-0 "),
   rowControl: "flex min-w-0 flex-wrap items-center justify-end gap-2",
 } as const satisfies IHarnessAgentsPaneTheme;

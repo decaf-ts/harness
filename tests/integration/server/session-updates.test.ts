@@ -464,12 +464,20 @@ describe.each([CONNECTION_TYPE.SSE, CONNECTION_TYPE.WEBSOCKET])(
           20_000,
           25
         );
+        const history = await waitFor(
+          async () => ({
+            records: (await historyOf(followed)).body.records,
+            seqs: got.filter((entry) => entry.channel === "session/event").map((entry) => entry.data.seq),
+          }),
+          ({ records, seqs }) =>
+            seqs.length === records.length && seqs.every((seq, index) => seq === records[index].seq),
+          20_000,
+          25
+        );
         expect(got.every((entry) => entry.channel === "session/event" || entry.channel === "llm/stream")).toBe(true);
         const durable = got.filter((entry) => entry.channel === "session/event");
         expect(durable.every((entry) => entry.data.sessionId === followed)).toBe(true);
-        expect(durable.map((entry) => entry.data.seq)).toEqual(
-          (await historyOf(followed)).body.records.map((event) => event.seq)
-        );
+        expect(durable.map((entry) => entry.data.seq)).toEqual(history.records.map((event) => event.seq));
         const streams = got.filter((entry) => entry.channel === "llm/stream");
         expect(streams.every((entry) => entry.data.sessionId === followed)).toBe(true);
         const byStep = new Map<string, Array<{ piece: number; chunk: any }>>();

@@ -33,6 +33,8 @@ export interface TextEditorSelection {
 /** A mounted editor. */
 export interface TextEditorHandle {
   setText(text: string): void;
+  /** Replaces the whole text as a value from outside: a new state with no undo history. */
+  setExternalText(text: string): void;
   setDark(dark: boolean): void;
   /** Turns the text editable or read-only, without rebuilding the view. */
   setReadOnly(readOnly: boolean): void;
@@ -108,6 +110,10 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
   const attributes = new Compartment();
   const placeholderSlot = new Compartment();
   const editable = new Compartment();
+  let currentReadOnly = options.readOnly;
+  let currentDark = options.dark;
+  let currentPlaceholder = options.placeholder ?? "";
+  let currentAttributes: Readonly<Record<string, string>> = {};
   const colours = (dark: boolean) =>
     language.syntaxHighlighting(
       dark ? oneDark.oneDarkHighlightStyle : language.defaultHighlightStyle,
@@ -141,7 +147,7 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
   });
   const placeholderExtension = (text: string): Extension[] =>
     text ? [placeholder(text)] : [];
-  const extensions: Extension[] = [
+  const buildExtensions = (): Extension[] => [
     ...(options.lineNumbers === false ? [] : [lineNumbers()]),
     commands.history(),
     drawSelection(),
@@ -162,10 +168,10 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
       ...commands.defaultKeymap,
       ...commands.historyKeymap,
     ]),
-    editable.of(EditorState.readOnly.of(options.readOnly)),
-    attributes.of(EditorView.contentAttributes.of(contentAttributes({}))),
-    placeholderSlot.of(placeholderExtension(options.placeholder ?? "")),
-    palette.of(colours(options.dark)),
+    editable.of(EditorState.readOnly.of(currentReadOnly)),
+    attributes.of(EditorView.contentAttributes.of(contentAttributes(currentAttributes))),
+    placeholderSlot.of(placeholderExtension(currentPlaceholder)),
+    palette.of(colours(currentDark)),
     EditorView.theme({
       "&": { height: "100%", fontSize: "12px", backgroundColor: token("card-background"), color: token("fg") },
       "&.cm-focused": { outline: "none" },
@@ -226,32 +232,44 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
     }),
   ];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const initialExtensions = buildExtensions();
   const editor = new EditorView({
     parent: options.parent,
     // The element can still be detached from the page here (a tab being mounted); without
     // this the editor's styles would go into that fragment and be lost.
     root: options.parent.ownerDocument,
     state: options.state
-      ? EditorState.fromJSON(options.state, { extensions }, { history: commands.historyField })
-      : EditorState.create({ doc: options.text, extensions }),
+      ? EditorState.fromJSON(options.state, { extensions: initialExtensions }, { history: commands.historyField })
+      : EditorState.create({ doc: options.text, extensions: initialExtensions }),
   });
   return {
     snapshot: () => editor.state.toJSON({ history: commands.historyField }) as { doc?: string },
     setText: (text) =>
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } }),
-    setDark: (dark) => editor.dispatch({ effects: palette.reconfigure(colours(dark)) }),
-    setReadOnly: (readOnly) =>
-      editor.dispatch({ effects: editable.reconfigure(EditorState.readOnly.of(readOnly)) }),
-    setAttributes: (extra) =>
+    setExternalText: (text) =>
+      editor.setState(EditorState.create({ doc: text, extensions: buildExtensions() })),
+    setDark: (dark) => {
+      currentDark = dark;
+      editor.dispatch({ effects: palette.reconfigure(colours(dark)) });
+    },
+    setReadOnly: (readOnly) => {
+      currentReadOnly = readOnly;
+      editor.dispatch({ effects: editable.reconfigure(EditorState.readOnly.of(readOnly)) });
+    },
+    setAttributes: (extra) => {
+      currentAttributes = extra;
       editor.dispatch({
         effects: attributes.reconfigure(
           EditorView.contentAttributes.of(contentAttributes(extra))
         ),
-      }),
-    setPlaceholder: (text) =>
+      });
+    },
+    setPlaceholder: (text) => {
+      currentPlaceholder = text;
       editor.dispatch({
         effects: placeholderSlot.reconfigure(placeholderExtension(text)),
-      }),
+      });
+    },
     reveal: (start, end) => {
       const last = editor.state.doc.lines;
       const from = Math.min(Math.max(start, 1), last);

@@ -194,4 +194,37 @@ describe('DcfHarnessMenuComponent', () => {
     expect(closed).toBe(2);
     anchor.remove();
   });
+
+  it('subtracts the origin of the fixed containing block from the marker', async () => {
+    const wrapper = document.body.appendChild(document.createElement('div'));
+    wrapper.style.transform = 'translate(240px, 0px)';
+    const anchor = wrapper.appendChild(document.createElement('div'));
+    const rects = new Map<Element, { left: number; top: number; width: number; height: number }>([
+      [anchor, { left: 1235, top: 243, width: 42, height: 28 }],
+    ]);
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const fixed = rects.get(this);
+      if (fixed) return { ...fixed, right: fixed.left + fixed.width, bottom: fixed.top + fixed.height, x: fixed.left, y: fixed.top, toJSON() { return this; } } as DOMRect;
+      if (this instanceof HTMLElement && this.style.position === 'fixed') {
+        return { left: 240, top: 0, width: 0, height: 0, right: 240, bottom: 0, x: 240, y: 0, toJSON() { return this; } } as DOMRect;
+      }
+      return original.call(this);
+    };
+    try {
+      await create({ point: null, anchor });
+      const mark: HTMLElement = fixture.nativeElement.querySelector('span[ng-reflect-ng-style], span');
+
+      // The marker is placed on the trigger, not 240 px to its right.
+      const marks = [...fixture.nativeElement.querySelectorAll('span')].filter((el) => (el as HTMLElement).style.position === 'fixed' || (el as HTMLElement).style.left);
+      const marker = marks.find((el) => (el as HTMLElement).style.left === '995px') as HTMLElement | undefined;
+      expect(marker, mark?.outerHTML).toBeTruthy();
+      expect(marker!.style.top).toBe('243px');
+      expect(marker!.style.width).toBe('42px');
+    } finally {
+      Element.prototype.getBoundingClientRect = original;
+      wrapper.remove();
+    }
+  });
+
 });

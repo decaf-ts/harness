@@ -17,7 +17,7 @@ import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { AgentsLayoutModel } from "../../layout/AgentsLayoutModel";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
-import { leaveEditor, patchRanges, typeInto } from "../../testing/editor";
+import { editorOf, editorText, leaveEditor, patchRanges, typeInto } from "../../testing/editor";
 
 patchRanges();
 
@@ -173,15 +173,19 @@ describe("the agent pane", () => {
     await leave(department);
     expect(transport['update']).toHaveBeenCalledTimes(3);
 
-    // A failure keeps what was typed and offers Retry.
-    transport['update'].mockRejectedValueOnce(new HarnessError("role must be at most 80 characters", "AgentProfileValidationError", 400));
-    const longRole = field("agents-role-input");
-    await type(longRole, "A role that is far too long for the limit of the field");
-    await leave(longRole);
+    // A server failure keeps what was typed and offers Retry.
+    transport['update'].mockRejectedValueOnce(new HarnessError("role is not allowed", "AgentProfileValidationError", 400));
+    const refusedRole = field("agents-role-input");
+    await type(refusedRole, "Blocked");
+    await leave(refusedRole);
     await until(() => expect(byId("agents-save-error")).not.toBeNull());
-    expect(byId("agents-save-error")!.textContent).toContain("role must be at most 80 characters");
-    expect(byId("agents-field-error-role")!.textContent).toContain("role must be at most 80 characters");
-    expect(field("agents-role-input").value).toBe("A role that is far too long for the limit of the field");
+    expect(byId("agents-save-error")!.textContent).toContain("role is not allowed.");
+    expect(byId("agents-field-error-role")!.textContent).toContain("role is not allowed.");
+    expect(refusedRole.value).toBe("Blocked");
+    // The refused field is marked for assistive technology and painted red.
+    expect(refusedRole.getAttribute("aria-invalid")).toBe("true");
+    expect(refusedRole.getAttribute("aria-describedby")).toContain(byId("agents-field-error-role")!.id);
+    expect(refusedRole.className).toContain("border-error-500");
     byId("agents-save-error")!.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => expect(byId("agents-save-error")).toBeNull());
 
@@ -311,5 +315,116 @@ describe("the agent pane", () => {
     expect(byId("agents-save-error")!.textContent).toContain("approval is required for full access");
     expect(byId("agents-save-error")!.querySelector("button")).not.toBeNull();
     expect(state.saveOf("a").saving).toBe(false);
+  });
+
+  it("B6 undo after changing the agent never saves the instructions of the other", async () => {
+    await mount([
+      agent("a", "Alpha", { persona: "Text of A" }),
+      agent("b", "Beta", { persona: "Text of B" }),
+    ]);
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    await until(() => expect(editorText("agents-persona-input")).toBe("Text of A"));
+    await typeEditor("agents-persona-input", "Edited A");
+    await leaveEditorField("agents-persona-input");
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("a", { persona: "Edited A" }, {}));
+    const { undo } = await import("@codemirror/commands");
+    row("b")!.click();
+    await settle();
+    await until(() => expect(editorText("agents-persona-input")).toBe("Text of B"));
+    transport["update"].mockClear();
+    undo(editorOf("agents-persona-input"));
+    await settle();
+    expect(editorText("agents-persona-input")).toBe("Text of B");
+    await leaveEditorField("agents-persona-input");
+    expect(transport["update"]).not.toHaveBeenCalledWith("b", expect.objectContaining({ persona: expect.stringContaining("A") }), {});
+  });
+
+  it("S1 saves the instructions with Ctrl/Cmd+S", async () => {
+    await mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    await until(() => expect(byId("agents-persona-input")?.querySelector(".cm-editor")).not.toBeNull());
+    await typeEditor("agents-persona-input", "Saved by shortcut");
+    transport["update"].mockClear();
+    editorOf("agents-persona-input").contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "s", code: "KeyS", ctrlKey: true, bubbles: true, cancelable: true })
+    );
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("a", { persona: "Saved by shortcut" }, {}));
+  });
+
+  it("B14 refuses an output limit under 1 in the language of the page, keeps 0 and marks the field", async () => {
+    await mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    transport["update"].mockClear();
+    const limit = field("agents-max-tokens-input");
+    await type(limit, "0");
+    await leave(limit);
+    await until(() => expect(byId("agents-field-error-maxTokens")).not.toBeNull());
+    expect(byId("agents-field-error-maxTokens")!.textContent).toBe("Use a number greater than zero.");
+    expect(byId("agents-save-error")!.textContent).toContain(
+      "It could not be saved: Use a number greater than zero. What you typed is still on the screen."
+    );
+    expect(field("agents-max-tokens-input").value).toBe("0");
+    expect(field("agents-max-tokens-input").getAttribute("aria-invalid")).toBe("true");
+    expect(field("agents-max-tokens-input").getAttribute("aria-describedby")).toContain(byId("agents-field-error-maxTokens")!.id);
+    expect(field("agents-max-tokens-input").className).toContain("border-error-500");
+    expect(transport["update"]).not.toHaveBeenCalled();
+  });
+
+  it("B15/R7 the first row under a heading has no top padding; Memória keeps its line; the last row of a section has no bottom padding", async () => {
+    await mount();
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="agents-section-use"] [data-testid="settings-item"]')];
+    expect(rows.length).toBe(3);
+    expect(rows[0].className).toContain("pt-0");
+    // Memória is followed by fields: it is not the last row and keeps its hairline (SPEC 2).
+    expect(rows[2].className).not.toContain("pb-0");
+    expect(rows[2].className).not.toContain("border-b-0");
+    expect(rows[2].className).toContain("border-b ");
+    const model = [...document.querySelectorAll<HTMLElement>('[data-testid="agents-section-model"] [data-testid="settings-item"]')].at(-1)!;
+    expect(model.className).toContain("pb-0");
+    expect(model.className).toContain("border-b-0");
+  });
+
+
+  it("R6 starts a new undo history when another agent has the same instructions", async () => {
+    await mount([
+      agent("a", "Alpha", { persona: "Same text" }),
+      agent("b", "Beta", { persona: "Same text" }),
+    ]);
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    await until(() => expect(editorText("agents-persona-input")).toBe("Same text"));
+    await typeEditor("agents-persona-input", "Edited in A");
+    const { undo } = await import("@codemirror/commands");
+    row("b")!.click();
+    await settle();
+    await until(() => expect(editorText("agents-persona-input")).toBe("Same text"));
+    transport["update"].mockClear();
+    undo(editorOf("agents-persona-input"));
+    await settle();
+    expect(editorText("agents-persona-input")).toBe("Same text");
+    await leaveEditorField("agents-persona-input");
+    expect(transport["update"]).not.toHaveBeenCalledWith("b", expect.objectContaining({ persona: expect.stringContaining("Edited in A") }), {});
+  });
+
+  it("B14 refuses a too-long role in the language of the page, with the limit, and keeps the text", async () => {
+    await mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    transport["update"].mockClear();
+    const role = field("agents-role-input");
+    const long = "r".repeat(81);
+    await type(role, long);
+    await leave(role);
+    await until(() => expect(byId("agents-field-error-role")).not.toBeNull());
+    expect(byId("agents-field-error-role")!.textContent).toBe("Role must be at most 80 characters.");
+    expect(field("agents-role-input").value).toBe(long);
+    expect(field("agents-role-input").getAttribute("aria-invalid")).toBe("true");
+    expect(byId("agents-save-error")!.textContent).toContain(
+      "It could not be saved: Role must be at most 80 characters. What you typed is still on the screen."
+    );
+    expect(transport["update"]).not.toHaveBeenCalled();
   });
 });

@@ -18,7 +18,7 @@ export interface IDcfHarnessFileEditorTheme {
 
 export const dcfHarnessFileEditorTheme = {
   root: "relative flex min-h-0 flex-1 flex-col",
-  bar: "flex min-w-0 flex-1 items-center gap-1 text-xs",
+  bar: "flex min-w-0 flex-1 shrink-0 flex-wrap items-center gap-1 text-xs",
   spacer: "flex-1",
   state: "shrink-0 text-gray-600 dark:text-gray-300",
   stateLine: "order-last basis-full text-gray-600 dark:text-gray-300",
@@ -29,11 +29,11 @@ export const dcfHarnessFileEditorTheme = {
   quote:
     "absolute left-[min(var(--dcf-quote-x),calc(100%-11rem))] top-[calc(var(--dcf-quote-y)+2rem)] z-10 cursor-pointer whitespace-nowrap rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-xs text-gray-900 shadow dark:text-gray-100",
   textEditor: {
-    root: "min-h-0 min-w-0 flex-1",
+    root: "flex min-h-0 min-w-0 flex-1 flex-col",
     head: "flex min-w-0 shrink-0 flex-wrap items-center gap-1 border-b border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs",
-    frame: "min-h-0 flex-1 overflow-hidden rounded-none border-0 focus-within:ring-0",
+    frame: "flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 focus-within:ring-0",
     host: "min-h-0 flex-1 overflow-hidden",
-    preview: "min-h-0 flex-1 overflow-auto",
+    preview: "flex min-h-0 flex-1 flex-col overflow-auto",
     heights: {
       xs: "",
       sm: "",

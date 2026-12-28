@@ -6,17 +6,13 @@ import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { fakeAgentsTransport } from "../../testing/fake-transport";
 
-const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async () => {
-  const actual = await vi.importActual<Record<string, unknown>>("@decaf-ts/for-angular");
-  return { ...actual, presentModalConfirm };
-});
 
 
 let DcfRendererComponent: (typeof import("@decaf-ts/for-angular"))["DcfRendererComponent"];
@@ -49,6 +45,7 @@ const AGENT: AgentProfileView = {
 let fixture: ComponentFixture<unknown>;
 let rows: AgentProfileView[];
 let transport: Record<string, ReturnType<typeof vi.fn>>;
+let discard: ReturnType<typeof vi.fn>;
 
 const all = (selector: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(selector)];
 const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null => document.querySelector<T>(selector);
@@ -80,6 +77,7 @@ async function mount(agent: Partial<AgentProfileView> = {}): Promise<void> {
       { name: "deploy", description: "Deploys the release", source: "builtin", invocation: { modelInvocable: true, userInvocable: true } },
     ],
   } as never);
+  discard = vi.fn(async () => false);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfRendererComponent],
@@ -87,6 +85,7 @@ async function mount(agent: Partial<AgentProfileView> = {}): Promise<void> {
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
       { provide: AGENTS_TRANSPORT, useValue: transport },
+      { provide: DcfHarnessConfirmService, useValue: { discard } },
     ],
   });
   const translate = TestBed.inject(TranslateService);
@@ -108,7 +107,6 @@ const tick = async (name: string): Promise<void> => {
 
 beforeEach(() => {
   document.body.replaceChildren();
-  presentModalConfirm.mockReset();
 });
 
 afterEach(() => {
@@ -122,6 +120,7 @@ describe("the tools and skills windows", () => {
     await mount();
     button("agents-open-tools").click();
     await until(() => expect(byId("agents-picker-row-fs_write")).not.toBeNull());
+    expect(byId("agents-picker-mode")!.querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("Way of the list");
     // The stored names ticked; a name that no longer exists stays, marked, and can be taken out.
     expect(byId("agents-picker-row-fs_read")!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
     expect(byId("agents-picker-row-fs_write")!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
@@ -209,32 +208,27 @@ describe("the tools and skills windows", () => {
 
   it("C60 asks before it loses a change", async () => {
     await mount();
-    const answer = (role: string) =>
-      presentModalConfirm.mockResolvedValueOnce({
-        present: vi.fn(async () => undefined),
-        onDidDismiss: async () => ({ role }),
-      } as never);
     button("agents-open-tools").click();
     await until(() => expect(byId("agents-picker-row-fs_write")).not.toBeNull());
     await tick("fs_write");
 
     // The close button asks; an answer that stays reopens the window.
-    answer("cancel");
+    discard.mockResolvedValueOnce(false);
     button("modal-close").click();
-    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(1));
+    await until(() => expect(discard).toHaveBeenCalledTimes(1));
     await until(() => expect(byId("agents-picker-row-fs_write")).not.toBeNull());
 
     // Escape asks too.
-    answer("cancel");
+    discard.mockResolvedValueOnce(false);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
+    await until(() => expect(discard).toHaveBeenCalledTimes(2));
     await settle();
 
     // The mask asks and, accepted, the window closes and the focus goes back to the button that opened it.
-    answer("confirm");
+    discard.mockResolvedValueOnce(true);
     const overlay = find<HTMLElement>("[popover]")!;
     overlay.click();
-    await until(() => expect(presentModalConfirm).toHaveBeenCalledTimes(3));
+    await until(() => expect(discard).toHaveBeenCalledTimes(3));
     await until(() => expect(byId("agents-picker-row-fs_write")).toBeNull());
     await until(() => expect(document.activeElement).toBe(button("agents-open-tools")));
     expect(transport['update']).not.toHaveBeenCalled();
@@ -245,7 +239,7 @@ describe("the tools and skills windows", () => {
     await tick("fs_write");
     button("agents-picker-cancel").click();
     await until(() => expect(byId("agents-picker-row-fs_write")).toBeNull());
-    expect(presentModalConfirm).toHaveBeenCalledTimes(3);
+    expect(discard).toHaveBeenCalledTimes(3);
     await until(() => expect(document.activeElement).toBe(button("agents-open-tools")));
   });
 });

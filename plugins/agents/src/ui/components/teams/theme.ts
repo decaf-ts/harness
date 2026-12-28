@@ -113,7 +113,7 @@ export const harnessTeamTheme = {
   nodeMeta: "min-w-0 truncate text-xs leading-4 text-[var(--dcf-harness-fg-muted)]",
   addRow: "mt-4 grid min-w-0 grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]",
   addField: "flex min-w-0 flex-col gap-1.5",
-  addButton: "justify-self-end sm:justify-self-auto",
+  addButton: "flex justify-end sm:justify-self-auto",
   chosenHead: "mt-4 flex min-w-0 flex-wrap items-start justify-between gap-2",
   chosenTitle: "m-0 min-w-0 truncate text-base leading-6 font-semibold",
   chosenMeta: "m-0 text-xs leading-4 text-[var(--dcf-harness-fg-muted)]",

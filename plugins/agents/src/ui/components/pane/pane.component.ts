@@ -51,7 +51,8 @@ import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import { initialsOf, textOf, isNoAnswerReason } from "../../helpers/values";
+import { retryAlertButtons } from "../../helpers/actions";
+import { initialsOf, textOf } from "../../helpers/values";
 import { followTheme } from "../../helpers/theme";
 import { DcfHarnessAgentsService, type AgentWindowKind } from "../../services/agents.service";
 import { DcfHarnessAgentsBenchComponent } from "../bench/bench.component";
@@ -146,6 +147,17 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly personaEditor = viewChild(DcfHarnessTextEditorComponent);
+  /** Text being typed in the instructions of the agent on screen. */
+  protected readonly personaDraft = signal("");
+  /** Document identity of the instructions field: the agent on screen. */
+  protected readonly agentDocument = computed(() => this.agent()?.id ?? "");
+  /** Identity and stored instructions of the agent on screen, to sync the draft when they change. */
+  private readonly personaSource = computed(() => {
+    const agent = this.agent();
+    return agent ? `${agent.id}\u0000${this.text(agent, "persona")}` : "";
+  });
+  private personaFor = "";
+  private personaStored = "";
 
   protected readonly agent = this.state.current;
   protected readonly window = this.state.window;
@@ -203,6 +215,11 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     control: this.resolvedTheme().rowControl,
   }));
   /** Theme of the last row of a section: no line below. */
+  protected readonly rowFirstTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
+    root: this.resolvedTheme().rowFirst,
+    control: this.resolvedTheme().rowControl,
+  }));
+  /** Theme of the last row of a section: no bottom padding and no line below. */
   protected readonly rowLastTheme = computed<Partial<IHarnessSettingsItemTheme>>(() => ({
     root: this.resolvedTheme().rowLast,
     control: this.resolvedTheme().rowControl,
@@ -283,6 +300,28 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
       void this.state.loadModels();
       void this.state.ensureLoaded();
     });
+    // The instructions draft follows the agent on screen and a stored change (a restore), never
+    // another field save or the echo of the save of the text being typed.
+    effect(() => {
+      this.personaSource();
+      untracked(() => {
+        const agent = this.agent();
+        if (!agent) return;
+        const stored = this.text(agent, "persona");
+        if (agent.id !== this.personaFor) {
+          this.personaFor = agent.id;
+          this.personaStored = stored;
+          this.personaDraft.set(stored);
+          return;
+        }
+        if (stored !== this.personaStored) {
+          if (this.personaDraft() === this.personaStored || this.personaDraft() === stored) {
+            this.personaDraft.set(stored);
+          }
+          this.personaStored = stored;
+        }
+      });
+    });
     // Focus asked by an action waits for the window that asked it to close.
     effect(() => {
       if (this.state.create().open || this.state.focus() === null) return;
@@ -349,27 +388,18 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     if (!agent) return "";
     if (field === "persona" && this.state.fieldRefusal()?.agentId === agent.id)
       return this.state.fieldRefusal()?.message ?? "";
-    const save = this.state.saveOf(agent.id);
-    return save.field === field ? save.error : "";
-  }
-
-  /** Reason of a failed request in the language of the page: no answer is the translated sentence. */
-  protected noticeReason(message: string): string {
-    return isNoAnswerReason(message) ? this.translate.instant("settings.failure.offline") : message;
+    return this.state.fieldErrorOf(agent.id, field);
   }
 
   /** Retry of a failed save, at the end of its alert line. */
   protected saveRetryButtons(agentId: string) {
-    return [
-      {
-        text: this.translate.instant("settings.retry"),
-        fill: "outline" as const,
-        handler: (): boolean => {
-          this.state.retry(agentId);
-          return false;
-        },
-      },
-    ];
+    return retryAlertButtons(this.translate, () => this.state.retry(agentId));
+  }
+
+  /** Saves the instructions: on leaving the field or with Ctrl/Cmd+S. */
+  protected savePersona(): void {
+    if (!this.agent()) return;
+    this.patchField("persona", this.personaDraft());
   }
 
   /** Publish the draft. */

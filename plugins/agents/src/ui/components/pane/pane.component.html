@@ -87,7 +87,7 @@
           [closable]="false"
           [animated]="false"
           [translatable]="false"
-          [message]="'agents.saveError' | translate: { reason: noticeReason(message) }"
+          [message]="'agents.saveError' | translate: { reason: message }"
           [buttons]="saveRetryButtons(agent.id)"
         ></ngx-decaf-alert>
       }
@@ -98,7 +98,7 @@
           [closable]="false"
           [animated]="false"
           [translatable]="false"
-          [message]="noticeReason(message)"
+          [message]="message"
         ></ngx-decaf-alert>
       }
       @if (state.approvalPrompt(); as prompt) {
@@ -135,10 +135,13 @@
           language="markdown"
           height="xl"
           [resizable]="true"
-          [value]="text(agent, 'persona')"
+          [documentId]="agentDocument()"
+          [value]="personaDraft()"
           [error]="fieldError('persona')"
           [help]="'agents.field.personaHelp' | translate"
+          (valueChange)="personaDraft.set($event)"
           (blurEvent)="patchField('persona', $event)"
+          (save)="savePersona()"
         ></ngx-decaf-harness-text-editor>
         <ngx-decaf-harness-settings-item [theme]="rowTheme()" label="agents.use.notes">
           <p itemText [class]="resolvedTheme().value" data-testid="agents-notes-value">{{ notesSummary() }}</p>
@@ -189,10 +192,12 @@
               [placeholder]="'agents.model.effortAuto' | translate"
               [translatable]="false"
               [disableClear]="true"
+              [error]="!!fieldError('reasoningEffort')"
+              [ariaDescribedBy]="fieldError('reasoningEffort') ? uid() + '-effort-error' : undefined"
               (changeEvent)="patchField('reasoningEffort', textOf($event))"
             ></ngx-decaf-select>
             @if (fieldError("reasoningEffort"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-reasoningEffort">{{ message }}</p>
+              <p [id]="uid() + '-effort-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-reasoningEffort">{{ message }}</p>
             }
           </div>
           <div [class]="resolvedTheme().field">
@@ -206,11 +211,13 @@
               min="1"
               [max]="maxTokensMax"
               [value]="numberText(agent, 'maxTokens')"
+              [error]="!!fieldError('maxTokens')"
+              [ariaDescribedBy]="fieldError('maxTokens') ? uid() + '-max-tokens-error' : undefined"
               (changeEvent)="commitMaxTokens($event)"
               (keydown.enter)="commitMaxTokensEnter($event)"
             ></ngx-decaf-input>
             @if (fieldError("maxTokens"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-maxTokens">{{ message }}</p>
+              <p [id]="uid() + '-max-tokens-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-maxTokens">{{ message }}</p>
             }
             <p [class]="resolvedTheme().help">{{ "agents.model.maxTokensHelp" | translate }}</p>
           </div>
@@ -225,7 +232,7 @@
 
       <section [class]="resolvedTheme().section" data-testid="agents-section-use">
         <h2 [class]="resolvedTheme().heading2">{{ "agents.group.use" | translate }}</h2>
-        <ngx-decaf-harness-settings-item [theme]="rowTheme()" label="agents.use.tools">
+        <ngx-decaf-harness-settings-item [theme]="rowFirstTheme()" label="agents.use.tools">
           <p itemText [class]="resolvedTheme().value" data-testid="agents-tools-value">{{ toolsSummary() }}</p>
           <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-open-tools" (clickEvent)="openWindow('picker', 'tools')">
             {{ "agents.action.choose" | translate }}
@@ -259,10 +266,12 @@
               [placeholder]="'agents.approvalMode.default' | translate"
               [translatable]="false"
               [disableClear]="true"
+              [error]="!!fieldError('approvalMode')"
+              [ariaDescribedBy]="fieldError('approvalMode') ? uid() + '-approval-mode-error' : undefined"
               (changeEvent)="patchField('approvalMode', textOf($event))"
             ></ngx-decaf-select>
             @if (fieldError("approvalMode"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-approvalMode">{{ message }}</p>
+              <p [id]="uid() + '-approval-mode-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-approvalMode">{{ message }}</p>
             }
           </div>
           <div [class]="resolvedTheme().field">
@@ -277,8 +286,13 @@
               [placeholder]="'agents.replyStyle.default' | translate"
               [translatable]="false"
               [disableClear]="true"
+              [error]="!!fieldError('replyStyle')"
+              [ariaDescribedBy]="fieldError('replyStyle') ? uid() + '-reply-style-error' : undefined"
               (changeEvent)="patchField('replyStyle', textOf($event))"
             ></ngx-decaf-select>
+            @if (fieldError("replyStyle"); as message) {
+              <p [id]="uid() + '-reply-style-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-replyStyle">{{ message }}</p>
+            }
             <p [class]="resolvedTheme().help">{{ "agents.field.replyStyleHelp" | translate }}</p>
           </div>
         </div>
@@ -297,11 +311,13 @@
               data-testid="agents-name-input"
               autocomplete="off"
               [value]="text(agent, 'name')"
+              [error]="!!fieldError('name')"
+              [ariaDescribedBy]="fieldError('name') ? uid() + '-name-error' : undefined"
               (changeEvent)="commitField('name', $event)"
               (keydown.enter)="commitEnter('name', $event)"
             ></ngx-decaf-input>
             @if (fieldError("name"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-name">{{ message }}</p>
+              <p [id]="uid() + '-name-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-name">{{ message }}</p>
             }
           </div>
           <div [class]="resolvedTheme().field">
@@ -314,11 +330,13 @@
               data-testid="agents-department-input"
               autocomplete="off"
               [value]="text(agent, 'department')"
+              [error]="!!fieldError('department')"
+              [ariaDescribedBy]="fieldError('department') ? uid() + '-department-error' : undefined"
               (changeEvent)="commitField('department', $event)"
               (keydown.enter)="commitEnter('department', $event)"
             ></ngx-decaf-input>
             @if (fieldError("department"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-department">{{ message }}</p>
+              <p [id]="uid() + '-department-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-department">{{ message }}</p>
             }
             <p [class]="resolvedTheme().help">{{ "agents.field.departmentHelp" | translate }}</p>
           </div>
@@ -335,11 +353,13 @@
               autocomplete="off"
               [placeholder]="'agents.field.rolePlaceholder' | translate"
               [value]="text(agent, 'role')"
+              [error]="!!fieldError('role')"
+              [ariaDescribedBy]="fieldError('role') ? uid() + '-role-error' : undefined"
               (changeEvent)="commitField('role', $event)"
               (keydown.enter)="commitEnter('role', $event)"
             ></ngx-decaf-input>
             @if (fieldError("role"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-role">{{ message }}</p>
+              <p [id]="uid() + '-role-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-role">{{ message }}</p>
             }
           </div>
           <div [class]="resolvedTheme().field + ' sm:col-span-2'">
@@ -351,10 +371,12 @@
               [className]="resolvedTheme().control"
               data-testid="agents-description-input"
               [value]="text(agent, 'description')"
+              [error]="!!fieldError('description')"
+              [ariaDescribedBy]="fieldError('description') ? uid() + '-description-error' : undefined"
               (changeEvent)="commitField('description', $event)"
             ></ngx-decaf-text-area>
             @if (fieldError("description"); as message) {
-              <p [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-description">{{ message }}</p>
+              <p [id]="uid() + '-description-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-description">{{ message }}</p>
             }
             <p [class]="resolvedTheme().help">{{ "agents.field.descriptionHelp" | translate }}</p>
           </div>

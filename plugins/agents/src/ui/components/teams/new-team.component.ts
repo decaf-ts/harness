@@ -9,7 +9,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -21,6 +20,7 @@ import {
   viewChild,
 } from "@angular/core";
 import {
+  DcfAlertComponent,
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -31,9 +31,10 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import { confirmDiscard } from "../../helpers/confirm";
+import { retryAlertButtons } from "../../helpers/actions";
+import { numberOf, textOf } from "../../helpers/values";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 
 /**
@@ -46,6 +47,7 @@ import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
   selector: "ngx-decaf-harness-agents-team-new",
   standalone: true,
   imports: [
+    DcfAlertComponent,
     DcfButtonComponent,
     DcfHarnessModalComponent,
     DcfInputFieldComponent,
@@ -74,8 +76,11 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
 
   protected readonly state = inject(DcfHarnessAgentsTeamsService);
   private readonly translate = inject(TranslateService);
-  private readonly injector = inject(EnvironmentInjector);
+  private readonly confirm = inject(DcfHarnessConfirmService);
   private readonly nameField = viewChild<ElementRef<HTMLElement>>("nameField");
+
+  protected readonly textOf = textOf;
+  protected readonly numberOf = numberOf;
 
   /** The window on screen; the modal writes it false on a user close. */
   protected readonly shown = linkedSignal(() => this.state.newTeam());
@@ -100,6 +105,10 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
   );
   /** Whether there is an agent to be the main one. */
   protected readonly hasAgents = computed(() => this.state.agents().length > 0);
+  /** Retry of a failed read of the agents, at the end of its alert line. */
+  protected readonly agentsRetryButtons = computed(() =>
+    retryAlertButtons(this.translate, () => void this.state.retryRead())
+  );
   /** Whether the team may be created. */
   protected readonly canCreate = computed(
     () => this.name().trim().length > 0 && this.rootAgentId().length > 0 && !this.state.saving()
@@ -122,21 +131,6 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
     });
   }
 
-  /** Value of a library field event or a bare value, as text. */
-  protected valueOf(value: unknown): string {
-    const raw =
-      value && typeof value === "object" && "value" in (value as Record<string, unknown>)
-        ? (value as { value?: unknown }).value
-        : value;
-    return raw === null || raw === undefined ? "" : String(raw);
-  }
-
-  /** Value of a library number field, at least 1, or the fallback. */
-  protected numberOf(value: unknown, fallback: number): number {
-    const parsed = Number(this.valueOf(value));
-    return Number.isFinite(parsed) && parsed >= 1 ? Math.trunc(parsed) : fallback;
-  }
-
   /** Escape, the mask or the close button: asks when something was typed. */
   protected async requestClose(): Promise<void> {
     if (this.state.saving()) {
@@ -144,7 +138,7 @@ export class DcfHarnessAgentsTeamNewComponent implements IDecafComponent {
       return;
     }
     if (!this.dirty()) return this.close();
-    const accepted = await confirmDiscard(this.translate, this.injector);
+    const accepted = await this.confirm.discard();
     if (accepted) this.close();
     else this.shown.set(true);
   }
