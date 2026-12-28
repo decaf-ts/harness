@@ -1,12 +1,12 @@
 /**
  * @module harness-workspaces/ui/slots
- * @description The slots of the Workspace page: the action of its top bar, the tabs of its right panel, the branch and
- * worktree seats of the new-conversation row, the microphone seat of the composer, its bottom part and the two places
+ * @description The slots of the Workspace page: the action of its top bar, the tabs of its right panel, the other view
+ * of its side menu, the branch and worktree seats of the new-conversation row, the microphone seat of the composer, its bottom part and the two places
  * of its session info box.
  * @summary Each function hands a panel to the registry its host reads. While the plugin of the panel is off, the right
  * panel keeps its card, with no screen and, of the hooks, only `closed` and `unsaved`, so that closing a tab with unsaved
  * text still asks; the bottom part keeps its name and settings; the
- * top bar action, the branch, worktree and microphone seats keep nothing.
+ * top bar action, the view of the side menu, the branch, worktree and microphone seats keep nothing.
  */
 import type { PanelSlots, PluginPanel } from "@decaf-ts/harness-core/ui/shell";
 import { registerInfoEntry, type InfoPlace } from "./components/info/info.registry";
@@ -15,6 +15,7 @@ import { registerWorkspaceBranchEntry } from "./services/workspace-branch.regist
 import { registerWorkspaceComposerMicEntry } from "@decaf-ts/harness-core/ui/common";
 import { registerWorkspaceTopbarEntry } from "./components/harness-workspace-topbar-host/workspace-topbar.registry";
 import { registerWorkspaceWorktreeEntry } from "./services/workspace-worktree.registry";
+import { registerWorkspaceSidebarViewEntry } from "./components/list/view.registry";
 import { registerRightPanelEntry, type RightPanelEntry } from "@decaf-ts/harness-side-panel/ui/shell";
 
 /** The functions of a right panel entry. */
@@ -80,6 +81,14 @@ export const WORKSPACE_SLOTS: PanelSlots = {
           : siblings.find((other) => other.panel.slot === "sidebar.right.pane.tab.title" && propsOf(other).tab === panel.id)?.load,
     });
   },
+  "workspace.sidebar.view": (entry) =>
+    entry.injector === null
+      ? undefined
+      : registerWorkspaceSidebarViewEntry({
+          ...entryOf(entry),
+          labelKey: entry.panel.title ?? entry.panel.id,
+          icon: propsOf(entry).icon ?? "folders",
+        }),
   "chat-region.footer.branch": (entry) => (entry.injector === null ? undefined : registerWorkspaceBranchEntry(entryOf(entry))),
   "chat-region.composer.microphone": (entry) =>
     entry.injector === null ? undefined : registerWorkspaceComposerMicEntry(entryOf(entry)),

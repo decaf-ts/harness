@@ -4,6 +4,7 @@ import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-c
 import { WorkspaceService } from "./services/workspace.service";
 import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { workspaceBottomEntry } from "./components/bottom/bottom.registry";
+import { workspaceSidebarViewEntry } from "./components/list/view.registry";
 import { workspaceBranchEntry } from "./services/workspace-branch.registry";
 import { workspaceTopbarEntries } from "./components/harness-workspace-topbar-host/workspace-topbar.registry";
 import { workspaceWorktreeEntry } from "./services/workspace-worktree.registry";
@@ -48,7 +49,12 @@ class ActionPanel {
   static readonly components = components;
 }
 
-const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel, ActionPanel];
+@panel({ id: "x.view", pluginId: "x", slot: "workspace.sidebar.view", title: "x.name", component: "Screen" })
+class ViewPanel {
+  static readonly components = components;
+}
+
+const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel, ActionPanel, ViewPanel];
 
 describe("WorkspacesPlugin", () => {
   let dispose: (() => void) | undefined;
@@ -72,6 +78,7 @@ describe("WorkspacesPlugin", () => {
     expect(workspaceBranchEntry()).toMatchObject({ id: "x.branch", loadComponent: load });
     expect(workspaceWorktreeEntry()).toMatchObject({ id: "x.worktree", loadComponent: load });
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name", loadComponent: load });
+    expect(workspaceSidebarViewEntry()).toMatchObject({ id: "x.view", icon: "folders", loadComponent: load });
     TestBed.resetTestingModule();
     expect([tab(), workspaceBranchEntry(), workspaceBottomEntry()]).toEqual([undefined, null, null]);
   });
@@ -83,6 +90,7 @@ describe("WorkspacesPlugin", () => {
     expect([tab()?.loadComponent, tab()?.loadTitle, tab()?.badge]).toEqual([undefined, undefined, undefined]);
     expect(workspaceBranchEntry()).toBeNull();
     expect(workspaceWorktreeEntry()).toBeNull();
+    expect(workspaceSidebarViewEntry()).toBeNull();
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name" });
     expect(workspaceBottomEntry()?.loadComponent).toBeUndefined();
     dispose();

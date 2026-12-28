@@ -10,6 +10,11 @@
  */
 export interface IHarnessWorkspaceFilesTabTheme {
   readonly root: string;
+  /** Root, header, search field and tree pane of the tree alone in the side menu, over the menu's background. */
+  readonly rootMenu: string;
+  readonly headerMenu: string;
+  readonly searchFieldMenu: string;
+  readonly treePaneMenu: string;
   readonly header: string;
   readonly headerActions: string;
   readonly tooltipHost: string;
@@ -79,6 +84,10 @@ export interface IHarnessWorkspaceFilesTabTheme {
 
 export const harnessWorkspaceFilesTabTheme = {
   root: 'dcf-harness-workspace-files flex h-full min-h-0 flex-col bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] dark:bg-[var(--dcf-harness-bg)] dark:text-[var(--dcf-harness-fg)]',
+  rootMenu: 'dcf-harness-workspace-files flex h-full min-h-0 flex-col bg-transparent text-[var(--dcf-harness-fg)] dark:text-[var(--dcf-harness-fg)]',
+  headerMenu: 'flex min-w-0 shrink-0 items-center gap-1 px-2 py-1',
+  searchFieldMenu: 'min-w-0 flex-1',
+  treePaneMenu: 'flex min-h-0 min-w-0 flex-col bg-transparent',
   header:
     'flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2 border-b border-[var(--dcf-harness-color-border)] px-2 py-1.5 dark:border-[var(--dcf-harness-color-border)]',
   headerActions: 'flex shrink-0 items-center gap-1',

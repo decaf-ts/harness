@@ -1717,6 +1717,40 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     fixture.destroy();
   });
 
+  it("in the menu a file opens in the right panel, also with open in place on", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts"), entry("b.ts")] });
+    transport.settings.mockResolvedValue({ pinnedApps: [], openInPlace: true });
+    const openFile = vi.fn();
+    TestBed.overrideProvider(WORKSPACE_FILES_TABS, { useValue: { openFile } });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws", treeOnly: true });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    expect(openFile.mock.calls).toEqual([["a.ts"]]);
+    expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
+    expect(rowHost(fixture, "a.ts")?.getAttribute("aria-current")).toBe("true");
+    expect(rowHost(fixture, "b.ts")?.getAttribute("aria-current")).toBeNull();
+    fixture.destroy();
+  });
+
+  it("in the menu the header has the search and one menu", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws", treeOnly: true });
+    await flush(fixture);
+    const header = byTestId(fixture, "workspace-files-header")!;
+    expect(header.querySelector('[data-testid="workspace-files-search"]')).not.toBeNull();
+    expect(header.querySelectorAll("ngx-decaf-button")).toHaveLength(1);
+    byTestId(fixture, "workspace-files-more")?.querySelector("button")?.click();
+    await flush(fixture);
+    const rows = allByTestId(fixture, "workspace-files-more-menu").flatMap((menu) =>
+      Array.from(menu.querySelectorAll('[role^="menuitem"]'), (row) => row.getAttribute("data-testid"))
+    );
+    expect(rows).toEqual(
+      ["hidden", "settings", "sort", "reload", "upload", "upload-folder"].map((id) => `workspace-files-more-menu-${id}`)
+    );
+    fixture.destroy();
+  });
+
   it("C84 with a host of tabs a file opens in its own tab, and a tab shows what it is asked", async () => {
     entriesFixture(transport, { ".": [entry("a.ts")] });
     const openFile = vi.fn();

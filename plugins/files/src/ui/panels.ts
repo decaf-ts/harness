@@ -40,3 +40,19 @@ export class FilesPanel {
     },
   };
 }
+
+/** The file tree as the other view of the side menu of the Workspace: the same component as the tab. */
+@panel({
+  id: "files.sidebar",
+  pluginId: "files",
+  slot: "workspace.sidebar.view",
+  title: "harness.workspaces.files.sidebarView",
+  component: "HarnessWorkspaceFilesTab",
+  props: {
+    icon: "folders",
+    hostInputs: ["workspaceId", "workspacePath", "treeOnly"],
+  },
+})
+export class FilesSidebarPanel {
+  static readonly components = FilesPanel.components;
+}

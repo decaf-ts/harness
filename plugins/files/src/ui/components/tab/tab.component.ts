@@ -12,7 +12,9 @@
  * listed again when they change or the window gets the focus. With the optional tabs host, `openInPlace`
  * chooses between a tab per file (off, default) and opening in this tab. Installed
  * extras render Word, PowerPoint, spreadsheet and rich PDF documents in the
- * sandboxed frame, and name the missing extra when one is absent.
+ * sandboxed frame, and name the missing extra when one is absent. With `treeOnly` (the side menu of the
+ * Workspace) it is the tree alone: a file opens in the right panel and stays marked, and the header holds
+ * the search and one menu with the other actions.
  * @class HarnessWorkspaceFilesTab
  * @category Harness Files
  */
@@ -322,6 +324,13 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Puts this tab in a pane at the right, or joins it with the pane beside it. */
   readonly setSplit = input<((on: boolean) => void) | undefined>(undefined);
 
+  /** The tree alone, in the side menu: a file opens in the right panel, never in this tab. */
+  readonly treeOnly = input(false);
+  /** Last file opened in the right panel from the tree of the side menu. */
+  private readonly openedPath = signal<string | null>(null);
+  /** Whether the menu of the header of the tree alone is open. */
+  protected readonly moreMenuOpen = signal(false);
+
   /** Emits the file entry when a file is activated. */
   readonly fileSelected = output<WorkspaceFilesListEntry>();
 
@@ -455,7 +464,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   );
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.className()}`.trim()
+    `${this.treeOnly() ? this.theme.rootMenu : this.theme.root} ${this.className()}`.trim()
   );
   /** Whether the search also looks into hidden entries (the eye); the tree always lists them. */
   protected readonly showHidden = computed(() => this.preferences().showHidden);
@@ -529,6 +538,27 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       checked: this.isSortSelected(option.id),
     }))
   );
+  /** Rows of the menu that holds the header actions of the tree alone. */
+  protected readonly moreItems = computed<readonly IHarnessMenuItem[]>(() => {
+    const enabled = !this.filesPluginDisabled();
+    const busy = !!this.uploading() || !this.workspaceId();
+    const sort: IHarnessMenuItem = {
+      id: "sort",
+      icon: "arrows-sort",
+      label: "harness.workspaces.files.sort.label",
+      children: this.sortItems(),
+    };
+    const reload: IHarnessMenuItem = { id: "reload", icon: "refresh", label: "harness.workspaces.files.actions.reload" };
+    if (!enabled) return [sort, reload];
+    return [
+      { id: "hidden", icon: "eye", label: "harness.workspaces.files.actions.showHidden", checked: this.showHidden() },
+      { id: "settings", icon: "info-circle", label: "harness.workspaces.files.settings.toggle" },
+      sort,
+      reload,
+      { id: "upload", icon: "upload", label: "harness.workspaces.files.upload.files", disabled: busy },
+      { id: "upload-folder", icon: "folder-up", label: "harness.workspaces.files.upload.folder", disabled: busy },
+    ];
+  });
   /** Whether the rule list differs from the default list. */
   protected readonly settingsRulesChanged = computed(
     () => !isDefaultRules(this.preferences().rules)
@@ -721,6 +751,8 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.entriesByPath.set({});
     this.expanded.set(new Set());
     this.sortMenuOpen.set(false);
+    this.moreMenuOpen.set(false);
+    this.openedPath.set(null);
     this.naming.set(null);
     this.uploadController?.abort();
     this.uploading.set(null);
@@ -829,7 +861,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   }
 
   protected isCurrentFile(entry: WorkspaceFilesListEntry): boolean {
-    return this.currentFile()?.path === entry.path;
+    return (this.treeOnly() ? this.openedPath() : this.currentFile()?.path) === entry.path;
   }
 
   protected isHiddenRow(entry: WorkspaceFilesListEntry): boolean {
@@ -958,6 +990,24 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   protected handleToggleSortMenu(): void {
     this.sortMenuOpen.update((open) => !open);
+  }
+
+  /** Runs a row of the menu of the header of the tree alone; the sort rows come from its submenu. */
+  protected handleMoreItem({ id }: IHarnessMenuItem): void {
+    switch (id) {
+      case "hidden":
+        return this.handleToggleHidden();
+      case "settings":
+        return this.handleToggleSearchSettings();
+      case "reload":
+        return this.handleReload();
+      case "upload":
+        return this.pickUpload(".", false);
+      case "upload-folder":
+        return this.pickUpload(".", true);
+      default:
+        return this.handleSort(id);
+    }
   }
 
   protected handleReload(): void {
@@ -1434,10 +1484,17 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   /**
    * Opens a file the user chose: in a tab of its own when the host has tabs, beside the tree when
-   * the split view is on, this tab is the tree and there is room for two panes.
+   * the split view is on, this tab is the tree and there is room for two panes. The tree of the side menu
+   * always opens in the right panel, whatever the settings say.
    */
   protected openFile(entry: WorkspaceFilesListEntry): void {
     if (!isOpenableEntry(entry) || !this.workspaceId()) return;
+    if (this.treeOnly() && this.tabs) {
+      this.fileSelected.emit(entry);
+      this.openedPath.set(entry.path);
+      this.tabs.openFile(entry.path);
+      return;
+    }
     if (!this.tabs || this.openInPlace()) {
       this.openHere(entry);
       return;
@@ -1835,6 +1892,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   /** Tree pane: the whole body with no file, docked on the right or covering with one. */
   protected treePaneClass(): string {
+    if (this.treeOnly()) return `${this.theme.treePaneMenu} ${this.theme.treePaneAlone}`;
     const pane = !this.currentFile()
       ? this.theme.treePaneAlone
       : this.layoutMode() === "side"
@@ -2223,6 +2281,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     const moved = (path: string): string =>
       path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
     this.expanded.update((set) => new Set([...set].map(moved)));
+    this.openedPath.update((path) => (path === null ? null : moved(path)));
     const file = this.currentFile();
     if (!file || moved(file.path) === file.path) return;
     const path = moved(file.path);

@@ -2315,6 +2315,10 @@
         "days": "{n}d",
         "months": "{n} mês",
         "years": "{n}s"
+      },
+      "view": {
+        "files": "Mostrar arquivos",
+        "sessions": "Mostrar sessões"
       }
     },
     "common": {

@@ -43,7 +43,7 @@ allowlist.
   and the transport seams (`transport/`: `WORKSPACE_FILES_TRANSPORT`,
   `WORKSPACE_FILES_EXTRAS`, optional `WORKSPACE_FILES_CHAT` and
   `WORKSPACE_FILES_TABS`). `FilesPlugin` (`plugin.ts`, `panels.ts`) declares the
-  tab, `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
+  tab and the file tree of the Workspace side menu (the same component with `treeOnly`), `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
   plugins and the generated UI with the plugin on or off, `FILES_SECTION`
   (`helpers/settings-section.ts`) is the settings group, texts are in `i18n/`. The chat service
   (`services/chat.service.ts`) reads the open conversation through `HARNESS_WORKSPACE_PAGE`,

@@ -129,6 +129,13 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   has one beside it or the tab is 560 px wide or more; from a tab that shows a file it opens in its own pane.
   The host inputs `split` and `setSplit` of the right panel drive the button `workspace-files-split` of the
   file view (file tabs only): it joins or splits the panes and saves the setting.
+- **Tree alone (`treeOnly`, default `false`):** the same component in the side menu of the Workspace
+  (`FilesSidebarPanel`, slot `workspace.sidebar.view`). A file always opens in the right panel, never in place
+  and with no side, whatever the settings say, and the last one opened from here stays marked. The header is one
+  line with the search field and one menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): hidden
+  entries (checked), search settings, sort (submenu), refresh, upload files and upload folder; with the plugin
+  off, sort and refresh. The background is transparent (`rootMenu`, `treePaneMenu`). `Mod+P`, `savedState` and
+  `focusRequest` belong to the tab of the right panel only.
 - **One tab per file:** when the host
   provides `WORKSPACE_FILES_TABS`, choosing a file asks it for a tab and the
   `openRequest` input shows a file in the tab. Without the token the file opens

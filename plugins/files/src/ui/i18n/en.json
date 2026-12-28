@@ -264,7 +264,9 @@
           "failed": "Upload failed: {reason}",
           "replaceTitle": "Replace files",
           "replaceMessage": "These files already exist: {names}. Replace them?"
-        }
+        },
+        "sidebarView": "Files",
+        "moreActions": "More actions"
       }
     },
     "workspace": {

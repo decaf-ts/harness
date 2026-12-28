@@ -57,3 +57,4 @@ export { HarnessWorkspacesList } from "./components/harness-workspaces-list/harn
 export { HarnessWorkspaceCardComponent } from "./components/harness-workspaces-list/harness-workspaces-card.component";
 export { HarnessWorkspaceSessionPage } from "./undrawn/harness-workspace-session/harness-workspace-session.page";
 export { HarnessWorkspacesPage } from "./undrawn/harness-workspaces-page/harness-workspaces-page.component";
+export { DcfHarnessWorkspacesViewComponent } from "./components/view/view.component";

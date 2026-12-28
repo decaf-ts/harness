@@ -264,7 +264,9 @@
           "failed": "Falha no envio: {reason}",
           "replaceTitle": "Substituir arquivos",
           "replaceMessage": "Estes arquivos já existem: {names}. Substituir?"
-        }
+        },
+        "sidebarView": "Arquivos",
+        "moreActions": "Mais ações"
       }
     },
     "workspace": {

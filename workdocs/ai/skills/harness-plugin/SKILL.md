@@ -114,6 +114,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `chat-region.footer.branch` | branch seat of the new-conversation row above the composer (slot name kept from the old footer); one component | `hostInputs` | nothing |
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
 | `chat-region.composer.worktree` | worktree checkbox seat at the end of the new-conversation row above the composer; one component | `hostInputs` | nothing |
+| `workspace.sidebar.view` | takes the place of the Sessions section of the side menu of the Workspace, chosen by a header button; one component. Example: `plugins/files/src/ui/panels.ts` | `icon`, `hostInputs` (`workspaceId`, `workspacePath`, `treeOnly`) | no button, the sessions show |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
 | `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
 | `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |

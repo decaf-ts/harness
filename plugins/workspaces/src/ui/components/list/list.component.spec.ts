@@ -8,7 +8,7 @@
  * not installed in this checkout; the spec stays self-contained on `harness-fixtures`.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { ElementRef, isSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, isSignal, signal } from '@angular/core';
 import type { Provider, Type, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -21,6 +21,7 @@ import { DcfHarnessNoticesService, HARNESS_UPDATES } from '@decaf-ts/harness-cor
 import { NOTICE_UPDATES } from '@decaf-ts/harness/shared';
 import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessPreferencesService, HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessWorkspacesListComponent } from './list.component';
+import { registerWorkspaceSidebarViewEntry } from './view.registry';
 import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
@@ -206,6 +207,100 @@ function rowsOf(fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>, co
   expect(container).not.toBeNull();
   return Array.from(container!.querySelectorAll<HTMLButtonElement>('[role="listitem"]'));
 }
+
+@Component({
+  selector: 'dcf-test-sidebar-tree',
+  template: '<p data-testid="stub-tree">{{ workspaceId() }}|{{ workspacePath() }}|{{ treeOnly() }}</p>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class StubTreeComponent {
+  readonly workspaceId = input('');
+  readonly workspacePath = input('');
+  readonly treeOnly = input(false);
+}
+
+describe('side menu view', () => {
+  let remove: (() => void) | undefined;
+
+  beforeEach(() => {
+    localStorage.clear();
+    const api = createFakeHarnessApi({
+      workspaces: vi.fn(() => of(WORKSPACES)),
+      sessions: vi.fn(() => of(SESSIONS)),
+    });
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessWorkspacesListComponent],
+      providers: [...testProviders(api), mediaProvider()],
+    });
+  });
+
+  afterEach(() => {
+    remove?.();
+    remove = undefined;
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  const register = (): void => {
+    remove = registerWorkspaceSidebarViewEntry({
+      id: 'files.sidebar',
+      labelKey: 'harness.workspaces.files.sidebarView',
+      icon: 'folders',
+      pluginId: 'files',
+      loadComponent: async () => StubTreeComponent,
+      hostInputs: ['workspaceId', 'workspacePath', 'treeOnly'],
+    });
+  };
+
+  const open = async (): Promise<ComponentFixture<DcfHarnessWorkspacesListComponent>> => {
+    const fixture = mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const toggle = async (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): Promise<void> => {
+    clickTestId(fixture, 'sessions-list-view-toggle');
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  const shown = (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>) => ({
+    pinned: !!byTestId(fixture, 'sessions-list-pinned-toggle'),
+    sessions: !!byTestId(fixture, 'sessions-list-sessions-toggle'),
+    tree: byTestId(fixture, 'stub-tree')?.textContent?.trim() ?? null,
+  });
+
+  it('the button changes sessions for the tree and back, and Pinned stays', async () => {
+    register();
+    const fixture = await open();
+    expect(shown(fixture)).toEqual({ pinned: true, sessions: true, tree: null });
+    expect(clickable(fixture, 'sessions-list-view-toggle').getAttribute('aria-pressed')).toBe('false');
+    await toggle(fixture);
+    expect(shown(fixture)).toEqual({ pinned: true, sessions: false, tree: 'ws-1|/home/user/angular|true' });
+    expect(clickable(fixture, 'sessions-list-view-toggle').getAttribute('aria-pressed')).toBe('true');
+    await toggle(fixture);
+    expect(shown(fixture)).toEqual({ pinned: true, sessions: true, tree: null });
+  });
+
+  it('without the files plugin there is no button and the sessions show', async () => {
+    localStorage.setItem('dcf-harness-sidebar-view.v1', 'files');
+    const fixture = await open();
+    expect(byTestId(fixture, 'sessions-list-view-toggle')).toBeNull();
+    expect(shown(fixture)).toEqual({ pinned: true, sessions: true, tree: null });
+  });
+
+  it('the choice is kept', async () => {
+    register();
+    const first = await open();
+    await toggle(first);
+    expect(localStorage.getItem('dcf-harness-sidebar-view.v1')).toBe('files');
+    first.destroy();
+    expect(shown(await open()).tree).not.toBeNull();
+    localStorage.setItem('dcf-harness-sidebar-view.v1', 'other');
+    expect(shown(await open()).tree).toBeNull();
+  });
+});
 
 describe('HarnessWorkspaceSessionsList', () => {
   let api: Record<HarnessApiMethod, Mock>;
