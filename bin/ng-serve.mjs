@@ -52,9 +52,12 @@ import {
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 
+import devHome from "./dev-home.cjs";
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
 import { main as writePluginList } from "./plugin-list.mjs";
 import { buildParts, isStale } from "./stale-builds.mjs";
+
+const { devHarnessHome } = devHome;
 
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -527,13 +530,20 @@ async function main() {
   const exec = process.platform === "win32" ? "" : "exec ";
   const command = `${exec}concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
 
+  const childEnv = {
+    ...process.env,
+    HARNESS__CORS__ORIGINS: corsOrigins(fileValues, webPort),
+  };
+  // The env file is loaded by Node into the API process, and process values
+  // win over it there: set the development folder only when neither names one.
+  if (!process.env.HARNESS__HOME?.trim() && !fileValues.HARNESS__HOME?.trim()) {
+    childEnv.HARNESS__HOME = devHarnessHome();
+  }
+
   const child = spawn(command, {
     shell: true,
     stdio: "inherit",
-    env: {
-      ...process.env,
-      HARNESS__CORS__ORIGINS: corsOrigins(fileValues, webPort),
-    },
+    env: childEnv,
   });
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {

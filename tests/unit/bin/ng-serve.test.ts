@@ -36,6 +36,7 @@ const CONCURRENTLY_STUB = `#!/bin/sh
 {
   for arg in "$@"; do printf 'ARG:%s\\n' "$arg"; done
   printf 'ENV_HARNESS__PORT:%s\\n' "\${HARNESS__PORT:-}"
+  printf 'ENV_HARNESS__HOME:%s\\n' "\${HARNESS__HOME:-}"
   printf 'ENV_HARNESS__CORS__ORIGINS:%s\\n' "\${HARNESS__CORS__ORIGINS:-}"
 } > "$CONCURRENTLY_LOG"
 if [ -n "\${CONCURRENTLY_SLEEP:-}" ] && [ "\${CONCURRENTLY_SLEEP}" != "0" ]; then
@@ -151,8 +152,10 @@ function runServe(
 ) {
   const base = { ...process.env };
   delete base.HARNESS__PORT;
+  delete base.HARNESS__HOME;
   delete base.HARNESS__CORS__ORIGINS;
   delete base.HARNESS__OPEN_BROWSER;
+  base.HOME = join(project.dir, "user");
   return spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: project.dir,
     encoding: "utf8",
@@ -350,6 +353,50 @@ describe("ng-serve.mjs", () => {
     expect(log).toContain("--env-file-if-exists=.env.local");
     expect(log).toContain("bin/harness.cjs web");
     expect(log).toContain("cd src/frontend && ng serve");
+  });
+
+  it("gives the API process the development harness home when neither environment nor env file sets one", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(concurrentlyLog(project)).toContain(
+      `ENV_HARNESS__HOME:${join(project.dir, "user", ".decaf-harness-dev")}\n`,
+    );
+  });
+
+  it("leaves HARNESS__HOME to the env file when the file sets it", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeFileSync(
+      join(project.dir, ".env.local"),
+      `HARNESS__PORT=${apiPort}\nHARNESS__HOME=${join(project.dir, "from-file")}\n`,
+      "utf8",
+    );
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain("ENV_HARNESS__HOME:\n");
+    expect(log).not.toContain(".decaf-harness-dev");
+  });
+
+  it("keeps HARNESS__HOME from the process environment over the development default", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    const configured = join(project.dir, "from-process");
+
+    const result = runServe(project, ["--no-patch"], {
+      HARNESS__HOME: configured,
+    });
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain(`ENV_HARNESS__HOME:${configured}\n`);
+    expect(log).not.toContain(".decaf-harness-dev");
   });
 
   it("falls back to .env.local when --env names a missing file", async () => {

@@ -28,6 +28,7 @@ const { existsSync, readFileSync, readdirSync, rmSync, mkdirSync } = require(
 );
 const { join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { devHarnessHome } = require("./dev-home.cjs");
 
 const harnessRoot = resolve(__dirname, "..");
 const pluginRoot = join(harnessRoot, "plugins");
@@ -127,6 +128,7 @@ function setEnv(name, value, overwrite = false) {
   }
 }
 
+setEnv("HARNESS__HOME", devHarnessHome(), true);
 setEnv("PLUGINS__MODE", loadingMode, true);
 setEnv("PLUGINS__ROOTS__0", nodeModulesRoot);
 setEnv("PLUGINS__SOURCE_ROOTS__0", pluginRoot);

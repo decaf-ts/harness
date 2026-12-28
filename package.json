@@ -103,7 +103,7 @@
     "desktop:deb": "node desktop/scripts/build-deb.mjs",
     "prebuild:prod": "npm run patch-env && npm run plugin-list",
     "build:prod": "npm --prefix harness-plugin-sdk run build && build-scripts --prod && npm run build:plugins",
-    "cli": "node ./bin/harness.cjs",
+    "cli": "node ./bin/dev-cli.mjs",
     "test": "npm run test:all",
     "test:unit": "vitest run tests/unit",
     "pretest:integration": "npm run build:plugins && node bin/client-build-if-stale.mjs",
