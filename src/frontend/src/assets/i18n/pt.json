@@ -2024,7 +2024,7 @@
       },
       "list": {
         "aria": "Workspaces",
-        "searchPlaceholder": "Pesquisar workspaces por título ou caminho…",
+        "searchPlaceholder": "Buscar workspaces",
         "loading": "A carregar workspaces…",
         "empty": "Ainda não existem workspaces.",
         "emptyFiltered": "Nenhum workspace corresponde à pesquisa.",
@@ -2535,7 +2535,7 @@
       "light": "Claro",
       "dark": "Escuro"
     },
-    "search": "Pesquisar configurações",
+    "search": "Pesquisar",
     "searchEmpty": "Nenhuma configuração encontrada",
     "pluginMenu": "Plugins instalados",
     "loading": "A carregar plugins…",

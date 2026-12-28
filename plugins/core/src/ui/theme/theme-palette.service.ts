@@ -149,6 +149,7 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
       legible(p.text, [p.sidebar], 4.6, (hex, surface) => blendOklab(hex, MENU_RESTING_SHARE, surface)),
       "color-menu-text",
     ],
+    [legible(p.muted, [p.sidebar], 4.6), "color-menu-muted"],
     [p.text, "fg alias-text-primary alias-code-text decaf-text-color card-foreground"],
     [p.muted, "fg-muted decaf-muted-color color-medium"],
     [mix(dark ? p.bg : p.text, dark ? 85 : 45), "alias-surface-scrim"],

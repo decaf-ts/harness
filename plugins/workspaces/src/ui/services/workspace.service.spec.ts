@@ -165,6 +165,25 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     expect(page.sessions()[0].title).toBe('New name');
   });
 
+  it('C21 gives an open tab its title as soon as the sessions list or the session answers', async () => {
+    build('ws-1', null);
+    page.sessions.set([]);
+    page.openTabs.set([{ sessionId: 'fresh', title: '' }]);
+    api.listSessions.mockResolvedValue([row('fresh', 'From list')] as never);
+    await page.loadSessions();
+    expect(page.openTabs()).toEqual([{ sessionId: 'fresh', title: 'From list' }]);
+
+    page.sessions.set([]);
+    page.openTabs.set([{ sessionId: 'other', title: '' }]);
+    api.listSessions.mockResolvedValue([] as never);
+    await page.loadSessions();
+    expect(page.openTabs()).toEqual([{ sessionId: 'other', title: '' }]);
+    api.getSession.mockResolvedValue({ ...row('other', 'From session'), running: false, pendingMessages: [] } as never);
+    api.history.mockResolvedValue([] as never);
+    await service.openSession('other', undefined, 'ws-1');
+    expect(page.openTabs()).toEqual([{ sessionId: 'other', title: 'From session' }]);
+  });
+
   it('C21 a session-title notice that changes nothing leaves the sessions and tabs signals as they are', async () => {
     build('ws-1', 'source');
     page.sessions.set([row('source', 'Same')] as never);

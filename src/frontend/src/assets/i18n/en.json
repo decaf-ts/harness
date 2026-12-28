@@ -2024,7 +2024,7 @@
       },
       "list": {
         "aria": "Workspaces",
-        "searchPlaceholder": "Search workspaces by title or path…",
+        "searchPlaceholder": "Search workspaces",
         "loading": "Loading workspaces…",
         "empty": "No workspaces yet.",
         "emptyFiltered": "No workspaces match the search.",
