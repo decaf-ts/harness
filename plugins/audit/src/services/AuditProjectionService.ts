@@ -429,6 +429,7 @@ function draftFromGoalChanged(value: unknown): AuditDraft | undefined {
 export class AuditProjectionService extends Service {
   private persistence?: ModelService<AuditEntry>;
   private disposers: Array<() => void> = [];
+  private inFlight = new Set<Promise<void>>();
   private defaultContext?: unknown;
   private appends = 0;
 
@@ -459,13 +460,21 @@ export class AuditProjectionService extends Service {
           channel,
           "emit",
           async (payload: unknown) => {
+            const task = (async () => {
+              try {
+                const draft = classify(payload);
+                if (draft) await this.append(draft);
+              } catch (error: unknown) {
+                log.warn(`Audit projection failed for "${channel}"`, {
+                  error: error instanceof Error ? error.message : String(error),
+                });
+              }
+            })();
+            this.inFlight.add(task);
             try {
-              const draft = classify(payload);
-              if (draft) await this.append(draft);
-            } catch (error: unknown) {
-              log.warn(`Audit projection failed for "${channel}"`, {
-                error: error instanceof Error ? error.message : String(error),
-              });
+              await task;
+            } finally {
+              this.inFlight.delete(task);
             }
           },
           deps.context,
@@ -551,6 +560,19 @@ export class AuditProjectionService extends Service {
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    }
+  }
+
+  /**
+   * @description Wait until the audit appends already in flight are written
+   * @summary The unsubscribe of {@link detach} does not stop an append that
+   * started before it; the bundle's effect awaits this drain so a closing
+   * server does not leave an audit write behind.
+   * @returns {Promise<void>} resolves when no append is in flight.
+   */
+  async drain(): Promise<void> {
+    while (this.inFlight.size) {
+      await Promise.allSettled([...this.inFlight]);
     }
   }
 

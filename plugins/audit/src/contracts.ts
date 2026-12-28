@@ -198,10 +198,10 @@ export interface HarnessBundleContext {
    */
   registerController?(controller: unknown): () => void;
   /**
-   * @param {function(): void} disposer - cleanup to run when the plugin unloads.
+   * @param {function(): (void|Promise<void>)} disposer - cleanup to run when the plugin unloads.
    * @returns {void}
    */
-  effect(disposer: () => void): void;
+  effect(disposer: () => void | Promise<void>): void;
 }
 
 /**

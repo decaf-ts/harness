@@ -224,6 +224,7 @@ import {
   claimHarnessHome,
   configureHarnessHomeContext,
   configureHarnessHomeLocation,
+  harnessHomeEnv,
   resolveHarnessHomeAtStart,
   type HarnessHomeLease,
 } from "../core/home/harnessHome";
@@ -1558,7 +1559,9 @@ async function applyAgentDefaultModelConfig(
  * @private
  */
 function harnessHomeFromEnv(): string {
-  return resolvePath(resolveHarnessHome());
+  // The raw HARNESS__HOME path keeps a symlinked environment folder out of the
+  // allowed reset roots; the resolved owner folder follows links at start.
+  return resolvePath(harnessHomeEnv() ?? resolveHarnessHome());
 }
 
 /**
