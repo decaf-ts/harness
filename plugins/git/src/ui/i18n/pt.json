@@ -366,6 +366,7 @@
         "removeConfirmTitle": "Remover esta worktree?",
         "removeConfirmMessage": "Remover “{branch}” de {path}? Isso apaga a pasta.",
         "removeConfirmWithConversation": "Remover “{branch}” de {path}? Ela contém a conversa “{conversation}”; a pasta é apagada.",
+        "removeConfirmUnknownConversations": "Remover “{branch}” de {path}? Não foi possível ler as conversas, então pode haver uma conversa usando-a; a pasta é apagada.",
         "runningConversation": "Uma conversa está em execução nesta worktree. Pare-a primeiro.",
         "makerUnknown": "Não foi possível ler as conversas",
         "sessionsUnknown": "Não foi possível ler as conversas das worktrees, então Remover as não usadas está desligado."

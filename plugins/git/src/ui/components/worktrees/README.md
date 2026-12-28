@@ -7,7 +7,9 @@ folder, who made it, changes not committed and last use. Action buttons are at t
 the branch (`ariaLabel`).
 
 - Worktrees are grouped by the main checkout (the `main` entry of the git list), not by whichever registered
-  workspace came first; removals go through the main workspace, never through a worktree being removed.
+  workspace came first; removals go through the main workspace, or through a registered workspace that is not a
+  worktree when the main checkout is not registered. When no such workspace exists, the worktree of the owning
+  workspace is removed last.
 - Who made it: a conversation bound to the registered workspace of the worktree folder (with a link to it), the
   agent tool (a registration titled `wt: ...` with no conversation), a person, or unknown when the conversations
   could not be read. Last use is the latest update of that conversation or of the registration; the git worktree
@@ -15,12 +17,14 @@ the branch (`ariaLabel`).
 - Changes are shown only when git read them; a failed read leaves the count out and nothing counts as unused.
 - Row actions: Open conversation, Open in (the applications of `open-in-app` while on and the worktree is a
   registered workspace), Copy path and Remove.
-- Remove always asks first, naming branch, folder and the conversation when there is one; it refuses to proceed
-  while a conversation of that worktree is running. The section reads the worktrees and conversations again before
-  the question and before removing. Remove calls `POST /workspaces/:id/git/worktree-remove` with no losses; a
-  `worktree-dirty` refusal opens the kit question naming each loss, and the confirmed call sends those losses only
-  (`acceptLosses`), never `--force` without that second question. A successful removal also unregisters the
-  workspace of the folder and says the `wt/` branch stays (the branch manager keeps its own checkbox).
+- Remove always asks first, naming branch, folder and the conversation when there is one, and saying when the
+  conversations could not be read; it refuses to proceed while a conversation of that worktree is running. The
+  section reads the worktrees and conversations again before the question and before removing; when the
+  conversation state changed while the question was open it asks again naming the new state. Remove calls
+  `POST /workspaces/:id/git/worktree-remove` with no losses; a `worktree-dirty` refusal opens the kit question
+  naming each loss, and the confirmed call sends those losses only (`acceptLosses`), never `--force` without that
+  second question. A successful removal also unregisters the workspace of the folder and says the `wt/` branch
+  stays (the branch manager keeps its own checkbox).
 - "Remove the unused ones" is shown only when the conversations were read and is enabled while there are worktrees
   with known zero changes, known zero own commits (`ownCommits` of `GET .../git/worktrees`) and no conversation; its
   modal lists them, reads everything again on confirm and removes only rows listed there that are still unused.

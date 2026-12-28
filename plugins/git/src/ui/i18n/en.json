@@ -366,6 +366,7 @@
         "removeConfirmTitle": "Remove this worktree?",
         "removeConfirmMessage": "Remove “{branch}” from {path}? This deletes the folder.",
         "removeConfirmWithConversation": "Remove “{branch}” from {path}? It holds the conversation “{conversation}”; its folder is deleted.",
+        "removeConfirmUnknownConversations": "Remove “{branch}” from {path}? The conversations could not be read, so a conversation may still use it; its folder is deleted.",
         "runningConversation": "A conversation is running in this worktree. Stop it first.",
         "makerUnknown": "Conversations could not be read",
         "sessionsUnknown": "The worktree conversations could not be read, so Remove the unused ones is off."
