@@ -13,7 +13,6 @@ const B1_FOLDERS = [
   "plugins/core/src/ui/undrawn/harness-command-palette",
   "plugins/core/src/ui/undrawn/harness-breadcrumb",
   "plugins/core/src/ui/undrawn/harness-rail",
-  "plugins/core/src/ui/undrawn/harness-shell",
   "src/ui/harness/workspaces",
   "plugins/core/src/ui/components/harness-file-preview",
   "plugins/files/src/ui/components/tab",

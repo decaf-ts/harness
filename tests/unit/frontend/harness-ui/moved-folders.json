@@ -24,7 +24,6 @@
   "plugins/core/src/ui/undrawn/harness-rail": "src/ui/harness/shell/harness-rail",
   "plugins/core/src/ui/undrawn/harness-scoped-credentials": "src/ui/harness/projects/harness-scoped-credentials",
   "plugins/core/src/ui/undrawn/harness-scoped-integrations": "src/ui/harness/projects/harness-scoped-integrations",
-  "plugins/core/src/ui/undrawn/harness-shell": "src/ui/harness/shell/harness-shell",
   "plugins/core/src/ui/undrawn/run-graph-mini": "src/ui/harness/graph/run-graph-mini",
   "plugins/core/src/ui/undrawn/session-activities": "src/ui/harness/chat/session-activities",
   "plugins/core/src/ui/workspace": "src/ui/harness/workspaces",

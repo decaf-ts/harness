@@ -658,18 +658,6 @@
    "DarkMode"
   ]
  },
- "harness-shell.stories.ts": {
-  "title": "Libraries/Harness/Shell",
-  "stories": [
-   "Default",
-   "SidebarHidden",
-   "InspectorHidden",
-   "DockHidden",
-   "CustomLabels",
-   "MobileDrawer",
-   "DarkMode"
-  ]
- },
  "harness-usage-page.stories.ts": {
   "title": "Libraries/Harness/Usage",
   "stories": [
