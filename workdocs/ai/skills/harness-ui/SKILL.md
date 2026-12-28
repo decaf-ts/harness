@@ -53,7 +53,7 @@ The shared components of the harness and their guides. Every component's guide i
 ## What the check does not see
 
 - Decorator props given by a constant identifier (`@uielement("ngx-decaf-input", props)`), an
-  object spread (`{ ...p }`) or an options object of `@uislot`/`@uichild` are not checked; only
+  object spread (`{ ...p }`) or an options object of `@uislot` are not checked; only
   inline object literals in `@uielement`, `@uimodel`, `@uilistmodel`, `@uisteppedmodel`,
   `@uilayout` and `@uichild` are.
 - A position mark (`select="[attr]"`) is accepted only as a static attribute, never as a
