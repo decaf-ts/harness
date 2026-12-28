@@ -298,6 +298,54 @@ describe("external installer", () => {
     }
   });
 
+  it("C14 runs a constant script plan as root and refuses an unknown script, codename or user", async () => {
+    const ubuntu = launcher();
+    installer.configure({
+      spawn: ubuntu.spawn,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nVERSION_CODENAME=noble\n",
+      user: "demerson",
+    });
+    installer.register({ id: "ts-apt", script: "tailscale-apt" });
+    expect(installer.start("ts-apt")).toEqual({ id: "ts-apt", state: "authorizing" });
+    await flush();
+    expect(ubuntu.calls).toHaveLength(1);
+    expect(ubuntu.calls[0].command).toBe("pkexec");
+    expect(ubuntu.calls[0].args[0]).toBe("sh");
+    expect(ubuntu.calls[0].args[1]).toBe("-c");
+    const script = ubuntu.calls[0].args[2];
+    expect(script).toContain("https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg");
+    expect(script).toContain("https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list");
+    expect(script).toContain("apt-get install -y tailscale");
+    expect(script).toContain("systemctl enable --now tailscaled");
+    expect(script).toContain("tailscale set --operator=demerson");
+    expect(script).not.toContain("request");
+    ubuntu.calls[0].child.emit("close", 0);
+    expect(await settled("ts-apt")).toEqual({ id: "ts-apt", state: "ready" });
+
+    expect(() => installer.register({ id: "bad", script: "rm -rf /" as any })).toThrow(
+      expect.objectContaining({ code: 400 })
+    );
+    installer.configure({
+      spawn: launcher().spawn,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nVERSION_CODENAME=Focal-1\n",
+      user: "demerson",
+    });
+    installer.register({ id: "bad-codename", script: "tailscale-apt" });
+    installer.start("bad-codename");
+    expect(await settled("bad-codename")).toMatchObject({ state: "failed", code: "unsupported" });
+    installer.configure({
+      spawn: launcher().spawn,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nVERSION_CODENAME=noble\n",
+      user: "bad user;rm",
+    });
+    installer.register({ id: "bad-user", script: "tailscale-apt" });
+    installer.start("bad-user");
+    expect(await settled("bad-user")).toMatchObject({ state: "failed", code: "unsupported" });
+  });
+
   it("C13 runs one privileged step at a time", async () => {
     const { calls } = system("ID=debian\n");
     installer.register({ id: "other", packages });

@@ -9,6 +9,13 @@ import { delimiter, join } from "node:path";
 import { isIP } from "node:net";
 import type { RemoteMissing } from "../../shared/contracts.js";
 import {
+  detectInstallSystem,
+  hasPkexec,
+  installChoice,
+  installCommand,
+  type InstallSystem,
+} from "./install-commands.js";
+import {
   CHILD_OUTPUT_MAX,
   childOwnerMarker,
   endLeftoverChildren,
@@ -103,6 +110,10 @@ export interface TailscaleWayOptions {
   readonly childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
   /** Folder holding `proc` to scan for a leftover child; defaults to `/proc` on Linux. */
   readonly procRoot?: string;
+  /** Contents of `/etc/os-release`; this computer's when absent. */
+  readonly osRelease?: () => Promise<string>;
+  /** User of the server process, carried by the install script; this user when absent. */
+  readonly user?: string;
   readonly startTimeoutMs?: number;
 }
 
@@ -140,12 +151,16 @@ function permissionText(text: string): boolean {
   );
 }
 
-function missingPermission(): RemoteMissing {
+function basePermissionMissing(): RemoteMissing {
   return {
     code: "permission",
     message: "Tailscale needs permission to serve from this user.",
     instruction: "sudo tailscale set --operator=$USER",
   };
+}
+
+function authLinkOf(value: unknown): string | undefined {
+  return typeof value === "string" && /^https:\/\/[^\s]+$/.test(value) ? value : undefined;
 }
 
 function hostnameOf(value: unknown): string {
@@ -204,6 +219,46 @@ export class TailscaleWay implements ConnectionWay {
       if (existsSync(app)) return app;
     }
     return undefined;
+  }
+
+  private async installContext(): Promise<{ system: InstallSystem; pkexec: boolean }> {
+    const system = await detectInstallSystem({
+      platform: this.platform,
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
+    });
+    return { system, pkexec: hasPkexec(this.options.path, this.platform) };
+  }
+
+  private missingCommand(system: InstallSystem, pkexec: boolean): RemoteMissing {
+    const command = installCommand("tailscale", system);
+    const install = installChoice("tailscale", system, { hasPkexec: pkexec });
+    return {
+      code: "command",
+      message: "Tailscale is not installed.",
+      link: TAILSCALE_INSTALL_LINK,
+      instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}`,
+      ...(command ? { command } : {}),
+      ...(install ? { install: "tailscale" as const } : {}),
+    };
+  }
+
+  private missingPermission(system: InstallSystem, pkexec: boolean): RemoteMissing {
+    const install = installChoice("tailscale", system, { hasPkexec: pkexec, permission: true });
+    return {
+      ...basePermissionMissing(),
+      ...(install ? { install: "tailscale" as const } : {}),
+    };
+  }
+
+  private missingLogin(authUrl?: string): RemoteMissing {
+    return {
+      code: "login",
+      message: "Tailscale needs sign-in.",
+      instruction: "tailscale up",
+      command: "tailscale up",
+      ...(authUrl ? { link: authUrl } : {}),
+    };
   }
 
   /**
@@ -318,30 +373,17 @@ export class TailscaleWay implements ConnectionWay {
    * @method
    */
   async inspect(entryPort: number): Promise<WayInspection> {
+    const { system, pkexec } = await this.installContext();
     const binary = this.findBinary();
     if (!binary) {
-      return {
-        missing: {
-          code: "command",
-          message: "Tailscale is not installed.",
-          link: TAILSCALE_INSTALL_LINK,
-          instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}`,
-        },
-      };
+      return { missing: this.missingCommand(system, pkexec) };
     }
     const status = await this.run(binary, ["status", "--json"], 8_000);
     if (status.errorCode === "ENOENT") {
-      return {
-        missing: {
-          code: "command",
-          message: "Tailscale is not installed.",
-          link: TAILSCALE_INSTALL_LINK,
-          instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}`,
-        },
-      };
+      return { missing: this.missingCommand(system, pkexec) };
     }
     const statusText = `${status.stdout}\n${status.stderr}`;
-    if (permissionText(statusText)) return { missing: missingPermission() };
+    if (permissionText(statusText)) return { missing: this.missingPermission(system, pkexec) };
     let parsed: any;
     try {
       parsed = JSON.parse(status.stdout);
@@ -350,13 +392,8 @@ export class TailscaleWay implements ConnectionWay {
     }
     if (!parsed) {
       if (/needs login|log in|not logged in/i.test(statusText)) {
-        return {
-          missing: {
-            code: "login",
-            message: "Tailscale needs sign-in.",
-            instruction: "tailscale up",
-          },
-        };
+        const match = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(statusText);
+        return { missing: this.missingLogin(match ? authLinkOf(match[0]) : undefined) };
       }
       const line = redactLine(status.stderr.split("\n").find((text) => text.trim()) ?? "");
       return {
@@ -370,13 +407,7 @@ export class TailscaleWay implements ConnectionWay {
     const backendState = typeof parsed.BackendState === "string" ? parsed.BackendState : "";
     if (backendState !== "Running") {
       if (backendState === "NeedsLogin") {
-        return {
-          missing: {
-            code: "login",
-            message: "Tailscale needs sign-in.",
-            instruction: "tailscale up",
-          },
-        };
+        return { missing: this.missingLogin(authLinkOf(parsed.AuthURL)) };
       }
       return {
         missing: {
@@ -386,6 +417,7 @@ export class TailscaleWay implements ConnectionWay {
               ? "Tailscale is stopped."
               : `Tailscale is not connected (${backendState || "unknown"}).`,
           instruction: "tailscale up",
+          command: "tailscale up",
         },
       };
     }
@@ -399,7 +431,7 @@ export class TailscaleWay implements ConnectionWay {
         },
       };
     }
-    const ports = await this.servePorts(binary, entryPort);
+    const ports = await this.servePorts(binary, entryPort, this.missingPermission(system, pkexec));
     if (ports.missing) return { missing: ports.missing };
     if (ports.publicPort === undefined) {
       return {
@@ -454,12 +486,13 @@ export class TailscaleWay implements ConnectionWay {
   /** Occupied ports of 443 and 8443 from `tailscale serve status --json`. */
   private async servePorts(
     binary: string,
-    entryPort: number
+    entryPort: number,
+    permissionMissing: RemoteMissing
   ): Promise<{ publicPort?: number; missing?: RemoteMissing }> {
     const result = await this.run(binary, ["serve", "status", "--json"], 8_000);
     const text = `${result.stdout}\n${result.stderr}`;
     if (permissionText(text)) {
-      return { missing: missingPermission() };
+      return { missing: permissionMissing };
     }
     let doc: any;
     try {
@@ -542,6 +575,8 @@ export class TailscaleWay implements ConnectionWay {
     plan: { hostname: string; publicPort: number; signal?: AbortSignal }
   ): Promise<TailscaleStartResult> {
     const address = addressOf(plan.hostname, plan.publicPort);
+    const { system, pkexec } = await this.installContext();
+    const permissionMissing = this.missingPermission(system, pkexec);
     let sawAvailable = false;
     const result = await spawnForegroundChild({
       binary,
@@ -557,7 +592,7 @@ export class TailscaleWay implements ConnectionWay {
         if (permissionText(line) && !/available within/i.test(line)) {
           return {
             kind: "failed",
-            result: { ok: false, state: "missing", missing: missingPermission() },
+            result: { ok: false, state: "missing", missing: permissionMissing },
           };
         }
         if (/Available within your tailnet/i.test(line)) {
@@ -601,7 +636,7 @@ export class TailscaleWay implements ConnectionWay {
       },
       onExit: ({ code, signal, output }, helpers: ChildOutputHelpers): WayNotStarted => {
         if (permissionText(output)) {
-          return { ok: false, state: "missing", missing: missingPermission() };
+          return { ok: false, state: "missing", missing: permissionMissing };
         }
         return {
           ok: false,

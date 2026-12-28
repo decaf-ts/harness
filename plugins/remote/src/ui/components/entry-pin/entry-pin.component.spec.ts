@@ -31,6 +31,7 @@ function build(state: Partial<RemoteState> = {}) {
     status: "off",
     pin: false,
     pinTurnedOff: false,
+    install: null,
     qrExpiresAt: null,
     ...state,
   } as RemoteState);

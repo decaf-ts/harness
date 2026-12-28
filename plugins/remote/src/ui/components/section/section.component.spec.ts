@@ -13,6 +13,7 @@ import { DcfHarnessRemoteStatusComponent } from "../status/status.component";
 import { DcfHarnessRemoteSectionComponent } from "./section.component";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
 import { REMOTE_CONFIRM } from "../../services/confirm";
+import { rightPanelRequest } from "@decaf-ts/harness-side-panel/ui/shell";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -53,6 +54,7 @@ function build(
     qrExpiresAt: null,
     tokenSaved: false,
     download: null,
+    install: null,
     access: "limited",
     device: false,
     devices,
@@ -78,6 +80,8 @@ function build(
     setTunnelToken: vi.fn().mockResolvedValue({ saved: true }),
     startCloudflared: vi.fn().mockResolvedValue({ ...state, download: null }),
     cancelCloudflared: vi.fn().mockResolvedValue({ ...state, download: { state: "absent", code: "cancelled" } }),
+    startInstall: vi.fn().mockResolvedValue({ ...state, install: { kind: "tailscale", state: "authorizing", progress: 0 } }),
+    cancelInstall: vi.fn().mockResolvedValue({ ...state, install: null }),
     revokeDevice: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
@@ -424,6 +428,115 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     hostname().dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
     await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ hostname: "other.example.test" }));
+  });
+
+  it("shows Install, the command with Copy, the terminal and the link last, copies the command and opens the terminal", async () => {
+    const command = "curl -fsSL https://tailscale.com/install.sh | sh";
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command,
+          link: "https://tailscale.com/download",
+          install: "tailscale",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-missing"]')).not.toBeNull());
+    const install = root.querySelector('[data-testid="remote-install"]')!;
+    const commandBox = root.querySelector('[data-testid="remote-command"]')!;
+    const terminal = root.querySelector('[data-testid="remote-open-terminal"]')!;
+    const link = root.querySelector('[data-testid="remote-link"]')!;
+    expect(install).not.toBeNull();
+    expect(commandBox).not.toBeNull();
+    expect(terminal).not.toBeNull();
+    expect(link).not.toBeNull();
+    const order = [install, commandBox, terminal, link];
+    for (let index = 0; index < order.length - 1; index += 1) {
+      expect(order[index].compareDocumentPosition(order[index + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(commandBox.textContent).toContain(command);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    (root.querySelector<HTMLElement>('[data-testid="remote-copy-command"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-copy-command"]')!).click();
+    await until(() => expect(writeText).toHaveBeenCalledWith(command));
+    const before = rightPanelRequest()?.token ?? 0;
+    (root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!).click();
+    await until(() => expect((rightPanelRequest()?.token ?? 0) > before));
+    expect(rightPanelRequest()?.id).toBe("terminal.panel");
+    expect(rightPanelRequest()?.data).toEqual({ typed: command });
+    expect(rightPanelRequest()?.instance?.key).toBeTruthy();
+    (root.querySelector<HTMLElement>('[data-testid="remote-install"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install"]')!).click();
+    await until(() => expect(transport.startInstall).toHaveBeenCalledWith(true));
+  });
+
+  it("offers neither Install nor the terminal on a remote device", async () => {
+    const { root, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        device: true,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command: "curl -fsSL https://tailscale.com/install.sh | sh",
+          install: "tailscale",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-missing"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-open-terminal"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-command"]')).not.toBeNull();
+  });
+
+  it("shows the install steps, a refused authorization lets try again, and Cancel stops it", async () => {
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command: "curl -fsSL https://tailscale.com/install.sh | sh",
+          install: "tailscale",
+        },
+        install: { kind: "tailscale", state: "failed", progress: 0, code: "declined" },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-install-error"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install-error"]')!.textContent).toContain("declined");
+    const installButton = root.querySelector<HTMLButtonElement>('[data-testid="remote-install"] button');
+    expect(installButton?.disabled ?? false).toBe(false);
+    (root.querySelector<HTMLElement>('[data-testid="remote-install"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install"]')!).click();
+    await until(() => expect(transport.startInstall).toHaveBeenCalledWith(true));
+  });
+
+  it("shows the progress of a running install and cancels it", async () => {
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command: "curl -fsSL https://tailscale.com/install.sh | sh",
+          install: "tailscale",
+        },
+        install: { kind: "tailscale", state: "authorizing", progress: 0 },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-install-progress"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install-status"]')!.textContent).toContain("system permission");
+    (root.querySelector<HTMLElement>('[data-testid="remote-install-cancel"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install-cancel"]')!).click();
+    await until(() => expect(transport.cancelInstall).toHaveBeenCalled());
   });
 
   it("draws the empty state when no device has entered", async () => {

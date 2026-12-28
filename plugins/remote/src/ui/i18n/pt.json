@@ -97,7 +97,12 @@
       "admitCode": "Admitir com este código",
       "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria.",
       "changeTitle": "Mudar as definições do controle remoto?",
-      "changeNotice": "O controle remoto está ligado. Mudar isto fecha o controle e tira todos os dispositivos."
+      "changeNotice": "O controle remoto está ligado. Mudar isto fecha o controle e tira todos os dispositivos.",
+      "install": "Instalar",
+      "givePermission": "Dar permissão",
+      "openTerminal": "Abrir no terminal",
+      "signIn": "Entrar na Tailscale",
+      "terminalTitle": "Terminal"
     },
     "qr": {
       "title": "Conexão",
@@ -173,6 +178,30 @@
         "consent": "À espera do consentimento de HTTPS",
         "on": "Ligado em {{address}}",
         "failed": "Falhou"
+      }
+    },
+    "install": {
+      "cancel": "Cancelar",
+      "states": {
+        "absent": "Não instalado",
+        "downloading": "A transferir…",
+        "verifying": "A verificar o ficheiro…",
+        "extracting": "A descomprimir…",
+        "authorizing": "À espera da permissão do sistema…",
+        "ready": "Instalado",
+        "failed": "A instalação falhou."
+      },
+      "errors": {
+        "network": "Não foi possível chegar à rede.",
+        "integrity": "O ficheiro não corresponde ao hash e foi removido.",
+        "too-large": "O ficheiro é maior do que o esperado.",
+        "extract": "Não foi possível abrir o arquivo.",
+        "verify": "Não foi possível verificar o programa transferido.",
+        "unsupported": "A instalação não está disponível para este sistema.",
+        "declined": "A autorização foi recusada.",
+        "unavailable": "A janela de permissão do sistema não está disponível.",
+        "cancelled": "A instalação foi cancelada.",
+        "failed": "A transferência falhou."
       }
     }
   },

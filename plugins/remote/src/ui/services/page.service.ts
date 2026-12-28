@@ -202,6 +202,17 @@ export class DcfHarnessRemotePageService {
     return this.run(async () => this.current.set(await this.transport.stop()));
   }
 
+  /** Installs what is missing with one click. */
+  install(): Promise<void> {
+    return this.run(async (pin) => {
+      this.current.set(pin ? await this.transport.startInstall(true, pin) : await this.transport.startInstall(true));
+    });
+  }
+
+  cancelInstall(): Promise<void> {
+    return this.run(async () => this.current.set(await this.transport.cancelInstall()));
+  }
+
   /** Admits a request; under Cloudflare with the code shown on the phone. */
   admit(id: string, code?: string): Promise<void> {
     return this.run(async (pin) => {

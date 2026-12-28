@@ -97,7 +97,12 @@
       "admitCode": "Admit with this code",
       "requestsFull": "The waiting list is full. Use the QR code to enter: it has a way of its own.",
       "changeTitle": "Change remote control settings?",
-      "changeNotice": "Remote control is on. Changing this closes it and puts every device out."
+      "changeNotice": "Remote control is on. Changing this closes it and puts every device out.",
+      "install": "Install",
+      "givePermission": "Give permission",
+      "openTerminal": "Open in the terminal",
+      "signIn": "Sign in to Tailscale",
+      "terminalTitle": "Terminal"
     },
     "qr": {
       "title": "Connection",
@@ -173,6 +178,30 @@
         "consent": "Waiting for HTTPS consent",
         "on": "On at {{address}}",
         "failed": "Failed"
+      }
+    },
+    "install": {
+      "cancel": "Cancel",
+      "states": {
+        "absent": "Not installed",
+        "downloading": "Downloading…",
+        "verifying": "Checking the file…",
+        "extracting": "Unpacking…",
+        "authorizing": "Waiting for the system permission…",
+        "ready": "Installed",
+        "failed": "The install failed."
+      },
+      "errors": {
+        "network": "The network could not be reached.",
+        "integrity": "The file does not match its hash and was removed.",
+        "too-large": "The file is larger than expected.",
+        "extract": "The archive could not be opened.",
+        "verify": "The downloaded program could not be checked.",
+        "unsupported": "Install is not offered for this system.",
+        "declined": "The authorization was declined.",
+        "unavailable": "The system permission dialog is not available.",
+        "cancelled": "The install was cancelled.",
+        "failed": "The download failed."
       }
     }
   },

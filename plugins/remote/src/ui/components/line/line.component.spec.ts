@@ -27,6 +27,7 @@ const BASE: RemoteState = {
   qrExpiresAt: null,
   tokenSaved: false,
   download: null,
+    install: null,
   access: "full",
   device: false,
   devices: [],

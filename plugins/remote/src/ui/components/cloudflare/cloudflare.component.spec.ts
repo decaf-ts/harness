@@ -30,6 +30,7 @@ function build(overrides: Partial<RemoteState> = {}, settings: Record<string, un
     qrExpiresAt: null,
     tokenSaved: false,
     download: null,
+    install: null,
     access: "limited",
     device: false,
     devices: [],

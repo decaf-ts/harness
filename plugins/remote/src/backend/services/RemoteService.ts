@@ -7,6 +7,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type {
   RemoteDownloadView,
+  RemoteInstallView,
   RemoteMissing,
   RemoteQrView,
   RemoteState,
@@ -42,6 +43,13 @@ import {
   type RemoteInstallStateLike,
   type RemoteInstallerLike,
 } from "../ways/CloudflareWay.js";
+import {
+  detectInstallSystem,
+  hasPkexec,
+  installChoice,
+  installCommand,
+  REMOTE_INSTALL_PLANS,
+} from "../ways/install-commands.js";
 import type { ConnectionWay, WayChild, WayExitInfo } from "../ways/way.js";
 import { CONNECTION_TYPE, type ConnectionType } from "@decaf-ts/harness-plugin-sdk/utils";
 import { signInPage } from "../sign-in-page.js";
@@ -99,6 +107,10 @@ export interface RemoteServiceOptions {
   readonly platform?: NodeJS.Platform;
   /** Secret vault that holds the tunnel token. */
   readonly secrets?: RemoteSecretStoreLike;
+  /** Contents of `/etc/os-release`; this computer's when absent. */
+  readonly osRelease?: () => Promise<string>;
+  /** User of the server process, carried by the install script; this user when absent. */
+  readonly user?: string;
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
@@ -261,6 +273,8 @@ export class RemoteService extends Service {
   private restoreDelayMs = RESTORE_RETRY_BASE_MS;
   private personStarted = false;
   private downloadPoll?: ReturnType<typeof setInterval>;
+  private installJob?: { kind: "tailscale" | "cloudflared"; planId: string };
+  private installPoll?: ReturnType<typeof setInterval>;
 
   constructor() {
     super();
@@ -275,6 +289,8 @@ export class RemoteService extends Service {
     const previousTemporaryHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
+    this.stopInstallPoll();
+    this.installJob = undefined;
     this.unregisterInstaller?.();
     this.unregisterInstaller = undefined;
     this.installer = undefined;
@@ -342,6 +358,9 @@ export class RemoteService extends Service {
       new TailscaleWay({
         path: this.options.path ?? process.env.PATH,
         ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+        ...(this.options.platform ? { platform: this.options.platform } : {}),
+        ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+        ...(this.options.user !== undefined ? { user: this.options.user } : {}),
         childEnvironment:
           this.options.childEnvironment ??
           ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
@@ -398,14 +417,25 @@ export class RemoteService extends Service {
     this.installer = installer;
     this.cloudflaredPresent = undefined;
     this.stopDownloadPoll();
+    this.stopInstallPoll();
+    this.installJob = undefined;
     const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
-    const unregister = installer && release ? installer.register(cloudflaredInstallPlan(release)) : undefined;
+    const unregisters: Array<() => void> = [];
+    if (installer && release) unregisters.push(installer.register(cloudflaredInstallPlan(release)));
+    if (installer) {
+      for (const plan of REMOTE_INSTALL_PLANS) {
+        unregisters.push(installer.register({ id: plan.id, script: plan.script }));
+      }
+    }
+    const unregister = unregisters.length ? () => unregisters.forEach((dispose) => dispose()) : undefined;
     this.unregisterInstaller = unregister;
     return () => {
       unregister?.();
       if (this.unregisterInstaller === unregister) this.unregisterInstaller = undefined;
       if (this.installer === installer) this.installer = undefined;
       this.stopDownloadPoll();
+      this.stopInstallPoll();
+      this.installJob = undefined;
       this.cloudflaredPresent = undefined;
     };
   }
@@ -483,7 +513,7 @@ export class RemoteService extends Service {
       way: this.running?.way ?? settings.way,
       tunnel: this.running?.tunnel ?? settings.tunnel,
       address: this.status === "on" ? this.address : null,
-      missing: this.missing ?? vaultMissing,
+      missing: await this.shownMissing(this.missing ?? vaultMissing, download),
       reason: this.reason,
       port: this.port,
       terminal: settings.terminal,
@@ -492,6 +522,7 @@ export class RemoteService extends Service {
       qrExpiresAt: codes.qrExpiresAt(),
       tokenSaved,
       download,
+      install: await this.installViewNow(),
       access: settings.access,
       device: false,
       devices,
@@ -1172,6 +1203,8 @@ export class RemoteService extends Service {
       return new TailscaleWay({
         path: this.options.path ?? process.env.PATH,
         ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+        ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+        ...(this.options.user !== undefined ? { user: this.options.user } : {}),
         childEnvironment:
           this.options.childEnvironment ??
           ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
@@ -1196,6 +1229,8 @@ export class RemoteService extends Service {
       path: this.options.path ?? process.env.PATH,
       ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
       ...(this.options.platform ? { platform: this.options.platform } : {}),
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
       ...(token ? { token } : {}),
       hostname: quick ? "" : settings.hostname,
       tunnel: quick ? "quick" : "named",
@@ -1308,6 +1343,194 @@ export class RemoteService extends Service {
   private stopDownloadPoll(): void {
     if (this.downloadPoll) clearInterval(this.downloadPoll);
     this.downloadPoll = undefined;
+  }
+
+  /** Adds the fallback command to a failed cloudflared download, from the system facts only. */
+  private async shownMissing(
+    missing: RemoteMissing | null,
+    download: RemoteDownloadView | null
+  ): Promise<RemoteMissing | null> {
+    if (
+      !missing ||
+      missing.code !== "program" ||
+      missing.install !== "cloudflared" ||
+      missing.command ||
+      download?.state !== "failed"
+    ) {
+      return missing;
+    }
+    const system = await detectInstallSystem({
+      platform: this.options.platform ?? process.platform,
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
+    });
+    const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
+    const command = installCommand("cloudflared", system, {
+      downloadFailed: true,
+      ...(release ? { releaseUrl: cloudflaredReleaseUrl(release) } : {}),
+    });
+    return command ? { ...missing, command } : missing;
+  }
+
+  private async installViewNow(): Promise<RemoteInstallView | null> {
+    const job = this.installJob;
+    const installer = this.installer;
+    if (!job || !installer) return null;
+    let state: RemoteInstallStateLike;
+    try {
+      state = await installer.state(job.planId);
+    } catch {
+      state = { id: job.planId, state: "absent" };
+    }
+    return {
+      kind: job.kind,
+      state: state.state,
+      progress:
+        typeof state.progress === "number" ? state.progress : state.state === "ready" ? 1 : 0,
+      ...(state.code ? { code: state.code } : {}),
+    };
+  }
+
+  /**
+   * @description Install what is missing with one click through the core installer
+   * @summary Needs `{ accepted: true }`; only what the missing alert offers on this
+   * computer can start, and one job runs at a time. The script never takes a value
+   * of a request.
+   * @param {unknown} accepted - must be true.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state with the install view.
+   * @throws {RemoteValidationError} 400 without the acceptance.
+   * @throws {RemoteConflictError} 409 when nothing is offered, no installer or another install runs.
+   * @method
+   */
+  async startInstall(accepted: unknown, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    const { log } = (await this.logCtx(args, "startInstall", true)).for(this.startInstall);
+    if (accepted !== true) {
+      throw new RemoteValidationError(
+        "Installing what is missing needs the owner's acceptance because it changes this computer"
+      );
+    }
+    const installer = this.installer;
+    if (!installer) {
+      throw new RemoteConflictError("The installer is not available");
+    }
+    if (this.installJob) {
+      const view = await this.installViewNow();
+      if (view && view.state !== "failed" && view.state !== "absent" && view.state !== "ready") {
+        return this.state(...args);
+      }
+    }
+    const current = await this.state(...args);
+    const missing = current.missing;
+    if (!missing?.install) {
+      throw new RemoteConflictError("Install is not offered for this system");
+    }
+    const platform = this.options.platform ?? process.platform;
+    const system = await detectInstallSystem({
+      platform,
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
+    });
+    const pkexec = hasPkexec(this.options.path, platform);
+    const choice =
+      missing.install === "tailscale"
+        ? installChoice("tailscale", system, { hasPkexec: pkexec, permission: missing.code === "permission" })
+        : installChoice("cloudflared", system, {
+            hasPkexec: pkexec,
+            download: cloudflaredRelease(platform, process.arch) !== undefined,
+          });
+    if (!choice) {
+      throw new RemoteConflictError("Install is not offered for this system");
+    }
+    const planId = choice.kind === "download" ? CLOUDFLARED_PLAN_ID : choice.planId;
+    let started: RemoteInstallStateLike;
+    try {
+      started = installer.start(planId);
+    } catch (error: unknown) {
+      throw new RemoteConflictError(errorMessage(error));
+    }
+    this.installJob = { kind: missing.install, planId };
+    this.startInstallPoll();
+    log.info("Started the install", { kind: missing.install, state: started.state });
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  /**
+   * @description Cancel the one-click install of what is missing
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state after the cancel.
+   * @method
+   */
+  async cancelInstall(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    const { log } = (await this.logCtx(args, "cancelInstall", true)).for(this.cancelInstall);
+    const job = this.installJob;
+    if (job && this.installer) {
+      await this.installer.cancel(job.planId).catch(() => undefined);
+    }
+    this.stopInstallPoll();
+    this.installJob = undefined;
+    log.info("Cancelled the install");
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  private startInstallPoll(): void {
+    if (this.installPoll) return;
+    const timer = setInterval(() => {
+      void (async () => {
+        const job = this.installJob;
+        const installer = this.installer;
+        if (!job || !installer) {
+          this.stopInstallPoll();
+          return;
+        }
+        let state: RemoteInstallStateLike;
+        try {
+          state = await installer.state(job.planId);
+        } catch {
+          this.stopInstallPoll();
+          return;
+        }
+        this.notifyChanged();
+        if (state.state === "ready" || state.state === "failed" || state.state === "absent") {
+          this.stopInstallPoll();
+          if (state.state === "ready") {
+            this.installJob = undefined;
+            this.cloudflaredPresent = undefined;
+            await this.refreshMissing().catch(() => undefined);
+          } else if (state.state === "absent") {
+            this.installJob = undefined;
+          }
+          this.notifyChanged();
+        }
+      })();
+    }, 500);
+    timer.unref?.();
+    this.installPoll = timer;
+  }
+
+  private stopInstallPoll(): void {
+    if (this.installPoll) clearInterval(this.installPoll);
+    this.installPoll = undefined;
+  }
+
+  /** Looks again at the way after an install ended, so the screen shows the next step. */
+  private async refreshMissing(): Promise<void> {
+    const settings = await this.currentSettings();
+    try {
+      const way = await this.wayFor(settings);
+      const plan = await way.inspect(settings.port);
+      if (plan.missing) {
+        this.missing = plan.missing;
+        this.status = "missing";
+      } else {
+        this.missing = null;
+        if (this.status === "missing") this.status = "off";
+      }
+    } catch {
+      // the state keeps what it had
+    }
   }
 
   private acceptedSettings(settings: RemoteSettings): boolean {

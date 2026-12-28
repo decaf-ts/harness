@@ -1497,6 +1497,10 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
     expect((await entryCall(entryPort, "PUT", "/api/remote/settings", { cookie, body: { terminal: false } })).status).toBe(403);
     expect((await mainJson("POST", "/remote/start", { accepted: false })).status).toBe(400);
+    expect((await state()).install).toBeNull();
+    expect((await mainJson("POST", "/remote/install", {})).status).toBe(400);
+    expect((await mainJson("POST", "/remote/install", { accepted: false })).status).toBe(400);
+    expect((await mainJson("DELETE", "/remote/install")).status).toBe(200);
     expect((await entryCall(entryPort, "POST", "/api/remote/start", { cookie, body: { accepted: true } })).status).toBe(403);
     expect((await mainJson("POST", "/remote/requests/unknown", { admit: true })).status).toBe(404);
     expect((await entryCall(entryPort, "POST", "/api/remote/requests/unknown", { cookie, body: { admit: true } })).status).toBe(403);

@@ -36,6 +36,10 @@ export interface RemoteTransport {
   setTunnelToken(token: string, pin?: string): Promise<{ saved: boolean }>;
   startCloudflared(accepted: boolean, pin?: string): Promise<RemoteState>;
   cancelCloudflared(): Promise<RemoteState>;
+  /** Installs what is missing with one click after the acceptance. */
+  startInstall(accepted: boolean, pin?: string): Promise<RemoteState>;
+  /** Cancels the one-click install. */
+  cancelInstall(): Promise<RemoteState>;
   revokeDevice(id: string): Promise<RemoteState>;
   revokeAll(): Promise<RemoteState>;
   showQr(pin?: string): Promise<RemoteQrView>;
@@ -94,6 +98,14 @@ export class RemoteClient implements RemoteTransport {
 
   cancelCloudflared(): Promise<RemoteState> {
     return this.call("DELETE", "/remote/cloudflared");
+  }
+
+  startInstall(accepted: boolean, pin?: string): Promise<RemoteState> {
+    return this.call("POST", "/remote/install", { accepted: accepted === true }, pin);
+  }
+
+  cancelInstall(): Promise<RemoteState> {
+    return this.call("DELETE", "/remote/install");
   }
 
   revokeDevice(id: string): Promise<RemoteState> {

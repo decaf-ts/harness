@@ -43,6 +43,7 @@ function answer(overrides: Record<string, unknown> = {}) {
     qrExpiresAt: null,
     tokenSaved: false,
     download: null,
+    install: null,
     access: "limited",
     device: false,
     devices: [

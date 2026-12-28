@@ -11,6 +11,7 @@
 
 @if (page.state(); as current) {
   @if (current.missing; as missing) {
+    @let command = commandOf(missing);
     <ngx-decaf-alert
       data-testid="remote-missing"
       color="warning"
@@ -19,15 +20,78 @@
       [closable]="false"
       [animated]="false"
     >
-      @if (missing.instruction) {
-        <p data-testid="remote-instruction" [class]="theme.line"><code>{{ missing.instruction }}</code></p>
+      @if (missing.install && !page.onDevice()) {
+        <div [class]="theme.installRow">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            [disabled]="installing()"
+            data-testid="remote-install"
+            (clickEvent)="install()"
+          >
+            {{ (missing.code === "permission" ? "remote.panel.givePermission" : "remote.panel.install") | translate }}
+          </ngx-decaf-button>
+        </div>
       }
-      @if (missing.command) {
-        <p data-testid="remote-command" [class]="theme.line"><code>{{ missing.command }}</code></p>
+      @if (current.install; as install) {
+        <div data-testid="remote-install-progress" [class]="theme.install">
+          <p data-testid="remote-install-status" role="status" [class]="theme.line">
+            {{ ("remote.install.states." + install.state) | translate }}
+          </p>
+          @if (install.state === "failed" && install.code) {
+            <p data-testid="remote-install-error" role="alert" [class]="theme.error">
+              {{ installErrorKey(install.code) | translate }}
+            </p>
+          }
+          @if (installing()) {
+            <ngx-decaf-progress
+              size="small"
+              [value]="installPercent()"
+              [indeterminate]="installPercent() === 0"
+              [ariaLabel]="('remote.install.states.' + install.state) | translate"
+            />
+            <ngx-decaf-button
+              type="button"
+              size="small"
+              fill="outline"
+              data-testid="remote-install-cancel"
+              (clickEvent)="cancelInstall()"
+            >
+              {{ "remote.install.cancel" | translate }}
+            </ngx-decaf-button>
+          }
+        </div>
+      }
+      @if (command; as line) {
+        <div data-testid="remote-command" [class]="theme.command">
+          <code [class]="theme.code">{{ line }}</code>
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            fill="outline"
+            data-testid="remote-copy-command"
+            (clickEvent)="copy(line)"
+          >
+            {{ (copied() === line ? "remote.panel.copied" : "remote.panel.copy") | translate }}
+          </ngx-decaf-button>
+        </div>
+      }
+      @if (command && terminalOn() && !page.onDevice()) {
+        <div [class]="theme.installRow">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            fill="outline"
+            data-testid="remote-open-terminal"
+            (clickEvent)="openTerminal(command)"
+          >
+            {{ "remote.panel.openTerminal" | translate }}
+          </ngx-decaf-button>
+        </div>
       }
       @if (missing.link) {
         <a data-testid="remote-link" [class]="theme.link" [href]="missing.link" target="_blank" rel="noopener noreferrer">
-          {{ "remote.panel.open" | translate }}
+          {{ (missing.code === "login" ? "remote.panel.signIn" : "remote.panel.open") | translate }}
         </a>
       }
     </ngx-decaf-alert>
