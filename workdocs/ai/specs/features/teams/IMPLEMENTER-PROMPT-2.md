@@ -76,7 +76,7 @@ export interface TaskMessageView {
 ```
 
 `TaskView` gains, all optional but the first three: `kind: TaskKind`, `revision: number`, `acceptance: string[]`, `writeScopes?: string[]`, `waiting?`, `holder?`, `requesterSessionId?`, `teamId?`, `notice?: "due" | "sent"`, `worktrees?: boolean`, `worktree?`, `attempts?: number`, `rounds?: number`, `budgetUsd?: number`, `budgetTokens?: number`.
-`CreateTaskRequest` gains `kind?`, `acceptance?`, `writeScopes?`, `budgetUsd?`, `budgetTokens?` (`agentProfileId?` is there since slice 1). `UpdateTaskRequest` gains `acceptance?`, `budgetUsd?`, `budgetTokens?`, `expectedRevision?`. The other fields are never accepted from a request body: `TaskController.create` and `update` pass on only the fields of these two types, by a function `pick(body, FIELDS)`.
+`CreateTaskRequest` gains `kind?`, `acceptance?`, `writeScopes?`, `budgetUsd?`, `budgetTokens?` (`agentProfileId?` is there since slice 1). `UpdateTaskRequest` gains `acceptance?`, `budgetUsd?`, `budgetTokens?`, `expectedRevision?`. The fields these two types have today, `status` and `branch` included, stay accepted as today: a status that comes from a request passes by `transition`. The other new fields are never accepted from a request body: `TaskController.create` and `update` pass on only the fields of these two types, by a function `pick(body, FIELDS)`.
 
 **`src/backend/core/task/models.ts`**: the same fields on `Task` with `@prop()` (add `@column()` to `kind`, `holder`, `requesterSessionId`, `teamId`); `acceptance` and `writeScopes` with `@prop() @list(() => String)`; `waiting`, `worktree` with `@prop()` alone, as `settings` of `Session` (`src/shared/session/models.ts`). **None is `@required()`**: an older row does not have them. New model:
 
@@ -105,7 +105,7 @@ It must have no generated route: do for it what is done for `CostRow` in `src/ba
 /** Runs one change of the store at a time. */
 private enqueue<T>(run: () => Promise<T>): Promise<T>
 
-/** Takes a task for one run: succeeds only from one of `from` and while nobody holds it. */
+/** Takes a task for one run: succeeds only from one of `from` and while nobody holds it. Writes only `holder`; the status stays, and `settle` changes it after the run began. */
 claim(id: string, claim: { holder: string; from: readonly TaskStatus[] }, ...args): Promise<TaskView>
 /** Frees it, only for who holds it. A holder that is not the present one changes nothing and answers `false`. */
 release(id: string, holder: string, ...args): Promise<boolean>
@@ -120,7 +120,7 @@ thread(taskId: string, ...args): Promise<TaskMessageView[]>
 
 `TaskSettlePatch` has every field the program owns (`status`, `waiting`, `holder`, `runId`, `sessionId`, `agentProfileId`, `requesterSessionId`, `teamId`, `notice`, `worktrees`, `worktree`, `branch`, `attempts`, `rounds`, `kind`) and `expectedRevision?`, `expectedHolder?`; `null` clears a field.
 
-**What the program may do that a person may not.** `transition` (the route) obeys `ALLOWED_TRANSITIONS` as today. `claim` and `settle` obey a second table beside it, `PROGRAM_TRANSITIONS`: the first one, plus
+**What the program may do that a person may not.** `transition` (the route) obeys `ALLOWED_TRANSITIONS` as today. `settle` obeys a second table beside it, `PROGRAM_TRANSITIONS`: the first one, plus
 - `backlog` → `in_progress`;
 - `in_progress` → `done`, only for a task of kind `consult`;
 - the same status again (only fields change).
@@ -128,22 +128,22 @@ Nothing leaves `done` or `cancelled`. Anything else is `TaskTransitionError`.
 
 Rules, in the service and nowhere else:
 
-1. `create`, `update`, `setRoute`, `transition`, `decompose`, `setDependencies`, `claim`, `release`, `settle` run inside `enqueue` and read the row again inside it. A public method that is called by another public method (`update` calls `transition`, `decompose` calls `create`) uses a private version without the queue, or it would wait for itself.
+1. `create`, `update`, `setRoute`, `transition`, `decompose`, `setDependencies`, `claim`, `release`, `settle`, `say` and `closeQuestion` run inside `enqueue` and read the row again inside it: for `say` the test of the id and the write are one step, for `closeQuestion` the test that there is no answer and the write. A public method that is called by another public method (`update` calls `transition`, `decompose` calls `create`) uses a private version without the queue, or it would wait for itself.
 2. Each write adds 1 to `revision`. With `expectedRevision` different from the present one: `TaskTransitionError` (`409`), text `Task "<id>" changed: revision <a> is now <b>`.
-3. `blocked` needs `waiting` with `who`; else `TaskError` (`400`), text `A blocked task names who unblocks it`. `transition` called by the route gives `{ on: "person", who: "person", why: "Moved by a person" }`.
+3. `blocked` needs `waiting` with `who`; else `TaskError` (`400`), text `A blocked task names who unblocks it`. `transition` called by the route gives `{ on: "person", who: "person", why: "Moved by a person" }`, and `create` with the status `blocked` stores the same value.
 4. Leaving `blocked` or `in_review` clears `waiting`, unless the same change sets it.
 5. `done` and `cancelled` clear `holder` and `waiting`.
 6. `view()` fills what an older row does not have (`kind: "work"`, `revision: 0`, `acceptance: []`) and never writes.
-7. `BoardService.intake` calls `update`, which cannot touch what the program owns. Nothing to change there; prove it with a test.
+7. `BoardService.intake` calls `update`, which cannot touch what the program owns. One change there (`src/backend/core/board/BoardService.ts`, `intake`): for a task that exists, an item without title sends no `title` in the patch, instead of the title read before; today it could undo a title that a person changed at the same time.
 8. The thread is read by `taskId`, ordered by `createdAt` and then `id`.
 
-**`src/backend/core/task/TaskRoutingService.ts`**, `routeToAgent`: the check, the start and the write happen as one step for each task. Keep a `Map<string, Promise<unknown>>` of the route in progress by task id; a second call waits for the first and reads the task again, so it answers `linked`. Do not use the queue of `TaskService` around `agentic.start`: a start is long and would stop every other change.
+**`src/backend/core/task/TaskRoutingService.ts`**, `routeToAgent`: the check, the start and the write happen as one step for each task. Keep a `Map<string, Promise<unknown>>` of the route in progress by task id; a second call waits for the first and reads the task again, so it answers `linked`; with `force` it starts a new run after the first, as today. Do not use the queue of `TaskService` around `agentic.start`: a start is long and would stop every other change.
 
 **Routes**, `src/backend/server/controllers/tasks.controller.ts`: `GET /tasks/:id/thread`; `POST /tasks/:id/message` with `{ text }` (1 to 20,000 characters, else `400`), which stores `kind: "message"`, `author: "person"`.
 
 **`src/shared/remote/device-routes.ts`**: `r("GET", "/tasks/:id/thread", "read what was said about a task")`.
 
-**Screen, small:** the form of slice 1 now sends the lines of the criteria as `acceptance: string[]` instead of adding them to the description. `plugins/core/src/ui/api/types.ts`: the same new optional fields in `TaskView`, `TaskMessageView` and `taskThread(id)` in `harness-api.service.ts`. No other change of a screen.
+**Screen, small:** the form of slice 1 now sends the lines of the criteria as `acceptance: string[]` instead of adding them to the description. `plugins/core/src/ui/api/types.ts`: the same new optional fields in `TaskView`, `CreateTaskRequest` and `UpdateTaskRequest`, `TaskMessageView` and `taskThread(id)` in `harness-api.service.ts`. No other change of a screen.
 
 ## Structure test you must extend
 
@@ -161,11 +161,13 @@ Rules, in the service and nowhere else:
 - "an older row reads as work, revision 0, and is not written by the reading" (create the row through the repository without the new fields, compare the stored row before and after `get`)
 - "the thread keeps the order and one row for an id"
 - "the program may end a consult from in_progress, and no other kind"
-- "a question is answered once, the second answer gets 409"
-- "an import never changes kind, holder, status or waiting"
+- "two answers at the same time: one is kept, the other gets 409"
+- "the same message id said twice at the same time gives one row"
+- "a task created as blocked names the person"
+- "an import never changes kind, holder, status or waiting, and an item without title leaves the title of the task"
 - "decompose and update do not wait for themselves" (they resolve in less than 2 s)
 
-`tests/unit/core/task/task-routing-service.test.ts` (add): "two routes at once start one run and the second is linked": `agentic.start` resolves after 20 ms; `Promise.all` of two `route`; `start` called once; statuses `routed` and `linked`.
+`tests/unit/core/task/task-routing-service.test.ts` (add): "two routes at once start one run and the second is linked": `agentic.start` resolves after 20 ms; `Promise.all` of two `route`; `start` called once; statuses `routed` and `linked`; "with force, two routes one after the other start two runs" (exists: leave it passing).
 `tests/integration/core/task/task-files.test.ts` (new): the same store on the file adapter: write a task with `waiting`, `worktree`, `acceptance` and a message with `question`, open the adapter again, read them equal. Copy how `tests/integration/server/fs-roundtrip.test.ts` opens it twice.
 
 ## Checks
@@ -178,7 +180,7 @@ grep -cE "\.tasks\(\)\.update\(" src/backend/core/task/TaskService.ts   # 1: one
 
 ## Documentation in the same change
 
-`src/backend/core/AGENTS.md`: the line of `task/`; root `AGENTS.md` if the module map changes; door 1 of `plan.md` to `workdocs/ai/specs/STATE.md`; `PARITY.md`. Say in the report that the bug file may go to `workdocs/ai/artifacts/.history/`: the orchestrator moves it.
+`src/backend/core/AGENTS.md`: the line of `task/`; root `AGENTS.md` if the module map changes; door 1 of `plan.md` to `workdocs/ai/specs/STATE.md`, with the words "the kind `list`, `estimateMinutes` and `listNumber` come with their slices"; `PARITY.md`. Say in the report that the bug file may go to `workdocs/ai/artifacts/.history/`: the orchestrator moves it.
 
 ## Refused
 
