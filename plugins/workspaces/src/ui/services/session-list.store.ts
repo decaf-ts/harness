@@ -44,6 +44,7 @@ import {
   HarnessPreferencesService,
   HarnessUiApi,
   harnessErrorMessage,
+  isDesktopApplication,
   isPluginActive,
 } from "@decaf-ts/harness-core/ui/common";
 import {
@@ -823,6 +824,7 @@ export class DcfHarnessWorkspacesListStore {
       {
         canDelete: this.canDeleteConversations(),
         openInApps: isPluginActive("open-in-app") ? this.openInApps() : [],
+        desktop: isDesktopApplication(),
       }
     );
   }

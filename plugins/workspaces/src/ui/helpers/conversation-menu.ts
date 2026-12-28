@@ -59,6 +59,12 @@ export interface IConversationMenuOptions {
   readonly canDelete: boolean;
   /** Installed applications of this computer, in menu order; empty without the plugin. */
   readonly openInApps: readonly IConversationOpenInApp[];
+  /**
+   * Whether the page is the local page of the desktop application. The desktop
+   * window has no second-window flow, so `New window` is not offered there;
+   * the browser keeps it.
+   */
+  readonly desktop?: boolean;
 }
 
 function deleteRow(row: IHarnessSessionRow, actions: IConversationMenuActions): IHarnessListMenuItem {
@@ -75,14 +81,15 @@ function deleteRow(row: IHarnessSessionRow, actions: IConversationMenuActions): 
 
 /**
  * @description Rows of the menu of one conversation row.
- * @summary Active conversations: Open in (a box beside it with New window and the installed
- * applications), Pin or Unpin, Mark as unread or Mark as read, Rename, Fork, Export, Archive and,
- * only while {@link IConversationMenuOptions.canDelete} is true, Delete after a separator in the
- * danger colour. Archived conversations: Rename, Export, Unarchive and Delete only. Every row
- * has its key: O, N, P, U, R, F, E, A, D.
+ * @summary Active conversations: Open in (a box beside it with Split view, the installed
+ * applications and, outside the desktop application, New window), Pin or Unpin, Mark as unread
+ * or Mark as read, Rename, Fork, Export, Archive and, only while
+ * {@link IConversationMenuOptions.canDelete} is true, Delete after a separator in the danger
+ * colour. Archived conversations: Rename, Export, Unarchive and Delete only. Every row has its
+ * key: O, N, P, U, R, F, E, A, D.
  * @param {IHarnessSessionRow} row - the row the menu belongs to.
  * @param {IConversationMenuActions} actions - what each row calls.
- * @param {IConversationMenuOptions} options - whether Delete is offered and the applications of this computer.
+ * @param {IConversationMenuOptions} options - whether Delete and New window are offered and the applications of this computer.
  * @return {readonly IHarnessListMenuItem[]} the rows, in menu order.
  * @function conversationMenu
  */
@@ -117,41 +124,46 @@ export function conversationMenu(
       ...(options.canDelete ? [deleteRow(row, actions)] : []),
     ];
   }
+  const openInChildren: IHarnessListMenuItem[] = [
+    ...(options.desktop
+      ? []
+      : [
+          {
+            id: "new-window",
+            icon: "app-window",
+            label: "harness.sessionsList.session.newWindow",
+            key: "N",
+            run: () => actions.newWindow(row),
+          },
+        ]),
+    ...(actions.split
+      ? [
+          {
+            id: "split",
+            icon: "layout-columns",
+            label: "harness.sessionsList.session.splitView",
+            key: "S",
+            run: () => actions.split!(row),
+          },
+        ]
+      : []),
+    ...options.openInApps.map(({ app, icon }): IHarnessListMenuItem => ({
+      id: `app-${app.id}`,
+      icon,
+      label: app.name,
+      literal: true,
+      run: () => actions.openInApp(row, app),
+    })),
+  ];
   const openIn: IHarnessListMenuItem = {
     id: "open-in",
     icon: "external-link",
     label: "harness.sessionsList.session.openIn",
     key: "O",
-    children: [
-      {
-        id: "new-window",
-        icon: "app-window",
-        label: "harness.sessionsList.session.newWindow",
-        key: "N",
-        run: () => actions.newWindow(row),
-      },
-      ...(actions.split
-        ? [
-            {
-              id: "split",
-              icon: "layout-columns",
-              label: "harness.sessionsList.session.splitView",
-              key: "S",
-              run: () => actions.split!(row),
-            },
-          ]
-        : []),
-      ...options.openInApps.map(({ app, icon }): IHarnessListMenuItem => ({
-        id: `app-${app.id}`,
-        icon,
-        label: app.name,
-        literal: true,
-        run: () => actions.openInApp(row, app),
-      })),
-    ],
+    children: openInChildren,
   };
   return [
-    openIn,
+    ...(openInChildren.length ? [openIn] : []),
     row.pinned
       ? {
           id: "unpin",

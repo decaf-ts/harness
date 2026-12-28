@@ -271,3 +271,4 @@ export { durableEventFromFrame, mergeTurnEvent, turnTelemetryByMessage } from ".
 export type { WorkspaceLiveFrame } from "./workspace/workspace-turn-state";
 export { DcfHarnessGitArtifactDiffComponent } from "./components/artifact-diff/artifact-diff.component";
 export { DcfHarnessChatCodeBlockComponent } from "./components/code-block/code-block.component";
+export { HARNESS_DESKTOP_GLOBAL, isDesktopApplication } from "./helpers/desktop";

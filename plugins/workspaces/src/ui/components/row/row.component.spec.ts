@@ -332,6 +332,20 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     expect(fixture.componentInstance.store.pinnedSessionIds()).toEqual([]);
   });
 
+  it("F5 does not offer New window in the desktop app and keeps it in the browser", () => {
+    const fixture = mount();
+    const children = () =>
+      fixture.componentInstance.store
+        .conversationMenu(row())
+        .find((entry) => entry.id === "open-in")!
+        .children!.map((entry) => entry.id);
+    expect(children()).toEqual(["new-window", "split"]);
+    vi.stubGlobal("HARNESS_DESKTOP", true);
+    expect(children()).toEqual(["split"]);
+    vi.stubGlobal("HARNESS_DESKTOP", false);
+    expect(children()).toEqual(["new-window", "split"]);
+  });
+
   it("C20 opens in a new window, opens in an application, says a refusal, and keeps only the window without the plugin", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);

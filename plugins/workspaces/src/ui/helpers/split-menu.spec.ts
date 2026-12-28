@@ -28,4 +28,16 @@ describe('conversation split menu', () => {
     expect(calls.split).toHaveBeenCalledWith(target);
     expect(conversationMenu(row({ archived: true }), calls, { canDelete: false, openInApps: [] }).some((entry) => entry.id === 'open-in')).toBe(false);
   });
+
+  it('F5 hides New window only in the desktop application', () => {
+    const calls = actions();
+    const target = row();
+    const children = (desktop?: boolean) =>
+      conversationMenu(target, calls, { canDelete: false, openInApps: [], ...(desktop === undefined ? {} : { desktop }) })
+        .find((entry) => entry.id === 'open-in')!
+        .children!.map((entry) => entry.id);
+    expect(children()).toEqual(['new-window', 'split']);
+    expect(children(false)).toEqual(['new-window', 'split']);
+    expect(children(true)).toEqual(['split']);
+  });
 });

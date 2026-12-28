@@ -13,6 +13,7 @@
             [for]="uid() + '-mode'"
             [name]="'toolsMode'"
             [className]="resolvedTheme().mode"
+            [attr.aria-label]="'agents.picker.mode' | translate"
             data-testid="agents-picker-mode"
             [options]="modeOptions()"
             [value]="toolsMode()"
