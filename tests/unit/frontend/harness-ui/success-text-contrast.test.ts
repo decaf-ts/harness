@@ -21,10 +21,6 @@ const MESSAGE_THEME = readFileSync(
   resolve(ROOT, "plugins/chat/src/ui/components/message/theme.ts"),
   "utf8"
 );
-const APPROVAL_THEME = readFileSync(
-  resolve(ROOT, "src/ui/agent/components/chat-approval/theme.ts"),
-  "utf8"
-);
 const COMPOSER_THEME = readFileSync(
   resolve(ROOT, "plugins/chat/src/ui/components/composer/theme.ts"),
   "utf8"
@@ -97,9 +93,6 @@ describe("success-coloured text contrast", () => {
   it("uses the success text token for the measured status slots", () => {
     expect(MESSAGE_THEME).toMatch(
       /succeeded:\s*'text-\[var\(--dcf-harness-color-text-success\)\]'/
-    );
-    expect(APPROVAL_THEME).toMatch(
-      /approved:\s*'bg-\[var\(--dcf-harness-bg-2\)\] text-\[var\(--dcf-harness-color-text-success\)\]'/
     );
     for (const palette of ["light", "dark"] as const) {
       expectAA(

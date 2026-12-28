@@ -10,9 +10,6 @@ const BASE_COMMIT = "11ac144";
 
 const B15_FOLDERS = [
   "plugins/chat/src/ui/components/message",
-  "src/ui/agent/components/chat-nested-agent",
-  "src/ui/agent/components/chat-notification",
-  "src/ui/agent/components/chat-progress",
   "plugins/chat/src/ui/components/reasoning",
   "plugins/chat/src/ui/components/reference-text",
 ];
@@ -173,8 +170,6 @@ describe("batch B15 standards (agent chat message family)", () => {
         }
       }
     }
-    const progress = read("src/ui/agent/components/chat-progress/chat-progress.component.html");
-    expect(progress).toContain("[ngStyle]=");
   });
 
   it("keeps the reviewed AA colour decisions on the B15 themes", () => {
@@ -187,16 +182,6 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(message).not.toMatch(/opacity-\d/);
     expect(message).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(message).toContain("failed: 'text-[var(--dcf-harness-color-text-danger)]'");
-    const nested = read("src/ui/agent/components/chat-nested-agent/theme.ts");
-    expect(nested).toContain("border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]");
-    const progress = read("src/ui/agent/components/chat-progress/theme.ts");
-    expect(progress).toContain("border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-color-primary)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
-    const notification = read("src/ui/agent/components/chat-notification/theme.ts");
-    expect(notification).toContain("border-[var(--dcf-harness-color-danger)]");
     const reasoning = read("plugins/chat/src/ui/components/reasoning/theme.ts");
     expect(reasoning).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(reasoning).toContain("text-[var(--dcf-harness-color-text-success)]");

@@ -877,7 +877,6 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(card().querySelector('[data-terminal-approval-command]')?.textContent).toContain('ls');
       expect(rows()).toHaveLength(2);
       expect(card().textContent).not.toContain('Always allow');
-      expect(root().querySelector('ngx-decaf-chat-approval')).toBeNull();
     });
 
     it('decides on one click of Allow or Deny, with no Confirm button and nothing to type', async () => {

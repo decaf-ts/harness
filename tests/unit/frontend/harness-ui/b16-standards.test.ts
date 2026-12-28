@@ -9,13 +9,9 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B16_FOLDERS = [
-  "src/ui/agent/components/chat-suggestion-dialog",
   "plugins/chat/src/ui/components/telemetry",
   "plugins/chat/src/ui/components/thinking-message",
   "plugins/chat/src/ui/components/tool",
-  "src/ui/agent/components/chat-tool-tracker",
-  "src/ui/agent/components/chat-tool-weather",
-  "src/ui/agent/components/chat-workflow-status",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -181,19 +177,9 @@ describe("batch B16 standards", () => {
     );
     expect(thinking).toContain("[ngStyle]=");
     expect(thinking).toContain('data-animated');
-    const tracker = read(
-      "src/ui/agent/components/chat-tool-tracker/chat-tool-tracker.component.html"
-    );
-    expect(tracker).toContain("[ngStyle]=");
-    expect(tracker).toContain('data-slot="progress"');
   });
 
   it("keeps the reviewed AA colour and outline decisions on the B16 themes", () => {
-    const dialog = read("src/ui/agent/components/chat-suggestion-dialog/theme.ts");
-    expect(dialog).toContain("bg-[var(--dcf-harness-color-primary)]");
-    expect(dialog).toContain("bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-sm font-semibold text-[var(--dcf-harness-fg-muted)]");
-    expect(dialog).toContain("text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)]");
-    expect(dialog).not.toContain("dark:hover:bg-teal-500");
     const telemetry = read("plugins/chat/src/ui/components/telemetry/theme.ts");
     expect(telemetry).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(telemetry).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
@@ -211,22 +197,6 @@ describe("batch B16 standards", () => {
     expect(tool).toContain("'output-denied': 'text-[var(--dcf-harness-color-warning)]'");
     expect(tool).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(tool).not.toContain("status--busy");
-    const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("text-[var(--dcf-harness-color-text-success)]");
-    expect(tracker).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    expect(tracker).not.toContain("statusClass");
-    const weather = read("src/ui/agent/components/chat-tool-weather/theme.ts");
-    expect(weather).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-color-text-danger)]");
-    expect(weather).not.toContain("variant");
-    expect(weather).not.toContain("state:");
-    const workflow = read("src/ui/agent/components/chat-workflow-status/theme.ts");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
   });
 
   it("keeps AA-safe dark focus outlines and progress fills on the B16 themes", () => {
@@ -250,9 +220,6 @@ describe("batch B16 standards", () => {
         }
       }
     }
-    const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("connectorFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
-    expect(tracker).toContain("progressFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
   });
 
   it("keeps tests and component specs free of the removed B16 class hooks", () => {

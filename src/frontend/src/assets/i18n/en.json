@@ -2815,20 +2815,6 @@
         "edit": "Edit message",
         "delete": "Delete message"
       },
-      "chat_approval": {
-        "title": "Approval required",
-        "run": "Run",
-        "payload": "Suspended payload",
-        "empty_payload": "No payload was provided.",
-        "actions": "Approval actions",
-        "approve": "Approve",
-        "reject": "Reject",
-        "status": {
-          "pending": "Awaiting approval",
-          "approved": "Approved",
-          "rejected": "Rejected"
-        }
-      },
       "codeBlock": {
         "label": "Code",
         "copy": "Copy",

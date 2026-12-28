@@ -194,11 +194,9 @@ describe("src-boundaries structure", () => {
     );
     expect(specs.length).toBeGreaterThan(50);
     // Explicit exception: a spec that deliberately covers a cross-component
-    // concern (the chat icon sprite is shared,
-    // so it has no single sibling source).
+    // concern (the behaviour of a whole settings section: card, group, page
+    // and tabs together, so it has no single sibling source).
     const CROSS_COMPONENT_SPECS = new Set([
-      "src/ui/agent/components/chat-icons-sprite.spec.ts",
-      // The behaviour of a whole settings section: card, group, page and tabs together.
       "plugins/core/src/ui/components/settings/layout-contract.spec.ts",
     ]);
     for (const spec of specs) {
