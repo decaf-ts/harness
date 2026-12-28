@@ -14,6 +14,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DESKTOP="$ROOT/desktop"
 CACHE="$DESKTOP/.cache"
 
+# Some shells put a virtualenv python3 first; the tray stand-in and the pixel
+# checks need dbus and Pillow, which the system python carries.
+if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import dbus, PIL' >/dev/null 2>&1; then
+  case "$PATH" in
+    /usr/bin:*) ;;
+    *) PATH="/usr/bin:$PATH" ;;
+  esac
+  export PATH
+fi
+
 if [ "${SMOKE_INNER:-0}" != "1" ]; then
   mkdir -p "$CACHE"
   BUSCONF="$(mktemp "$CACHE/minimal-bus.XXXXXX")"
@@ -267,7 +277,12 @@ if (process.env.FIXTURE_LOG_SECRETS === "1") {
   process.stderr.write("PASSWD=fixture-passwd-secret\n");
   process.stderr.write("cli --api-key fixture-option-secret now\n");
   process.stderr.write('{\\"apiKey\\":\\"fixture-escaped-secret\\"}\n');
-  process.stderr.write("Error: Unknown key: fixture-reason-word\n");
+  process.stderr.write("2026-12-27T23:04:00.000Z ERROR Error: Unknown key: fixture-reason-word\n");
+  process.stderr.write("23:04:00 WARN Invalid token: fixture-invalid-token-reason\n");
+  process.stderr.write("OAuth refresh token: fixture-refresh-secret-12345\n");
+  process.stderr.write("the password: fixture-password-secret-999\n");
+  process.stderr.write("2026-12-27T23:04:00.000Z ERROR OAuth refresh token: fixture-refresh-secret-2\n");
+  process.stderr.write("23:04:00 WARN the password: fixture-password-secret-2\n");
 }
 const closeToTray = env("FIXTURE_CLOSE_TO_TRAY", "true") === "true";
 const startWithComputer = env("FIXTURE_START_WITH_COMPUTER", "false") === "true";
@@ -650,6 +665,14 @@ child_gone() {
   local env="$1" pid="$2"
   [ -n "$pid" ] || return 0
   ! kill -0 "$pid" 2>/dev/null
+}
+process_gone() {
+  local pid="$1"
+  [ -n "$pid" ] || return 0
+  if ! kill -0 "$pid" 2>/dev/null; then return 0; fi
+  local state
+  state="$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null || true)"
+  [ "$state" = "Z" ]
 }
 
 press_retry() {
@@ -1085,6 +1108,76 @@ PYPREV
   ok "$TITLE"
 }
 
+# F1: the real packed server survives its output pipes closing when the app
+# dies, and its pty disposers end a terminal program that ignores
+# SIGHUP/SIGTERM/SIGINT on close, SIGTERM and SIGKILL of the app.
+check_real_terminal_stop() {
+  TITLE="real server stops a signal-ignoring terminal program on close, SIGTERM and SIGKILL"
+  local warm="${SMOKE_WARM:-$RUN/warm}"
+  [ -d "$warm/app" ] || fail "the prepared app from C21 is missing"
+  local python_bin="/usr/bin/python3"
+  [ -x "$python_bin" ] || python_bin="$(command -v python3)"
+  local round
+  for round in close term kill; do
+    local env="$RUN/f1-$round"
+    fresh_env "$env"
+    copy_real_resources "$env"
+    mkdir -p "$env/data/decaf-harness" "$env/cache/decaf-harness"
+    cp -al "$warm/app" "$env/data/decaf-harness/app"
+    cp -al "$warm/runtime" "$env/data/decaf-harness/runtime"
+    cp -al "$warm/npm" "$env/cache/decaf-harness/npm"
+    start_real_app "$env" "$env/resources" "$env/app.out" "$env/app.err" 1 LANG=C.UTF-8
+    local app_pid="$APP"
+    local port="" i
+    for i in $(seq 1 120); do
+      port="$(real_app_port "$env" || true)"
+      [ -n "$port" ] && main_window_mapped && break
+      sleep 0.5
+    done
+    [ -n "$port" ] || fail "$round: real app server did not answer; log: $(tail -5 "$env/state/decaf-harness/log/desktop.log" 2>/dev/null)"
+    wait_until 20 main_window_mapped || fail "$round: real app main window is not visible"
+    cat > "$env/pty_ignore.py" <<'PYIGNORE'
+import signal, time
+for sig in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+    signal.signal(sig, signal.SIG_IGN)
+while True:
+    time.sleep(0.2)
+PYIGNORE
+    node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({argv:[process.argv[2], process.argv[3]], rows:24, cols:80}))' \
+      "$env/pty.json" "$python_bin" "$env/pty_ignore.py"
+    local response="$env/pty.out" opened=0
+    for i in $(seq 1 40); do
+      if curl -sf -X POST "http://127.0.0.1:$port/api/terminal/pty/sessions" \
+          -H 'content-type: application/json' --data-binary @"$env/pty.json" > "$response" &&
+        node -e 'const fs=require("fs"); const o=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.exit(o.info&&o.info.pid?0:1)' "$response" 2>/dev/null; then
+        opened=1
+        break
+      fi
+      sleep 0.3
+    done
+    [ "$opened" = "1" ] || fail "$round: could not open terminal pty: $(head -c 300 "$response" 2>/dev/null)"
+    local pty_pid
+    pty_pid="$(node -e 'const fs=require("fs"); const o=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); console.log((o.info&&o.info.pid)||o.pid||"");' "$response")"
+    [ -n "$pty_pid" ] || fail "$round: pty response has no pid: $(head -c 300 "$response")"
+    EXTRA_PIDS="${EXTRA_PIDS:-} $pty_pid"
+    kill -0 "$pty_pid" 2>/dev/null || fail "$round: terminal program did not start"
+    case "$round" in
+      close) python3 "$TOOLS/xclose.py" "$(main_window_id)" ;;
+      term) kill -TERM "$app_pid" 2>/dev/null || true ;;
+      kill) kill -KILL "$app_pid" 2>/dev/null || true ;;
+    esac
+    wait_until 10 app_dead || fail "$round: app did not end"
+    wait "$APP" 2>/dev/null || true
+    APP=""
+    wait_until 15 no_servers_in "$env" ||
+      fail "$round: server left after app end: $(tail -5 "$env/state/decaf-harness/log/desktop.log" 2>/dev/null)"
+    wait_until 15 process_gone "$pty_pid" ||
+      fail "$round: terminal program $pty_pid survived the $round end of the app"
+  done
+  EXTRA_PIDS=""
+  ok "$TITLE"
+}
+
 check_c28() {
   TITLE="main window at the port of the server"
   local env="$RUN/c28"
@@ -1107,7 +1200,9 @@ check_c28() {
   log_has "$env" "TOKENIZER_PATH=/x" || fail "TOKENIZER_PATH was changed in the log"
   log_has "$env" "Error: Unknown key: fixture-reason-word" ||
     fail "the error reason word was masked in the log: $(grep -F 'Unknown key' "$env/state/decaf-harness/log/desktop.log" | tail -1)"
-  for secret in fixture-secret-xyz Zml4dHVyZS1iYXNpYy1zZWNyZXQ= fixture-x-key-secret fixture-json-secret fixture-eq-secret fixture-token fixture-cookie-secret fixture-passwd-secret fixture-option-secret fixture-escaped-secret; do
+  log_has "$env" "Invalid token: fixture-invalid-token-reason" ||
+    fail "the invalid-token reason word was masked in the log: $(grep -F 'Invalid token' "$env/state/decaf-harness/log/desktop.log" | tail -1)"
+  for secret in fixture-secret-xyz Zml4dHVyZS1iYXNpYy1zZWNyZXQ= fixture-x-key-secret fixture-json-secret fixture-eq-secret fixture-token fixture-cookie-secret fixture-passwd-secret fixture-option-secret fixture-escaped-secret fixture-refresh-secret-12345 fixture-refresh-secret-2 fixture-password-secret-999 fixture-password-secret-2; do
     if log_has "$env" "$secret"; then fail "a secret reached the log file: $secret"; fi
   done
   log_has "$env" "cli --api-key *** now" || fail "the --api-key option value was not masked"
@@ -1896,6 +1991,7 @@ run_check check_c22
 run_check check_c23
 run_check check_npm_offline
 run_check check_real_app_visual_preview
+run_check check_real_terminal_stop
 run_check check_c28
 run_check check_c29
 run_check check_c30
