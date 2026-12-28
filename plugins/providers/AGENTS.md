@@ -114,9 +114,11 @@
   read its models, and turned off on the way out when a key is chosen instead and this window turned it on (the
   intention is noted before the call; an answer after the opening ended turns it off); nothing starts the
   program while its login waits for renewal. Next waits while a CLI reads its models, and the key card stays
-  reachable by keyboard meanwhile. The step service is `providedIn: "root"` and its panel hooks load it with its
-  component. The step service loads with its component and reads the stored state at every opening (opening
-  number of `DcfHarnessOnboardingService`).
+  reachable by keyboard meanwhile. The step service is held by `OnboardingStepScope` of the providers plugin
+  injector: its panel hooks load the module with the component and ask the scope for the one instance, created
+  in that injector's context and disposed when the plugin is turned off (no request, no key, no state). It reads
+  the stored state at every opening (opening number of `DcfHarnessOnboardingService`) and notes the CLI off
+  intention before the call so it is turned off once.
 - The typed key stays in the memory of the service alone (never a signal), goes only in the body of the test and
   of the save with `apiKeyOrigin`, and is dropped after Next finishes and when the window closes.
 - `ProviderModelsResult` carries `status` and `timedOut` so the screen says the reason of a refused listing in

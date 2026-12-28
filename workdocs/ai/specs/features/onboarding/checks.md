@@ -191,7 +191,7 @@ Proof: run workspace | ✓ the dialog draws the shared folder browser
 
 ### S4 - The first start
 
-**C52** - Table-driven over 7 cases. Empty and no provider opens the window; empty and a provider, `done` with no provider, settings unreadable, providers unreadable, and no `required` step on open Home; a stored step opens the window with a provider listed too. With `done` no provider is asked for; Home decides as soon as the general settings answer, `done` first without waiting for plugins or providers, and a general settings read that never answers leads Home after the time limit; the window shows a spinner in the card meanwhile (AC 43, 44, 45, 46, 47)
+**C52** - Table-driven over 7 cases. Empty and no provider opens the window; empty and a provider, `done` with no provider, settings unreadable, providers unreadable, and no `required` step on open Home; a stored step opens the window with a provider listed too. With `done` no provider is asked for; Home decides as soon as the general settings answer, `done` first without waiting for plugins or providers, and a general settings read that never answers leads Home after the time limit; when a first run's general settings answer later in the same page load, the window still opens if the person stayed on Home and touched nothing, and never for `done` or after a touch or another page; the window shows a spinner in the card meanwhile (AC 43, 44, 45, 46, 47)
 Proof: run first | ✓ when the window opens
 
 **C53** - It starts at the stored step, and at the first with an id that no panel has; the first id is stored before `complete()` of the first step, each next one when its page is shown by Next, none by Back (AC 45, 48)

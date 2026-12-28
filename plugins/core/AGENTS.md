@@ -104,8 +104,11 @@
   follows the OS. With nothing stored the default holds while the OS changes and the app runs. `index.html` scopes the
   first-paint background to `html` and `html.dcf-palette-dark`; `color-scheme` belongs to the palette class of the library,
   never to `body`. The onboarding window and its three steps live under `onboarding/` and `components/onboarding`; their
-  step rules load with the component (lazy panel hooks), leaving replaces the window in history and the brand is the same
-  in the three steps.
+  step rules load with the component (lazy panel hooks) and live in `OnboardingStepScope` of the plugin injector,
+  disposed when the plugin is turned off; leaving replaces the window in history and the brand is the same
+  in the three steps. Home decides as soon as the general settings answer (`done` first, with a time limit that
+  leads Home); a first run whose general settings answer later in the same page load still opens the window if
+  the person stayed on Home and touched nothing (`lateFirstRun` + the guard; never for a stored value).
 
 - `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.

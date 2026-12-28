@@ -15,6 +15,10 @@ It shows the card with the brand inside it (logo 56 over the name, centred above
   keeps `done`, stores nothing and leaves by "Back to Settings" after `closed()` of every step. Every opening has a
   number (`opening`): a new one closes the steps of the last one, and a step drops answers of an earlier opening. Leaving
   replaces the window in history and a window kept alive starts again when the route returns to `/onboarding`. The step
-  rules load with their component (lazy hooks on the panels), not in the light entries.
+  rules load with their component (lazy hooks on the panels), not in the light entries, and live in
+  `OnboardingStepScope` of the plugin injector, which disposes them when the plugin is turned off. When the
+  first decision goes Home before the general settings answer, the guard of Home still opens the window if a
+  first run (nothing stored, no provider) answers later in the same page load while the person stayed on Home
+  and touched nothing (no click, no typing, no other page); `done` or a stored step never opens it late.
 
 The theme of the window and the slots of the wizard live in `theme.ts` (`harnessOnboardingTheme`, `onboardingWizardTheme`, `harnessOnboardingStepTheme`). The state of the window is `DcfHarnessOnboardingService`.

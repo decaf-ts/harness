@@ -21,7 +21,8 @@
 - `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
   `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave`/`closed` in `src/ui/panels.ts`,
   loaded lazily with the component). All rules live in `src/ui/services/onboarding.service.ts`
-  (`DcfHarnessWorkspacesOnboardingService`, `providedIn: "root"`): it reads the stored mode and work folder again at
+  (`DcfHarnessWorkspacesOnboardingService`, held by `OnboardingStepScope` of the workspaces plugin injector and
+  disposed when the plugin is turned off): it reads the stored mode and work folder again at
   every opening (opening number of `DcfHarnessOnboardingService`), drops typed values and the created workspace when the
   opening ends or the window is closed, ignores answers of an earlier opening, and asks the window to focus the field
   with an error; the name takes the last part of a Windows or POSIX path; the folder browser lists the nearest existing

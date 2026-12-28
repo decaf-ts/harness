@@ -125,7 +125,9 @@ design; update it with every token or menu change.
     general settings answer, `done` first, with a time limit that leads Home, `done` opens Home and asks
     for no provider; a step id opens the window; an empty value asks `HARNESS_PROVIDERS_API.aiProviders()`
     once per page load and opens the window when none is listed, while a step with `props.required` is
-    registered; nothing unreadable or failed opens it. The window calls `begin()` when it opens: a first
+    registered; if a first run (nothing stored, no provider) answers after that time limit, while the person
+    is still on untouched Home and in the same page load, the guard still opens the window (`lateFirstRun`,
+    never for `done` or a stored value); nothing unreadable or failed opens it. The window calls `begin()` when it opens: a first
     run continues at the stored step and stores the id of the step shown before any step acts (each next
     id when Next shows its page; Back stores nothing; a refused write gives Home, marks the service
     blocked so it does not lead back, and a 403 never holds the person), and a reopened window (opened
@@ -139,7 +141,8 @@ design; update it with every token or menu change.
     the system changes while the app runs, while a stored light, dark or `system` choice (stored
     explicitly) keeps its scheme; `color-scheme` follows the palette class on the root. The brand is the
     same in the three steps (one line only by window size under 880 px) and the card top is aligned in
-    the three.
+    the three; on a window at least 640x900 the column of the tallest step is centred. Step services are
+    held by `OnboardingStepScope` of their plugin injector and disposed when the plugin is off.
 
 ## Upstream reference
 

@@ -21,7 +21,11 @@ whose rules live in `DcfHarnessOnboardingPluginsService`. Each manifest lists ho
 `DcfHarnessOnboardingService` owns the first start: Home opens the window through `onboarding.guard.ts` while the progress is
 empty and no provider is listed (or names a step) and a `required` step is registered; the window continues at the stored
 step, stores the step shown and `done` before leaving, and a reopened window (from the row "First-run setup" of Settings >
-General or an address on an install that needs none) starts at step 1 with "Back to Settings" and stores nothing. The window
+General or an address on an install that needs none) starts at step 1 with "Back to Settings" and stores nothing.
+Home decides as soon as the general settings answer (`done` first, with a 3 s time limit that leads Home); if a
+first run's general settings answer later in the same page load and the person is still on untouched Home, the
+window opens (never for a stored value). Step services live in `OnboardingStepScope` of their plugin injector and
+die with the plugin. The window
 is always dark, with no theme selector; the application default theme is dark (`ThemeModeService` `DEFAULT_THEME_MODE`), which
 holds while the system changes and the app runs, while a stored light, dark or system choice keeps its scheme (`system` is
 stored explicitly as `system`; `color-scheme` follows the palette class on the root, never body, and the first paint reads the
