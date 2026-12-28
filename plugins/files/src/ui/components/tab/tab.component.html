@@ -641,6 +641,7 @@
       [unstyled]="true"
       [className]="theme.iconButton"
       [ariaLabel]="'harness.workspaces.files.actions.reload' | translate"
+      [attr.title]="'harness.workspaces.files.actions.reload' | translate"
       data-testid="workspace-files-file-reload"
       (clickEvent)="handleRetryFile()"
     >
@@ -661,26 +662,18 @@
         <ngx-decaf-icon [name]="split() ? 'square' : 'layout-columns'" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
     }
-    <span
-      [class]="theme.tooltipHost"
-      [ngx-decaf-tooltip]="{
-        text: ('harness.workspaces.files.toggleNavigator' | translate),
-        limit: 0,
-        position: 'bottom'
-      }"
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.workspaces.files.toggleNavigator' | translate"
+      [attr.title]="'harness.workspaces.files.toggleNavigator' | translate"
+      [ariaExpanded]="treeVisible()"
+      data-testid="workspace-files-tree-toggle"
+      (clickEvent)="handleToggleTree()"
     >
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.iconButton"
-        [ariaLabel]="'harness.workspaces.files.toggleNavigator' | translate"
-        [ariaExpanded]="treeVisible()"
-        data-testid="workspace-files-tree-toggle"
-        (clickEvent)="handleToggleTree()"
-      >
-        <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
-      </ngx-decaf-button>
-    </span>
+      <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
     @if (!hostedInTabs) {
       <ngx-decaf-button
         type="button"

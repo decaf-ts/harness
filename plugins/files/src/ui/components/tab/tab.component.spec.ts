@@ -2386,4 +2386,16 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       fixture.destroy();
     });
   });
+
+  it("the file view holds no tooltip that would widen its scroll box", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1" });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    const view = byTestId(fixture, "workspace-files-file-view");
+    expect(view).not.toBeNull();
+    expect(view?.querySelector("[ngx-decaf-tooltip], .dcf-tooltip")).toBeNull();
+    fixture.destroy();
+  });
 });
