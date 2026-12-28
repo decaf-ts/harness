@@ -9,7 +9,7 @@ import type {
   HarnessBootstrapOptions,
   HarnessServer,
 } from "../../../src/backend/server/bootstrap";
-import { setResolvedHarnessHome } from "../../../src/backend/core/config";
+import { setResolvedHarnessHome } from "../../../src/backend/core/home/locations";
 import { waitFor } from "../../unit/core/tools/support";
 
 /**
