@@ -414,6 +414,17 @@ export class DcfHarnessConversationService {
     });
   }
 
+  /**
+   * @description Whether a conversation has no server session yet
+   * @summary A new conversation of this pane — the unstarted draft or the fresh one — has its id
+   * before the server stores it; a conversation whose first message went out no longer counts.
+   * @param {string} sessionId - the conversation to test.
+   * @return {boolean} `true` while the server has no session for it.
+   */
+  isUnstarted(sessionId: string): boolean {
+    return this.drafts.hasUnstarted(sessionId);
+  }
+
   /** Context the draft rules read: the open conversation and where to look a workspace up. */
   private draftContext(): DraftContext {
     return {

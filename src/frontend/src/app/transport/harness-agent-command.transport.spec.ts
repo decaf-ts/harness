@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HarnessError } from '@decaf-ts/harness/shared';
-import { DcfHarnessConversationService, WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
+import { DcfHarnessConversationService } from '@decaf-ts/harness-workspaces/ui/shell';
 import type { CommandDescriptor } from '@decaf-ts/harness/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient } from '../services/harness-api.client';
@@ -93,8 +93,10 @@ describe('HarnessAgentCommandTransport', () => {
       providers: [
         { provide: HarnessApiClient, useValue: api },
         // the catalogue of a conversation without a session is the active workspace's
-        { provide: DcfHarnessConversationService, useValue: { activeWorkspaceId: () => 'w1', workspaceOf: () => undefined } },
-        { provide: WorkspaceService, useValue: { isUnstartedConversation: (id: string) => id === 'fresh-session' } },
+        {
+          provide: DcfHarnessConversationService,
+          useValue: { activeWorkspaceId: () => 'w1', workspaceOf: () => undefined, isUnstarted: (id: string) => id === 'fresh-session' },
+        },
         { provide: DcfHarnessNoticesService, useValue: notices },
       ],
     });

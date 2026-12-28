@@ -17,7 +17,7 @@ import type {
 } from "@decaf-ts/harness-chat/ui/shell";
 import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
-import { DcfHarnessConversationService, WorkspaceService } from "@decaf-ts/harness-workspaces/ui/shell";
+import { DcfHarnessConversationService } from "@decaf-ts/harness-workspaces/ui/shell";
 import { HARNESS_WORKSPACE_API } from "@decaf-ts/harness-core/ui/common";
 import {
   HarnessApiClient,
@@ -39,15 +39,13 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
   private readonly api = inject(HarnessApiClient);
   private readonly injector = inject(Injector);
   private readonly notices = inject(DcfHarnessNoticesService);
-  /** Tells whether a conversation is a new one that the server has no session for yet. */
-  private readonly workspace = inject(WorkspaceService, { optional: true });
 
   /**
    * Read the session catalogue of a conversation, or the global `GET /commands` before the session
    * exists on the server (a new conversation has none yet) or when the session route answers 404.
    */
   async list(sessionId?: string): Promise<CommandDescriptor[]> {
-    if (!sessionId || this.workspace?.isUnstartedConversation(sessionId)) return this.globalCatalogue();
+    if (!sessionId || this.conversation()?.isUnstarted?.(sessionId)) return this.globalCatalogue();
     try {
       return await this.api.listSessionCommands(sessionId);
     } catch (error) {
