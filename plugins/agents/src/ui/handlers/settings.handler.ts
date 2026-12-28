@@ -5,14 +5,20 @@
 import { inject } from "@angular/core";
 import { HarnessSettingsHandler } from "@decaf-ts/harness-core/ui";
 import type { HarnessPluginApi, HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
+import {
+  AGENTS_SETTINGS_CHOICES,
+  AGENTS_SETTINGS_FIELDS,
+  type AgentsSettingChoice,
+} from "@decaf-ts/harness/shared";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
 
 /**
  * @description Handler of the Limits cards
  * @summary Reads `GET /agents/settings` and saves the fields that changed through
  * `PUT /agents/settings`. The form gives text for each number: a blank one is left out, and the
- * rest become numbers. A refusal of the server (bounds or the ceiling of the operator) names the
- * field and the base shows it under it.
+ * rest become numbers. A switch becomes `true` or `false` (the form may give `"true"`) and the
+ * other choices are sent as text. A refusal of the server (bounds, the ceiling of the operator or
+ * a wrong choice) names the field and the base shows it under it.
  * @class AgentsSettingsHandler
  * @extends HarnessSettingsHandler
  */
@@ -25,10 +31,18 @@ export class AgentsSettingsHandler extends HarnessSettingsHandler {
   }
 
   override async save(_api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
-    const patch: Record<string, number> = {};
+    const patch: Record<string, number | boolean | string> = {};
     for (const [field, value] of Object.entries(values)) {
-      if (field === "id" || value === null || value === undefined || String(value).trim() === "") continue;
-      patch[field] = Number(value);
+      if (field === "id" || value === null || value === undefined) continue;
+      if ((AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
+        if (String(value).trim() === "") continue;
+        patch[field] = Number(value);
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(AGENTS_SETTINGS_CHOICES, field)) {
+        const kind = AGENTS_SETTINGS_CHOICES[field as AgentsSettingChoice].kind;
+        patch[field] = kind === "switch" ? value === true || value === "true" : String(value);
+      }
     }
     const saved = await this.transport.saveSettings(patch);
     return { ...saved };

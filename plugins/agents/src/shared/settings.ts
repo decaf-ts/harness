@@ -9,13 +9,16 @@
 export {
   AGENT_APPROVAL_MODE_PRESETS,
   AGENT_DELEGATION_TOOL_PREFIXES,
+  AGENTS_SETTINGS_CHOICES,
   AGENTS_SETTINGS_FIELDS,
   AGENTS_SETTINGS_ID,
   AGENTS_SETTINGS_LIMITS,
   DEFAULT_AGENTS_SETTINGS,
+  acceptsAgentChoice,
   acceptsAgentSetting,
   agentsSettingCeiling,
   agentsSettingRule,
+  effectiveAgentsChoices,
   effectiveAgentSetting,
   effectiveAgentsSettings,
   isAgentDelegationToolName,
@@ -23,6 +26,8 @@ export {
 export type {
   AgentApprovalModeName,
   AgentSettingLimit,
+  AgentsSettingChoice,
   AgentsSettingField,
+  AgentsSettingsChoices,
   AgentsSettingsValues,
 } from "@decaf-ts/harness-plugin-sdk/shared";

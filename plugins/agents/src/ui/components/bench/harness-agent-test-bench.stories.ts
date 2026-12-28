@@ -37,7 +37,7 @@ const AGENT: AgentProfileView = {
 type Mode = 'ok' | 'never' | 'error';
 let behaviour: { mode: Mode; noAgents: boolean } = { mode: 'ok', noAgents: false };
 
-const SETTINGS = { id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 };
+const SETTINGS = { id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, tasksAtOnce: 3, reviewRounds: 2, stallMinutes: 20, testCalls: 30, testSpend: 5, worktrees: true, talk: 'under' as 'under' | 'team', protectedBranches: 'main, master' };
 
 const transport: AgentsTransport = {
   ...teamRunTransportStubs,

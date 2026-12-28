@@ -26,6 +26,9 @@ export const AGENT_PROFILE_SERVICE_KEY = "harness-agent-profiles";
 /** Service key of the team runs (`AgenticRunService` in the core). */
 export const AGENTIC_RUN_SERVICE_KEY = "harness-agentic-runs";
 
+/** Service key of the agent hierarchies (`AgentHierarchyService` in the core). */
+export const AGENT_HIERARCHY_SERVICE_KEY = "harness-agent-hierarchies";
+
 /** Service key of the tool registry (`ToolRegistry` in the core). */
 export const TOOL_REGISTRY_SERVICE_KEY = "harness-tools";
 
@@ -164,4 +167,16 @@ export interface AgenticRunLimits {
  */
 export interface AgenticRunServiceLike {
   initialize(deps: AgenticRunLimits, ...args: unknown[]): () => void;
+}
+
+/**
+ * @description What the plugin calls of the agent hierarchy service
+ * @interface AgentHierarchyServiceLike
+ * @category Plugins
+ */
+export interface AgentHierarchyServiceLike {
+  configureTeamDefaults(
+    defaults: { reviewRounds: number; tasksAtOnce: number },
+    ...args: unknown[]
+  ): void;
 }

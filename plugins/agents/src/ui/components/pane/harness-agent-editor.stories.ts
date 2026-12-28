@@ -52,8 +52,8 @@ function transport(): AgentsTransport {
     tools: async () => [],
   skills: async () => [],
     teams: async () => [],
-    settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
-    saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
+    settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, tasksAtOnce: 3, reviewRounds: 2, stallMinutes: 20, testCalls: 30, testSpend: 5, worktrees: true, talk: 'under', protectedBranches: 'main, master' }),
+    saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, tasksAtOnce: 3, reviewRounds: 2, stallMinutes: 20, testCalls: 30, testSpend: 5, worktrees: true, talk: 'under', protectedBranches: 'main, master' }),
     approvalAccess: async () => ({ secret: null }),
   };
 }

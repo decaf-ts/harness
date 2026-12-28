@@ -8,20 +8,33 @@ import {
 import { BadRequestError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
+  AGENTS_SETTINGS_CHOICES,
   AGENTS_SETTINGS_FIELDS,
   AgentsSettings,
   DEFAULT_AGENTS_SETTINGS,
+  acceptsAgentChoice,
   acceptsAgentSetting,
   agentsSettingRule,
   effectiveAgentsSettings,
+  type AgentsSettingChoice,
   type AgentsSettingField,
 } from "../shared/index.js";
 import {
   AGENTIC_RUN_SERVICE_KEY,
+  AGENT_HIERARCHY_SERVICE_KEY,
   AGENT_PROFILE_SERVICE_KEY,
+  type AgentHierarchyServiceLike,
   type AgentProfileServiceLike,
   type AgenticRunServiceLike,
 } from "./contracts.js";
+
+/** What an accepted value of a choice looks like, said after its name. */
+function choiceRule(field: AgentsSettingChoice): string {
+  const def = AGENTS_SETTINGS_CHOICES[field];
+  if (def.kind === "switch") return "must be true or false";
+  if (def.kind === "option") return `must be one of ${def.values.join(", ")}`;
+  return `must be a text of at most ${def.max} characters`;
+}
 
 /** A core service by key, or `undefined` when the core is not registered (a unit test of the plugin alone). */
 function tryService<T>(key: string): T | undefined {
@@ -93,7 +106,8 @@ export class AgentsSettingsService extends Service {
   /**
    * @description Save the given fields of the settings
    * @summary Refuses `400` a field that is unknown, of another type, out of its bounds or
-   * over the ceiling of the server, and stores nothing. The row keeps what was stored plus
+   * over the ceiling of the server, and stores nothing. A field is known when it is in the
+   * numeric limits table or in the choices table, each checked by its own function. The row keeps what was stored plus
    * what changed, cut at the operator ceiling only when it is answered and handed over, so a
    * choice made under a ceiling that came later is not lost. The effective values are handed
    * to the team runs and the test bench at once. `id` is accepted when it is the fixed id of
@@ -121,14 +135,22 @@ export class AgentsSettingsService extends Service {
         }
         continue;
       }
-      if (!(AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
-        throw new BadRequestError(`Unknown field "${field}"`);
+      if ((AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
+        if (!acceptsAgentSetting(field as AgentsSettingField, value)) {
+          throw new BadRequestError(
+            `${field} ${agentsSettingRule(field as AgentsSettingField)}`
+          );
+        }
+        continue;
       }
-      if (!acceptsAgentSetting(field as AgentsSettingField, value)) {
-        throw new BadRequestError(
-          `${field} ${agentsSettingRule(field as AgentsSettingField)}`
-        );
+      if (Object.prototype.hasOwnProperty.call(AGENTS_SETTINGS_CHOICES, field)) {
+        const choice = field as AgentsSettingChoice;
+        if (!acceptsAgentChoice(choice, value)) {
+          throw new BadRequestError(`${field} ${choiceRule(choice)}`);
+        }
+        continue;
       }
+      throw new BadRequestError(`Unknown field "${field}"`);
     }
     const saved = await this.change(async () => {
       // What was there plus what changed is stored as it is: a choice over a ceiling the operator set
@@ -165,6 +187,18 @@ export class AgentsSettingsService extends Service {
       profiles.configureTestBenchLimits({
         maxCalls: effective.testCalls,
         maxSpend: effective.testSpend,
+      });
+    }
+    const hierarchies = tryService<AgentHierarchyServiceLike>(
+      AGENT_HIERARCHY_SERVICE_KEY
+    );
+    if (
+      hierarchies &&
+      typeof hierarchies.configureTeamDefaults === "function"
+    ) {
+      hierarchies.configureTeamDefaults({
+        reviewRounds: effective.reviewRounds,
+        tasksAtOnce: effective.tasksAtOnce,
       });
     }
   }
