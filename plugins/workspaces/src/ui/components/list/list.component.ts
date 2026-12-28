@@ -240,6 +240,14 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
     });
     this.store.setRowNeighbor((sessionId) => this.rowNeighbor(sessionId));
     effect(() => {
+      if (!this.treeDrawn() || this.viewFocus() === null) return;
+      untracked(() => {
+        afterNextRender(() => this.viewFocus.set(null), {
+          injector: this.injector,
+        });
+      });
+    });
+    effect(() => {
       const request = this.store.rowFocus();
       if (!request) return;
       untracked(() => {
@@ -265,7 +273,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
 
   /**
    * Changes the Sessions section for the registered view and back; showing the tree raises its search focus request,
-   * cleared after the tree received it so another workspace does not take the focus to its search.
+   * cleared once the tree is drawn so another workspace does not take the focus to its search.
    * @return {void}
    * @method
    */
@@ -273,7 +281,6 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
     this.store.toggleSidebarView();
     if (this.shownView()) {
       this.viewFocus.update((value) => (value ?? 0) + 1);
-      afterNextRender(() => setTimeout(() => this.viewFocus.set(null), 0), { injector: this.injector });
     }
   }
 

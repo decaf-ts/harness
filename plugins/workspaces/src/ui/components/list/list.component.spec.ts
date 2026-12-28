@@ -444,6 +444,42 @@ describe('side menu view', () => {
     settle(StubTreeComponent);
   });
 
+  it('keeps the focus wish while the tree loads and clears it once the tree is drawn', async () => {
+    let settle!: (component: Type<unknown>) => void;
+    remove = registerWorkspaceSidebarViewEntry({
+      id: 'files.sidebar',
+      labelKey: 'harness.workspaces.files.sidebarView',
+      icon: 'folders',
+      pluginId: 'files',
+      loadComponent: () =>
+        new Promise<Type<unknown>>((resolve) => {
+          settle = resolve;
+        }),
+      hostInputs: ['workspaceId', 'workspacePath', 'treeOnly', 'treeTitle', 'focusRequest'],
+    });
+    localStorage.removeItem('dcf-harness-sidebar-view.v1');
+    const fixture = await open();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-view-toggle')).not.toBeNull();
+    });
+    await toggle(fixture);
+    expect(byTestId(fixture, 'workspaces-view-loading')).not.toBeNull();
+    settle(StubTreeComponent);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(Number(byTestId(fixture, 'stub-tree-focus')?.textContent?.trim())).toBeGreaterThan(0);
+    });
+    expect(byTestId(fixture, 'stub-tree-request')?.textContent?.trim()).toBe('');
+    await fixture.whenStable();
+    fixture.componentRef.setInput('workspaceId', 'ws-2');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'stub-tree')?.textContent?.trim()).toContain('ws-2|');
+    expect(byTestId(fixture, 'stub-tree-focus')?.textContent?.trim()).toBe('');
+    expect(byTestId(fixture, 'stub-tree-request')?.textContent?.trim()).toBe('');
+  });
+
   it('asks the tree for the search focus only after the button press, never on load', async () => {
     register();
     localStorage.setItem('dcf-harness-sidebar-view.v1', 'files');
